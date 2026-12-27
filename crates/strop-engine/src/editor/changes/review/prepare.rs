@@ -316,6 +316,9 @@ impl Editor {
                     id
                 }
             };
+            if !body.rows.is_empty() {
+                body.line("", ReviewRow::Context);
+            }
             if self.doc(document).buf().is_dirty() {
                 body.line(
                     &format!(
@@ -331,7 +334,6 @@ impl Editor {
                 location: target.location,
                 edits: target.edits,
             });
-            body.line("", ReviewRow::Context);
             body.append(target.diff);
         }
         self.present_prepared_search_review(plan, body, prepared.excluded, key.stamp, focus);
@@ -490,7 +492,13 @@ fn prepare(input: Input, cancel: &worker::CancelToken) -> Outcome<PreparedReview
             .unwrap_or(&path)
             .display()
             .to_string();
-        match render::file_diff(&label, &buffer, buffer.revision(), &edits) {
+        match render::file_diff(
+            render::Format::Search,
+            &label,
+            &buffer,
+            buffer.revision(),
+            &edits,
+        ) {
             Ok(diff) => result.targets.push(Target {
                 location,
                 source,

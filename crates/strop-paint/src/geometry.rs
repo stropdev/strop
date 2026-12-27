@@ -221,6 +221,9 @@ pub enum Gutter {
     Source,
     /// A diff: sign + old number + 1 + new number + the number gap.
     Pair,
+    /// Replacement review: the list margin with per-line rails, but not
+    /// actionable list entries (double-click still selects a word).
+    Review,
     /// Status, log, file history, commit files: sign + 1, no numbers —
     /// the rows are entries, not lines.
     List,

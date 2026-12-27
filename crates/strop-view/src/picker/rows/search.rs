@@ -1,35 +1,55 @@
-//! Search (grep) rows: one header per file group (U7), one row per hit
-//! with its match emphasized, the replacement delta beneath it when a
-//! replacement is visible, and excluded hits struck through (rule 5).
-use std::collections::HashSet;
+//! One Search row per hit. The source witness stays visible even when
+//! With has no edit to show or the hit is left out of the review.
 use std::path::Path;
 
 use ratatui::style::{Modifier, Style};
 use ratatui::text::Line;
 
-use super::super::window::{match_window, replacement_window};
-use super::super::EditSide;
-use super::{emphasis, finish, generic_row, plain, split_chars};
+use super::super::window::{inline_window, match_window};
+use super::{finish, generic_row, plain, split_chars};
 use crate::block::heading;
 use crate::card::row_marker;
 use crate::file_name;
 use crate::style::Tokens;
 
-/// Distinct files among the included Search hits.
-pub(in crate::picker) fn file_count(picker: &strop_picker::Picker) -> usize {
-    let mut files: HashSet<&Path> = HashSet::new();
-    for (index, item) in picker.items.iter().enumerate() {
-        if picker.is_excluded(index) {
-            continue;
-        }
-        if let strop_picker::Payload::Grep { location, .. } = &item.payload {
-            files.insert(location.path.as_path());
-        }
+/// With leaves the space between the file and its count blank.
+pub(super) fn with_header(
+    t: &Tokens,
+    location: &strop_workspace::ResourceLocation,
+    root: &Path,
+    hits: Option<usize>,
+    width: u16,
+) -> Line<'static> {
+    let label = file_name::Label::from_location(location, root);
+    let count = hits.map_or_else(String::new, |n| n.to_string());
+    let room = usize::from(width).saturating_sub(2);
+    let reserve = count.len().saturating_add(2);
+    let show_count = !count.is_empty() && room > reserve;
+    let label = label.clipped(if show_count {
+        room.saturating_sub(reserve)
+    } else {
+        room
+    });
+    let quiet = Style::default().fg(t.muted);
+    let mut spans = vec![plain(" ", quiet)];
+    if let Some(host) = &label.authority {
+        spans.push(plain(format!("{host} "), quiet));
     }
-    files.len()
+    let (dir, name) = file_name::split(&label.path);
+    spans.push(plain(dir, quiet));
+    spans.push(plain(
+        name,
+        file_name::name_style(file_name::Role::Heading, t),
+    ));
+    if show_count {
+        let pad = room
+            .saturating_sub(label.width())
+            .saturating_sub(count.len());
+        spans.push(plain(" ".repeat(pad), quiet));
+        spans.push(plain(count, quiet));
+    }
+    finish(t, spans, width, false)
 }
-
-// ---- Search rows ------------------------------------------------------------
 
 /// One header per file group (U7): the ruled heading every block draws
 /// (0100 §3.2) with a one-cell blank gutter — the file name in the
@@ -58,24 +78,21 @@ pub(super) fn file_header(
     finish(t, spans, width, false)
 }
 
-/// Match columns for the window's own char coordinates.
-fn match_cols_in_window((start, end): (usize, usize)) -> Vec<u32> {
-    (u32::try_from(start).unwrap_or(u32::MAX)..u32::try_from(end).unwrap_or(u32::MAX)).collect()
+#[derive(Clone, Copy)]
+pub(super) enum SearchMode<'a> {
+    Find,
+    With(Option<&'a strop_picker::Replacer>),
 }
 
-/// One hit: `▌  22  …ot file identity. The modeline…` — line number
-/// right-aligned in secondary, the window with its match emphasized;
-/// an excluded hit renders struck through in muted (no `[x]`, rule 5).
-/// With a replacement visible, the `+` delta line follows.
-pub(super) fn search_rows(
+pub(super) fn search_row(
     t: &Tokens,
     item: &strop_picker::Item,
-    replacer: Option<&strop_picker::Replacer>,
+    mode: SearchMode<'_>,
     excluded: bool,
     width: u16,
     active: bool,
     tab: usize,
-) -> Vec<Line<'static>> {
+) -> Line<'static> {
     let strop_picker::Payload::Grep {
         line,
         col,
@@ -84,92 +101,90 @@ pub(super) fn search_rows(
         ..
     } = &item.payload
     else {
-        return vec![generic_row(t, item, &[], width, active)];
+        return generic_row(t, item, &[], width, active);
     };
-    // The same checked byte span drives source evidence and the optional delta.
-    let (s, e) = strop_picker::replace_span(line_text, *col, *match_len);
+    let (start, end) = strop_picker::replace_span(line_text, *col, *match_len);
+    let band = if active { t.raised } else { t.surface };
+    let quiet = Style::default().fg(t.readable(t.muted, band));
+    let context = Style::default().fg(t.text);
+    let with = matches!(mode, SearchMode::With(_));
     let mut numbers = format!(" {line:>4}  ");
-    // The hit's own replacement (captures expand per hit); a hit the term
-    // no longer matches shows no delta, as the review will refuse it.
-    let delta = replacer
-        .filter(|_| !excluded)
-        .and_then(|replacer| replacer.text(&line_text[s..e]));
-    // Keep the marker, sign and at least one wide glyph ahead of the
-    // line number. Return every freed cell to both text windows.
-    if delta.is_some() && usize::from(width) < numbers.len().saturating_add(5) {
+    let room = usize::from(width).saturating_sub(1);
+    const LEFT_OUT: &str = "left out";
+    let left_out = excluded && with && room >= LEFT_OUT.len().saturating_add(4);
+    let budget = match mode {
+        SearchMode::Find => room.saturating_sub(2),
+        SearchMode::With(_) if left_out => room.saturating_sub(LEFT_OUT.len().saturating_add(2)),
+        SearchMode::With(_) => room,
+    };
+    // Keep the arrow and room on both sides before the number on tiny grids.
+    if with && budget < numbers.len().saturating_add(6) {
         numbers.clear();
     }
-    let numbers_w = numbers.len();
-    let code_budget = usize::from(width).saturating_sub(numbers_w.saturating_add(3));
-    let old_window = match_window(line_text, s, e, code_budget, tab);
-    if let Some(delta) = delta {
-        let new_window = replacement_window(line_text, s, e, &delta, code_budget, tab);
-        let padding = " ".repeat(numbers_w);
-        return vec![
-            edit_row(t, EditSide::Old, numbers, old_window, width, active),
-            edit_row(t, EditSide::New, padding, new_window, width, active),
-        ];
-    }
-    let (window, matched) = old_window;
-    let (ink, evidence) = if excluded {
-        (
-            Style::default()
-                .fg(t.muted)
-                .add_modifier(Modifier::CROSSED_OUT),
-            Vec::new(),
-        )
-    } else {
-        (Style::default().fg(t.text), match_cols_in_window(matched))
-    };
-    let mut old = vec![
+    let budget = budget.saturating_sub(numbers.len());
+    let mut spans = vec![
         row_marker(active, t),
-        plain(numbers, Style::default().fg(t.secondary)),
-    ];
-    old.extend(emphasis(t, &window, &evidence, ink));
-    let mut lines = vec![finish(t, old, width, active)];
-    if replacer.is_some() {
-        lines.push(finish(t, Vec::new(), width, active));
-    }
-    lines
-}
-
-/// The window already expanded tabs and rounded the hit to whole graphemes.
-/// Its char range, not another search, identifies exactly one edit.
-fn edit_row(
-    t: &Tokens,
-    side: EditSide,
-    numbers: String,
-    (window, (start, end)): (String, (usize, usize)),
-    width: u16,
-    active: bool,
-) -> Line<'static> {
-    let (corner, sign, fg) = match side {
-        EditSide::Old => ("╭", "- ", t.diff_del),
-        EditSide::New => ("╰", "+ ", t.diff_add),
-    };
-    let band = if active { t.raised } else { t.surface };
-    let context = Style::default().fg(t.secondary);
-    let (prefix, rest) = split_chars(&window, start);
-    let (edit, suffix) = split_chars(rest, end.saturating_sub(start));
-    let spans = vec![
-        if width < 2 {
-            plain("", Style::default())
-        } else if active {
-            plain(corner, t.here(crate::style::AccentRole::SelectedRowBar))
-        } else {
-            row_marker(false, t)
-        },
-        plain(numbers, context),
         plain(
-            if width < 3 { sign.trim_end() } else { sign },
-            Style::default()
-                .fg(t.readable(fg, band))
-                .add_modifier(Modifier::BOLD),
+            numbers,
+            if with {
+                quiet
+            } else {
+                Style::default().fg(t.secondary)
+            },
         ),
-        plain(prefix, context),
-        plain(edit, side.ink(t)),
-        plain(suffix, context),
     ];
-    // Set the band beneath the spans so the edit keeps its own tint.
+    if budget == 0 && with {
+        return finish(t, spans, width, active);
+    }
+    // Expand the same captures the review uses. A stale witness has no edit.
+    let delta = match mode {
+        SearchMode::With(Some(replacer)) if !excluded => replacer.text(&line_text[start..end]),
+        SearchMode::With(_) | SearchMode::Find => None,
+    };
+    if let Some(delta) = delta {
+        let edit = inline_window(line_text, start, end, &delta, budget, tab);
+        let old = Style::default()
+            .fg(t.readable(t.diff_del, t.diff_del_bg))
+            .bg(t.diff_del_bg);
+        let new = Style::default()
+            .fg(t.readable(t.diff_add, t.diff_add_strong_bg))
+            .bg(t.diff_add_strong_bg)
+            .add_modifier(Modifier::BOLD);
+        spans.extend([
+            plain(edit.prefix, context),
+            plain(edit.old, old),
+            plain("→", quiet),
+            plain(edit.new, new),
+            plain(edit.suffix, context),
+        ]);
+    } else {
+        let (window, (lo, hi)) = match_window(line_text, start, end, budget, tab);
+        if excluded {
+            let ink = if with {
+                quiet
+            } else {
+                quiet.add_modifier(Modifier::CROSSED_OUT)
+            };
+            spans.push(plain(window, ink));
+            if left_out {
+                let used = spans.iter().map(ratatui::text::Span::width).sum::<usize>();
+                spans.push(plain(
+                    " ".repeat(room.saturating_sub(used).saturating_sub(LEFT_OUT.len())),
+                    quiet,
+                ));
+                spans.push(plain(LEFT_OUT, quiet.add_modifier(Modifier::ITALIC)));
+            }
+        } else {
+            let (prefix, rest) = split_chars(&window, lo);
+            let (hit, suffix) = split_chars(rest, hi.saturating_sub(lo));
+            let ink = context.add_modifier(Modifier::BOLD);
+            spans.extend([
+                plain(prefix, context),
+                plain(hit, if with { ink.bg(t.pair) } else { ink }),
+                plain(suffix, context),
+            ]);
+        }
+    }
+    // Lay the band below the evidence, not over its tints.
     finish(t, spans, width, false).style(Style::default().bg(band))
 }

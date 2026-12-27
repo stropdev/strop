@@ -12,7 +12,8 @@ pub(crate) struct BatchWrite {
     label: String,
     /// Worker identity and the file name at admission, even if later closed.
     pending: HashMap<WorkerId, String>,
-    wrote: usize,
+    written: Vec<String>,
+    focus: u64,
     failed: Vec<String>,
     /// The review whose heading reports the result.
     review: Option<DocumentId>,
@@ -31,7 +32,8 @@ impl Editor {
         let mut batch = BatchWrite {
             label: label.to_owned(),
             pending: HashMap::with_capacity(count),
-            wrote: 0,
+            written: Vec::new(),
+            focus: self.focus_epoch,
             failed: Vec::new(),
             review,
         };
@@ -72,7 +74,7 @@ impl Editor {
         };
         let batch = &mut self.changes.writes[index];
         match failure {
-            None => batch.wrote += 1,
+            None => batch.written.push(name),
             Some(reason) => batch.failed.push(format!("{name} ({reason})")),
         }
         if !batch.pending.is_empty() {
@@ -91,18 +93,20 @@ impl Editor {
             .any(|batch| batch.review == Some(review))
     }
 
-    fn report_batch_write(&mut self, batch: BatchWrite) {
+    fn report_batch_write(&mut self, mut batch: BatchWrite) {
+        batch.written.sort();
+        let wrote = batch.written.len();
         self.message = match batch.failed.as_slice() {
-            [] => format!("{}: wrote {} file(s)", batch.label, batch.wrote),
+            [] => format!("{}: wrote {wrote} file(s)", batch.label),
             failed => format!(
                 "{}: wrote {} file(s); could not write {}",
                 batch.label,
-                batch.wrote,
+                wrote,
                 failed.join(", ")
             ),
         };
         if let Some(review) = batch.review {
-            self.review_written(review, batch.wrote, &batch.failed);
+            self.review_written(review, &batch.written, &batch.failed, batch.focus);
         }
     }
 }

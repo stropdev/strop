@@ -163,6 +163,7 @@ pub enum SaveOutcome {
 #[derive(serde::Serialize, serde::Deserialize)]
 pub enum IoEvent {
     Open(Box<Completion<OpenKey, Opened>>),
+    CheckReplacement(Completion<DocumentId, ()>),
     Save(Box<Completion<SaveKey, SaveOutcome>>),
     Native(Box<Completion<native::NativeKey, native::NativeResult>>),
     Remote(super::remote::RemoteEvent),
@@ -304,6 +305,7 @@ impl Editor {
             IoEvent::Filesystem(event) => self.handle_filesystem(*event),
             IoEvent::NotifyReload(completion) => self.notify_reload_done(*completion),
             IoEvent::Open(completion) => self.open_done(*completion),
+            IoEvent::CheckReplacement(done) => super::changes::review::result::checked(self, done),
             IoEvent::Save(completion) => {
                 let request = completion.ticket.request;
                 if !self.end_engine_ticket(request, &completion.outcome) {
@@ -382,6 +384,7 @@ impl Editor {
     #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn io_channel_pending(&self) -> bool {
         !self.io.open.is_empty()
+            || self.review.checking_undo.is_some()
             || !self.directories.filters.is_empty()
             || self.filesystem.pending()
             || !self.io.saves.is_empty()

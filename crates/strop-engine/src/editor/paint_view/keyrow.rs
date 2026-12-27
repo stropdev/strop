@@ -18,7 +18,7 @@ pub fn bottom_row(editor: &Editor) -> Option<BottomRow> {
 fn hint(keys: &'static str, label: &'static str, rank: u8) -> KeyHint {
     KeyHint {
         keys,
-        label,
+        label: label.into(),
         short: None,
         rank,
     }
@@ -125,6 +125,31 @@ fn document(editor: &Editor) -> Option<KeyRow> {
         return None;
     }
     let current = editor.current();
+    if let Some(files) = editor.review.search_files(current) {
+        let mut hints = Vec::new();
+        if files != 0 {
+            let noun = if files == 1 { "file" } else { "files" };
+            hints.push(KeyHint {
+                label: format!("write {files} {noun}").into(),
+                short: Some(("enter", "write")),
+                ..hint("enter", "write", 0)
+            });
+        }
+        if editor.review_has_hunks(current) {
+            hints.push(hint("]c [c", "hunks", 1));
+        }
+        hints.push(KeyHint {
+            short: Some(("q", "back")),
+            ..hint("q", "back to search", 0)
+        });
+        return Some(surface("REVIEW", hints));
+    }
+    if editor.review.completed(current) {
+        return Some(surface(
+            "REVIEW",
+            vec![hint("u", "undo", 0), hint("q", "close", 0)],
+        ));
+    }
     if editor.review.live(current) || editor.filesystem.reviews(current) {
         let mut hints = Vec::new();
         if !editor.review_write_pending(current) {
@@ -222,10 +247,44 @@ fn picker(editor: &Editor) -> Option<KeyRow> {
     }
     let normal = p.input_normal();
     let search = p.kind == Kind::Search;
-    let replacing = glue.replacing();
     let read_only = editor
         .search_scope()
         .is_some_and(|scope| scope.root.local_path().is_none());
+    if glue.replacing() {
+        let needs_term =
+            !glue.has_replace_target() && !glue.query_diagnosed() && !p.input.text().is_empty();
+        let mut hints = Vec::new();
+        if let Some(count) = glue.review_count() {
+            hints.push(KeyHint {
+                keys: "enter",
+                label: format!("review {count}").into(),
+                short: None,
+                rank: 0,
+            });
+        }
+        if !read_only {
+            hints.push(hint("tab", "field", 1));
+        }
+        if p.current()
+            .is_some_and(|item| matches!(item.payload, strop_picker::Payload::Grep { .. }))
+        {
+            hints.extend([
+                chord("ctrl-x", "^x", "leave out hit", 2),
+                chord("ctrl-d", "^d", "file", 3),
+            ]);
+        }
+        // Keep the reason visible even when it cannot share the row with Esc.
+        hints.push(hint(
+            "esc",
+            if normal { "close" } else { "keys" },
+            u8::from(needs_term),
+        ));
+        let mut row = keys(chip(editor), hints);
+        if needs_term {
+            row.context = Some(("replace needs one search term".into(), String::new()));
+        }
+        return Some(row);
+    }
     let ready = p.error.is_none() && !glue.query_diagnosed() && !glue.partial_coverage;
     let included = p.rows.len() > p.excluded_count();
     let mut hints = Vec::new();
@@ -239,10 +298,6 @@ fn picker(editor: &Editor) -> Option<KeyRow> {
         Kind::Theme | Kind::TabSize => ("apply", can_open),
         Kind::Branches => ("switch", can_open),
         Kind::Actions => ("run", can_open),
-        Kind::Search if replacing => (
-            "review",
-            ready && !read_only && included && glue.has_replace_target(),
-        ),
         Kind::Files
         | Kind::Buffers
         | Kind::Symbols
@@ -337,12 +392,12 @@ mod tests {
     use super::*;
     use strop_core::{frontend_input::Key, Buffer};
 
-    fn hints(editor: &Editor, owner: &str) -> Vec<(&'static str, &'static str)> {
+    fn hints(editor: &Editor, owner: &str) -> Vec<(&'static str, std::borrow::Cow<'static, str>)> {
         let Some(BottomRow::Keys(row)) = bottom_row(editor) else {
             panic!("expected {owner} keys: {}", editor.message())
         };
         assert_eq!(row.chip.label, owner);
-        row.hints.iter().map(|h| (h.keys, h.label)).collect()
+        row.hints.into_iter().map(|h| (h.keys, h.label)).collect()
     }
 
     #[test]
@@ -378,14 +433,14 @@ mod tests {
         assert_eq!(
             offered,
             [
-                ("enter", "open"),
-                ("alt-v", "split right"),
-                ("alt-s", "split below"),
-                ("↑↓", "move"),
-                ("ctrl-r \"", "paste yank"),
-                ("ctrl-space", "filters"),
-                ("ctrl-c", "close"),
-                ("esc", "keys")
+                ("enter", "open".into()),
+                ("alt-v", "split right".into()),
+                ("alt-s", "split below".into()),
+                ("↑↓", "move".into()),
+                ("ctrl-r \"", "paste yank".into()),
+                ("ctrl-space", "filters".into()),
+                ("ctrl-c", "close".into()),
+                ("esc", "keys".into())
             ]
         );
         e.feed(Key::Down);
@@ -396,10 +451,10 @@ mod tests {
         assert_eq!(
             hints(&e, "FILES"),
             [
-                ("enter", "accept suggestion"),
-                ("↑↓", "choose"),
-                ("ctrl-c", "close"),
-                ("esc", "dismiss")
+                ("enter", "accept suggestion".into()),
+                ("↑↓", "choose".into()),
+                ("ctrl-c", "close".into()),
+                ("esc", "dismiss".into())
             ]
         );
         e.feed(Key::Down);
@@ -413,9 +468,9 @@ mod tests {
         e.feed(Key::Char('"'));
         e.wait_picker();
         assert_eq!(e.picker().unwrap().picker.input.text(), "one");
-        assert!(!hints(&e, "FILES").contains(&("ctrl-space", "filters")));
+        assert!(!hints(&e, "FILES").contains(&("ctrl-space", "filters".into())));
         e.feed(Key::Home);
-        assert!(hints(&e, "FILES").contains(&("ctrl-space", "filters")));
+        assert!(hints(&e, "FILES").contains(&("ctrl-space", "filters".into())));
         e.feed(Key::Enter);
         e.wait_io().unwrap();
         assert_eq!(
@@ -427,7 +482,7 @@ mod tests {
         e.feed(Key::Enter);
         assert!(e.picker().unwrap().picker.input.text().ends_with(':'));
         e.feed(Key::Esc);
-        assert_eq!(hints(&e, "FILES").last(), Some(&("esc", "close")));
+        assert_eq!(hints(&e, "FILES").last(), Some(&("esc", "close".into())));
         e.feed(Key::Esc);
         assert!(!e.picker_open());
     }
@@ -437,7 +492,7 @@ mod tests {
         let mut e = Editor::new_in(Buffer::from_text("one\ntwo\n"), "/project".into());
         e.feed_text("2yy");
         e.open_picker(strop_picker::Listing::Buffers);
-        assert!(!hints(&e, "BUFFERS").contains(&("ctrl-r \"", "paste yank")));
+        assert!(!hints(&e, "BUFFERS").contains(&("ctrl-r \"", "paste yank".into())));
     }
 
     #[test]
@@ -452,42 +507,57 @@ mod tests {
         e.wait_picker();
         let offered = hints(&e, "SEARCH");
         for hint in [
-            ("alt-v", "split right"),
-            ("alt-s", "split below"),
-            ("ctrl-x", "toggle hit"),
-            ("ctrl-d", "toggle file"),
-            ("ctrl-t", "replace"),
-            ("ctrl-o", "collect"),
+            ("alt-v", "split right".into()),
+            ("alt-s", "split below".into()),
+            ("ctrl-x", "toggle hit".into()),
+            ("ctrl-d", "toggle file".into()),
+            ("ctrl-t", "replace".into()),
+            ("ctrl-o", "collect".into()),
         ] {
             assert!(offered.contains(&hint));
         }
         for key in [Key::CtrlX, Key::CtrlD] {
             e.feed(key);
-            assert!(!hints(&e, "SEARCH").contains(&("ctrl-o", "collect")));
+            assert!(!hints(&e, "SEARCH").contains(&("ctrl-o", "collect".into())));
             e.feed(key);
-            assert!(hints(&e, "SEARCH").contains(&("ctrl-o", "collect")));
+            assert!(hints(&e, "SEARCH").contains(&("ctrl-o", "collect".into())));
         }
         e.feed(Key::CtrlT);
         e.paste_bracketed("bar");
-        assert!(hints(&e, "SEARCH").contains(&("tab", "field")));
+        assert!(hints(&e, "SEARCH").contains(&("tab", "field".into())));
         e.feed(Key::Tab);
-        assert!(hints(&e, "SEARCH").contains(&("enter", "open")));
+        assert!(hints(&e, "SEARCH").contains(&("enter", "open".into())));
         e.feed(Key::Tab);
-        assert!(hints(&e, "SEARCH").contains(&("enter", "review")));
+        assert!(hints(&e, "SEARCH").contains(&("enter", "review 1".into())));
+        for key in [Key::CtrlX, Key::CtrlD] {
+            e.feed(key);
+            assert!(!hints(&e, "SEARCH").iter().any(|(key, _)| *key == "enter"));
+            e.feed(key);
+            assert!(hints(&e, "SEARCH").contains(&("enter", "review 1".into())));
+        }
         assert!(!hints(&e, "SEARCH")
             .iter()
             .any(|(key, _)| key.starts_with("alt-")));
         e.feed_text("<a-v><a-s>");
-        assert!(hints(&e, "SEARCH").contains(&("enter", "review")));
+        assert!(hints(&e, "SEARCH").contains(&("enter", "review 1".into())));
         assert!(!e.input_normal());
         e.feed(Key::Enter);
         e.wait_io().unwrap();
-        assert_eq!(hints(&e, "REVIEW"), [("enter", "apply"), ("q", "cancel")]);
+        assert_eq!(
+            hints(&e, "REVIEW"),
+            [
+                ("enter", "write 1 file".into()),
+                ("]c [c", "hunks".into()),
+                ("q", "back to search".into())
+            ]
+        );
         e.feed(Key::Enter);
         e.wait_io().unwrap();
         assert_eq!(std::fs::read_to_string(&file).unwrap(), "alpha bar\n");
-        assert_eq!(hints(&e, "REVIEW"), [("u", "revert"), ("q", "close")]);
-        e.feed_text("u");
+        assert_eq!(e.message(), "Replaced 1 in 1 file, all written.");
+        e.feed_text(" a");
+        e.wait_picker();
+        e.feed(Key::Enter);
         e.wait_io().unwrap();
         assert_eq!(std::fs::read_to_string(&file).unwrap(), "alpha foo\n");
     }
@@ -503,9 +573,9 @@ mod tests {
         assert_eq!(
             hints(&e, "SEARCH"),
             [
-                ("ctrl-space", "filters"),
-                ("ctrl-c", "close"),
-                ("esc", "keys")
+                ("ctrl-space", "filters".into()),
+                ("ctrl-c", "close".into()),
+                ("esc", "keys".into())
             ]
         );
     }
@@ -520,7 +590,11 @@ mod tests {
         e.wait_io().unwrap();
         assert_eq!(
             hints(&e, "FOLDER"),
-            [("enter", "open"), ("-", "up"), ("g.", "dotfiles")]
+            [
+                ("enter", "open".into()),
+                ("-", "up".into()),
+                ("g.", "dotfiles".into())
+            ]
         );
         let hidden = e.directory().unwrap().show_hidden;
         e.feed_text("g.");
@@ -532,10 +606,13 @@ mod tests {
         e.feed(Key::Enter);
         e.wait_io().unwrap();
         e.feed_text("onew.txt<esc>");
-        assert_eq!(hints(&e, "FOLDER"), [("-", "up"), (":w", "review")]);
+        assert_eq!(
+            hints(&e, "FOLDER"),
+            [("-", "up".into()), (":w", "review".into())]
+        );
         e.feed_text(":w<cr>");
         e.wait_io().unwrap();
-        assert!(hints(&e, "REVIEW").contains(&("q", "cancel")));
+        assert!(hints(&e, "REVIEW").contains(&("q", "cancel".into())));
         e.feed_text("q");
         assert!(e.directory().is_some());
         assert!(!root.path().join("child/new.txt").exists());
@@ -545,9 +622,12 @@ mod tests {
     fn undo_header_is_not_a_revision_and_cards_do_not_take_the_row() {
         let mut e = Editor::new_in(Buffer::from_text("one\n"), "/project".into());
         e.feed_text("A!<esc> ugg");
-        assert_eq!(hints(&e, "UNDO"), [("j k", "move"), ("q", "close")]);
+        assert_eq!(
+            hints(&e, "UNDO"),
+            [("j k", "move".into()), ("q", "close".into())]
+        );
         e.feed_text("j");
-        assert!(hints(&e, "UNDO").contains(&("enter", "restore")));
+        assert!(hints(&e, "UNDO").contains(&("enter", "restore".into())));
         e.feed_text("kq");
         assert!(matches!(bottom_row(&e), Some(BottomRow::Status(_))));
         e.fixture_set_hover_card(Some("docs".into()));

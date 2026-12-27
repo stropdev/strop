@@ -4,6 +4,7 @@
 
 use strop_core::id::{DisplayColumn, DocumentId};
 use strop_paint::geometry::{number_gutter, Gutter, BLAME_GUTTER_WIDTH, LIST_GUTTER};
+use strop_paint::source::RowFacts;
 use strop_paint::ViewGeometry;
 
 use super::{Editor, PreparedPicker, Surface};
@@ -28,6 +29,12 @@ impl Editor {
         // help has no line numbers (0112 decision 9)
         if buffer.help_page().is_some() {
             return (Gutter::List, LIST_GUTTER);
+        }
+        if matches!(
+            self.review_row(doc, 0),
+            Some(crate::editor::ReviewRow::SearchHeading { .. })
+        ) {
+            return (Gutter::Review, LIST_GUTTER);
         }
         match buffer.surface_payload() {
             Some(Surface::Diff { hunks, .. }) => (Gutter::Pair, hunks.gutter_width()),
@@ -59,13 +66,17 @@ impl Editor {
     }
 
     /// The inset for one row of the pane's text budget (no scrollbar).
-    /// Only expanded status lines add columns to the fixed margin.
+    /// Expanded status and replacement diff lines share the two-sided rail.
     pub fn row_inset(&self, doc: DocumentId, line: usize, budget: usize) -> usize {
         let fixed = self.left_inset(doc);
         match self.doc(doc).surface_payload() {
             Some(Surface::Status { view, .. }) => {
                 fixed.saturating_add(view.rail(line, budget.saturating_sub(fixed)).width())
             }
+            None => fixed.saturating_add(
+                self.review_rail(doc, line, budget.saturating_sub(fixed))
+                    .width(),
+            ),
             _ => fixed,
         }
     }

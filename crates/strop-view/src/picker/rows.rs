@@ -25,13 +25,11 @@ mod search;
 mod tests;
 
 use file::file_row;
-pub(in crate::picker) use search::file_count;
-use search::{file_header, search_rows};
+use search::{file_header, search_row, with_header, SearchMode};
 use strop_paint::rows::place::{file_name_column, PlaceRow};
 
 /// The main results list: one display line per logical row, plus a
-/// header line wherever a Search hit opens a new file group; replace
-/// mode adds the delta line under each hit.
+/// header line wherever a Search hit opens a new file group.
 pub(super) fn render_results(
     frame: &mut Frame,
     t: &Tokens,
@@ -104,9 +102,8 @@ pub(super) fn render_results(
         0
     };
     // the lines of the list come from `strop_paint::results`, which a click
-    // on the list reads too; a row that takes several lines draws them all
-    // at its first
-    for slot in strop_paint::results::lines(picker, replacer.is_some(), height) {
+    // on the list reads too
+    for slot in strop_paint::results::lines(picker, height) {
         if lines.len() >= height {
             break;
         }
@@ -123,26 +120,37 @@ pub(super) fn render_results(
             (_, _) => None,
         };
         match (slot.part, grep) {
-            (strop_paint::results::Part::Header, Some(location)) => lines.push(file_header(
-                t,
-                location,
-                root,
-                picker.file_match_count(row.item),
-                area.width,
-            )),
-            (strop_paint::results::Part::Row(0), Some(location)) => {
+            (strop_paint::results::Part::Header, Some(location)) => {
+                let header = if picker.replacement_visible {
+                    with_header
+                } else {
+                    file_header
+                };
+                lines.push(header(
+                    t,
+                    location,
+                    root,
+                    picker.file_match_count(row.item),
+                    area.width,
+                ));
+            }
+            (strop_paint::results::Part::Row, Some(location)) => {
                 let tab = tab_for_path(location);
-                lines.extend(search_rows(
+                lines.push(search_row(
                     t,
                     item,
-                    replacer,
+                    if picker.replacement_visible {
+                        SearchMode::With(replacer)
+                    } else {
+                        SearchMode::Find
+                    },
                     picker.is_excluded(row.item),
                     area.width,
                     active,
                     tab,
                 ));
             }
-            (strop_paint::results::Part::Row(0), None) => lines.push(match picker.kind {
+            (strop_paint::results::Part::Row, None) => lines.push(match picker.kind {
                 strop_picker::Kind::Symbols | strop_picker::Kind::WorkspaceSymbols => {
                     symbol_row(t, item, match_cols, area.width, active)
                 }
@@ -197,9 +205,7 @@ pub(super) fn render_results(
                     generic_row(t, item, match_cols, area.width, active)
                 }
             }),
-            // the lines after a row's first were drawn with it
-            (strop_paint::results::Part::Header, None)
-            | (strop_paint::results::Part::Row(_), _) => {}
+            (strop_paint::results::Part::Header, None) => {}
         }
     }
     lines.truncate(height);

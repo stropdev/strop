@@ -207,9 +207,11 @@ fn deferred_grammar_keeps_typeahead_repeat_and_macro_order_in_full_replay() {
 #[test]
 fn a_project_hit_walk_replays_without_the_project_files() {
     let directory = tempfile::tempdir().unwrap();
-    let root = directory.path();
-    let script = root.join("walk.keys");
-    let trace = root.join("walk.jsonl");
+    // A partially typed Search query must never search its own growing log.
+    let project = tempfile::tempdir().unwrap();
+    let root = project.path();
+    let script = directory.path().join("walk.keys");
+    let trace = directory.path().join("walk.jsonl");
     let a = root.join("a.txt");
     let b = root.join("b.txt");
     std::fs::write(&a, "a.b\naxb\nagain a.b\n").unwrap();
@@ -232,6 +234,44 @@ fn a_project_hit_walk_replays_without_the_project_files() {
     let replay = successful(run(root, &["replay".as_ref(), trace.as_os_str()]));
     let state: Value = serde_json::from_str(&replay).unwrap();
     assert_eq!(state["cursor"], 8);
+}
+
+#[test]
+fn replacement_and_guarded_undo_replay_without_touching_the_files() {
+    let directory = tempfile::tempdir().unwrap();
+    let project = tempfile::tempdir().unwrap();
+    let root = project.path();
+    let script = directory.path().join("replace.keys");
+    let trace = directory.path().join("replace.jsonl");
+    let a = root.join("a.txt");
+    let b = root.join("b.txt");
+    std::fs::write(&a, "old here\n").unwrap();
+    std::fs::write(&b, "also old\n").unwrap();
+    std::fs::write(&script, "keys <space>Rglob:*.txt<space>old\nsettle\nkeys <tab>new<cr>\nsettle\nkeys <cr>\nsettle\nframe\nkeys <space>a\nsettle\nkeys <cr>\nsettle\nstate\n").unwrap();
+    let output = successful(run(
+        root,
+        &[
+            "headless".as_ref(),
+            script.as_os_str(),
+            a.as_os_str(),
+            log_flag(&trace).as_os_str(),
+            "--log-content".as_ref(),
+        ],
+    ));
+    assert!(
+        output.contains("Replaced 2 in 2 files, all written."),
+        "{output}"
+    );
+    assert!(
+        output.contains("undo replacement: wrote 2 file(s)"),
+        "{output}"
+    );
+    std::fs::remove_file(&a).unwrap();
+    std::fs::remove_file(&b).unwrap();
+    let replay = successful(run(root, &["replay".as_ref(), trace.as_os_str()]));
+    let state: Value = serde_json::from_str(&replay).unwrap();
+    assert_eq!(state["message"], "undo replacement: wrote 2 file(s)");
+    assert!(!a.exists() && !b.exists());
 }
 
 #[test]

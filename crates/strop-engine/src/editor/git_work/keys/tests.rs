@@ -131,3 +131,38 @@ fn cc_checks_the_section_not_the_markers() {
     view.install(tree, vec![]);
     assert!(matches!(commit(&view), Action::Commit { amend: false }));
 }
+
+#[test]
+fn counted_status_stops_use_files_only_without_expanded_hunks() {
+    let mut view = snapshot();
+    view.rows = vec![StatusRow::Head, StatusRow::File(0), StatusRow::File(1)];
+    assert_eq!(
+        status_step(&view, 0, true, 2),
+        Movement {
+            target: Some(2),
+            boundary: None
+        }
+    );
+    assert_eq!(
+        status_step(&view, 2, false, usize::MAX),
+        Movement {
+            target: Some(1),
+            boundary: Some("no more files")
+        }
+    );
+    view.rows.push(StatusRow::HunkHeader { entry: 1, hunk: 0 });
+    assert_eq!(
+        status_step(&view, 0, true, 1),
+        Movement {
+            target: Some(3),
+            boundary: None
+        }
+    );
+    assert_eq!(
+        status_step(&view, 3, false, 1),
+        Movement {
+            target: None,
+            boundary: Some("no more hunks")
+        }
+    );
+}

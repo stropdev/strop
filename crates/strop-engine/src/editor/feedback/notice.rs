@@ -37,7 +37,7 @@ mod tests {
             text: text.into(),
             hints: vec![KeyHint {
                 keys: "]q",
-                label: "next",
+                label: "next".into(),
                 short: None,
                 rank: 0,
             }],

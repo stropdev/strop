@@ -10,10 +10,10 @@ pub enum BottomRow {
     Keys(KeyRow),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KeyHint {
     pub keys: &'static str,
-    pub label: &'static str,
+    pub label: std::borrow::Cow<'static, str>,
     pub short: Option<(&'static str, &'static str)>,
     /// Higher ranks leave first. Zero stays until the row is physically too small.
     pub rank: u8,
@@ -118,7 +118,7 @@ fn fit_line(line: Line<'_>, columns: usize) -> Vec<Piece<'_>> {
             let (key, label) = hint
                 .short
                 .filter(|_| short)
-                .unwrap_or((hint.keys, hint.label));
+                .unwrap_or((hint.keys, hint.label.as_ref()));
             pieces.extend([
                 Piece::Gap(if i == 0 { 2 } else { 3 }),
                 Piece::Keys(key),
@@ -180,13 +180,13 @@ mod tests {
         let hints = [
             KeyHint {
                 keys: "ctrl-c",
-                label: "cancel",
+                label: "cancel".into(),
                 short: Some(("^c", "cancel")),
                 rank: 0,
             },
             KeyHint {
                 keys: "?",
-                label: "help",
+                label: "help".into(),
                 short: None,
                 rank: 1,
             },
@@ -211,37 +211,37 @@ mod tests {
             hints: vec![
                 KeyHint {
                     keys: "enter",
-                    label: "open",
+                    label: "open".into(),
                     short: None,
                     rank: 0,
                 },
                 KeyHint {
                     keys: "alt-v",
-                    label: "split right",
+                    label: "split right".into(),
                     short: Some(("alt-v", "right")),
                     rank: 1,
                 },
                 KeyHint {
                     keys: "alt-s",
-                    label: "split below",
+                    label: "split below".into(),
                     short: Some(("alt-s", "below")),
                     rank: 1,
                 },
                 KeyHint {
                     keys: "ctrl-x",
-                    label: "close",
+                    label: "close".into(),
                     short: Some(("^x", "close")),
                     rank: 2,
                 },
                 KeyHint {
                     keys: "ctrl-space",
-                    label: "filters",
+                    label: "filters".into(),
                     short: Some(("^space", "filters")),
                     rank: 3,
                 },
                 KeyHint {
                     keys: "esc",
-                    label: "close",
+                    label: "close".into(),
                     short: None,
                     rank: 0,
                 },
@@ -272,10 +272,10 @@ mod tests {
             for (i, piece) in pieces.iter().enumerate() {
                 if let Piece::Keys(key) = piece {
                     assert!(row.hints.iter().any(|h| {
-                        let matches = |(k, label)| {
+                        let matches = |(k, label): (&str, &str)| {
                             *key == k && pieces.get(i + 2) == Some(&Piece::Quiet(label))
                         };
-                        matches((h.keys, h.label)) || h.short.is_some_and(matches)
+                        matches((h.keys, h.label.as_ref())) || h.short.is_some_and(matches)
                     }));
                 }
             }

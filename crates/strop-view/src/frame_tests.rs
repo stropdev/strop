@@ -286,7 +286,7 @@ fn respawn_never_renders_stale_rows() {
     e.feed_text("b"); // respawn: items + rows both clear
     let frame = crate::frame_string(&mut e, 80, 20).unwrap();
     assert!(
-        frame.contains("Find alphab") && frame.contains("With"),
+        frame.contains("Find  alphab") && frame.contains("With"),
         "{frame}"
     );
     assert!(frame.contains("preparing results…"), "{frame}");
@@ -454,18 +454,38 @@ fn same_line_replacements_share_one_exact_styled_review() {
     assert_eq!(text.matches("+bar bar").count(), 1, "{text}");
     let removed = editor.buf().line_of(text.find("-foo foo").unwrap()) as u16;
     let added = editor.buf().line_of(text.find("+bar bar").unwrap()) as u16;
-    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(80, 24)).unwrap();
-    terminal
-        .draw(|frame| crate::paint_editor(&mut editor, frame))
-        .unwrap();
-    let grid = terminal.backend().buffer();
-    let text_column = editor.left_inset(editor.current()) as u16;
-    assert_eq!(grid[(text_column, removed)].fg, crate::tokens().diff_del);
-    assert_eq!(grid[(text_column, added)].fg, crate::tokens().diff_add);
-    assert_ne!(
-        grid[(text_column, removed)].bg,
-        grid[(text_column, added)].bg
-    );
+    let t = crate::tokens();
+    for (width, prefix) in [(80, 10), (48, 2)] {
+        let mut terminal =
+            ratatui::Terminal::new(ratatui::backend::TestBackend::new(width, 24)).unwrap();
+        terminal
+            .draw(|frame| crate::paint_editor(&mut editor, frame))
+            .unwrap();
+        let grid = terminal.backend().buffer();
+        let row = |y: u16| {
+            (0..width)
+                .map(|x| grid[(x, y)].symbol())
+                .collect::<String>()
+        };
+        assert!(row(0).contains("2 in 1 file"));
+        assert!(row(2).contains("+1 -1"));
+        if width == 80 {
+            assert_eq!(grid[(4, removed)].symbol(), "1");
+            assert_eq!(grid[(8, removed)].symbol(), " ");
+            assert_eq!(grid[(4, added)].symbol(), " ");
+            assert_eq!(grid[(8, added)].symbol(), "1");
+        }
+        for (y, sign, tint, emphasis) in [
+            (removed, "-", t.diff_del_bg, t.diff_del_strong_bg),
+            (added, "+", t.diff_add_bg, t.diff_add_strong_bg),
+        ] {
+            assert_eq!(grid[(prefix, y)].symbol(), sign);
+            assert_eq!(grid[(prefix, y)].bg, tint);
+            assert_eq!(grid[(prefix + 1, y)].bg, emphasis);
+            assert_eq!(grid[(prefix + 4, y)].bg, t.base);
+            assert_eq!(grid[(prefix + 5, y)].bg, emphasis);
+        }
+    }
     editor.feed(Key::Enter);
     assert_eq!(editor.doc(source).buf().text().to_string(), "bar bar\n");
 }

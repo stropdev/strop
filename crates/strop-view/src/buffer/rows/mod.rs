@@ -14,6 +14,7 @@ mod commit_message;
 mod guides;
 mod overlays;
 mod owner;
+mod review;
 mod substitute;
 use collection::CollectionProjection;
 use owner::{Cells, Pane, Row};
@@ -79,8 +80,10 @@ pub(super) fn render_pane(
     let blame = body.blame;
     let inset = blame.map_or(0, |_| strop_paint::geometry::BLAME_GUTTER_WIDTH) + number_width;
     let width = usize::from(area.width).saturating_sub(inset);
+    let review = gutter_kind == strop_paint::geometry::Gutter::Review;
     let extra_gutter = |line| match surface {
         Some(strop_paint::surface::SurfaceView::Status { view }) => view.rail(line, width).width(),
+        None if review => body.rows.review_rail(view.doc, line, width).width(),
         _ => 0,
     };
     let cells = Cells {
@@ -126,7 +129,7 @@ pub(super) fn render_pane(
             let mut out = RowPainter::new(cells_buf, area, row as u16);
             if !shown.contains(&line_idx) {
                 margins.paint(&mut out, scratch, t, line_idx);
-                if directory.is_none() {
+                if directory.is_none() && !review {
                     out.text("~", Style::default().fg(t.faint));
                 }
                 out.pad();
@@ -193,6 +196,7 @@ pub(super) fn render_pane(
                 Some((line, emphasis)) => (Some(line), emphasis),
                 None => (None, None),
             };
+            style.search_line = painted.search_line;
             style.ellipsis = painted.cut;
             style.note = painted.note.or_else(|| {
                 cursor
@@ -219,6 +223,7 @@ pub(super) fn render_pane(
     if let Some(analysis) = analysis.filter(|_| {
         width > 0
             && !shown.is_empty()
+            && !review
             && !matches!(
                 surface,
                 Some(strop_paint::surface::SurfaceView::Status { .. })

@@ -19,7 +19,10 @@ pub(super) fn picker_view(editor: &Editor) -> Option<PickerView<'_>> {
             selected: list.selected,
         }),
         prepared,
-        replacer: editor.search_replacer(),
+        replacer: glue.search_replacer(),
+        review_deletion: glue.replacing()
+            && glue.picker.replace_input.text().is_empty()
+            && glue.review_count().is_some(),
         cwd: editor.cwd(),
         tab_widths: TabWidths::new(|location| editor.tab_width_for_location(location)),
         applied_theme: editor.theme(),

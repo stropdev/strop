@@ -4,11 +4,11 @@
 //! chain of checks. The owner is computed as data, then painted into one
 //! `Painted` row the pane composes overlays over.
 
-use ratatui::style::{Color, Modifier, Style};
+use ratatui::style::{Modifier, Style};
 
 use super::{collection, commit_message, directory, PaneView};
 use crate::block::gutter;
-use crate::block::{diff_line, Painted};
+use crate::block::Painted;
 use crate::diff;
 use crate::style::Tokens;
 use strop_paint::geometry::Gutter;
@@ -39,7 +39,7 @@ pub(super) enum Owner<'a> {
     /// A directory listing's row.
     Directory(&'a dyn DirectoryRows),
     /// A row of the review buffer (0094).
-    Review(ReviewRow),
+    Review(&'a ReviewRow),
     Block(Block<'a>),
 }
 
@@ -56,7 +56,7 @@ impl<'a> Pane<'a> {
     /// The owner of line `line`; `info` is the collection's row facts.
     pub(super) fn owner(
         &self,
-        view: &PaneView<'_>,
+        view: &PaneView<'a>,
         line: usize,
         info: Option<&'a CollectionRowInfo>,
     ) -> Owner<'a> {
@@ -72,7 +72,7 @@ impl<'a> Pane<'a> {
             (Gutter::List, Some(SurfaceView::Status { view })) => Owner::Block(Block::Status(view)),
             (Gutter::List, Some(surface)) => Owner::Block(Block::List(surface)),
             (Gutter::Pair | Gutter::List, None) => file,
-            (Gutter::Lines, _) => match self.directory {
+            (Gutter::Review | Gutter::Lines, _) => match self.directory {
                 Some(directory) => Owner::Directory(directory),
                 None => view
                     .body
@@ -170,17 +170,11 @@ impl<'a> Owner<'a> {
                 }
             }
             Owner::Review(review) => {
-                let (row_fg, row_bg) = review_inks(t, *review);
-                Painted {
-                    gutter: numbered(t, view, row, cells.gutter),
-                    row_fg,
-                    row_bg: if row.cursor {
-                        Some(t.cursorline)
-                    } else {
-                        row_bg
-                    },
-                    ..Default::default()
+                let mut painted = super::review::painted(t, review, view, row, cells.text);
+                if view.body.gutter == Gutter::Lines {
+                    painted.gutter = numbered(t, view, row, cells.gutter);
                 }
+                painted
             }
             Owner::File { commit_message } => Painted {
                 gutter: numbered(t, view, row, cells.gutter),
@@ -220,24 +214,6 @@ fn list_blank(t: &Tokens, cursor: bool) -> Painted<'static> {
         ),
         row_bg: cursor.then_some(t.cursorline),
         ..Default::default()
-    }
-}
-
-fn review_inks(t: &Tokens, row: ReviewRow) -> (Option<Color>, Option<Color>) {
-    use strop_git::LineOrigin;
-    match row {
-        ReviewRow::Heading | ReviewRow::File => (Some(t.text), None),
-        ReviewRow::Hunk => (Some(t.muted), Some(t.surface)),
-        ReviewRow::Removed => (
-            Some(t.diff_del),
-            diff_line::origin_bg(t, LineOrigin::Deletion),
-        ),
-        ReviewRow::Added => (
-            Some(t.diff_add),
-            diff_line::origin_bg(t, LineOrigin::Addition),
-        ),
-        ReviewRow::Warning => (Some(t.warning), None),
-        ReviewRow::Context => (None, None),
     }
 }
 

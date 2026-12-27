@@ -2,6 +2,8 @@
 //! the refused targets named at its end, and the buffer that holds them.
 use strop_core::id::DocumentId;
 use strop_core::Buffer;
+use strop_paint::rows::review::SearchTitle;
+use strop_paint::rows::status::StatusRail;
 
 use super::render::{self, ReviewBuffer};
 use super::{refused_suffix, ChangeProposal, ReviewRow, HEADING_ROWS};
@@ -57,7 +59,9 @@ impl Editor {
         let end = doc
             .buf()
             .line_start(HEADING_ROWS.min(doc.buf().last_content_line() + 1));
-        let text = format!("{heading}\n{next}\n");
+        // A failure can name a path containing a line break. Keep the two
+        // heading lines in lockstep with their metadata.
+        let text = format!("{}\n{}\n", one_line(heading), one_line(next));
         let published = self.generate(buffer, strop_core::Range::charwise(0, end), &text);
         if let Err(error) = published {
             self.message = format!("review heading update failed: {error}");
@@ -65,11 +69,13 @@ impl Editor {
         }
         if let Some(rows) = self.review.rows.get_mut(&buffer) {
             if let Some(first) = rows.first_mut() {
-                *first = if warning {
-                    ReviewRow::Warning
-                } else {
-                    ReviewRow::Heading
-                };
+                match first {
+                    ReviewRow::SearchHeading { title, .. } => {
+                        *title = SearchTitle::Report { warning }
+                    }
+                    _ if warning => *first = ReviewRow::Warning,
+                    _ => *first = ReviewRow::Heading,
+                }
             }
         }
         let revision = self.doc(buffer).buf().revision();
@@ -96,7 +102,13 @@ impl Editor {
             };
             match self.docs.get(target.document) {
                 Some(document) => {
-                    match render::file_diff(&label, document.buf(), target.base, &target.edits) {
+                    match render::file_diff(
+                        render::Format::Unified,
+                        &label,
+                        document.buf(),
+                        target.base,
+                        &target.edits,
+                    ) {
                         Ok(diff) => view.append(diff),
                         Err(error) => {
                             view.line(&format!("refused: {label} — {error}"), ReviewRow::Warning)
@@ -167,15 +179,82 @@ impl Editor {
         let Some(id) = self.next_review_id() else {
             return;
         };
-        let mut text = Self::review_head(&plan);
-        let included: usize = plan.documents.iter().map(|doc| doc.edits.len()).sum();
+        let Some(glue) = self
+            .picker
+            .iter()
+            .chain(self.retained_search.iter())
+            .find(|glue| {
+                glue.search
+                    .as_ref()
+                    .is_some_and(|search| search.stamp == stamp)
+            })
+        else {
+            return;
+        };
+        let find = one_line(glue.picker.input.text());
+        let with = one_line(glue.picker.replace_input.text());
+        let mut heading = if with.is_empty() {
+            String::from("Delete ")
+        } else {
+            String::from("Replace ")
+        };
+        let start = heading.len();
+        heading.push_str(&find);
+        let find = start..heading.len();
+        let with = (!with.is_empty()).then(|| {
+            heading.push_str(" with ");
+            let start = heading.len();
+            heading.push_str(&with);
+            start..heading.len()
+        });
+        let title = SearchTitle::Plan {
+            find,
+            with,
+            included: plan.documents.iter().map(|doc| doc.edits.len()).sum(),
+            files: plan.documents.len(),
+        };
+        let mut has_hunks = false;
+        let mut largest = 0;
+        for row in &body.rows {
+            if let ReviewRow::SearchLine(line) = row {
+                has_hunks |= line.hunk_start;
+                largest = largest.max(line.old.max(line.new).unwrap_or(0));
+            }
+        }
+        let rail = StatusRail::measured(largest);
+        let mut text = ReviewBuffer::default();
         text.line(
-            &format!("{included} matches included, {excluded} excluded"),
-            ReviewRow::Context,
+            &heading,
+            ReviewRow::SearchHeading {
+                title,
+                rail,
+                has_hunks,
+            },
         );
+        let mut detail = match excluded {
+            0 => String::new(),
+            count => format!("{count} left out"),
+        };
+        if !plan.refused.is_empty() {
+            if !detail.is_empty() {
+                detail.push_str(", ");
+            }
+            detail.push_str(&format!("{} refused", plan.refused.len()));
+        }
+        text.line(&detail, ReviewRow::Context);
         text.append(body);
         Self::review_refusals(&mut text, &plan);
         self.publish_review(id, plan, text, Some(stamp), focus);
+    }
+
+    pub(crate) fn review_has_hunks(&self, document: DocumentId) -> bool {
+        matches!(
+            self.review_row(document, 0),
+            Some(ReviewRow::SearchHeading {
+                has_hunks: true,
+                ..
+            })
+        )
     }
 
     pub(super) fn publish_review(
@@ -228,6 +307,15 @@ impl Editor {
         }) else {
             return;
         };
+        if focus && search.is_some() {
+            if let Some(first) = text
+                .rows
+                .iter()
+                .position(|row| matches!(row, ReviewRow::SearchFile { .. }))
+            {
+                self.set_head(self.buf().line_start(first));
+            }
+        }
         self.review.rows.insert(buffer, text.rows);
         self.review.pending = Some(ChangeProposal {
             plan,
@@ -237,6 +325,10 @@ impl Editor {
             applied: Vec::new(),
             unreverted: Vec::new(),
         });
+        if focus && search.is_some() {
+            self.message.clear();
+            return;
+        }
         self.message = refused_suffix(format!("{producer}: review of {files} file(s)"), refused)
             + if focus {
                 " — Enter applies and writes"
@@ -282,4 +374,8 @@ impl Editor {
             self.retire_review(&proposal, "is stale: Search changed; prepare a new one");
         }
     }
+}
+
+fn one_line(text: &str) -> String {
+    text.replace(['\r', '\n'], "�")
 }

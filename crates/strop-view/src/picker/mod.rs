@@ -23,26 +23,6 @@ use rows::render_results;
 use super::card::Card;
 use super::style::Tokens;
 
-#[derive(Clone, Copy)]
-enum EditSide {
-    Old,
-    New,
-}
-
-impl EditSide {
-    /// Each field and the corresponding edit in every row share one ink.
-    fn ink(self, t: &Tokens) -> Style {
-        let (fg, bg) = match self {
-            Self::Old => (t.diff_del, t.diff_del_bg),
-            Self::New => (t.diff_add, t.diff_add_bg),
-        };
-        Style::default()
-            .fg(t.readable(fg, bg))
-            .bg(bg)
-            .add_modifier(Modifier::BOLD)
-    }
-}
-
 /// Keep the pane readable above a dock.
 fn dim_backdrop(t: &Tokens, frame: &mut Frame, area: Rect) {
     for y in area.y..area.bottom() {
@@ -85,15 +65,23 @@ fn count_note(picker: &strop_picker::Picker, streaming: bool) -> String {
     let shown = picker.rows.len();
     let tail = if streaming { "…" } else { "" };
     if picker.kind == strop_picker::Kind::Search {
-        let included = total.saturating_sub(picker.excluded_count());
-        let files = rows::file_count(picker);
-        return format!(
-            "{} hit{} · {} file{}{tail}",
+        let excluded = picker.excluded_count();
+        let included = total.saturating_sub(excluded);
+        let files = picker.included_file_count();
+        let mut note = format!(
+            "{} hit{} · {} file{}",
             grouped(included),
             if included == 1 { "" } else { "s" },
             grouped(files),
             if files == 1 { "" } else { "s" },
         );
+        if picker.replacement_visible && excluded > 0 {
+            note.push_str(" · ");
+            note.push_str(&grouped(excluded));
+            note.push_str(" left out");
+        }
+        note.push_str(tail);
+        return note;
     }
     if shown != total {
         format!("{} of {}{tail}", grouped(shown), grouped(total))

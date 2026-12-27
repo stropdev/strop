@@ -10,6 +10,7 @@ use strop_core::id::DocumentId;
 use crate::analysis::FrameAnalysis;
 use crate::rows::collection::CollectionRowInfo;
 use crate::rows::review::ReviewRow;
+use crate::rows::status::StatusRail;
 
 /// Collection rows, review rows and named lines.
 pub trait RowFacts {
@@ -20,7 +21,17 @@ pub trait RowFacts {
     /// The collection's title.
     fn collection_title(&self, doc: DocumentId) -> Option<&str>;
     /// What row `line` of the review buffer is.
-    fn review_row(&self, doc: DocumentId, line: usize) -> Option<ReviewRow>;
+    fn review_row(&self, doc: DocumentId, line: usize) -> Option<&ReviewRow>;
+    /// The same inset for caret, mouse and paint, including after a report
+    /// has replaced the initial heading.
+    fn review_rail(&self, doc: DocumentId, line: usize, available: usize) -> StatusRail {
+        if let Some(ReviewRow::SearchLine(_)) = self.review_row(doc, line) {
+            if let Some(ReviewRow::SearchHeading { rail, .. }) = self.review_row(doc, 0) {
+                return rail.fit(available);
+            }
+        }
+        StatusRail::default()
+    }
     /// The lines (first, last) a range being typed on the command line
     /// names, when it parses.
     fn named_lines(&self) -> Option<(usize, usize)>;
@@ -56,7 +67,7 @@ impl RowFacts for NoRows {
     fn collection_title(&self, _: DocumentId) -> Option<&str> {
         None
     }
-    fn review_row(&self, _: DocumentId, _: usize) -> Option<ReviewRow> {
+    fn review_row(&self, _: DocumentId, _: usize) -> Option<&ReviewRow> {
         None
     }
     fn named_lines(&self) -> Option<(usize, usize)> {

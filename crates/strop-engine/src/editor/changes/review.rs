@@ -17,6 +17,7 @@ use crate::editor::Editor;
 pub(crate) mod prepare;
 mod present;
 pub(crate) mod render;
+pub(crate) mod result;
 use render::ReviewBuffer;
 
 pub use strop_paint::rows::review::ReviewRow;
@@ -35,6 +36,9 @@ pub(crate) struct ReviewState {
     seq: usize,
     /// The live review, awaiting `Enter` or already applied.
     pending: Option<ChangeProposal>,
+    writing: std::collections::HashMap<DocumentId, result::Accepted>,
+    pub(crate) result: Option<result::Receipt>,
+    pub(crate) checking_undo: Option<strop_core::worker::Ticket<DocumentId>>,
     pub(crate) preparing: Option<prepare::Preparation>,
     rows: std::collections::HashMap<DocumentId, Vec<ReviewRow>>,
 }
@@ -47,14 +51,43 @@ impl ReviewState {
             tx: prepare::ReviewTx(events),
             seq: 0,
             pending: None,
+            writing: std::collections::HashMap::new(),
+            result: None,
+            checking_undo: None,
             preparing: None,
             rows: std::collections::HashMap::new(),
         }
     }
 
     pub(crate) fn forget(&mut self, document: DocumentId) -> Option<ChangeProposal> {
-        self.rows.remove(&document);
+        let rows = self.rows.remove(&document);
+        if let Some(accepted) = self.writing.get_mut(&document) {
+            accepted.receipt.closed_rows = rows;
+        } else if let Some(result) = self
+            .result
+            .as_mut()
+            .filter(|result| result.buffer == document)
+        {
+            result.closed_rows = rows;
+        }
         self.pending.take_if(|proposal| proposal.buffer == document)
+    }
+
+    pub(crate) fn search_files(&self, document: DocumentId) -> Option<usize> {
+        self.pending
+            .as_ref()
+            .filter(|proposal| {
+                proposal.buffer == document
+                    && proposal.search.is_some()
+                    && proposal.applied.is_empty()
+            })
+            .map(|proposal| proposal.plan.documents.len())
+    }
+
+    pub(crate) fn completed(&self, document: DocumentId) -> bool {
+        self.result
+            .as_ref()
+            .is_some_and(|receipt| receipt.buffer == document)
     }
 
     /// `document` is the live review's buffer.
@@ -72,6 +105,7 @@ struct Applied {
     document: DocumentId,
     /// The source's history position right after the apply.
     position: usize,
+    revision: strop_core::id::BufferRevision,
 }
 
 /// A prepared review: the plan with pinned base revisions, the buffer
@@ -89,6 +123,29 @@ pub(crate) struct ChangeProposal {
     applied: Vec<Applied>,
     /// What the last `u` could not revert, by name.
     unreverted: Vec<String>,
+}
+
+impl ChangeProposal {
+    fn refusal(&self, editor: &Editor) -> Option<&'static str> {
+        if !self.applied.is_empty() {
+            Some("already applied — u reverts the buffers and the files")
+        } else if self.plan.documents.is_empty() {
+            Some("nothing left to apply in this review")
+        } else if editor
+            .docs
+            .get(self.buffer)
+            .is_none_or(|doc| doc.buf().revision() != self.view_revision)
+        {
+            Some("review changed; prepare a new one before applying")
+        } else if self
+            .search
+            .is_some_and(|stamp| editor.search_stamp(stamp.session) != Some(stamp))
+        {
+            Some("Search changed; prepare a new review")
+        } else {
+            None
+        }
+    }
 }
 
 impl Editor {
@@ -121,25 +178,7 @@ impl Editor {
             self.message = "no review to apply".into();
             return;
         };
-        let refusal = if !proposal.applied.is_empty() {
-            Some("already applied — u reverts the buffers and the files")
-        } else if proposal.plan.documents.is_empty() {
-            Some("nothing left to apply in this review")
-        } else if self
-            .docs
-            .get(proposal.buffer)
-            .is_none_or(|doc| doc.buf().revision() != proposal.view_revision)
-        {
-            Some("review changed; prepare a new one before applying")
-        } else if proposal
-            .search
-            .is_some_and(|stamp| self.search_stamp(stamp.session) != Some(stamp))
-        {
-            Some("Search changed; prepare a new review")
-        } else {
-            None
-        };
-        if let Some(refusal) = refusal {
+        if let Some(refusal) = proposal.refusal(self) {
             self.review.pending = Some(proposal);
             self.message = refusal.into();
             return;
@@ -177,6 +216,7 @@ impl Editor {
                         proposal.applied.push(Applied {
                             document: target.document,
                             position,
+                            revision: self.doc(target.document).buf().revision(),
                         });
                     }
                     kept.push(target);
@@ -206,6 +246,10 @@ impl Editor {
             self.message = heading;
             return;
         }
+        if let Some(proposal) = self.review.pending.take_if(|p| p.search.is_some()) {
+            let accepted = result::Accepted::new(self, proposal);
+            self.review.writing.insert(buffer, accepted);
+        }
         self.write_documents(producer, changed, Some(buffer));
         if self.review_write_pending(buffer) {
             self.message = heading;
@@ -213,7 +257,18 @@ impl Editor {
     }
 
     /// The files of a review reached disk (or did not).
-    pub(crate) fn review_written(&mut self, buffer: DocumentId, wrote: usize, failed: &[String]) {
+    pub(crate) fn review_written(
+        &mut self,
+        buffer: DocumentId,
+        written: &[String],
+        failed: &[String],
+        focus: u64,
+    ) {
+        if let Some(accepted) = self.review.writing.remove(&buffer) {
+            accepted.finish(self, written, failed, focus);
+            return;
+        }
+        let wrote = written.len();
         let Some(proposal) = self.review.pending.as_ref().filter(|p| p.buffer == buffer) else {
             return;
         };
@@ -376,7 +431,9 @@ impl Editor {
     /// The review's buffer closed. One that was never applied is cancelled:
     /// Search comes back where it was.
     pub(crate) fn review_closed(&mut self, proposal: ChangeProposal) {
-        if !proposal.applied.is_empty() || proposal.plan.documents.is_empty() {
+        if !proposal.applied.is_empty()
+            || (proposal.search.is_none() && proposal.plan.documents.is_empty())
+        {
             return;
         }
         self.message = format!(
@@ -418,6 +475,9 @@ impl Editor {
                 self.review_cancel_pub();
             }
             Key::Enter if filesystem || self.review.live(current) => self.review_apply_pub(),
+            Key::Char('u') if self.review.completed(current) => {
+                result::Choice::Undo(current).invoke(self)
+            }
             Key::Char('u') if self.review.live(current) => self.review_revert(),
             _ => return false,
         }
@@ -451,8 +511,12 @@ impl Editor {
             self.retire_text_review_for_filesystem();
         }
     }
-    pub(crate) fn review_row(&self, document: DocumentId, row: usize) -> Option<ReviewRow> {
-        self.review.rows.get(&document)?.get(row).copied()
+    pub(crate) fn review_rows(&self, document: DocumentId) -> Option<&[ReviewRow]> {
+        self.review.rows.get(&document).map(Vec::as_slice)
+    }
+
+    pub(crate) fn review_row(&self, document: DocumentId, row: usize) -> Option<&ReviewRow> {
+        self.review_rows(document)?.get(row)
     }
 }
 

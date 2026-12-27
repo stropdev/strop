@@ -210,7 +210,7 @@ impl Visit {
             text: format!("hit {index} of {total}"),
             hints: vec![KeyHint {
                 keys: "]q",
-                label: "next",
+                label: "next".into(),
                 short: None,
                 rank: 0,
             }],

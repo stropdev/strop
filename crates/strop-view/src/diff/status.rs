@@ -11,8 +11,8 @@ use ratatui::text::Span;
 
 use crate::block::gutter::{self, Sign};
 use crate::block::{self, diff_line, heading, Painted};
-use strop_git::{Change, DiffLine};
-use strop_paint::rows::status::{StatusRail, StatusRow, StatusView};
+use strop_git::Change;
+use strop_paint::rows::status::{StatusRow, StatusView};
 
 use super::super::style::Tokens;
 
@@ -33,38 +33,6 @@ fn section_of(view: &StatusView, line: usize) -> Option<strop_git::Section> {
             | StatusRow::HunkHeader { .. }
             | StatusRow::Line { .. } => None,
         })
-}
-
-/// The list mark, one space, then the old and new fields. When the
-/// patch prefix scrolls off the left, keep it in the last gutter space.
-fn hunk_gutter(
-    t: &Tokens,
-    sign: Sign,
-    rail: StatusRail,
-    diff: &DiffLine,
-    scrolled: bool,
-) -> gutter::Cells {
-    let mark = gutter::list_mark(t, sign);
-    let style = diff_line::rail_style(t, diff.origin);
-    let mut spans = Vec::with_capacity(4);
-    spans.push(Span::styled(mark.symbol, mark.style));
-    let digits = rail.digits;
-    if digits > 0 {
-        for number in [diff.old_lineno, diff.new_lineno] {
-            let field = match number {
-                Some(n) => format!(" {n:>digits$}"),
-                None => " ".repeat(digits.saturating_add(1)),
-            };
-            spans.push(Span::styled(field, style));
-        }
-    }
-    let end = if scrolled {
-        diff_line::prefix(t, diff.origin)
-    } else {
-        Span::styled(" ", style)
-    };
-    spans.push(end);
-    gutter::Cells::Spans(spans)
 }
 
 /// Paint line `line` of a status buffer. `None` renders as plain text
@@ -231,7 +199,14 @@ pub(crate) fn painted<'a>(
                 .emphasis(entry, hunk, diff_idx)
                 .map(|(start, end)| (start + 1, end + 1));
             Painted {
-                gutter: hunk_gutter(t, sign, view.rail(line, text_cells), diff, scrolled),
+                gutter: diff_line::hunk_gutter(
+                    t,
+                    sign,
+                    view.rail(line, text_cells),
+                    diff.origin,
+                    [diff.old_lineno, diff.new_lineno],
+                    scrolled,
+                ),
                 text: diff_line::prefixed(t, diff),
                 line: Some((diff, emphasis)),
                 ..Default::default()

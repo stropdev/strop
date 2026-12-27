@@ -1,0 +1,23 @@
+# The review returns to the source and leaves an action for the whole edit.
+#! file a.txt "old here\nstay here\n"
+#! file b.txt "also old\n"
+#! open a.txt
+#! expect "Replaced 2 in 2 files, all written."
+#! expect "space a undo or show the diff"
+#! expect "new here"
+resize 100 20
+keys j<space>Rold
+settle
+frame
+keys <tab>new
+settle
+frame
+keys <cr>
+settle
+frame
+keys ]c
+settle
+frame
+keys <cr>
+settle
+frame

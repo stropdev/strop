@@ -1,0 +1,49 @@
+ search                                                       5 hits · 2 files  
+ ❯ Find  modeline                                                               
+ ❯ With  ▏  type the new text; Enter on an empty field reviews deletion         
+────────────────────────────────────────────────────────────────────────────────
+ docs/remote.md                                                              2  
+▌    3  The modeline identifies the endpoint.                                   
+     5  The modeline names the fixed root.                                      
+ src/render/statusline.rs                                                    3  
+     1  //! The modeline: one quiet row at the bottom edge.                     
+     8  pub struct Modeline {                                                   
+    14  impl Modeline {                                                         
+                                                                                
+─ docs/remote.md:3 ─────────────────────────────────────────────────────────────
+   1  # Remote                                                                  
+   2                                                                            
+▌  3  The modeline identifies the endpoint.                                     
+   4                                                                            
+   5  The modeline names the fixed root.                                        
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+  SEARCH    enter review 5   tab field   ^x leave out hit   ^d file   esc keys  
+
+  0: 8:#efebe3/#2a2826+b 53:reset/#2a2826 19:#968f85/#2a2826
+  1: 1:reset/#2a2826 8:#968f85/#2a2826 8:#efebe3/#2a2826 63:reset/#2a2826
+  2: 1:reset/#2a2826 8:#efebe3/#2a2826 1:#e8985f/#2a2826 61:#968f85/#2a2826+i 9:reset/#2a2826
+  3: 80:#403d39/#2a2826
+  4: 6:#968f85/#2a2826 9:#efebe3/#2a2826+b 63:#968f85/#2a2826 2:reset/#2a2826
+  5: 1:#e8985f/#35322f 11:#efebe3/#35322f 8:#efebe3/#2f4440+b 25:#efebe3/#35322f 34:reset/#35322f 1:reset/#2a2826
+  6: 1:reset/#2a2826 7:#968f85/#2a2826 4:#efebe3/#2a2826 8:#efebe3/#2f4440+b 22:#efebe3/#2a2826 38:reset/#2a2826
+  7: 12:#968f85/#2a2826 13:#efebe3/#2a2826+b 53:#968f85/#2a2826 2:reset/#2a2826
+  8: 1:reset/#2a2826 7:#968f85/#2a2826 8:#efebe3/#2a2826 8:#efebe3/#2f4440+b 35:#efebe3/#2a2826 21:reset/#2a2826
+  9: 1:reset/#2a2826 7:#968f85/#2a2826 11:#efebe3/#2a2826 8:#efebe3/#2f4440+b 2:#efebe3/#2a2826 51:reset/#2a2826
+ 10: 1:reset/#2a2826 7:#968f85/#2a2826 5:#efebe3/#2a2826 8:#efebe3/#2f4440+b 2:#efebe3/#2a2826 57:reset/#2a2826
+ 11: 80:reset/#2a2826
+ 12: 2:#403d39/#2a2826 5:#d0cabf/#2a2826 9:#efebe3/#2a2826+b 3:#d0cabf/#2a2826 61:#403d39/#2a2826
+ 13: 1:reset/#2a2826 5:#968f85/#2a2826 8:#efebe3/#2a2826 66:reset/#2a2826
+ 14: 1:reset/#2a2826 5:#968f85/#2a2826 74:reset/#2a2826
+ 15: 1:#e8985f/#35322f 5:#efebe3/#35322f+b 4:#efebe3/#35322f 8:#efebe3/#35322f+b 25:#efebe3/#35322f 37:reset/#2a2826
+ 16: 1:reset/#2a2826 5:#968f85/#2a2826 74:reset/#2a2826
+ 17: 1:reset/#2a2826 5:#968f85/#2a2826 34:#efebe3/#2a2826 40:reset/#2a2826
+ 18: 80:reset/#2a2826
+ 19: 80:reset/#2a2826
+ 20: 80:reset/#2a2826
+ 21: 80:reset/#2a2826
+ 22: 80:reset/#2a2826
+ 23: 10:#1f130b/#b5decc+b 2:reset/#2a2826 5:#efebe3/#2a2826+b 1:reset/#2a2826 8:#968f85/#2a2826 3:reset/#2a2826 3:#efebe3/#2a2826+b 1:reset/#2a2826 5:#968f85/#2a2826 3:reset/#2a2826 2:#efebe3/#2a2826+b 1:reset/#2a2826 13:#968f85/#2a2826 3:reset/#2a2826 2:#efebe3/#2a2826+b 1:reset/#2a2826 4:#968f85/#2a2826 3:reset/#2a2826 3:#efebe3/#2a2826+b 1:reset/#2a2826 4:#968f85/#2a2826 2:reset/#2a2826

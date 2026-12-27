@@ -89,6 +89,46 @@ fn a_click_on_a_row_selects_it_and_a_double_click_accepts_it() {
 }
 
 #[test]
+fn with_clicks_follow_single_hit_lines_across_edits_and_resize() {
+    let root = tempfile::tempdir().unwrap();
+    std::fs::write(
+        root.path().join("hits.txt"),
+        "retry request\nretry request\n",
+    )
+    .unwrap();
+    for query in ["retry NOT failed", "retry AND request"] {
+        let mut editor = Editor::new_in(Buffer::from_text(""), root.path().to_path_buf());
+        editor.open_search(true);
+        editor.paste_bracketed(query);
+        editor.wait_picker();
+        editor.feed_text("<tab>");
+        for geometry in [
+            GEOMETRY,
+            ViewGeometry {
+                columns: 48,
+                rows: 12,
+            },
+        ] {
+            editor.prepare_view(geometry);
+            let list = results(&editor);
+            click(&mut editor, (list.x + 9, list.y + 2), 1);
+            assert_eq!(selected(&editor), 1, "{query}");
+            click(&mut editor, (list.x + 9, list.y), 1);
+            assert_eq!(selected(&editor), 0, "heading selects the first hit");
+            editor.paste_bracketed("again");
+            editor.prepare_view(geometry);
+            assert_eq!(list, results(&editor));
+            click(&mut editor, (list.x + 9, list.y + 2), 1);
+            assert_eq!(selected(&editor), 1, "{query}");
+            editor.feed_text("<c-x>");
+            editor.prepare_view(geometry);
+            click(&mut editor, (list.x + 9, list.y + 1), 1);
+            assert_eq!(selected(&editor), 0);
+        }
+    }
+}
+
+#[test]
 fn a_second_press_after_scrolling_accepts_the_same_row() {
     let (mut editor, _dir) = buffers(20);
     let list = results(&editor);

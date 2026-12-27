@@ -1,0 +1,6 @@
+settle
+keys 18G14|<space>Rtotal_cents
+settle
+keys <tab>sum_cents<down><down><c-x>
+settle
+frame

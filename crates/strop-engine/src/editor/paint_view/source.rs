@@ -23,7 +23,7 @@ impl RowFacts for Editor {
         Editor::collection_title(self, doc)
     }
 
-    fn review_row(&self, doc: DocumentId, line: usize) -> Option<ReviewRow> {
+    fn review_row(&self, doc: DocumentId, line: usize) -> Option<&ReviewRow> {
         Editor::review_row(self, doc, line)
     }
 

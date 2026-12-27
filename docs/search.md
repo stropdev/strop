@@ -370,23 +370,23 @@ of `:s` cannot ask in the middle of a batch and is refused there.
 Replace is two steps.
 
 1. `Space R`, type the term, `Tab`, type the replacement. (If Search already
-   holds a term, `Space R` keeps it and starts in **With**.) Every hit shows a
-   `-`/`+` pair that follows your typing. A bracket joins the selected pair.
-   The matched text and its replacement use the colours of **Find** and
-   **With**; the surrounding text stays plain. `Ctrl-X` and `Ctrl-D` exclude
-   a hit or a file. `Enter` in **With** opens the review: the exact diff, nothing
-   changed yet.
-2. `Enter` in the review changes every file and writes it. The heading says
-   how many files were changed and written.
+   holds a term, `Space R` keeps it and starts in **With**.) Each included
+   hit shows `old→new` as you type. `Ctrl-X` leaves out a hit and `Ctrl-D`
+   a file. `Enter` in **With** opens the diff; an empty field reviews a
+   deletion. Nothing has changed yet. A query like `retry AND request`
+   shows the matches but has no single term to replace. `retry NOT failed`
+   has just one: `retry`.
+2. In the review, `]c` and `[c` move between hunks. `q` goes back to Search
+   with both fields intact. `Esc` cancels a review still being prepared.
+   `Enter` applies the changes and writes the files. After a successful write
+   you are back at your starting position, with the number of replacements
+   and files written.
 
-In the review:
-
-- `u` puts the buffers and the files back. A file you edited since the apply
-  is left alone and named. After a full revert `Enter` applies again.
-- `q` closes the review. One that was never applied is cancelled, and Search
-  comes back with both fields as you left them. `Esc` cancels a review that
-  is still being prepared.
-- `Space a` lists the same three: apply, revert, cancel.
+At your starting point or in a changed file, `Space a` offers **Show replacement
+diff** and **Undo last replacement**, even after closing the diff. `u` in the
+diff does the same group undo. If one of those files changed, Strop names it
+and refuses the whole undo before changing any buffer. In a source file `u`
+is still ordinary, single-buffer undo.
 
 Unsaved text in an open buffer wins over the file on disk. A file that
 changed between the search and the review, or between the review and

@@ -183,7 +183,8 @@ exact_rows = []
 mask = []
 differences = [3, 4]
 matched = false
-# `Space R`, `total_cents`, Tab
+file = "src/ledger.rs"
+script = "replace-1.strop"
 
 [replace-2]
 mock = "docs/rfcs/2026-12-24-flow-by-flow/replace-2.svg"
@@ -196,7 +197,8 @@ exact_rows = []
 mask = []
 differences = [3, 4]
 matched = false
-# as above, `sum_cents`, move to the third hit, `Ctrl-X`
+file = "src/ledger.rs"
+script = "replace-2.strop"
 
 [replace-3]
 mock = "docs/rfcs/2026-12-24-flow-by-flow/replace-3.svg"
@@ -209,7 +211,8 @@ exact_rows = []
 mask = []
 differences = [5]
 matched = false
-# as `replace-1`, `sum_cents`, Enter
+file = "src/ledger.rs"
+script = "replace-3.strop"
 
 [replace-4]
 mock = "docs/rfcs/2026-12-24-flow-by-flow/replace-4.svg"
@@ -222,7 +225,8 @@ exact_rows = []
 mask = []
 differences = [5]
 matched = false
-# as `replace-3`, Enter
+file = "src/ledger.rs"
+script = "replace-4.strop"
 
 [completion-1]
 mock = "docs/rfcs/2026-12-24-flow-by-flow/completion-1.svg"

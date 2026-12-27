@@ -7,13 +7,13 @@ use strop_paint::{CellRect, EchoKind, EchoView, KeyHint};
 
 const ACTIONS: &[KeyHint] = &[KeyHint {
     keys: "space a",
-    label: "actions",
+    label: std::borrow::Cow::Borrowed("actions"),
     short: None,
     rank: 0,
 }];
 const EXPLAIN: &[KeyHint] = &[KeyHint {
     keys: ":explain",
-    label: "why",
+    label: std::borrow::Cow::Borrowed("why"),
     short: None,
     rank: 0,
 }];

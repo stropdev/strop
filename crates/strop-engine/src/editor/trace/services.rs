@@ -65,6 +65,7 @@ pub(crate) fn io(event: &crate::editor::io::IoEvent) {
     use crate::editor::io::IoEvent;
     record_with(EventKind::JobFinished, || match event {
         IoEvent::Open(value) => completion("io", "open", value),
+        IoEvent::CheckReplacement(value) => completion("io", "check-replacement", value),
         IoEvent::Save(value) => completion("io", "save", value),
         IoEvent::NotifyReload(value) => completion("io", "notify-reload", value),
         IoEvent::Native(value) => completion("io", "native", value),

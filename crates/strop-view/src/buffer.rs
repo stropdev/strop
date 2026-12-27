@@ -227,6 +227,8 @@ struct RowStyle<'a> {
     find: Option<strop_paint::overlays::FindPending>,
     /// Set on diff-surface rows: typed origin drives colors (0010 §4).
     diff_line: Option<&'a strop_git::DiffLine>,
+    /// The replacement review has one changed range per edited hit.
+    search_line: Option<&'a strop_paint::rows::review::SearchLine>,
     /// Intra-line changed range on a diff row (delta-style emphasis).
     emphasis: Option<(usize, usize)>,
     /// Full-row background (diff add/del, structural band, cursor line).

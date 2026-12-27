@@ -595,22 +595,26 @@ impl Editor {
         self.pump_git_mutations();
     }
 
-    /// `]c` / `[c` in a status buffer.
-    pub(crate) fn status_hunk_step(&mut self, forward: bool) {
+    /// `]c` / `[c` over typed diff stops, before general command dispatch.
+    pub(crate) fn step_diff_hunks(&mut self, forward: bool, count: usize) -> bool {
         let line = self.buf().line_of(self.head());
-        let Some(step) = self
-            .status_view()
-            .map(|view| keys::hunk_step(view, line, forward))
-        else {
-            return;
+        let movement = if let Some(view) = self.status_view() {
+            keys::status_step(view, line, forward, count)
+        } else if let Some(rows) = self
+            .review_rows(self.current())
+            .filter(|_| self.review_has_hunks(self.current()))
+        {
+            keys::review_step(rows, line, forward, count)
+        } else {
+            return false;
         };
-        match step {
-            Ok(line) => {
-                let start = self.buf().line_start(line);
-                self.set_head(start);
-                self.clamp_cursor();
-            }
-            Err(why) => self.message = why.into(),
+        if let Some(line) = movement.target {
+            self.set_head(self.buf().line_start(line));
+            self.clamp_cursor();
         }
+        if let Some(why) = movement.boundary {
+            self.message = why.into();
+        }
+        true
     }
 }
