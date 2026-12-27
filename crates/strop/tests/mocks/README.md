@@ -42,5 +42,12 @@ not masks or waivers:
 open and last marks. `find-2` types `status`, `find-3` moves once, and `find-4`
 opens that result with Alt-V. The inventory, ranking and preview contents come
 from this checkout, not from the example counts and source text in the SVGs.
+The 100-column capture has eleven list rows and a titled preview below. In
+this fixture the existing familiarity bonus puts the open `statusline.rs`
+first for `status`; one Ctrl-N selects the next row, not the third row drawn
+in `find-3`. The key row says `esc keys` while typing and shows the real
+Ctrl-C binding. It shortens the split labels to fit. The split still uses
+the numbered titles tracked by #1061. In the alternate-theme comparison
+its `┬` junction is reported as below text contrast; this is not masked.
 
 Add other scripts with their issue. Set `matched = true` only after reviewing the report and pictures per [mocks.md](../../../../docs/rfcs/2026-12-25-next-release-design/mocks.md). `gate` runs these comparisons in the hosted unit-differential lane. No target is accepted by default.

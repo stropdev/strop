@@ -233,6 +233,9 @@ Deliberate differences or Search patterns; any other difference is a bug.
 
 - `✓ ctrl-d ctrl-u ctrl-f ctrl-b` — half/full page scroll (count = lines)
 - `✓ up down left right tab s-tab` — picker navigation / arrows = hjkl everywhere
+- `✓ alt-v alt-s` — open a place in a split to the right / below
+- `✓ ctrl-c` — close the whole picker at once
+- `✓ esc` — dismiss suggestions; otherwise field keys, then close
 - `✓ ctrl-x` — Search: exclude/include match
 - `✓ ctrl-space` — query field: qualifier, language and value suggestions
 - `✓ ctrl-u` — query field: clear back to the start

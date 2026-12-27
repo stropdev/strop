@@ -1,81 +1,81 @@
-   search                                                                                                                 2 hits · 1 file   
-    ❯ Find render▏                                                                                                                          
-    match case · whole word                                                                                                                 
-     src/render/mod.rs ───────────────────────── 2  │ src/render/mod.rs:4                                                                   
-    ▌    4  pub fn render() {                       │   1  //! Rendering root.                                                              
-         5      statusline::render();               │   2  pub mod statusline;                                                              
-                                                    │   3                                                                                   
-                                                    │▌  4  pub fn render() {                                                                
-                                                    │   5      statusline::render();                                                        
-                                                    │   6  }                                                                                
-                                                    │                                                                                       
-                                                    │                                                                                       
-                                                    │                                                                                       
-                                                    │                                                                                       
-                                                    │                                                                                       
-                                                    │                                                                                       
-                                                    │                                                                                       
-                                                    │                                                                                       
-                                                    │                                                                                       
-                                                    │                                                                                       
-                                                    │                                                                                       
-                                                    │                                                                                       
-                                                    │                                                                                       
-                                                    │                                                                                       
-                                                    │                                                                                       
-                                                    │                                                                                       
-                                                    │                                                                                       
-                                                    │                                                                                       
-                                                    │                                                                                       
-                                                    │                                                                                       
-                                                    │                                                                                       
-                                                    │                                                                                       
-                                                    │                                                                                       
-                                                    │                                                                                       
-                                                    │                                                                                       
-                                                    │                                                                                       
-                                                    │                                                                                       
-                                                    │                                                                                       
-                                                                                                                                            
-  SEARCH    enter open   ctrl-t replace   ctrl-x toggle hit   ctrl-d toggle file   ctrl-o collect   esc keys                                
+ search                                                                                                                    2 hits · 1 file  
+ ❯ Find render▏                                                                                                                             
+match case · whole word                                                                                                                     
+ src/render/mod.rs ────────────────────────────────────────────────────── 2  │ src/render/mod.rs:4                                          
+▌    4  pub fn render() {                                                    │   1  //! Rendering root.                                     
+     5      statusline::render();                                            │   2  pub mod statusline;                                     
+                                                                             │   3                                                          
+                                                                             │▌  4  pub fn render() {                                       
+                                                                             │   5      statusline::render();                               
+                                                                             │   6  }                                                       
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+  SEARCH    enter open   alt-v right   alt-s below   ^t replace   ^x toggle hit   ^d toggle file   ^o collect   ^c close   esc keys         
 
-  0: 2:reset/#201e1c 8:#efebe3/#2a2826+b 111:reset/#2a2826 17:#968f85/#2a2826 2:reset/#201e1c
-  1: 2:reset/#201e1c 2:reset/#2a2826 13:#efebe3/#2a2826 1:#e8985f/#2a2826 120:reset/#2a2826 2:reset/#201e1c
-  2: 2:reset/#201e1c 2:reset/#2a2826 132:#968f85/#2a2826 2:reset/#2a2826 2:reset/#201e1c
-  3: 2:reset/#201e1c 3:reset/#2a2826 11:#d0cabf/#2a2826 6:#efebe3/#2a2826+b 27:#625d57/#2a2826 1:#d0cabf/#2a2826 2:reset/#2a2826 1:#625d57/#2a2826 1:reset/#2a2826 11:#d0cabf/#2a2826 6:#efebe3/#2a2826+b 3:#d0cabf/#2a2826 64:reset/#2a2826 2:reset/#201e1c
-  4: 2:reset/#201e1c 2:reset/#2a2826 1:#e8985f/#35322f 7:#d0cabf/#35322f 7:#efebe3/#35322f 6:#efebe3/#35322f+b 4:#efebe3/#35322f 22:reset/#35322f 1:reset/#2a2826 1:#625d57/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 19:#efebe3/#2a2826 60:reset/#2a2826 2:reset/#201e1c
-  5: 2:reset/#201e1c 3:reset/#2a2826 7:#d0cabf/#2a2826 16:#efebe3/#2a2826 6:#efebe3/#2a2826+b 3:#efebe3/#2a2826 15:reset/#2a2826 1:#625d57/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 19:#efebe3/#2a2826 60:reset/#2a2826 2:reset/#201e1c
-  6: 2:reset/#201e1c 50:reset/#2a2826 1:#625d57/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 79:reset/#2a2826 2:reset/#201e1c
-  7: 2:reset/#201e1c 50:reset/#2a2826 1:#625d57/#2a2826 1:#e8985f/#35322f 5:#efebe3/#35322f+b 7:#efebe3/#35322f 6:#efebe3/#35322f+b 4:#efebe3/#35322f 62:reset/#2a2826 2:reset/#201e1c
-  8: 2:reset/#201e1c 50:reset/#2a2826 1:#625d57/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 25:#efebe3/#2a2826 54:reset/#2a2826 2:reset/#201e1c
-  9: 2:reset/#201e1c 50:reset/#2a2826 1:#625d57/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 1:#efebe3/#2a2826 78:reset/#2a2826 2:reset/#201e1c
- 10: 2:reset/#201e1c 50:reset/#2a2826 1:#625d57/#2a2826 85:reset/#2a2826 2:reset/#201e1c
- 11: 2:reset/#201e1c 50:reset/#2a2826 1:#625d57/#2a2826 85:reset/#2a2826 2:reset/#201e1c
- 12: 2:reset/#201e1c 50:reset/#2a2826 1:#625d57/#2a2826 85:reset/#2a2826 2:reset/#201e1c
- 13: 2:reset/#201e1c 50:reset/#2a2826 1:#625d57/#2a2826 85:reset/#2a2826 2:reset/#201e1c
- 14: 2:reset/#201e1c 50:reset/#2a2826 1:#625d57/#2a2826 85:reset/#2a2826 2:reset/#201e1c
- 15: 2:reset/#201e1c 50:reset/#2a2826 1:#625d57/#2a2826 85:reset/#2a2826 2:reset/#201e1c
- 16: 2:reset/#201e1c 50:reset/#2a2826 1:#625d57/#2a2826 85:reset/#2a2826 2:reset/#201e1c
- 17: 2:reset/#201e1c 50:reset/#2a2826 1:#625d57/#2a2826 85:reset/#2a2826 2:reset/#201e1c
- 18: 2:reset/#201e1c 50:reset/#2a2826 1:#625d57/#2a2826 85:reset/#2a2826 2:reset/#201e1c
- 19: 2:reset/#201e1c 50:reset/#2a2826 1:#625d57/#2a2826 85:reset/#2a2826 2:reset/#201e1c
- 20: 2:reset/#201e1c 50:reset/#2a2826 1:#625d57/#2a2826 85:reset/#2a2826 2:reset/#201e1c
- 21: 2:reset/#201e1c 50:reset/#2a2826 1:#625d57/#2a2826 85:reset/#2a2826 2:reset/#201e1c
- 22: 2:reset/#201e1c 50:reset/#2a2826 1:#625d57/#2a2826 85:reset/#2a2826 2:reset/#201e1c
- 23: 2:reset/#201e1c 50:reset/#2a2826 1:#625d57/#2a2826 85:reset/#2a2826 2:reset/#201e1c
- 24: 2:reset/#201e1c 50:reset/#2a2826 1:#625d57/#2a2826 85:reset/#2a2826 2:reset/#201e1c
- 25: 2:reset/#201e1c 50:reset/#2a2826 1:#625d57/#2a2826 85:reset/#2a2826 2:reset/#201e1c
- 26: 2:reset/#201e1c 50:reset/#2a2826 1:#625d57/#2a2826 85:reset/#2a2826 2:reset/#201e1c
- 27: 2:reset/#201e1c 50:reset/#2a2826 1:#625d57/#2a2826 85:reset/#2a2826 2:reset/#201e1c
- 28: 2:reset/#201e1c 50:reset/#2a2826 1:#625d57/#2a2826 85:reset/#2a2826 2:reset/#201e1c
- 29: 2:reset/#201e1c 50:reset/#2a2826 1:#625d57/#2a2826 85:reset/#2a2826 2:reset/#201e1c
- 30: 2:reset/#201e1c 50:reset/#2a2826 1:#625d57/#2a2826 85:reset/#2a2826 2:reset/#201e1c
- 31: 2:reset/#201e1c 50:reset/#2a2826 1:#625d57/#2a2826 85:reset/#2a2826 2:reset/#201e1c
- 32: 2:reset/#201e1c 50:reset/#2a2826 1:#625d57/#2a2826 85:reset/#2a2826 2:reset/#201e1c
- 33: 2:reset/#201e1c 50:reset/#2a2826 1:#625d57/#2a2826 85:reset/#2a2826 2:reset/#201e1c
- 34: 2:reset/#201e1c 50:reset/#2a2826 1:#625d57/#2a2826 85:reset/#2a2826 2:reset/#201e1c
- 35: 2:reset/#201e1c 50:reset/#2a2826 1:#625d57/#2a2826 85:reset/#2a2826 2:reset/#201e1c
- 36: 2:reset/#201e1c 50:reset/#2a2826 1:#625d57/#2a2826 85:reset/#2a2826 2:reset/#201e1c
- 37: 2:reset/#201e1c 50:reset/#2a2826 1:#625d57/#2a2826 85:reset/#2a2826 2:reset/#201e1c
- 38: 2:reset/#201e1c 136:reset/#2a2826 2:reset/#201e1c
- 39: 10:#1f130b/#b5decc+b 2:reset/#2a2826 5:#efebe3/#2a2826+b 1:reset/#2a2826 4:#968f85/#2a2826 3:reset/#2a2826 6:#efebe3/#2a2826+b 1:reset/#2a2826 7:#968f85/#2a2826 3:reset/#2a2826 6:#efebe3/#2a2826+b 1:reset/#2a2826 10:#968f85/#2a2826 3:reset/#2a2826 6:#efebe3/#2a2826+b 1:reset/#2a2826 11:#968f85/#2a2826 3:reset/#2a2826 6:#efebe3/#2a2826+b 1:reset/#2a2826 7:#968f85/#2a2826 3:reset/#2a2826 3:#efebe3/#2a2826+b 1:reset/#2a2826 4:#968f85/#2a2826 32:reset/#2a2826
+  0: 8:#efebe3/#2a2826+b 114:reset/#2a2826 18:#968f85/#2a2826
+  1: 1:reset/#2a2826 13:#efebe3/#2a2826 1:#e8985f/#2a2826 125:reset/#2a2826
+  2: 140:#968f85/#2a2826
+  3: 1:reset/#2a2826 11:#d0cabf/#2a2826 6:#efebe3/#2a2826+b 56:#625d57/#2a2826 1:#d0cabf/#2a2826 2:reset/#2a2826 1:#403d39/#2a2826 1:reset/#2a2826 11:#d0cabf/#2a2826 6:#efebe3/#2a2826+b 3:#d0cabf/#2a2826 41:reset/#2a2826
+  4: 1:#e8985f/#35322f 7:#d0cabf/#35322f 7:#efebe3/#35322f 6:#efebe3/#35322f+b 4:#efebe3/#35322f 51:reset/#35322f 1:reset/#2a2826 1:#403d39/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 19:#efebe3/#2a2826 37:reset/#2a2826
+  5: 1:reset/#2a2826 7:#d0cabf/#2a2826 16:#efebe3/#2a2826 6:#efebe3/#2a2826+b 3:#efebe3/#2a2826 44:reset/#2a2826 1:#403d39/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 19:#efebe3/#2a2826 37:reset/#2a2826
+  6: 77:reset/#2a2826 1:#403d39/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 56:reset/#2a2826
+  7: 77:reset/#2a2826 1:#403d39/#2a2826 1:#e8985f/#35322f 5:#efebe3/#35322f+b 7:#efebe3/#35322f 6:#efebe3/#35322f+b 4:#efebe3/#35322f 39:reset/#2a2826
+  8: 77:reset/#2a2826 1:#403d39/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 25:#efebe3/#2a2826 31:reset/#2a2826
+  9: 77:reset/#2a2826 1:#403d39/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 1:#efebe3/#2a2826 55:reset/#2a2826
+ 10: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 11: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 12: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 13: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 14: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 15: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 16: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 17: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 18: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 19: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 20: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 21: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 22: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 23: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 24: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 25: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 26: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 27: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 28: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 29: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 30: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 31: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 32: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 33: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 34: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 35: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 36: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 37: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 38: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 39: 10:#1f130b/#b5decc+b 2:reset/#2a2826 5:#efebe3/#2a2826+b 1:reset/#2a2826 4:#968f85/#2a2826 3:reset/#2a2826 5:#efebe3/#2a2826+b 1:reset/#2a2826 5:#968f85/#2a2826 3:reset/#2a2826 5:#efebe3/#2a2826+b 1:reset/#2a2826 5:#968f85/#2a2826 3:reset/#2a2826 2:#efebe3/#2a2826+b 1:reset/#2a2826 7:#968f85/#2a2826 3:reset/#2a2826 2:#efebe3/#2a2826+b 1:reset/#2a2826 10:#968f85/#2a2826 3:reset/#2a2826 2:#efebe3/#2a2826+b 1:reset/#2a2826 11:#968f85/#2a2826 3:reset/#2a2826 2:#efebe3/#2a2826+b 1:reset/#2a2826 7:#968f85/#2a2826 3:reset/#2a2826 2:#efebe3/#2a2826+b 1:reset/#2a2826 5:#968f85/#2a2826 3:reset/#2a2826 3:#efebe3/#2a2826+b 1:reset/#2a2826 4:#968f85/#2a2826 9:reset/#2a2826

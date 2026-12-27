@@ -1,81 +1,81 @@
-   symbols                                                                                                                              3   
-    ❯ ▏                                                                                                                                     
-    kind:fn language:rust path:src/ glob:"**/*.rs"                                                                                          
-    ▌ struct  Modeline          :8  │ src/render/statusline.rs:8                                                                            
-      impl    impl Modeline    :14  │   1  //! The modeline: one quiet row at the bottom edge.                                              
-      meth    gather           :15  │   2  //!                                                                                              
-                                    │   3  //! Every width is a display cell, never a character.                                            
-                                    │   4                                                                                                   
-                                    │   5  use std::path::Path;                                                                             
-                                    │   6                                                                                                   
-                                    │   7  /// Gather the row.                                                                              
-                                    │▌  8  pub struct Modeline {                                                                            
-                                    │   9      chip: String,                                                                                
-                                    │  10      dirty: bool,                                                                                 
-                                    │  11      line: usize,                                                                                 
-                                    │  12  }                                                                                                
-                                    │  13                                                                                                   
-                                    │  14  impl Modeline {                                                                                  
-                                    │  15      fn gather(path: &Path, line: usize) -> Self {                                                
-                                    │  16          let chip = format!(" {} ", "NORMAL");                                                    
-                                    │  17          // the filename must survive truncation                                                  
-                                    │  18          Self { chip, dirty: path.exists(), line }                                                
-                                    │  19      }                                                                                            
-                                    │  20  }                                                                                                
-                                    │                                                                                                       
-                                    │                                                                                                       
-                                    │                                                                                                       
-                                    │                                                                                                       
-                                    │                                                                                                       
-                                    │                                                                                                       
-                                    │                                                                                                       
-                                    │                                                                                                       
-                                    │                                                                                                       
-                                    │                                                                                                       
-                                    │                                                                                                       
-                                    │                                                                                                       
-                                    │                                                                                                       
-                                    │                                                                                                       
-                                                                                                                                            
- SYMBOLS    enter open   ↑↓ move   ctrl-space filters   esc keys                                                                            
+ symbols                                                                                                                                 3  
+ ❯ ▏                                                                                                                                        
+kind:fn language:rust path:src/ glob:"**/*.rs"                                                                                              
+▌ struct  Modeline                                                       :8  │ src/render/statusline.rs:8                                   
+  impl    impl Modeline                                                 :14  │   1  //! The modeline: one quiet row at the bottom edge.     
+  meth    gather                                                        :15  │   2  //!                                                     
+                                                                             │   3  //! Every width is a display cell, never a character.   
+                                                                             │   4                                                          
+                                                                             │   5  use std::path::Path;                                    
+                                                                             │   6                                                          
+                                                                             │   7  /// Gather the row.                                     
+                                                                             │▌  8  pub struct Modeline {                                   
+                                                                             │   9      chip: String,                                       
+                                                                             │  10      dirty: bool,                                        
+                                                                             │  11      line: usize,                                        
+                                                                             │  12  }                                                       
+                                                                             │  13                                                          
+                                                                             │  14  impl Modeline {                                         
+                                                                             │  15      fn gather(path: &Path, line: usize) -> Self {       
+                                                                             │  16          let chip = format!(" {} ", "NORMAL");           
+                                                                             │  17          // the filename must survive truncation         
+                                                                             │  18          Self { chip, dirty: path.exists(), line }       
+                                                                             │  19      }                                                   
+                                                                             │  20  }                                                       
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+ SYMBOLS    enter open   alt-v split right   alt-s split below   ↑↓ move   ctrl-space filters   ctrl-c close   esc keys                     
 
-  0: 2:reset/#f7f4ed 9:#1d2320/#efebe1+b 124:reset/#efebe1 3:#4e5448/#efebe1 2:reset/#f7f4ed
-  1: 2:reset/#f7f4ed 2:reset/#efebe1 2:#1d2320/#efebe1 1:#9a4a1e/#efebe1 131:reset/#efebe1 2:reset/#f7f4ed
-  2: 2:reset/#f7f4ed 2:reset/#efebe1 132:#4e5448/#efebe1 2:reset/#efebe1 2:reset/#f7f4ed
-  3: 2:reset/#f7f4ed 2:reset/#efebe1 1:#9a4a1e/#e2ddd1 9:#0d5c74/#e2ddd1 8:#1d2320/#e2ddd1 10:reset/#e2ddd1 2:#424943/#e2ddd1 1:reset/#e2ddd1 1:reset/#efebe1 1:#a39f96/#efebe1 1:reset/#efebe1 11:#424943/#efebe1 13:#1d2320/#efebe1+b 3:#424943/#efebe1 73:reset/#efebe1 2:reset/#f7f4ed
-  4: 2:reset/#f7f4ed 3:reset/#efebe1 9:#0d5c74/#efebe1 13:#1d2320/#efebe1 4:reset/#efebe1 3:#424943/#efebe1 2:reset/#efebe1 1:#a39f96/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 51:#4e5448/#efebe1+i 44:reset/#efebe1 2:reset/#f7f4ed
-  5: 2:reset/#f7f4ed 3:reset/#efebe1 15:#1d2320/#efebe1 11:reset/#efebe1 3:#424943/#efebe1 2:reset/#efebe1 1:#a39f96/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 3:#4e5448/#efebe1+i 92:reset/#efebe1 2:reset/#f7f4ed
-  6: 2:reset/#f7f4ed 34:reset/#efebe1 1:#a39f96/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 53:#4e5448/#efebe1+i 42:reset/#efebe1 2:reset/#f7f4ed
-  7: 2:reset/#f7f4ed 34:reset/#efebe1 1:#a39f96/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 95:reset/#efebe1 2:reset/#f7f4ed
-  8: 2:reset/#f7f4ed 34:reset/#efebe1 1:#a39f96/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 3:#064f6e/#efebe1 1:#1d2320/#efebe1 3:#0d5c74/#efebe1 2:#424943/#efebe1 4:#1d2320/#efebe1 2:#424943/#efebe1 4:#0d5c74/#efebe1 1:#424943/#efebe1 75:reset/#efebe1 2:reset/#f7f4ed
-  9: 2:reset/#f7f4ed 34:reset/#efebe1 1:#a39f96/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 95:reset/#efebe1 2:reset/#f7f4ed
- 10: 2:reset/#f7f4ed 34:reset/#efebe1 1:#a39f96/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 19:#4e5448/#efebe1+i 76:reset/#efebe1 2:reset/#f7f4ed
- 11: 2:reset/#f7f4ed 34:reset/#efebe1 1:#a39f96/#efebe1 1:#9a4a1e/#e2ddd1 5:#1d2320/#e2ddd1+b 3:#064f6e/#e2ddd1 1:#1d2320/#e2ddd1 6:#064f6e/#e2ddd1 1:#1d2320/#e2ddd1 8:#1d2320/#e2ddd1+b 1:#1d2320/#e2ddd1 1:#424943/#e2ddd1 74:reset/#efebe1 2:reset/#f7f4ed
- 12: 2:reset/#f7f4ed 34:reset/#efebe1 1:#a39f96/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 8:#1d2320/#efebe1 1:#424943/#efebe1 1:#1d2320/#efebe1 6:#0d5c74/#efebe1 1:#424943/#efebe1 78:reset/#efebe1 2:reset/#f7f4ed
- 13: 2:reset/#f7f4ed 34:reset/#efebe1 1:#a39f96/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 9:#1d2320/#efebe1 1:#424943/#efebe1 1:#1d2320/#efebe1 4:#0d5c74/#efebe1 1:#424943/#efebe1 79:reset/#efebe1 2:reset/#f7f4ed
- 14: 2:reset/#f7f4ed 34:reset/#efebe1 1:#a39f96/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 8:#1d2320/#efebe1 1:#424943/#efebe1 1:#1d2320/#efebe1 5:#0d5c74/#efebe1 1:#424943/#efebe1 79:reset/#efebe1 2:reset/#f7f4ed
- 15: 2:reset/#f7f4ed 34:reset/#efebe1 1:#a39f96/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 1:#424943/#efebe1 94:reset/#efebe1 2:reset/#f7f4ed
- 16: 2:reset/#f7f4ed 34:reset/#efebe1 1:#a39f96/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 95:reset/#efebe1 2:reset/#f7f4ed
- 17: 2:reset/#f7f4ed 34:reset/#efebe1 1:#a39f96/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 4:#064f6e/#efebe1 1:#1d2320/#efebe1 8:#0d5c74/#efebe1 1:#1d2320/#efebe1 1:#424943/#efebe1 80:reset/#efebe1 2:reset/#f7f4ed
- 18: 2:reset/#f7f4ed 34:reset/#efebe1 1:#a39f96/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 4:#1d2320/#efebe1 2:#064f6e/#efebe1 1:#1d2320/#efebe1 6:#1d2320/#efebe1+b 1:#424943/#efebe1 4:#1d2320/#efebe1 1:#424943/#efebe1 1:#1d2320/#efebe1 1:#424943/#efebe1 4:#0d5c74/#efebe1 1:#424943/#efebe1 5:#1d2320/#efebe1 1:#424943/#efebe1 1:#1d2320/#efebe1 5:#0d5c74/#efebe1 1:#424943/#efebe1 1:#1d2320/#efebe1 2:#424943/#efebe1 1:#1d2320/#efebe1 4:#0d5c74/#efebe1 1:#1d2320/#efebe1 1:#424943/#efebe1 46:reset/#efebe1 2:reset/#f7f4ed
- 19: 2:reset/#f7f4ed 34:reset/#efebe1 1:#a39f96/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 8:#1d2320/#efebe1 3:#064f6e/#efebe1 6:#1d2320/#efebe1 1:#424943/#efebe1 7:#1d2320/#efebe1 2:#424943/#efebe1 6:#3d5626/#efebe1 1:#424943/#efebe1 1:#1d2320/#efebe1 8:#3d5626/#efebe1 2:#424943/#efebe1 50:reset/#efebe1 2:reset/#f7f4ed
- 20: 2:reset/#f7f4ed 34:reset/#efebe1 1:#a39f96/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 8:#1d2320/#efebe1 39:#4e5448/#efebe1+i 48:reset/#efebe1 2:reset/#f7f4ed
- 21: 2:reset/#f7f4ed 34:reset/#efebe1 1:#a39f96/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 13:#1d2320/#efebe1 1:#424943/#efebe1 5:#1d2320/#efebe1 1:#424943/#efebe1 6:#1d2320/#efebe1 1:#424943/#efebe1 5:#1d2320/#efebe1 1:#424943/#efebe1 6:#1d2320/#efebe1 3:#424943/#efebe1 6:#1d2320/#efebe1 1:#424943/#efebe1 46:reset/#efebe1 2:reset/#f7f4ed
- 22: 2:reset/#f7f4ed 34:reset/#efebe1 1:#a39f96/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 4:#1d2320/#efebe1 1:#424943/#efebe1 90:reset/#efebe1 2:reset/#f7f4ed
- 23: 2:reset/#f7f4ed 34:reset/#efebe1 1:#a39f96/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 1:#424943/#efebe1 94:reset/#efebe1 2:reset/#f7f4ed
- 24: 2:reset/#f7f4ed 34:reset/#efebe1 1:#a39f96/#efebe1 101:reset/#efebe1 2:reset/#f7f4ed
- 25: 2:reset/#f7f4ed 34:reset/#efebe1 1:#a39f96/#efebe1 101:reset/#efebe1 2:reset/#f7f4ed
- 26: 2:reset/#f7f4ed 34:reset/#efebe1 1:#a39f96/#efebe1 101:reset/#efebe1 2:reset/#f7f4ed
- 27: 2:reset/#f7f4ed 34:reset/#efebe1 1:#a39f96/#efebe1 101:reset/#efebe1 2:reset/#f7f4ed
- 28: 2:reset/#f7f4ed 34:reset/#efebe1 1:#a39f96/#efebe1 101:reset/#efebe1 2:reset/#f7f4ed
- 29: 2:reset/#f7f4ed 34:reset/#efebe1 1:#a39f96/#efebe1 101:reset/#efebe1 2:reset/#f7f4ed
- 30: 2:reset/#f7f4ed 34:reset/#efebe1 1:#a39f96/#efebe1 101:reset/#efebe1 2:reset/#f7f4ed
- 31: 2:reset/#f7f4ed 34:reset/#efebe1 1:#a39f96/#efebe1 101:reset/#efebe1 2:reset/#f7f4ed
- 32: 2:reset/#f7f4ed 34:reset/#efebe1 1:#a39f96/#efebe1 101:reset/#efebe1 2:reset/#f7f4ed
- 33: 2:reset/#f7f4ed 34:reset/#efebe1 1:#a39f96/#efebe1 101:reset/#efebe1 2:reset/#f7f4ed
- 34: 2:reset/#f7f4ed 34:reset/#efebe1 1:#a39f96/#efebe1 101:reset/#efebe1 2:reset/#f7f4ed
- 35: 2:reset/#f7f4ed 34:reset/#efebe1 1:#a39f96/#efebe1 101:reset/#efebe1 2:reset/#f7f4ed
- 36: 2:reset/#f7f4ed 34:reset/#efebe1 1:#a39f96/#efebe1 101:reset/#efebe1 2:reset/#f7f4ed
- 37: 2:reset/#f7f4ed 34:reset/#efebe1 1:#a39f96/#efebe1 101:reset/#efebe1 2:reset/#f7f4ed
- 38: 2:reset/#f7f4ed 136:reset/#efebe1 2:reset/#f7f4ed
- 39: 10:#ffffff/#28583f+b 2:reset/#efebe1 5:#1d2320/#efebe1+b 1:reset/#efebe1 4:#4e5448/#efebe1 3:reset/#efebe1 2:#1d2320/#efebe1+b 1:reset/#efebe1 4:#4e5448/#efebe1 3:reset/#efebe1 10:#1d2320/#efebe1+b 1:reset/#efebe1 7:#4e5448/#efebe1 3:reset/#efebe1 3:#1d2320/#efebe1+b 1:reset/#efebe1 4:#4e5448/#efebe1 76:reset/#efebe1
+  0: 9:#1d2320/#efebe1+b 127:reset/#efebe1 4:#4e5448/#efebe1
+  1: 1:reset/#efebe1 2:#1d2320/#efebe1 1:#9a4a1e/#efebe1 136:reset/#efebe1
+  2: 140:#4e5448/#efebe1
+  3: 1:#9a4a1e/#e2ddd1 9:#0d5c74/#e2ddd1 8:#1d2320/#e2ddd1 55:reset/#e2ddd1 2:#424943/#e2ddd1 1:reset/#e2ddd1 1:reset/#efebe1 1:#d9d5ca/#efebe1 1:reset/#efebe1 11:#424943/#efebe1 13:#1d2320/#efebe1+b 3:#424943/#efebe1 34:reset/#efebe1
+  4: 1:reset/#efebe1 9:#0d5c74/#efebe1 13:#1d2320/#efebe1 49:reset/#efebe1 3:#424943/#efebe1 2:reset/#efebe1 1:#d9d5ca/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 51:#4e5448/#efebe1+i 5:reset/#efebe1
+  5: 1:reset/#efebe1 15:#1d2320/#efebe1 56:reset/#efebe1 3:#424943/#efebe1 2:reset/#efebe1 1:#d9d5ca/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 3:#4e5448/#efebe1+i 53:reset/#efebe1
+  6: 77:reset/#efebe1 1:#d9d5ca/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 53:#4e5448/#efebe1+i 3:reset/#efebe1
+  7: 77:reset/#efebe1 1:#d9d5ca/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 56:reset/#efebe1
+  8: 77:reset/#efebe1 1:#d9d5ca/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 3:#064f6e/#efebe1 1:#1d2320/#efebe1 3:#0d5c74/#efebe1 2:#424943/#efebe1 4:#1d2320/#efebe1 2:#424943/#efebe1 4:#0d5c74/#efebe1 1:#424943/#efebe1 36:reset/#efebe1
+  9: 77:reset/#efebe1 1:#d9d5ca/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 56:reset/#efebe1
+ 10: 77:reset/#efebe1 1:#d9d5ca/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 19:#4e5448/#efebe1+i 37:reset/#efebe1
+ 11: 77:reset/#efebe1 1:#d9d5ca/#efebe1 1:#9a4a1e/#e2ddd1 5:#1d2320/#e2ddd1+b 3:#064f6e/#e2ddd1 1:#1d2320/#e2ddd1 6:#064f6e/#e2ddd1 1:#1d2320/#e2ddd1 8:#1d2320/#e2ddd1+b 1:#1d2320/#e2ddd1 1:#424943/#e2ddd1 35:reset/#efebe1
+ 12: 77:reset/#efebe1 1:#d9d5ca/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 8:#1d2320/#efebe1 1:#424943/#efebe1 1:#1d2320/#efebe1 6:#0d5c74/#efebe1 1:#424943/#efebe1 39:reset/#efebe1
+ 13: 77:reset/#efebe1 1:#d9d5ca/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 9:#1d2320/#efebe1 1:#424943/#efebe1 1:#1d2320/#efebe1 4:#0d5c74/#efebe1 1:#424943/#efebe1 40:reset/#efebe1
+ 14: 77:reset/#efebe1 1:#d9d5ca/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 8:#1d2320/#efebe1 1:#424943/#efebe1 1:#1d2320/#efebe1 5:#0d5c74/#efebe1 1:#424943/#efebe1 40:reset/#efebe1
+ 15: 77:reset/#efebe1 1:#d9d5ca/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 1:#424943/#efebe1 55:reset/#efebe1
+ 16: 77:reset/#efebe1 1:#d9d5ca/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 56:reset/#efebe1
+ 17: 77:reset/#efebe1 1:#d9d5ca/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 4:#064f6e/#efebe1 1:#1d2320/#efebe1 8:#0d5c74/#efebe1 1:#1d2320/#efebe1 1:#424943/#efebe1 41:reset/#efebe1
+ 18: 77:reset/#efebe1 1:#d9d5ca/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 4:#1d2320/#efebe1 2:#064f6e/#efebe1 1:#1d2320/#efebe1 6:#1d2320/#efebe1+b 1:#424943/#efebe1 4:#1d2320/#efebe1 1:#424943/#efebe1 1:#1d2320/#efebe1 1:#424943/#efebe1 4:#0d5c74/#efebe1 1:#424943/#efebe1 5:#1d2320/#efebe1 1:#424943/#efebe1 1:#1d2320/#efebe1 5:#0d5c74/#efebe1 1:#424943/#efebe1 1:#1d2320/#efebe1 2:#424943/#efebe1 1:#1d2320/#efebe1 4:#0d5c74/#efebe1 1:#1d2320/#efebe1 1:#424943/#efebe1 7:reset/#efebe1
+ 19: 77:reset/#efebe1 1:#d9d5ca/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 8:#1d2320/#efebe1 3:#064f6e/#efebe1 6:#1d2320/#efebe1 1:#424943/#efebe1 7:#1d2320/#efebe1 2:#424943/#efebe1 6:#3d5626/#efebe1 1:#424943/#efebe1 1:#1d2320/#efebe1 8:#3d5626/#efebe1 2:#424943/#efebe1 11:reset/#efebe1
+ 20: 77:reset/#efebe1 1:#d9d5ca/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 8:#1d2320/#efebe1 39:#4e5448/#efebe1+i 9:reset/#efebe1
+ 21: 77:reset/#efebe1 1:#d9d5ca/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 13:#1d2320/#efebe1 1:#424943/#efebe1 5:#1d2320/#efebe1 1:#424943/#efebe1 6:#1d2320/#efebe1 1:#424943/#efebe1 5:#1d2320/#efebe1 1:#424943/#efebe1 6:#1d2320/#efebe1 3:#424943/#efebe1 6:#1d2320/#efebe1 1:#424943/#efebe1 7:reset/#efebe1
+ 22: 77:reset/#efebe1 1:#d9d5ca/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 4:#1d2320/#efebe1 1:#424943/#efebe1 51:reset/#efebe1
+ 23: 77:reset/#efebe1 1:#d9d5ca/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 1:#424943/#efebe1 55:reset/#efebe1
+ 24: 77:reset/#efebe1 1:#d9d5ca/#efebe1 62:reset/#efebe1
+ 25: 77:reset/#efebe1 1:#d9d5ca/#efebe1 62:reset/#efebe1
+ 26: 77:reset/#efebe1 1:#d9d5ca/#efebe1 62:reset/#efebe1
+ 27: 77:reset/#efebe1 1:#d9d5ca/#efebe1 62:reset/#efebe1
+ 28: 77:reset/#efebe1 1:#d9d5ca/#efebe1 62:reset/#efebe1
+ 29: 77:reset/#efebe1 1:#d9d5ca/#efebe1 62:reset/#efebe1
+ 30: 77:reset/#efebe1 1:#d9d5ca/#efebe1 62:reset/#efebe1
+ 31: 77:reset/#efebe1 1:#d9d5ca/#efebe1 62:reset/#efebe1
+ 32: 77:reset/#efebe1 1:#d9d5ca/#efebe1 62:reset/#efebe1
+ 33: 77:reset/#efebe1 1:#d9d5ca/#efebe1 62:reset/#efebe1
+ 34: 77:reset/#efebe1 1:#d9d5ca/#efebe1 62:reset/#efebe1
+ 35: 77:reset/#efebe1 1:#d9d5ca/#efebe1 62:reset/#efebe1
+ 36: 77:reset/#efebe1 1:#d9d5ca/#efebe1 62:reset/#efebe1
+ 37: 77:reset/#efebe1 1:#d9d5ca/#efebe1 62:reset/#efebe1
+ 38: 77:reset/#efebe1 1:#d9d5ca/#efebe1 62:reset/#efebe1
+ 39: 10:#ffffff/#28583f+b 2:reset/#efebe1 5:#1d2320/#efebe1+b 1:reset/#efebe1 4:#4e5448/#efebe1 3:reset/#efebe1 5:#1d2320/#efebe1+b 1:reset/#efebe1 11:#4e5448/#efebe1 3:reset/#efebe1 5:#1d2320/#efebe1+b 1:reset/#efebe1 11:#4e5448/#efebe1 3:reset/#efebe1 2:#1d2320/#efebe1+b 1:reset/#efebe1 4:#4e5448/#efebe1 3:reset/#efebe1 10:#1d2320/#efebe1+b 1:reset/#efebe1 7:#4e5448/#efebe1 3:reset/#efebe1 6:#1d2320/#efebe1+b 1:reset/#efebe1 5:#4e5448/#efebe1 3:reset/#efebe1 3:#1d2320/#efebe1+b 1:reset/#efebe1 4:#4e5448/#efebe1 21:reset/#efebe1
