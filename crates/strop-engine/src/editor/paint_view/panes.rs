@@ -1,7 +1,7 @@
 //! The prepared panes as paint values: title rules and terminal frames.
 
 use strop_paint::rows::directory::DirectoryRows;
-use strop_paint::{PaneBody, PanePaint, PaneTitle};
+use strop_paint::{FolderHead, PaneBody, PanePaint, PaneTitle};
 
 use crate::editor::{DocumentSource, Editor};
 
@@ -37,6 +37,7 @@ pub(super) fn panes(editor: &Editor) -> Vec<PanePaint<'_>> {
                 title: document
                     .filter(|_| titled)
                     .map(|document| title(editor, document)),
+                folder_head: document.and_then(|document| folder_head(editor, document)),
                 terminal: editor.terminal_frame(window.doc),
                 terminal_input,
             }
@@ -65,6 +66,16 @@ fn title<'a>(editor: &'a Editor, document: &'a crate::editor::Document) -> PaneT
         readonly: document.buf().readonly && !terminal,
         tab: document.indent.tab,
     }
+}
+
+fn folder_head(editor: &Editor, document: &crate::editor::Document) -> Option<FolderHead> {
+    let directory = document.directory_metadata_ref()?;
+    let summary = editor.directory_summary_for(document)?;
+    Some(FolderHead {
+        name: strop_core::layout::printable_text(editor.folder_label(&directory.location))
+            .into_owned(),
+        summary: strop_core::layout::printable_text(summary).into_owned(),
+    })
 }
 
 /// A pane's document as paint reads it.

@@ -105,10 +105,22 @@ impl Editor {
             .get(self.current())
             .and_then(|doc| doc.directory_metadata_ref())
     }
-    /// The modeline's muted readout for the folder in view: `27 items`,
+    /// The head line's muted readout for a folder buffer: `6 items`,
     /// `3 of 9 · filter rs`, `22 items · dotfiles hidden`.
-    pub(crate) fn directory_summary(&self) -> Option<String> {
-        let source = self.directory()?;
+    pub(crate) fn directory_summary_for(&self, document: &super::Document) -> Option<String> {
+        let source = document.directory_metadata_ref()?;
+        let visible = if source
+            .draft
+            .as_ref()
+            .is_some_and(super::filesystem::draft::Draft::editable)
+        {
+            let buf = document.buf();
+            (0..buf.len_lines())
+                .filter(|&line| buf.line_start(line) != buf.line_end(line))
+                .count()
+        } else {
+            source.visible.len()
+        };
         let items = |count: usize| {
             if count == 1 {
                 "1 item".to_string()
@@ -117,11 +129,11 @@ impl Editor {
             }
         };
         let mut text = if source.filter.is_empty() {
-            items(source.visible.len())
+            items(visible)
         } else {
             format!(
                 "{} of {} · filter {}",
-                source.visible.len(),
+                visible,
                 source.entries.len(),
                 source.filter
             )
@@ -138,6 +150,17 @@ impl Editor {
             strop_workspace::ListingState::Failed { .. } => text.push_str(" · listing incomplete"),
         }
         Some(text)
+    }
+    /// The muted readout for the active folder buffer.
+    pub(crate) fn directory_summary(&self) -> Option<String> {
+        if self.docs.is_empty() {
+            return None;
+        }
+        self.directory_summary_for(self.docs.get(self.current())?)
+    }
+    /// Pending-changes notice for the active folder draft, if any edits are waiting.
+    pub(crate) fn folder_pending_notice(&self) -> Option<&super::feedback::Notice> {
+        self.directory()?.draft.as_ref()?.pending_notice()
     }
     /// A folder named the way files are: relative to the working
     /// directory (`crates/strop-engine/`, `strop/` for the root itself),

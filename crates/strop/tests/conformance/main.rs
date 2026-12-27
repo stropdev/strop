@@ -28,6 +28,7 @@ scenarios! {
     edit_and_undo,
     edit_insert,
     edit_unsaved,
+    folder_changes,
     frame_near_8_mib,
     hover_diagnostics,
     hover_page,

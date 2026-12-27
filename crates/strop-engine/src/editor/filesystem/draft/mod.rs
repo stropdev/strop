@@ -101,6 +101,27 @@ pub(crate) enum EditIntent {
         count: usize,
     },
 }
+/// Exact counts of pending operations in a filename draft, computed from the
+/// same row provenance and classification that `:w` compiles.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct PendingChanges {
+    pub new: usize,
+    pub rename: usize,
+    pub copy: usize,
+    pub remove: usize,
+    /// Local folders trash removed entries; remote folders delete them.
+    pub trash: bool,
+}
+
+impl PendingChanges {
+    pub(crate) fn total(self) -> usize {
+        self.new
+            .saturating_add(self.rename)
+            .saturating_add(self.copy)
+            .saturating_add(self.remove)
+    }
+}
+
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct Draft {
     pub id: WorkerId,
@@ -114,6 +135,8 @@ pub struct Draft {
     snapshots: OrdMap<usize, Geometry>,
     next_row: u64,
     pub latest: Option<DirectorySnapshot>,
+    #[serde(skip)]
+    pending_notice: Option<crate::editor::feedback::Notice>,
 }
 impl Draft {
     pub(crate) fn new(
@@ -172,6 +195,7 @@ impl Draft {
                 latest: None,
                 intent_epoch: 0,
                 targets: HashMap::new(),
+                pending_notice: None,
             },
             ropey::Rope::from_str(&text),
         ))
@@ -239,6 +263,58 @@ impl Draft {
     }
     pub(crate) fn editable(&self) -> bool {
         self.phase == Phase::Editing
+    }
+    pub(crate) fn pending_notice(&self) -> Option<&crate::editor::feedback::Notice> {
+        self.editable()
+            .then_some(self.pending_notice.as_ref())
+            .flatten()
+    }
+    pub(crate) fn pending_changes(&self, buffer: &strop_core::Buffer) -> PendingChanges {
+        let trash = self.root.filesystem == strop_workspace::Filesystem::Local;
+        if !self.editable() || self.geometry.error.is_some() {
+            return PendingChanges {
+                trash,
+                ..Default::default()
+            };
+        }
+        let mut counts = PendingChanges {
+            trash,
+            ..Default::default()
+        };
+        let mut represented = vec![false; self.base.len()];
+        let lines = buffer.len_lines();
+        for (line, row) in self.geometry.rows.iter().enumerate() {
+            if let Some(Origin::Original(index)) = &row.origin {
+                if let Some(slot) = represented.get_mut(*index) {
+                    *slot = true;
+                }
+            }
+            if line >= lines {
+                continue;
+            }
+            let start = buffer.line_start(line);
+            let end = buffer.line_end(line);
+            if start == end {
+                continue;
+            }
+            let slice = buffer.text().byte_slice(start..end);
+            let name = slice
+                .as_str()
+                .map(std::borrow::Cow::Borrowed)
+                .unwrap_or_else(|| std::borrow::Cow::Owned(slice.to_string()));
+            match self.row_change(line, &name) {
+                RowChange::New => counts.new = counts.new.saturating_add(1),
+                RowChange::Renamed(_) => counts.rename = counts.rename.saturating_add(1),
+                RowChange::Copy(_) => counts.copy = counts.copy.saturating_add(1),
+                RowChange::Unchanged(_) | RowChange::Blank => {}
+            }
+        }
+        for present in represented {
+            if !present {
+                counts.remove = counts.remove.saturating_add(1);
+            }
+        }
+        counts
     }
     fn allocate_row(&mut self, origin: Option<Origin>, bytes: usize) -> Result<Row, String> {
         let id = self.next_row;

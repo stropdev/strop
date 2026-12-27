@@ -1,8 +1,9 @@
+  docs/  5 items                                                                
    1  guide/                           now                                      
 ▌  2  notes.txt                     6  now                                      
-   3  notes-copy.txt            copy of notes.txt                               
-   4  remote-notes.md           was remote.md                                   
-   5  new/                      new                                             
+   3  notes-copy.txt                6  now   copy of notes.txt                  
+   4  remote-notes.md              84  now   was remote.md                      
+   5  new/                                   new                                
                                                                                 
                                                                                 
                                                                                 
@@ -19,16 +20,15 @@
                                                                                 
                                                                                 
                                                                                 
-                                                                                
-                                                                                
-  FOLDER   docs/ ●  enter open   - up   :w review                       4 items 
+ › 4 changes waiting: 1 new, 1 rename, 1 copy, 1 trash     :w review   :e! drop 
+  FOLDER    enter open   - up   o new   cw rename   dd trash   g. dotfiles      
 
-  0: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 6:#424943/#f7f4ed+b 30:#4e5448/#f7f4ed 37:reset/#f7f4ed 1:reset/reset
-  1: 1:#9a4a1e/#f1ede4+b 5:#9a4a1e/#f1ede4 9:#1d2320/#f1ede4+b 27:#4e5448/#f1ede4 37:#f1ede4/#f1ede4 1:reset/reset
-  2: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 14:#1d2320/#f7f4ed 29:#60470c/#f7f4ed 30:reset/#f7f4ed 1:reset/reset
-  3: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 15:#1d2320/#f7f4ed 24:#60470c/#f7f4ed 34:reset/#f7f4ed 1:reset/reset
-  4: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 4:#424943/#f7f4ed+b 25:#60470c/#f7f4ed 44:reset/#f7f4ed 1:reset/reset
-  5: 79:reset/#f7f4ed 1:reset/reset
+  0: 2:reset/#f7f4ed 5:#1d2320/#f7f4ed+b 2:reset/#f7f4ed 7:#4e5448/#f7f4ed 64:reset/#f7f4ed
+  1: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 6:#424943/#f7f4ed+b 30:#4e5448/#f7f4ed 37:reset/#f7f4ed 1:reset/reset
+  2: 1:#9a4a1e/#f1ede4+b 5:#9a4a1e/#f1ede4 9:#1d2320/#f1ede4+b 27:#4e5448/#f1ede4 37:#f1ede4/#f1ede4 1:reset/reset
+  3: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 14:#1d2320/#f7f4ed 22:#4e5448/#f7f4ed 20:#28583f/#f7f4ed 17:reset/#f7f4ed 1:reset/reset
+  4: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 15:#1d2320/#f7f4ed 21:#4e5448/#f7f4ed 16:#28583f/#f7f4ed 21:reset/#f7f4ed 1:reset/reset
+  5: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 4:#424943/#f7f4ed+b 38:#28583f/#f7f4ed 31:reset/#f7f4ed 1:reset/reset
   6: 79:reset/#f7f4ed 1:reset/reset
   7: 79:reset/#f7f4ed 1:reset/reset
   8: 79:reset/#f7f4ed 1:reset/reset
@@ -45,5 +45,5 @@
  19: 79:reset/#f7f4ed 1:reset/reset
  20: 79:reset/#f7f4ed 1:reset/reset
  21: 79:reset/#f7f4ed 1:reset/reset
- 22: 79:reset/#f7f4ed 1:reset/reset
- 23: 10:#424943/#efebe1+b 1:reset/#efebe1 7:#1d2320/#efebe1+b 2:reset/#efebe1 5:#1d2320/#efebe1+b 1:reset/#efebe1 4:#4e5448/#efebe1 3:reset/#efebe1 1:#1d2320/#efebe1+b 1:reset/#efebe1 2:#4e5448/#efebe1 3:reset/#efebe1 2:#1d2320/#efebe1+b 1:reset/#efebe1 6:#4e5448/#efebe1 23:reset/#efebe1 7:#4e5448/#efebe1 1:reset/#efebe1
+ 22: 3:#1d2320/#efebe1+b 51:#1d2320/#efebe1 5:reset/#efebe1 2:#1d2320/#efebe1+b 1:reset/#efebe1 6:#4e5448/#efebe1 3:reset/#efebe1 3:#1d2320/#efebe1+b 1:reset/#efebe1 4:#4e5448/#efebe1 1:reset/#efebe1
+ 23: 10:#424943/#efebe1+b 2:reset/#efebe1 5:#1d2320/#efebe1+b 1:reset/#efebe1 4:#4e5448/#efebe1 3:reset/#efebe1 1:#1d2320/#efebe1+b 1:reset/#efebe1 2:#4e5448/#efebe1 3:reset/#efebe1 1:#1d2320/#efebe1+b 1:reset/#efebe1 3:#4e5448/#efebe1 3:reset/#efebe1 2:#1d2320/#efebe1+b 1:reset/#efebe1 6:#4e5448/#efebe1 3:reset/#efebe1 2:#1d2320/#efebe1+b 1:reset/#efebe1 5:#4e5448/#efebe1 3:reset/#efebe1 2:#1d2320/#efebe1+b 1:reset/#efebe1 8:#4e5448/#efebe1 6:reset/#efebe1

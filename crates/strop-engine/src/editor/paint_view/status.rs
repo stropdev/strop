@@ -173,7 +173,7 @@ fn picker_label(kind: strop_picker::Kind) -> &'static str {
 /// The grammar footer: what the pending keys will do (0001 §4). A live
 /// preview (or its query error) beats the free pending line, which beats the
 /// walker's structural state. Messages are not grammar state.
-fn spec(editor: &Editor) -> String {
+pub(super) fn spec(editor: &Editor) -> String {
     if editor.terminal_phase(editor.current()).is_some() {
         return if editor.cmdline().is_open() {
             editor.cmdline().text().to_owned()

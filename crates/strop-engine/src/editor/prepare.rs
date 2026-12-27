@@ -94,22 +94,25 @@ impl Editor {
                 .panes
                 .iter()
                 .enumerate()
-                .map(|(index, pane)| PreparedPane {
-                    id: pane.id,
-                    doc: pane.doc,
-                    revision: self
-                        .docs
-                        .get(pane.doc)
-                        .map(|document| document.buf().revision())
-                        .unwrap_or(BufferRevision::new(0)),
-                    rect: rects[index],
-                    budget: text_budget(rects[index]),
-                    cursor: pane.sels.primary().head,
-                    view_top: pane.view_top,
-                    hscroll: pane.hscroll,
-                    terminal_input: pane.terminal_input,
-                    overlays: index == self.active_pane,
-                    bounds: WindowBounds::Complete, // refreshed below
+                .map(|(index, pane)| {
+                    let content = self.pane_content_rect(pane.doc, rects[index]);
+                    PreparedPane {
+                        id: pane.id,
+                        doc: pane.doc,
+                        revision: self
+                            .docs
+                            .get(pane.doc)
+                            .map(|document| document.buf().revision())
+                            .unwrap_or(BufferRevision::new(0)),
+                        rect: rects[index],
+                        budget: text_budget(content),
+                        cursor: pane.sels.primary().head,
+                        view_top: pane.view_top,
+                        hscroll: pane.hscroll,
+                        terminal_input: pane.terminal_input,
+                        overlays: index == self.active_pane,
+                        bounds: WindowBounds::Complete, // refreshed below
+                    }
                 })
                 .collect();
             for pane in &panes {
@@ -148,6 +151,25 @@ impl Editor {
         self.view_epoch()
     }
 
+    /// A folder pane reserves its top row for the non-editable chrome head
+    /// line (`src/  6 items`), shrinking the text rows beneath it by one.
+    fn pane_content_rect(&self, doc: DocumentId, rect: CellRect) -> CellRect {
+        let has_folder_head = self
+            .docs
+            .get(doc)
+            .and_then(|document| document.directory_metadata_ref())
+            .is_some();
+        if has_folder_head && rect.width > 0 && rect.height > 0 {
+            CellRect {
+                y: rect.y.saturating_add(1),
+                height: rect.height.saturating_sub(1),
+                ..rect
+            }
+        } else {
+            rect
+        }
+    }
+
     /// Active-pane viewport and terminal geometry own their exact pane
     /// rect. Pure state adjustment plus the keyed terminal resize.
     /// Returns false when the caret's horizontal probe declined (cold
@@ -157,17 +179,18 @@ impl Editor {
         let mut settled = true;
         for (index, rect) in rects.iter().enumerate() {
             let pane_doc = self.panes[index].doc;
+            let content = self.pane_content_rect(pane_doc, *rect);
             let terminal_input = self.terminal_view_input(&self.panes[index]);
             // Every pane shares document revisions, but only the active
             // pane's cursor drives scrolling. Clamp inactive origins too:
             // a shared-document shrink must not leave a split pointing
             // past EOF until it happens to regain focus.
-            if !terminal_input && rect.height != 0 {
+            if !terminal_input && content.height != 0 {
                 if let Some(document) = self.docs.get(pane_doc) {
                     let content_rows = document.buf().last_content_line().saturating_add(1);
                     self.panes[index].view_top = strop_kernel::viewport::clamp_top(
                         self.panes[index].view_top,
-                        usize::from(rect.height),
+                        usize::from(content.height),
                         content_rows,
                     );
                 }
@@ -175,7 +198,7 @@ impl Editor {
             if index != self.active_pane {
                 continue;
             }
-            let h = usize::from(rect.height);
+            let h = usize::from(content.height);
             if h == 0 {
                 self.view_rows = 0;
             } else if terminal_input {
@@ -186,7 +209,7 @@ impl Editor {
             if !terminal_input && h != 0 {
                 // 0064 §1: clamp against the same reserved budget paint
                 // draws into — the track column is never content.
-                let budget = usize::from(text_budget(*rect).width);
+                let budget = usize::from(text_budget(content).width);
                 let line = self.buf().line_of(self.head());
                 let width = budget.saturating_sub(self.row_inset(pane_doc, line, budget));
                 if let Some(column) = self.text_cell(pane_doc, self.head()) {
@@ -195,8 +218,8 @@ impl Editor {
                     settled = false;
                 }
             }
-            if terminal_input && rect.width != 0 && rect.height != 0 {
-                let budget = text_budget(*rect);
+            if terminal_input && content.width != 0 && content.height != 0 {
+                let budget = text_budget(content);
                 self.prepare_terminal_geometry(pane_doc, budget.width, budget.height);
             }
         }

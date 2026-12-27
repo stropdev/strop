@@ -36,6 +36,7 @@ fn keys(chip: Chip, hints: Vec<KeyHint>) -> KeyRow {
         chip,
         hints,
         context: None,
+        pending: None,
         right: None,
         position: None,
         recording: false,
@@ -142,7 +143,13 @@ fn document(editor: &Editor) -> Option<KeyRow> {
         ));
         return Some(row);
     }
-    if editor.mode() != Mode::Normal || !editor.walker().idle() {
+    if editor.mode() != Mode::Normal {
+        return None;
+    }
+    if editor.directory().is_some() {
+        return folder(editor);
+    }
+    if !editor.walker().idle() {
         return None;
     }
     let current = editor.current();
@@ -187,33 +194,35 @@ fn document(editor: &Editor) -> Option<KeyRow> {
         }
         return Some(surface("REVIEW", hints));
     }
+    None
+}
+
+fn folder(editor: &Editor) -> Option<KeyRow> {
     let folder = editor.directory()?;
-    let mut hints = Vec::new();
-    let line = editor.buf().line_of(editor.head());
-    let entry = match &folder.draft {
-        Some(draft) => draft.source(line).is_some(),
-        None => folder.entry(strop_core::id::LineIndex::new(line)).is_some(),
-    };
-    if entry {
-        hints.push(hint("enter", "open", 0));
-    }
+    let mut hints = vec![hint("enter", "open", 0)];
     if folder.location.path.parent().is_some() {
         hints.push(hint("-", "up", 0));
     }
-    if editor.buf().is_dirty() {
-        hints.push(hint(":w", "review", 0));
-    } else {
-        hints.push(hint("g.", "dotfiles", 1));
+    if !editor.buf().readonly {
+        let delete = if folder.location.filesystem == strop_workspace::Filesystem::Local {
+            "trash"
+        } else {
+            "delete"
+        };
+        hints.extend([
+            hint("o", "new", 1),
+            hint("cw", "rename", 2),
+            hint("dd", delete, 3),
+        ]);
     }
+    hints.push(hint("g.", "dotfiles", 4));
     let mut row = surface("FOLDER", hints);
-    let mut name = editor.folder_label(&folder.location);
-    if editor.buf().is_dirty() {
-        name.push_str(" ●");
+    if !editor.walker().idle() {
+        let pending = status::spec(editor);
+        if !pending.is_empty() {
+            row.pending = Some(printable_text(pending).into_owned());
+        }
     }
-    row.context = Some((printable_text(name).into_owned(), String::new()));
-    row.right = editor
-        .directory_summary()
-        .map(|s| printable_text(s).into_owned());
     Some(row)
 }
 
@@ -676,14 +685,30 @@ mod tests {
         let mut e = Editor::new_in(Buffer::from_text(""), root.path().to_owned());
         e.feed_text(":e child<cr>");
         e.wait_io().unwrap();
-        assert_eq!(
-            hints(&e, "FOLDER"),
-            [
-                ("enter", "open".into()),
-                ("-", "up".into()),
-                ("g.", "dotfiles".into())
-            ]
-        );
+        let expected = [
+            ("enter", "open".into()),
+            ("-", "up".into()),
+            ("o", "new".into()),
+            ("cw", "rename".into()),
+            ("dd", "trash".into()),
+            ("g.", "dotfiles".into()),
+        ];
+        assert_eq!(hints(&e, "FOLDER"), expected);
+        let Some(BottomRow::Keys(row)) = bottom_row(&e) else {
+            panic!("expected FOLDER keys");
+        };
+        assert_eq!(row.context, None);
+        assert_eq!(row.right, None);
+        assert_eq!(row.position, None);
+        assert_eq!(row.pending, None);
+        // Pending count or key stays on the FOLDER row at the right.
+        e.feed_text("2d");
+        let Some(BottomRow::Keys(pending_row)) = bottom_row(&e) else {
+            panic!("expected FOLDER keys with pending count");
+        };
+        assert_eq!(pending_row.chip.label, "FOLDER");
+        assert_eq!(pending_row.pending.as_deref(), Some("2d"));
+        e.feed(Key::Esc);
         let hidden = e.directory().unwrap().show_hidden;
         e.feed_text("g.");
         e.wait_io().unwrap();
@@ -694,10 +719,7 @@ mod tests {
         e.feed(Key::Enter);
         e.wait_io().unwrap();
         e.feed_text("onew.txt<esc>");
-        assert_eq!(
-            hints(&e, "FOLDER"),
-            [("-", "up".into()), (":w", "review".into())]
-        );
+        assert_eq!(hints(&e, "FOLDER"), expected);
         e.feed_text(":w<cr>");
         e.wait_io().unwrap();
         assert!(hints(&e, "REVIEW").contains(&("q", "cancel".into())));
