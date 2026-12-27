@@ -92,14 +92,6 @@
     {
       "id": "TAU-A001",
       "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/remote/chooser.rs",
-      "source": "clippy::disallowed_methods",
-      "message": "use of a disallowed method `std::env::var_os`",
-      "count": 1
-    },
-    {
-      "id": "TAU-A001",
-      "crate": "strop-engine",
       "file": "crates/strop-engine/src/editor/terminal/seam.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::time::Instant::now`",
