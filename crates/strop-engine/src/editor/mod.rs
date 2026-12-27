@@ -306,7 +306,18 @@ impl Editor {
 
     /// Install the environment values the editor reads.
     pub fn set_host_env(&mut self, env: crate::effect::HostEnv) {
-        self.io.host_env = env;
+        self.io.command_home = env.home.clone();
+        self.io.command_path = env.path;
+        self.filesystem.environment = strop_fs_io::Environment {
+            home: env.home,
+            data_home: env.data_home,
+        };
+    }
+
+    /// A replacement headless buffer keeps the workers' roots, not the
+    /// previous editor's answers to `env.home` and `env.path`.
+    pub fn inherit_worker_roots(&mut self, source: &Self) {
+        self.filesystem.environment = source.filesystem.environment.clone();
     }
 
     /// Pure construction. Native services start explicitly after forensic seeding.

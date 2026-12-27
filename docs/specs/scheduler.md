@@ -198,7 +198,8 @@ Writing the clipboard is not a job: it is a host output (`HostOutputs`, #526). T
 | `Driver`, `Turn`, `Delivery`; the wall clock in `shutdown` | `editor/frontend.rs:52-205`, `Instant::now()` at `:177,179` | `strop-server` | #479 |
 | Watch subscription and reload | `notify/subscribe.rs`, `notify/reconcile.rs` | done: `notify.start` and `notify.reload` through `Effect::Launch` | #499 |
 | Language-server calls and shutdown threads outside the gate | `filesystem/lsp_rename.rs:84,204`; `lsp/state.rs:620`, `lsp/lifecycle/mod.rs:261`, `lsp/lifecycle/attach_outcomes.rs:321`; the blocking wait in `Drop` (`editor/mod.rs:675-679`) | `Job::Lsp` | #499 |
-| Reads on the reducer thread that the tape does not see | `recovery/surface.rs:137` (`fs::metadata`), `recovery/mod.rs:292` (wall clock), `ex/directory.rs:18` (`HOME`), `editor/mod.rs:385` (current directory), `filesystem/mod.rs:87` | a job, the `tick`, or a startup value | #500 |
+| A file read on the reducer thread | `recovery/surface.rs:138` (`fs::metadata`) | a job | #500 |
+| Startup environment and recovery time | `strop-server/src/startup.rs`, `editor/recovery/{mod,surface}.rs` | done: [startup values](session.md#rules) and the recorded tick. The SSH client's own control socket directory selection (`strop-remote/src/client.rs`, including at construction during replay) remains with #423 | #500 |
 
 In #499 the scheduler is a field of `Editor` and is called at the end of `handle_app_event`; #501 moves it to `strop-server` and the effects into the return value. The effect values do not change between the two, which is what lets it move.
 

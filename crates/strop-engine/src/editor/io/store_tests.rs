@@ -45,7 +45,11 @@ fn inject_unconfirmed(
     let operation = editor
         .filesystem
         .local()
-        .prepare_store(&token, store_intent(editor, path))
+        .prepare_store(
+            &token,
+            store_intent(editor, path),
+            &editor.filesystem.environment,
+        )
         .expect("the store prepares");
     let attempt = StoreAttempt {
         revision: editor.buf().revision(),

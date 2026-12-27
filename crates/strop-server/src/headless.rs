@@ -151,6 +151,42 @@ mod script_tests {
     }
 
     #[test]
+    fn buffer_preserves_worker_roots_but_not_command_home() {
+        let root = tempfile::tempdir().unwrap();
+        let cwd = root.path().canonicalize().unwrap();
+        let files = cwd.join("data/Trash/files");
+        std::fs::create_dir_all(&files).unwrap();
+        let mut editor =
+            crate::editor::Editor::new_in(strop_core::Buffer::from_text(""), cwd.clone());
+        editor.set_host_env(strop_engine::effect::HostEnv {
+            home: Some(cwd.join("home")),
+            data_home: Some(cwd.join("data")),
+            ..Default::default()
+        });
+        let mut editor = super::driver::replace_buffer(editor, "replacement\n").unwrap();
+        editor.feed_text(":cd ~<cr>");
+        assert_eq!(editor.message(), "no home directory");
+        editor.feed_text(":w data/Trash/files/note.txt<cr>");
+        editor.wait_io().unwrap();
+        assert!(
+            editor.message().contains("native Trash storage"),
+            "{}",
+            editor.message()
+        );
+        assert!(!files.join("note.txt").exists());
+
+        let ssh = cwd.join("home/.ssh");
+        std::fs::create_dir_all(&ssh).unwrap();
+        std::fs::write(ssh.join("config"), "Host injected-destination\n").unwrap();
+        editor.feed_text(":remote<cr>");
+        editor.wait_io().unwrap();
+        let choices = &editor.picker().unwrap().picker.items;
+        assert!(choices
+            .iter()
+            .any(|item| item.text.contains("injected-destination")));
+    }
+
+    #[test]
     fn buffer_directive_preserves_terminal_composition_settings() {
         let mut e =
             crate::editor::Editor::new_in(strop_core::Buffer::from_text("x\n"), "/recorded".into());

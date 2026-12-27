@@ -208,6 +208,7 @@ pub(crate) fn editor_in_process_cwd(buffer: Buffer) -> editor::Editor {
     editor.set_host_env(strop_engine::effect::HostEnv {
         home: std::env::var_os("HOME").map(std::path::PathBuf::from),
         path: std::env::var_os("PATH"),
+        data_home: std::env::var_os("XDG_DATA_HOME").map(PathBuf::from),
     });
     // Git's libgit2 and `git` process live in the I/O crate; the engine only knows the port.
     crate::git::install(&mut editor);

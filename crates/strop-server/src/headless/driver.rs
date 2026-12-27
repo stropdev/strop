@@ -371,30 +371,24 @@ pub(crate) fn run_script(
 /// A fresh editor on `text` that keeps what the frontend set up around the
 /// old one: configuration, theme, directories, message and the embedded
 /// terminal's composition settings.
-pub(super) fn replace_buffer(editor: Editor, text: &str) -> io::Result<Editor> {
-    let configuration = editor.config().clone();
-    let theme = editor.theme();
-    let cwd = editor.cwd().to_owned();
-    let state_dir = editor.state_dir().map(std::path::PathBuf::from);
-    let message = editor.message().to_owned();
-    let terminal_capture = editor.terminal_capture_enabled();
-    let terminal_keyboard = editor.terminal_keyboard_flags();
-    let terminal_host = editor.terminal_host();
-    let picker_io = editor.picker_io();
-    let git_service = editor.git_service();
-    let mut editor = Editor::new_in(strop_core::Buffer::from_text(text), cwd);
-    editor.set_terminal_host(terminal_host);
-    editor.set_git_service(git_service);
-    if let Some(io) = picker_io {
+pub(super) fn replace_buffer(original: Editor, text: &str) -> io::Result<Editor> {
+    let mut editor = Editor::new_in(
+        strop_core::Buffer::from_text(text),
+        original.cwd().to_owned(),
+    );
+    editor.inherit_worker_roots(&original);
+    editor.set_terminal_host(original.terminal_host());
+    editor.set_git_service(original.git_service());
+    if let Some(io) = original.picker_io() {
         editor.set_picker_io(io);
     }
-    editor.set_config(configuration);
-    editor.set_theme(theme);
-    editor.set_state_dir(state_dir);
-    editor.set_message(message);
-    editor.set_terminal_capture(terminal_capture);
+    editor.set_config(original.config().clone());
+    editor.set_theme(original.theme());
+    editor.set_state_dir(original.state_dir().map(std::path::PathBuf::from));
+    editor.set_message(original.message().to_owned());
+    editor.set_terminal_capture(original.terminal_capture_enabled());
     editor
-        .set_terminal_keyboard(terminal_keyboard)
+        .set_terminal_keyboard(original.terminal_keyboard_flags())
         .map_err(io::Error::other)?;
     Ok(editor)
 }

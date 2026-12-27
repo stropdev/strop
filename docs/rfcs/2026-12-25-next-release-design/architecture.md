@@ -150,6 +150,8 @@ The six pull requests of [state.md](../../specs/state.md):
 
 **As built (D-076, pull request 1).** The server loads the user file. The only `Command::new` in `config.rs` re-ran a test to capture stdout, not a production command. The engine now tests the formatted report directly; the CLI prints it.
 
+**As built (pull request 2).** `Editor::new_in` already took the directory, `:cd` and LSP already used recorded environment answers, and recovery already used the recorded tick. The remaining captures were the filesystem state constructor, document Store preparation (also checks Trash destinations), and the remote destination picker. [Server startup](../../specs/session.md#rules) now supplies their roots. No new tape input or clock. SSH transport configuration remains with #423.
+
 **Proof per slice.** The engine's baseline entries for the moved sites are removed in the same pull request (never by raising the baseline); engine tests, the Neovim comparison (`crates/strop/tests/differential/`), goldens and tapes unchanged.
 
 ## #501 Split `Editor`

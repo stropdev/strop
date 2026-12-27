@@ -275,6 +275,37 @@ fn replacement_and_guarded_undo_replay_without_touching_the_files() {
 }
 
 #[test]
+fn remote_destinations_replay_without_a_home_call() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let ssh = root.join("home/.ssh");
+    std::fs::create_dir_all(&ssh).unwrap();
+    std::fs::write(ssh.join("config"), "Host startup-fixture\n").unwrap();
+    let script = root.join("destinations.keys");
+    let trace = root.join("destinations.jsonl");
+    std::fs::write(&script, "buffer \"\"\nkeys :remote<cr>\nsettle\nframe\n").unwrap();
+    let output = successful(run(
+        root,
+        &[
+            "headless".as_ref(),
+            script.as_os_str(),
+            log_flag(&trace).as_os_str(),
+            "--log-content".as_ref(),
+        ],
+    ));
+    assert!(output.contains("startup-fixture"), "{output}");
+    let rows = events(&trace);
+    assert!(rows
+        .iter()
+        .any(|row| row["fields"]["operation"] == "remote.destinations"));
+    assert!(!rows
+        .iter()
+        .any(|row| row["fields"]["operation"] == "env.home"));
+    std::fs::remove_file(ssh.join("config")).unwrap();
+    successful(run(root, &["replay".as_ref(), trace.as_os_str()]));
+}
+
+#[test]
 fn settle_waits_for_the_last_macro_key_and_replays_its_launches() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path();

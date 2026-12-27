@@ -426,22 +426,13 @@ impl Editor {
             .picker
             .as_ref()
             .is_some_and(|glue| glue.picker.streaming)
+            || self.ranking_open()
         {
             let received = self
                 .scheduler
                 .recv_matching(std::time::Duration::from_secs(60), is_not_engine);
             let Some(delivery) = received else {
-                self.message = "the picker stream did not settle".into();
-                return;
-            };
-            self.handle_delivery(delivery);
-        }
-        while self.ranking_open() {
-            let received = self
-                .scheduler
-                .recv_matching(std::time::Duration::from_secs(60), is_not_engine);
-            let Some(delivery) = received else {
-                self.message = "the picker ranking did not settle".into();
+                self.message = "the picker did not settle".into();
                 return;
             };
             self.handle_delivery(delivery);
