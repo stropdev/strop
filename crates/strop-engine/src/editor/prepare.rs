@@ -24,9 +24,7 @@
 use std::hash::{Hash, Hasher};
 
 use strop_core::id::{BufferRevision, DocumentId};
-use strop_paint::geometry::{
-    picker_rows_per_result, preview_window_shifted, text_budget, PreparedPicker,
-};
+use strop_paint::geometry::{preview_window_shifted, text_budget, PreparedPicker};
 pub use strop_paint::prepared::{PreparedPane, PreparedView, WindowBounds};
 use strop_paint::{CellRect, ViewGeometry};
 
@@ -257,24 +255,27 @@ impl Editor {
     /// results area paint uses, so the viewport matches what is about to
     /// be drawn.
     fn reveal_picker(&mut self) {
-        let (kind, replace_visible) = match self.picker.as_ref() {
-            Some(glue) if !matches!(glue.picker.kind, strop_picker::Kind::RemoteAddress) => {
-                (glue.picker.kind, glue.picker.replacement_visible)
-            }
-            _ => return,
-        };
         let Some(prepared) = self.view.prepared.picker else {
             return;
         };
-        let Some(results) = prepared.results else {
+        let Some(glue) = self.picker.as_mut() else {
             return;
         };
-        let visible_rows =
-            (results.height as usize / picker_rows_per_result(kind, replace_visible)).max(1);
-        if let Some(glue) = self.picker.as_mut() {
-            glue.picker.reveal_selected(visible_rows);
+        let list = prepared.layout.list;
+        if list.width == 0
+            || list.height == 0
+            || glue.picker.kind == strop_picker::Kind::RemoteAddress
+        {
+            return;
         }
-        self.admit_preview(prepared.preview);
+        let height = usize::from(list.height);
+        if glue.picker.kind == strop_picker::Kind::Search {
+            let visible = strop_paint::results::visible_search_rows(&glue.picker, height);
+            glue.picker.reveal_selected(visible);
+        } else {
+            glue.picker.scroll_top = strop_paint::results::first_row(&glue.picker, height);
+        }
+        self.admit_preview(prepared.layout.preview_body());
     }
 
     /// AR01 admission for the picker preview: the mutable resolver
@@ -289,9 +290,9 @@ impl Editor {
         let Some((_, focus_line, source)) = self.picker_preview() else {
             return;
         };
-        let visible = preview_area.height.saturating_sub(1) as usize;
+        let visible = usize::from(preview_area.height);
         let shift = self.picker_preview_shift();
-        let width = usize::from(preview_area.width.saturating_sub(1));
+        let width = usize::from(preview_area.width);
         match source {
             super::PreviewSource::Buffer(document) => {
                 let rope = self.doc(document).buf().snapshot();
@@ -419,6 +420,7 @@ impl Editor {
                     glue.id,
                     glue.picker.kind.title(),
                     glue.picker.replacement_visible,
+                    glue.picker.input.text().is_empty(),
                     glue.picker.selected,
                     glue.picker.items.len(),
                     glue.picker.items.revision(),
@@ -452,7 +454,6 @@ impl Editor {
 mod tests {
     use super::*;
     use strop_core::Buffer;
-    use strop_paint::geometry::{picker_card, picker_field_split, picker_inner, picker_split};
 
     fn geometry() -> ViewGeometry {
         ViewGeometry {
@@ -566,46 +567,6 @@ mod tests {
             initial,
             WindowBounds::Loading,
             "the first paint precedes the analysis the wait below admits"
-        );
-    }
-
-    /// The moved picker geometry: exact arithmetic for the field split,
-    /// stacking and percentage columns at their boundaries.
-    #[test]
-    fn picker_geometry_boundaries() {
-        let area = CellRect::new(0, 0, 100, 30);
-        let card = picker_card(area, strop_picker::Kind::Files);
-        // columns − 4 at 100 columns and up (0088 §2 rule 9)
-        assert_eq!(card, CellRect::new(2, 0, 96, 29));
-        let inner = picker_inner(card);
-        assert_eq!(inner, CellRect::new(4, 1, 92, 27));
-        let (fields, content) = picker_field_split(inner, 2);
-        assert_eq!(fields.height, 2);
-        assert_eq!(content, CellRect::new(4, 3, 92, 25));
-        let (list, preview) = picker_split(area, strop_picker::Kind::Files, false).unwrap();
-        // 55/45 of 92: 50.6 rounds half-up to 51, preview takes the rest.
-        assert_eq!(list.width, 51);
-        assert_eq!(preview.unwrap().width, 41);
-        // grep 60/40
-        let (list, _) = picker_split(area, strop_picker::Kind::Search, false).unwrap();
-        assert_eq!(list.width, 55);
-        // below 100 columns the card is full-bleed
-        let card = picker_card(CellRect::new(0, 0, 80, 24), strop_picker::Kind::Files);
-        assert_eq!(card, CellRect::new(0, 0, 80, 23));
-        // narrow terminal stacks: list keeps >= 8 rows, preview bottom 8
-        let narrow = CellRect::new(0, 0, 60, 30);
-        let (list, preview) = picker_split(narrow, strop_picker::Kind::Files, false).unwrap();
-        let preview = preview.unwrap();
-        assert_eq!(preview.height, 8);
-        assert_eq!(preview.y, list.y + list.height);
-        // A 20x6 area still fits one content row (inner height 3 =
-        // input 2 + 1): the split exists. One row shorter, the field
-        // owns the card and there is no results viewport.
-        assert!(
-            picker_split(CellRect::new(0, 0, 20, 6), strop_picker::Kind::Files, false).is_some()
-        );
-        assert!(
-            picker_split(CellRect::new(0, 0, 20, 5), strop_picker::Kind::Files, false).is_none()
         );
     }
 }

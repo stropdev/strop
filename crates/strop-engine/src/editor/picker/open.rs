@@ -66,33 +66,40 @@ impl Editor {
         }
     }
 
-    /// What the finder leads with (0093 §3.4): the other open files,
-    /// most recently used first, then the current one, then this
-    /// project's frecent files. The current file trails the open ones so
-    /// `Space f` Enter is the file you were just in, never a no-op.
+    /// Capture open identities once per finder, relative to the same root
+    /// as the walk. A local visit must never promote a remote namesake.
     fn file_priors(&self) -> strop_picker::rank::Priors {
         let root = self.current_workspace_root();
-        if root.filesystem != strop_workspace::Filesystem::Local {
-            return Default::default();
-        }
         let current = self.current();
         let open = |id: &strop_core::id::DocumentId| {
-            let path = self.docs.get(*id)?.buf().path.as_ref()?;
-            let relative = path.strip_prefix(&root.path).ok()?;
-            Some(strop_picker::display_path(relative).into_owned())
+            let doc = self.docs.get(*id)?;
+            let location = doc.file_target(&self.cwd)?.resource_location()?;
+            if location.filesystem != root.filesystem {
+                return None;
+            }
+            let relative = location.path.strip_prefix(&root.path).ok()?;
+            Some((relative.to_path_buf(), doc.buf().is_dirty()))
         };
-        // Frecent paths are filed relative to the working directory; the
-        // finder's rows are relative to its own root.
-        let frecent = self.picker_ranking.recent.ranked().into_iter();
-        let frecent = frecent.filter_map(|path| {
-            let path = self.cwd.join(path);
-            let relative = path.strip_prefix(&root.path).ok()?;
-            Some(strop_picker::display_path(relative).into_owned())
+        let others = self
+            .mru
+            .iter()
+            .filter(|id| **id != current)
+            .filter_map(open);
+        let history = if root.filesystem.is_remote() {
+            Vec::new()
+        } else {
+            self.picker_ranking.recent.ranked()
+        };
+        let frecent = history.into_iter().filter_map(|path| {
+            Some(
+                self.cwd
+                    .join(path)
+                    .strip_prefix(&root.path)
+                    .ok()?
+                    .to_path_buf(),
+            )
         });
-        let others = self.mru.iter().filter(|id| **id != current);
-        strop_picker::rank::Priors::new(
-            others.filter_map(open).chain(open(&current)).chain(frecent),
-        )
+        strop_picker::rank::Priors::new(open(&current), others, frecent)
     }
 
     /// `space S` (0063 §2): every declaration in the opened scope —

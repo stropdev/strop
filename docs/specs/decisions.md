@@ -100,3 +100,4 @@ All taken by the maintainer on 2026-12-09 (RFC, "Decisions").
 - **D-070** (2026-12-27) Hold a [hunk command](git-hunks.md) on the gutter ticket, not on a second diff. A save echo reconciles disk but cannot revoke a diff whose input is the live buffer. (#1058)
 - **D-071** (2026-12-27) The [bottom row](bottom-row.md) shows the keys of the surface that owns input, so there is one place to look; cards under a line keep one footer line. (#1038)
 - **D-074** (2026-12-27) A Git mark shares the [scrollbar](accent.md) cell with the viewport instead of cutting a notch: Git fills the left half, the thumb keeps the right. This preserves even a one-cell thumb without taking a text column. (#1117)
+- **D-075** (2026-12-27) Measure [lists](list-layout.md) once for paint, scrolling and clicks. Rank and label [open files](file-rows.md) by native path and carry the [split destination](list-actions.md) through acceptance so a failed open cannot leave an extra pane. (#1039)

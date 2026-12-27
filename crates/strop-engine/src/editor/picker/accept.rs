@@ -1,5 +1,5 @@
 //! Picker acceptance: open the selected file and preserve coordinate domains.
-use super::super::Editor;
+use super::super::{io::OpenDestination, Editor};
 use strop_picker::Payload;
 
 impl Editor {
@@ -7,6 +7,7 @@ impl Editor {
         &mut self,
         payload: Payload,
         context: Option<strop_lsp::ReplyContext>,
+        destination: OpenDestination,
     ) {
         match payload {
             Payload::WorkspaceRoot(root) => match self.select_root(root) {
@@ -22,7 +23,7 @@ impl Editor {
             // so ctrl-o after the picker jump returns here (0047 §2).
             Payload::Jump { document, offset } => {
                 if self.docs.get(document).is_some() {
-                    self.push_jump();
+                    self.begin_jump_in(destination);
                     // accepting a menu entry is a new landing (0051 §7):
                     // deliberate placement, not a ctrl-o view restore
                     self.jump_land(document, offset);
@@ -51,8 +52,10 @@ impl Editor {
                 self.message = "file choice requires its captured project scope".into()
             }
             Payload::Buffer(i) => {
-                if i != self.current() && self.docs.get(i).is_some() {
-                    self.push_jump();
+                if (i != self.current() || destination != OpenDestination::Current)
+                    && self.docs.get(i).is_some()
+                {
+                    self.begin_jump_in(destination);
                     self.switch_to(i);
                 }
             }
@@ -65,32 +68,7 @@ impl Editor {
                 col,
                 ..
             } => {
-                if let strop_workspace::Filesystem::Remote(endpoint) = &location.filesystem {
-                    self.lsp_open_remote_hit(endpoint, &location.path, line, col, context);
-                    return;
-                }
-                if let Some(context) = context {
-                    self.lsp_jump_from_picker(location, line, col, context);
-                    return;
-                }
-                // Grep/symbol hits are jumps in vim's sense (quickfix
-                // jumps enter the jumplist): record first, so ctrl-o
-                // returns to where the picker was accepted (0047 §1).
-                self.push_jump();
-                let target = match crate::files::FileTarget::from_location(&location) {
-                    Ok(target) => target,
-                    Err(error) => {
-                        self.message = error.to_string();
-                        return;
-                    }
-                };
-                self.request_target(
-                    target,
-                    super::super::io::OpenIntent::Grep {
-                        line: strop_core::id::LineIndex::new(line.saturating_sub(1)),
-                        column: strop_core::id::ByteColumn::new(col.saturating_sub(1)),
-                    },
-                );
+                self.open_picker_location(location, line, col, context, destination);
             }
             // A remote hit routes through the endpoint's file identity
             // (0036): the analogous local path is never opened.
@@ -100,7 +78,13 @@ impl Editor {
                 line,
                 col,
             } => {
-                self.lsp_open_remote_hit(&endpoint, &path, line, col, context);
+                self.open_picker_location(
+                    strop_workspace::ResourceLocation::remote(endpoint, path),
+                    line,
+                    col,
+                    context,
+                    destination,
+                );
             }
         }
     }

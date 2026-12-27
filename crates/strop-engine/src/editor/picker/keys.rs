@@ -2,8 +2,16 @@
 //! resolves against the live field state (insert, or the normal-mode
 //! field machine), never against the document behind the card.
 
-use super::{modes::Toggle, Editor, Kind};
+use super::{modes::Toggle, Editor, Kind, OpenDestination};
 use strop_core::frontend_input::{Key, KeyCode, KeyEvent};
+
+fn split_chord(letter: char) -> Option<OpenDestination> {
+    match letter {
+        'v' => Some(OpenDestination::Right),
+        's' => Some(OpenDestination::Below),
+        _ => None,
+    }
+}
 
 impl Editor {
     /// The letter of an Alt chord the open picker binds (0093 §3.7): only
@@ -13,7 +21,10 @@ impl Editor {
         let kind = self.picker.as_ref()?.picker.kind;
         match key.code {
             KeyCode::Char(letter) if key.modifiers.alt && !key.modifiers.control => {
-                Toggle::bound(kind, letter).map(|_| letter)
+                // Consume split chords even on a non-place row: Esc + a
+                // letter would change the field mode or close the list.
+                (split_chord(letter).is_some() || Toggle::bound(kind, letter).is_some())
+                    .then_some(letter)
             }
             _ => None,
         }
@@ -37,6 +48,12 @@ impl Editor {
         let Some(glue) = &mut self.picker else {
             return;
         };
+        if let Key::Alt(letter) = key {
+            if let Some(destination) = split_chord(letter) {
+                self.accept_current_picker(destination);
+                return;
+            }
+        }
         if !matches!(key, Key::Enter | Key::CtrlO) {
             glue.deferred = None;
         }
@@ -72,21 +89,21 @@ impl Editor {
             Key::CtrlSpace => {
                 self.open_suggestions();
             }
-            Key::Esc => {
-                if glue.picker.input_normal() {
-                    let origin = glue.search.as_ref().map(|context| context.origin.clone());
-                    self.close_picker();
-                    if let Some(origin) =
-                        origin.filter(|origin| self.docs.get(origin.document).is_some())
-                    {
-                        self.jump_to(origin);
-                    }
-                } else {
-                    glue.field_keys.clear();
-                    glue.picker.enter_normal();
+            Key::Esc if !glue.picker.input_normal() => {
+                glue.field_keys.clear();
+                glue.picker.enter_normal();
+            }
+            Key::CtrlC | Key::Esc => {
+                glue.field_keys.clear();
+                let origin = glue.search.as_ref().map(|context| context.origin.clone());
+                self.close_picker();
+                if let Some(origin) =
+                    origin.filter(|origin| self.docs.get(origin.document).is_some())
+                {
+                    self.jump_to(origin);
                 }
             }
-            Key::Enter => self.accept_current_picker(),
+            Key::Enter => self.accept_current_picker(OpenDestination::Current),
             Key::Tab | Key::Backtab if replace => {
                 if glue.search.as_ref().is_some_and(|context| {
                     context.scope.root.filesystem != strop_workspace::Filesystem::Local
@@ -149,7 +166,7 @@ impl Editor {
                 }
             }
             Key::CtrlW | Key::CtrlT | Key::CtrlA => {}
-            Key::CtrlF | Key::CtrlB | Key::CtrlV | Key::CtrlCaret | Key::CtrlC => {}
+            Key::CtrlF | Key::CtrlB | Key::CtrlV | Key::CtrlCaret => {}
             Key::PageUp | Key::PageDown => {}
             Key::CtrlY | Key::CtrlE => {}
             Key::Up | Key::CtrlP => glue.picker.move_by(-1),

@@ -24,7 +24,7 @@ pub(super) fn picker_view(editor: &Editor) -> Option<PickerView<'_>> {
         tab_widths: TabWidths::new(|location| editor.tab_width_for_location(location)),
         applied_theme: editor.theme(),
         preview: prepared
-            .and_then(|prepared| prepared.preview)
+            .and_then(|prepared| prepared.layout.preview_body())
             .and_then(|area| preview_view(editor, area)),
     })
 }
@@ -32,9 +32,9 @@ pub(super) fn picker_view(editor: &Editor) -> Option<PickerView<'_>> {
 /// The preview for a pane of `area`, windowed and analysed for its size.
 fn preview_view(editor: &Editor, area: CellRect) -> Option<PreviewView> {
     let (title, focus_line, source) = editor.picker_preview_cached()?;
-    let visible = usize::from(area.height.saturating_sub(1));
+    let visible = usize::from(area.height);
     let shift = editor.picker_preview_shift();
-    let width = usize::from(area.width.saturating_sub(1));
+    let width = usize::from(area.width);
     let matched = editor.picker_preview_range_cached(&source);
     let body = match source {
         PreviewSource::Buffer(document) => match editor.document(document) {

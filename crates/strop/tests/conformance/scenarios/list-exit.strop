@@ -1,0 +1,20 @@
+# Esc first gives the field its keys, then closes. Ctrl-C closes while typing.
+#! file note.txt "original\n"
+#! open note.txt
+#! expect "NORMAL"
+#! expect "original!"
+resize 100 24
+keys :theme<cr>
+settle
+frame
+keys <esc>
+frame
+keys <esc>
+frame
+keys <space>b
+settle
+frame
+keys <c-c>
+frame
+keys A!<esc>
+frame

@@ -1,11 +1,10 @@
 //! Cell geometry and coordinate arithmetic for view preparation (AR01):
-//! pane splits, picker card layout, gutter insets and preview windows —
+//! pane splits, list layout, gutter insets and preview windows —
 //! pure functions over terminal cells, owned by this model crate so the
 //! engine's preparation and every frontend's paint share one source. No toolkit types cross
 //! this boundary; frontends convert [`CellRect`] at their edge.
 
-use unicode_segmentation::UnicodeSegmentation;
-use unicode_width::UnicodeWidthStr;
+use strop_picker::{Kind, Picker};
 
 use crate::{CellRect, ViewGeometry};
 
@@ -21,349 +20,190 @@ pub fn text_budget(rect: CellRect) -> CellRect {
     }
 }
 
-/// Picker geometry committed by view preparation. Paint, reveal clamping and
-/// preview analysis all consume this snapshot rather than solving their own
-/// columns from live result state.
+/// Display lines after filtering, not item count. The head counts title and
+/// fields; the two rules are separate. A dock uses a single titled prompt.
+#[derive(Debug, Clone, Copy)]
+pub struct ListSpec {
+    pub rows: usize,
+    pub head_rows: u16,
+    pub preview: bool,
+    pub docked: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Side {
+    Below,
+    Right,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ListLayout {
+    pub head: CellRect,
+    pub rule: Option<CellRect>,
+    pub list: CellRect,
+    pub preview: Option<(CellRect, Side)>,
+    pub preview_rule: Option<CellRect>,
+}
+
+impl ListLayout {
+    /// The stacked preview has a separate titled rule. At right the title
+    /// and vertical divider come out of the preview itself.
+    pub fn preview_body(self) -> Option<CellRect> {
+        let (area, side) = self.preview?;
+        match side {
+            Side::Below => Some(area),
+            Side::Right => Some(CellRect {
+                x: area.x.saturating_add(1),
+                y: area.y.saturating_add(1),
+                width: area.width.saturating_sub(1),
+                height: area.height.saturating_sub(1),
+            }),
+        }
+    }
+}
+
+/// Take up to `rows` from the top, leaving the remainder in `area`.
+fn take_top(area: &mut CellRect, rows: u16) -> CellRect {
+    let height = rows.min(area.height);
+    let top = CellRect { height, ..*area };
+    area.y = area.y.saturating_add(height);
+    area.height = area.height.saturating_sub(height);
+    top
+}
+
+/// A2: `area` already excludes the bottom key row.
+pub fn list_layout(spec: ListSpec, mut area: CellRect) -> ListLayout {
+    let rows = u16::try_from(spec.rows).unwrap_or(u16::MAX);
+    if spec.docked {
+        let height = rows.min(area.height.div_euclid(2)).saturating_add(1);
+        let above = area.height.saturating_sub(height);
+        take_top(&mut area, above);
+        return ListLayout {
+            head: take_top(&mut area, 1),
+            rule: None,
+            list: area,
+            preview: None,
+            preview_rule: None,
+        };
+    }
+    let head = take_top(&mut area, spec.head_rows);
+    let rule = (area.height > 0).then(|| take_top(&mut area, 1));
+    let mut layout = ListLayout {
+        head,
+        rule,
+        list: area,
+        preview: None,
+        preview_rule: None,
+    };
+    if !spec.preview || area.width == 0 || area.height == 0 {
+        return layout;
+    }
+    if area.width >= 130 {
+        if area.height == 1 {
+            return layout;
+        }
+        let width = u32::from(area.width)
+            .saturating_mul(55)
+            .saturating_add(50)
+            .div_euclid(100);
+        let width = u16::try_from(width).unwrap_or(area.width);
+        layout.list.width = width;
+        area.x = area.x.saturating_add(width);
+        area.width = area.width.saturating_sub(width);
+        layout.preview = Some((area, Side::Right));
+        return layout;
+    }
+    let available = area.height.saturating_sub(1);
+    let cap = if spec.head_rows == 3 {
+        available.div_euclid(2)
+    } else {
+        u16::try_from(u32::from(available).saturating_mul(45).div_euclid(100)).unwrap_or(available)
+    };
+    let wanted = rows.saturating_add(1);
+    let height = wanted.min(cap);
+    if available.saturating_sub(height) < 4 {
+        layout.list.height = wanted.min(area.height);
+    } else {
+        layout.list = take_top(&mut area, height);
+        layout.preview_rule = Some(take_top(&mut area, 1));
+        layout.preview = Some((area, Side::Below));
+    }
+    layout
+}
+
+/// Picker geometry committed by view preparation. Theme detail is part of
+/// the dock's content budget but never part of its reveal or hit area.
 #[derive(Debug, Clone, Copy)]
 pub struct PreparedPicker {
-    /// `None` when the fields own the whole card.
-    pub results: Option<CellRect>,
-    pub preview: Option<CellRect>,
-    measurement: PickerMeasurement,
+    pub layout: ListLayout,
+    pub theme_detail: Option<CellRect>,
 }
 
-/// The bounded catalog observation behind one allocation. Selection changes
-/// and resizes reuse it; only admitted result-set changes remeasure labels.
-#[derive(Debug, Clone, Copy)]
-struct PickerMeasurement {
-    picker: strop_core::worker::WorkerId,
-    kind: strop_picker::Kind,
-    revision: u64,
-    cells: u16,
-}
-
-impl PickerMeasurement {
-    fn matches(self, id: strop_core::worker::WorkerId, picker: &strop_picker::Picker) -> bool {
-        self.picker == id && self.kind == picker.kind && self.revision == picker.items.revision()
-    }
-}
-
-/// Commit the picker's layout at the admitted view boundary. The bounded
-/// measurement is cached across selection-only updates and every resize;
-/// streaming appends and replacement/pinned-result changes rekey it.
-/// `previous` is the layout the last preparation committed, if any.
-pub fn prepare_picker(
-    id: strop_core::worker::WorkerId,
-    picker: &strop_picker::Picker,
-    previous: Option<&PreparedPicker>,
-    geometry: ViewGeometry,
-) -> PreparedPicker {
-    let measurement = previous
-        .map(|prepared| prepared.measurement)
-        .filter(|measurement| measurement.matches(id, picker))
-        .unwrap_or_else(|| PickerMeasurement {
-            picker: id,
-            kind: picker.kind,
-            revision: picker.items.revision(),
-            cells: if automatic_preview_kind(picker.kind) {
-                measure_picker(picker)
-            } else {
-                0
-            },
-        });
-    let measured = automatic_preview_kind(picker.kind).then_some(measurement.cells);
-    let split = picker_split_inner(
-        CellRect::from(geometry),
-        picker.kind,
-        picker.replacement_visible,
-        measured,
-    );
-    PreparedPicker {
-        results: split.map(|(results, _)| results),
-        preview: split.and_then(|(_, preview)| preview),
-        measurement,
-    }
-}
-
-// --- picker card geometry (moved from the renderer; plain cell
-// arithmetic pinned against the toolkit solver by the strop-editor
-// picker geometry tests) ---
-
-/// The floating/workspace card rect for the open kind (0050 §8). The
-/// workspace card is `columns − 4` wide at 100 columns and up, full-bleed
-/// below (0088 §2 rule 9).
-/// Search, files and symbols own the frame above the statusline; the
-/// other pickers float as a card over a dimmed backdrop.
-pub fn picker_owns_frame(kind: strop_picker::Kind) -> bool {
+fn picker_owns_frame(kind: Kind) -> bool {
     matches!(
         kind,
-        strop_picker::Kind::Search
-            | strop_picker::Kind::Files
-            | strop_picker::Kind::Symbols
-            | strop_picker::Kind::WorkspaceSymbols
+        Kind::Files
+            | Kind::Search
+            | Kind::Symbols
+            | Kind::WorkspaceSymbols
+            | Kind::Jumps
+            | Kind::Locations
     )
 }
 
-/// What a picker that owns the frame clears before its card: every row
-/// above the statusline. A floating picker clears nothing.
-pub fn picker_cleared(area: CellRect, kind: strop_picker::Kind) -> Option<CellRect> {
-    picker_owns_frame(kind).then_some(CellRect {
+fn above_keys(area: CellRect) -> CellRect {
+    CellRect {
         height: area.height.saturating_sub(1),
         ..area
-    })
-}
-
-pub fn picker_card(area: CellRect, kind: strop_picker::Kind) -> CellRect {
-    if picker_owns_frame(kind) {
-        let margin = if area.width >= 100 { 2 } else { 0 };
-        CellRect {
-            x: area.x.saturating_add(margin),
-            y: area.y,
-            width: area.width.saturating_sub(margin.saturating_mul(2)),
-            height: area.height.saturating_sub(1),
-        }
-    } else {
-        let width = percent_of(area.width, 84)
-            .max(50)
-            .min(area.width.saturating_sub(2));
-        let height = if kind == strop_picker::Kind::RemoteAddress {
-            8
-        } else {
-            percent_of(area.height, 70).max(12)
-        }
-        .min(area.height.saturating_sub(2));
-        CellRect {
-            x: area.width.saturating_sub(width).div_euclid(2),
-            y: area.height.saturating_sub(height).div_euclid(2),
-            width,
-            height,
-        }
     }
 }
 
-/// `percent` percent of `value`, rounded down.
-fn percent_of(value: u16, percent: u32) -> u16 {
-    u16::try_from(u32::from(value).saturating_mul(percent).div_euclid(100)).unwrap_or(u16::MAX)
+/// Pane paint can be skipped when a workspace list covers its whole layer.
+pub fn picker_cleared(area: CellRect, kind: Kind) -> Option<CellRect> {
+    picker_owns_frame(kind).then(|| above_keys(area))
 }
 
-/// The card's content area: title, footer and two cells of padding at each side.
-pub fn picker_inner(card: CellRect) -> CellRect {
-    CellRect {
-        x: card.x.saturating_add(2),
-        y: card.y.saturating_add(1),
-        width: card.width.saturating_sub(4),
-        height: card.height.saturating_sub(2),
-    }
-}
-
-/// Input field rows for the open kind: replace mode adds a second field.
-pub fn picker_input_height(kind: strop_picker::Kind, replace_visible: bool) -> u16 {
-    if kind == strop_picker::Kind::Search && replace_visible {
+pub fn prepare_picker(picker: &Picker, geometry: ViewGeometry) -> PreparedPicker {
+    let area = above_keys(geometry.into());
+    let docked = !picker_owns_frame(picker.kind);
+    let preview = !docked && !picker.rows.is_empty();
+    let head_rows = if picker.replacement_visible { 3 } else { 2 };
+    let rows = if picker.kind == Kind::RemoteAddress {
         3
-    } else {
-        2
-    }
-}
-
-/// The input/content vertical split: input fields on top, content below.
-/// Exact arithmetic matching the historical `[Length(input), Min(1)]`
-/// solver split: the content keeps its one-row minimum, so an inner area
-/// shorter than the fields shrinks the fields first.
-pub fn picker_field_split(inner: CellRect, input_h: u16) -> (CellRect, CellRect) {
-    let field_h = input_h.min(inner.height.saturating_sub(1));
-    let fields = CellRect {
-        height: field_h,
-        ..inner
-    };
-    let content = CellRect {
-        y: inner.y.saturating_add(field_h),
-        height: inner.height.saturating_sub(field_h),
-        ..inner
-    };
-    (fields, content)
-}
-
-/// Two-column percentage split: the first segment rounds half-up (the
-/// toolkit solver's behavior, pinned by test), the second takes the rest.
-fn percentage_pair(width: u16, first_pct: u16) -> (u16, u16) {
-    let first = u16::try_from(
-        u32::from(width)
-            .saturating_mul(u32::from(first_pct))
-            .saturating_add(50)
-            .div_euclid(100),
-    )
-    .unwrap_or(u16::MAX);
-    (first, width.saturating_sub(first))
-}
-
-/// The results list and preview panes without admitted result metadata.
-/// Transient pickers retain their fixed split; workspace preparation uses
-/// `prepare_picker` to supply its bounded catalog measurement.
-/// `None` when the card is too short to show results at all — the active
-/// field owns the card and the results viewport must not move.
-pub fn picker_split(
-    area: CellRect,
-    kind: strop_picker::Kind,
-    replace_visible: bool,
-) -> Option<(CellRect, Option<CellRect>)> {
-    picker_split_inner(area, kind, replace_visible, None)
-}
-
-/// Labels are already-admitted picker metadata. Both bounds keep layout work
-/// independent of project size and pathological individual records.
-const PICKER_MEASURE_ITEMS: usize = 256;
-const PICKER_MEASURE_GRAPHEMES: usize = 512;
-const PICKER_MIN_LIST_WIDTH: u16 = 28;
-const PICKER_MIN_PREVIEW_WIDTH: u16 = 24;
-const PICKER_WIDTH_QUANTUM: u16 = 4;
-/// Added before the division so that it rounds up.
-const PICKER_WIDTH_QUANTUM_ROUND: u16 = 3;
-/// The narrowest content that fits a useful list and a useful preview.
-const PICKER_MIN_TOTAL_WIDTH: u16 = 52;
-
-fn automatic_preview_kind(kind: strop_picker::Kind) -> bool {
-    matches!(
-        kind,
-        strop_picker::Kind::Files
-            | strop_picker::Kind::Search
-            | strop_picker::Kind::Symbols
-            | strop_picker::Kind::WorkspaceSymbols
-    )
-}
-
-fn printable_width(text: &str) -> usize {
-    text.graphemes(true)
-        .take(PICKER_MEASURE_GRAPHEMES)
-        .map(|grapheme| UnicodeWidthStr::width(strop_core::layout::printable_grapheme(grapheme)))
-        .sum()
-}
-
-fn measure_picker(picker: &strop_picker::Picker) -> u16 {
-    // Marker + scrollbar + one breathing cell. Symbols additionally reserve
-    // the existing nine-cell kind chip; pinned status rows use that same row
-    // composer, so they need no special layout path.
-    let decoration = if matches!(
-        picker.kind,
-        strop_picker::Kind::Symbols | strop_picker::Kind::WorkspaceSymbols
-    ) {
-        12
-    } else {
-        3
-    };
-    picker
-        .items
-        .iter()
-        .take(PICKER_MEASURE_ITEMS)
-        .map(|item| {
-            u16::try_from(
-                printable_width(&item.text)
-                    .saturating_add(decoration)
-                    .min(usize::from(u16::MAX)),
-            )
-            .unwrap_or(u16::MAX)
-        })
-        .max()
-        .unwrap_or(0)
-}
-
-fn workspace_column_pair(width: u16, kind: strop_picker::Kind, measured: u16) -> (u16, u16) {
-    let list_pct = if kind == strop_picker::Kind::Search {
-        60
-    } else {
-        55
-    };
-    // Never take width away from the historical long-path budget. The
-    // content-aware part only returns unused list cells to the preview.
-    let (default_list, _) = percentage_pair(width, list_pct);
-    let max_list = default_list.min(width.saturating_sub(PICKER_MIN_PREVIEW_WIDTH));
-    let min_list = PICKER_MIN_LIST_WIDTH.min(max_list);
-    let desired = measured.clamp(min_list, max_list);
-    let rounded = desired
-        .saturating_add(PICKER_WIDTH_QUANTUM_ROUND)
-        .div_euclid(PICKER_WIDTH_QUANTUM)
-        .saturating_mul(PICKER_WIDTH_QUANTUM);
-    let list = rounded.clamp(min_list, max_list);
-    (list, width.saturating_sub(list))
-}
-
-fn picker_split_inner(
-    area: CellRect,
-    kind: strop_picker::Kind,
-    replace_visible: bool,
-    measured: Option<u16>,
-) -> Option<(CellRect, Option<CellRect>)> {
-    let card = picker_card(area, kind);
-    let inner = picker_inner(card);
-    let input_h = picker_input_height(kind, replace_visible);
-    if inner.height < input_h.saturating_add(1) {
-        return None;
-    }
-    let (_, content) = picker_field_split(inner, input_h);
-    let remote_picker = matches!(
-        kind,
-        strop_picker::Kind::RemoteHosts | strop_picker::Kind::RemoteAddress
-    );
-    if remote_picker {
-        return Some((content, None));
-    }
-    if card.width < 64 && content.height >= 12 {
-        // Narrow terminals stack a short preview below the list: the
-        // historical `[Min(8), Length(8)]` solver split — the list keeps
-        // at least 8 rows, the preview takes the bottom 8 when they fit.
-        let preview_h = content.height.saturating_sub(8).min(8);
-        let list_h = content.height.saturating_sub(preview_h);
-        let list = CellRect {
-            height: list_h,
-            ..content
-        };
-        let preview = CellRect {
-            y: content.y.saturating_add(list_h),
-            height: content.height.saturating_sub(list_h),
-            ..content
-        };
-        return Some((list, Some(preview)));
-    }
-    if card.width < 64 {
-        return Some((content, None));
-    }
-    if measured.is_some() && content.width < PICKER_MIN_TOTAL_WIDTH {
-        // A source pane narrower than a useful code window is deliberately
-        // omitted rather than painted as a few broken columns.
-        return Some((content, None));
-    }
-    let (list_w, preview_w) = match measured {
-        Some(measured) => workspace_column_pair(content.width, kind, measured),
-        None => {
-            let list_pct = if kind == strop_picker::Kind::Search {
-                60
-            } else {
-                55
-            };
-            percentage_pair(content.width, list_pct)
-        }
-    };
-    let list = CellRect {
-        width: list_w,
-        ..content
-    };
-    let preview = CellRect {
-        x: content.x.saturating_add(list_w),
-        width: preview_w,
-        ..content
-    };
-    Some((list, Some(preview)))
-}
-
-/// Rows per logical result row for the open kind.
-pub fn picker_rows_per_result(kind: strop_picker::Kind, replace_visible: bool) -> usize {
-    if kind == strop_picker::Kind::Search {
-        if replace_visible {
-            3
+    } else if picker.rows.is_empty() {
+        // A filtered-out list also explains how to recover.
+        if picker.input.text().is_empty() {
+            1
         } else {
             2
         }
     } else {
-        1
+        crate::results::display_height(picker, usize::from(area.height))
+    };
+    let detail = picker.kind == Kind::Theme
+        && area.width >= 32
+        && area.height.div_euclid(2) >= 6
+        && picker
+            .current()
+            .is_some_and(|item| matches!(item.payload, strop_picker::Payload::ThemeChoice(_)));
+    let mut layout = list_layout(
+        ListSpec {
+            rows: if detail { rows.saturating_add(3) } else { rows },
+            head_rows,
+            preview,
+            docked,
+        },
+        area,
+    );
+    let theme_detail = detail.then(|| {
+        let mut area = layout.list;
+        let height = area.height.saturating_sub(3);
+        layout.list = take_top(&mut area, height);
+        area
+    });
+    PreparedPicker {
+        layout,
+        theme_detail,
     }
 }
 
@@ -449,20 +289,9 @@ pub fn preview_window_shifted(
     first..first.saturating_add(visible).min(lines)
 }
 
-/// Rows the theme picker's detail card takes from the list's bottom, when
-/// the list is tall and wide enough to give them up.
-pub const THEME_DETAIL_ROWS: u16 = 3;
-
-/// Whether a theme picker's results area of `width` by `height` cells gives
-/// rows to the detail card.
-pub fn has_theme_detail(width: u16, height: u16) -> bool {
-    height >= 6 && width >= 32
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use strop_picker::Kind;
 
     fn area(width: u16, height: u16) -> CellRect {
         CellRect::new(0, 0, width, height)
@@ -481,34 +310,133 @@ mod tests {
         assert_eq!((past.start, past.end), (29, 30));
     }
 
-    #[test]
-    fn workspace_card_has_margin_from_one_hundred_columns() {
-        assert_eq!(
-            picker_card(area(100, 30), Kind::Files),
-            CellRect::new(2, 0, 96, 29)
-        );
-        assert_eq!(
-            picker_card(area(99, 30), Kind::Files),
-            CellRect::new(0, 0, 99, 29)
-        );
+    fn workspace(rows: usize, head_rows: u16) -> ListSpec {
+        ListSpec {
+            rows,
+            head_rows,
+            preview: true,
+            docked: false,
+        }
     }
 
     #[test]
-    fn floating_card_is_centred() {
-        let card = picker_card(area(100, 40), Kind::RemoteHosts);
-        assert_eq!((card.width, card.height), (84, 28));
-        assert_eq!((card.x, card.y), (8, 6));
+    fn mock_list_heights() {
+        for (name, width, height, rows, head, list, preview) in [
+            ("find-1", 100, 30, 2178, 2, 11, 14),
+            ("open-1", 100, 30, 7, 2, 8, 17),
+            ("open-7", 80, 24, 7, 2, 8, 11),
+            ("jumps-1", 100, 30, 11, 2, 11, 14),
+            ("replace-1", 100, 30, 12, 3, 12, 12),
+            ("replace-2", 100, 30, 12, 3, 12, 12),
+        ] {
+            let layout = list_layout(workspace(rows, head), area(width, height - 1));
+            assert_eq!(layout.head, area(width, head), "{name}");
+            assert_eq!(
+                layout.list,
+                CellRect::new(0, head + 1, width, list),
+                "{name}"
+            );
+            assert_eq!(
+                layout.preview_rule,
+                Some(CellRect::new(0, head + 1 + list, width, 1)),
+                "{name}"
+            );
+            assert_eq!(
+                layout.preview,
+                Some((
+                    CellRect::new(0, height - 1 - preview, width, preview),
+                    Side::Below
+                )),
+                "{name}"
+            );
+        }
     }
 
     #[test]
-    fn split_gives_the_preview_the_rest_of_the_card() {
-        let (list, preview) = picker_split(area(120, 40), Kind::Search, false).unwrap();
-        let preview = preview.unwrap();
+    fn preview_changes_side_at_130() {
+        let spec = workspace(usize::MAX, 2);
+        let stacked = list_layout(spec, area(129, 29));
         assert_eq!(
-            list.width.saturating_add(preview.width),
-            list.width + preview.width
+            stacked.preview,
+            Some((CellRect::new(0, 15, 129, 14), Side::Below))
         );
-        assert_eq!(preview.x, list.x + list.width);
+        let wide = list_layout(spec, area(130, 29));
+        assert_eq!(wide.list, CellRect::new(0, 3, 72, 26));
+        assert_eq!(
+            wide.preview,
+            Some((CellRect::new(72, 3, 58, 26), Side::Right))
+        );
+        assert_eq!(wide.preview_body(), Some(CellRect::new(73, 4, 57, 25)));
+        assert_eq!(wide.preview_rule, None);
+    }
+
+    #[test]
+    fn reclaim_the_rule_when_four_preview_rows_would_not_fit() {
+        let spec = workspace(100, 2);
+        let short = list_layout(spec, area(80, 9));
+        assert_eq!(short.list.height, 6);
+        assert_eq!((short.preview, short.preview_rule), (None, None));
+        let taller = list_layout(spec, area(80, 10));
+        assert_eq!(taller.list.height, 2);
+        assert_eq!(taller.preview_body().unwrap().height, 4);
+        assert_eq!(list_layout(workspace(1, 2), area(80, 8)).list.height, 2);
+    }
+
+    #[test]
+    fn list_parts_are_disjoint_and_contained() {
+        for width in [0, 1, 48, 80, 129, 130, 140, u16::MAX - 2] {
+            for height in (0..=48).chain([u16::MAX - 3]) {
+                let area = CellRect::new(2, 3, width, height);
+                for rows in [0, 1, 7, 12, 100, usize::MAX] {
+                    for (preview, docked) in [(true, false), (false, true), (false, false)] {
+                        for head_rows in [2, 3] {
+                            let layout = list_layout(
+                                ListSpec {
+                                    rows,
+                                    head_rows,
+                                    preview,
+                                    docked,
+                                },
+                                area,
+                            );
+                            let parts = [
+                                Some(layout.head),
+                                layout.rule,
+                                Some(layout.list),
+                                layout.preview_rule,
+                                layout.preview.map(|p| p.0),
+                            ];
+                            for (i, part) in parts.iter().enumerate() {
+                                let Some(a) = part else { continue };
+                                assert!(a.x >= area.x && a.y >= area.y);
+                                assert!(
+                                    a.x + a.width <= area.x + width
+                                        && a.y + a.height <= area.y + height
+                                );
+                                for b in parts[..i].iter().flatten() {
+                                    assert!(
+                                        a.x + a.width <= b.x
+                                            || b.x + b.width <= a.x
+                                            || a.y + a.height <= b.y
+                                            || b.y + b.height <= a.y,
+                                        "{layout:?}"
+                                    );
+                                }
+                            }
+                            if docked {
+                                assert_eq!(
+                                    layout.list.height,
+                                    u16::try_from(rows).unwrap_or(u16::MAX).min(height / 2)
+                                );
+                                assert_eq!(layout.head.height, height.min(1));
+                                assert_eq!(layout.list.y + layout.list.height, area.y + height);
+                                assert_eq!(layout.preview, None);
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     #[test]

@@ -39,6 +39,58 @@ fn files_walk_and_accept_in_the_focused_documents_selected_root() {
 }
 
 #[test]
+fn file_marks_belong_to_the_walk_root_not_a_namesake_in_the_cwd() {
+    let fixture = tempfile::tempdir().unwrap();
+    let cwd = fixture.path().join("one");
+    let selected = fixture.path().join("two");
+    for root in [&cwd, &selected] {
+        std::fs::create_dir(root).unwrap();
+        std::fs::write(root.join("shared.rs"), "shared\n").unwrap();
+    }
+    for file in ["last.rs", "here.rs"] {
+        std::fs::write(selected.join(file), "selected\n").unwrap();
+    }
+    let mut editor = Editor::new_in(Buffer::from_text(""), cwd.clone());
+    editor.open_fixture(&cwd.join("shared.rs")).unwrap();
+    editor
+        .select_root(strop_workspace::ResourceLocation::local(selected.clone()))
+        .unwrap();
+    editor.open_fixture(&selected.join("last.rs")).unwrap();
+    editor.feed_text("A!<esc>");
+    editor.open_fixture(&selected.join("here.rs")).unwrap();
+    editor.open_picker(strop_picker::Listing::Files);
+    editor.wait_picker();
+    let picker = &editor.picker.as_ref().unwrap().picker;
+    let marks: Vec<_> = picker
+        .rows
+        .iter()
+        .map(|row| {
+            let item = &picker.items[row.item];
+            (
+                item.text.as_str(),
+                picker
+                    .priors
+                    .open_file(item)
+                    .map(|file| (file.last, file.dirty)),
+            )
+        })
+        .collect();
+    assert_eq!(
+        marks,
+        [
+            ("last.rs", Some((true, true))),
+            ("shared.rs", None),
+            ("here.rs", Some((false, false)))
+        ]
+    );
+    editor.feed(Key::Down);
+    editor.feed(Key::Alt('v'));
+    editor.wait_io().unwrap();
+    assert_eq!(editor.panes().len(), 2);
+    assert_eq!(editor.buf().path, Some(selected.join("shared.rs")));
+}
+
+#[test]
 fn selecting_another_root_cannot_retarget_an_open_files_surface() {
     let fixture = tempfile::tempdir().unwrap();
     let first = fixture.path().join("first");

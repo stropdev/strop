@@ -16,7 +16,7 @@ python3 .github/scripts/mock-compare.py sheet code search -o target/mock-review
 
 `compare` and `sheet` return nonzero for differences. Sheets mark differences in red and the capture cursor in cyan. The accompanying text gives zero-based column and row. Use `--theme carbide` (or another alternate theme) to compare the same script against Copper and measure text contrast. For a dedicated palette frame, omit `--theme` to compare directly to its SVG. A numbered difference is a reference to the design, **not** a waiver. Never change a mock or widen a mask to make a frame pass.
 
-The manifest covers the 45 named targets in the two tables, excluding `completion-4` and `open-alt`. The first eight targets have scripts. The code frames actually show `src/report.rs` at 12:9; search highlights `entries` at 18:14 (2/7). Their images show the position but no separate block, so `cursor` pins the screen coordinates and the cell itself is still compared. The modeline strips run each state separately and take its last row. Recording is local, not an SSH connection; diagnostics, server failure and indentation need further fixture setup with #1038. Do not mark these strips matched on the basis of partial states.
+The manifest covers the 45 named targets in the two tables, excluding `completion-4` and `open-alt`. The first eight targets and `find-1` to `find-4` have scripts. The code frames actually show `src/report.rs` at 12:9; search highlights `entries` at 18:14 (2/7). Their images show the position but no separate block, so `cursor` pins the screen coordinates and the cell itself is still compared. The modeline strips run each state separately and take its last row. Recording is local, not an SSH connection; diagnostics, server failure and indentation need further fixture setup with #1038. Do not mark these strips matched on the basis of partial states.
 
 For #1038, review the strips alongside `strop-view/src/statusline/tests/strips.rs`
 (all nine states at 100, 80 and 48 columns). Expected differences to inspect,
@@ -31,11 +31,16 @@ not masks or waivers:
   temporary HOME. Its real row includes `REC`; its cursor and Git facts come
   from that session. An opaque log is an error, not a capture of the last
   command-line frame before the shell opened.
-- Files shows only bound actions (KEYROW-1): no split keys before #1039;
-  the typing field shows `esc keys`, not `esc close`. Movement, paste and
-  filters depend on the rows, register and field state.
+- Files shows only bound actions (KEYROW-1); the typing field shows `esc keys`,
+  not `esc close`. Movement, split, paste and filters depend on the rows,
+  register and field state.
 - The live insertion has no fixture diagnostics, the status script injects no
   server failure or indent override, and the macro script has no SSH authority.
   The paint-value grids cover these combinations without changing a capture.
+
+`find-1` uses real edits and opens in the tracked Strop fixture for the dirty,
+open and last marks. `find-2` types `status`, `find-3` moves once, and `find-4`
+opens that result with Alt-V. The inventory, ranking and preview contents come
+from this checkout, not from the example counts and source text in the SVGs.
 
 Add other scripts with their issue. Set `matched = true` only after reviewing the report and pictures per [mocks.md](../../../../docs/rfcs/2026-12-25-next-release-design/mocks.md). `gate` runs these comparisons in the hosted unit-differential lane. No target is accepted by default.

@@ -1,7 +1,9 @@
 //! Namespace-preserving LSP jumps and source-context inheritance.
 use super::{lsp_language, state};
-use crate::editor::{trace, Editor};
-use std::path::Path;
+use crate::editor::{
+    io::{OpenDestination, OpenIntent},
+    trace, Editor,
+};
 use strop_workspace::{Filesystem, ResourceLocation};
 
 impl Editor {
@@ -9,15 +11,16 @@ impl Editor {
         &mut self,
         location: strop_lsp::ServerLocation,
         context: strop_lsp::ReplyContext,
+        destination: OpenDestination,
     ) {
         if !self.lsp_context_fresh(&context) {
             return;
         }
-        let intent = crate::editor::io::OpenIntent::LspLocation {
+        let intent = OpenIntent::LspLocation {
             context,
             position: location.position,
         };
-        self.request_navigation_target(location.doc, intent);
+        self.request_navigation_target(location.doc, intent, destination);
     }
 
     /// Navigate in the producer's namespace. Remote rows require a live
@@ -25,13 +28,18 @@ impl Editor {
     pub(crate) fn request_navigation_target(
         &mut self,
         location: ResourceLocation,
-        intent: crate::editor::io::OpenIntent,
+        intent: OpenIntent,
+        destination: OpenDestination,
     ) {
         match location.filesystem {
             Filesystem::Local if !location.path.is_absolute() => {
                 self.message = strop_workspace::AddressError::RelativePath.to_string();
             }
-            Filesystem::Local => self.request_open(location.path, intent),
+            Filesystem::Local => self.request_target_in(
+                crate::files::FileTarget::Local(location.path),
+                intent,
+                destination,
+            ),
             Filesystem::Remote(endpoint) => {
                 // The target is a file on the replying server's host:
                 // resolve it through an open document's canonical seed
@@ -39,8 +47,11 @@ impl Editor {
                 // analogous local path is never opened or probed.
                 match self.remote_file_for(&endpoint) {
                     Some(seed) => match seed.with_path(location.path) {
-                        Ok(file) => self
-                            .request_target(crate::files::FileTarget::Remote(file.into()), intent),
+                        Ok(file) => self.request_target_in(
+                            crate::files::FileTarget::Remote(file.into()),
+                            intent,
+                            destination,
+                        ),
                         Err(error) => {
                             trace::services::rejected("lsp", "remote navigation target invalid");
                             self.message = format!("lsp: remote target invalid: {error}");
@@ -61,6 +72,7 @@ impl Editor {
         target: strop_core::id::DocumentId,
         position: strop_lsp::ServerPosition,
         context: strop_lsp::ReplyContext,
+        destination: OpenDestination,
     ) {
         if !self.lsp_context_fresh(&context) {
             trace::services::rejected("lsp", "navigation changed while target was loading");
@@ -88,7 +100,7 @@ impl Editor {
         let head = position
             .navigation_offset(target_doc.buf(), context.encoding)
             .get();
-        self.push_jump();
+        self.begin_jump_in(destination);
         self.lsp_state.navigation = None;
         self.switch_to_target(target);
         if outside && !self.buf().readonly {
@@ -152,67 +164,40 @@ impl Editor {
         self.lsp_attach_document(self.current());
     }
 
-    /// A namespace-carrying picker hit with a live LSP request context:
-    /// the server that produced the list owns the target's filesystem.
-    pub(crate) fn lsp_jump_from_picker(
+    /// A server-owned location uses the reply's encoding. Diagnostics
+    /// without a reply context already carry byte columns. Both keep the
+    /// producer's namespace and require a live seed on a remote host.
+    pub(crate) fn open_picker_location(
         &mut self,
         location: ResourceLocation,
         line: usize,
         col: usize,
-        context: strop_lsp::ReplyContext,
-    ) {
-        self.jump_to_location(
-            strop_lsp::ServerLocation {
-                doc: location,
-                position: strop_lsp::ServerPosition {
-                    line: strop_core::id::LineIndex::new(line.saturating_sub(1)),
-                    column: strop_lsp::ServerColumn::new(col.saturating_sub(1)),
-                },
-            },
-            context,
-        );
-    }
-
-    /// A remote picker hit (locations or diagnostics): re-parse the
-    /// endpoint and route through the endpoint's file identity — with
-    /// a live request context through the freshness-checked navigation
-    /// path (server columns), without one as a direct remote open at a
-    /// byte column. The analogous local path is never touched.
-    pub(crate) fn lsp_open_remote_hit(
-        &mut self,
-        endpoint: &strop_workspace::RemoteEndpoint,
-        path: &Path,
-        line: usize,
-        col: usize,
         context: Option<strop_lsp::ReplyContext>,
+        destination: OpenDestination,
     ) {
+        let line = strop_core::id::LineIndex::new(line.saturating_sub(1));
+        let col = col.saturating_sub(1);
         if let Some(context) = context {
             self.jump_to_location(
                 strop_lsp::ServerLocation {
-                    doc: ResourceLocation::remote(endpoint.clone(), path.to_owned()),
+                    doc: location,
                     position: strop_lsp::ServerPosition {
-                        line: strop_core::id::LineIndex::new(line.saturating_sub(1)),
-                        column: strop_lsp::ServerColumn::new(col.saturating_sub(1)),
+                        line,
+                        column: strop_lsp::ServerColumn::new(col),
                     },
                 },
                 context,
+                destination,
             );
-        } else if let Some(seed) = self.remote_file_for(endpoint) {
-            // Context-free remote hits record too —
-            // ctrl-o after the jump returns (0047 §1).
-            self.push_jump();
-            match seed.with_path(path.to_owned()) {
-                Ok(file) => self.request_target(
-                    crate::files::FileTarget::Remote(file.into()),
-                    crate::editor::io::OpenIntent::Grep {
-                        line: strop_core::id::LineIndex::new(line.saturating_sub(1)),
-                        column: strop_core::id::ByteColumn::new(col.saturating_sub(1)),
-                    },
-                ),
-                Err(error) => self.message = format!("lsp remote location: {error}"),
-            }
         } else {
-            self.message = "lsp: the remote workspace for this hit was closed".into();
+            self.request_navigation_target(
+                location,
+                OpenIntent::Grep {
+                    line,
+                    column: strop_core::id::ByteColumn::new(col),
+                },
+                destination,
+            );
         }
     }
 }

@@ -46,12 +46,7 @@ fn selected(editor: &Editor) -> usize {
 }
 
 fn results(editor: &Editor) -> strop_paint::CellRect {
-    editor
-        .prepared_view()
-        .picker
-        .as_ref()
-        .and_then(|picker| picker.results)
-        .expect("a list")
+    editor.prepared_view().picker.expect("a list").layout.list
 }
 
 #[test]
@@ -94,13 +89,42 @@ fn a_click_on_a_row_selects_it_and_a_double_click_accepts_it() {
 }
 
 #[test]
+fn a_second_press_after_scrolling_accepts_the_same_row() {
+    let (mut editor, _dir) = buffers(20);
+    let list = results(&editor);
+    for _ in 0..7 {
+        send(
+            &mut editor,
+            MouseKind::Wheel(Wheel::Down),
+            (list.x, list.y),
+            1,
+        );
+    }
+    editor.prepare_view(GEOMETRY);
+    let top = editor.picker().unwrap().picker.scroll_top;
+    assert!(top > 0);
+    let at = (list.x + 2, list.y);
+    click(&mut editor, at, 1);
+    assert_eq!(selected(&editor), top);
+    let strop_picker::Payload::Buffer(chosen) =
+        editor.picker().unwrap().picker.current().unwrap().payload
+    else {
+        panic!("a buffer row")
+    };
+    editor.prepare_view(GEOMETRY);
+    click(&mut editor, at, 2);
+    assert!(!editor.picker_open());
+    assert_eq!(editor.current(), chosen);
+}
+
+#[test]
 fn a_click_outside_the_rows_changes_nothing() {
     let (mut editor, _dir) = buffers(3);
     let list = results(&editor);
     let before = selected(&editor);
-    // below the last of three rows, and in the field above the list
-    click(&mut editor, (list.x + 2, list.y + 8), 1);
-    click(&mut editor, (list.x + 2, list.y.saturating_sub(2)), 2);
+    // The bottom key row and the dock's titled field are not results.
+    click(&mut editor, (list.x + 2, list.y + list.height), 1);
+    click(&mut editor, (list.x + 2, list.y - 1), 2);
     assert_eq!(selected(&editor), before);
     assert!(editor.picker_open());
 }
@@ -125,34 +149,49 @@ fn the_wheel_over_the_list_moves_the_selection_three_rows() {
 
 #[test]
 fn the_wheel_over_the_preview_scrolls_it_and_not_the_list() {
-    let (mut editor, _dir) = buffers(4);
-    let Some(preview) = editor
-        .prepared_view()
-        .picker
-        .as_ref()
-        .and_then(|picker| picker.preview)
-    else {
-        panic!("the buffer picker has a preview at 100 columns");
-    };
-    let at = (preview.x + 3, preview.y + 3);
-    let before = selected(&editor);
-    let shown = |editor: &Editor| editor.picker_preview_shift();
-    assert_eq!(shown(&editor), 0);
-    send(&mut editor, MouseKind::Wheel(Wheel::Down), at, 1);
-    assert_eq!(shown(&editor), 3);
-    send(&mut editor, MouseKind::Wheel(Wheel::Down), at, 1);
-    assert_eq!(shown(&editor), 6);
-    assert_eq!(selected(&editor), before, "the list stays");
-    for _ in 0..40 {
-        send(&mut editor, MouseKind::Wheel(Wheel::Up), at, 1);
+    let root = tempfile::tempdir().unwrap();
+    let mut editor = Editor::new_in(Buffer::from_text(""), root.path().to_path_buf());
+    for name in ["one.txt", "two.txt"] {
+        let path = root.path().join(name);
+        std::fs::write(&path, "text\n".repeat(40)).unwrap();
+        editor.open_fixture(&path).unwrap();
     }
-    assert_eq!(
-        editor.picker_preview_shift(),
-        0,
-        "the preview stops at its top"
-    );
-    // another item opens its preview where it opens
-    send(&mut editor, MouseKind::Wheel(Wheel::Down), at, 1);
-    editor.feed_text("<c-n>");
-    assert_eq!(editor.picker_preview_shift(), 0);
+    editor.open_picker(strop_picker::Listing::Files);
+    editor.wait_picker();
+    for columns in [129, 130] {
+        editor.prepare_view(ViewGeometry {
+            columns,
+            ..GEOMETRY
+        });
+        let layout = editor.prepared_view().picker.unwrap().layout;
+        let preview = layout.preview_body().unwrap();
+        send(
+            &mut editor,
+            MouseKind::Wheel(Wheel::Down),
+            (preview.x + 3, preview.y - 1),
+            1,
+        );
+        assert_eq!(editor.picker_preview_shift(), 0, "the title is not source");
+        let at = (preview.x + 3, preview.y + 3);
+        let before = selected(&editor);
+        let shown = |editor: &Editor| editor.picker_preview_shift();
+        assert_eq!(shown(&editor), 0);
+        send(&mut editor, MouseKind::Wheel(Wheel::Down), at, 1);
+        assert_eq!(shown(&editor), 3);
+        send(&mut editor, MouseKind::Wheel(Wheel::Down), at, 1);
+        assert_eq!(shown(&editor), 6);
+        assert_eq!(selected(&editor), before, "the list stays");
+        for _ in 0..40 {
+            send(&mut editor, MouseKind::Wheel(Wheel::Up), at, 1);
+        }
+        assert_eq!(
+            editor.picker_preview_shift(),
+            0,
+            "the preview stops at its top"
+        );
+        // another item opens its preview where it opens
+        send(&mut editor, MouseKind::Wheel(Wheel::Down), at, 1);
+        editor.feed_text("<c-n>");
+        assert_eq!(editor.picker_preview_shift(), 0);
+    }
 }

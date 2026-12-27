@@ -12,7 +12,7 @@ mod chunk;
 mod order;
 mod pool;
 mod terms;
-pub use order::{tree_order, Priors};
+pub use order::{tree_order, OpenFile, Priors};
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct Row {

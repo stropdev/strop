@@ -84,13 +84,12 @@ fn query(random: &mut Seeded) -> String {
 fn request(items: Catalog, query: String, random: &mut Seeded) -> FilterRequest {
     let paths = random.below(4) != 0;
     let priors = if random.below(3) == 0 {
-        let known: Vec<String> = items
+        let known = items
             .iter()
             .take(40)
             .filter(|_| random.below(2) == 0)
-            .map(|item| item.text.clone())
-            .collect();
-        Priors::new(known)
+            .map(|item| std::path::PathBuf::from(&item.text));
+        Priors::new(None, [], known)
     } else {
         Priors::default()
     };
@@ -266,7 +265,7 @@ fn the_linux_tree_ranks_the_same_in_chunks() {
             mode: MatchMode::default(),
             filter: None,
             paths: true,
-            priors: Priors::new(["include/linux/sched.h".to_string()]),
+            priors: Priors::new(None, [], ["include/linux/sched.h".into()]),
         };
         let expected = one_pass(&request);
         for chunks in [3, 8] {

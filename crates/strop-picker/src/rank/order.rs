@@ -4,20 +4,60 @@
 use crate::{Item, Payload};
 use std::cmp::Ordering;
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::Arc;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OpenFile {
+    pub last: bool,
+    pub dirty: bool,
+}
+
+#[derive(Debug)]
+struct Prior {
+    place: u32,
+    current: bool,
+    open: Option<OpenFile>,
+}
 
 /// Paths the user reached for, best first. The empty query lists them
 /// ahead of the walk; a typed query adds a small bonus, so among equal
 /// matches the familiar file leads and a better match still wins.
 #[derive(Debug, Clone, Default)]
-pub struct Priors(Arc<HashMap<String, u32>>);
+pub struct Priors(Arc<HashMap<PathBuf, Prior>>);
 
 impl Priors {
-    pub fn new(best_first: impl IntoIterator<Item = String>) -> Self {
+    /// Paths are relative to one picker root. Visit history can repeat open
+    /// files; inserting those first keeps their identity and MRU position.
+    pub fn new(
+        current: Option<(PathBuf, bool)>,
+        others: impl IntoIterator<Item = (PathBuf, bool)>,
+        history: impl IntoIterator<Item = PathBuf>,
+    ) -> Self {
         let mut places = HashMap::new();
-        for path in best_first {
-            let place = places.len() as u32;
-            places.entry(path).or_insert(place);
+        let mut insert = |path, current, open| {
+            let place = u32::try_from(places.len()).unwrap_or(u32::MAX);
+            places.entry(path).or_insert(Prior {
+                place,
+                current,
+                open,
+            });
+        };
+        for (i, (path, dirty)) in others.into_iter().enumerate() {
+            insert(
+                path,
+                false,
+                Some(OpenFile {
+                    last: i == 0,
+                    dirty,
+                }),
+            );
+        }
+        if let Some((path, dirty)) = current {
+            insert(path, true, Some(OpenFile { last: false, dirty }));
+        }
+        for path in history {
+            insert(path, false, None);
         }
         Self(Arc::new(places))
     }
@@ -26,19 +66,31 @@ impl Priors {
         self.0.is_empty()
     }
 
-    fn place(&self, text: &str) -> Option<u32> {
-        self.0.get(text).copied()
+    fn prior(&self, item: &Item) -> Option<&Prior> {
+        let Payload::File(path) = &item.payload else {
+            return None;
+        };
+        self.0.get(path)
     }
 
-    /// The empty query's key: listed paths in their order, then the rest.
-    pub(super) fn standing(&self, text: &str) -> u32 {
-        self.place(text).map_or(0, |place| u32::MAX - place)
+    pub fn open_file(&self, item: &Item) -> Option<OpenFile> {
+        self.prior(item)?.open
+    }
+
+    /// Reserve zero for the active file so even an unvisited alternative
+    /// ranks above it, independent of the order the walk delivers them in.
+    pub(super) fn standing(&self, item: &Item) -> u32 {
+        match self.prior(item) {
+            Some(prior) if prior.current => 0,
+            Some(prior) => u32::MAX.saturating_sub(prior.place).max(2),
+            None => 1,
+        }
     }
 
     /// A typed query's bonus: about three matched characters for the
     /// handful most reached for, tapering to one.
-    pub(super) fn bonus(&self, text: &str) -> u32 {
-        match self.place(text) {
+    pub(super) fn bonus(&self, item: &Item) -> u32 {
+        match self.prior(item).map(|p| p.place) {
             Some(0..8) => 48,
             Some(8..32) => 32,
             Some(_) => 16,
@@ -110,11 +162,38 @@ mod tests {
 
     #[test]
     fn priors_keep_the_first_place_a_path_was_given() {
-        let priors = Priors::new(["b".to_string(), "a".to_string(), "b".to_string()]);
-        assert!(priors.standing("b") > priors.standing("a"));
-        assert!(priors.standing("a") > priors.standing("c"));
-        assert_eq!(priors.standing("c"), 0);
-        assert_eq!(priors.bonus("c"), 0);
-        assert!(priors.bonus("b") > 0);
+        let priors = Priors::new(
+            Some(("here/b".into(), false)),
+            [("other/b".into(), true)],
+            ["a".into(), "other/b".into(), "here/b".into()],
+        );
+        let file = |path: &str| Item {
+            badge: None,
+            text: "same display".into(),
+            payload: Payload::File(path.into()),
+            facts: Default::default(),
+        };
+        let [last, recent, unknown, current] = ["other/b", "a", "new/b", "here/b"].map(file);
+        assert!(priors.standing(&last) > priors.standing(&recent));
+        assert!(priors.standing(&recent) > priors.standing(&unknown));
+        assert!(priors.standing(&unknown) > priors.standing(&current));
+        assert_eq!(priors.bonus(&unknown), 0);
+        assert!(priors.bonus(&last) > 0);
+        assert_eq!(
+            priors.open_file(&last),
+            Some(OpenFile {
+                last: true,
+                dirty: true
+            })
+        );
+        assert_eq!(
+            priors.open_file(&current),
+            Some(OpenFile {
+                last: false,
+                dirty: false
+            })
+        );
+        assert_eq!(priors.open_file(&recent), None);
+        assert_eq!(priors.open_file(&unknown), None);
     }
 }

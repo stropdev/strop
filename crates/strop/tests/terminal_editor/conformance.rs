@@ -285,6 +285,7 @@ scenarios! {
     hunk_first,
     hunk_rail,
     hunk_scrollbar,
+    list_exit,
     mouse_capture_off,
     mouse_click,
     mouse_picker_click,

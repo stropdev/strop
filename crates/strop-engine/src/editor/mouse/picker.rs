@@ -4,7 +4,6 @@
 //! The rows are the display lines the painter draws (`strop_paint::results`).
 
 use strop_core::frontend_input::{Key, MouseButton, MouseEvent, MouseKind, Wheel};
-use strop_paint::geometry::{has_theme_detail, THEME_DETAIL_ROWS};
 use strop_paint::CellRect;
 use strop_picker::Kind;
 
@@ -17,24 +16,8 @@ fn inside(rect: CellRect, column: u16, row: u16) -> bool {
     across && down
 }
 
-/// The list's area as the painter draws rows into it: the results rectangle
-/// the frame was prepared with, less the theme picker's detail card.
 fn list_area(editor: &Editor) -> Option<CellRect> {
-    let results = editor.view.prepared.picker.as_ref()?.results?;
-    let theme = editor
-        .picker
-        .as_ref()
-        .is_some_and(|glue| glue.picker.kind == Kind::Theme);
-    Some(
-        if theme && has_theme_detail(results.width, results.height) {
-            CellRect {
-                height: results.height.saturating_sub(THEME_DETAIL_ROWS),
-                ..results
-            }
-        } else {
-            results
-        },
-    )
+    Some(editor.view.prepared.picker?.layout.list)
 }
 
 /// The picker row under the cell, if the cell is on one of the list's lines.
@@ -110,11 +93,11 @@ fn scroll(editor: &mut Editor, wheel: Wheel, column: u16, row: u16) {
         .prepared
         .picker
         .as_ref()
-        .and_then(|prepared| prepared.preview)
+        .and_then(|prepared| prepared.layout.preview_body())
         .filter(|&preview| inside(preview, column, row))
     else {
         return;
     };
-    let visible = usize::from(preview.height.saturating_sub(1));
+    let visible = usize::from(preview.height);
     editor.scroll_picker_preview(down, WHEEL_LINES, visible);
 }

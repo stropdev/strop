@@ -17,7 +17,11 @@ fn workspace_picker_selects_the_exact_remote_project_root() {
         })
         .unwrap();
     assert_eq!(root.path, std::path::Path::new("/repo"));
-    e.accept_picker(strop_picker::Payload::WorkspaceRoot(root.clone()), None);
+    e.accept_picker(
+        strop_picker::Payload::WorkspaceRoot(root.clone()),
+        None,
+        crate::editor::io::OpenDestination::Current,
+    );
     assert!(e.workspaces.resolve(&root).is_some());
     assert_eq!(e.message, "project root selected");
 }

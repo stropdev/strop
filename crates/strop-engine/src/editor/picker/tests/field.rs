@@ -197,7 +197,7 @@ fn remote_hosts_enter_carries_unmatched_text_into_the_address_box() {
         Some("Add a host\u{2026}"),
         "the pinned row survives a dead query"
     );
-    e.accept_current_picker();
+    e.feed(strop_core::frontend_input::Key::Enter);
     let glue = e.picker.as_ref().expect("the address box opens");
     assert_eq!(glue.picker.kind, Kind::RemoteAddress);
     assert_eq!(
@@ -223,7 +223,7 @@ fn remote_hosts_empty_enter_opens_the_address_box() {
     picker.pinned_tail = 1;
     e.set_picker(PickerGlue::diagnostics(picker));
     e.wait_picker();
-    e.accept_current_picker();
+    e.feed(strop_core::frontend_input::Key::Enter);
     assert_eq!(
         e.picker.as_ref().map(|glue| glue.picker.kind),
         Some(Kind::RemoteAddress),

@@ -50,6 +50,16 @@ fn diagnostics_resolve_utf16_columns_against_the_rope() {
         (5, 6)
     );
     assert_eq!(diagnostics[0].severity_char(), 'W');
+    e.open_diagnostics_picker();
+    e.wait_picker();
+    e.feed(Key::Alt('s'));
+    assert_eq!(e.panes().len(), 2);
+    assert_eq!(
+        e.head(),
+        5,
+        "the resolved diagnostic column is already bytes"
+    );
+    assert_eq!(e.panes()[0].sels.primary().head, 0);
 }
 
 #[test]

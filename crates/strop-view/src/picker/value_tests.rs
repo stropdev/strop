@@ -30,8 +30,7 @@ fn paint(preview: Option<PreviewView>) -> String {
         .unwrap()
         .unwrap();
     assert!(picker.install_ranking(ranking));
-    let id = strop_core::worker::WorkerId::new(1);
-    let prepared: PreparedPicker = prepare_picker(id, &picker, None, geometry);
+    let prepared: PreparedPicker = prepare_picker(&picker, geometry);
     let cwd = std::path::Path::new("/work");
     let view = View {
         tab_line: TabLine::default(),

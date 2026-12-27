@@ -84,14 +84,14 @@ impl Case {
     }
 }
 
-// Only the results column. The field, source preview and backdrop can all
-// contain the same path/text and none of those makes a result selectable.
+// The field and list only. At 120 columns the titled preview rule marks
+// the end of selectable rows, even when the source repeats the query.
 fn column(screen: &str) -> impl Iterator<Item = &str> {
     screen
         .lines()
         .skip(1)
-        .take(screen.lines().count().saturating_sub(3)) // title, footer and modeline
-        .map(|line| line.split_once('│').map_or(line, |(list, _)| list))
+        .take(screen.lines().count().saturating_sub(2)) // title and key row
+        .take_while(|line| !line.starts_with("─ "))
         .map(str::trim)
 }
 

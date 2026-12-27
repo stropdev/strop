@@ -1,10 +1,5 @@
-//! The picker card (0003 §2, 0088 §2): find-file/symbols/grep own one
-//! stable near-full-frame workspace over a dimmed backdrop — input top,
-//! results left, the file preview right with width reclaimed from short
-//! labels. Transient pickers keep the smaller centered floating card.
-//! House style: the card primitive, `▌` selection marker, accent+bold
-//! matched chars (paired inks for replacement), an honest count top-right,
-//! a thumb-only results scrollbar and one rule between list and preview.
+//! Workspace lists own the frame above the key row; lists without a
+//! source preview dock above it. All windows come from preparation.
 
 use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
@@ -14,6 +9,7 @@ use ratatui::Frame;
 
 #[cfg(test)]
 mod covered_tests;
+mod head;
 mod preview;
 mod rows;
 #[cfg(test)]
@@ -25,7 +21,6 @@ mod workspace_tests;
 use rows::render_results;
 
 use super::card::Card;
-use super::field::FieldInk;
 use super::style::Tokens;
 
 #[derive(Clone, Copy)]
@@ -48,9 +43,8 @@ impl EditSide {
     }
 }
 
-/// Dim the backdrop: the editor stays readable under the card (0003 §2.1
-/// live backdrop), with fg colors pulled toward the base.
-pub(crate) fn dim_backdrop(t: &Tokens, frame: &mut Frame, area: Rect) {
+/// Keep the pane readable above a dock.
+fn dim_backdrop(t: &Tokens, frame: &mut Frame, area: Rect) {
     for y in area.y..area.bottom() {
         for x in area.x..area.right() {
             let cell = &mut frame.buffer_mut()[(x, y)];
@@ -122,7 +116,7 @@ fn diagnostic_line(t: &Tokens, column: u16, width: u16, message: &str) -> Line<'
     ])
 }
 
-/// The rows a picker of `kind` clears over `area` before its card.
+/// A workspace list covers the pane layer; a dock still needs it.
 pub(super) fn cleared(area: Rect, kind: strop_picker::Kind) -> Option<Rect> {
     strop_paint::geometry::picker_cleared(super::to_cells(area), kind).map(super::from_cells)
 }
@@ -136,219 +130,41 @@ pub(crate) fn render_picker(
     let Some(glue) = view.picker.as_ref() else {
         return;
     };
+    debug_assert!(glue.prepared.is_some(), "open picker has prepared geometry");
+    let Some(prepared) = glue.prepared else {
+        return;
+    };
+    let layout = prepared.layout;
     let area = frame.area();
     let p = glue.picker;
     let kind = p.kind;
-    dim_backdrop(t, frame, area);
-    if let Some(above) = cleared(area, kind) {
-        // The workspace card's margins are frame, not backdrop: a dimmed
-        // pane border or long line beside the card border reads as a
-        // broken double border (B10). The bottom row paints last.
-        frame.render_widget(Clear, above);
-        frame.render_widget(Block::default().style(Style::default().bg(t.base)), above);
-    }
-    let streaming = glue.streaming;
-    let search_mode = kind == strop_picker::Kind::Search;
-    let replace_mode = search_mode && p.replacement_visible;
-
-    // Search, files and symbols own one stable near-full-frame workspace;
-    // the smaller floating card remains for transient pickers.
-    let card = super::from_cells(strop_paint::geometry::picker_card(
-        super::to_cells(area),
-        kind,
-    ));
-    let note = count_note(p, streaming);
-    let note = strop_core::layout::printable_text(&note);
-    let title = kind.title().trim();
-    Card::new(title).note(Some(&note)).render(frame, card, t);
-    // The engine's inner geometry — 2-cell side padding (0001
-    // §4: floating panes breathe) — is the card primitive's too; paint
-    // reads the engine's so it agrees with preparation to the cell.
-    let inner = super::from_cells(strop_paint::geometry::picker_inner(super::to_cells(card)));
-
-    // input row(s) + content split; replace mode adds a second field
-    let input_h = strop_paint::geometry::picker_input_height(kind, p.replacement_visible);
-    let tiny = inner.height < input_h.saturating_add(1);
-    let schema = kind.schema();
-    let query_roles = !schema.is_plain();
-    let find_ink = FieldInk {
-        literal: if replace_mode {
-            EditSide::Old.ink(t)
-        } else {
-            Style::default().fg(t.text)
-        },
-        highlights: if query_roles && (!tiny || replace_mode) {
-            glue.query_highlights
-        } else {
-            &[]
-        },
-    };
-    let with_ink = || FieldInk {
-        literal: EditSide::New.ink(t),
-        highlights: &[],
-    };
-    // A tiny terminal spends its last row on the active editor, not results.
-    // Do not rewrite the retained viewport while it cannot be displayed.
-    if tiny {
-        let with = replace_mode && p.field == strop_picker::Field::Replace;
-        let projected = super::field::project(
+    let covered = cleared(area, kind);
+    let docked = covered.is_none();
+    let results = super::from_cells(layout.list);
+    let top = super::from_cells(layout.head);
+    let surface = covered.unwrap_or_else(|| {
+        dim_backdrop(
             t,
-            if with { "With" } else { "Find" },
-            if with {
-                p.replace_input.text()
-            } else {
-                p.input.text()
+            frame,
+            Rect {
+                height: top.y.saturating_sub(area.y),
+                ..area
             },
-            if with {
-                p.replace_input.cursor()
-            } else {
-                p.input.cursor()
-            },
-            true,
-            inner.width,
-            if with { with_ink() } else { find_ink },
         );
-        let cursor = projected.cursor;
-        frame.render_widget(Paragraph::new(projected.line), inner);
-        if let Some(column) = cursor.filter(|column| *column < inner.width && inner.height > 0) {
-            crate::place_cursor(frame, placed, (inner.x.saturating_add(column), inner.y));
+        Rect {
+            height: area.bottom().saturating_sub(1).saturating_sub(top.y),
+            ..top
         }
+    });
+    frame.render_widget(Clear, surface);
+    frame.render_widget(
+        Block::default().style(Style::default().bg(t.surface)),
+        surface,
+    );
+    head::render(frame, t, glue, layout, docked, placed);
+    if results.is_empty() {
         return;
     }
-    let (field_area, content_area) = {
-        let (fields, content) =
-            strop_paint::geometry::picker_field_split(super::to_cells(inner), input_h);
-        (super::from_cells(fields), super::from_cells(content))
-    };
-    let glyph = if p.input_normal() { "▮" } else { "❯" };
-    // Every surface that takes filters (0109: its schema declares keys)
-    // renders their highlighting; the summary line describes source
-    // visibility policy, which only the streaming surfaces have.
-    let summary_roles = matches!(kind, strop_picker::Kind::Files | strop_picker::Kind::Search);
-    let search_active = !replace_mode || p.field == strop_picker::Field::Search;
-    let search_label = if search_mode {
-        format!("{glyph} Find")
-    } else {
-        glyph.to_string()
-    };
-    let search = super::field::project(
-        t,
-        &search_label,
-        p.input.text(),
-        p.input.cursor(),
-        search_active,
-        field_area.width,
-        find_ink,
-    );
-    let mut field_caret = search.cursor.map(|column| (column, 0u16));
-    let marked = search.marked;
-    let mut fields = vec![search.line];
-    if replace_mode {
-        let replacement = super::field::project(
-            t,
-            &format!("{glyph} With"),
-            p.replace_input.text(),
-            p.replace_input.cursor(),
-            !search_active,
-            field_area.width,
-            with_ink(),
-        );
-        if let Some(column) = replacement.cursor {
-            field_caret = Some((column, 1));
-        }
-        fields.push(replacement.line);
-    }
-    frame.render_widget(Paragraph::new(fields), field_area);
-    // The status row (rule 4): only when the search differs from the
-    // default — a toggle, an explicit qualifier, or a root other than the
-    // working directory. The engine words it; an empty row is no row.
-    let status_y = field_area.y.saturating_add(input_h).saturating_sub(1);
-    let status_area = Rect {
-        y: status_y,
-        height: 1,
-        ..field_area
-    };
-    let diagnosed = glue.query_diagnosed;
-    if status_y >= content_area.y {
-        // no room under the field
-    } else if let (true, Some((column, width)), Some(message)) =
-        (query_roles && diagnosed, marked, p.error.as_ref())
-    {
-        // A located error (0109 decision 3): carets under the token and
-        // the one-line message after them; the list above stays as it was.
-        frame.render_widget(
-            Paragraph::new(diagnostic_line(t, column, width, message)),
-            status_area,
-        );
-    } else if summary_roles && !glue.status_row.is_empty() {
-        let status = strop_core::layout::printable_text(glue.status_row);
-        frame.render_widget(
-            Paragraph::new(status.into_owned()).style(Style::default().fg(t.muted)),
-            status_area,
-        );
-    } else if query_roles && p.input.text().is_empty() && !p.rows.is_empty() {
-        // The filters this list takes, from its schema (0109 decision 7).
-        frame.render_widget(
-            Paragraph::new(schema.hint()).style(Style::default().fg(t.muted)),
-            status_area,
-        );
-    }
-
-    // 0050 §8: preparation commits one content-aware split for the list,
-    // reveal clamp, preview admission and this paint. Narrow and tiny
-    // fallbacks are already expressed by that snapshot.
-    let prepared = glue.prepared;
-    debug_assert!(prepared.is_some(), "open picker has prepared geometry");
-    let Some(prepared) = prepared else { return };
-    let (results, preview_area) = match (prepared.results, prepared.preview) {
-        (Some(results), preview) => (super::from_cells(results), preview.map(super::from_cells)),
-        (None, _) => (content_area, None),
-    };
-
-    let selected_theme = if kind == strop_picker::Kind::Theme {
-        p.rows.get(p.selected).and_then(|row| {
-            p.items.get(row.item).and_then(|item| match &item.payload {
-                strop_picker::Payload::ThemeChoice(id) => Some(*id),
-                strop_picker::Payload::File(_)
-                | strop_picker::Payload::Buffer(_)
-                | strop_picker::Payload::Grep { .. }
-                | strop_picker::Payload::Symbol { .. }
-                | strop_picker::Payload::Remote { .. }
-                | strop_picker::Payload::WorkspaceRoot(_)
-                | strop_picker::Payload::RemoteDirectory(_)
-                | strop_picker::Payload::RemoteConnect
-                | strop_picker::Payload::Action(_)
-                | strop_picker::Payload::Jump { .. }
-                | strop_picker::Payload::IndentChoice(_)
-                | strop_picker::Payload::ProjectStatus(_)
-                | strop_picker::Payload::Branch(_) => None,
-            })
-        })
-    } else {
-        None
-    };
-    // The selected identity gets a bounded three-line detail: canonical name,
-    // then the complete description wrapped at the normal compact width. Tiny
-    // cards keep the input and scrolling list instead of sacrificing them.
-    let (results, theme_detail) = match selected_theme {
-        Some(id) if strop_paint::geometry::has_theme_detail(results.width, results.height) => {
-            let results = Rect {
-                height: results
-                    .height
-                    .saturating_sub(strop_paint::geometry::THEME_DETAIL_ROWS),
-                ..results
-            };
-            let detail = Rect {
-                y: results.y.saturating_add(results.height),
-                height: strop_paint::geometry::THEME_DETAIL_ROWS,
-                width: results.width.saturating_sub(1),
-                ..results
-            };
-            (results, Some((detail, id)))
-        }
-        _ => (results, None),
-    };
-
     if kind == strop_picker::Kind::RemoteAddress {
         frame.render_widget(
             Paragraph::new(vec![
@@ -359,10 +175,19 @@ pub(crate) fn render_picker(
             .style(Style::default().fg(t.muted)),
             results,
         );
+    } else if glue.streaming && p.rows.is_empty() && !p.input.text().is_empty() {
+        frame.render_widget(
+            Paragraph::new(" preparing results…").style(Style::default().fg(t.muted)),
+            results,
+        );
     } else {
         // the scrollbar column is reserved BEFORE text budgets (0050 §8)
         let text_area = Rect {
-            width: results.width.saturating_sub(1),
+            width: if p.rows.is_empty() || results.width == 1 {
+                results.width
+            } else {
+                results.width.saturating_sub(1)
+            },
             ..results
         };
         render_results(
@@ -378,7 +203,9 @@ pub(crate) fn render_picker(
     // thumb-only results scrollbar (rule 4): nothing when the list fits
     let row_count = p.rows.len();
     let track_h = usize::from(results.height);
-    if !results.is_empty() && row_count > track_h {
+    if results.width > 1
+        && strop_paint::results::display_height(p, track_h.saturating_add(1)) > track_h
+    {
         let track_x = results.x.saturating_add(results.width).saturating_sub(1);
         let thumb = p
             .selected
@@ -389,7 +216,11 @@ pub(crate) fn render_picker(
         let cell = &mut frame.buffer_mut()[(track_x, results.y.saturating_add(thumb))];
         cell.set_symbol("▐").set_fg(t.scrollbar_thumb());
     }
-    if let Some((area, id)) = theme_detail {
+    if let (Some(detail), Some(strop_picker::Payload::ThemeChoice(id))) =
+        (prepared.theme_detail, p.current().map(|item| &item.payload))
+    {
+        let area = super::from_cells(detail);
+        let id = *id;
         let applied = id == glue.applied_theme;
         let mut heading = vec![Span::styled(
             id.name(),
@@ -411,21 +242,32 @@ pub(crate) fn render_picker(
             area,
         );
     }
-    if let Some(preview_area) = preview_area {
-        preview::render_preview(glue.preview.as_ref(), t, frame, preview_area);
+    if let Some(preview) = glue.preview.as_ref() {
+        preview::render_preview(preview, t, frame, layout);
     }
-    // Manual suggestions own focus without resizing the underlying card.
+    // Suggestions open upwards from a short dock; neither orientation
+    // may overwrite the input or the key row.
     if let Some(list) = &glue.suggestions {
-        let below = field_area.y.saturating_add(input_h);
-        let available = frame.area().bottom().saturating_sub(below);
+        let below = results.y;
+        let available = surface.bottom().saturating_sub(below);
+        let above = top.y.saturating_sub(area.y);
+        let upwards = above > available;
         let show = u16::try_from(list.items.len().min(6))
             .unwrap_or(6)
-            .min(available.saturating_sub(2));
+            .min(available.max(above).saturating_sub(2));
+        if show == 0 {
+            return;
+        }
+        let height = show.saturating_add(2);
         let area = Rect {
-            x: field_area.x,
-            y: below,
-            width: field_area.width.min(40),
-            height: show.saturating_add(2).min(available),
+            x: top.x,
+            y: if upwards {
+                top.y.saturating_sub(height)
+            } else {
+                below
+            },
+            width: top.width.min(40),
+            height,
         };
         let mut lines: Vec<Line> = Vec::with_capacity(usize::from(show));
         let first = list
@@ -468,17 +310,5 @@ pub(crate) fn render_picker(
                 ..inner
             },
         );
-    }
-    if let Some((column, row)) = field_caret {
-        if column < field_area.width && row < field_area.height {
-            crate::place_cursor(
-                frame,
-                placed,
-                (
-                    field_area.x.saturating_add(column),
-                    field_area.y.saturating_add(row),
-                ),
-            );
-        }
     }
 }

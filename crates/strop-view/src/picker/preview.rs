@@ -5,8 +5,9 @@
 use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, Borders, Paragraph};
+use ratatui::widgets::Paragraph;
 use ratatui::Frame;
+use strop_paint::geometry::{ListLayout, Side};
 
 use strop_paint::{PreviewBody, PreviewView};
 
@@ -14,19 +15,17 @@ use super::super::file_name::{self, Role};
 use super::super::style::Tokens;
 
 pub(super) fn render_preview(
-    preview: Option<&PreviewView>,
+    preview: &PreviewView,
     t: &Tokens,
     frame: &mut Frame,
-    area: Rect,
+    layout: ListLayout,
 ) {
-    let Some(preview) = preview else {
-        frame.render_widget(
-            Paragraph::new("").style(Style::default().bg(t.surface)),
-            area,
-        );
+    let (Some((pane, side)), Some(body)) = (layout.preview, layout.preview_body()) else {
         return;
     };
-    let width = usize::from(area.width.saturating_sub(1));
+    let body = crate::from_cells(body);
+    let pane = crate::from_cells(pane);
+    let width = usize::from(body.width);
     let focus_line = preview.focus_line;
     let lines: Vec<Line> = match &preview.body {
         PreviewBody::Absent => return,
@@ -62,19 +61,40 @@ pub(super) fn render_preview(
     let line = focus_line
         .map(|line| format!(":{line}"))
         .unwrap_or_default();
-    let budget = usize::from(area.width.saturating_sub(2)).saturating_sub(line.len());
+    let title = match side {
+        Side::Below => {
+            let Some(rule) = layout.preview_rule.map(crate::from_cells) else {
+                return;
+            };
+            super::head::rule(frame, rule, t);
+            Rect {
+                x: rule.x.saturating_add(1),
+                width: rule.width.saturating_sub(1),
+                ..rule
+            }
+        }
+        Side::Right => {
+            for y in pane.y..pane.bottom() {
+                frame.buffer_mut()[(pane.x, y)]
+                    .set_symbol("│")
+                    .set_fg(t.guide);
+            }
+            Rect {
+                y: pane.y,
+                height: 1,
+                ..body
+            }
+        }
+    };
+    let budget = usize::from(title.width.saturating_sub(2)).saturating_sub(line.len());
     let mut header = vec![Span::raw(" ")];
-    header.extend(label.clipped(budget.max(4)).spans(Role::Heading, t));
+    header.extend(label.clipped(budget).spans(Role::Heading, t));
     header.push(Span::styled(
         format!("{line} "),
         Style::default().fg(t.secondary),
     ));
-    let block = Block::default()
-        .borders(Borders::LEFT)
-        .border_style(Style::default().fg(t.faint))
-        .style(Style::default().bg(t.surface))
-        .title(Line::from(header));
-    frame.render_widget(Paragraph::new(lines).block(block), area);
+    frame.render_widget(Paragraph::new(Line::from(header)), title);
+    frame.render_widget(Paragraph::new(lines), body);
 }
 
 use strop_paint::geometry::{number_gutter, preview_source_lines, NUMBER_GAP};
@@ -223,26 +243,17 @@ mod tests {
                 columns: 120,
                 rows: 30,
             });
-            let pane = editor.prepared_view().picker.unwrap().preview.unwrap();
-            let (columns, rows) = (pane.width, pane.height);
+            let layout = editor.prepared_view().picker.unwrap().layout;
+            let pane = layout.preview_body().unwrap();
             let mut terminal =
-                ratatui::Terminal::new(ratatui::backend::TestBackend::new(columns, rows)).unwrap();
+                ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 30)).unwrap();
             terminal
-                .draw(|frame| {
-                    render_preview(
-                        strop_engine::editor::paint_view::view(&editor)
-                            .picker
-                            .as_ref()
-                            .and_then(|picker| picker.preview.as_ref()),
-                        &tokens(),
-                        frame,
-                        frame.area(),
-                    )
-                })
+                .draw(|frame| crate::paint_editor(&mut editor, frame))
                 .unwrap();
             let grid = terminal.backend().buffer();
-            let lines: Vec<String> = (0..rows)
-                .map(|y| (0..columns).map(|x| grid[(x, y)].symbol()).collect())
+            let start = layout.preview_rule.unwrap().y;
+            let lines: Vec<String> = (start..pane.y + pane.height)
+                .map(|y| (0..120).map(|x| grid[(x, y)].symbol()).collect())
                 .collect();
             if search {
                 assert!(
@@ -301,13 +312,19 @@ mod tests {
             .draw(|frame| crate::paint_editor(&mut editor, frame))
             .unwrap();
         let grid = terminal.backend().buffer();
-        let preview = editor.prepared_view().picker.unwrap().preview.unwrap();
-        let right: Vec<String> = (0..30)
+        let preview = editor
+            .prepared_view()
+            .picker
+            .unwrap()
+            .layout
+            .preview_body()
+            .unwrap();
+        let source: Vec<String> = (preview.y..preview.y + preview.height)
             .map(|y| (preview.x..100).map(|x| grid[(x, y)].symbol()).collect())
             .collect();
         assert!(
-            right.iter().any(|line| line.contains("▌ 42  fn dispatch")),
-            "declaration marker on line 42: {right:?}"
+            source.iter().any(|line| line.contains("▌ 42  fn dispatch")),
+            "declaration marker on line 42: {source:?}"
         );
     }
 
@@ -334,37 +351,42 @@ mod tests {
             },
             facts: Default::default(),
         }]);
-        // The real full-screen picker workspace: the wider preview pane must
-        // carry the numbered gutter, the ▌ marker on the symbol's line and
-        // the divider — exactly the rootle-style shape, at its prepared width.
+        // Restrict the check to the preview: the selected result above it
+        // also carries a marker.
         let mut terminal =
             ratatui::Terminal::new(ratatui::backend::TestBackend::new(100, 30)).unwrap();
         terminal
             .draw(|frame| crate::paint_editor(&mut editor, frame))
             .unwrap();
         let grid = terminal.backend().buffer();
-        let preview = editor.prepared_view().picker.unwrap().preview.unwrap();
-        let right: Vec<String> = (0..30)
+        let preview = editor
+            .prepared_view()
+            .picker
+            .unwrap()
+            .layout
+            .preview_body()
+            .unwrap();
+        let source: Vec<String> = (preview.y..preview.y + preview.height)
             .map(|y| (preview.x..100).map(|x| grid[(x, y)].symbol()).collect())
             .collect();
         assert!(
-            right.iter().any(|line| line.contains("▌ 42  fn dispatch")),
-            "symbol marker on line 42: {right:?}"
+            source.iter().any(|line| line.contains("▌ 42  fn dispatch")),
+            "symbol marker on line 42: {source:?}"
         );
         assert_eq!(
-            right.iter().filter(|line| line.contains('▌')).count(),
+            source.iter().filter(|line| line.contains('▌')).count(),
             1,
             "exactly one marker in the preview"
         );
         // the preview takes the buffer's gutter (0105): no bar before the text
         assert!(
-            right.iter().all(|line| !line.contains(" │ fn")),
-            "no gutter bar: {right:?}"
+            source.iter().all(|line| !line.contains(" │ fn")),
+            "no gutter bar: {source:?}"
         );
         let t = tokens();
         let mut marker = None;
         for x in preview.x..100 {
-            for y in 0..30u16 {
+            for y in preview.y..preview.y + preview.height {
                 if grid[(x, y)].symbol() == "▌" {
                     marker = Some((x, y));
                 }

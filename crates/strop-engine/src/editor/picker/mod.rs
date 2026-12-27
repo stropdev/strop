@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use strop_core::worker::{CancelReason, Load, Outcome, Ticket, WorkerId};
 use strop_picker::{Item, Kind, Payload, Picker};
 
-use super::Editor;
+use super::{io::OpenDestination, Editor};
 
 mod accept;
 mod drain;
@@ -169,6 +169,50 @@ impl PickerGlue {
             ws_buffers: Default::default(),
             actions: None,
         }
+    }
+
+    pub(crate) fn replacing(&self) -> bool {
+        self.picker.kind == Kind::Search
+            && self.picker.replacement_visible
+            && self.picker.field == strop_picker::Field::Replace
+    }
+
+    pub(crate) fn can_accept_row(&self) -> bool {
+        self.picker.error.is_none()
+            && !self.query_diagnosed()
+            && (self.picker.current().is_some()
+                || self.picker.streaming
+                || self.rank_pending.is_some())
+    }
+
+    /// A pending ranking can still supply a place. A pinned project-status
+    /// row, unlike a workspace symbol, only offers its directory action.
+    pub(crate) fn can_split(&self) -> bool {
+        self.suggestions.is_none()
+            && !self.replacing()
+            && self.can_accept_row()
+            && matches!(
+                self.picker.kind,
+                Kind::Files
+                    | Kind::Buffers
+                    | Kind::Jumps
+                    | Kind::Search
+                    | Kind::Symbols
+                    | Kind::WorkspaceSymbols
+                    | Kind::Diagnostics
+                    | Kind::Locations
+            )
+            && self.picker.current().is_none_or(|item| {
+                matches!(
+                    item.payload,
+                    Payload::File(_)
+                        | Payload::Buffer(_)
+                        | Payload::Jump { .. }
+                        | Payload::Grep { .. }
+                        | Payload::Remote { .. }
+                        | Payload::Symbol { .. }
+                )
+            })
     }
 
     pub(crate) fn has_replace_target(&self) -> bool {
@@ -371,7 +415,14 @@ impl Editor {
         false
     }
 
-    pub(crate) fn accept_current_picker(&mut self) {
+    fn accept_current_picker(&mut self, destination: OpenDestination) {
+        // Recheck on deferred delivery: the newly ranked row may be an
+        // action rather than a place, or the query may have no results.
+        if destination != OpenDestination::Current
+            && !self.picker.as_ref().is_some_and(PickerGlue::can_split)
+        {
+            return;
+        }
         if self.picker_inventory_retired() {
             return;
         }
@@ -392,13 +443,11 @@ impl Editor {
                 return;
             }
         }
-        let replacing = glue.picker.kind == Kind::Search
-            && glue.picker.replacement_visible
-            && glue.picker.field == strop_picker::Field::Replace;
+        let replacing = glue.replacing();
         if glue.rank_pending.is_some()
             || ((replacing || glue.picker.current().is_none()) && glue.picker.streaming)
         {
-            glue.deferred = Some(Deferred::Open);
+            glue.deferred = Some(Deferred::Open(destination));
             return;
         }
         glue.deferred = None;
@@ -483,7 +532,7 @@ impl Editor {
             return;
         };
         if glue.picker.kind == Kind::Search {
-            self.open_search_hit(payload);
+            self.open_search_hit(payload, destination);
             return;
         }
         if glue.picker.kind == Kind::Files {
@@ -499,7 +548,11 @@ impl Editor {
                 }
             };
             self.close_picker();
-            self.request_target(target, super::io::OpenIntent::Switch { readonly: false });
+            self.request_target_in(
+                target,
+                super::io::OpenIntent::Switch { readonly: false },
+                destination,
+            );
             return;
         }
         let context = glue.lsp_context;
@@ -590,27 +643,25 @@ impl Editor {
                 column: *column,
             };
             self.close_picker();
-            self.request_navigation_target(location.clone(), intent);
+            self.request_navigation_target(location.clone(), intent, destination);
             return;
         }
         self.close_picker();
-        self.accept_picker(payload, context);
+        self.accept_picker(payload, context, destination);
     }
 
     /// The list settled: run what a key asked for while it was not.
     pub(crate) fn finish_pending_picker_accept(&mut self) {
-        let Some(glue) = self.picker.as_ref() else {
+        let Some(glue) = self.picker.as_mut() else {
             return;
         };
         if glue.rank_pending.is_some() {
             return;
         }
-        let replacing = glue.picker.kind == Kind::Search
-            && glue.picker.replacement_visible
-            && glue.picker.field == strop_picker::Field::Replace;
         match glue.deferred {
-            Some(Deferred::Open) if !replacing || !glue.picker.streaming => {
-                self.accept_current_picker()
+            Some(Deferred::Open(destination)) if !glue.replacing() || !glue.picker.streaming => {
+                glue.deferred = None;
+                self.accept_current_picker(destination);
             }
             Some(Deferred::Collect) if !glue.picker.streaming => self.open_collection_from_picker(),
             _ => {}
@@ -618,12 +669,12 @@ impl Editor {
     }
 }
 
-/// A key pressed ahead of its list: Enter opens the top row once it is
+/// A key pressed ahead of its list: open the top row once it is
 /// ranked (0093 §3.1); Ctrl-O collects once the search has finished
 /// (0097 §3.1). Any other key takes the request back.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Deferred {
-    Open,
+    Open(OpenDestination),
     Collect,
 }
 

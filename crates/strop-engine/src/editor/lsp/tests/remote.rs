@@ -1,5 +1,6 @@
 //! Remote endpoint, document and capability regressions.
 use super::*;
+use crate::editor::io::OpenDestination;
 
 fn remote_doc(e: &mut Editor, uri: &str, text: &str) -> strop_core::id::DocumentId {
     let file = strop_workspace::RemoteFile::parse(uri).expect("canonical remote uri");
@@ -105,6 +106,7 @@ fn remote_navigation_context_never_binds_local_targets() {
             column: ServerColumn::new(0),
         },
         context,
+        OpenDestination::Current,
     );
     assert!(
         !e.lsp_state.bindings.contains_key(&local),
@@ -160,6 +162,7 @@ fn remote_goto_resolves_utf16_columns_against_the_remote_rope() {
             column: ServerColumn::new(3),
         },
         context,
+        OpenDestination::Current,
     );
     assert_eq!(e.current(), target);
     assert_eq!(e.head(), 5, "utf16 column 3 is byte 5 (after the emoji)");
@@ -211,4 +214,46 @@ fn closing_the_last_remote_document_retires_its_server() {
         "the last owning remote workspace retires its server"
     );
     assert!(e.lsp_state.attach.attached.is_empty());
+}
+
+#[test]
+fn split_location_preserves_endpoint_encoding_and_the_original_server() {
+    let endpoint = strop_workspace::RemoteEndpoint::parse("ssh://builder.example").unwrap();
+    let mut e = editor("local twin\n");
+    e.fixture_path(Some(PathBuf::from("/elsewhere/other.rs")));
+    let origin = remote_doc(&mut e, "ssh://builder.example/w/proj/origin.rs", "origin\n");
+    let target = remote_doc(&mut e, "ssh://builder.example/elsewhere/other.rs", "a😀z\n");
+    e.switch_to(origin);
+    let mut context = remote_arm(&mut e, origin, &endpoint, Path::new("/w/proj/origin.rs"));
+    let kind = strop_lsp::LocKind::References;
+    context.kind = RequestKind::Locations(kind);
+    context.encoding = PositionEncoding::Utf16;
+    let location = |column| strop_lsp::ServerLocation {
+        doc: strop_workspace::ResourceLocation::remote(
+            endpoint.clone(),
+            "/elsewhere/other.rs".into(),
+        ),
+        position: ServerPosition {
+            line: LineIndex::new(0),
+            column: ServerColumn::new(column),
+        },
+    };
+    e.handle_lsp_event(LspEvent::Locations {
+        context,
+        kind,
+        items: vec![location(3), location(0)],
+        sources: Vec::new(),
+    });
+    e.wait_picker();
+    e.feed(Key::Alt('s'));
+    assert_eq!(e.panes().len(), 2, "{}", e.message());
+    assert_eq!(e.panes()[0].doc, origin);
+    assert_eq!((e.current(), e.head()), (target, 5));
+    assert!(e.buf().readonly, "outside workspace");
+    assert_eq!(
+        e.lsp_state.jump_contexts[&target].server,
+        context.stamp.server
+    );
+    e.feed(Key::CtrlO);
+    assert_eq!(e.current(), origin);
 }

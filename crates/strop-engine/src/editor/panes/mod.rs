@@ -205,6 +205,14 @@ impl Editor {
         }
     }
     pub fn split_document(&mut self, vertical: bool, doc: strop_core::id::DocumentId) {
+        self.split_view(vertical, doc);
+        self.discover_git();
+        self.lsp_attach_document(self.current());
+    }
+
+    /// A picker can copy the source view and record its origin in the new
+    /// pane before switching. The landing owns service attachment in that case.
+    pub(super) fn split_view(&mut self, vertical: bool, doc: DocumentId) {
         // a text prompt belongs to the pane/document it was opened on:
         // splitting away cancels it (R7) before any view state moves
         self.cancel_cmdline();
@@ -221,8 +229,6 @@ impl Editor {
             self.pane_for_document(doc)
         };
         self.insert_pane(if vertical { Axis::Row } else { Axis::Column }, pane);
-        self.discover_git();
-        self.lsp_attach_document(self.current());
     }
 
     /// What `:q` on the active pane closes.

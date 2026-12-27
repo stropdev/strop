@@ -197,9 +197,8 @@ fn the_empty_finder_leads_with_open_files_then_frecent_ones() {
     editor.wait_picker();
     assert_eq!(
         rows(&editor),
-        ["b.rs", "a.rs", "c.rs", "old.rs", "zz/never.rs"],
-        "the other open files most recent first, the current file, what was \
-         visited before, then the tree"
+        ["b.rs", "a.rs", "old.rs", "zz/never.rs", "c.rs"],
+        "other open files most recent first, prior visits, tree, then the active file"
     );
     // Enter on the untouched list is the file you were just in
     assert_eq!(selected(&editor), "b.rs");
@@ -207,6 +206,25 @@ fn the_empty_finder_leads_with_open_files_then_frecent_ones() {
     editor.feed_text("never");
     editor.wait_picker();
     assert_eq!(selected(&editor), "zz/never.rs");
+}
+
+#[test]
+fn an_early_current_file_yields_to_a_later_batch_but_is_still_searchable() {
+    let (_dir, mut editor) = project(&["a.rs", "z.rs"]);
+    editor.open_fixture(&editor.cwd.join("a.rs")).unwrap();
+    let ticket = own_files_stream(&mut editor);
+    for name in ["a.rs", "z.rs"] {
+        editor.handle_picker_event(PickerEvent {
+            ticket: ticket.clone(),
+            msg: PickerMsg::Items(vec![file(name)].into()),
+        });
+        settle_ranking(&mut editor);
+        assert_eq!(selected(&editor), name);
+    }
+    assert_eq!(rows(&editor), ["z.rs", "a.rs"]);
+    editor.feed_text("a.rs");
+    settle_ranking(&mut editor);
+    assert_eq!(selected(&editor), "a.rs");
 }
 
 #[test]

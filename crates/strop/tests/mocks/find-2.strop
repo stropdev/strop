@@ -1,0 +1,7 @@
+keys :e crates/strop-view/src/statusline.rs<cr>
+settle
+keys :e crates/strop-view/src/echo.rs<cr>
+settle
+keys 26G<space>fstatus
+settle
+frame

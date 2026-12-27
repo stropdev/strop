@@ -398,7 +398,11 @@ mod tests {
             .docs
             .try_insert(Document::new(Buffer::from_text("other\n")))
             .unwrap();
-        e.accept_picker(strop_picker::Payload::Buffer(b), None);
+        e.accept_picker(
+            strop_picker::Payload::Buffer(b),
+            None,
+            crate::editor::io::OpenDestination::Current,
+        );
         assert_eq!(e.current(), b);
         assert_eq!(e.view().jumps.entries.len(), 2);
         e.jump_back();

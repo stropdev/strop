@@ -216,22 +216,20 @@ fn picker(editor: &Editor) -> Option<KeyRow> {
         if suggestions.items.len() > 1 {
             hints.push(hint("↑↓", "choose", 1));
         }
+        hints.push(chord("ctrl-c", "^c", "close", 0));
         hints.push(hint("esc", "dismiss", 0));
         return Some(keys(chip(editor), hints));
     }
     let normal = p.input_normal();
     let search = p.kind == Kind::Search;
-    let replacing = search && p.replacement_visible && p.field == Field::Replace;
+    let replacing = glue.replacing();
     let read_only = editor
         .search_scope()
         .is_some_and(|scope| scope.root.local_path().is_none());
-    let selected = p.current().is_some();
     let ready = p.error.is_none() && !glue.query_diagnosed() && !glue.partial_coverage;
     let included = p.rows.len() > p.excluded_count();
     let mut hints = Vec::new();
-    let can_open = p.error.is_none()
-        && !glue.query_diagnosed()
-        && (selected || p.streaming || glue.rank_pending.is_some());
+    let can_open = glue.can_accept_row();
     let (enter, accepts) = match p.kind {
         Kind::RemoteAddress => (
             "connect",
@@ -256,6 +254,18 @@ fn picker(editor: &Editor) -> Option<KeyRow> {
     };
     if accepts {
         hints.push(hint("enter", enter, 0));
+    }
+    if glue.can_split() {
+        hints.extend([
+            KeyHint {
+                short: Some(("alt-v", "right")),
+                ..hint("alt-v", "split right", 1)
+            },
+            KeyHint {
+                short: Some(("alt-s", "below")),
+                ..hint("alt-s", "split below", 1)
+            },
+        ]);
     }
     if search {
         if !read_only {
@@ -317,6 +327,7 @@ fn picker(editor: &Editor) -> Option<KeyRow> {
     {
         hints.push(chord("ctrl-space", "^space", "filters", 4));
     }
+    hints.push(chord("ctrl-c", "^c", "close", 0));
     hints.push(hint("esc", if normal { "close" } else { "keys" }, 0));
     Some(keys(chip(editor), hints))
 }
@@ -368,9 +379,12 @@ mod tests {
             offered,
             [
                 ("enter", "open"),
+                ("alt-v", "split right"),
+                ("alt-s", "split below"),
                 ("↑↓", "move"),
                 ("ctrl-r \"", "paste yank"),
                 ("ctrl-space", "filters"),
+                ("ctrl-c", "close"),
                 ("esc", "keys")
             ]
         );
@@ -384,6 +398,7 @@ mod tests {
             [
                 ("enter", "accept suggestion"),
                 ("↑↓", "choose"),
+                ("ctrl-c", "close"),
                 ("esc", "dismiss")
             ]
         );
@@ -437,6 +452,8 @@ mod tests {
         e.wait_picker();
         let offered = hints(&e, "SEARCH");
         for hint in [
+            ("alt-v", "split right"),
+            ("alt-s", "split below"),
             ("ctrl-x", "toggle hit"),
             ("ctrl-d", "toggle file"),
             ("ctrl-t", "replace"),
@@ -457,6 +474,12 @@ mod tests {
         assert!(hints(&e, "SEARCH").contains(&("enter", "open")));
         e.feed(Key::Tab);
         assert!(hints(&e, "SEARCH").contains(&("enter", "review")));
+        assert!(!hints(&e, "SEARCH")
+            .iter()
+            .any(|(key, _)| key.starts_with("alt-")));
+        e.feed_text("<a-v><a-s>");
+        assert!(hints(&e, "SEARCH").contains(&("enter", "review")));
+        assert!(!e.input_normal());
         e.feed(Key::Enter);
         e.wait_io().unwrap();
         assert_eq!(hints(&e, "REVIEW"), [("enter", "apply"), ("q", "cancel")]);
@@ -479,7 +502,11 @@ mod tests {
         e.open_search_in(crate::editor::picker::SearchScope { root }, false);
         assert_eq!(
             hints(&e, "SEARCH"),
-            [("ctrl-space", "filters"), ("esc", "keys")]
+            [
+                ("ctrl-space", "filters"),
+                ("ctrl-c", "close"),
+                ("esc", "keys")
+            ]
         );
     }
 

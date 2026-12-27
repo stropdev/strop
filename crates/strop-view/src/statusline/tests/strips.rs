@@ -82,7 +82,7 @@ fn states() -> Vec<BottomRow> {
 }
 
 /// Exact rows, including spacing and edge padding. The compact rule (#1038)
-/// beats the 48-column Normal sketch, and no future split key is advertised.
+/// beats the 48-column Normal sketch. Files offers the live split bindings (#1039).
 #[test]
 fn all_nine_states_at_the_three_design_widths() {
     let rows = states();
@@ -118,8 +118,9 @@ fn all_nine_states_at_the_three_design_widths() {
             }
         };
         let files = match columns {
-            100 | 80 => "  FILES     enter open   ↑↓ move   ctrl-space filters   esc keys",
-            _ => "  FILES     enter open   ↑↓ move   esc keys",
+            100 => "  FILES     enter open   alt-v right   alt-s below   ↑↓ move   ^space filters   ^c close   esc keys",
+            80 => "  FILES     enter open   alt-v right   alt-s below   ^c close   esc keys",
+            _ => "  FILES     enter open   ^c close   esc keys",
         };
         let expected = [
             (normal.clone(), right("")),

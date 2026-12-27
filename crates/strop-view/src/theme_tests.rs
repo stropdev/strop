@@ -83,7 +83,7 @@ fn all_themes_reach_source_picker_diff_help_and_statusline() {
         editor.open_picker(strop_picker::Listing::Files);
         editor.wait_picker();
         let grid = draw(&mut editor);
-        assert_eq!(grid[(2, 0)].symbol(), " ");
+        assert_eq!(grid[(1, 0)].symbol(), "f");
         assert!(
             contains_bg(&grid, t.raised),
             "{} picker selection",

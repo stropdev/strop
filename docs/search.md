@@ -19,13 +19,27 @@ says exactly which.
 - **Spaces separate terms; every term must match.** `core.c sched` finds
   `kernel/sched/core.c`. A term containing `/` is matched against the path.
 - **It remembers what you use.** With nothing typed, the list starts with
-  your other open files (most recent first), then the current file, then
-  the files you open most in this project. So `Space f` `Enter` goes back
-  to the file you were just in. When you type, a file you use often wins
-  among equally good matches.
+  your other open files (most recent first), then files you use often in
+  this project, then the rest of the file walk. The previous open file is
+  marked `open · last`, the others `open`. The current file comes after
+  the alternatives but is still searchable. When you type, a file you use
+  often wins among equally good matches.
 - **`Space b`** lists buffers most recent first with the bar on the
-  previous buffer, so `Space b` `Enter` switches back. Choosing the current
+  previous buffer, so `Space b` `Enter` switches back. Enter on the current
   buffer just closes the list: the caret, viewport and jump history stay put.
+
+## Opening and closing lists
+
+In Files, Buffers, Jumps, Search (Find), document and workspace symbols,
+diagnostics and locations, **Enter** opens the selected place here.
+**Alt-V** opens it in a new pane to the right, **Alt-S** in one below.
+The new pane takes focus. The original stays where it was. The split keys
+also work while results are arriving. They don't choose a suggestion, run
+an action or open a replacement review.
+
+**Ctrl-C** closes any picker at once, even with suggestions open. **Esc**
+dismisses suggestions first. In the field, Esc switches from typing to
+field keys (`esc keys`); another Esc closes the picker (`esc close`).
 
 ## Keys in the search field
 
