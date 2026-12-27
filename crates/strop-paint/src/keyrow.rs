@@ -32,7 +32,7 @@ pub struct KeyRow {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Piece<'a> {
-    Chip(usize),
+    Chip(&'a Chip, usize),
     Gap(usize),
     Name(&'a str),
     Quiet(&'a str),
@@ -44,7 +44,7 @@ pub enum Piece<'a> {
 impl Piece<'_> {
     fn cells(self) -> usize {
         match self {
-            Self::Chip(n) | Self::Gap(n) => n,
+            Self::Chip(_, n) | Self::Gap(n) => n,
             Self::Name(s) | Self::Quiet(s) | Self::Position(s) => width(s),
             Self::Keys(s) => width(s),
             Self::Recording => 3,
@@ -62,16 +62,50 @@ fn cells(parts: &[Piece<'_>]) -> usize {
 /// Full, short, then drop by rank. When even the mandatory groups cannot
 /// coexist, keep the chip and as many whole rank-zero hints as possible.
 pub fn fit(row: &KeyRow, columns: u16) -> Vec<Piece<'_>> {
-    let columns = usize::from(columns);
-    let mut pieces = vec![Piece::Chip(columns.min(CHIP_CELLS))];
-    let mut right = row.right.as_deref();
-    let mut position = row.position.as_deref();
-    let mut recording = row.recording;
+    fit_line(Line::Bottom(row), usize::from(columns))
+}
+
+/// Only the cells left over after wrapping the message. Hints and detail
+/// stay together on the right, with a blank cell at the edge.
+pub fn fit_notice<'a>(
+    hints: &'a [KeyHint],
+    right: Option<&'a str>,
+    cells: usize,
+) -> Vec<Piece<'a>> {
+    if hints.is_empty() && right.is_none() {
+        return Vec::new();
+    }
+    fit_line(Line::Notice { hints, right }, cells.saturating_sub(1))
+}
+
+enum Line<'a> {
+    Bottom(&'a KeyRow),
+    Notice {
+        hints: &'a [KeyHint],
+        right: Option<&'a str>,
+    },
+}
+
+fn fit_line(line: Line<'_>, columns: usize) -> Vec<Piece<'_>> {
+    let mut pieces = Vec::new();
+    let (hints, mut right, mut position, mut recording, mut context) = match line {
+        Line::Bottom(row) => {
+            pieces.push(Piece::Chip(&row.chip, columns.min(CHIP_CELLS)));
+            (
+                row.hints.as_slice(),
+                row.right.as_deref(),
+                row.position.as_deref(),
+                row.recording,
+                row.context.as_ref(),
+            )
+        }
+        Line::Notice { hints, right } => (hints, right, None, false, None),
+    };
+    let prefix = pieces.len();
     let mut short = false;
     let mut rank = u8::MAX;
-    let mut context = row.context.as_ref();
     loop {
-        pieces.truncate(1);
+        pieces.truncate(prefix);
         if let Some((name, detail)) = context {
             pieces.extend([Piece::Gap(1), Piece::Name(name)]);
             if !detail.is_empty() {
@@ -79,7 +113,7 @@ pub fn fit(row: &KeyRow, columns: u16) -> Vec<Piece<'_>> {
             }
         }
         let mut highest = 0;
-        for (i, hint) in row.hints.iter().filter(|h| h.rank <= rank).enumerate() {
+        for (i, hint) in hints.iter().filter(|h| h.rank <= rank).enumerate() {
             highest = highest.max(hint.rank);
             let (key, label) = hint
                 .short
@@ -102,12 +136,13 @@ pub fn fit(row: &KeyRow, columns: u16) -> Vec<Piece<'_>> {
         if let Some(text) = position {
             pieces.extend([Piece::Gap(2), Piece::Position(text)]);
         }
-        if tail < pieces.len() {
+        if prefix > 0 && tail < pieces.len() {
             pieces.push(Piece::Gap(1));
         }
         let used = cells(&pieces);
         if used <= columns {
-            pieces.insert(tail, Piece::Gap(columns.saturating_sub(used)));
+            let gap = if prefix == 0 { 0 } else { tail };
+            pieces.insert(gap, Piece::Gap(columns.saturating_sub(used)));
             return pieces;
         }
         if !short {
@@ -123,9 +158,12 @@ pub fn fit(row: &KeyRow, columns: u16) -> Vec<Piece<'_>> {
         } else if recording {
             recording = false;
         } else {
-            // Only the chip and four pieces per mandatory hint remain.
+            // Only the optional chip and four pieces per mandatory hint remain.
             while cells(&pieces) > columns {
                 pieces.truncate(pieces.len().saturating_sub(4));
+            }
+            if prefix == 0 {
+                pieces.insert(0, Piece::Gap(columns.saturating_sub(cells(&pieces))));
             }
             return pieces;
         }
@@ -136,6 +174,31 @@ pub fn fit(row: &KeyRow, columns: u16) -> Vec<Piece<'_>> {
 mod tests {
     use super::*;
     use crate::ChipTone;
+
+    #[test]
+    fn notice_hints_fit_the_space_after_the_text() {
+        let hints = [
+            KeyHint {
+                keys: "ctrl-c",
+                label: "cancel",
+                short: Some(("^c", "cancel")),
+                rank: 0,
+            },
+            KeyHint {
+                keys: "?",
+                label: "help",
+                short: None,
+                rank: 1,
+            },
+        ];
+        for width in 0..60 {
+            let pieces = fit_notice(&hints, None, width);
+            assert!(cells(&pieces) <= width.saturating_sub(1));
+            assert_eq!(pieces.contains(&Piece::Quiet("cancel")), width >= 12);
+            assert_eq!(pieces.contains(&Piece::Quiet("help")), width >= 21);
+            assert_eq!(pieces.contains(&Piece::Keys("ctrl-c")), width >= 25);
+        }
+    }
 
     #[test]
     fn whole_hints_at_every_width() {
@@ -190,7 +253,10 @@ mod tests {
         for n in 0..=160 {
             let pieces = fit(&row, n);
             assert!(cells(&pieces) <= usize::from(n));
-            assert_eq!(pieces.first(), Some(&Piece::Chip(usize::from(n).min(10))));
+            assert_eq!(
+                pieces.first(),
+                Some(&Piece::Chip(&row.chip, usize::from(n).min(10)))
+            );
             if n >= 34 {
                 assert!(
                     pieces.contains(&Piece::Keys("enter")) && pieces.contains(&Piece::Keys("esc")),

@@ -1,0 +1,12 @@
+# After the direct refusal, ordinary movement exposes the retained recovery action.
+#! expect "local save failed"
+#! expect "space a actions"
+resize 80 12
+keys iscratch<esc>
+settle
+keys :w<cr>
+settle
+frame
+keys h
+settle
+frame

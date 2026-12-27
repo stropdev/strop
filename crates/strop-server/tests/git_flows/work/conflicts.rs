@@ -51,7 +51,7 @@ fn refusal_then_a_saved_resolution_reaches_head_without_markers() {
     key(&mut e, "s");
     let echo = echo_view(&e).unwrap();
     assert_eq!(echo.text, REFUSAL);
-    assert_eq!(echo.second.as_deref(), Some("s again stages it as it is"));
+    assert_eq!(echo.second, Some("s again stages it as it is"));
     assert_eq!(porcelain(root), "UU c.txt\n");
     key(&mut e, "cc");
     assert!(e.status_view().is_some());

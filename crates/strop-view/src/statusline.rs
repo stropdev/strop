@@ -12,7 +12,7 @@ use ratatui::Frame;
 
 use strop_paint::{
     keyrow::{fit, Piece},
-    BottomRow, KeyRow, StatusLine,
+    BottomRow, StatusLine,
 };
 
 use super::file_name;
@@ -38,7 +38,7 @@ pub(super) fn render(bottom: Option<&BottomRow>, t: &Tokens, frame: &mut Frame, 
     let cells = usize::from(area.width);
     let row;
     let spans = match bottom {
-        BottomRow::Keys(keys) => key_spans(keys, t, area.width),
+        BottomRow::Keys(keys) => key_spans(fit(keys, area.width), t),
         BottomRow::Status(status) => {
             row = Modeline::gather(status, t);
             match row.fit(cells) {
@@ -61,13 +61,13 @@ pub(super) fn render(bottom: Option<&BottomRow>, t: &Tokens, frame: &mut Frame, 
     );
 }
 
-fn key_spans<'a>(row: &'a KeyRow, t: &Tokens, columns: u16) -> Vec<Span<'a>> {
+pub(super) fn key_spans<'a>(pieces: Vec<Piece<'a>>, t: &Tokens) -> Vec<Span<'a>> {
     let bold = Style::default().fg(t.text).add_modifier(Modifier::BOLD);
-    fit(row, columns)
+    pieces
         .into_iter()
         .map(|piece| match piece {
-            Piece::Chip(n) => {
-                let (mut label, style) = chip::chip(&row.chip, t);
+            Piece::Chip(chip, n) => {
+                let (mut label, style) = chip::chip(chip, t);
                 label.truncate(n);
                 Span::styled(label, style)
             }

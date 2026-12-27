@@ -28,6 +28,7 @@ Status: adopted on 2026-12-09 with the foundation plan ([RFC](../rfcs/2026-12-09
 | [tape.md](tape.md) | What is recorded, the version rule, what replay guarantees | #461 |
 | [accent.md](accent.md) | Accent roles, search matches and scrollbar contrast | #1036 |
 | [bottom-row.md](bottom-row.md) | Modeline and input-owner key rows | #1038 |
+| [notices.md](notices.md) | Message text, hints and retained feedback | #501 |
 | [list-layout.md](list-layout.md) | List, prompt and preview geometry | #1039 |
 | [file-rows.md](file-rows.md) | File order and open-file marks | #1039 |
 | [list-actions.md](list-actions.md) | Opening in splits and leaving a list | #1039 |
