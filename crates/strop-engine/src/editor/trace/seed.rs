@@ -92,7 +92,8 @@ use crate::editor::{Document, Editor, Pane};
 // Version 51: accent roles, search fills and borderless cards change painted cells (#1036).
 // Version 52: hunk commands wait for the current diff instead of reporting a miss (#1058).
 // Version 53: file-first modeline and input-owner key rows change painted cells (#1038).
-const SEMANTIC_VERSION: u32 = 53;
+// Version 54: Git marks share a cell with the continuous viewport thumb (#1117).
+const SEMANTIC_VERSION: u32 = 54;
 
 /// One seeded document: its buffer plus whether it came from a file.
 /// Surfaces (diff/log/output) are job-owned content, never startup state.

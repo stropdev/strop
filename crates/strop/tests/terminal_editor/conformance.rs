@@ -284,6 +284,7 @@ scenarios! {
     frame_near_8_mib,
     hunk_first,
     hunk_rail,
+    hunk_scrollbar,
     mouse_capture_off,
     mouse_click,
     mouse_picker_click,

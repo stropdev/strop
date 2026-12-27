@@ -2,9 +2,9 @@
 //! before text budgets, painted only when it carries information. No
 //! track: a thumb, a bar of half cells (`▐`) whose length is the
 //! visible fraction and whose start is the viewport's fraction of the
-//! travel space, with the Git overview of changed spans (`▎`, in the sign
-//! colours, on the base plane) drawn over it so a hunk under the thumb stays
-//! visible as a notch in the bar, and nothing at all when the content fits.
+//! travel space. The Git overview uses the left of that same column. A
+//! change must not cut the thumb in two or hide a one-cell thumb. Nothing
+//! is painted when the content fits.
 //!
 //! Contract: the scrollbar is never an input owner; the hunk mapping
 //! is fractional over the document's own line space (monotonic and
@@ -25,7 +25,7 @@ pub(super) fn reserved(rect: Rect) -> Rect {
 }
 
 /// One editor pane: when the document scrolls, the viewport thumb and,
-/// over it, the Git overview of the document's changed spans (`▎` in the
+/// beside it, the Git overview of the document's changed spans (`▎` in the
 /// sign colours — sparse over the hunk signs, never a scan of every
 /// line). A document that fits paints nothing: the gutter already shows
 /// every sign.
@@ -43,9 +43,7 @@ pub(super) fn render(
         return;
     }
     let track_x = rect.x + rect.width - 1;
-    // The thumb first, the Git marks over it: a hunk is never hidden by the
-    // viewport. LENGTH is the visible fraction of the document (0068 B2: a
-    // 1-cell thumb says nothing about how much you're seeing).
+    // Length is the visible fraction of the document (0068 B2).
     let thumb = Thumb {
         track_h,
         visible: rows,
@@ -59,9 +57,13 @@ pub(super) fn render(
         signs.each(&mut |line, sign| {
             let row = line_to_row(line.saturating_sub(1), total, track_h);
             let cell = &mut output.buffer_mut()[(track_x, rect.y + row as u16)];
-            cell.set_symbol("▎");
-            cell.set_fg(t.git_sign(sign));
-            cell.set_bg(t.base);
+            let ink = t.git_sign(sign);
+            if span.contains(&row) {
+                // ▐ already paints the right half. Its background is the left half.
+                cell.set_bg(ink);
+            } else {
+                cell.set_symbol("▎").set_fg(ink).set_bg(t.base);
+            }
         });
     }
 }
@@ -172,7 +174,7 @@ mod value_tests {
     use strop_paint::{CellRect, PanePaint};
 
     use super::*;
-    use crate::tokens;
+    use strop_core::theme::ThemeId;
 
     #[derive(Debug)]
     struct Signs(Vec<(usize, Sign)>);
@@ -185,7 +187,7 @@ mod value_tests {
         }
     }
 
-    fn paint(lines: usize, signs: Option<&Signs>) -> Vec<String> {
+    fn paint(t: &Tokens, lines: usize, signs: &Signs) -> Vec<ratatui::buffer::Cell> {
         let doc: DocumentId = strop_core::id::Arena::<strop_core::id::DocumentKind, ()>::default()
             .try_insert(())
             .unwrap();
@@ -213,7 +215,7 @@ mod value_tests {
             has_document: true,
             title: None,
             lines,
-            signs: signs.map(|signs| signs as &dyn SignLines),
+            signs: Some(signs),
             marks: &strop_paint::marks::NoMarks,
             terminal: None,
             terminal_input: false,
@@ -233,21 +235,46 @@ mod value_tests {
         };
         let mut terminal = Terminal::new(TestBackend::new(10, 10)).unwrap();
         terminal
-            .draw(|frame| render(&tokens(), frame, Rect::new(0, 0, 10, 10), &pane, &view))
+            .draw(|frame| render(t, frame, Rect::new(0, 0, 10, 10), &pane, &view))
             .unwrap();
         let grid = terminal.backend().buffer();
-        (0..10).map(|y| grid[(9, y)].symbol().to_owned()).collect()
+        (0..10).map(|y| grid[(9, y)].clone()).collect()
     }
 
     #[test]
     fn a_short_document_paints_nothing() {
-        assert!(paint(5, None).iter().all(|cell| cell == " "));
+        let signs = Signs(vec![(1, Sign::Add)]);
+        for lines in [5, 10] {
+            assert!(paint(&crate::tokens(), lines, &signs)
+                .iter()
+                .all(|cell| cell.symbol() == " "));
+        }
     }
 
     #[test]
-    fn hunk_lines_mark_the_track_over_the_thumb() {
-        let signs = Signs(vec![(50, Sign::Add)]);
-        let column = paint(100, Some(&signs));
-        assert_eq!(column.iter().filter(|cell| *cell == "▎").count(), 1);
+    fn git_marks_share_the_thumb_without_changing_its_span() {
+        for theme in ThemeId::ALL {
+            let t = Tokens::new(theme);
+            for sign in [Sign::Add, Sign::Change, Sign::DeleteAfter] {
+                // One-cell thumb, then a mark in the middle of a five-cell thumb.
+                for (lines, line, row, length) in [(1000, 1, 0, 1), (20, 5, 2, 5)] {
+                    let signs = Signs(vec![(line, sign), (lines, sign)]);
+                    let column = paint(&t, lines, &signs);
+                    for (y, cell) in column.iter().enumerate() {
+                        if y < length {
+                            assert_eq!(cell.symbol(), "▐");
+                            assert_eq!(cell.fg, t.scrollbar_thumb());
+                            assert_eq!(cell.bg, if y == row { t.git_sign(sign) } else { t.base });
+                            assert_ne!(cell.fg, cell.bg, "{theme:?} {sign:?}");
+                        } else if y == 9 {
+                            assert_eq!(cell.symbol(), "▎");
+                            assert_eq!((cell.fg, cell.bg), (t.git_sign(sign), t.base));
+                        } else {
+                            assert_eq!(cell.symbol(), " ");
+                        }
+                    }
+                }
+            }
+        }
     }
 }

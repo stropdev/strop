@@ -10,6 +10,7 @@ Earlier releases cite designs by number; find the original decision and its deli
 
 ### Fixed
 
+- **Scrollbar** ([#1117](https://github.com/stropdev/strop/issues/1117)). Git marks now sit beside the scrollbar instead of cutting gaps in it or hiding it entirely in long files.
 - **Git hunks** ([#1058](https://github.com/stropdev/strop/issues/1058)). Preview, stage, discard and unstage work on the first press after a save. If the gutter is still computing the diff, the command waits for its result without blocking input. Pressing another key cancels the waiting command.
 
 ## 0.83.0 — 2026-12-26
