@@ -17,7 +17,7 @@
   16  │   │   let chip = format!(" {} ", "NORMAL");                                                                                         
   17  │   │   // the filename must survive truncation                                                                                       
   18  │   │   Self { chip, dirty: path.exists(), line }                                                                                     
-─ 2 src/render/statusline.rs ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
+▌ 2 src/render/statusline.rs ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
    1  //! The modeline: one quiet row at the bottom edge.                                                                                  ▐
    2  //!                                                                                                                                  ▐
    3  //! Every width is a display cell, never a character.                                                                                ▐
@@ -45,7 +45,7 @@
   3: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 53:#4e5448/#f7f4ed+i 80:reset/#f7f4ed 1:#817d74/#f7f4ed
   4: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 133:reset/#f7f4ed 1:#817d74/#f7f4ed
   5: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 3:#064f6e/#f7f4ed 1:#1d2320/#f7f4ed 3:#0d5c74/#f7f4ed 2:#424943/#f7f4ed 4:#1d2320/#f7f4ed 2:#424943/#f7f4ed 4:#0d5c74/#f7f4ed 1:#424943/#f7f4ed 113:reset/#f7f4ed 1:#817d74/#f7f4ed
-  6: 1:#4e5448/#f7f4ed+b 5:#9a4a1e/#f7f4ed 1:reset/#a39f96 132:reset/#f7f4ed 1:#817d74/#f7f4ed
+  6: 1:#4e5448/#f7f4ed+b 5:#9a4a1e/#f7f4ed 133:reset/#f7f4ed 1:#817d74/#f7f4ed
   7: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 19:#4e5448/#f7f4ed+i 114:reset/#f7f4ed 1:#817d74/#f7f4ed
   8: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 3:#064f6e/#f7f4ed 1:#1d2320/#f7f4ed 6:#064f6e/#f7f4ed 1:#1d2320/#f7f4ed 8:#1d2320/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#424943/#f7f4ed 112:reset/#f7f4ed 1:#817d74/#f7f4ed
   9: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 1:#d9d5ca/#f7f4ed 7:#1d2320/#f7f4ed 1:#424943/#f7f4ed 1:#1d2320/#f7f4ed 6:#0d5c74/#f7f4ed 1:#424943/#f7f4ed 116:reset/#f7f4ed 1:#817d74/#f7f4ed
@@ -58,7 +58,7 @@
  16: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 1:#d9d5ca/#f7f4ed 3:#1d2320/#f7f4ed 1:#d9d5ca/#f7f4ed 3:#1d2320/#f7f4ed 3:#064f6e/#f7f4ed 6:#1d2320/#f7f4ed 1:#424943/#f7f4ed 7:#1d2320/#f7f4ed 2:#424943/#f7f4ed 6:#3d5626/#f7f4ed 1:#424943/#f7f4ed 1:#1d2320/#f7f4ed 8:#3d5626/#f7f4ed 2:#424943/#f7f4ed 88:reset/#f7f4ed 1:reset/reset
  17: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 1:#d9d5ca/#f7f4ed 3:#1d2320/#f7f4ed 1:#d9d5ca/#f7f4ed 3:#1d2320/#f7f4ed 39:#4e5448/#f7f4ed+i 86:reset/#f7f4ed 1:reset/reset
  18: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 1:#d9d5ca/#f7f4ed 3:#1d2320/#f7f4ed 1:#d9d5ca/#f7f4ed 8:#1d2320/#f7f4ed 1:#424943/#f7f4ed 5:#1d2320/#f7f4ed 1:#424943/#f7f4ed 6:#1d2320/#f7f4ed 1:#424943/#f7f4ed 5:#1d2320/#f7f4ed 1:#424943/#f7f4ed 6:#1d2320/#f7f4ed 3:#424943/#f7f4ed 6:#1d2320/#f7f4ed 1:#424943/#f7f4ed 84:reset/#f7f4ed 1:reset/reset
- 19: 2:#4e5448/#f7f4ed 2:#1d2320/#f7f4ed 11:#424943/#f7f4ed 13:#1d2320/#f7f4ed+b 112:#4e5448/#f7f4ed
+ 19: 1:#9a4a1e/#f7f4ed 1:#4e5448/#f7f4ed 2:#1d2320/#f7f4ed 11:#424943/#f7f4ed 13:#1d2320/#f7f4ed+b 112:#4e5448/#f7f4ed
  20: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 51:#4e5448/#f7f4ed+i 82:reset/#f7f4ed 1:#817d74/#f7f4ed
  21: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 3:#4e5448/#f7f4ed+i 130:reset/#f7f4ed 1:#817d74/#f7f4ed
  22: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 53:#4e5448/#f7f4ed+i 80:reset/#f7f4ed 1:#817d74/#f7f4ed

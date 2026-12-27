@@ -13,7 +13,7 @@ use strop_paint::{PaneLayout, PaneTitle};
 use std::fmt::Write as _;
 
 use super::paint::{RowPainter, Scratch};
-use crate::style::Tokens;
+use crate::style::{AccentRole, Tokens};
 
 /// The pane's identity in its top border: number, workspace-relative
 /// name, dirty `●` (warning) and `[RO]`. `Document::label` is the shared
@@ -35,8 +35,9 @@ pub(super) fn render_title_rule(
     // say nothing (0090 §4); the model already left the flag off.
     let is_terminal = title.terminal;
     let readonly = title.readonly;
-    // `─ N ` + name + flags + ` ──`: the flags and the rule are reserved
-    // before the name clips, so focus, dirty and read-only survive narrow.
+    // `▌ N ` (active) or `─ N ` (inactive) + name + flags + ` ──`: the flags
+    // and the rule are reserved before the name clips, so focus, dirty and
+    // read-only survive narrow.
     const DIRTY: &str = " ●";
     const READONLY: &str = " [RO]";
     let dirty = title.dirty;
@@ -103,7 +104,16 @@ pub(super) fn render_title_rule(
             scratch.runs.push((scratch.text.len(), style));
         };
         scratch.clear();
-        run(scratch, format_args!("─ "), border);
+        if active {
+            run(
+                scratch,
+                format_args!("▌"),
+                t.here(AccentRole::ActivePaneBar),
+            );
+            run(scratch, format_args!(" "), border);
+        } else {
+            run(scratch, format_args!("─ "), border);
+        }
         run(scratch, format_args!("{number} "), ink);
         if let Some(authority) = &label.authority {
             let style = if active {
@@ -222,13 +232,14 @@ mod value_tests {
     }
 
     #[test]
-    fn title_rule_shows_number_name_and_dirty_flag() {
+    fn title_rule_shows_active_bar_number_name_and_dirty_flag() {
         let mut terminal = Terminal::new(TestBackend::new(30, 4)).unwrap();
         let mut scratch = Scratch::default();
+        let t = tokens();
         terminal
             .draw(|frame| {
                 render_title_rule(
-                    &tokens(),
+                    &t,
                     &mut scratch,
                     frame,
                     Rect::new(0, 1, 30, 3),
@@ -239,7 +250,82 @@ mod value_tests {
             })
             .unwrap();
         let line = row(&terminal, 0, 30);
+        assert!(line.starts_with("▌ 2 src/main.rs ●"), "{line:?}");
+        let grid = terminal.backend().buffer();
+        let accent = t.here(AccentRole::ActivePaneBar).fg.unwrap();
+        assert_eq!(grid[(0, 0)].symbol(), "▌");
+        assert_eq!(grid[(0, 0)].fg, accent);
+        assert_ne!(grid[(1, 0)].fg, accent);
+        assert_ne!(grid[(2, 0)].fg, accent);
+        assert_eq!(grid[(29, 0)].symbol(), "─");
+        assert_eq!(grid[(29, 0)].fg, t.muted);
+    }
+
+    #[test]
+    fn inactive_title_rule_leads_with_faint_rule_not_bar() {
+        let mut terminal = Terminal::new(TestBackend::new(30, 4)).unwrap();
+        let mut scratch = Scratch::default();
+        let t = tokens();
+        terminal
+            .draw(|frame| {
+                render_title_rule(
+                    &t,
+                    &mut scratch,
+                    frame,
+                    Rect::new(0, 1, 30, 3),
+                    1,
+                    &title("src/main.rs", true),
+                    false,
+                );
+            })
+            .unwrap();
+        let line = row(&terminal, 0, 30);
         assert!(line.starts_with("─ 2 src/main.rs ●"), "{line:?}");
+        assert!(!line.contains('▌'), "{line:?}");
+        let grid = terminal.backend().buffer();
+        assert_eq!(grid[(0, 0)].fg, t.faint);
+        assert_eq!(grid[(29, 0)].fg, t.faint);
+    }
+
+    #[test]
+    fn terminal_title_rule_carries_the_active_bar_when_focused() {
+        let term = PaneTitle {
+            name: "term:///work//1:sh".into(),
+            terminal: true,
+            retain_authority: true,
+            dirty: false,
+            readonly: false,
+            tab: 4,
+        };
+        let t = tokens();
+        let accent = t.here(AccentRole::ActivePaneBar).fg.unwrap();
+        for active in [true, false] {
+            let mut terminal = Terminal::new(TestBackend::new(36, 4)).unwrap();
+            let mut scratch = Scratch::default();
+            terminal
+                .draw(|frame| {
+                    render_title_rule(
+                        &t,
+                        &mut scratch,
+                        frame,
+                        Rect::new(0, 1, 36, 3),
+                        1,
+                        &term,
+                        active,
+                    );
+                })
+                .unwrap();
+            let line = row(&terminal, 0, 36);
+            let grid = terminal.backend().buffer();
+            if active {
+                assert!(line.starts_with("▌ 2 term:///work//1:sh"), "{line:?}");
+                assert_eq!(grid[(0, 0)].fg, accent);
+            } else {
+                assert!(line.starts_with("─ 2 term:///work//1:sh"), "{line:?}");
+                assert_eq!(grid[(0, 0)].fg, t.faint);
+            }
+            assert!(!line.contains("[RO]"), "{line:?}");
+        }
     }
 
     #[test]

@@ -593,7 +593,8 @@ exact_rows = []
 mask = []
 differences = [1]
 matched = false
-# three files in two splits
+file = "src/ledger.rs"
+script = "split-1.strop"
 
 [terminal-1]
 mock = "docs/rfcs/2026-12-25-flow-by-flow-round-two/terminal-1.svg"

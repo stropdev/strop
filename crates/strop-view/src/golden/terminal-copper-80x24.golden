@@ -9,7 +9,7 @@
    8  pub struct Modeline {                                                     
    9  │   chip: String,                                                         
   10  │   dirty: bool,                                                          
-─ 2 term:///work//1:sh ─────────────────────────────────────────────────────────
+▌ 2 term:///work//1:sh ─────────────────────────────────────────────────────────
 $ cargo test                                                                    
    Compiling demo v0.1.0                                                        
 running 3 tests                                                                 
@@ -24,7 +24,7 @@ $
  TERMINAL  sh in work  ctrl-\ ctrl-n NORMAL                                 1:1 
 
   0: 2:#625d57/#201e1c 13:#968f85/#201e1c 13:#968f85/#201e1c+b 52:#625d57/#201e1c
-  1: 1:#968f85/#201e1c+b 5:#e8985f/#201e1c 1:#968f85/#625d57+i 50:#968f85/#201e1c+i 22:reset/#201e1c 1:#807b75/#201e1c
+  1: 1:#968f85/#201e1c+b 5:#e8985f/#201e1c 51:#968f85/#201e1c+i 22:reset/#201e1c 1:#807b75/#201e1c
   2: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 3:#968f85/#201e1c+i 70:reset/#201e1c 1:#807b75/#201e1c
   3: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 53:#968f85/#201e1c+i 20:reset/#201e1c 1:#807b75/#201e1c
   4: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 73:reset/#201e1c 1:#807b75/#201e1c
@@ -34,7 +34,7 @@ $
   8: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 3:#a9c3cf/#201e1c 1:#efebe3/#201e1c 6:#a9c3cf/#201e1c 1:#efebe3/#201e1c 8:#efebe3/#201e1c+b 1:#efebe3/#201e1c 1:#d0cabf/#201e1c 52:reset/#201e1c 1:reset/reset
   9: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 1:#403d39/#201e1c 7:#efebe3/#201e1c 1:#d0cabf/#201e1c 1:#efebe3/#201e1c 6:#b5decc/#201e1c 1:#d0cabf/#201e1c 56:reset/#201e1c 1:reset/reset
  10: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 1:#403d39/#201e1c 8:#efebe3/#201e1c 1:#d0cabf/#201e1c 1:#efebe3/#201e1c 4:#b5decc/#201e1c 1:#d0cabf/#201e1c 57:reset/#201e1c 1:reset/reset
- 11: 2:#968f85/#201e1c 2:#efebe3/#201e1c 18:#efebe3/#201e1c+b 58:#968f85/#201e1c
+ 11: 1:#e8985f/#201e1c 1:#968f85/#201e1c 2:#efebe3/#201e1c 18:#efebe3/#201e1c+b 58:#968f85/#201e1c
  12: 12:#efebe3/#201e1c+b 13:#efebe3/#201e1c 54:reset/#201e1c 1:reset/reset
  13: 25:#efebe3/#201e1c 54:reset/#201e1c 1:reset/reset
  14: 25:#efebe3/#201e1c 54:reset/#201e1c 1:reset/reset

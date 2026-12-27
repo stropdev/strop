@@ -1,4 +1,4 @@
-─ 1 src/render/statusline.rs ────────────────────────────────────────┬─ 2 collection: search modeline ──────────────────────────────────────
+─ 1 src/render/statusline.rs ────────────────────────────────────────┬▌ 2 collection: search modeline ──────────────────────────────────────
    1  //! The modeline: one quiet row at the bottom edge.            │      search modeline — 5 hits in 2 files                             
    2  //!                                                            │                                                                      
    3  //! Every width is a display cell, never a character.          │━━━━━ docs/remote.md ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2 hits 
@@ -39,8 +39,8 @@
  › 5 hits in 2 files — ]q next, Enter opens the file, :w writes                                                                             
   NORMAL   collection: search modeline                                                                                      Spaces:2   6:5  
 
-  0: 2:#a39f96/#f7f4ed 13:#4e5448/#f7f4ed 13:#4e5448/#f7f4ed+b 42:#a39f96/#f7f4ed 2:#4e5448/#f7f4ed 2:#1d2320/#f7f4ed 27:#1d2320/#f7f4ed+b 39:#4e5448/#f7f4ed
-  1: 1:#4e5448/#f7f4ed+b 5:#9a4a1e/#f7f4ed 1:#4e5448/#a39f96+i 50:#4e5448/#f7f4ed+i 11:reset/#f7f4ed 1:reset/reset 1:#a39f96/#f7f4ed 6:reset/#f7f4ed 15:#1d2320/#f7f4ed+b 20:#424943/#f7f4ed 28:reset/#f7f4ed 1:reset/reset
+  0: 2:#a39f96/#f7f4ed 13:#4e5448/#f7f4ed 13:#4e5448/#f7f4ed+b 42:#a39f96/#f7f4ed 1:#9a4a1e/#f7f4ed 1:#4e5448/#f7f4ed 2:#1d2320/#f7f4ed 27:#1d2320/#f7f4ed+b 39:#4e5448/#f7f4ed
+  1: 1:#4e5448/#f7f4ed+b 5:#9a4a1e/#f7f4ed 51:#4e5448/#f7f4ed+i 11:reset/#f7f4ed 1:reset/reset 1:#a39f96/#f7f4ed 6:reset/#f7f4ed 15:#1d2320/#f7f4ed+b 20:#424943/#f7f4ed 28:reset/#f7f4ed 1:reset/reset
   2: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 3:#4e5448/#f7f4ed+i 59:reset/#f7f4ed 1:reset/reset 1:#a39f96/#f7f4ed 69:reset/#f7f4ed 1:reset/reset
   3: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 53:#4e5448/#f7f4ed+i 9:reset/#f7f4ed 1:reset/reset 1:#a39f96/#f7f4ed 5:#4e5448/#f7f4ed 1:reset/#f7f4ed 5:#424943/#f7f4ed 9:#1d2320/#f7f4ed+b 43:#4e5448/#f7f4ed 6:#424943/#f7f4ed 1:reset/reset
   4: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 62:reset/#f7f4ed 1:reset/reset 1:#a39f96/#f7f4ed 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 8:#1d2320/#f7f4ed+b 55:reset/#f7f4ed 1:reset/reset

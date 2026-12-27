@@ -3,7 +3,7 @@
    2                                            
    3  /// Gather the row.                       
    4  pub struct Modeline {                     
-─ 2 command line ───────────────────────────────
+▌ 2 command line ───────────────────────────────
    3  e src/render/statusline.rs                
    4  2                                        ▐
    5  %s/Modeline/Statusline/g                 ▐
@@ -15,8 +15,8 @@
   1: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 41:#4e5448/#f7f4ed+i 1:#817d74/#f7f4ed
   2: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 41:reset/#f7f4ed 1:reset/reset
   3: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 19:#4e5448/#f7f4ed+i 22:reset/#f7f4ed 1:reset/reset
-  4: 1:#4e5448/#f7f4ed+b 5:#9a4a1e/#f7f4ed 1:#064f6e/#a39f96 2:#064f6e/#f7f4ed 1:#1d2320/#f7f4ed 6:#064f6e/#f7f4ed 1:#1d2320/#f7f4ed 8:#1d2320/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#424943/#f7f4ed 20:reset/#f7f4ed 1:reset/reset
-  5: 2:#4e5448/#f7f4ed 2:#1d2320/#f7f4ed 12:#1d2320/#f7f4ed+b 32:#4e5448/#f7f4ed
+  4: 1:#4e5448/#f7f4ed+b 5:#9a4a1e/#f7f4ed 3:#064f6e/#f7f4ed 1:#1d2320/#f7f4ed 6:#064f6e/#f7f4ed 1:#1d2320/#f7f4ed 8:#1d2320/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#424943/#f7f4ed 20:reset/#f7f4ed 1:reset/reset
+  5: 1:#9a4a1e/#f7f4ed 1:#4e5448/#f7f4ed 2:#1d2320/#f7f4ed 12:#1d2320/#f7f4ed+b 32:#4e5448/#f7f4ed
   6: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 26:#1d2320/#f7f4ed 15:reset/#f7f4ed 1:reset/reset
   7: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 1:#1d2320/#f7f4ed 40:reset/#f7f4ed 1:#817d74/#f7f4ed
   8: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 3:#1d2320/#f7f4ed 8:#1d2320/#cfe0dc 13:#1d2320/#f7f4ed 17:reset/#f7f4ed 1:#817d74/#f7f4ed
