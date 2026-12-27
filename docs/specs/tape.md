@@ -37,7 +37,7 @@ pub enum Action {
 
 // the two versions
 pub const SCHEMA_VERSION: u32 = 3;                // the shape of a log row; strop-trace
-const SEMANTIC_VERSION: u32 = 55;                 // what the recorded steps mean; stored in the seed
+const SEMANTIC_VERSION: u32 = 56;                 // what the recorded steps mean; stored in the seed
 ```
 
 ## Rules
@@ -47,6 +47,8 @@ const SEMANTIC_VERSION: u32 = 55;                 // what the recorded steps mea
 1. One `Seed`, taken after startup has opened its files, loaded the configuration and restored the session, and before any service starts: every document with its identifier, text, revision, undo history and disk baseline and last view; panes with their remembered buffer views, tabs and the current directory; the configuration; the semantic version.
 2. For each step: the `Action` with its tick, written before the step runs; then every `Request` and `Call` the step makes, in the order it makes them; then one `Check`.
 3. `End`.
+
+Version 56 records `grammar.resume` with its ticket number and a null key, not the queued input. Replay opens the same slot without posting a wake; `ResumeInput` remains a coalescible hint.
 
 An event is recorded as it arrives, before the reducer decides whether it is stale, so a rejected result is replayed as a rejected result.
 
@@ -89,7 +91,7 @@ Raising it regenerates the golden tapes in the same pull request. The types in t
 
 | ID | Statement | Held by |
 |---|---|---|
-| `TAPE-1` | A complete content tape of the current version replays with every check equal and ends in the recorded state | `test`: `crates/strop/tests/tracing.rs::full_trace_roundtrips_literal_keys_and_closes_cleanly`, `::deferred_grammar_keeps_typeahead_repeat_and_macro_order_in_full_replay`; `editor/trace/tests.rs::recorded_frames_replay_the_same_cell_observation` |
+| `TAPE-1` | A complete content tape of the current version replays with every check equal and ends in the recorded state | `test`: `crates/strop/tests/tracing.rs::full_trace_roundtrips_literal_keys_and_closes_cleanly`, `::deferred_grammar_keeps_typeahead_repeat_and_macro_order_in_full_replay`, `::settle_waits_for_the_last_macro_key_and_replays_its_launches`; `editor/trace/tests.rs::recorded_frames_replay_the_same_cell_observation` |
 | `TAPE-2` | Replay touches nothing outside the process | `test`: `tracing.rs::completion_payloads_obey_privacy_and_full_replay_needs_no_provider`, `::asynchronous_completion_macros_keep_vim_order_in_native_free_replay`; a scheduler whose ports panic, planned #499 |
 | `TAPE-3` | A replay whose reducer does something else fails at the first differing node | `test`: `tracing.rs::full_recording_grows_linearly_replays_and_still_catches_a_changed_key`; `editor/trace/tests.rs::changing_recorded_request_identity_fails_before_native_launch`; `tapes.rs::golden_tapes_replay_to_the_recorded_state_twice`, `::a_changed_recording_fails_the_replay` over the 21 golden tapes in `crates/strop/tests/tapes/` |
 | `TAPE-4` | A tape of another semantic version, or without one, is refused with a message that says to record again | `test`: `editor/trace/seed.rs::a_seed_without_a_semantics_version_is_refused`; `tapes.rs::a_tape_of_another_semantic_version_is_refused` (a lower, a higher and a zero version) |

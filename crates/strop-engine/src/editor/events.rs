@@ -138,7 +138,6 @@ impl Editor {
         });
         if self.analysis.resolution.blocked()
             || self.completion.defers_input()
-            // Input the reducer deferred behind a resolution: not a job.
             || !self.analysis.resolution.queue.is_empty()
         {
             self.analysis
@@ -202,7 +201,7 @@ impl Editor {
             if !completion_handled {
                 self.completion_after_action();
             }
-            self.schedule_deferred_input();
+            super::resolution::deferred::schedule(self);
         }
         // Coalesced draft checkpointing (0056 AR04): cheap staleness check
         // after every event; captures only what actually moved.
@@ -271,18 +270,10 @@ impl Editor {
         self.notify.disable();
     }
 
-    /// Whether anything is outstanding: an open ticket (every family that
-    /// has moved onto the scheduler: io, directory, filesystem, recovery,
-    /// clipboard, git, shell, remote completion, language-server requests and
-    /// attach, workspace symbols, the picker's ranking passes and retirements), or one of the
-    /// families that still keeps its own state until its pull request lands:
-    /// terminals, input deferred behind a resolution,
-    /// remote work and a streaming picker. A language server still
-    /// starting is a ticket (`lsp.initialize`).
+    /// Deferred input is covered by its blocker or its resume ticket.
+    /// Only remote work still lives outside the table (#423).
     pub fn async_pending(&self) -> bool {
-        self.scheduler.table.pending()
-            || self.remote_work_pending()
-            || !self.analysis.resolution.queue.is_empty()
+        self.scheduler.table.pending() || self.remote_work_pending()
     }
 
     /// Finish is an explicit action in both modes. Preserve accepted writes;

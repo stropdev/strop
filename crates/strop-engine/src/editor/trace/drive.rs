@@ -110,6 +110,11 @@ impl Editor {
         }
         self.log_echo_message();
         self.tape.healthy()?;
+        if !self.finishing {
+            if let Some(error) = self.analysis.resolution.resume_error() {
+                return Err(io::Error::other(error.to_owned()));
+            }
+        }
         if self.tape.observes() {
             self.tape.check(&self.witness())?;
         }

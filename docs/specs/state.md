@@ -29,7 +29,7 @@ pub(crate) struct Ctx<'a> {                                // what a feature mod
 
 `Editor.app_tx` (an `EventSender`) is now `Editor.lane: Option<Arc<dyn Lane>>`. The server implements `Lane` over its app lane (`strop_server::lane::AppLane`). `Calls` stays reserved for the tape port, the next family to move.
 
-- **A wake is a post to the lane, not an `Effect`.** It has no ticket and no result to record, and a worker thread (the completion mailbox, fs-notify) must be able to post without the reducer. The reducer's own wake (`ResumeInput`) is a post too. `Lane` carries `post`, `post_blocking` and `take_refusals`.
+- **A wake is a post to the lane.** A worker (the completion mailbox, fs-notify) can post without the reducer. `ResumeInput` is also a coalescible post, but the [continuation](scheduler.md#rules) it wakes is a ticketed effect (D-072). `Lane` carries `post`, `post_blocking` and `take_refusals`.
 - **`Ctx` lands with its first group.** `Documents`, `Panes`, `Tickets` and `Status` do not exist as types yet, and an unused `Ctx` would be dead code. The struct above is the target shape; it is added by the first pull request that moves a group onto it.
 - **`Lane` lives in `editor::events`.** A top-level module for it joined the module cycle (ratchet 39 to 40), so it sits beside the channel it wraps.
 
@@ -130,7 +130,7 @@ Line numbers are in `editor/mod.rs` at `51adeb18`. A group is defined in the nex
 | `collections` | 255 | engine | `E-collect` | position holders |
 | `collection_build` | 257 | engine | `E-collect` | |
 | `analysis` | 245 | engine | `E-analysis` | server: the channel and the worker |
-| `resolution` | 247 | engine | `E-analysis` | server: the channel and the worker; the deferred-input queue stays |
+| `resolution` | 247 | engine | `E-analysis` | server: the channel and the worker; the deferred-input queue and its one resume ticket stay |
 | `presentation` | 213 | view | `V` | flash and fade deadlines; a command asks for a flash and never reads it |
 | `previews` | 261 | view | `V` | cache of preview text |
 | `preview_cache_order` | 272 | view | `V` | |
