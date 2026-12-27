@@ -52,8 +52,21 @@ def compiler_rejection(path):
     if re.search(r"No space left on device|out of memory|signal: 9, SIGKILL|internal compiler error|"
                  r"failed to (?:download|fetch|write)|linking with .* failed", log, re.I):
         return False
-    return bool(re.search(r"^error(?:\[E\d+\]:|: (?:expected |this arithmetic operation will overflow|"
-                          r"`<` is interpreted as a start of generic arguments))", log, re.M))
+    # Keep this positive: numbered diagnostics also include corrupt metadata
+    # (E0786). Review a new class before counting it as a source rejection.
+    source_errors = {"E0061", "E0271", "E0277", "E0282", "E0308", "E0368", "E0369",
+                     "E0433", "E0599", "E0658", "E0790"}
+    found = False
+    for code, message in re.findall(r"^error(?:\[([^]]+)\])?: (.*)", log, re.M):
+        if not code and message.startswith("could not compile `"):
+            continue
+        if code not in source_errors and (code or not message.startswith((
+                "expected one of ", "this arithmetic operation will overflow",
+                "`<` is interpreted as a start of generic arguments", "invalid const generic expression",
+                "this operation will panic at runtime", "`Default` is not yet stable as a const trait"))):
+            return False
+        found = True
+    return found
 
 
 def compact(name, original, settled, out, listed):

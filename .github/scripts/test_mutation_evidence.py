@@ -94,7 +94,9 @@ class WholeCrates(unittest.TestCase):
             error = "error[E0308]: mismatched types\n"
             path.write_text("- self.signal_group(libc::SIGKILL)?;\n" + error)
             self.assertTrue(evidence.compiler_rejection(path))
+            corrupt = "error[E0786]: found invalid metadata files for crate `foo`"
             for failure in ("error: could not compile `core`", "error: No space left on device",
+                            corrupt, error + corrupt, error + "error: unknown compiler failure",
                             error + "failed to write output", error + "signal: 9, SIGKILL"):
                 path.write_text(failure)
                 self.assertFalse(evidence.compiler_rejection(path))
