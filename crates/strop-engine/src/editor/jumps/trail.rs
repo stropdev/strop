@@ -116,8 +116,11 @@ impl Step {
             debug_assert!(false, "a checked step must be in the history");
             return;
         };
+        let Some(record) = jumps.entries.get(index).cloned() else {
+            debug_assert!(false, "a checked step must be in the history");
+            return;
+        };
         jumps.position = (!self.past_newest).then_some(index);
-        let record = jumps.entries[index].clone();
         editor.jump_to(record);
         self.notice(editor);
     }

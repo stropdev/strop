@@ -42,7 +42,9 @@ impl Choice {
     }
 
     pub(super) fn title(&self) -> String {
-        let block = &self.file.blocks[self.index];
+        let Some(block) = self.file.blocks.get(self.index) else {
+            return String::new();
+        };
         let side = |name: &str, label: &str, lines: usize| {
             let what = match lines {
                 0 => "the empty side",
@@ -73,7 +75,9 @@ impl Choice {
             editor.message = "Git changed since actions were listed; reopen actions".into();
             return;
         }
-        let block = &self.file.blocks[self.index];
+        let Some(block) = self.file.blocks.get(self.index) else {
+            return;
+        };
         let edits = self.keep.deletions(editor.buf(), block);
         if let Err(error) = editor.apply(editor.current(), editor.buf().revision(), edits, false) {
             editor.message = error.to_string();

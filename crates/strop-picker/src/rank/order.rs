@@ -56,7 +56,18 @@ impl Priors {
         match &item.payload {
             Payload::Buffer(id) => self.0.buffers.get(id).copied(),
             Payload::File(path) => self.0.paths.get(path).copied(),
-            _ => None,
+            Payload::Grep { .. }
+            | Payload::Symbol { .. }
+            | Payload::Remote { .. }
+            | Payload::WorkspaceRoot(_)
+            | Payload::RemoteDirectory(_)
+            | Payload::RemoteConnect(_)
+            | Payload::Action(_)
+            | Payload::Jump { .. }
+            | Payload::IndentChoice(_)
+            | Payload::ThemeChoice(_)
+            | Payload::ProjectStatus(_)
+            | Payload::Branch(_) => None,
         }
     }
 

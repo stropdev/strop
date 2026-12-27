@@ -71,7 +71,17 @@ impl Walk {
                 };
                 (Source::References { context, root }, Reason::Location)
             }
-            _ => return Ok(None),
+            Kind::Files
+            | Kind::Buffers
+            | Kind::Symbols
+            | Kind::WorkspaceSymbols
+            | Kind::Jumps
+            | Kind::RemoteHosts
+            | Kind::RemoteAddress
+            | Kind::Actions
+            | Kind::TabSize
+            | Kind::Theme
+            | Kind::Branches => return Ok(None),
         };
         let picker = &mut glue.picker;
         let rows = match &mut picker.rows {
@@ -282,7 +292,17 @@ impl Visit {
                 strop_lsp::PositionEncoding::Utf8,
             ),
             OpenIntent::LspLocation { context, position } => (*position, context.encoding),
-            _ => return false,
+            OpenIntent::Switch { .. }
+            | OpenIntent::Split { .. }
+            | OpenIntent::Tab
+            | OpenIntent::AtLine { .. }
+            | OpenIntent::Refresh
+            | OpenIntent::Browse
+            | OpenIntent::DirectoryParent { .. }
+            | OpenIntent::RemoteDestination
+            | OpenIntent::Symbol { .. }
+            | OpenIntent::Jump(_)
+            | OpenIntent::CollectionSource { .. } => return false,
         };
         doc.directory_metadata_ref().is_none()
             && position.line.get() <= doc.buf().last_content_line()

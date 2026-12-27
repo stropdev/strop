@@ -101,7 +101,18 @@ pub(super) fn location(
             line,
             col,
         ),
-        _ => return Err("result has no location".into()),
+        Payload::File(_)
+        | Payload::Buffer(_)
+        | Payload::Symbol { .. }
+        | Payload::WorkspaceRoot(_)
+        | Payload::RemoteDirectory(_)
+        | Payload::RemoteConnect(_)
+        | Payload::Action(_)
+        | Payload::Jump { .. }
+        | Payload::IndentChoice(_)
+        | Payload::ThemeChoice(_)
+        | Payload::ProjectStatus(_)
+        | Payload::Branch(_) => return Err("result has no location".into()),
     };
     let line = strop_core::id::LineIndex::new(line.checked_sub(1).ok_or("invalid result line")?);
     let col = col.checked_sub(1).ok_or("invalid result column")?;
