@@ -10,8 +10,8 @@ name: mutants
 # (`--changed`), which costs minutes. A run that selects no mutant says
 # `not run` and is not a pass for that crate; a pull request that only
 # weakens a test is not seen by it (the nightly and the release run are).
-# Nightly runs every opted-in crate in full, in shards. Release qualification
-# runs the same lane on tauten's dev image (`docker compose run mutants`).
+# Nightly and package dispatches join complete Linux selections before judging
+# the ratchet. File-filtered diagnostics never produce release evidence.
 on:
   pull_request:
     paths:
@@ -20,6 +20,7 @@ on:
       - "Cargo.lock"
       - ".github/scripts/mutants.py"
       - ".github/scripts/test_mutants.py"
+      - ".github/scripts/*mutation*.py"
       - ".github/workflows/mutants.yml"
   schedule:
     - cron: "43 4 * * *"
@@ -30,7 +31,7 @@ on:
         type: boolean
         default: false
       packages:
-        description: "Only these crates, space separated (a partial run that prints its survivors as list entries); empty runs every opted-in crate"
+        description: "Only these whole crates, space separated; empty runs every opted-in crate"
         required: false
         default: ""
       files:
@@ -76,15 +77,30 @@ jobs:
       - name: Mutants on the changed lines of the changed crates
         run: python3 .github/scripts/mutants.py --changed "origin/${{ github.base_ref }}" --shard "${{ matrix.shard }}/3" --jobs 4
 
-  nightly:
+  plan:
     if: github.event_name != 'pull_request' && !inputs.gui_only
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: plan
+        env:
+          PACKAGES: ${{ inputs.packages }}
+        run: |
+          rustup toolchain install 1.98.0 --profile minimal
+          rustup default 1.98.0
+          matrix=$(python3 .github/scripts/mutation_evidence.py plan)
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+  nightly:
+    needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 350
     strategy:
       fail-fast: false
-      matrix:
-        shard: [0, 1, 2, 3]
-    name: nightly (shard ${{ matrix.shard }}/4)
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    name: nightly (${{ matrix.lane }} ${{ matrix.part }}/4)
     steps:
       - uses: actions/checkout@v7
       - name: Rust 1.98.0 and Zig
@@ -96,18 +112,59 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: cargo-mutants (the version tauten's image pins)
         run: cargo install --locked "cargo-mutants@$CARGO_MUTANTS_VERSION"
-      - name: Every opted-in crate, this shard
+      - name: Observe this shard
         env:
-          PACKAGES: ${{ github.event.inputs.packages }}
-          FILES: ${{ github.event.inputs.files }}
+          PACKAGES: ${{ matrix.packages }}
+          FILES: ${{ inputs.files }}
+          PART: ${{ matrix.part }}
+          LANE: ${{ matrix.lane }}
         run: |
-          # A dispatch naming crates runs just those and prints their survivors, to
-          # review before the list is written (#529).
-          set --
-          for crate in $PACKAGES; do set -- "$@" --package "$crate"; done
-          for glob in $FILES; do set -- "$@" --file "$glob"; done
-          if [ $# -gt 0 ]; then set -- "$@" --print-entries; fi
-          python3 .github/scripts/mutants.py --shard "${{ matrix.shard }}/4" --jobs 4 "$@"
+          if [ -n "$FILES" ]; then
+            set -f
+            set --
+            for crate in $PACKAGES; do set -- "$@" --package "$crate"; done
+            for glob in $FILES; do set -- "$@" --file "$glob"; done
+            python3 .github/scripts/mutants.py --shard "$PART/4" --jobs 4 --print-entries "$@"
+          else
+            python3 -u .github/scripts/mutation_evidence.py part --part "$PART" \
+              --out "$RUNNER_TEMP/mutants" --output "$RUNNER_TEMP/$LANE-$PART.json"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: ${{ !inputs.files }}
+        with:
+          name: linux-shard-${{ matrix.lane }}-${{ matrix.part }}
+          path: ${{ runner.temp }}/${{ matrix.lane }}-${{ matrix.part }}.json
+          if-no-files-found: error
+          retention-days: 2
+
+  verdict:
+    needs: nightly
+    if: ${{ !inputs.files }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: linux-shard-*
+          path: ${{ runner.temp }}/shards
+          merge-multiple: true
+      - name: Check coverage and judge whole crates, including stale entries
+        env:
+          PACKAGES: ${{ inputs.packages }}
+        run: |
+          rustup toolchain install 1.98.0 --profile minimal
+          rustup default 1.98.0
+          python3 .github/scripts/mutation_evidence.py combine --out "$RUNNER_TEMP/shards" \
+            --output "$RUNNER_TEMP/mutations.json"
+      - uses: actions/upload-artifact@v4
+        # A list correction may resolve a policy failure. An incomplete run
+        # never writes this file and is never evidence.
+        if: ${{ !cancelled() }}
+        with:
+          name: linux-mutation-evidence
+          path: ${{ runner.temp }}/mutations.json
+          if-no-files-found: error
+          retention-days: 14
 
   # strop-gui is its own workspace and builds only where gpui does, so its
   # ratchet (the `mutant-paths` of its Cargo.toml) runs on the Windows runner,

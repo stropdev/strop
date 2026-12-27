@@ -468,21 +468,22 @@ fn attached(
 fn attached_naming(
     names: &'static [Capability],
     server: impl FnOnce(&mut io::PipeReader, &mut io::PipeWriter) + Send + 'static,
-    send: Option<Client>,
+    send: impl IntoIterator<Item = Client>,
 ) -> (Result<(), String>, Vec<Update>) {
     let (mut from_client, to_server) = io::pipe().unwrap();
     let (from_server, mut to_client) = io::pipe().unwrap();
     let (events, updates) = async_channel::unbounded();
     let (tx, inputs) = mpsc::channel();
-    if let Some(message) = send {
+    for message in send {
         tx.send(message).unwrap();
     }
+    // The peer may wait for EOF. Even a writer that ignores Detach must run out of input.
+    drop(tx);
     let peer = thread::spawn(move || {
         codec::send(&mut to_client, &Server::Hello(Hello::local(names))).unwrap();
         server(&mut from_client, &mut to_client)
     });
     let result = drive(from_server, to_server, inputs, &events, true);
-    drop(tx);
     peer.join().unwrap();
     (
         result,
@@ -558,7 +559,8 @@ fn a_session_client_never_writes_a_detach_the_server_did_not_name() {
             // The window leaves by closing the pipe: end of input, no `Detach`.
             assert_eq!(codec::receive(from_client).unwrap(), None::<Client>);
         },
-        Some(Client::Detach),
+        // Leaving must close the pipe before any later input can reach the editor.
+        [Client::Detach, Client::Focus(false)],
     );
     assert_eq!(result, Ok(()));
     assert!(
@@ -590,6 +592,7 @@ fn an_open_the_editor_did_not_agree_to_is_never_sent() {
     let Err(Refused::Notice(refused)) = permitted(open(), &agreed(&[])) else {
         panic!("an unagreed Open is refused with a notice")
     };
+    assert!(refused.contains("cannot open dropped files"), "{refused}");
     assert!(refused.contains("strop update"), "{refused}");
     assert_eq!(permitted(open(), &agreed(&[Capability::Open])), Ok(open()));
     assert_eq!(permitted(Client::Close, &agreed(&[])), Ok(Client::Close));

@@ -556,20 +556,20 @@ mod tests {
     }
     #[test]
     fn a_paced_reply_queues_one_chunk_until_the_writer_takes_it() {
-        let pace = std::sync::Arc::new(Pace::new());
-        assert!(pace.enter(|| false));
-        let waiter = {
-            let pace = pace.clone();
-            std::thread::spawn(move || pace.enter(|| false))
+        let pace = Pace::new();
+        assert!(!pace.enter(|| true), "a cancelled reply takes no slot");
+        // Cancel on the first retry, so even a lost slot cannot strand the test.
+        let try_queue = || {
+            let checked = std::cell::Cell::new(false);
+            pace.enter(|| checked.replace(true))
         };
-        std::thread::sleep(Duration::from_millis(100));
-        assert!(!waiter.is_finished(), "a second chunk waited for the first");
+        assert!(try_queue(), "the first chunk can be queued");
+        assert!(!try_queue(), "the second chunk must wait for the writer");
         pace.taken();
-        assert!(waiter.join().unwrap());
-        // a cancelled reply and a writer that is gone both stop the wait
-        assert!(!pace.enter(|| true));
+        assert!(try_queue(), "taking a chunk frees the slot");
+        pace.taken();
         pace.close();
-        assert!(!pace.enter(|| false));
+        assert!(!try_queue(), "a closed writer accepts no more chunks");
     }
     #[test]
     fn only_a_reply_chunk_is_paced() {
