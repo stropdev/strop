@@ -60,6 +60,8 @@ impl Editor {
                 return;
             }
         }
+        // The tape records the choices, not a separate `env.home` call.
+        let home = self.filesystem.environment.home.clone();
         let client = self.remote_client();
         let tx = self.io.tx.clone();
         let handle = strop_core_io::worker::spawn(
@@ -82,7 +84,6 @@ impl Editor {
                     },
                     None => Vec::new(),
                 };
-                let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
                 let sources = strop_remote::HostSources::discover(home.as_deref());
                 let enumeration = strop_remote::enumerate_hosts(&sources, &[]);
                 if token.is_cancelled() {

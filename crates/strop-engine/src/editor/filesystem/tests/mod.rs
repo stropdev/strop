@@ -4,10 +4,11 @@ pub(super) fn fixture() -> (tempfile::TempDir, Editor) {
         .tempdir_in(std::fs::canonicalize(std::env::temp_dir()).unwrap())
         .unwrap();
     let mut editor = Editor::new_in(strop_core::Buffer::from_text(""), root.path().to_owned());
-    editor.filesystem.environment = strop_fs_io::Environment {
+    editor.set_host_env(crate::effect::HostEnv {
         home: Some(root.path().join("home")),
         data_home: Some(root.path().join("data")),
-    };
+        ..Default::default()
+    });
     (root, editor)
 }
 pub(super) fn command(editor: &mut Editor, text: &str) {
@@ -44,6 +45,30 @@ pub(super) fn rename(editor: &mut Editor, folder: &std::path::Path, from: &str, 
         "no confirm buffer; message: {:?}",
         editor.message
     );
+}
+
+#[test]
+fn a_folder_delete_without_a_supplied_home_is_refused() {
+    let root = tempfile::tempdir().unwrap();
+    let folder = root.path().canonicalize().unwrap();
+    std::fs::write(folder.join("keep.txt"), "keep\n").unwrap();
+    std::fs::write(folder.join("other.txt"), "other\n").unwrap();
+    let mut editor = Editor::new_in(strop_core::Buffer::from_text(""), folder.clone());
+    folder_at(&mut editor, &folder, "keep.txt");
+    command(&mut editor, "dd:w<cr>");
+    let review = editor.buf().text().to_string();
+    assert!(
+        review.contains("native Trash needs a captured absolute home directory"),
+        "{review}"
+    );
+    assert!(editor
+        .filesystem
+        .pending
+        .as_ref()
+        .unwrap()
+        .batch
+        .steps
+        .is_empty());
 }
 
 #[test]

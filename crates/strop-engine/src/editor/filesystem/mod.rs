@@ -71,7 +71,7 @@ pub(crate) struct Attempt {
 pub(crate) struct FsState {
     /// The local filesystem, in process.
     local: super::namespace::LocalFs,
-    environment: strop_fs_io::Environment,
+    pub(super) environment: strop_fs_io::Environment,
     preparing: Option<Ticket<FsKey>>,
     pending: Option<Proposal>,
     will_rename: Option<WillRenameStage>,
@@ -84,7 +84,10 @@ impl Default for FsState {
     fn default() -> Self {
         Self {
             local: super::namespace::LocalFs::default(),
-            environment: strop_fs_io::Environment::capture(),
+            environment: strop_fs_io::Environment {
+                home: None,
+                data_home: None,
+            },
             preparing: None,
             pending: None,
             will_rename: None,

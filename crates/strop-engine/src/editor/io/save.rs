@@ -187,7 +187,8 @@ impl Editor {
         self.message = "saving".into();
         self.register_save_ticket(&ticket);
         let tx = self.io.tx.clone();
-        // The write is a Store intent through the checked kernel.
+        // Store protects the same native Trash destinations as folder edits.
+        let environment = self.filesystem.environment.clone();
         let local = self.filesystem.local().clone();
         let plan = {
             let mut plan = work.into_plan();
@@ -213,7 +214,7 @@ impl Editor {
                     IoEvent::Save(Box::new(Completion { ticket, outcome })),
                 );
             },
-            move |token| store_document(plan, &local, close, focus, &token),
+            move |token| store_document(plan, &local, &environment, close, focus, &token),
         );
         self.launch_engine_job(request, job);
         Ok(Some(request))
@@ -445,6 +446,7 @@ fn store_intent(
 fn store_document(
     plan: strop_core::SavePlan,
     local: &crate::editor::namespace::LocalFs,
+    environment: &strop_fs_io::Environment,
     close: bool,
     focus: u64,
     token: &worker::CancelToken,
@@ -464,7 +466,7 @@ fn store_document(
     }
     let digest: [u8; 32] = sha2::Sha256::digest(&bytes).into();
     let intent = store_intent(&plan, &write_target, digest);
-    let operation = match local.prepare_store(token, intent) {
+    let operation = match local.prepare_store(token, intent, environment) {
         Ok(operation) => operation,
         Err(error) if error.kind == FsFailureKind::Cancelled => {
             return Outcome::Cancelled(worker::CancelReason::Dismissed);

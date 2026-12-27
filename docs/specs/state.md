@@ -65,7 +65,7 @@ Line numbers are in `editor/mod.rs` at `51adeb18`. A group is defined in the nex
 | `generation` | 280 | engine | `E-core` | counts changes of the document list |
 | `worker_ids` | 177 | engine | `E-core` | becomes the ticket table's counter |
 | `finishing` | 181 | engine | `E-core` | "shutdown has begun": part of the ticket table |
-| `cwd` | 248 | engine | `E-core` | a startup value (today read from the process, `:385`) |
+| `cwd` | 248 | engine | `E-core` | the server supplies the initial directory to `Editor::new_in`; replay takes it from the seed |
 | `workspaces` | 250 | engine | `E-core` | |
 | `mru` | 259 | engine | `E-core` | |
 | `panes` | 319 | engine | `E-core` | document, selections, jump list, viewport |
@@ -210,7 +210,7 @@ The three remaining rows are the remote families, deleted by #423 before this st
 | # | What | Size |
 |---|---|---|
 | 1 | Done: `strop-server/src/config.rs` resolves the path, reads and parses TOML. `strop-engine` owns `Config`, its validation and the pure knob report; the CLI prints it. | One module in each crate |
-| 2 | Startup values and the clock: the current directory (`editor/mod.rs:385`), `HOME` (`ex/directory.rs:18`), the environment capture (`filesystem/mod.rs:87`), `now_ms` (`recovery/store.rs:324`) | 6 sites |
+| 2 | Done: [startup values](session.md#rules) come from `strop-server/src/startup.rs`. `HostEnv` supplies command answers and worker roots; recovery capture and age use `tape.now().unix_ms()`. | No change to the seed or the tick |
 | 3 | Recovery store and session persistence become `Job::Persist` | `recovery/store.rs` 325, `recovery/surface.rs` 538, `session.rs` 475, `session/persistence.rs` 96 |
 | 4 | Clipboard, the shell process, native open | `registers/clipboard.rs` 120, `shell/process.rs` 396, `io/native.rs` 269 |
 | 5 | The local namespace and the watcher subscription, behind the file port | `namespace/local.rs` 227, `notify/subscribe.rs` 217 |

@@ -114,9 +114,9 @@ impl LocalFs {
         &self,
         token: &CancelToken,
         intent: OperationIntent,
+        environment: &Environment,
     ) -> Result<PreparedOperation, FsFailure> {
-        let PreparedBatch { mut steps, refused } =
-            self.prepare(token, &[intent], &Environment::capture())?;
+        let PreparedBatch { mut steps, refused } = self.prepare(token, &[intent], environment)?;
         if let Some(refusal) = refused.into_iter().next() {
             return Err(refusal.failure);
         }

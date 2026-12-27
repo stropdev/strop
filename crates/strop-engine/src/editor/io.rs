@@ -206,9 +206,9 @@ pub(crate) struct IoState {
     pub tx: IoTx,
     /// The trace's name for each document: what `trace_state` has already recorded.
     pub trace_documents: HashMap<DocumentId, strop_core::diagnostics::BufferTraceId>,
-    /// The environment values the editor reads; the presentation installs them
-    /// (`Editor::set_host_env`).
-    pub host_env: crate::effect::HostEnv,
+    /// Live answers to the recorded `env.home` and `env.path` calls.
+    pub command_home: Option<PathBuf>,
+    pub command_path: Option<std::ffi::OsString>,
     pub open: HashMap<WorkerId, OpenKey>,
     navigation: Option<Navigation>,
     /// Frozen unconfirmed document stores (0058 WK09): a document with an
@@ -229,7 +229,8 @@ impl IoState {
         Self {
             tx: IoTx(events),
             trace_documents: HashMap::new(),
-            host_env: crate::effect::HostEnv::default(),
+            command_home: None,
+            command_path: None,
             open: HashMap::new(),
             navigation: None,
             store_attempts: HashMap::new(),
@@ -254,7 +255,7 @@ impl Editor {
     pub(crate) fn host_home(&self) -> Option<PathBuf> {
         let calls = self.calls();
         let read = || {
-            let home = self.io.host_env.home.clone();
+            let home = self.io.command_home.clone();
             home.map(crate::editor::trace::services::NativePath)
         };
         let home = calls.call("env.home", &(), read).ok().flatten();
@@ -265,7 +266,7 @@ impl Editor {
     pub(crate) fn host_path(&self) -> Option<std::ffi::OsString> {
         let calls = self.calls();
         let read = || {
-            let path = self.io.host_env.path.clone();
+            let path = self.io.command_path.clone();
             path.map(|path| crate::editor::trace::services::NativePath(path.into()))
         };
         let path = calls.call("env.path", &(), read).ok().flatten();
