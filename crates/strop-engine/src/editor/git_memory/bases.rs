@@ -29,9 +29,9 @@ use std::sync::Arc;
 use strop_core::worker::Failure;
 use strop_git::port::{Git, Repository};
 use strop_git::GitError;
-use strop_git::{BlobId, Gutter, IndexSnapshot, IndexStamp};
+use strop_git::{BlobId, IndexSnapshot, IndexStamp};
 
-use super::{git_failure, repo_or_unavailable};
+use super::{git_failure, repo_or_unavailable, HunkData, Unmerged};
 use crate::editor::cache::{Cache, Key};
 
 const INDEX: u64 = 1;
@@ -106,7 +106,8 @@ impl Tables {
         held: &mut Held,
         path: &Path,
         text: &str,
-    ) -> Result<Gutter, GitError> {
+        rows: usize,
+    ) -> Result<HunkData, GitError> {
         let rel = held.repo.rel_path(path)?;
         let stamp = held.repo.index_stamp()?;
         if held.generation == 0 || stamp != held.stamp {
@@ -118,14 +119,15 @@ impl Tables {
             producer: INDEX,
             version: held.generation,
         };
-        let staged = match self.indexes.get(key) {
-            Some(index) => index.blob(&rel),
+        let lookup = |index: &IndexSnapshot| (index.blob(&rel), index.unmerged(&rel));
+        let (staged, unmerged) = match self.indexes.get(key) {
+            Some(index) => lookup(index),
             None => {
                 let index = held.repo.read_index()?;
                 self.index_reads += 1;
-                let staged = index.blob(&rel);
+                let result = lookup(&index);
                 self.indexes.put(key, 1, index);
-                staged
+                result
             }
         };
         let head = match held.repo.head_blob(&rel)? {
@@ -136,7 +138,22 @@ impl Tables {
             Some(id) => Some(self.texts.get(held.repo.as_ref(), id, "index")?),
             None => None,
         };
-        git.gutter(rel, head.as_deref(), index.as_deref(), text)
+        let gutter = git.gutter(rel, head.as_deref(), index.as_deref(), text)?;
+        let mut data = HunkData::new(
+            gutter.rel,
+            gutter.unstaged,
+            gutter.staged,
+            rows,
+            gutter.untracked,
+        );
+        if unmerged && !text.as_bytes().iter().take(8000).any(|byte| *byte == 0) {
+            data.unmerged = Some(Arc::new(Unmerged::new(
+                text,
+                &held.repo.context(),
+                &data.unstaged,
+            )));
+        }
+        Ok(data)
     }
 }
 
@@ -195,7 +212,8 @@ impl GutterBases {
         workdir: &Path,
         path: &Path,
         text: &str,
-    ) -> Result<Gutter, Failure> {
+        rows: usize,
+    ) -> Result<HunkData, Failure> {
         if !self.repos.contains_key(workdir) && self.repos.len() >= REPOS {
             self.repos.clear();
         }
@@ -213,7 +231,7 @@ impl GutterBases {
             }
         };
         self.tables
-            .gutter(self.git.as_ref(), held, path, text)
+            .gutter(self.git.as_ref(), held, path, text, rows)
             .map_err(|error| git_failure("read gutter", error))
     }
 }

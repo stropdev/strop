@@ -10,6 +10,8 @@ use strop_git::{DiffLine, GitError, Hunk, LineOrigin};
 
 use crate::repo::{hunks_from_buffers, split_lines_bytes, Repo};
 
+mod operation;
+
 /// Per path, what one diff adds and removes. A delta with no text patch
 /// is binary content.
 fn stats_of(diff: &git2::Diff) -> Result<HashMap<PathBuf, LineStat>, GitError> {
@@ -68,9 +70,9 @@ fn is_binary(bytes: &[u8]) -> bool {
     bytes.iter().take(8000).any(|byte| *byte == 0)
 }
 
-/// A file can disappear before either operation. Treat both absences the
-/// same, but never mistake a failed observation for a resolved conflict.
-fn conflict_text(path: &Path) -> Result<Option<Vec<u8>>, GitError> {
+/// A worktree or Git state file can disappear before either operation.
+/// Treat both absences the same, but never hide a failed read.
+fn regular_file(path: &Path) -> Result<Option<Vec<u8>>, GitError> {
     let read = std::fs::symlink_metadata(path).and_then(|meta| {
         if meta.is_file() {
             std::fs::read(path).map(Some)
@@ -98,7 +100,7 @@ impl Repo {
         if index.get_path(rel, 2).is_none() || index.get_path(rel, 3).is_none() {
             return Ok((None, 0));
         }
-        let Some(bytes) = conflict_text(&self.workdir.join(rel))? else {
+        let Some(bytes) = regular_file(&self.workdir.join(rel))? else {
             return Ok((None, 0));
         };
         if is_binary(&bytes) {
@@ -168,8 +170,10 @@ impl Repo {
                 push(Section::Unstaged, Change::TypeChanged);
             }
         }
+        let head = self.head_name();
         Ok(WorkingTree {
-            head: self.head_name(),
+            in_progress: self.in_progress(head.as_deref())?,
+            head,
             tracking: self.tracking(),
             entries,
         })

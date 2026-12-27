@@ -75,6 +75,10 @@ pub fn pane_body(editor: &Editor, doc: strop_core::id::DocumentId) -> Option<Pan
     let (gutter, number_width) = editor.gutter(doc);
     Some(PaneBody {
         buffer: document.buf(),
+        conflicts: editor
+            .unmerged()
+            .filter(|_| doc == editor.current())
+            .map_or(&[], |file| file.blocks.as_slice()),
         gutter,
         number_width,
         tab: document.indent.tab,

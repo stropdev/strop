@@ -278,6 +278,7 @@ scenarios! {
     clipboard_yank,
     completion_trigger,
     conflict_refusal,
+    conflict_resolve,
     copper_light,
     cursor_style,
     diagnostic_walk,

@@ -6,6 +6,8 @@
 //! `git_memory::jobs` handlers which validate ownership first.
 
 pub(crate) mod bases;
+mod conflicts;
+pub(crate) use conflicts::Unmerged;
 pub(crate) mod gutter;
 mod history;
 pub mod hunk_set;

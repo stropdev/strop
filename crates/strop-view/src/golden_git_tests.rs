@@ -308,3 +308,67 @@ fn status_rail_sizes_the_whole_hunk_to_the_largest_number() {
     let grid = frame(&mut editor, &mut settle_analysis(), (73, 24));
     assert!((0..23).any(|y| cells(&grid, y, 6) == "│ +new"));
 }
+
+/// #1056: a conflicted file tints both sides, labels the markers from
+/// Git's resolved names, and opens `conflict 1 of 1` under `Space a`.
+#[test]
+fn conflict_buffer_and_actions() {
+    let (root, _) = work_fixture();
+    let file = root.path().join("src/lib.rs");
+    git(root.path(), &["checkout", "-qb", "voided"]);
+    std::fs::write(&file, "pub fn total() -> i64 {\n    2\n}\n").unwrap();
+    git(root.path(), &["commit", "-qam", "voided"]);
+    git(root.path(), &["checkout", "-q", "main"]);
+    std::fs::write(&file, "pub fn total() -> i64 {\n    1\n}\n").unwrap();
+    git(root.path(), &["commit", "-qam", "main"]);
+    let merge = std::process::Command::new("git")
+        .args(["merge", "--no-edit", "voided"])
+        .current_dir(root.path())
+        .output()
+        .unwrap();
+    assert!(!merge.status.success(), "expected merge conflict");
+
+    let mut editor = crate::git_fixtures::editor_in(root.path(), "src/lib.rs");
+    crate::git_fixtures::pump_hunks(&mut editor);
+    let grid = frame(&mut editor, &mut settle_analysis(), (100, 30));
+    let t = crate::style::Tokens::new(editor.theme());
+    let start_y = (0u16..20)
+        .find(|&y| cells(&grid, y, 45).contains("<<<<<<< HEAD"))
+        .expect("conflict opener visible");
+    let text_x = (0u16..20)
+        .find(|&x| grid[(x, start_y)].symbol() == "<")
+        .expect("conflict opener column");
+    assert_eq!(grid[(0, start_y)].bg, t.base, "gutter keeps base ground");
+    assert_eq!(
+        grid[(text_x, start_y)].bg,
+        t.pair,
+        "ours marker wears ours ground"
+    );
+    assert_eq!(
+        grid[(text_x, start_y + 1)].bg,
+        t.pair,
+        "ours body wears ours ground"
+    );
+    assert_eq!(
+        grid[(text_x, start_y + 2)].bg,
+        t.base,
+        "separator stays on base"
+    );
+    assert_eq!(
+        grid[(text_x, start_y + 3)].bg,
+        t.diff_add_bg,
+        "theirs body wears theirs ground"
+    );
+    assert_eq!(
+        grid[(text_x, start_y + 4)].bg,
+        t.diff_add_bg,
+        "theirs marker wears theirs ground"
+    );
+    assert!(cells(&grid, start_y, 60).contains("ours: main"));
+    assert!(cells(&grid, start_y + 4, 60).contains("theirs"));
+
+    editor.feed_text(&format!("{}G a", start_y + 1));
+    editor.wait_picker();
+    let actions = frame(&mut editor, &mut settle_analysis(), (100, 30));
+    assert_golden("conflict-actions-copper-100x30", &actions);
+}

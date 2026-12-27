@@ -2,6 +2,8 @@ use super::*;
 use crate::tests::git;
 use std::process::Command;
 
+mod operation;
+
 fn out(root: &Path, args: &[&str]) -> String {
     let output = Command::new("git")
         .args(args)
@@ -135,10 +137,10 @@ fn a_failed_conflict_read_is_not_an_absent_file() {
     let dir = tempfile::tempdir().unwrap();
     let parent = dir.path().join("src");
     let file = parent.join("ledger.rs");
-    assert_eq!(conflict_text(&file).unwrap(), None);
+    assert_eq!(regular_file(&file).unwrap(), None);
     // ENOTDIR, even as root: the worktree parent changed shape.
     std::fs::write(&parent, "not a directory").unwrap();
-    let error = conflict_text(&file).unwrap_err();
+    let error = regular_file(&file).unwrap_err();
     assert!(error.to_string().contains("src/ledger.rs"), "{error}");
 }
 
@@ -162,6 +164,10 @@ fn only_two_sided_unmerged_regular_text_is_scanned() {
     std::fs::write(&path, format!("\0\n{block}")).unwrap();
     let tree = repo.status().unwrap();
     assert_eq!(tree.section(Section::Conflicts).count(), 2);
+    let index = repo.read_index().unwrap();
+    assert!(!index.unmerged(Path::new("a.rs")), "modify/delete");
+    assert!(index.unmerged(Path::new("b.rs")));
+    assert_eq!(index.blob(Path::new("b.rs")), None);
     assert_eq!(tree.section(Section::Untracked).count(), 1);
     assert!(tree.entries.iter().all(|entry| entry.marker_line.is_none()));
     std::fs::write(&path, format!("title\n=======\n{block}{block}")).unwrap();

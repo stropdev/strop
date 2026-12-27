@@ -2,6 +2,7 @@
 //! they can not disagree: line `n` of the buffer is `rows[n]`. Pure —
 //! no editor, no git handle.
 
+use strop_git::conflict::{side_label, Operation};
 use strop_git::{
     DiffLine, FileDelta, Hunk, LineOrigin, LineStat, Section, StatusEntry, WorkingTree,
 };
@@ -218,6 +219,26 @@ fn origin_prefix(origin: LineOrigin) -> char {
     }
 }
 
+fn head_line(tree: &WorkingTree) -> String {
+    let Some(progress) = &tree.in_progress else {
+        return format!("Head: {}", tree.head.as_deref().unwrap_or("(no branch)"));
+    };
+    let ours = side_label(&progress.ours);
+    let theirs = side_label(&progress.theirs);
+    let mut line = match progress.operation {
+        Operation::Merge => format!("Merging {theirs} into {ours}"),
+        Operation::Rebase => format!("Rebasing {theirs} onto {ours}"),
+        Operation::CherryPick => format!("Cherry-picking {theirs} onto {ours}"),
+        Operation::Revert => format!("Reverting {theirs} on {ours}"),
+    };
+    match tree.section(Section::Conflicts).count() {
+        0 => {}
+        1 => line.push_str(" · 1 file to resolve"),
+        files => line.push_str(&format!(" · {files} files to resolve")),
+    }
+    line
+}
+
 /// The buffer text, one row per line and the rail measured over both sides.
 fn build(
     tree: &WorkingTree,
@@ -231,10 +252,7 @@ fn build(
         text.push('\n');
         rows.push(row);
     };
-    push(
-        &format!("Head: {}", tree.head.as_deref().unwrap_or("(no branch)")),
-        StatusRow::Head,
-    );
+    push(&head_line(tree), StatusRow::Head);
     if let Some(tracking) = &tree.tracking {
         let mut line = format!("Upstream: {}", tracking.upstream);
         if tracking.ahead > 0 {
@@ -245,7 +263,7 @@ fn build(
         }
         push(&line, StatusRow::Tracking);
     }
-    if tree.entries.is_empty() {
+    if tree.entries.is_empty() && tree.in_progress.is_none() {
         push("", StatusRow::Blank);
         push("Nothing to commit, working tree clean", StatusRow::Clean);
     }
@@ -311,6 +329,7 @@ fn build(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use strop_git::conflict::InProgress;
     use strop_git::{Change, Tracking};
 
     fn entry(section: Section, change: Change, rel: &str) -> StatusEntry {
@@ -341,10 +360,73 @@ mod tests {
     }
 
     #[test]
+    fn operation_head_counts_unmerged_files_not_blocks_until_staged() {
+        for (operation, source, words) in [
+            (Operation::Merge, "voided", "Merging voided into main"),
+            (Operation::Rebase, "topic", "Rebasing topic onto main"),
+            (
+                Operation::CherryPick,
+                "a1b2c3d",
+                "Cherry-picking a1b2c3d onto main",
+            ),
+            (Operation::Revert, "a1b2c3d", "Reverting a1b2c3d on main"),
+        ] {
+            let mut marked = entry(Section::Conflicts, Change::Conflicted, "a");
+            marked.marker_line = Some(3);
+            marked.conflict_count = 3;
+            let mut tree = WorkingTree {
+                head: Some("deadbee".into()),
+                in_progress: Some(InProgress {
+                    operation,
+                    ours: "main".into(),
+                    theirs: source.into(),
+                }),
+                entries: vec![marked, entry(Section::Conflicts, Change::Conflicted, "b")],
+                ..Default::default()
+            };
+            let mut view = StatusView::default();
+            let text = view.install(tree.clone(), vec![]);
+            assert_eq!(
+                text,
+                format!("{words} · 2 files to resolve\n\nConflicts\nU a\nU b\n")
+            );
+            assert_eq!(view.row(0), Some(StatusRow::Head));
+            assert_eq!(view.conflict_fact(0).as_deref(), Some("3 conflicts"));
+            tree.entries[1] = entry(Section::Staged, Change::Modified, "b");
+            let text = view.install(tree.clone(), vec![]);
+            assert!(text.starts_with(&format!("{words} · 1 file to resolve\n")));
+            tree.entries.clear();
+            let text = view.install(tree, vec![]);
+            assert_eq!(text, format!("{words}\n"));
+            assert_eq!(view.rows, [StatusRow::Head]);
+        }
+    }
+
+    #[test]
+    fn unsafe_labels_cannot_inject_a_status_row_or_terminal_controls() {
+        for label in [
+            "", "a\nb", "\x1b[2J", "\u{2028}", "\u{202e}", "\u{2066}", "\u{2069}",
+        ] {
+            let tree = WorkingTree {
+                in_progress: Some(InProgress {
+                    operation: Operation::Merge,
+                    ours: label.into(),
+                    theirs: label.into(),
+                }),
+                ..Default::default()
+            };
+            let (text, rows, _) = build(&tree, &[]);
+            assert_eq!(text, "Merging (unknown) into (unknown)\n");
+            assert_eq!(rows, [StatusRow::Head]);
+        }
+    }
+
+    #[test]
     fn sections_come_in_order_with_inline_hunks() {
         let unstaged = entry(Section::Unstaged, Change::Modified, "src/lib.rs");
         let tree = WorkingTree {
             head: Some("main".into()),
+            in_progress: None,
             tracking: Some(Tracking {
                 upstream: "origin/main".into(),
                 ahead: 2,

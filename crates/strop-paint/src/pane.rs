@@ -5,6 +5,7 @@
 use std::sync::Arc;
 
 use strop_core::id::DocumentId;
+use strop_git::conflict::{at_line, Conflict};
 
 use crate::CellRect;
 
@@ -25,10 +26,23 @@ pub struct PaneTitle<'a> {
     pub tab: usize,
 }
 
+/// One prepared conflict row. Marker names follow Git's sides, including
+/// during rebase. `Base` includes the optional diff3 base marker.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConflictRow<'a> {
+    Start(&'a str),
+    Ours,
+    Base,
+    Separator,
+    Theirs,
+    End(&'a str),
+}
+
 /// A text pane's document, borrowed: everything its rows paint from.
 #[derive(Clone)]
 pub struct PaneBody<'a> {
     pub buffer: &'a strop_core::Buffer,
+    pub conflicts: &'a [Conflict],
     /// What owns the left gutter, and its width in cells.
     pub gutter: crate::geometry::Gutter,
     pub number_width: usize,
@@ -50,11 +64,31 @@ pub struct PaneBody<'a> {
 }
 
 impl<'a> PaneBody<'a> {
+    /// The worker has already parsed and labelled this revision.
+    #[must_use]
+    pub fn conflict_row(&self, line: usize) -> Option<ConflictRow<'a>> {
+        let (_, block) = at_line(self.conflicts, line)?;
+        Some(if line == block.start {
+            ConflictRow::Start(&block.ours_label)
+        } else if line == block.end {
+            ConflictRow::End(&block.theirs_label)
+        } else if block.ours.contains(&line) {
+            ConflictRow::Ours
+        } else if block.theirs.contains(&line) {
+            ConflictRow::Theirs
+        } else if line == block.theirs.start.saturating_sub(1) {
+            ConflictRow::Separator
+        } else {
+            ConflictRow::Base
+        })
+    }
+
     /// A plain file's body over `buffer`: no surface, no analysis, no extras.
     #[must_use]
     pub fn plain(buffer: &'a strop_core::Buffer) -> Self {
         Self {
             buffer,
+            conflicts: &[],
             gutter: crate::geometry::Gutter::Lines,
             number_width: 4,
             tab: 4,

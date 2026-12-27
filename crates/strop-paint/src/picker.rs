@@ -46,6 +46,8 @@ pub struct SuggestionsView<'a> {
 #[derive(Clone)]
 pub struct PickerView<'a> {
     pub picker: &'a Picker,
+    /// The list's heading, including any action-specific context.
+    pub title: &'a str,
     /// Results are still arriving or being ranked.
     pub streaming: bool,
     /// Enter broadens a settled Buffers miss to Files with the same query.

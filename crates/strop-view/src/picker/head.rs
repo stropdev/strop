@@ -26,7 +26,7 @@ pub(super) fn rule(frame: &mut Frame, area: Rect, t: &Tokens) {
 /// the dock's inline field. The field wins when only a few cells fit.
 fn title(frame: &mut Frame, t: &Tokens, glue: &PickerView<'_>, area: Rect, docked: bool) -> Rect {
     let p = glue.picker;
-    let title = p.kind.title().trim();
+    let title = glue.title;
     let note = count_note(p, glue.streaming);
     let note = strop_core::layout::printable_text(&note);
     let reserve = if docked { area.width.min(12) } else { 0 };

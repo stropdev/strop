@@ -6,8 +6,8 @@
 mod command;
 mod context;
 
-use command::HunkCommand;
 pub(super) use command::PendingHunk;
+use command::{AfterDiff, HunkCommand};
 
 use std::sync::Arc;
 use strop_core::worker::{CancelReason, Load, Outcome, WorkerId};
@@ -198,20 +198,14 @@ impl Editor {
                 // mid-update may leave them half-written: they start over
                 // empty rather than serve from them.
                 let gutter = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    bases.gutter(&workdir, &path, &text)
+                    bases.gutter(&workdir, &path, &text, rows)
                 }))
                 .unwrap_or_else(|panic| {
                     bases.reset();
                     std::panic::resume_unwind(panic)
                 });
                 match gutter {
-                    Ok(gutter) => Outcome::Success(HunkData::new(
-                        gutter.rel,
-                        gutter.unstaged,
-                        gutter.staged,
-                        rows,
-                        gutter.untracked,
-                    )),
+                    Ok(data) => Outcome::Success(data),
                     Err(failure) => Outcome::Failed {
                         failure,
                         partial: None,
@@ -365,17 +359,39 @@ impl Editor {
         git_memory::open_history_at(self, lines);
     }
 
-    /// `]c` / `[c`: jump to the next/previous changed line. An explicit
-    /// command retries a previously failed diff; render never does.
+    /// A ready result is not necessarily current between an edit and the
+    /// next view preparation. Never lend stale blocks to actions or paint.
+    pub(super) fn unmerged(&self) -> Option<&Arc<git_memory::Unmerged>> {
+        let Load::Ready(key) = &self.hunk_load else {
+            return None;
+        };
+        if !self.hunk_key_current(key) || key.repo.is_remote() {
+            return None;
+        }
+        self.hunk_snapshot.as_ref()?.unmerged.as_ref()
+    }
+
+    /// `]c` / `[c`: walk changed rows, or hunk starts and conflict openers
+    /// in an unmerged file. An explicit command retries a failed diff.
     pub(crate) fn jump_hunk(&mut self, forward: bool) {
         self.hunk_load.retry_failed();
         self.refresh_hunks();
-        let cur = self.buf().line_of(self.head()) + 1;
-        let target = self.hunks().next_line(cur, forward);
+        if let Load::Running(ticket) = &self.hunk_load {
+            let request = ticket.request;
+            AfterDiff::Jump { forward }.hold(self, request);
+            return;
+        }
+        let cur = self.buf().line_of(self.head());
+        let target = match self.unmerged() {
+            Some(file) => file.next(cur, forward),
+            None => self
+                .hunks()
+                .next_line(cur.saturating_add(1), forward)
+                .map(|line| line.saturating_sub(1)),
+        };
         match target {
-            Some(l) => {
-                debug_assert!(l >= 1, "hunk rows are 1-based");
-                self.set_head(self.buf().line_start(l.saturating_sub(1)));
+            Some(line) => {
+                self.set_head(self.buf().line_start(line));
                 self.clamp_cursor();
             }
             None => self.message = "no more hunks".into(),
@@ -644,7 +660,7 @@ impl Editor {
         self.register_dive(key);
         if let Some(ticket) = self.dive_requests.get(&self.current()) {
             let request = ticket.request;
-            HunkCommand::Preview.hold(self, request);
+            AfterDiff::UnderCursor(HunkCommand::Preview).hold(self, request);
         }
     }
 

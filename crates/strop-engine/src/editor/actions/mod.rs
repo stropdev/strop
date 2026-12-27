@@ -7,6 +7,8 @@
 //! to the code (0094 §3.4). No branch order decides which
 //! list you get (0089 §5): every owner contributes its valid rows.
 
+mod conflict;
+
 use strop_core::id::{BufferRevision, DocumentId};
 use strop_picker::{Item, Kind, Payload, Picker};
 use strop_workspace::ResourceLocation;
@@ -15,6 +17,7 @@ use super::Editor;
 
 /// One row's owner.
 pub(crate) enum Entry {
+    Conflict(conflict::Choice),
     Feedback(super::feedback::actions::FeedbackChoice),
     Terminal(super::terminal::actions::TerminalAction),
     Review(ReviewAction),
@@ -67,7 +70,11 @@ impl Entry {
     /// recovery, then the language server's fixes, then everything else.
     fn rank(&self) -> u8 {
         match self {
-            Self::Feedback(_) | Self::Terminal(_) | Self::Review(_) | Self::Replacement(_) => 0,
+            Self::Conflict(_)
+            | Self::Feedback(_)
+            | Self::Terminal(_)
+            | Self::Review(_)
+            | Self::Replacement(_) => 0,
             Self::Code(_) => 1,
             Self::Folder(_) => 2,
         }
@@ -90,6 +97,7 @@ pub(crate) struct ActionOwner {
     document: DocumentId,
     stamp: Stamp,
     entries: Vec<Entry>,
+    pub(super) title: Option<String>,
     /// A code-action request for this list is in flight.
     awaiting_code: bool,
 }
@@ -100,6 +108,20 @@ impl Editor {
         let entries = self.local_entries();
         let code = self.lsp_serves(self.current());
         if entries.is_empty() && !code {
+            if self
+                .git_work
+                .unmerged_hint
+                .as_ref()
+                .is_some_and(|path| self.buf().path.as_ref() == Some(path))
+            {
+                self.refresh_hunks();
+                if matches!(&self.hunk_load, strop_core::worker::Load::Running(ticket) if self.hunk_key_current(&ticket.key))
+                {
+                    self.message =
+                        "checking conflicts… reopen actions when the diff is ready".into();
+                    return;
+                }
+            }
             // nothing else to offer: the language request names why
             self.lsp_code_actions();
             return;
@@ -121,6 +143,9 @@ impl Editor {
             if let Some(result) = &self.review.result {
                 entries.extend(result.choices(self).into_iter().map(Entry::Replacement));
             }
+        }
+        if let Some(choices) = conflict::Choice::here(self) {
+            entries.extend(choices.map(Entry::Conflict));
         }
         entries.extend(self.context_entries());
         if self.directory().is_some() {
@@ -182,6 +207,7 @@ impl Editor {
 
     fn action_title(&self, entry: &Entry) -> String {
         match entry {
+            Entry::Conflict(choice) => choice.title(),
             Entry::Feedback(choice) => choice.title.clone(),
             Entry::Terminal(action) => self.terminal_action_title(action),
             Entry::Review(action) => action.title().into(),
@@ -199,11 +225,26 @@ impl Editor {
         entries
             .iter()
             .enumerate()
-            .map(|(index, entry)| Item {
-                badge: None,
-                text: self.action_title(entry),
-                payload: Payload::Action(index),
-                facts: Default::default(),
+            .map(|(index, entry)| {
+                let text = self.action_title(entry);
+                let subject = match entry {
+                    Entry::Conflict(choice) => choice.detail_range(&text),
+                    Entry::Feedback(_)
+                    | Entry::Terminal(_)
+                    | Entry::Review(_)
+                    | Entry::Replacement(_)
+                    | Entry::Folder(_)
+                    | Entry::Code(_) => None,
+                };
+                Item {
+                    badge: None,
+                    text,
+                    payload: Payload::Action(index),
+                    facts: strop_picker::ItemFacts {
+                        subject,
+                        ..Default::default()
+                    },
+                }
             })
             .collect()
     }
@@ -211,7 +252,15 @@ impl Editor {
     fn open_actions(&mut self, mut entries: Vec<Entry>, awaiting_code: bool, message: &str) {
         entries.sort_by_key(Entry::rank);
         let picker = Picker::new(Kind::Actions, self.action_items(&entries), awaiting_code);
+        let title = entries.iter().find_map(|entry| {
+            if let Entry::Conflict(choice) = entry {
+                Some(choice.heading())
+            } else {
+                None
+            }
+        });
         let owner = ActionOwner {
+            title,
             document: self.current(),
             stamp: self.action_stamp(),
             entries,
@@ -291,9 +340,10 @@ impl Editor {
         match owner.entries.swap_remove(index) {
             Entry::Feedback(choice) => self.invoke_feedback_action(choice.id, choice.action),
             Entry::Terminal(action) => self.invoke_terminal_action(action),
-            Entry::Review(_) | Entry::Replacement(_) if !fresh => {
+            Entry::Conflict(_) | Entry::Review(_) | Entry::Replacement(_) if !fresh => {
                 self.message = "the view changed since actions were listed; reopen actions".into();
             }
+            Entry::Conflict(choice) => choice.invoke(self),
             Entry::Replacement(action) => action.invoke(self),
             Entry::Review(ReviewAction::Apply) => self.review_apply_pub(),
             Entry::Review(ReviewAction::Revert) => self.review_revert(),

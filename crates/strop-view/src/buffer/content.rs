@@ -270,7 +270,10 @@ pub(super) fn paint_content(
                     continue;
                 };
                 if visible.x > used {
-                    out.blanks(x0 + used, visible.x - used, Style::default());
+                    let gap = style
+                        .row_bg
+                        .map_or_else(Style::default, |bg| Style::default().bg(bg));
+                    out.blanks(x0 + used, visible.x - used, gap);
                 }
                 if visible.complete && !is_tab(&grapheme) {
                     out.put(

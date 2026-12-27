@@ -206,10 +206,10 @@ pub(super) fn render_results(
                     };
                     jump::jump_row(t, place, match_cols, slots, area.width, active)
                 }
+                strop_picker::Kind::Actions => action_row(t, item, match_cols, area.width, active),
                 strop_picker::Kind::Search
                 | strop_picker::Kind::RemoteHosts
                 | strop_picker::Kind::RemoteAddress
-                | strop_picker::Kind::Actions
                 | strop_picker::Kind::TabSize
                 | strop_picker::Kind::Branches => {
                     generic_row(t, item, match_cols, area.width, active)
@@ -569,6 +569,38 @@ fn diagnostic_row(
 }
 
 // ---- generic rows ----------------------------------------------------
+
+fn action_row(
+    t: &Tokens,
+    item: &strop_picker::Item,
+    match_cols: &[u32],
+    width: u16,
+    active: bool,
+) -> Line<'static> {
+    let Some(subject) = &item.facts.subject else {
+        return generic_row(t, item, match_cols, width, active);
+    };
+    let split = usize::try_from(subject.start)
+        .ok()
+        .filter(|&byte| item.text.is_char_boundary(byte))
+        .map(|byte| item.text[..byte].chars().count())
+        .unwrap_or(0);
+    if split == 0 {
+        return generic_row(t, item, match_cols, width, active);
+    }
+    let text = clip::clip_end(&item.text, usize::from(width.saturating_sub(2)));
+    let base = Style::default().fg(if active { t.text } else { t.secondary });
+    let mut spans = vec![row_marker(active, t), plain(" ", Style::default())];
+    let total = text.chars().count();
+    let (label, detail) = split_chars(&text, split.min(total));
+    spans.extend(emphasis(t, label, match_cols, base));
+    let detail_cols: Vec<u32> = match_cols
+        .iter()
+        .filter_map(|c| c.checked_sub(u32::try_from(split).unwrap_or(u32::MAX)))
+        .collect();
+    spans.extend(emphasis(t, detail, &detail_cols, base.fg(t.muted)));
+    finish(t, spans, width, active)
+}
 
 fn generic_row(
     t: &Tokens,

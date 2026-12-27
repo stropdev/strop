@@ -3,7 +3,26 @@
 
 use std::ops::Range;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Operation {
+    Merge,
+    Rebase,
+    CherryPick,
+    Revert,
+}
+
+/// The operation Git is still performing, even after the last resolution
+/// was staged. The labels follow Git's sides, not the user's checkout.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct InProgress {
+    pub operation: Operation,
+    /// Destination: during rebase, the base being rebased onto.
+    pub ours: String,
+    /// Source: during rebase, the topic being replayed.
+    pub theirs: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Conflict {
     pub start: usize,
     pub ours: Range<usize>,
@@ -12,6 +31,27 @@ pub struct Conflict {
     pub end: usize,
     pub ours_label: String,
     pub theirs_label: String,
+}
+
+/// The block at a zero-based row, including both marker lines. `scan`
+/// returns disjoint blocks in order, so the first possible end is unique.
+pub fn at_line(blocks: &[Conflict], line: usize) -> Option<(usize, &Conflict)> {
+    let index = blocks.partition_point(|block| block.end < line);
+    let block = blocks.get(index)?;
+    (block.start <= line).then_some((index, block))
+}
+
+/// Never let a label add a row or change how the other side reads.
+pub fn side_label(name: &str) -> &str {
+    if name.is_empty()
+        || name.chars().any(|c| {
+            c.is_control() || matches!(c, '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+        })
+    {
+        "(unknown)"
+    } else {
+        name
+    }
 }
 
 struct Open<'a> {
@@ -105,6 +145,36 @@ mod tests {
                 },
             ]
         );
+    }
+
+    #[test]
+    fn block_lookup_covers_both_markers_but_neither_neighbour() {
+        let blocks = scan("before\n<<<<<<<\n=======\n>>>>>>>\ngap\n<<<<<<<\n=======\n>>>>>>>\n");
+        let index = |line| at_line(&blocks, line).map(|(n, _)| n);
+        assert_eq!(
+            (0..9).map(index).collect::<Vec<_>>(),
+            [
+                None,
+                Some(0),
+                Some(0),
+                Some(0),
+                None,
+                Some(1),
+                Some(1),
+                Some(1),
+                None,
+            ]
+        );
+    }
+
+    #[test]
+    fn side_names_preserve_git_text_but_never_break_the_row() {
+        assert_eq!(side_label("123abcd (fix ü)"), "123abcd (fix ü)");
+        for label in [
+            "", "a\nb", "\x1b[2J", "\u{2028}", "\u{202e}", "\u{2066}", "\u{2069}",
+        ] {
+            assert_eq!(side_label(label), "(unknown)");
+        }
     }
 
     #[test]
