@@ -98,3 +98,4 @@ All taken by the maintainer on 2026-12-09 (RFC, "Decisions").
 - **D-067** (2026-12-27) Charge a listed runaway against its timeout count when the capped test runner aborts on allocation before the deadline (#934, #987). Require both allocator and capped SIGABRT evidence; an ordinary test failure still retires the entry.
 - **D-068** (2026-12-27) Split hosted Linux mutation runs by measured cost, verify the union against the full selection, and judge whole crates once (#939, #1112). Keep their outcomes and input digests, not a cached pass bit; file-filtered runs never count.
 - **D-070** (2026-12-27) Hold a [hunk command](git-hunks.md) on the gutter ticket, not on a second diff. A save echo reconciles disk but cannot revoke a diff whose input is the live buffer. (#1058)
+- **D-071** (2026-12-27) The [bottom row](bottom-row.md) shows the keys of the surface that owns input, so there is one place to look; cards under a line keep one footer line. (#1038)

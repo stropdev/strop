@@ -1,0 +1,529 @@
+//! One set of hints, selected by the same owner that receives the next key.
+use super::super::{actions::ReviewAction, Editor, InputOwner, Mode};
+use super::{chip, cmdline, status};
+use strop_core::layout::printable_text;
+use strop_paint::{chords, BottomRow, Chip, ChipTone, KeyHint, KeyRow};
+use strop_picker::{Field, Kind};
+
+pub fn bottom_row(editor: &Editor) -> Option<BottomRow> {
+    if editor.panes().is_empty() || cmdline::is_open(editor) {
+        return None;
+    }
+    Some(match key_row(editor) {
+        Some(row) => BottomRow::Keys(row),
+        None => BottomRow::Status(status::status_line(editor)),
+    })
+}
+
+fn hint(keys: &'static str, label: &'static str, rank: u8) -> KeyHint {
+    KeyHint {
+        keys,
+        label,
+        short: None,
+        rank,
+    }
+}
+
+fn chord(keys: &'static str, short: &'static str, label: &'static str, rank: u8) -> KeyHint {
+    KeyHint {
+        short: Some((short, label)),
+        ..hint(keys, label, rank)
+    }
+}
+
+fn keys(chip: Chip, hints: Vec<KeyHint>) -> KeyRow {
+    KeyRow {
+        chip,
+        hints,
+        context: None,
+        right: None,
+        position: None,
+        recording: false,
+    }
+}
+
+fn surface(label: &'static str, hints: Vec<KeyHint>) -> KeyRow {
+    keys(
+        Chip {
+            label,
+            tone: ChipTone::Normal,
+        },
+        hints,
+    )
+}
+
+fn key_row(editor: &Editor) -> Option<KeyRow> {
+    match editor.input_owner() {
+        InputOwner::Picker => picker(editor),
+        InputOwner::SubstituteConfirm => Some(surface(
+            "CONFIRM",
+            vec![
+                hint("y", "replace", 0),
+                hint("n", "skip", 0),
+                hint("a", "all", 1),
+                hint("l", "last", 2),
+                hint("q", "stop", 0),
+            ],
+        )),
+        InputOwner::Terminal => Some(terminal(editor)),
+        InputOwner::UndoBrowser
+            if editor
+                .places
+                .undo_browser
+                .as_ref()
+                .is_some_and(|u| u.browser == editor.current()) =>
+        {
+            let browser = editor.places.undo_browser.as_ref()?;
+            let mut hints = Vec::new();
+            if browser
+                .row_rev
+                .get(editor.buf().line_of(editor.head()))
+                .is_some_and(Option::is_some)
+            {
+                hints.push(hint("enter", "restore", 0));
+            }
+            if editor.mode() != Mode::Normal || !editor.walker().idle() {
+                return None;
+            }
+            hints.extend([hint("j k", "move", 1), hint("q", "close", 0)]);
+            Some(surface("UNDO", hints))
+        }
+        // A parked undo browser forwards keys to the current document.
+        InputOwner::UndoBrowser | InputOwner::Document => document(editor),
+        InputOwner::Cmdline
+        | InputOwner::RecoveryOffer
+        | InputOwner::HoverCard
+        | InputOwner::BlameCard => None,
+    }
+}
+
+fn document(editor: &Editor) -> Option<KeyRow> {
+    if editor.mode() == Mode::Insert {
+        let menu = editor.completion_menu()?;
+        let mut hints = Vec::new();
+        if !menu.is_empty() {
+            hints.push(hint(chords::CYCLE, "cycle", 1));
+        }
+        if menu.action_status().is_none()
+            && menu
+                .selected()
+                .and_then(|i| menu.row(i))
+                .is_some_and(|item| item.unsupported.is_none())
+        {
+            hints.push(chord(chords::ACCEPT, "^y", "accept", 0));
+        }
+        hints.push(chord(chords::DISMISS, "^e", "dismiss", 0));
+        let mut row = keys(chip(editor), hints);
+        row.position = Some(format!(
+            "{}:{}",
+            editor.buf().line_of(editor.head()).saturating_add(1),
+            editor.buf().col_of(editor.head()).saturating_add(1)
+        ));
+        return Some(row);
+    }
+    if editor.mode() != Mode::Normal || !editor.walker().idle() {
+        return None;
+    }
+    let current = editor.current();
+    if editor.review.live(current) || editor.filesystem.reviews(current) {
+        let mut hints = Vec::new();
+        if !editor.review_write_pending(current) {
+            for action in editor.review_actions() {
+                match action {
+                    ReviewAction::Apply => hints.push(hint("enter", "apply", 0)),
+                    ReviewAction::Revert => hints.push(hint("u", "revert", 0)),
+                    ReviewAction::Cancel => hints.push(hint("q", "cancel", 0)),
+                }
+            }
+        }
+        if !hints.iter().any(|h| h.keys == "q") {
+            hints.push(hint("q", "close", 0));
+        }
+        return Some(surface("REVIEW", hints));
+    }
+    let folder = editor.directory()?;
+    let mut hints = Vec::new();
+    let line = editor.buf().line_of(editor.head());
+    let entry = match &folder.draft {
+        Some(draft) => draft.source(line).is_some(),
+        None => folder.entry(strop_core::id::LineIndex::new(line)).is_some(),
+    };
+    if entry {
+        hints.push(hint("enter", "open", 0));
+    }
+    if folder.location.path.parent().is_some() {
+        hints.push(hint("-", "up", 0));
+    }
+    if editor.buf().is_dirty() {
+        hints.push(hint(":w", "review", 0));
+    } else {
+        hints.push(hint("g.", "dotfiles", 1));
+    }
+    let mut row = surface("FOLDER", hints);
+    let mut name = editor.folder_label(&folder.location);
+    if editor.buf().is_dirty() {
+        name.push_str(" ●");
+    }
+    row.context = Some((printable_text(name).into_owned(), String::new()));
+    row.right = editor
+        .directory_summary()
+        .map(|s| printable_text(s).into_owned());
+    Some(row)
+}
+
+fn terminal(editor: &Editor) -> KeyRow {
+    let hints = if editor.terminal_prefix_hint().is_some() {
+        vec![
+            hint("ctrl-n", "NORMAL", 0),
+            hint("any other key", "sends to child", 1),
+        ]
+    } else {
+        vec![hint("ctrl-\\ ctrl-n", "NORMAL", 0)]
+    };
+    let mut row = keys(chip(editor), hints);
+    row.context = status::terminal_label(editor);
+    row.recording = editor.terminal_capture_enabled();
+    row.right = match editor
+        .terminal_launch_location(editor.current())
+        .and_then(|l| l.filesystem.endpoint())
+    {
+        Some(endpoint) => Some(printable_text(format!("ssh:{}", endpoint.host())).into_owned()),
+        None => editor
+            .git()
+            .and_then(|git| git.head_branch.as_ref())
+            .map(|branch| printable_text(branch.as_str()).into_owned()),
+    };
+    let (line, col) = editor
+        .terminal_frame(editor.current())
+        .map_or((1, 1), |frame| {
+            (
+                usize::from(frame.cursor.row).saturating_add(1),
+                usize::from(frame.cursor.column).saturating_add(1),
+            )
+        });
+    row.position = Some(format!("{line}:{col}"));
+    row
+}
+
+fn picker(editor: &Editor) -> Option<KeyRow> {
+    let glue = editor.picker()?;
+    let p = &glue.picker;
+    if let Some(suggestions) = &glue.suggestions {
+        let mut hints = vec![KeyHint {
+            short: Some(("enter", "accept")),
+            ..hint("enter", "accept suggestion", 0)
+        }];
+        if suggestions.items.len() > 1 {
+            hints.push(hint("↑↓", "choose", 1));
+        }
+        hints.push(hint("esc", "dismiss", 0));
+        return Some(keys(chip(editor), hints));
+    }
+    let normal = p.input_normal();
+    let search = p.kind == Kind::Search;
+    let replacing = search && p.replacement_visible && p.field == Field::Replace;
+    let read_only = editor
+        .search_scope()
+        .is_some_and(|scope| scope.root.local_path().is_none());
+    let selected = p.current().is_some();
+    let ready = p.error.is_none() && !glue.query_diagnosed() && !glue.partial_coverage;
+    let included = p.rows.len() > p.excluded_count();
+    let mut hints = Vec::new();
+    let can_open = p.error.is_none()
+        && !glue.query_diagnosed()
+        && (selected || p.streaming || glue.rank_pending.is_some());
+    let (enter, accepts) = match p.kind {
+        Kind::RemoteAddress => (
+            "connect",
+            p.error.is_none() && !p.input.text().trim().is_empty(),
+        ),
+        Kind::RemoteHosts => ("choose", can_open),
+        Kind::Theme | Kind::TabSize => ("apply", can_open),
+        Kind::Branches => ("switch", can_open),
+        Kind::Actions => ("run", can_open),
+        Kind::Search if replacing => (
+            "review",
+            ready && !read_only && included && glue.has_replace_target(),
+        ),
+        Kind::Files
+        | Kind::Buffers
+        | Kind::Symbols
+        | Kind::WorkspaceSymbols
+        | Kind::Jumps
+        | Kind::Diagnostics
+        | Kind::Locations
+        | Kind::Search => ("open", can_open),
+    };
+    if accepts {
+        hints.push(hint("enter", enter, 0));
+    }
+    if search {
+        if !read_only {
+            if p.replacement_visible {
+                hints.push(hint("tab", "field", 1));
+            }
+            hints.push(chord(
+                "ctrl-t",
+                "^t",
+                if p.replacement_visible {
+                    "hide replace"
+                } else {
+                    "replace"
+                },
+                1,
+            ));
+        }
+        if p.current()
+            .is_some_and(|item| matches!(item.payload, strop_picker::Payload::Grep { .. }))
+        {
+            hints.extend([
+                chord("ctrl-x", "^x", "toggle hit", 2),
+                chord("ctrl-d", "^d", "toggle file", 3),
+            ]);
+        }
+    } else if p.rows.len() > 1 {
+        hints.push(hint("↑↓", "move", 2));
+    }
+    if matches!(p.kind, Kind::Search | Kind::Locations | Kind::Diagnostics)
+        && ready
+        && (p.streaming || included)
+    {
+        hints.push(chord("ctrl-o", "^o", "collect", 2));
+    }
+    if !normal
+        && !glue.field_keys.register
+        && matches!(
+            p.kind,
+            Kind::Files
+                | Kind::Buffers
+                | Kind::Jumps
+                | Kind::Symbols
+                | Kind::WorkspaceSymbols
+                | Kind::Actions
+                | Kind::TabSize
+        )
+        && editor.can_paste_picker_yank()
+    {
+        hints.push(chord("ctrl-r \"", "^r \"", "paste yank", 3));
+    }
+    let schema = p.kind.schema();
+    if !normal
+        && !schema.is_plain()
+        && p.field == Field::Search
+        && glue.query.as_deref().map_or_else(
+            || p.input.text().is_empty(),
+            |query| strop_picker::query::suggest::has_suggestions(query, p.input.cursor(), schema),
+        )
+    {
+        hints.push(chord("ctrl-space", "^space", "filters", 4));
+    }
+    hints.push(hint("esc", if normal { "close" } else { "keys" }, 0));
+    Some(keys(chip(editor), hints))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use strop_core::{frontend_input::Key, Buffer};
+
+    fn hints(editor: &Editor, owner: &str) -> Vec<(&'static str, &'static str)> {
+        let Some(BottomRow::Keys(row)) = bottom_row(editor) else {
+            panic!("expected {owner} keys: {}", editor.message())
+        };
+        assert_eq!(row.chip.label, owner);
+        row.hints.iter().map(|h| (h.keys, h.label)).collect()
+    }
+
+    #[test]
+    fn command_question_and_document_take_turns() {
+        for answer in ["y", "n", "a", "q", "l"] {
+            let mut e = Editor::new_in(Buffer::from_text("a a\n"), "/project".into());
+            e.feed_text(":s/a/X/gc");
+            assert!(bottom_row(&e).is_none());
+            e.feed(Key::Enter);
+            let offered = hints(&e, "CONFIRM");
+            assert!(offered.iter().any(|(key, _)| *key == answer));
+            let first = e.confirm_range().unwrap();
+            e.feed_text(answer);
+            assert_ne!(e.confirm_range(), Some(first));
+            if e.confirm_range().is_some() {
+                e.feed(Key::Esc);
+            }
+            assert!(matches!(bottom_row(&e), Some(BottomRow::Status(_))));
+        }
+    }
+
+    #[test]
+    fn files_navigation_paste_suggestions_and_both_escapes_are_live() {
+        let root = tempfile::tempdir().unwrap();
+        for name in ["one", "two"] {
+            std::fs::write(root.path().join(name), "ok\n").unwrap();
+        }
+        let mut e = Editor::new_in(Buffer::from_text("one\n"), root.path().to_owned());
+        e.feed_text("yiw");
+        e.open_picker(strop_picker::Listing::Files);
+        e.wait_picker();
+        let offered = hints(&e, "FILES");
+        assert_eq!(
+            offered,
+            [
+                ("enter", "open"),
+                ("↑↓", "move"),
+                ("ctrl-r \"", "paste yank"),
+                ("ctrl-space", "filters"),
+                ("esc", "keys")
+            ]
+        );
+        e.feed(Key::Down);
+        assert_eq!(e.picker().unwrap().picker.selected, 1);
+        e.feed(Key::Up);
+        assert_eq!(e.picker().unwrap().picker.selected, 0);
+        e.feed(Key::CtrlSpace);
+        assert_eq!(
+            hints(&e, "FILES"),
+            [
+                ("enter", "accept suggestion"),
+                ("↑↓", "choose"),
+                ("esc", "dismiss")
+            ]
+        );
+        e.feed(Key::Down);
+        assert_eq!(
+            e.picker().unwrap().suggestions.as_ref().unwrap().selected,
+            1
+        );
+        e.feed(Key::Esc);
+        assert_eq!(hints(&e, "FILES"), offered);
+        e.feed(Key::CtrlR);
+        e.feed(Key::Char('"'));
+        e.wait_picker();
+        assert_eq!(e.picker().unwrap().picker.input.text(), "one");
+        assert!(!hints(&e, "FILES").contains(&("ctrl-space", "filters")));
+        e.feed(Key::Home);
+        assert!(hints(&e, "FILES").contains(&("ctrl-space", "filters")));
+        e.feed(Key::Enter);
+        e.wait_io().unwrap();
+        assert_eq!(
+            e.buf().path.as_deref(),
+            Some(root.path().join("one").as_path())
+        );
+        e.open_picker(strop_picker::Listing::Files);
+        e.feed(Key::CtrlSpace);
+        e.feed(Key::Enter);
+        assert!(e.picker().unwrap().picker.input.text().ends_with(':'));
+        e.feed(Key::Esc);
+        assert_eq!(hints(&e, "FILES").last(), Some(&("esc", "close")));
+        e.feed(Key::Esc);
+        assert!(!e.picker_open());
+    }
+
+    #[test]
+    fn multiline_yanks_are_not_offered_to_a_single_line_field() {
+        let mut e = Editor::new_in(Buffer::from_text("one\ntwo\n"), "/project".into());
+        e.feed_text("2yy");
+        e.open_picker(strop_picker::Listing::Buffers);
+        assert!(!hints(&e, "BUFFERS").contains(&("ctrl-r \"", "paste yank")));
+    }
+
+    #[test]
+    fn search_exclusions_gate_collection_and_review_actions() {
+        let root = tempfile::tempdir().unwrap();
+        let file = root.path().join("hit.txt");
+        std::fs::write(&file, "alpha foo\n").unwrap();
+        let mut e = Editor::new_in(Buffer::from_text(""), root.path().to_owned());
+        e.open_fixture(&file).unwrap();
+        e.open_search(false);
+        e.paste_bracketed("foo");
+        e.wait_picker();
+        let offered = hints(&e, "SEARCH");
+        for hint in [
+            ("ctrl-x", "toggle hit"),
+            ("ctrl-d", "toggle file"),
+            ("ctrl-t", "replace"),
+            ("ctrl-o", "collect"),
+        ] {
+            assert!(offered.contains(&hint));
+        }
+        for key in [Key::CtrlX, Key::CtrlD] {
+            e.feed(key);
+            assert!(!hints(&e, "SEARCH").contains(&("ctrl-o", "collect")));
+            e.feed(key);
+            assert!(hints(&e, "SEARCH").contains(&("ctrl-o", "collect")));
+        }
+        e.feed(Key::CtrlT);
+        e.paste_bracketed("bar");
+        assert!(hints(&e, "SEARCH").contains(&("tab", "field")));
+        e.feed(Key::Tab);
+        assert!(hints(&e, "SEARCH").contains(&("enter", "open")));
+        e.feed(Key::Tab);
+        assert!(hints(&e, "SEARCH").contains(&("enter", "review")));
+        e.feed(Key::Enter);
+        e.wait_io().unwrap();
+        assert_eq!(hints(&e, "REVIEW"), [("enter", "apply"), ("q", "cancel")]);
+        e.feed(Key::Enter);
+        e.wait_io().unwrap();
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "alpha bar\n");
+        assert_eq!(hints(&e, "REVIEW"), [("u", "revert"), ("q", "close")]);
+        e.feed_text("u");
+        e.wait_io().unwrap();
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "alpha foo\n");
+    }
+
+    #[test]
+    fn remote_search_never_promises_replacement() {
+        let mut e = Editor::new_in(Buffer::from_text(""), "/project".into());
+        let root = strop_workspace::ResourceLocation::remote(
+            strop_workspace::RemoteEndpoint::parse("ssh://fixture").unwrap(),
+            "/srv/app".into(),
+        );
+        e.open_search_in(crate::editor::picker::SearchScope { root }, false);
+        assert_eq!(
+            hints(&e, "SEARCH"),
+            [("ctrl-space", "filters"), ("esc", "keys")]
+        );
+    }
+
+    #[test]
+    fn folder_keys_follow_the_active_entry_and_draft() {
+        let root = tempfile::tempdir().unwrap();
+        std::fs::create_dir(root.path().join("child")).unwrap();
+        std::fs::write(root.path().join("child/file"), "ok\n").unwrap();
+        let mut e = Editor::new_in(Buffer::from_text(""), root.path().to_owned());
+        e.feed_text(":e child<cr>");
+        e.wait_io().unwrap();
+        assert_eq!(
+            hints(&e, "FOLDER"),
+            [("enter", "open"), ("-", "up"), ("g.", "dotfiles")]
+        );
+        let hidden = e.directory().unwrap().show_hidden;
+        e.feed_text("g.");
+        e.wait_io().unwrap();
+        assert_ne!(e.directory().unwrap().show_hidden, hidden);
+        e.feed_text("-");
+        e.wait_io().unwrap();
+        assert_eq!(e.directory().unwrap().location.path, root.path());
+        e.feed(Key::Enter);
+        e.wait_io().unwrap();
+        e.feed_text("onew.txt<esc>");
+        assert_eq!(hints(&e, "FOLDER"), [("-", "up"), (":w", "review")]);
+        e.feed_text(":w<cr>");
+        e.wait_io().unwrap();
+        assert!(hints(&e, "REVIEW").contains(&("q", "cancel")));
+        e.feed_text("q");
+        assert!(e.directory().is_some());
+        assert!(!root.path().join("child/new.txt").exists());
+    }
+
+    #[test]
+    fn undo_header_is_not_a_revision_and_cards_do_not_take_the_row() {
+        let mut e = Editor::new_in(Buffer::from_text("one\n"), "/project".into());
+        e.feed_text("A!<esc> ugg");
+        assert_eq!(hints(&e, "UNDO"), [("j k", "move"), ("q", "close")]);
+        e.feed_text("j");
+        assert!(hints(&e, "UNDO").contains(&("enter", "restore")));
+        e.feed_text("kq");
+        assert!(matches!(bottom_row(&e), Some(BottomRow::Status(_))));
+        e.fixture_set_hover_card(Some("docs".into()));
+        assert!(matches!(bottom_row(&e), Some(BottomRow::Status(_))));
+    }
+}

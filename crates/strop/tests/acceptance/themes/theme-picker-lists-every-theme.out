@@ -20,8 +20,8 @@
 ~       copper ● applied                                                        
 ~       Warm charcoal, ivory and copper;                                        
 ~       the default                                                             
-~       enter  apply   esc  close                                               
 ~                                                                               
 ~                                                                               
 ~                                                                               
-  THEME     [scratch]                                                100%  1:1  
+~                                                                               
+  THEME     enter apply   ↑↓ move   esc keys                                    

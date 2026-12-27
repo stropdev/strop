@@ -21,7 +21,7 @@
  › terminal refused: this buffer belongs to ssh://build-host/srv/project and a  
    remote terminal needs an admitted worker on that host — run :remote worker   
    to admit one, or :terminal-local for a shell on this machine; the full text …
-  NORMAL    src/render/statusline.rs                                 50%  10:1  
+  NORMAL   src/render/statusline.rs                                       10:1  
 
   0: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 51:#4e5448/#f7f4ed+i 22:reset/#f7f4ed 1:reset/reset
   1: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 3:#4e5448/#f7f4ed+i 70:reset/#f7f4ed 1:reset/reset
@@ -46,4 +46,4 @@
  20: 3:#1d2320/#efebe1+b 75:#1d2320/#efebe1 2:reset/#efebe1
  21: 3:#1d2320/#efebe1+b 74:#1d2320/#efebe1 3:reset/#efebe1
  22: 3:#1d2320/#efebe1+b 77:#1d2320/#efebe1
- 23: 10:#424943/#efebe1+b 2:reset/#efebe1 11:#424943/#efebe1 13:#1d2320/#efebe1 32:reset/#efebe1 4:#4e5448/#efebe1 2:reset/#efebe1 6:#9a4a1e/#efebe1+b
+ 23: 10:#424943/#efebe1+b 1:reset/#efebe1 11:#4e5448/#efebe1 13:#1d2320/#efebe1+b 39:reset/#efebe1 6:#9a4a1e/#efebe1+b

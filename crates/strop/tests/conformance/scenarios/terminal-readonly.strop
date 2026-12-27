@@ -3,7 +3,7 @@
 #! staged
 #! open file
 #! expect "git status [RO]"
-#! expect "term://"
+#! expect "sh in work"
 #! expect-terminal "TERMINAL"
 #! expect-no-terminal "built without terminal support"
 #! text-only

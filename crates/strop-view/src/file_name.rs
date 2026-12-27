@@ -23,7 +23,7 @@ pub(crate) enum Role {
     /// The subject of a surface: grep group headers, pane titles, the
     /// preview header, the recovery card, a directory buffer's own path.
     Heading,
-    /// One of many: picker rows, the statusline, git file lists,
+    /// One of many: picker rows, git file lists,
     /// diagnostic locations.
     Row,
 }

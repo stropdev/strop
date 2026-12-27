@@ -1,6 +1,6 @@
  symbols                                                                      3 
   ❯ ▏                                                                           
-  kind:fn language:rust path:src/ glob:"**/*.rs" · ctrl-space lists all         
+  kind:fn language:rust path:src/ glob:"**/*.rs"                                
   ▌ struct  Modeline          :8  │ src/render/statusline.rs:8                  
     impl    impl Modeline    :14  │   2  //!                                    
     meth    gather           :15  │   3  //! Every width is a display cell, ne  
@@ -20,8 +20,8 @@
                                   │  17          // the filename must survive   
                                   │  18          Self { chip, dirty: path.exis  
                                   │  19      }                                  
-  enter  open   ↑↓  move   ctrl-r "  paste yank   esc  close                    
- SYMBOLS    src/render/statusline.rs                                  5%   1:1  
+                                                                                
+ SYMBOLS    enter open   ↑↓ move   ctrl-space filters   esc keys                
 
   0: 9:#1d2320/#efebe1+b 68:reset/#efebe1 3:#4e5448/#efebe1
   1: 2:reset/#efebe1 2:#1d2320/#efebe1 1:#9a4a1e/#efebe1 75:reset/#efebe1
@@ -45,5 +45,5 @@
  19: 34:reset/#efebe1 1:#a39f96/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 8:#1d2320/#efebe1 29:#4e5448/#efebe1+i 2:reset/#efebe1
  20: 34:reset/#efebe1 1:#a39f96/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 13:#1d2320/#efebe1 1:#424943/#efebe1 5:#1d2320/#efebe1 1:#424943/#efebe1 6:#1d2320/#efebe1 1:#424943/#efebe1 5:#1d2320/#efebe1 1:#424943/#efebe1 4:#1d2320/#efebe1 2:reset/#efebe1
  21: 34:reset/#efebe1 1:#a39f96/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 4:#1d2320/#efebe1 1:#424943/#efebe1 34:reset/#efebe1
- 22: 1:reset/#efebe1 7:#1d2320/#e2ddd1+b 5:#4e5448/#efebe1 2:reset/#efebe1 4:#1d2320/#e2ddd1+b 5:#4e5448/#efebe1 2:reset/#efebe1 10:#1d2320/#e2ddd1+b 11:#4e5448/#efebe1 2:reset/#efebe1 5:#1d2320/#e2ddd1+b 6:#4e5448/#efebe1 20:reset/#efebe1
- 23: 10:#f9f8f4/#99ad9e+b 2:reset/#f2efe7 11:#a4a6a0/#f2efe7 13:#949590/#f2efe7 32:reset/#f2efe7 4:#aaaba2/#f2efe7 2:reset/#f2efe7 6:#cca78f/#f2efe7+b
+ 22: 80:reset/#efebe1
+ 23: 10:#ffffff/#28583f+b 2:reset/#efebe1 5:#1d2320/#efebe1+b 1:reset/#efebe1 4:#4e5448/#efebe1 3:reset/#efebe1 2:#1d2320/#efebe1+b 1:reset/#efebe1 4:#4e5448/#efebe1 3:reset/#efebe1 10:#1d2320/#efebe1+b 1:reset/#efebe1 7:#4e5448/#efebe1 3:reset/#efebe1 3:#1d2320/#efebe1+b 1:reset/#efebe1 4:#4e5448/#efebe1 16:reset/#efebe1

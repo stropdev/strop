@@ -13,6 +13,7 @@ mod directory;
 mod echo;
 mod focus;
 mod keycards;
+mod keyrow;
 mod marks;
 mod overlays;
 mod panes;
@@ -25,14 +26,15 @@ pub use cmdline::cmdline_view;
 pub use echo::{active_caret, caret_cell, echo_view};
 pub use focus::text_input;
 pub use keycards::{completion_view, which_key};
+pub use keyrow::bottom_row;
 pub use panes::pane_body;
-pub use status::{chip, status_line};
+pub use status::chip;
 
 /// The view of `editor` as it stands after preparation.
 pub fn view(editor: &Editor) -> View<'_> {
     View {
         tab_line: tab_line(editor),
-        status: status_line(editor),
+        bottom: bottom_row(editor),
         cmdline: cmdline_view(editor),
         echo: echo_view(editor),
         caret: active_caret(editor),

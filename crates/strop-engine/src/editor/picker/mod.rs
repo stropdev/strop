@@ -171,6 +171,10 @@ impl PickerGlue {
         }
     }
 
+    pub(crate) fn has_replace_target(&self) -> bool {
+        self.replace_target.is_some()
+    }
+
     /// The field holds a query that is not Ready: its first diagnostic
     /// is on the card and the list stays as it was (0109 decision 3).
     pub(crate) fn query_diagnosed(&self) -> bool {

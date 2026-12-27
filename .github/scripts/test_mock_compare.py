@@ -57,6 +57,15 @@ class MockCompare(unittest.TestCase):
             Cell("u", "#ffffff", "#000000", underline=True),
         ])
 
+    def test_private_terminal_does_not_return_an_old_command_frame(self):
+        frame = {"columns": 1, "rows": 1, "cells": [[[1, ":", 0, 0, 0, 0, False]]]}
+        records = [{"kind": "check", "value": frame}, {"kind": "opaque", "scope": "terminal"}]
+        with tempfile.TemporaryDirectory() as root:
+            log = Path(root) / "trace"
+            log.write_text("".join(json.dumps({"fields": f}) + "\n" for f in records))
+            with self.assertRaisesRegex(ValueError, "terminal.*stale"):
+                M["last_frame"](log, "#ffffff", "#000000")
+
     def test_last_check_expands_runs_and_compares_roles(self):
         record = {
             "fields": {

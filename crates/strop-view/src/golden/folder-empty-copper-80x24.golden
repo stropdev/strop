@@ -21,7 +21,7 @@
                                                                                 
                                                                                 
                                                                                 
-  NORMAL    docs/guide/                                     0 items  100%  1:1  
+  FOLDER   docs/guide/  - up   g. dotfiles                              0 items 
 
   0: 1:#e8985f/#262422+b 5:#e8985f/#262422 45:#968f85/#262422 28:#262422/#262422 1:reset/reset
   1: 79:reset/#201e1c 1:reset/reset
@@ -46,4 +46,4 @@
  20: 79:reset/#201e1c 1:reset/reset
  21: 79:reset/#201e1c 1:reset/reset
  22: 79:reset/#201e1c 1:reset/reset
- 23: 10:#d0cabf/#2a2826+b 2:reset/#2a2826 5:#d0cabf/#2a2826 6:#efebe3/#2a2826 37:reset/#2a2826 7:#968f85/#2a2826 2:reset/#2a2826 4:#968f85/#2a2826 2:reset/#2a2826 5:#e8985f/#2a2826+b
+ 23: 10:#d0cabf/#2a2826+b 1:reset/#2a2826 11:#efebe3/#2a2826+b 2:reset/#2a2826 1:#efebe3/#2a2826+b 1:reset/#2a2826 2:#968f85/#2a2826 3:reset/#2a2826 2:#efebe3/#2a2826+b 1:reset/#2a2826 8:#968f85/#2a2826 30:reset/#2a2826 7:#968f85/#2a2826 1:reset/#2a2826

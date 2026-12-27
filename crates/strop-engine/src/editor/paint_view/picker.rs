@@ -19,9 +19,6 @@ pub(super) fn picker_view(editor: &Editor) -> Option<PickerView<'_>> {
             selected: list.selected,
         }),
         prepared,
-        read_only_search: editor
-            .search_scope()
-            .is_some_and(|scope| scope.root.local_path().is_none()),
         replacer: editor.search_replacer(),
         cwd: editor.cwd(),
         tab_widths: TabWidths::new(|location| editor.tab_width_for_location(location)),

@@ -25,6 +25,8 @@ use strop_terminal::{
 #[derive(Debug, Clone)]
 pub struct TerminalDocument {
     pub session: SessionId,
+    /// The launched command or shell, independent of child-reported titles.
+    pub(crate) program: String,
     /// Immutable admitted launch identity. Shell titles and reported cwd never mutate it.
     pub launch: strop_workspace::ResourceLocation,
     /// The published frame whose projection is the buffer's text — the
@@ -365,6 +367,7 @@ impl Editor {
         document.source = super::DocumentSource::Terminal(Box::new(TerminalDocument {
             session,
             launch: launch.clone(),
+            program: "sh".into(),
             frame: Some(frame),
         }));
         let id = self.docs.try_insert(document).unwrap();

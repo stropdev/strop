@@ -21,7 +21,7 @@
    9      chip: String,                │   9      chip: String,                 
   10      dirty: bool,                 │  10      dirty: bool,                  
   11      line: usize,                 │  11      line: usize,                  
-  NORMAL    src/render/statusline.rs                                  5%   1:1  
+  NORMAL   src/render/statusline.rs                                        1:1  
 
   0: 2:#a39f96/#f7f4ed 9:#4e5448/#f7f4ed 13:#4e5448/#f7f4ed+b 2:reset/#f7f4ed 3:#a39f96/#f7f4ed 9:#4e5448/#f7f4ed 13:#4e5448/#f7f4ed+b 2:reset/#f7f4ed 1:#a39f96/#f7f4ed 2:#4e5448/#f7f4ed 2:#1d2320/#f7f4ed 7:#424943/#f7f4ed 13:#1d2320/#f7f4ed+b 2:reset/#f7f4ed
   1: 1:#4e5448/#f7f4ed+b 5:#9a4a1e/#f7f4ed 1:#4e5448/#a39f96+i 18:#4e5448/#f7f4ed+i 1:#817d74/#f7f4ed 1:#a39f96/#f7f4ed 1:#4e5448/#f7f4ed+b 5:#9a4a1e/#f7f4ed 1:#4e5448/#a39f96+i 18:#4e5448/#f7f4ed+i 1:#817d74/#f7f4ed 1:#a39f96/#f7f4ed 1:#4e5448/#f1ede4+b 4:#ffffff/#9a4a1e+b 1:#9a4a1e/#f1ede4 19:#4e5448/#f1ede4+i 1:#817d74/#f7f4ed
@@ -46,4 +46,4 @@
  20: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 8:#1d2320/#f7f4ed 1:#424943/#f7f4ed 1:#1d2320/#f7f4ed 6:#0d5c74/#f7f4ed 1:#424943/#f7f4ed 15:reset/#f7f4ed 1:reset/reset 1:#a39f96/#f7f4ed 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 8:#1d2320/#f7f4ed 1:#424943/#f7f4ed 1:#1d2320/#f7f4ed 6:#0d5c74/#f7f4ed 1:#424943/#f7f4ed 16:reset/#f7f4ed 1:reset/reset
  21: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 9:#1d2320/#f7f4ed 1:#424943/#f7f4ed 1:#1d2320/#f7f4ed 4:#0d5c74/#f7f4ed 1:#424943/#f7f4ed 16:reset/#f7f4ed 1:reset/reset 1:#a39f96/#f7f4ed 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 9:#1d2320/#f7f4ed 1:#424943/#f7f4ed 1:#1d2320/#f7f4ed 4:#0d5c74/#f7f4ed 1:#424943/#f7f4ed 17:reset/#f7f4ed 1:reset/reset
  22: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 16:#1d2320/#f7f4ed 16:reset/#f7f4ed 1:reset/reset 1:#a39f96/#f7f4ed 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 16:#1d2320/#f7f4ed 17:reset/#f7f4ed 1:reset/reset
- 23: 10:#424943/#efebe1+b 2:reset/#efebe1 11:#424943/#efebe1 13:#1d2320/#efebe1 32:reset/#efebe1 4:#4e5448/#efebe1 2:reset/#efebe1 6:#9a4a1e/#efebe1+b
+ 23: 10:#424943/#efebe1+b 1:reset/#efebe1 11:#4e5448/#efebe1 13:#1d2320/#efebe1+b 39:reset/#efebe1 6:#9a4a1e/#efebe1+b

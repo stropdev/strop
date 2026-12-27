@@ -14,6 +14,7 @@ macro_rules! scenarios {
 }
 
 scenarios! {
+    bottom_row,
     bracketed_paste_in_normal,
     clipboard_put,
     clipboard_yank,

@@ -19,7 +19,7 @@ fn asking(answers: &str) -> crate::editor::Editor {
 fn the_question_owns_input_and_points_at_the_match() {
     let e = asking("");
     assert_eq!(e.input_owner(), InputOwner::SubstituteConfirm);
-    assert_eq!(e.message(), "replace with X (y/n/a/q/l)?");
+    assert_eq!(e.message(), "replace with X?");
     assert_eq!(e.confirm_range(), Some(Range::charwise(0, 1)));
     assert_eq!(e.head(), 0);
     assert_eq!(text(&e), TEXT, "nothing changes before an answer");
@@ -86,7 +86,7 @@ fn any_other_key_asks_again_and_is_not_typed() {
     let mut e = asking("x");
     assert_eq!(text(&e), TEXT);
     assert_eq!(e.input_owner(), InputOwner::SubstituteConfirm);
-    assert_eq!(e.message(), "replace with X (y/n/a/q/l)?");
+    assert_eq!(e.message(), "replace with X?");
     e.feed(Key::Enter);
     assert_eq!(e.confirm_range(), Some(Range::charwise(0, 1)));
 }
@@ -103,7 +103,7 @@ fn answering_every_match_ends_the_question() {
 fn the_replacement_asked_about_is_the_expanded_one() {
     let mut e = editor("key=value\n");
     e.feed_text(":s/\\(key\\)=\\(value\\)/\\2=\\1/c<cr>");
-    assert_eq!(e.message(), "replace with value=key (y/n/a/q/l)?");
+    assert_eq!(e.message(), "replace with value=key?");
     e.feed_text("y");
     assert_eq!(text(&e), "value=key\n");
 }

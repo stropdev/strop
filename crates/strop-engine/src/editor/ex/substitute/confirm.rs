@@ -91,7 +91,7 @@ fn present_confirm(editor: &mut Editor) {
     let (Some(range), Some(edit)) = (confirm.current(), confirm.remaining.front()) else {
         return;
     };
-    let question = format!("replace with {} (y/n/a/q/l)?", edit.text);
+    let question = format!("replace with {}?", edit.text);
     editor.set_head(range.start.get());
     editor.scroll_to_cursor(editor.view_rows());
     editor.message = question;

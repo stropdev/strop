@@ -35,7 +35,7 @@ fn paint(preview: Option<PreviewView>) -> String {
     let cwd = std::path::Path::new("/work");
     let view = View {
         tab_line: TabLine::default(),
-        status: None,
+        bottom: None,
         cmdline: None,
         echo: None,
         caret: None,
@@ -43,6 +43,7 @@ fn paint(preview: Option<PreviewView>) -> String {
         which_key: None,
         completion: None,
         focus: Focus {
+            source_position: false,
             geometry,
             theme: strop_core::theme::ThemeId::Copper,
             terminal_input: false,
@@ -61,7 +62,6 @@ fn paint(preview: Option<PreviewView>) -> String {
             status_row: "",
             suggestions: None,
             prepared: Some(prepared),
-            read_only_search: false,
             replacer: None,
             cwd,
             tab_widths: TabWidths::new(|_| 4),

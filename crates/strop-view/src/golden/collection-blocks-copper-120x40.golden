@@ -37,7 +37,7 @@
    4      let token_4 = parse_token(input, 4);                                                                         ▐
    5      let value_5 = compute(5);                                                                                    ▐
    6      let value_6 = compute(6);                                                                                     
-  NORMAL    collection: search token                                                                         71%  30:1  
+  NORMAL   collection: search token                                                                               30:1  
 
   0: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 4:#efebe3/#201e1c 3:#a9c3cf/#201e1c 1:#efebe3/#201e1c 5:#efebe3/#2f4440 3:#efebe3/#201e1c 1:#d0cabf/#201e1c 7:#efebe3/#201e1c 5:#efebe3/#2f4440 1:#d0cabf/#201e1c 5:#efebe3/#201e1c 1:#d0cabf/#201e1c 1:#efebe3/#201e1c 1:#b9cf9b/#201e1c 2:#d0cabf/#201e1c 73:reset/#201e1c 1:reset/reset
   1: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 4:#efebe3/#201e1c 3:#a9c3cf/#201e1c 9:#efebe3/#201e1c 1:#d0cabf/#201e1c 8:#efebe3/#201e1c 1:#d0cabf/#201e1c 1:#b9cf9b/#201e1c 2:#d0cabf/#201e1c 84:reset/#201e1c 1:reset/reset
@@ -78,4 +78,4 @@
  36: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 4:#efebe3/#201e1c 3:#a9c3cf/#201e1c 1:#efebe3/#201e1c 5:#efebe3/#2f4440 3:#efebe3/#201e1c 1:#d0cabf/#201e1c 7:#efebe3/#201e1c 5:#efebe3/#2f4440 1:#d0cabf/#201e1c 5:#efebe3/#201e1c 1:#d0cabf/#201e1c 1:#efebe3/#201e1c 1:#b9cf9b/#201e1c 2:#d0cabf/#201e1c 73:reset/#201e1c 1:#807b75/#201e1c
  37: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 4:#efebe3/#201e1c 3:#a9c3cf/#201e1c 9:#efebe3/#201e1c 1:#d0cabf/#201e1c 8:#efebe3/#201e1c 1:#d0cabf/#201e1c 1:#b9cf9b/#201e1c 2:#d0cabf/#201e1c 84:reset/#201e1c 1:#807b75/#201e1c
  38: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 4:#efebe3/#201e1c 3:#a9c3cf/#201e1c 9:#efebe3/#201e1c 1:#d0cabf/#201e1c 8:#efebe3/#201e1c 1:#d0cabf/#201e1c 1:#b9cf9b/#201e1c 2:#d0cabf/#201e1c 84:reset/#201e1c 1:reset/reset
- 39: 10:#d0cabf/#2a2826+b 2:reset/#2a2826 24:#efebe3/#2a2826 72:reset/#2a2826 4:#968f85/#2a2826 2:reset/#2a2826 6:#e8985f/#2a2826+b
+ 39: 10:#d0cabf/#2a2826+b 1:reset/#2a2826 24:#efebe3/#2a2826+b 79:reset/#2a2826 6:#e8985f/#2a2826+b

@@ -15,7 +15,7 @@
   15  }                                                                         
 ~                                                                               
 ~                                                                               
-  NORMAL    main.c                                        Spaces:2    6%   1:1  
+  NORMAL   main.c                                               Spaces:2   1:1  
 
   0: 1:#968f85/#262422+b 4:#1f130b/#e8985f+b 1:#e8985f/#262422 3:#efebe3/#262422 70:#262422/#262422 1:reset/reset
   1: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 28:#efebe3/#201e1c 45:reset/#201e1c 1:reset/reset
@@ -34,4 +34,4 @@
  14: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 1:#efebe3/#201e1c 72:reset/#201e1c 1:reset/reset
  15: 1:#625d57/#201e1c 78:reset/#201e1c 1:reset/reset
  16: 1:#625d57/#201e1c 78:reset/#201e1c 1:reset/reset
- 17: 10:#d0cabf/#2a2826+b 2:reset/#2a2826 6:#efebe3/#2a2826 40:reset/#2a2826 8:#968f85/#2a2826 2:reset/#2a2826 4:#968f85/#2a2826 2:reset/#2a2826 6:#e8985f/#2a2826+b
+ 17: 10:#d0cabf/#2a2826+b 1:reset/#2a2826 6:#efebe3/#2a2826+b 47:reset/#2a2826 8:#968f85/#2a2826 2:reset/#2a2826 6:#e8985f/#2a2826+b

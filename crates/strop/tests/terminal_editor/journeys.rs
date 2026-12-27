@@ -72,9 +72,9 @@ fn two_escapes_in_one_write_close_a_picker() {
     let mut tui = Tui::start(directory.path(), &trace);
     tui.until(|screen| screen.contains("NORMAL"));
     tui.send(b" f");
-    tui.until(|screen| screen.contains("FILES") && screen.contains("esc  close"));
+    tui.until(|screen| screen.contains("FILES") && screen.contains("esc keys"));
     tui.send(b"\x1b\x1b");
-    tui.until(|screen| screen.contains("NORMAL") && !screen.contains("esc  close"));
+    tui.until(|screen| screen.contains("NORMAL") && !screen.contains("FILES"));
     tui.send(b":q\r");
     tui.expect_clean_exit("the editor did not exit cleanly");
 }
@@ -128,7 +128,7 @@ fn quitting_on_scratch_forgets_closed_buffers_but_keeps_recent_visits() {
             })
     });
     third.send(b"\x1b\x1b");
-    third.until(|screen| screen.contains("NORMAL") && !screen.contains("esc  close"));
+    third.until(|screen| screen.contains("NORMAL") && !screen.contains("FILES"));
     third.send(b":qa\r");
     third.expect_clean_exit("quit the fresh session");
 }

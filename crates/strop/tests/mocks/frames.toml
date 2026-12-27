@@ -74,6 +74,7 @@ script = "code.strop"
 cursor = [14, 11]
 
 [modeline-new-100]
+terminal_capture = ["modeline-terminal.strop"]
 mock = "docs/rfcs/2026-12-24-flow-by-flow/modeline-new-100.svg"
 issue = 1038
 fixture = "tally"

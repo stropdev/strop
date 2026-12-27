@@ -129,7 +129,7 @@ fn the_cut_drops_outer_segments_then_cuts_the_innermost() {
 }
 
 #[test]
-fn the_innermost_is_secondary_the_outer_and_separator_muted() {
+fn the_innermost_is_secondary_the_outer_muted_and_separator_faint() {
     let mut e = outlined("main");
     at_line(&mut e, IN_FIT);
     let t = tokens();
@@ -143,7 +143,7 @@ fn the_innermost_is_secondary_the_outer_and_separator_muted() {
     };
     let ink = |x: usize| grid[(x as u16, 3)].fg;
     assert_eq!(ink(column("impl Modeline")), t.muted);
-    assert_eq!(ink(column("›")), t.muted);
+    assert_eq!(ink(column("›")), t.faint);
     assert_eq!(ink(column("fit")), t.secondary);
 }
 
@@ -163,9 +163,8 @@ fn moving_the_cursor_moves_nothing_outside_the_slot() {
             at_line(&mut e, line);
             rows.push(cells(&row(&e, columns, 4)));
         }
-        // the percentage and the position change with the line: they
-        // are the row's last fields
-        let tail = rows[0].iter().position(|ch| *ch == '%').unwrap() - 3;
+        // The two-digit line field, colon and three column cells change.
+        let tail = usize::from(columns) - 6;
         let mut moved: Vec<usize> = Vec::new();
         for pair in rows.windows(2) {
             moved.extend(
@@ -209,7 +208,11 @@ fn the_row_fits_every_width_with_a_43_cell_breadcrumb() {
     let mut e = outlined("feature/modeline-design");
     at_line(&mut e, DEEP);
     let t = tokens();
-    let status = strop_engine::editor::paint_view::status_line(&e).unwrap();
+    let strop_paint::BottomRow::Status(status) =
+        strop_engine::editor::paint_view::bottom_row(&e).unwrap()
+    else {
+        panic!("expected the file row")
+    };
     let line = Modeline::gather(&status, &t);
     assert_eq!(
         line.scope

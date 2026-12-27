@@ -21,7 +21,7 @@
    9  │   chip: String,                                                         
   10  │   dirty: bool,                                                          
   11      line: usize,                                                          
-  NORMAL    src/render/statusline.rs                                 45%   9:1  
+  NORMAL   src/render/statusline.rs                                        9:1  
 
   0: 2:#625d57/#201e1c 13:#968f85/#201e1c 13:#968f85/#201e1c+b 52:#625d57/#201e1c
   1: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 51:#968f85/#201e1c+i 22:reset/#201e1c 1:#807b75/#201e1c
@@ -46,4 +46,4 @@
  20: 1:#968f85/#262422+b 4:#1f130b/#e8985f+b 1:#e8985f/#262422 1:#403d39/#262422 7:#efebe3/#262422 1:#d0cabf/#262422 1:#efebe3/#262422 6:#b5decc/#262422 1:#d0cabf/#262422 56:#262422/#262422 1:reset/reset
  21: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 1:#403d39/#201e1c 8:#efebe3/#201e1c 1:#d0cabf/#201e1c 1:#efebe3/#201e1c 4:#b5decc/#201e1c 1:#d0cabf/#201e1c 57:reset/#201e1c 1:reset/reset
  22: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 16:#efebe3/#201e1c 57:reset/#201e1c 1:reset/reset
- 23: 10:#d0cabf/#2a2826+b 2:reset/#2a2826 11:#d0cabf/#2a2826 13:#efebe3/#2a2826 32:reset/#2a2826 4:#968f85/#2a2826 2:reset/#2a2826 6:#e8985f/#2a2826+b
+ 23: 10:#d0cabf/#2a2826+b 1:reset/#2a2826 11:#968f85/#2a2826 13:#efebe3/#2a2826+b 39:reset/#2a2826 6:#e8985f/#2a2826+b

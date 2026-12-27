@@ -6,7 +6,8 @@
 use strop_core::{languages, symbol_kind};
 
 use super::lexer::{self, TokenKind};
-use super::schema::Schema;
+use super::schema::{Field, Schema};
+use std::ops::Range;
 
 /// One offered completion: the replacement text and the byte range it
 /// replaces. Suggestions replace the exact token/value span — never
@@ -14,13 +15,49 @@ use super::schema::Schema;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Suggestion {
     pub insert: String,
-    pub range: std::ops::Range<usize>,
+    pub range: Range<usize>,
     pub detail: String,
 }
 
 /// Suggest completions for the raw query at `caret` (byte offset), from
 /// what `schema` declares.
 pub fn suggest(query: &super::SearchQuery, caret: usize, schema: &Schema) -> Vec<Suggestion> {
+    let mut results = Vec::new();
+    visit(query, caret, schema, |candidate, range| {
+        let (insert, detail) = match candidate {
+            Candidate::Field(field) => (format!("{}:", field.key()), field.help().into()),
+            Candidate::Kind(spec) => (spec.value.into(), format!("symbol kind · {}", spec.chip)),
+            Candidate::Value(value, detail) => (value.into(), detail.into()),
+        };
+        results.push(Suggestion {
+            insert,
+            range,
+            detail,
+        });
+        false
+    });
+    results
+}
+
+/// Whether Ctrl-Space would open the suggestion list at this caret. The
+/// bottom row needs only the first match, not the formatted suggestions.
+pub fn has_suggestions(query: &super::SearchQuery, caret: usize, schema: &Schema) -> bool {
+    visit(query, caret, schema, |_, _| true)
+}
+
+enum Candidate {
+    Field(Field),
+    Kind(&'static symbol_kind::KindSpec),
+    Value(&'static str, &'static str),
+}
+
+/// Walk in menu order until the visitor returns true.
+fn visit(
+    query: &super::SearchQuery,
+    caret: usize,
+    schema: &Schema,
+    mut offer: impl FnMut(Candidate, Range<usize>) -> bool,
+) -> bool {
     let input = &query.source;
     let mut caret = caret.min(input.len());
     while !input.is_char_boundary(caret) {
@@ -38,117 +75,102 @@ pub fn suggest(query: &super::SearchQuery, caret: usize, schema: &Schema) -> Vec
             break;
         }
     }
+    let mut qualifiers = |prefix: &str, range: Range<usize>| {
+        schema.fields.iter().any(|&field| {
+            field.key().starts_with(prefix) && offer(Candidate::Field(field), range.clone())
+        })
+    };
     let Some(token) = at_token else {
-        // caret in whitespace after the last token: offer qualifiers
-        return qualifier_suggestions(schema, "", caret..caret);
+        return qualifiers("", caret..caret);
     };
     match &token.kind {
-        TokenKind::UnclosedQuote | TokenKind::Operator(_) | TokenKind::Paren { .. } => Vec::new(),
+        TokenKind::UnclosedQuote | TokenKind::Operator(_) | TokenKind::Paren { .. } => false,
         TokenKind::Word { text, quoted } => {
-            if *quoted {
-                return Vec::new();
-            }
-            // completing a qualifier key? "lang" → "language:"
-            if !text.contains(':') {
-                return qualifier_suggestions(
-                    schema,
-                    &input[token.range.start..caret],
-                    token.range.clone(),
-                );
-            }
-            Vec::new()
+            !quoted
+                && !text.contains(':')
+                && qualifiers(&input[token.range.start..caret], token.range.clone())
         }
         TokenKind::Qualifier { key, key_range, .. } => {
-            let value_start = key_range.end + 1;
+            // A negated qualifier starts one byte before its key. There is
+            // no key prefix yet at the caret before the minus sign.
+            if caret < key_range.start {
+                return false;
+            }
+            let value_start = key_range.end.saturating_add(1);
             if caret <= key_range.end {
-                return qualifier_suggestions(
-                    schema,
-                    &input[key_range.start..caret],
-                    key_range.start..value_start,
-                );
+                return qualifiers(&input[key_range.start..caret], key_range.start..value_start);
             }
             let prefix = input[value_start..caret].trim_start_matches(['"', char::from(39)]);
-            value_suggestions(key, prefix, value_start..token.range.end)
-        }
-    }
-}
-
-/// The surface's keys matching a partial key.
-fn qualifier_suggestions(
-    schema: &Schema,
-    prefix: &str,
-    range: std::ops::Range<usize>,
-) -> Vec<Suggestion> {
-    schema
-        .fields
-        .iter()
-        .filter(|field| field.key().starts_with(prefix))
-        .map(|field| Suggestion {
-            insert: format!("{}:", field.key()),
-            range: range.clone(),
-            detail: field.help().into(),
-        })
-        .collect()
-}
-
-/// Values for the qualifier at its value position.
-fn value_suggestions(key: &str, prefix: &str, range: std::ops::Range<usize>) -> Vec<Suggestion> {
-    let mut out: Vec<Suggestion> = Vec::new();
-    let mut push = |insert: String, detail: &str| {
-        if insert.starts_with(prefix) {
-            out.push(Suggestion {
-                insert,
-                range: range.clone(),
-                detail: detail.into(),
-            });
-        }
-    };
-    match key {
-        "language" => {
-            for language in languages::LANGUAGES {
-                push(language.name.to_string(), "language");
-                for alias in language.aliases {
-                    push((*alias).to_string(), "alias");
-                }
+            let range = value_start..token.range.end;
+            if key == "kind" {
+                return symbol_kind::KINDS.iter().any(|spec| {
+                    // The lookup folds the typed prefix only, never the table.
+                    spec.words().any(|word| {
+                        word.bytes()
+                            .take(prefix.len())
+                            .eq(prefix.bytes().map(|b| b.to_ascii_lowercase()))
+                    }) && offer(Candidate::Kind(spec), range.clone())
+                });
+            }
+            let mut value = |insert: &'static str, detail| {
+                insert.starts_with(prefix) && offer(Candidate::Value(insert, detail), range.clone())
+            };
+            match key.as_str() {
+                "language" => languages::LANGUAGES.iter().any(|language| {
+                    value(language.name, "language")
+                        || language.aliases.iter().any(|alias| value(alias, "alias"))
+                }),
+                "hidden" | "ignored" => value("include", "value") || value("exclude", "value"),
+                "case" => ["smart", "sensitive", "ignore", "insensitive"]
+                    .into_iter()
+                    .any(|v| value(v, "value")),
+                _ => false,
             }
         }
-        "kind" => {
-            // a value is offered when any word naming it fits the prefix
-            for spec in symbol_kind::KINDS {
-                if spec
-                    .words()
-                    .any(|word| word.starts_with(&prefix.to_ascii_lowercase()))
-                {
-                    out.push(Suggestion {
-                        insert: spec.value.into(),
-                        range: range.clone(),
-                        detail: format!("symbol kind · {}", spec.chip),
-                    });
-                }
-            }
-        }
-        "hidden" | "ignored" => {
-            push("include".into(), "value");
-            push("exclude".into(), "value");
-        }
-        "case" => {
-            push("smart".into(), "value");
-            push("sensitive".into(), "value");
-            push("ignore".into(), "value");
-            push("insensitive".into(), "value");
-        }
-        _ => {}
     }
-    out
 }
 
 #[cfg(test)]
 mod tests {
-    use super::super::schema::{self, Field};
+    use super::super::schema;
     use super::*;
 
     fn at(input: &str, caret: usize) -> Vec<Suggestion> {
         suggest(&crate::query::parse_search(input), caret, &schema::SEARCH)
+    }
+
+    #[test]
+    fn availability_matches_the_list_at_every_caret() {
+        for schema in [&schema::SEARCH, &schema::FILES, &schema::SYMBOLS] {
+            for text in [
+                "",
+                "lang",
+                "unknown",
+                "\"lang\"",
+                "\"lang",
+                "language:rs",
+                "case:ins",
+                "kind:FuN",
+                "ignored:exc",
+                "-path:src",
+                "界 path:src ",
+            ] {
+                let query = crate::query::SearchQuery::parse(text, schema, Default::default());
+                for caret in 0..=text.len() {
+                    assert_eq!(
+                        has_suggestions(&query, caret, schema),
+                        !suggest(&query, caret, schema).is_empty(),
+                        "{text:?} at byte {caret}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_caret_before_a_negated_key_has_no_suggestions() {
+        assert!(at("-path:src", 0).is_empty());
+        assert!(!at("-path:src", 1).is_empty());
     }
 
     #[test]

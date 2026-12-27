@@ -4,6 +4,10 @@ Earlier releases cite designs by number; find the original decision and its deli
 
 ## Unreleased
 
+### Changed
+
+- **The bottom row** ([#1038](https://github.com/stropdev/strop/issues/1038)) shows the file before the branch and scope, and the line and column instead of a percentage. Visual mode counts selected lines. Lists, completion menus and other active surfaces put their available keys on that row. Only a failed language server shows `LSP!`; use `:explain` to check why a server did not start.
+
 ### Fixed
 
 - **Git hunks** ([#1058](https://github.com/stropdev/strop/issues/1058)). Preview, stage, discard and unstage work on the first press after a save. If the gutter is still computing the diff, the command waits for its result without blocking input. Pressing another key cancels the waiting command.

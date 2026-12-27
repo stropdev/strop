@@ -78,6 +78,11 @@ fn explicit_word_acceptance_changes_text_once_and_one_escape_commits_one_undo_gr
     editor.feed_text("re");
     editor.feed(Key::CtrlN);
     until(&mut editor, &events, selected);
+    let Some(strop_paint::BottomRow::Keys(row)) = crate::editor::paint_view::bottom_row(&editor)
+    else {
+        panic!("expected completion keys")
+    };
+    assert!(row.hints.iter().any(|hint| hint.keys == "ctrl-y"));
     editor.feed(Key::CtrlL);
     assert!(
         selected(&editor),
@@ -100,6 +105,11 @@ fn automatic_results_do_not_steal_newline_or_indent_without_selection() {
     let (mut editor, events) = fixture("result\n\n", 7);
     editor.feed_text("re");
     until(&mut editor, &events, words_ready);
+    let Some(strop_paint::BottomRow::Keys(row)) = crate::editor::paint_view::bottom_row(&editor)
+    else {
+        panic!("expected completion keys")
+    };
+    assert!(!row.hints.iter().any(|hint| hint.keys == "ctrl-y"));
     assert!(matches!(
         editor.completion.session.as_ref().unwrap().selection,
         Selection::None

@@ -17,6 +17,7 @@ use strop_paint::clip::width;
 
 mod scope;
 mod stability;
+mod strips;
 
 /// The modeline cells, including severity styling as well as symbols.
 fn grid(editor: &Editor, columns: u16, rows: u16) -> ratatui::buffer::Buffer {
@@ -24,7 +25,7 @@ fn grid(editor: &Editor, columns: u16, rows: u16) -> ratatui::buffer::Buffer {
     terminal
         .draw(|frame| {
             let area = frame.area();
-            let status = strop_engine::editor::paint_view::status_line(editor);
+            let status = strop_engine::editor::paint_view::bottom_row(editor);
             render(status.as_ref(), &tokens(), frame, area)
         })
         .unwrap();
@@ -154,9 +155,9 @@ fn messages_never_enter_the_modeline() {
 }
 
 /// U3: ready and starting services show nothing; a failure is the
-/// 4-cell `LSP!` badge, a refusal `LSP?` — never a 30-cell sentence.
+/// 4-cell `LSP!` badge, and refusals stay in feedback, never on the row.
 #[test]
-fn service_badges_appear_only_for_problems() {
+fn service_badges_appear_only_for_failures() {
     let mut e = editor("fn main() {}\n", Some("/w/src/main.rs"));
     attach(&mut e, 40, strop_engine::editor::AttachDecision::Attached);
     let starting = row(&e, 100, 4);
@@ -200,7 +201,30 @@ fn service_badges_appear_only_for_problems() {
         },
     );
     let refused_row = row(&refused, 100, 4);
-    assert!(refused_row.contains("LSP?"), "{refused_row:?}");
+    assert!(!refused_row.contains("LSP"), "{refused_row:?}");
+    assert!(refused.message().contains("rust-analyzer"));
+    refused.feed_text(":explain<cr>");
+    assert!(refused
+        .buf()
+        .text()
+        .to_string()
+        .contains("not found on PATH"));
+    let mut untrusted = editor("fn main() {}\n", Some("/w/src/main.rs"));
+    attach(
+        &mut untrusted,
+        43,
+        strop_engine::editor::AttachDecision::TrustRequired {
+            command: "rust-analyzer".into(),
+        },
+    );
+    assert!(!row(&untrusted, 100, 4).contains("LSP"));
+    assert!(untrusted.message().contains(":trust"));
+    untrusted.feed_text(":explain<cr>");
+    assert!(untrusted
+        .buf()
+        .text()
+        .to_string()
+        .contains("`rust-analyzer` — :trust to allow"));
     assert!(
         !refused_row.contains("not found on PATH"),
         "{refused_row:?}"
@@ -301,14 +325,14 @@ fn wide_and_control_labels_stay_printable_whole_graphemes() {
     assert!(!wide.contains('\x1b') && !wide.contains('\r'), "{wide:?}");
     assert!(width(&wide) <= 30, "{wide:?}");
 
-    let clipped = row(&editor, 27, 4);
+    let clipped = row(&editor, 25, 4);
     assert!(
         clipped.contains("界界"),
         "the name clips, not the position: {clipped:?}"
     );
     assert!(clipped.contains('…'), "clipping marks itself: {clipped:?}");
     assert!(clipped.contains("1:1"), "{clipped:?}");
-    assert!(width(&clipped) <= 27, "{clipped:?}");
+    assert!(width(&clipped) <= 25, "{clipped:?}");
 }
 
 #[test]
@@ -329,22 +353,16 @@ fn narrow_rows_keep_the_mode_chip_and_position() {
 }
 
 #[test]
-fn percent_counts_content_lines_not_the_phantom_row() {
-    let mut editor = editor("one\ntwo\nthree\n", None);
-    let top = row(&editor, 60, 4);
-    assert!(top.contains("33%"), "line 1 of 3: {top:?}");
-    editor.feed_text("j");
-    let mid = row(&editor, 60, 4);
-    assert!(
-        mid.contains("66%"),
-        "line 2 of 3 — the phantom row is not in the denominator: {mid:?}"
-    );
-    editor.feed_text("G");
-    let last = row(&editor, 60, 4);
-    assert!(
-        last.contains("100%"),
-        "the last content row is 100%: {last:?}"
-    );
+fn visual_counts_lines_in_either_direction_without_a_percentage() {
+    for mode in ["v", "V", "<c-v>"] {
+        let mut e = editor("one\ntwo\nthree\n", None);
+        e.feed_text(&format!("G{mode}"));
+        assert!(row(&e, 80, 4).contains("  1 line  "));
+        e.feed_text("gg");
+        let shown = row(&e, 80, 4);
+        assert!(shown.contains("  3 lines  "), "{shown:?}");
+        assert!(!shown.contains('%'), "{shown:?}");
+    }
 }
 
 #[test]
@@ -415,14 +433,14 @@ fn git_marks_and_flags_render_quietly() {
     );
     assert!(row.contains("[RO]"), "{row:?}");
     assert!(
-        row.contains("  main*  f.rs"),
+        row.contains("  main*  1:1") && row.starts_with("  NORMAL   f.rs"),
         "two-space separators: {row:?}"
     );
     assert!(!row.contains('│'), "no bar separators: {row:?}");
 }
 
 #[test]
-fn the_pending_spec_takes_the_right_side_in_the_accent() {
+fn the_pending_spec_takes_the_right_side_in_text_ink() {
     let mut editor = editor("alpha beta\n", Some("/w/f.rs"));
     editor.feed_text("d");
     let grid = grid(&editor, 80, 4);
@@ -470,22 +488,19 @@ fn historical_delta_names_its_revision_and_file_not_the_worktree() {
     );
 }
 
-/// 0090 §4: the modeline names a terminal by its `term://` buffer name —
-/// the launch directory (or remote endpoint) is inside it — never with
-/// `[RO]`, at every width.
 #[test]
-fn terminal_modeline_shows_the_term_name_at_every_width() {
+fn terminal_modeline_names_the_launch_instead_of_the_address() {
     for (location, expected) in [
         (
             strop_workspace::ResourceLocation::local("/w/launch".into()),
-            "term:///w/launch//1:sh",
+            "sh in launch",
         ),
         (
             strop_workspace::ResourceLocation::remote(
                 strop_workspace::RemoteEndpoint::parse("ssh://fixture").unwrap(),
                 "/srv/launch".into(),
             ),
-            "term://ssh://fixture/srv/launch//1:sh",
+            "ssh:fixture  sh in launch",
         ),
     ] {
         let mut editor = editor("origin", None);
@@ -498,11 +513,13 @@ fn terminal_modeline_shows_the_term_name_at_every_width() {
             let shown = row(&editor, columns, rows);
             assert!(shown.contains("NORMAL"), "{columns}x{rows}: {shown}");
             assert!(!shown.contains("[RO]"), "{columns}x{rows}: {shown}");
-            if columns >= 80 {
-                assert!(shown.contains(expected), "{columns}x{rows}: {shown}");
+            let expected = if columns == 48 {
+                expected.replace("  ", " ")
             } else {
-                assert!(shown.contains("term://"), "{columns}x{rows}: {shown}");
-            }
+                expected.into()
+            };
+            assert!(shown.contains(&expected), "{columns}x{rows}: {shown}");
+            assert!(!shown.contains("term://"), "{columns}x{rows}: {shown}");
         }
     }
 }
@@ -521,12 +538,10 @@ fn terminal_hints_survive_golden_cell_sizes() {
     for (columns, rows) in [(100, 30), (80, 24), (48, 16)] {
         let shown = row(&editor, columns, rows);
         assert!(shown.contains("TERMINAL"), "{columns}x{rows}: {shown}");
-        if columns >= 80 {
-            assert!(
-                shown.contains(" ctrl-\\ ctrl-n  NORMAL"),
-                "{columns}x{rows}: {shown}"
-            );
-        }
+        assert!(
+            shown.contains(" ctrl-\\ ctrl-n NORMAL"),
+            "{columns}x{rows}: {shown}"
+        );
         assert!(!shown.contains("F2"), "{columns}x{rows}: {shown}");
         assert!(
             !shown.contains("ctrl-\\ ctrl-n alt"),
@@ -587,7 +602,7 @@ fn modeline_respects_its_rectangle_and_empty_areas() {
                 cell.set_symbol(".");
             }
             let t = tokens();
-            let status = strop_engine::editor::paint_view::status_line(&editor);
+            let status = strop_engine::editor::paint_view::bottom_row(&editor);
             render(status.as_ref(), &t, frame, Rect::new(0, 0, 0, 4));
             render(status.as_ref(), &t, frame, Rect::new(0, 0, 16, 0));
             render(status.as_ref(), &t, frame, Rect::new(2, 1, 10, 2));
@@ -628,27 +643,32 @@ fn the_row_paints_from_a_value_without_an_editor() {
         multicursor: None,
         scope: None,
         spec: String::new(),
-        hints: Vec::new(),
-        attention: Vec::new(),
-        services: None,
+        visual_lines: None,
+        terminal: None,
+        failed_servers: 0,
         errors: 1,
         warnings: 0,
-        source_position: true,
         line: 12,
         col: 3,
         lines: 99,
-        percent: Some(12),
         search: None,
         indent: String::new(),
     };
     let mut terminal = Terminal::new(TestBackend::new(60, 1)).unwrap();
     terminal
-        .draw(|frame| render(Some(&status), &tokens(), frame, frame.area()))
+        .draw(|frame| {
+            render(
+                Some(&strop_paint::BottomRow::Status(status.clone())),
+                &tokens(),
+                frame,
+                frame.area(),
+            )
+        })
         .unwrap();
     let text = crate::grid_text(terminal.backend().buffer(), 1);
     let text = text.trim_end();
     assert!(text.starts_with("  NORMAL  "), "{text:?}");
-    for part in ["main*", "src/lib.rs ●", "●1", " 12%", "12:3"] {
+    for part in ["main*", "src/lib.rs ●", "●1", "12:3"] {
         assert!(text.contains(part), "{part:?} in {text:?}");
     }
 }

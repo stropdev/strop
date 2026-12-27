@@ -21,7 +21,7 @@
 ~                                                                               
 ~                                                                               
 ~                                                                               
-  NORMAL    term:///work//1:sh                                             1:1  
+  NORMAL   sh in work                                                      1:1  
 
   0: 2:#a39f96/#f7f4ed 13:#4e5448/#f7f4ed 13:#4e5448/#f7f4ed+b 52:#a39f96/#f7f4ed
   1: 1:#4e5448/#f7f4ed+b 5:#9a4a1e/#f7f4ed 1:#4e5448/#a39f96+i 50:#4e5448/#f7f4ed+i 22:reset/#f7f4ed 1:#817d74/#f7f4ed
@@ -46,4 +46,4 @@
  20: 1:#a39f96/#f7f4ed 78:reset/#f7f4ed 1:reset/reset
  21: 1:#a39f96/#f7f4ed 78:reset/#f7f4ed 1:reset/reset
  22: 1:#a39f96/#f7f4ed 78:reset/#f7f4ed 1:reset/reset
- 23: 10:#424943/#efebe1+b 2:reset/#efebe1 18:#1d2320/#efebe1 45:reset/#efebe1 5:#9a4a1e/#efebe1+b
+ 23: 10:#424943/#efebe1+b 1:reset/#efebe1 2:#1d2320/#efebe1+b 1:reset/#efebe1 7:#4e5448/#efebe1 54:reset/#efebe1 5:#9a4a1e/#efebe1+b

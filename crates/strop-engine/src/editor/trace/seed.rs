@@ -91,7 +91,8 @@ use crate::editor::{Document, Editor, Pane};
 // Version 50: a watcher read that beats the save receipt is repeated after it (#1085).
 // Version 51: accent roles, search fills and borderless cards change painted cells (#1036).
 // Version 52: hunk commands wait for the current diff instead of reporting a miss (#1058).
-const SEMANTIC_VERSION: u32 = 52;
+// Version 53: file-first modeline and input-owner key rows change painted cells (#1038).
+const SEMANTIC_VERSION: u32 = 53;
 
 /// One seeded document: its buffer plus whether it came from a file.
 /// Surfaces (diff/log/output) are job-owned content, never startup state.

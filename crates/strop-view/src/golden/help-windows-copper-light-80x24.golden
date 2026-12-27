@@ -21,7 +21,7 @@
   ━ Git ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 
                                                                                 
     space g                    git…                                             
-  NORMAL    help [RO]  Windows                                      31%  217:1  
+  NORMAL   help [RO]  Windows                                            217:1  
 
   0: 2:reset/#f7f4ed 2:#a39f96/#f7f4ed 7:#1d2320/#f7f4ed+b 68:#a39f96/#f7f4ed 1:reset/reset
   1: 79:reset/#f7f4ed 1:reset/reset
@@ -46,4 +46,4 @@
  20: 2:reset/#f7f4ed 2:#a39f96/#f7f4ed 3:#1d2320/#f7f4ed+b 72:#a39f96/#f7f4ed 1:reset/reset
  21: 79:reset/#f7f4ed 1:reset/reset
  22: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 5:#064f6e/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 24:#1d2320/#f7f4ed 44:reset/#f7f4ed 1:reset/reset
- 23: 10:#424943/#efebe1+b 2:reset/#efebe1 4:#1d2320/#efebe1 5:#60470c/#efebe1 2:reset/#efebe1 7:#424943/#efebe1 37:reset/#efebe1 4:#4e5448/#efebe1 2:reset/#efebe1 7:#9a4a1e/#efebe1+b
+ 23: 10:#424943/#efebe1+b 1:reset/#efebe1 4:#1d2320/#efebe1+b 5:#60470c/#efebe1 2:reset/#efebe1 7:#424943/#efebe1 44:reset/#efebe1 7:#9a4a1e/#efebe1+b

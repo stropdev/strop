@@ -3,9 +3,8 @@
 //! results left, the file preview right with width reclaimed from short
 //! labels. Transient pickers keep the smaller centered floating card.
 //! House style: the card primitive, `▌` selection marker, accent+bold
-//! matched chars (paired inks for replacement), keycap hints in the
-//! bottom border, an honest count top-right, a thumb-only results
-//! scrollbar and one rule between the list and the preview.
+//! matched chars (paired inks for replacement), an honest count top-right,
+//! a thumb-only results scrollbar and one rule between list and preview.
 
 use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
@@ -15,7 +14,6 @@ use ratatui::Frame;
 
 #[cfg(test)]
 mod covered_tests;
-mod hints;
 mod preview;
 mod rows;
 #[cfg(test)]
@@ -145,7 +143,7 @@ pub(crate) fn render_picker(
     if let Some(above) = cleared(area, kind) {
         // The workspace card's margins are frame, not backdrop: a dimmed
         // pane border or long line beside the card border reads as a
-        // broken double border (B10). Only the (dimmed) statusline stays.
+        // broken double border (B10). The bottom row paints last.
         frame.render_widget(Clear, above);
         frame.render_widget(Block::default().style(Style::default().bg(t.base)), above);
     }
@@ -161,12 +159,8 @@ pub(crate) fn render_picker(
     ));
     let note = count_note(p, streaming);
     let note = strop_core::layout::printable_text(&note);
-    let hints = hints::for_picker(glue, card.width);
     let title = kind.title().trim();
-    Card::new(title)
-        .note(Some(&note))
-        .hints(&hints)
-        .render(frame, card, t);
+    Card::new(title).note(Some(&note)).render(frame, card, t);
     // The engine's inner geometry — 2-cell side padding (0001
     // §4: floating panes breathe) — is the card primitive's too; paint
     // reads the engine's so it agrees with preparation to the cell.

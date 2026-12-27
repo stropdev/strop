@@ -53,10 +53,7 @@ pub(super) fn render_results(
             // 0051 R02: the empty field teaches the vocabulary, read
             // from the surface's schema (0109 decision 7)
             lines.push(quiet(t, format!(" {}", schema.examples())));
-            lines.push(quiet(
-                t,
-                format!(" {} · ctrl-space suggests", schema.bare.describe()),
-            ));
+            lines.push(quiet(t, format!(" {}", schema.bare.describe())));
         } else {
             lines.push(quiet(
                 t,
@@ -93,7 +90,7 @@ pub(super) fn render_results(
             format!(" No {noun} “{}”", picker.input.text()),
             Style::default().fg(t.secondary),
         )));
-        lines.push(quiet(t, " edit query · esc close"));
+        lines.push(quiet(t, " edit query"));
     }
     let name_column = if picker.kind == strop_picker::Kind::Files {
         file_name_column(picker, area.width)

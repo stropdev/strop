@@ -37,7 +37,7 @@
     gri gI                     implementation (LSP)                                                                                         
     gy                         type definition (LSP)                                                                                        
     gD                         declaration (LSP)                                                                                            
-  NORMAL    help [RO]  Move                                                                                                      0%    1:2  
+  NORMAL   help [RO]  Move                                                                                                             1:2  
 
   0: 2:reset/#201e1c 6:#e8985f/#201e1c+b 59:#968f85/#201e1c 72:reset/#201e1c 1:#807b75/#201e1c
   1: 2:reset/#201e1c 1:#efebe3/#201e1c 12:#efebe3/#201e1c+b 3:#968f85/#201e1c 2:#efebe3/#201e1c+b 1:#efebe3/#201e1c 2:#efebe3/#201e1c+b 11:#968f85/#201e1c 5:#a9c3cf/#201e1c+b 8:#968f85/#201e1c 1:#efebe3/#201e1c+b 10:#968f85/#201e1c 1:#efebe3/#201e1c+b 6:#968f85/#201e1c 74:reset/#201e1c 1:#807b75/#201e1c
@@ -78,4 +78,4 @@
  36: 2:reset/#201e1c 2:#efebe3/#201e1c 3:#efebe3/#201e1c+b 1:#efebe3/#201e1c 2:#efebe3/#201e1c+b 41:#efebe3/#201e1c 88:reset/#201e1c 1:reset/reset
  37: 2:reset/#201e1c 2:#efebe3/#201e1c 2:#efebe3/#201e1c+b 46:#efebe3/#201e1c 87:reset/#201e1c 1:reset/reset
  38: 2:reset/#201e1c 2:#efebe3/#201e1c 2:#efebe3/#201e1c+b 42:#efebe3/#201e1c 91:reset/#201e1c 1:reset/reset
- 39: 10:#d0cabf/#2a2826+b 2:reset/#2a2826 4:#efebe3/#2a2826 5:#eeb480/#2a2826 2:reset/#2a2826 4:#d0cabf/#2a2826 100:reset/#2a2826 4:#968f85/#2a2826 2:reset/#2a2826 7:#e8985f/#2a2826+b
+ 39: 10:#d0cabf/#2a2826+b 1:reset/#2a2826 4:#efebe3/#2a2826+b 5:#eeb480/#2a2826 2:reset/#2a2826 4:#d0cabf/#2a2826 107:reset/#2a2826 7:#e8985f/#2a2826+b

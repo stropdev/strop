@@ -12,4 +12,4 @@
   11                                                                  
   12  commands: :recover restore N — checked draft, source untouched  
 ~                                                                     
-  NORMAL    recovery [RO]                                   8%   1:1  
+  NORMAL   recovery [RO]                                         1:1  

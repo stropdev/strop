@@ -21,7 +21,7 @@
   20  }                                │  20  }                                 
 ~                                      │~                                       
 ~                                      │~                                       
-  NORMAL    src/render/statusline.rs                                 45%   9:1  
+  NORMAL   src/render/statusline.rs                                        9:1  
 
   0: 2:#a39f96/#f7f4ed 13:#4e5448/#f7f4ed 13:#4e5448/#f7f4ed+b 12:#a39f96/#f7f4ed 2:#4e5448/#f7f4ed 2:#1d2320/#f7f4ed 11:#424943/#f7f4ed 13:#1d2320/#f7f4ed+b 12:#4e5448/#f7f4ed
   1: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 32:#4e5448/#f7f4ed+i 1:reset/reset 1:#a39f96/#f7f4ed 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 33:#4e5448/#f7f4ed+i 1:reset/reset
@@ -46,4 +46,4 @@
  20: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 1:#424943/#f7f4ed 31:reset/#f7f4ed 1:reset/reset 1:#a39f96/#f7f4ed 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 1:#424943/#f7f4ed 32:reset/#f7f4ed 1:reset/reset
  21: 1:#a39f96/#f7f4ed 37:reset/#f7f4ed 1:reset/reset 2:#a39f96/#f7f4ed 38:reset/#f7f4ed 1:reset/reset
  22: 1:#a39f96/#f7f4ed 37:reset/#f7f4ed 1:reset/reset 2:#a39f96/#f7f4ed 38:reset/#f7f4ed 1:reset/reset
- 23: 10:#424943/#efebe1+b 2:reset/#efebe1 11:#424943/#efebe1 13:#1d2320/#efebe1 32:reset/#efebe1 4:#4e5448/#efebe1 2:reset/#efebe1 6:#9a4a1e/#efebe1+b
+ 23: 10:#424943/#efebe1+b 1:reset/#efebe1 11:#4e5448/#efebe1 13:#1d2320/#efebe1+b 39:reset/#efebe1 6:#9a4a1e/#efebe1+b

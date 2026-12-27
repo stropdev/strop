@@ -1,26 +1,6 @@
-//! The modeline (0032, 0088 §2, 0098): one quiet row on the surface
-//! plane at the terminal's bottom edge.
-//!
-//! `  NORMAL    main*  crates/strop/src/render/statusline.rs ●  impl Modeline › gather     d2        LSP!  ●1 ▲2   17%   98:9  `
-//!
-//! The left half says what this is: a fixed 10-cell mode chip, so the
-//! path never jumps; recording; branch; file; the breadcrumb — the
-//! symbols that contain the cursor, outer to inner, in a slot as wide as
-//! the file's widest (0107). The right half says what
-//! is happening: the pending keys in their slot (the grammar's spec
-//! footer, in bold text — 0001 §4), then diagnostics only when
-//! non-zero, a 4-cell `LSP!` badge only on failure, `Spaces:N` only
-//! when it differs from the configured default, and where the cursor
-//! is, in fixed-width fields. Messages never live here: they have their
-//! own echo row (`render/echo.rs`).
-//!
-//! Distances come from one scale (0098 §3.1): marks are glued to their
-//! owner, one cell parts the members of a group, two cells part groups.
-//! Every width is a display cell, never a character. Which part gives
-//! way under pressure is `layout.rs`'s one table: the lowest part
-//! shrinks to its floor before it is dropped — the directory first, the
-//! filename last. Service failures keep their badge through every
-//! degradation, including the chip-and-position-only fallback.
+//! The bottom row: the input owner’s keys, or the file-first modeline.
+//! The left side names the file and scope; the right side carries pending
+//! keys and live facts ending in the position. Messages have their own row.
 
 use std::borrow::Cow;
 
@@ -30,9 +10,11 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use ratatui::Frame;
 
-use strop_paint::StatusLine;
+use strop_paint::{
+    keyrow::{fit, Piece},
+    BottomRow, KeyRow, StatusLine,
+};
 
-use super::card::{hint_spans, Hint};
 use super::file_name;
 use super::style::Tokens;
 use strop_paint::clip::{clip_end, clip_start, width};
@@ -40,27 +22,32 @@ use strop_paint::clip::{clip_end, clip_start, width};
 pub(super) mod chip;
 mod layout;
 mod scope;
-mod services;
 #[cfg(test)]
 mod tests;
 
 use layout::{Grants, Part};
 
-pub(super) fn render(status: Option<&StatusLine>, t: &Tokens, frame: &mut Frame, area: Rect) {
+pub(super) fn render(bottom: Option<&BottomRow>, t: &Tokens, frame: &mut Frame, area: Rect) {
     // no status: no pane, or the command line has the row (0110 §3.1)
-    let Some(status) = status else {
+    let Some(bottom) = bottom else {
         return;
     };
     if area.width == 0 || area.height == 0 {
         return; // a 0-sized resize must not underflow (0027 §2)
     }
     let cells = usize::from(area.width);
-    let row = Modeline::gather(status, t);
-    let spans = match row.fit(cells) {
-        Some(grants) => row.spans(t, &grants),
-        None => {
-            let (chip, chip_cells) = row.bare(cells);
-            row.bare_spans(t, &chip, chip_cells, cells)
+    let row;
+    let spans = match bottom {
+        BottomRow::Keys(keys) => key_spans(keys, t, area.width),
+        BottomRow::Status(status) => {
+            row = Modeline::gather(status, t);
+            match row.fit(cells) {
+                Some(grants) => row.spans(t, &grants),
+                None => {
+                    let (chip, chip_cells) = row.bare(cells);
+                    row.bare_spans(t, &chip, chip_cells, cells)
+                }
+            }
         }
     };
     let rect = Rect {
@@ -72,6 +59,28 @@ pub(super) fn render(status: Option<&StatusLine>, t: &Tokens, frame: &mut Frame,
         Paragraph::new(Line::from(spans)).style(Style::default().bg(t.surface)),
         rect,
     );
+}
+
+fn key_spans<'a>(row: &'a KeyRow, t: &Tokens, columns: u16) -> Vec<Span<'a>> {
+    let bold = Style::default().fg(t.text).add_modifier(Modifier::BOLD);
+    fit(row, columns)
+        .into_iter()
+        .map(|piece| match piece {
+            Piece::Chip(n) => {
+                let (mut label, style) = chip::chip(&row.chip, t);
+                label.truncate(n);
+                Span::styled(label, style)
+            }
+            Piece::Gap(n) => Span::raw(" ".repeat(n)),
+            Piece::Keys(keys) => Span::styled(keys, bold),
+            Piece::Name(name) => Span::styled(name, bold),
+            Piece::Quiet(label) => Span::styled(label, Style::default().fg(t.muted)),
+            Piece::Position(pos) => {
+                Span::styled(pos, t.here(crate::style::AccentRole::PositionText))
+            }
+            Piece::Recording => Span::styled("REC", Style::default().fg(t.error)),
+        })
+        .collect()
 }
 
 /// The row to lay out: the engine's [`StatusLine`] (reached through
@@ -109,43 +118,30 @@ impl<'s> Modeline<'s> {
         let mut row = Row {
             spans: vec![Span::styled(self.chip.as_str(), self.chip_style)],
         };
-        if grants.get(Part::Rec).is_some() {
-            row.group();
-            row.push(
-                self.rec.as_str(),
-                Style::default().fg(t.error).add_modifier(Modifier::BOLD),
-            );
-        }
-        if let Some(cells) = grants.get(Part::Git) {
-            let marks =
-                usize::from(self.worktree_dirty).saturating_add(usize::from(self.staged_mark));
-            row.group();
-            row.push(
-                clip_end(&self.git_context, cells.saturating_sub(marks)),
-                muted,
-            );
-            if self.worktree_dirty {
-                row.push("*", warning);
-            }
-            if self.staged_mark {
-                row.push("+", warning);
-            }
-        }
         if let Some(cells) = grants.get(Part::Name) {
-            row.group();
+            row.pad(1);
             if let Some(cells) = grants.get(Part::Namespace) {
-                row.push(clip_end(&self.namespace, cells.saturating_sub(1)), muted);
-                row.pad(1);
+                row.push(
+                    clip_end(&self.namespace, cells.saturating_sub(grants.identity_gap)),
+                    muted,
+                );
+                row.pad(grants.identity_gap);
             }
-            // the file-name idiom (0088 §2 "File names"), row weight:
-            // the modeline is one quiet row, not a heading
             if let Some(cells) = grants.get(Part::Dir) {
-                row.push(clip_start(&self.dir, cells), file_name::dir_style(t));
+                row.push(clip_start(&self.dir, cells), muted);
             }
             row.push(
                 clip_end(&self.name, self.name_cells(cells)),
-                file_name::name_style(file_name::Role::Row, t),
+                file_name::name_style(file_name::Role::Heading, t),
             );
+            if let Some(terminal) = self
+                .terminal
+                .as_ref()
+                .filter(|_| grants.get(Part::TerminalFolder).is_some())
+            {
+                row.pad(1);
+                row.push(terminal.folder.as_str(), muted);
+            }
             if self.dirty {
                 row.push(" ●", warning);
             }
@@ -166,45 +162,43 @@ impl<'s> Modeline<'s> {
             row.group();
             scope::draw(&mut row, names, cells, t);
         }
-        row.pad(grants.spare());
         if let Some(cells) = grants.get(Part::Spec) {
+            // Only spare cells go to the slot, never another fact's grant.
+            let pad = layout::SLOT.saturating_sub(cells).min(grants.spare());
+            row.pad(grants.spare().saturating_sub(pad));
             row.group();
             row.push(
                 clip_end(&self.spec, cells),
                 Style::default().fg(t.text).add_modifier(Modifier::BOLD),
             );
-            // typed keys grow to the right inside their slot
-            row.pad(grants.get(Part::SlotPad).unwrap_or(0));
+            row.pad(pad);
+        } else {
+            row.pad(grants.spare());
         }
-        if grants.get(Part::Attention).is_some() {
-            for badge in &self.attention {
-                row.group();
-                row.push(*badge, warning);
-            }
-        }
-        if let Some(cells) = grants.get(Part::Hints) {
-            let hints: Vec<Hint<'_>> = self
-                .hints
-                .iter()
-                .take(self.hints_shown(cells))
-                .map(|(key, desc)| Hint { key, desc })
-                .collect();
-            let mut spans = hint_spans(&hints, usize::MAX, t);
-            // drop the footer's own edge padding: groups here are parted
-            // by the row's separator like every other group
-            spans.pop();
-            let used: usize = spans.iter().skip(1).map(|span| width(&span.content)).sum();
-            row.group();
-            row.spans.extend(spans.into_iter().skip(1));
-            row.pad(cells.saturating_sub(used));
-        }
-        if let Some(badge) = self
-            .services
+        if let Some(phase) = self
+            .terminal
             .as_ref()
-            .filter(|_| grants.get(Part::Services).is_some())
+            .and_then(|terminal| terminal.phase)
+            .filter(|_| grants.get(Part::Attention).is_some())
         {
             row.group();
-            row.spans.push(services::span(badge, t));
+            row.push(phase, warning);
+        }
+        let secondary = Style::default().fg(t.secondary);
+        if let Some(lines) = self
+            .visual_lines
+            .filter(|_| grants.get(Part::Visual).is_some())
+        {
+            row.group();
+            row.push(
+                format!("{lines} line{}", if lines == 1 { "" } else { "s" }),
+                secondary,
+            );
+        }
+        if let Some((current, total)) = self.search.filter(|_| grants.get(Part::Search).is_some()) {
+            let cells = layout::digits(total);
+            row.group();
+            row.push(format!("{current:>cells$}/{total}"), secondary);
         }
         if grants.get(Part::Diag).is_some() {
             row.group();
@@ -218,18 +212,36 @@ impl<'s> Modeline<'s> {
                 row.push(format!("▲{}", self.warnings), warning);
             }
         }
+        if self.failed_servers > 0 {
+            row.group();
+            let style = Style::default().fg(t.error).add_modifier(Modifier::BOLD);
+            row.push("LSP!", style);
+            if self.failed_servers > 1 {
+                row.push(self.failed_servers.to_string(), style);
+            }
+        }
         if grants.get(Part::Indent).is_some() {
             row.group();
             row.push(self.indent.as_str(), muted);
         }
-        if let Some((current, total)) = self.search.filter(|_| grants.get(Part::Search).is_some()) {
-            let cells = layout::digits(total);
-            row.group();
-            row.push(format!("{current:>cells$}/{total}"), muted);
+        if grants.get(Part::Rec).is_some() {
+            row.pad(grants.identity_gap);
+            row.push(self.rec.as_str(), Style::default().fg(t.error));
         }
-        if let Some(percent) = self.percent.filter(|_| grants.get(Part::Percent).is_some()) {
+        if let Some(cells) = grants.get(Part::Git) {
+            let marks =
+                usize::from(self.worktree_dirty).saturating_add(usize::from(self.staged_mark));
             row.group();
-            row.push(format!("{percent:>3}%"), muted);
+            row.push(
+                clip_end(&self.git_context, cells.saturating_sub(marks)),
+                muted,
+            );
+            if self.worktree_dirty {
+                row.push("*", muted);
+            }
+            if self.staged_mark {
+                row.push("+", muted);
+            }
         }
         row.pad(layout::SEP);
         row.push(

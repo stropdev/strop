@@ -36,8 +36,8 @@
                                     │                                                                                                       
                                     │                                                                                                       
                                     │                                                                                                       
-    enter  open   ↑↓  move   ctrl-r "  paste yank   esc  close   ctrl-space  filters                                                        
- SYMBOLS    src/render/statusline.rs                                                                                              5%   1:1  
+                                                                                                                                            
+ SYMBOLS    ↑↓ move   esc keys                                                                                                              
 
   0: 2:reset/#f7f4ed 9:#1d2320/#efebe1+b 84:reset/#efebe1 43:#4e5448/#efebe1 2:reset/#f7f4ed
   1: 2:reset/#f7f4ed 2:reset/#efebe1 2:#1d2320/#efebe1 8:#8f2e25/#efebe1+u 7:#1d2320/#efebe1 1:#9a4a1e/#efebe1 116:reset/#efebe1 2:reset/#f7f4ed
@@ -77,5 +77,5 @@
  35: 2:reset/#f7f4ed 34:reset/#efebe1 1:#a39f96/#efebe1 101:reset/#efebe1 2:reset/#f7f4ed
  36: 2:reset/#f7f4ed 34:reset/#efebe1 1:#a39f96/#efebe1 101:reset/#efebe1 2:reset/#f7f4ed
  37: 2:reset/#f7f4ed 34:reset/#efebe1 1:#a39f96/#efebe1 101:reset/#efebe1 2:reset/#f7f4ed
- 38: 2:reset/#f7f4ed 1:reset/#efebe1 7:#1d2320/#e2ddd1+b 5:#4e5448/#efebe1 2:reset/#efebe1 4:#1d2320/#e2ddd1+b 5:#4e5448/#efebe1 2:reset/#efebe1 10:#1d2320/#e2ddd1+b 11:#4e5448/#efebe1 2:reset/#efebe1 5:#1d2320/#e2ddd1+b 6:#4e5448/#efebe1 2:reset/#efebe1 12:#1d2320/#e2ddd1+b 8:#4e5448/#efebe1 54:reset/#efebe1 2:reset/#f7f4ed
- 39: 10:#f9f8f4/#99ad9e+b 2:reset/#f2efe7 11:#a4a6a0/#f2efe7 13:#949590/#f2efe7 92:reset/#f2efe7 4:#aaaba2/#f2efe7 2:reset/#f2efe7 6:#cca78f/#f2efe7+b
+ 38: 2:reset/#f7f4ed 136:reset/#efebe1 2:reset/#f7f4ed
+ 39: 10:#ffffff/#28583f+b 2:reset/#efebe1 2:#1d2320/#efebe1+b 1:reset/#efebe1 4:#4e5448/#efebe1 3:reset/#efebe1 3:#1d2320/#efebe1+b 1:reset/#efebe1 4:#4e5448/#efebe1 110:reset/#efebe1

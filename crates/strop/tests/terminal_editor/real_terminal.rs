@@ -15,20 +15,21 @@ fn cells(row: &str, from: usize, to: usize) -> String {
 
 /// TERMINAL mode: its own chip with the one escape chord as the hint.
 fn terminal_input(screen: &str) -> bool {
-    screen.contains("TERMINAL") && screen.contains("ctrl-\\ ctrl-n  NORMAL")
+    screen.contains("TERMINAL") && screen.contains("ctrl-\\ ctrl-n NORMAL")
 }
 
-/// The shell prompt on a grid row. The buffer name in the modeline quotes
-/// the launch command (`term://…:env PS1='STROP-PTY> ' …`), so a bare
-/// substring search would match the modeline, not the child.
+/// Match the shell prompt on a child grid row.
 fn at_prompt(screen: &str) -> bool {
     screen.lines().any(|row| row.starts_with("STROP-PTY>"))
 }
 
-/// NORMAL on a terminal buffer: a plain `NORMAL` chip over a `term://`
-/// name — `i` re-enters TERMINAL mode.
+/// These journeys launch `env PS1=… /bin/sh`: inspect the actual bottom
+/// row, since a split can also name the terminal in a pane title.
 fn terminal_inspection(screen: &str) -> bool {
-    screen.contains(" NORMAL ") && screen.contains("term://") && !screen.contains("TERMINAL")
+    screen
+        .lines()
+        .last()
+        .is_some_and(|row| row.contains(" NORMAL ") && row.contains("env in "))
 }
 
 /// The legacy C0 byte of `Ctrl-\` (0x1c) followed by `Ctrl-N` is the
@@ -217,12 +218,12 @@ fn real_terminal_input_consent_quit_and_execution_free_replay() {
     tui.until(|screen| {
         screen.contains(" NORMAL ")
             && screen.contains("yank-target.txt")
-            && !screen.contains("term://")
+            && !terminal_inspection(screen)
     });
     tui.send(b"p");
-    tui.until(|screen| !screen.contains("term://") && numbered_line(screen, "INSPECTION-READY"));
+    tui.until(|screen| !terminal_inspection(screen) && numbered_line(screen, "INSPECTION-READY"));
     tui.send(b":q!\r");
-    tui.until(|screen| terminal_inspection(screen) && screen.contains("term://"));
+    tui.until(terminal_inspection);
     tui.send(b":vs\ri");
     // 0064 §1 geometry: left pane cols 0..58, its track 58, divider 59,
     // right pane content 60..119, right track 119 — compare by range,

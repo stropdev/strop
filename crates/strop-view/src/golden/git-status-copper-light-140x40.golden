@@ -37,7 +37,7 @@
 ~                                                                                                                                           
 ~                                                                                                                                           
 ~                                                                                                                                           
-  NORMAL    main  git status [RO]                                                                                                66%  18:1  
+  NORMAL   git status [RO]                                                                                                      main  18:1  
 
   0: 2:reset/#f7f4ed 6:#4e5448/#f7f4ed 4:#1d2320/#f7f4ed+b 127:reset/#f7f4ed 1:reset/reset
   1: 139:reset/#f7f4ed 1:reset/reset
@@ -78,4 +78,4 @@
  36: 1:#a39f96/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
  37: 1:#a39f96/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
  38: 1:#a39f96/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
- 39: 10:#424943/#efebe1+b 2:reset/#efebe1 4:#4e5448/#efebe1 2:reset/#efebe1 10:#1d2320/#efebe1 5:#60470c/#efebe1 95:reset/#efebe1 4:#4e5448/#efebe1 2:reset/#efebe1 6:#9a4a1e/#efebe1+b
+ 39: 10:#424943/#efebe1+b 1:reset/#efebe1 10:#1d2320/#efebe1+b 5:#60470c/#efebe1 102:reset/#efebe1 4:#4e5448/#efebe1 2:reset/#efebe1 6:#9a4a1e/#efebe1+b

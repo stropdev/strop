@@ -9,7 +9,7 @@
   13  │   │   Self { chip, dirty: path.exists()▐
  ✗ not an editor command: wrte                  
   15                                            
-  NORMAL    …ender/statusline.rs ●  100%  15:1  
+  NORMAL   statusline.rs ●                15:1  
 
   0: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 1:#d9d5ca/#f7f4ed 7:#1d2320/#f7f4ed 1:#424943/#f7f4ed 1:#1d2320/#f7f4ed 6:#0d5c74/#f7f4ed 1:#424943/#f7f4ed 24:reset/#f7f4ed 1:reset/reset
   1: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 1:#d9d5ca/#f7f4ed 8:#1d2320/#f7f4ed 1:#424943/#f7f4ed 1:#1d2320/#f7f4ed 4:#0d5c74/#f7f4ed 1:#424943/#f7f4ed 25:reset/#f7f4ed 1:reset/reset
@@ -22,4 +22,4 @@
   8: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 1:#d9d5ca/#f7f4ed 3:#1d2320/#f7f4ed 1:#d9d5ca/#f7f4ed 8:#1d2320/#f7f4ed 1:#424943/#f7f4ed 5:#1d2320/#f7f4ed 1:#424943/#f7f4ed 6:#1d2320/#f7f4ed 1:#424943/#f7f4ed 5:#1d2320/#f7f4ed 1:#424943/#f7f4ed 6:#1d2320/#f7f4ed 2:#424943/#f7f4ed 1:#817d74/#f7f4ed
   9: 3:#8f2e25/#efebe1+b 27:#8f2e25/#efebe1 17:reset/#efebe1 1:#817d74/#efebe1
  10: 1:#4e5448/#f1ede4+b 4:#ffffff/#9a4a1e+b 1:#9a4a1e/#f1ede4 41:#f1ede4/#f1ede4 1:reset/reset
- 11: 10:#424943/#efebe1+b 2:reset/#efebe1 7:#424943/#efebe1 13:#1d2320/#efebe1 2:#60470c/#efebe1 2:reset/#efebe1 4:#4e5448/#efebe1 2:reset/#efebe1 6:#9a4a1e/#efebe1+b
+ 11: 10:#424943/#efebe1+b 1:reset/#efebe1 13:#1d2320/#efebe1+b 2:#60470c/#efebe1 16:reset/#efebe1 6:#9a4a1e/#efebe1+b

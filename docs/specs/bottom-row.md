@@ -1,0 +1,26 @@
+# Bottom row
+
+## Purpose
+
+Name the active file first. When a surface takes the keys, put its hints in one predictable place ([#1038](https://github.com/stropdev/strop/issues/1038), [A1](../rfcs/2026-12-25-next-release-design/shared.md#a1-the-bottom-row-one-key-hint-surface)).
+
+## Code and interface
+
+`strop-engine::editor::paint_view::bottom_row(&Editor) -> Option<BottomRow>` selects `Status(StatusLine)` or `Keys(KeyRow)` from the input owner. `None` means no pane or the command line owns the row. `strop-paint::keyrow::fit` fits the hints to display cells; `strop-view::statusline` draws the result after overlays.
+
+## Rules
+
+- Left: ten-cell mode chip, remote authority if any, folder and bold name, file marks, outer › inner scope. A terminal names its launched program and folder, not its buffer address.
+- Right: pending keys in bold text, Visual line count, search count, diagnostics, failed servers (`LSP!`), non-default indent, recording, branch and `line:col`. Refusals, including missing executables and untrusted projects, remain in messages and `:explain`, never a badge. No percentage. The pending prefix grows right in an eight-cell slot when space allows; the position colon stays pinned across one- and two-digit columns (0098 M2, M4).
+- Drop folder, branch, outer scope, non-default indent, search count and diagnostics in order. At 48 columns and below keep the chip, name with marks, pending keys, failure and position; retain remote and recording identity when possible, with single-cell separators after the host and before recording. Tiny grids fall back to the chip with safety marks and position.
+- Pickers (including suggestions), review, undo browser, substitute confirmation, terminal input, folder navigation and Insert completion show their own keys. Never advertise a future binding. Offer filters only where the same suggestion traversal as Ctrl-Space finds a match; offer paste only for a nonempty single-line yank. Cards under a line retain their own footer. A command field keeps its row.
+- Try full hints, then short forms (`ctrl-x` → `^x`), then remove the highest rank first. Separate keys from labels by one cell and hints by three. Preserve the chip, right-hand facts and rank-zero hints ahead of context. If even these cannot physically fit, show only whole hints that fit beside the chip.
+
+## Invariants
+
+| ID | Statement | Held by |
+|---|---|---|
+| KEYROW-1 | Hints follow the keys the current owner handles. | `test`: `strop-engine/src/editor/paint_view/keyrow.rs` owner tests; `strop-picker/src/query/suggest.rs::availability_matches_the_list_at_every_caret`; `strop-view/src/terminal_tests.rs::terminal_and_normal_present_distinct_states` |
+| KEYROW-2 | Fitting stays within the width and preserves the chip and rank-zero hints whenever they fit. | `test`: `strop-paint/src/keyrow.rs::whole_hints_at_every_width` |
+| KEYROW-3 | A picker or completion card never repeats its bottom hints. | `test`: `strop-view/src/picker/covered_tests.rs::picker_keys_only_on_the_bottom_row`, `completion/tests.rs::completion_keys_only_on_the_bottom_row` |
+| MODEL-1 | File first, stable priority and narrow essentials at the three design widths. | `test`: `strop-view/src/statusline/tests/strips.rs`, `statusline/layout.rs::tests` |

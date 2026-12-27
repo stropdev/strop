@@ -37,7 +37,7 @@
                                files)                                                                                                       
     =                          status: show / hide the file's diff                                                                          
     X                          status: discard (y confirms)                                                                                 
-  NORMAL    help [RO]  Windows                                                                                                  31%  217:1  
+  NORMAL   help [RO]  Windows                                                                                                        217:1  
 
   0: 2:reset/#f7f4ed 2:#a39f96/#f7f4ed 7:#1d2320/#f7f4ed+b 128:#a39f96/#f7f4ed 1:reset/reset
   1: 139:reset/#f7f4ed 1:reset/reset
@@ -78,4 +78,4 @@
  36: 2:reset/#f7f4ed 35:#1d2320/#f7f4ed 102:reset/#f7f4ed 1:reset/reset
  37: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 61:#1d2320/#f7f4ed 73:reset/#f7f4ed 1:reset/reset
  38: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 54:#1d2320/#f7f4ed 80:reset/#f7f4ed 1:reset/reset
- 39: 10:#424943/#efebe1+b 2:reset/#efebe1 4:#1d2320/#efebe1 5:#60470c/#efebe1 2:reset/#efebe1 7:#424943/#efebe1 97:reset/#efebe1 4:#4e5448/#efebe1 2:reset/#efebe1 7:#9a4a1e/#efebe1+b
+ 39: 10:#424943/#efebe1+b 1:reset/#efebe1 4:#1d2320/#efebe1+b 5:#60470c/#efebe1 2:reset/#efebe1 7:#424943/#efebe1 104:reset/#efebe1 7:#9a4a1e/#efebe1+b

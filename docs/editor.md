@@ -92,8 +92,7 @@ shows the bar only.
 
 Things appear only when they have something to say. The scrollbar is
 hidden when the whole file fits. Pane titles appear when there are two or
-more panes. `LSP!` appears when a language server failed and `LSP?` when
-one was refused (see [`:trust`](#trust)). `Spaces:N` appears when a buffer's indent
+more panes. `LSP!` appears only when a language server failed. `Spaces:N` appears when a buffer's indent
 differs from your default. A line under a search field appears when a
 toggle is on, or when the search is not in the project directory.
 
@@ -101,10 +100,18 @@ Messages appear on a row above the status line, and only while there is
 one to show: first the answer to your last key, then any message still
 waiting for you (`✗` failure, `▲` warning, `●` info) with the key that
 deals with it, `Space a` or `:explain`. The status line itself shows the
-mode, the branch, the path, the class and method the cursor is in
-(`impl Modeline › fit`, from the same list as `Space s`), then, only when
-not zero, the diagnostics count (`●1 ▲2`), the language-server badge, the
-indent and the position.
+mode, the host if remote, the path with the **file name** in bold and a `●`
+for unsaved changes, then the class and method the cursor is in
+(`impl Modeline › fit`, from the same list as `Space s`). On the right are
+pending keys, the number of lines selected in Visual mode, the search
+count, diagnostics (`●1 ▲2`), `LSP!`, the indent, a recording (`rec @q`),
+the branch and `line:column`. Only facts that apply appear.
+
+When a picker, review, undo tree, folder, substitute question, terminal
+or Insert completion menu takes the keys, its hints take the bottom row.
+For example, in a picker `esc keys` switches to Normal mode in the field;
+then `esc close` leaves the picker. On narrow screens `^x` means `Ctrl-X`.
+A card under a line keeps its own hints.
 
 A failed save, a failed connection or a terminal that needs a decision
 leaves a message that stays until you deal with it. Moving, searching or a
@@ -226,8 +233,9 @@ hidden.
 
 strop starts the language server for a file's language when that server is
 installed; `Space ?` lists which server each language uses. The status line
-shows `LSP!` when a server failed and `LSP?` when one could not start: it
-is not installed (the message names it and says how to install it, e.g.
+shows `LSP!` when a server failed. If a server could not start, look in
+the message and `:explain`: it is not installed (the message names it and
+says how to install it, e.g.
 `lsp: rust-analyzer not found on PATH — rustup component add
 rust-analyzer`), or the project has not been trusted yet. A long
 error from the server never pushes the mode or the position off the line.
@@ -519,8 +527,9 @@ the background. They are never shown for an older version of the text.
 Very long lines stay fast to scroll sideways and to type in. Tabs and wide
 characters line up the same way for the cursor, block selection and
 sideways scrolling. A file keeps its line endings (LF or CRLF) when you
-edit it. In a narrow terminal the status line still shows the file name,
-the messages and the position.
+edit it. At 48 columns the status line keeps the mode, the file name,
+pending keys, `LSP!` and the position. The host and recording stay when
+there is room. Messages still appear above it.
 
 ## Reading stdin
 

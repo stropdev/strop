@@ -18,4 +18,24 @@ python3 .github/scripts/mock-compare.py sheet code search -o target/mock-review
 
 The manifest covers the 45 named targets in the two tables, excluding `completion-4` and `open-alt`. The first eight targets have scripts. The code frames actually show `src/report.rs` at 12:9; search highlights `entries` at 18:14 (2/7). Their images show the position but no separate block, so `cursor` pins the screen coordinates and the cell itself is still compared. The modeline strips run each state separately and take its last row. Recording is local, not an SSH connection; diagnostics, server failure and indentation need further fixture setup with #1038. Do not mark these strips matched on the basis of partial states.
 
+For #1038, review the strips alongside `strop-view/src/statusline/tests/strips.rs`
+(all nine states at 100, 80 and 48 columns). Expected differences to inspect,
+not masks or waivers:
+
+- The 48-column Normal sketch keeps `… › push`; the narrow card drops the scope.
+- Pending keys are bold text, not accent, and grow right in their slot (ACCENT-1,
+  0098 M2). The Visual position keeps the colon pinned (M4), so `16:1` ends one
+  cell earlier than the drawing.
+- Terminal input includes the escape chord (A1). Only the synthetic shell
+  script in `terminal_capture` opts into `--log-terminal-content` in its
+  temporary HOME. Its real row includes `REC`; its cursor and Git facts come
+  from that session. An opaque log is an error, not a capture of the last
+  command-line frame before the shell opened.
+- Files shows only bound actions (KEYROW-1): no split keys before #1039;
+  the typing field shows `esc keys`, not `esc close`. Movement, paste and
+  filters depend on the rows, register and field state.
+- The live insertion has no fixture diagnostics, the status script injects no
+  server failure or indent override, and the macro script has no SSH authority.
+  The paint-value grids cover these combinations without changing a capture.
+
 Add other scripts with their issue. Set `matched = true` only after reviewing the report and pictures per [mocks.md](../../../../docs/rfcs/2026-12-25-next-release-design/mocks.md). `gate` runs these comparisons in the hosted unit-differential lane. No target is accepted by default.

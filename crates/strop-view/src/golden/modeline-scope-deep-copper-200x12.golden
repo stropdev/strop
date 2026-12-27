@@ -9,7 +9,7 @@
   24      impl Fixture {                                                                                                                                                                               ▐
   25          fn a_long_test_function() {                                                                                                                                                               
   26              let value = 1;                                                                                                                                                                        
-  NORMAL    feature/modeline-design  crates/strop/src/render/statusline/layout.rs  … › impl Fixture › a_long_test_function                                                           ●1 ▲2   89%  26:1  
+  NORMAL   crates/strop/src/render/statusline/layout.rs  … › impl Fixture › a_long_test_function                                                                  ●1 ▲2  feature/modeline-design  26:1  
 
   0: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 193:reset/#201e1c 1:reset/reset
   1: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 58:#efebe3/#201e1c 135:reset/#201e1c 1:reset/reset
@@ -22,4 +22,4 @@
   8: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 18:#efebe3/#201e1c 175:reset/#201e1c 1:#807b75/#201e1c
   9: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 35:#efebe3/#201e1c 158:reset/#201e1c 1:reset/reset
  10: 1:#968f85/#262422+b 4:#1f130b/#e8985f+b 1:#e8985f/#262422 26:#efebe3/#262422 167:#262422/#262422 1:reset/reset
- 11: 10:#d0cabf/#2a2826+b 2:reset/#2a2826 23:#968f85/#2a2826 2:reset/#2a2826 35:#d0cabf/#2a2826 9:#efebe3/#2a2826 2:reset/#2a2826 19:#968f85/#2a2826 20:#d0cabf/#2a2826 59:reset/#2a2826 2:#ef9584/#2a2826 1:reset/#2a2826 2:#eeb480/#2a2826 2:reset/#2a2826 4:#968f85/#2a2826 2:reset/#2a2826 6:#e8985f/#2a2826+b
+ 11: 10:#d0cabf/#2a2826+b 1:reset/#2a2826 35:#968f85/#2a2826 9:#efebe3/#2a2826+b 2:reset/#2a2826 1:#968f85/#2a2826 3:#625d57/#2a2826 12:#968f85/#2a2826 3:#625d57/#2a2826 20:#d0cabf/#2a2826 66:reset/#2a2826 2:#ef9584/#2a2826 1:reset/#2a2826 2:#eeb480/#2a2826 2:reset/#2a2826 23:#968f85/#2a2826 2:reset/#2a2826 6:#e8985f/#2a2826+b

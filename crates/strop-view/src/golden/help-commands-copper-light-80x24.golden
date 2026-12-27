@@ -21,7 +21,7 @@
                                put back what was typed                          
     ctrl-r                     insert a register (" a-z 0 : / +); ctrl-r        
                                ctrl-w / ctrl-a: the word / WORD under the       
-  NORMAL    help [RO]  Commands                                     64%  445:1  
+  NORMAL   help [RO]  Commands                                           445:1  
 
   0: 2:reset/#f7f4ed 2:#a39f96/#f7f4ed 8:#1d2320/#f7f4ed+b 67:#a39f96/#f7f4ed 1:reset/reset
   1: 79:reset/#f7f4ed 1:reset/reset
@@ -46,4 +46,4 @@
  20: 2:reset/#f7f4ed 52:#1d2320/#f7f4ed 25:reset/#f7f4ed 1:reset/reset
  21: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 6:#0d5c74/#f7f4ed+b 62:#1d2320/#f7f4ed 7:reset/#f7f4ed 1:reset/reset
  22: 2:reset/#f7f4ed 71:#1d2320/#f7f4ed 6:reset/#f7f4ed 1:reset/reset
- 23: 10:#424943/#efebe1+b 2:reset/#efebe1 4:#1d2320/#efebe1 5:#60470c/#efebe1 2:reset/#efebe1 8:#424943/#efebe1 36:reset/#efebe1 4:#4e5448/#efebe1 2:reset/#efebe1 7:#9a4a1e/#efebe1+b
+ 23: 10:#424943/#efebe1+b 1:reset/#efebe1 4:#1d2320/#efebe1+b 5:#60470c/#efebe1 2:reset/#efebe1 8:#424943/#efebe1 43:reset/#efebe1 7:#9a4a1e/#efebe1+b
