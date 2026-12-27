@@ -1,8 +1,11 @@
-//! Search entry points over the compiled query's regex (#320). The
-//! iteration rules are written once, here: matches do not overlap, an
+//! Search entry points over the compiled query's regex (#320). Project
+//! atoms follow the picker's Rust regex iteration over individual lines.
+//! Vim's iteration rules are written once, here: matches do not overlap, an
 //! empty match advances one character, an empty match at the end of the
 //! buffer is not reported by a walk, and `backward` is the last match of
 //! the walk that starts before the cursor.
+
+mod project;
 
 use std::ops::ControlFlow;
 
@@ -150,6 +153,14 @@ pub(crate) fn forward(
     from: usize,
     query: &CompiledQuery,
 ) -> Result<Option<SearchMatch>, QueryError> {
+    if query.is_project() {
+        let mut first = None;
+        project::walk(buf, query, from, false, |hit, _| {
+            first = Some(hit);
+            ControlFlow::Break(())
+        })?;
+        return Ok(first);
+    }
     let from = buf.ceil_boundary(from.min(buf.len_bytes()));
     let len = buf.len_bytes();
     let mut walker = Walker::new(buf, query, false);
@@ -192,7 +203,6 @@ pub(crate) fn backward(
     from: usize,
     query: &CompiledQuery,
 ) -> Result<Option<SearchMatch>, QueryError> {
-    let from = from.min(buf.len_bytes());
     let mut found = None;
     visit_all(buf, query, |hit| {
         if hit.start.get() >= from {
@@ -240,6 +250,9 @@ fn walk(
     groups: bool,
     mut visitor: impl FnMut(SearchMatch, &[Option<SearchMatch>]) -> ControlFlow<()>,
 ) -> Result<(), QueryError> {
+    if query.is_project() {
+        return project::walk(buf, query, from, groups, visitor);
+    }
     let mut walker = Walker::new(buf, query, groups);
     let len = buf.len_bytes();
     let mut spans = Vec::new();

@@ -7,7 +7,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use regex_cursor::{Cursor, RopeyCursor};
-use ropey::Rope;
+use ropey::{Rope, RopeSlice};
 
 pub(crate) struct RopeCursor<'a> {
     chunks: RopeyCursor<'a>,
@@ -15,6 +15,14 @@ pub(crate) struct RopeCursor<'a> {
 }
 
 impl<'a> RopeCursor<'a> {
+    /// A fresh haystack, with no look-around beyond this line's edges.
+    pub(crate) fn line(line: RopeSlice<'a>, cancel: Option<&'a AtomicBool>) -> Self {
+        Self {
+            chunks: RopeyCursor::new(line),
+            cancel,
+        }
+    }
+
     /// A cursor on the chunk holding byte `at`.
     pub(crate) fn at(rope: &'a Rope, at: usize, cancel: Option<&'a AtomicBool>) -> Self {
         Self {

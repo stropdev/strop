@@ -78,6 +78,9 @@ impl SearchQuery {
         if modes.match_case && query.case.is_none() {
             query.case = Some(CaseMode::Sensitive);
         }
+        if modes.whole_word {
+            query.whole_word_source = query.first_positive_source().map(str::to_owned);
+        }
         if let Some(content) = query.content.take() {
             let (mut text, mut regex) = match content {
                 ContentExpr::Literal(text) => (text, false),

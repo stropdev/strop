@@ -39,8 +39,8 @@ Deliberate differences or Search patterns; any other difference is a bug.
 - `✓ gd` — goto definition (LSP)
 - `✓ gs` — switch source/header (clangd)
 - `✓ f<c> F<c> t<c> T<c>` — find/till char (candidates light up)
-- `✓ ]q` — next hit of the collection (in it: from the cursor)
-- `✓ [q` — previous hit of the collection (in it: from the cursor)
+- `✓ ]q` — next project search or collection hit
+- `✓ [q` — previous project search or collection hit
 - `✓ ]f` — next file card (collections)
 - `✓ [f` — previous file card (collections)
 - `✓ ]c` — next git hunk
@@ -244,7 +244,7 @@ Deliberate differences or Search patterns; any other difference is a bug.
 - `✓ ctrl-d` — Search: exclude/include file
 - `✓ ctrl-r` — input field: insert register {reg} (" is the last yank/delete)
 - `✓ ctrl-t` — Search: toggle replacement
-- `✓ enter` — Search: open the result; in With: open the review
+- `✓ enter` — Search: open the hit and set / to its sole positive term; in With: open the review
 - `✓ ctrl-o` — Search: collect included matches
 
 ## Terminal

@@ -27,7 +27,7 @@ fn message(result: Result<SubstituteSpec, SubstituteError>) -> String {
 fn remembering(pattern: &str, replacement: &str, flags: Flags) -> Editor {
     let mut e = editor();
     e.cmdline.ex.last_substitute = Some(LastSubstitute {
-        pattern: pattern.into(),
+        pattern: ExPattern::Vim(pattern.into()),
         replacement: replacement.into(),
         flags,
     });
@@ -298,7 +298,7 @@ fn a_substitute_is_remembered_for_the_repeats() {
     remember_substitute(&mut e, &spec);
     let last = e.cmdline.ex.last_substitute.clone().unwrap();
     assert_eq!(
-        (last.pattern.as_str(), last.replacement.as_str()),
+        (last.pattern.source(), last.replacement.as_str()),
         ("a", "b")
     );
     assert_eq!(last.flags, spec.flags);

@@ -1,0 +1,14 @@
+# Literal dots must not be interpreted as Vim wildcards by n.
+#! file a.txt "a.b\naxb\nagain a.b\n"
+#! open a.txt
+#! expect "3:7"
+resize 100 20
+keys <space>/a.b
+settle
+frame
+keys <cr>
+settle
+frame
+keys n
+settle
+frame

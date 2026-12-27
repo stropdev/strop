@@ -21,6 +21,46 @@ impl LineRange {
     }
 }
 
+/// Only a Vim pattern can be reconstructed from its spelling. For a
+/// project search that spelling omits e.g. literal escaping and case mode.
+#[derive(Debug, Clone)]
+pub(super) enum ExPattern {
+    Vim(String),
+    Project(CompiledQuery),
+}
+
+impl ExPattern {
+    pub(super) fn last_search(editor: &Editor) -> Option<Self> {
+        let query = &editor.repeat.last_search.as_ref()?.query;
+        Some(Self::from_query(query, query.source()))
+    }
+
+    pub(super) fn from_query(query: &CompiledQuery, vim_pattern: &str) -> Self {
+        if query.is_project() {
+            Self::Project(query.clone())
+        } else {
+            Self::Vim(vim_pattern.to_owned())
+        }
+    }
+
+    pub(super) fn source(&self) -> &str {
+        match self {
+            Self::Vim(pattern) => pattern,
+            Self::Project(query) => query.source(),
+        }
+    }
+
+    pub(super) fn compile(&self, case: Option<bool>) -> Result<CompiledQuery, String> {
+        match self {
+            Self::Vim(pattern) => compile_pattern(pattern, case),
+            Self::Project(query) if case.is_none() => Ok(query.clone()),
+            Self::Project(_) => {
+                Err("project search keeps its case mode; omit i/I or type a Vim pattern".into())
+            }
+        }
+    }
+}
+
 /// A command-line pattern, compiled by the compiler `/` uses: one case
 /// policy for both, `\c` / `\C` override it per pattern. `case` is
 /// `:s`'s `i` (`Some(true)`) or `I` flag, stated as the compiler's own
@@ -79,21 +119,16 @@ pub(crate) fn ex_line_count(editor: &Editor) -> usize {
 /// wrapping around the buffer as `/` does. Lines are one-based.
 fn address_search(
     editor: &Editor,
-    pattern: &str,
+    pattern: String,
     from: usize,
     backward: bool,
 ) -> Result<usize, String> {
-    let source = if pattern.is_empty() {
-        editor
-            .repeat
-            .last_search
-            .as_ref()
-            .map(|search| search.query.source().to_owned())
-            .ok_or("no previous search pattern")?
+    let pattern = if pattern.is_empty() {
+        ExPattern::last_search(editor).ok_or("no previous search pattern")?
     } else {
-        pattern.to_owned()
+        ExPattern::Vim(pattern)
     };
-    let query = compile_pattern(&source, None)?;
+    let query = pattern.compile(None)?;
     let buf = editor.buf();
     let count = ex_line_count(editor);
     // Forward: the nearest line below, else (wrapping) the first match.
@@ -123,7 +158,7 @@ fn address_search(
     } else {
         below.or(first)
     };
-    found.ok_or_else(|| format!("pattern not found: {source}"))
+    found.ok_or_else(|| format!("pattern not found: {}", query.source()))
 }
 
 /// One address at the start of `text`: its line and the rest. `None`
@@ -145,7 +180,7 @@ fn parse_address<'a>(
         Some(delimiter @ ('/' | '?')) => {
             let (raw, rest, _) = split_pattern(chars.as_str(), delimiter);
             let pattern = unescape_delimiter(raw, delimiter);
-            let line = address_search(editor, &pattern, cursor, delimiter == '?')?;
+            let line = address_search(editor, pattern, cursor, delimiter == '?')?;
             (Some(line), rest)
         }
         Some(c) if c.is_ascii_digit() => {

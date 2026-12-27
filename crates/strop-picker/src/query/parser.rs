@@ -114,6 +114,8 @@ pub struct SearchQuery {
     /// the ranked needle (0109 decision 5).
     pub boolean: Option<BooleanExpr>,
     pub content: Option<ContentExpr>,
+    /// The first positive term before whole-word mode wraps it as a regex.
+    pub(super) whole_word_source: Option<String>,
     pub diagnostics: Vec<QueryDiagnostic>,
     pub state: QueryState,
     pub highlights: Vec<super::HighlightSpan>,

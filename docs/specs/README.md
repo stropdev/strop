@@ -32,6 +32,7 @@ Status: adopted on 2026-12-09 with the foundation plan ([RFC](../rfcs/2026-12-09
 | [list-layout.md](list-layout.md) | List, prompt and preview geometry | #1039 |
 | [file-rows.md](file-rows.md) | File order and open-file marks | #1039 |
 | [list-actions.md](list-actions.md) | Opening in splits and leaving a list | #1039 |
+| [search-continuation.md](search-continuation.md) | Project search in the file and across hits | #1040 |
 | [syntax.md](syntax.md) | Highlight capture precedence and semantic classes | #1037 |
 | [bridge.md](bridge.md) | Protocol 2: handshake, capabilities, frames, facts, the typed end, the wire log | #461 |
 

@@ -37,7 +37,7 @@
                                files)                                                                                                       
     =                          status: show / hide the file's diff                                                                          
     X                          status: discard (y confirms)                                                                                 
-  NORMAL   help [RO]  Windows                                                                                                        217:1  
+  NORMAL   help [RO]  Windows                                                                                                        215:1  
 
   0: 2:reset/#f7f4ed 2:#a39f96/#f7f4ed 7:#1d2320/#f7f4ed+b 128:#a39f96/#f7f4ed 1:reset/reset
   1: 139:reset/#f7f4ed 1:reset/reset

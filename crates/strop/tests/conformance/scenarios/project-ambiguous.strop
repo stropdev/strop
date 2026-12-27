@@ -1,0 +1,17 @@
+# Two positive terms leave the existing buffer search in place.
+#! file a.txt "alpha\nbeta\nold\n"
+#! open a.txt
+#! expect "3:1"
+resize 100 20
+keys /old<cr>
+settle
+frame
+keys <space>/alpha<space>OR<space>beta
+settle
+frame
+keys <cr>
+settle
+frame
+keys n
+settle
+frame

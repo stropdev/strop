@@ -45,6 +45,7 @@ pub use search::SearchScope;
 mod search_tests;
 #[cfg(test)]
 mod tests;
+pub(crate) mod walk;
 
 pub use crate::effect::{PickerEvent, PickerId, PickerKey};
 
@@ -85,8 +86,8 @@ pub struct PickerGlue {
     /// the default, in words; empty when nothing (0088 rule 4).
     pub status_row: String,
     pub(crate) query: Option<std::sync::Arc<strop_picker::query::SearchQuery>>,
-    /// The one term With replaces, compiled with the query (0094 §3.2).
-    replace_target: Option<regex::Regex>,
+    /// One polarity decision for With and for the search register.
+    content_plan: Option<std::sync::Arc<strop_picker::query::ContentPlan>>,
     file_scope: Option<std::sync::Arc<strop_picker::query::SearchQuery>>,
     /// Exact namespace/root captured when a Files surface opens.
     pub(crate) file_root: Option<strop_workspace::ResourceLocation>,
@@ -155,7 +156,7 @@ impl PickerGlue {
             file_scope: None,
             file_root: None,
             query: None,
-            replace_target: None,
+            content_plan: None,
             indent_target: None,
             document_symbols: None,
             search: None,
@@ -216,7 +217,9 @@ impl PickerGlue {
     }
 
     pub(crate) fn has_replace_target(&self) -> bool {
-        self.replace_target.is_some()
+        self.content_plan
+            .as_ref()
+            .is_some_and(|plan| plan.single_target().is_some())
     }
 
     /// The field holds a query that is not Ready: its first diagnostic
@@ -356,7 +359,9 @@ impl Editor {
         let glue = self.picker.as_ref()?;
         glue.picker.replacement_visible.then(|| {
             strop_picker::Replacer::new(
-                glue.replace_target.as_ref(),
+                glue.content_plan
+                    .as_ref()
+                    .and_then(|plan| plan.single_target()),
                 glue.picker.replace_input.text(),
             )
         })
@@ -532,7 +537,7 @@ impl Editor {
             return;
         };
         if glue.picker.kind == Kind::Search {
-            self.open_search_hit(payload, destination);
+            self.open_search_hit(destination);
             return;
         }
         if glue.picker.kind == Kind::Files {

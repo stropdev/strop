@@ -8,7 +8,7 @@ use strop_core::frontend_input::Key;
 use strop_core::id::DocumentId;
 use strop_core::Buffer;
 
-use super::range::{compile_pattern, split_pattern, unescape_delimiter};
+use super::range::{split_pattern, unescape_delimiter, ExPattern};
 use super::ExCall;
 use crate::editor::ex::*;
 use crate::editor::{Editor, Mode};
@@ -246,22 +246,22 @@ pub(crate) fn ex_global(editor: &mut Editor, call: &ExCall<'_>) {
     };
     let (raw, command, _) = split_pattern(&call.arg[delimiter.len_utf8()..], delimiter);
     let pattern = if raw.is_empty() {
-        match editor.repeat.last_search.as_ref() {
-            Some(search) => search.query.source().to_owned(),
+        match ExPattern::last_search(editor) {
+            Some(pattern) => pattern,
             None => {
                 editor.message = "no previous regular expression".into();
                 return;
             }
         }
     } else {
-        unescape_delimiter(raw, delimiter)
+        ExPattern::Vim(unescape_delimiter(raw, delimiter))
     };
     let command = command.trim_start();
     if command.is_empty() {
         editor.message = ":g needs a command to run on the lines".into();
         return;
     }
-    let query = match compile_pattern(&pattern, None) {
+    let query = match pattern.compile(None) {
         Ok(query) => query,
         Err(error) => {
             editor.message = error;
@@ -297,9 +297,9 @@ pub(crate) fn ex_global(editor: &mut Editor, call: &ExCall<'_>) {
     });
     if lines.is_empty() {
         editor.message = if invert {
-            format!("pattern found in every line: {pattern}")
+            format!("pattern found in every line: {}", pattern.source())
         } else {
-            format!("pattern not found: {pattern}")
+            format!("pattern not found: {}", pattern.source())
         };
         return;
     }

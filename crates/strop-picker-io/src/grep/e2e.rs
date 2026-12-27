@@ -119,6 +119,21 @@ fn collect_items(rx: &Receiver<PickerMsg>, query: &str) -> Vec<strop_picker::Ite
     }
 }
 
+#[test]
+fn a_dirty_snapshot_has_the_same_physical_lines_as_the_project_matcher() {
+    let root = tempfile::tempdir().unwrap();
+    let path = root.path().join("target.txt");
+    std::fs::write(&path, "old\n").unwrap();
+    for (source, hits) in [("", 0), ("\n", 1), ("one\n\n", 2), ("one\ntwo", 2)] {
+        let snapshot = SourceSnapshot {
+            path: path.clone(),
+            text: ropey::Rope::from_str(source),
+        };
+        let items = run_items(root.path(), "regex:^", vec![snapshot]);
+        assert_eq!(items.len(), hits, "{source:?}");
+    }
+}
+
 fn run_items(
     root: &std::path::Path,
     query: &str,

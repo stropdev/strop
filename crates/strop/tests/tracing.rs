@@ -205,6 +205,36 @@ fn deferred_grammar_keeps_typeahead_repeat_and_macro_order_in_full_replay() {
 }
 
 #[test]
+fn a_project_hit_walk_replays_without_the_project_files() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let script = root.join("walk.keys");
+    let trace = root.join("walk.jsonl");
+    let a = root.join("a.txt");
+    let b = root.join("b.txt");
+    std::fs::write(&a, "a.b\naxb\nagain a.b\n").unwrap();
+    std::fs::write(&b, "another a.b\n").unwrap();
+    std::fs::write(&script, "keys <space>/glob:*.txt<space>a.b\nsettle\nkeys <cr>\nsettle\nkeys n\nsettle\nframe\nkeys ]q]q\nsettle\nframe\nstate\n").unwrap();
+    let output = successful(run(
+        root,
+        &[
+            "headless".as_ref(),
+            script.as_os_str(),
+            a.as_os_str(),
+            log_flag(&trace).as_os_str(),
+            "--log-content".as_ref(),
+        ],
+    ));
+    assert!(output.contains("3:7"), "{output}");
+    assert!(output.contains("hit 3 of 3"), "{output}");
+    std::fs::remove_file(a).unwrap();
+    std::fs::remove_file(b).unwrap();
+    let replay = successful(run(root, &["replay".as_ref(), trace.as_os_str()]));
+    let state: Value = serde_json::from_str(&replay).unwrap();
+    assert_eq!(state["cursor"], 8);
+}
+
+#[test]
 fn settle_waits_for_the_last_macro_key_and_replays_its_launches() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path();

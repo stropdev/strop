@@ -1,5 +1,6 @@
 //! Open-request admission, freshness checks, and publication into the editor.
-use super::{Editor, FileTarget, IoEvent, OpenDestination, OpenIntent, OpenKey};
+use super::{Editor, FileTarget, IoEvent, Navigation, OpenDestination, OpenIntent, OpenKey};
+use crate::editor::picker::walk::Visit;
 use std::path::PathBuf;
 use strop_core::id::DocumentId;
 use strop_core::worker::{self, Completion, FailureKind, Outcome, Ticket};
@@ -18,6 +19,16 @@ impl Editor {
         target: FileTarget,
         intent: OpenIntent,
         destination: OpenDestination,
+    ) {
+        self.request_with_visit(target, intent, destination, None);
+    }
+
+    pub(crate) fn request_with_visit(
+        &mut self,
+        target: FileTarget,
+        intent: OpenIntent,
+        destination: OpenDestination,
+        visit: Option<Visit>,
     ) {
         self.remember_directory_view();
         if target
@@ -84,7 +95,7 @@ impl Editor {
                 .into();
                 return;
             }
-            self.finish_open(id, intent, destination);
+            self.finish_open(id, intent, destination, visit);
             return;
         }
         let request = match self
@@ -106,11 +117,13 @@ impl Editor {
             destination,
         };
         if !matches!(key.intent, OpenIntent::CollectionSource { .. }) {
-            self.io.navigation = Some(request);
+            self.io.navigation = Some(Navigation { request, visit });
         }
         self.io.open.insert(request, key.clone());
         self.message = format!("loading {path}");
         let tx = self.io.tx.clone();
+        let allow_new = destination == OpenDestination::Current
+            && !matches!(key.intent, OpenIntent::SearchHit(_));
         let ticket = Ticket { request, key };
         let work = super::open::OpenRead {
             local: self.filesystem.local().clone(),
@@ -133,7 +146,7 @@ impl Editor {
             target: path,
             browse,
             requires_file,
-            allow_new: destination == OpenDestination::Current,
+            allow_new,
             client: self.remote_client(),
             reveal: match &ticket.key.intent {
                 OpenIntent::DirectoryParent { child } => Some(child.clone()),
@@ -238,13 +251,15 @@ impl Editor {
         document: DocumentId,
         intent: OpenIntent,
         destination: OpenDestination,
+        visit: Option<Visit>,
     ) {
         self.resolve_indent_for(document);
         match intent {
             OpenIntent::SearchHit(hit) => {
-                let Some(range) =
-                    super::super::picker::checked_hit_range(self.doc(document).buf().text(), &hit)
-                else {
+                let Some((visit, at)) = visit.and_then(|visit| {
+                    let at = visit.position(self.doc(document).buf().text(), &hit)?;
+                    Some((visit, at))
+                }) else {
                     self.message = format!(
                         "{}: search hit changed; refresh Search before opening it",
                         self.doc(document).label(&self.cwd)
@@ -252,9 +267,10 @@ impl Editor {
                     return;
                 };
                 self.begin_jump_in(destination);
-                self.jump_land(document, range.start.get());
+                self.jump_land(document, at);
                 self.discover_git();
                 self.lsp_attach_document(self.current());
+                visit.publish(self);
             }
             OpenIntent::Symbol {
                 query,
@@ -453,9 +469,11 @@ impl Editor {
         let Some(key) = self.io.open.remove(&request) else {
             return;
         };
-        if self.io.navigation == Some(request) {
-            self.io.navigation = None;
-        }
+        let visit = self
+            .io
+            .navigation
+            .take_if(|nav| nav.request == request)
+            .and_then(|nav| nav.visit);
         if !self.open_fresh(&key) {
             return;
         }
@@ -487,11 +505,9 @@ impl Editor {
                     id
                 } else {
                     if let OpenIntent::SearchHit(hit) = &key.intent {
-                        if super::super::picker::checked_hit_range(
-                            opened.document.buf().text(),
-                            hit,
-                        )
-                        .is_none()
+                        if !visit
+                            .as_ref()
+                            .is_some_and(|visit| visit.admits(opened.document.buf().text(), hit))
                         {
                             self.message = format!(
                                 "{}: search hit changed; refresh Search before opening it",
@@ -563,7 +579,7 @@ impl Editor {
                     key.intent,
                     OpenIntent::Switch { .. } | OpenIntent::Split { .. } | OpenIntent::Tab
                 );
-                self.finish_open(id, key.intent, key.destination);
+                self.finish_open(id, key.intent, key.destination, visit);
                 if self.current() == id
                     && matches!(&key.path, FileTarget::Local(_))
                     && user_open

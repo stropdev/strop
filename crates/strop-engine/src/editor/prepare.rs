@@ -441,11 +441,7 @@ impl Editor {
         // The search the analysis summarises: a request is keyed on it, so a search that changed
         // with the caret and revision unmoved (the pattern typed, then committed) must admit
         // its own window (#672: the search count that never came).
-        self.current_search_query()
-            .ok()
-            .flatten()
-            .map(|query| (query.source().to_owned(), query.whole_word()))
-            .hash(&mut stamp);
+        self.current_search_query().ok().flatten().hash(&mut stamp);
         stamp.finish()
     }
 }

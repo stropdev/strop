@@ -134,7 +134,7 @@ pub(super) const ROWS: &[Binding] = &[
     },
     Binding {
         keys: "enter",
-        desc: "Search: open the result; in With: open the review",
+        desc: "Search: open the hit and set / to its sole positive term; in With: open the review",
         labels: &[],
         sections: &["pickers"],
         live: true,

@@ -4,34 +4,48 @@ use super::super::parser::{
 };
 use super::{
     admission::{Admission, Evidence},
-    build_regex,
+    build_regex, case_insensitive,
 };
+
+/// The register text and the exact Rust matcher for continuing a project search.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ContinuingTerm<'a> {
+    pub source: &'a str,
+    pub pattern: &'a str,
+    /// The builder flag, which `Regex::as_str` does not include.
+    pub case_insensitive: bool,
+}
 
 /// The compiled search expression and its case behavior.
 #[derive(Debug, Clone)]
 pub struct ContentPlan {
     pub expr: ContentExpr,
     atoms: Atoms,
+    /// The original spelling, before literal escaping and whole-word wrapping.
+    term_source: Option<String>,
     pub case: CaseMode,
     /// The row decision beyond the expression: the Boolean AST, or the
     /// flat `kind:`/`repo:` filters the file selection cannot apply.
     admission: Option<Admission>,
-    /// The pattern a line provider (rg) runs: the exact expression for
-    /// simple queries, the positive-atom union prefilter for Boolean
-    /// ones (0063 §4).
-    pub(crate) provider: String,
 }
 
 #[derive(Debug, Clone)]
 enum Atoms {
     Simple(regex::Regex),
-    Boolean(Vec<regex::Regex>),
+    Boolean {
+        positive: Vec<regex::Regex>,
+        /// The line provider's union prefilter, not itself an atom (0063 §4).
+        provider: String,
+    },
 }
 
 impl ContentPlan {
     /// The provider pattern (`rg -e`). `-F` only for simple literals.
     pub fn provider_pattern(&self) -> &str {
-        &self.provider
+        match &self.atoms {
+            Atoms::Simple(_) => self.expr.source(),
+            Atoms::Boolean { provider, .. } => provider,
+        }
     }
 
     pub fn is_literal(&self) -> bool {
@@ -42,7 +56,7 @@ impl ContentPlan {
     /// not become case-sensitive merely because one sibling has uppercase:
     /// folding the prefilter is sound because exact admission remains per atom.
     pub fn provider_case(&self) -> CaseMode {
-        if matches!(self.atoms, Atoms::Boolean(_)) && self.case == CaseMode::Smart {
+        if matches!(self.atoms, Atoms::Boolean { .. }) && self.case == CaseMode::Smart {
             CaseMode::Ignore
         } else {
             self.case
@@ -52,7 +66,7 @@ impl ContentPlan {
     fn atoms(&self) -> &[regex::Regex] {
         match &self.atoms {
             Atoms::Simple(regex) => std::slice::from_ref(regex),
-            Atoms::Boolean(atoms) => atoms,
+            Atoms::Boolean { positive, .. } => positive,
         }
     }
 
@@ -70,15 +84,54 @@ impl ContentPlan {
             })
     }
 
-    /// The plan's replaceable target. Simple queries target their
-    /// content expression; Boolean queries target the unique positive
-    /// content atom (parity of `NOT` respected — `NOT NOT x` is x).
-    pub fn replacement_target(&self) -> ReplacementTarget {
-        match self.atoms() {
-            [] => ReplacementTarget::Missing,
-            [atom] => ReplacementTarget::Single(atom.clone()),
-            many => ReplacementTarget::Ambiguous(many.len()),
+    /// Relocate a retained hit on a changed line, not a fresh admission.
+    /// Both offsets are zero-based bytes. Duplicates cannot affect the minimum,
+    /// so don't build the span iterator's deduplication set for a long line.
+    pub fn nearest_positive(&self, line: &str, byte: usize) -> Option<usize> {
+        let mut best = None;
+        for atom in self.atoms() {
+            for hit in atom.find_iter(line) {
+                let start = hit.start();
+                if start == byte {
+                    return Some(start);
+                }
+                let candidate = (start.abs_diff(byte), start);
+                if best.is_none_or(|previous| candidate < previous) {
+                    best = Some(candidate);
+                }
+                // Starts are ordered within this atom, not across siblings.
+                if start > byte {
+                    break;
+                }
+            }
         }
+        best.map(|(_, start)| start)
+    }
+
+    /// The sole positive atom after NOT parity, without deduplicating equal patterns.
+    pub fn single_target(&self) -> Option<&regex::Regex> {
+        match self.atoms() {
+            [atom] => Some(atom),
+            _ => None,
+        }
+    }
+
+    pub fn replacement_target(&self) -> ReplacementTarget {
+        match self.single_target() {
+            Some(atom) => ReplacementTarget::Single(atom.clone()),
+            None if self.atoms().is_empty() => ReplacementTarget::Missing,
+            None => ReplacementTarget::Ambiguous(self.atoms().len()),
+        }
+    }
+
+    /// The same target as replacement, including its per-atom smart case.
+    pub fn continuing_term(&self) -> Option<ContinuingTerm<'_>> {
+        let pattern = self.single_target()?.as_str();
+        Some(ContinuingTerm {
+            source: self.term_source.as_deref()?,
+            pattern,
+            case_insensitive: case_insensitive(pattern, self.case),
+        })
     }
 
     /// Compile the content expression. A content surface REQUIRES an
@@ -113,10 +166,13 @@ impl ContentPlan {
             }
             return Ok(Some(ContentPlan {
                 expr: ContentExpr::Regex(boolean.to_query_string()),
-                atoms: Atoms::Boolean(positive),
+                term_source: query.first_positive_source().map(str::to_owned),
+                atoms: Atoms::Boolean {
+                    positive,
+                    provider: pattern,
+                },
                 case,
                 admission: Some(exact),
-                provider: pattern,
             }));
         }
         let Some(expr) = &query.content else {
@@ -126,9 +182,6 @@ impl ContentPlan {
             diagnostic.range = query.content_range();
             diagnostic
         })?;
-        let provider = match expr {
-            ContentExpr::Literal(text) | ContentExpr::Regex(text) => text.clone(),
-        };
         // The file selection already applies the path family; only the
         // filters it cannot judge make a per-line decision.
         let admission = if query.kinds.is_empty()
@@ -143,9 +196,9 @@ impl ContentPlan {
         Ok(Some(ContentPlan {
             expr: expr.clone(),
             atoms: Atoms::Simple(regex),
+            term_source: query.first_positive_source().map(str::to_owned),
             case,
             admission,
-            provider,
         }))
     }
 
@@ -164,7 +217,7 @@ impl ContentPlan {
     pub fn admits(&self, row: &RowFacts<'_>, evidence: &Evidence<'_>) -> bool {
         let matches = match &self.atoms {
             Atoms::Simple(regex) => regex.is_match(row.text),
-            Atoms::Boolean(_) => true, // The admission tree already tests the atoms.
+            Atoms::Boolean { .. } => true, // The admission tree already tests the atoms.
         };
         matches
             && self
@@ -211,15 +264,29 @@ pub enum ReplacementTarget {
     Missing,
 }
 
+impl ContentExpr {
+    fn source(&self) -> &str {
+        match self {
+            Self::Literal(text) | Self::Regex(text) => text,
+        }
+    }
+}
+
 impl SearchQuery {
+    pub(in crate::query) fn first_positive_source(&self) -> Option<&str> {
+        self.whole_word_source
+            .as_deref()
+            .or_else(|| match &self.boolean {
+                Some(expr) => first_positive_atom(expr, false),
+                None => self.content.as_ref().map(ContentExpr::source),
+            })
+    }
+
     /// Whether the query names something to look for: free text, a
     /// `text:`/`regex:`, or a content atom outside any `NOT`. Filters
     /// alone select files; they are not a search.
     pub fn has_positive_content(&self) -> bool {
-        match &self.boolean {
-            Some(expr) => has_positive_atom(expr, false),
-            None => self.content.is_some(),
-        }
+        self.first_positive_source().is_some()
     }
 
     /// The `workspace/symbol` wire probe (0063 §4): only bare content
@@ -246,14 +313,14 @@ impl SearchQuery {
     }
 }
 
-fn has_positive_atom(expr: &BooleanExpr, negated: bool) -> bool {
+fn first_positive_atom(expr: &BooleanExpr, negated: bool) -> Option<&str> {
     match expr {
         BooleanExpr::And(operands) | BooleanExpr::Or(operands) => operands
             .iter()
-            .any(|operand| has_positive_atom(operand, negated)),
-        BooleanExpr::Not(inner) => has_positive_atom(inner, !negated),
-        BooleanExpr::Content(_) => !negated,
-        BooleanExpr::Metadata(_) => false,
+            .find_map(|operand| first_positive_atom(operand, negated)),
+        BooleanExpr::Not(inner) => first_positive_atom(inner, !negated),
+        BooleanExpr::Content(atom) => (!negated).then_some(atom.text.as_str()),
+        BooleanExpr::Metadata(_) => None,
     }
 }
 

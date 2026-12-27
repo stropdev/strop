@@ -14,8 +14,8 @@ mod tests;
 
 pub use parse::{expects_pair, parse, PairSlot};
 pub use query::{
-    search_all, search_backward, search_forward, search_visit, search_visit_captures,
-    CompiledQuery, QueryError, SearchMatch,
+    compile_project, search_all, search_backward, search_forward, search_visit,
+    search_visit_captures, CompiledQuery, QueryError, SearchMatch,
 };
 pub use resolve::{
     cursor_after, cursor_after_refusal, delimiter_pair, find_character, is_keyword, literal_from,

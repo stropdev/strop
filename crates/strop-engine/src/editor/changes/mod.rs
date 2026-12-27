@@ -68,6 +68,8 @@ pub(crate) struct ChangeState {
     pub(crate) writes: Vec<write::BatchWrite>,
     /// The quickfix list: the newest collection (0094 §3.1).
     pub(crate) quickfix: Option<DocumentId>,
+    /// A landed project Search owns the bracket keys until the next collection.
+    pub(crate) walk: Option<super::picker::walk::Walk>,
 }
 
 impl Default for ChangeState {
@@ -78,6 +80,7 @@ impl Default for ChangeState {
             pending_encoding: strop_lsp::PositionEncoding::Utf16,
             writes: Vec::new(),
             quickfix: None,
+            walk: None,
         }
     }
 }

@@ -111,6 +111,33 @@ fn a_bad_range_says_so_and_changes_nothing() {
 }
 
 #[test]
+fn empty_addresses_and_global_keep_the_project_literal_and_case() {
+    let query = strop_grammar::compile_project("a.b", r"a\.b", true).unwrap();
+    let original = "start\naxb\nA.B first\nA.B last\nayb\n";
+    for (keys, expected) in [
+        ("://d<cr>", "start\naxb\nA.B last\nayb\n"),
+        (":??d<cr>", "start\naxb\nA.B first\nayb\n"),
+        (":g//d<cr>", "start\naxb\nayb\n"),
+        (":v//d<cr>", "A.B first\nA.B last\n"),
+        // Retyping the term is a Vim pattern, so the dot is magic.
+        (":/a.b/d<cr>", "start\nA.B first\nA.B last\nayb\n"),
+    ] {
+        let mut e = editor(original);
+        e.repeat.last_search = Some(crate::editor::LastSearch {
+            query: query.clone(),
+            backward: false,
+        });
+        e.feed_text(keys);
+        assert_eq!(text(&e), expected, "{keys}");
+        assert_eq!(
+            e.repeat.last_search.as_ref().unwrap().query,
+            query,
+            "{keys}"
+        );
+    }
+}
+
+#[test]
 fn a_readonly_buffer_refuses_the_commands_that_edit() {
     for keys in [
         ":d<cr>",

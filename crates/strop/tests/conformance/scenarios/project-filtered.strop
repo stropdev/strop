@@ -1,0 +1,16 @@
+# A path and case constraint belong to Search, not the / register text.
+#! file a.txt "needle\nNEEDLE\nneedle again\n"
+#! file b.txt "needle\n"
+#! open b.txt
+#! expect "a.txt"
+#! expect "3:1"
+resize 100 20
+keys <space>/path:a.txt<space>case:sensitive<space>needle
+settle
+frame
+keys <cr>
+settle
+frame
+keys n
+settle
+frame

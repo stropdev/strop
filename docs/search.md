@@ -41,6 +41,24 @@ an action or open a replacement review.
 dismisses suggestions first. In the field, Esc switches from typing to
 field keys (`esc keys`); another Esc closes the picker (`esc close`).
 
+## After opening a hit
+
+`Enter`, `Alt-V` and `Alt-S` keep the hits in the order shown when you
+opened the file. `]q` visits the next one, `[q` the previous one, even across
+files. You need not collect them first. If a line has changed, the walk
+uses the nearest match on that line, or the start of the line. Opening a
+new set of hits or making a collection replaces the walk.
+
+`n` and `N` repeat the search in the file. The `/` register holds the one
+positive term, without the filters. Its literal or regex meaning, whole-word
+option and case rules carry over. If there isn't exactly one positive term,
+your previous search stays in effect; use `]q` to walk the project results.
+Typing a new `/` search changes what `n` repeats, not what `]q` visits.
+
+An empty pattern in `:s//` reuses the project term with its case setting.
+To override case with `i` or `I`, type a Vim pattern instead. A substitution
+that would split a Windows CRLF line ending is refused before editing.
+
 ## Keys in the search field
 
 | Key | Where | Does |

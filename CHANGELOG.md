@@ -6,6 +6,7 @@ Earlier releases cite designs by number; find the original decision and its deli
 
 ### Changed
 
+- **Project search** ([#1040](https://github.com/stropdev/strop/issues/1040)). Open a hit to repeat its term in the file with `n` and `N`. Use `]q` and `[q` to visit the other results without collecting them first. When the query has several positive terms, your previous search stays intact.
 - **File picker and lists** ([#1039](https://github.com/stropdev/strop/issues/1039)). `Space f` puts the previous open file first and shows the preview below the list under 130 columns. Lists without previews fit above the bottom row. `Alt-V` opens a location in a split to the right, `Alt-S` below. `Ctrl-C` closes a list in one step.
 - **The bottom row** ([#1038](https://github.com/stropdev/strop/issues/1038)) shows the file before the branch and scope, and the line and column instead of a percentage. Visual mode counts selected lines. Lists, completion menus and other active surfaces put their available keys on that row. Only a failed language server shows `LSP!`; use `:explain` to check why a server did not start.
 
