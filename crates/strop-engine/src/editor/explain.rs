@@ -39,6 +39,7 @@ impl Editor {
         for endpoint in connected {
             let _ = writeln!(text, "  {endpoint}  connected over ssh");
         }
+        self.explain_remote_hosts(&mut text);
 
         text.push_str("\n[current document]\n");
         match self.lsp_document_location(self.current()) {
@@ -343,6 +344,40 @@ impl Editor {
         // a temporary surface (0051 §7 R07): ctrl-o AND `:q` restore
         // the exact view the user came from, like :help
         let _ = self.open_temporary_output(buffer);
+    }
+
+    fn explain_remote_hosts(&self, text: &mut String) {
+        let discovery = self.remote.discovery();
+        if discovery.rejected_count == 0 && discovery.notes.is_empty() {
+            return;
+        }
+        text.push_str("\n[remote hosts]\n");
+        if discovery.rejected_count > 0 {
+            let _ = writeln!(
+                text,
+                "  rejected  {} SSH config/known_hosts entr{} skipped",
+                discovery.rejected_count,
+                if discovery.rejected_count == 1 {
+                    "y"
+                } else {
+                    "ies"
+                }
+            );
+            for entry in &discovery.rejected {
+                match &entry.source {
+                    Some(source) => {
+                        let _ =
+                            writeln!(text, "    {} ({}): {}", entry.entry, source, entry.reason);
+                    }
+                    None => {
+                        let _ = writeln!(text, "    {}: {}", entry.entry, entry.reason);
+                    }
+                }
+            }
+        }
+        for note in &discovery.notes {
+            let _ = writeln!(text, "  note      {note}");
+        }
     }
     /// The true source of the current buffer's readonly policy (0056
     /// AR14): the typed terminal owner first, then the recorded reason

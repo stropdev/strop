@@ -22,7 +22,11 @@ impl Editor {
                 crate::files::FileTarget::Remote(directory.into()),
                 super::super::io::OpenIntent::Browse,
             ),
-            Payload::RemoteConnect => self.open_remote_address(),
+            Payload::RemoteConnect(Some(location)) => self.request_target(
+                crate::files::FileTarget::Remote(location),
+                super::super::io::OpenIntent::RemoteDestination,
+            ),
+            Payload::RemoteConnect(None) => self.open_remote_address(),
             // A jumplist menu entry: record the present position first,
             // so ctrl-o after the picker jump returns here (0047 §2).
             Payload::Jump { document, offset } => self.accept_jump(document, offset, destination),

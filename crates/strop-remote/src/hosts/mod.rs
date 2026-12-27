@@ -9,7 +9,7 @@
 //! All inputs are explicit paths: this module never reads ambient
 //! state, so enumeration is pure, bounded and testable against fixture
 //! directories. A candidate endpoint's admissibility is delegated to
-//! the one address grammar (`RemoteFile::parse`); no second notion of
+//! the one address grammar (`RemoteEndpoint::parse`); no second notion of
 //! a valid host exists here. `HostName` values are deliberately not
 //! candidates: users type aliases, and resolving an alias is OpenSSH's
 //! job at open time — never enumeration's.
@@ -20,7 +20,7 @@ use std::io::Read;
 use std::num::NonZeroU16;
 use std::path::{Path, PathBuf};
 
-use strop_workspace::RemoteFile;
+use strop_workspace::RemoteEndpoint;
 
 #[cfg(test)]
 mod tests;
@@ -33,6 +33,7 @@ const MAX_FILE_BYTES: u64 = 1 << 20;
 const MAX_TOTAL_CONFIG_BYTES: usize = 4 << 20;
 const MAX_GLOB_MATCHES: usize = 256;
 const MAX_CANDIDATES: usize = 1000;
+const MAX_REJECTED: usize = 32;
 const MAX_NOTES: usize = 16;
 
 /// Where a candidate came from — shown so users can tell config data
@@ -118,11 +119,20 @@ impl HostCandidate {
         out
     }
 
-    /// True when the one address grammar admits this endpoint. This is
-    /// the only validity notion in the crate — there is no local
-    /// re-implementation of hostname rules.
+    /// Validate this candidate as a connectable SSH endpoint. This is the
+    /// only validity notion in the crate — a path-shaped token such as
+    /// `machine/.host` or a leading-dot special token such as `.host` is
+    /// rejected rather than misread as a file path.
+    pub fn validate(&self) -> Result<RemoteEndpoint, String> {
+        if self.host.starts_with('.') {
+            return Err("host starts with `.` (not a remote destination)".into());
+        }
+        RemoteEndpoint::parse(&format!("ssh://{}", self.token())).map_err(|error| error.to_string())
+    }
+
+    /// True when the one address grammar admits this endpoint.
     pub fn admissible(&self) -> bool {
-        RemoteFile::parse(&format!("ssh://{}/", self.token())).is_ok()
+        self.validate().is_ok()
     }
 
     /// The completed endpoint token for a typed prefix, or None when
@@ -212,18 +222,48 @@ impl HostSources {
     }
 }
 
-/// Everything enumeration found: candidates plus bounded notes. Notes
-/// are diagnostics, not failures — an unreadable config still completes
-/// from the remaining sources.
+/// One SSH config or `known_hosts` entry that was not admitted as a
+/// connectable endpoint. Recorded for `:explain`, never shown as a
+/// destination row or picker title.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct RejectedHost {
+    pub entry: String,
+    pub source: Option<String>,
+    pub reason: String,
+}
+
+/// Everything enumeration found: valid candidates, rejected entries
+/// (bounded details plus exact count), and operational notes. Notes and
+/// rejections are diagnostics for `:explain`, never failures — an
+/// unreadable config still completes from the remaining sources.
 #[derive(Debug, Clone, Default)]
 pub struct HostEnumeration {
     candidates: Vec<HostCandidate>,
+    rejected: Vec<RejectedHost>,
+    rejected_count: usize,
     notes: Vec<String>,
 }
 
 impl HostEnumeration {
     pub fn candidates(&self) -> &[HostCandidate] {
         &self.candidates
+    }
+
+    pub fn rejected(&self) -> &[RejectedHost] {
+        &self.rejected
+    }
+
+    pub fn rejected_count(&self) -> usize {
+        self.rejected_count
+    }
+
+    /// Structured results: admitted hosts (`Ok`) and rejected entries (`Err`).
+    pub fn results(&self) -> Vec<Result<&HostCandidate, &RejectedHost>> {
+        self.candidates
+            .iter()
+            .map(Ok)
+            .chain(self.rejected.iter().map(Err))
+            .collect()
     }
 
     pub fn notes(&self) -> &[String] {
@@ -252,7 +292,6 @@ struct Walk<'a> {
     seen_tokens: HashSet<String>,
     files_read: usize,
     bytes_read: usize,
-    skipped_names: usize,
     capped: bool,
     depth_noted: bool,
     budget_noted: bool,
@@ -262,6 +301,17 @@ impl Walk<'_> {
     fn note(&mut self, message: String) {
         if self.out.notes.len() < MAX_NOTES {
             self.out.notes.push(message);
+        }
+    }
+
+    fn reject(&mut self, entry: &str, source: Option<&Path>, reason: String) {
+        self.out.rejected_count = self.out.rejected_count.saturating_add(1);
+        if self.out.rejected.len() < MAX_REJECTED {
+            self.out.rejected.push(RejectedHost {
+                entry: entry.to_owned(),
+                source: source.map(|path| path.display().to_string()),
+                reason,
+            });
         }
     }
 }
@@ -278,13 +328,12 @@ pub fn enumerate_hosts(sources: &HostSources, history: &[HostCandidate]) -> Host
         seen_tokens: HashSet::new(),
         files_read: 0,
         bytes_read: 0,
-        skipped_names: 0,
         capped: false,
         depth_noted: false,
         budget_noted: false,
     };
     for candidate in history {
-        admit(&mut walk, candidate.clone());
+        admit(&mut walk, candidate.clone(), None);
     }
     for path in &sources.config {
         parse_config(&mut walk, path, 0);
@@ -292,10 +341,10 @@ pub fn enumerate_hosts(sources: &HostSources, history: &[HostCandidate]) -> Host
     for path in &sources.known_hosts {
         parse_known_hosts(&mut walk, path);
     }
-    if walk.skipped_names > 0 {
+    if walk.out.rejected_count > 0 {
         walk.note(format!(
             "{} host names are not valid endpoints and were skipped",
-            walk.skipped_names
+            walk.out.rejected_count
         ));
     }
     walk.out
@@ -303,9 +352,9 @@ pub fn enumerate_hosts(sources: &HostSources, history: &[HostCandidate]) -> Host
 
 /// Admit one candidate: deduplicated by token, validated by the
 /// address grammar, capped in total.
-fn admit(walk: &mut Walk, candidate: HostCandidate) -> Option<usize> {
-    if !candidate.admissible() {
-        walk.skipped_names += 1;
+fn admit(walk: &mut Walk, candidate: HostCandidate, source: Option<&Path>) -> Option<usize> {
+    if let Err(reason) = candidate.validate() {
+        walk.reject(&candidate.token(), source, reason);
         return None;
     }
     let token = candidate.token();
@@ -392,20 +441,21 @@ fn parse_config(walk: &mut Walk, path: &Path, depth: usize) {
         return;
     };
     walk.files_read += 1;
-    parse_config_text(walk, &text, depth);
+    parse_config_text(walk, &text, path, depth);
 }
 
 /// Line-oriented ssh_config reading. Only `Host` contributes names;
 /// `User`/`Port` qualify the open `Host` block (or the file's global
-/// defaults); `Match` opens a conditional block whose commands are
-/// never evaluated; `Include` is expanded inline. An `Include` resets
-/// the includer's block context — an approximation of OpenSSH's
-/// fully-ordered merge, documented here: resolving the final
-/// configuration remains `ssh -G`'s job at open time, never
-/// enumeration's.
-fn parse_config_text(walk: &mut Walk, text: &str, depth: usize) {
+/// defaults before the first `Host`/`Match`); `Match` opens a
+/// conditional block whose commands are never evaluated; `Include` is
+/// expanded inline. An `Include` resets the includer's block context —
+/// an approximation of OpenSSH's fully-ordered merge, documented here:
+/// resolving the final configuration remains `ssh -G`'s job at open
+/// time, never enumeration's.
+fn parse_config_text(walk: &mut Walk, text: &str, source: &Path, depth: usize) {
     let mut global_user: Option<String> = None;
     let mut global_port: Option<NonZeroU16> = None;
+    let mut in_block = false;
     let mut open_block: Vec<usize> = Vec::new();
     let mut file_candidates: Vec<usize> = Vec::new();
 
@@ -416,6 +466,7 @@ fn parse_config_text(walk: &mut Walk, text: &str, depth: usize) {
         };
         match keyword.as_str() {
             "host" => {
+                in_block = true;
                 open_block.clear();
                 for pattern in &tokens[1..] {
                     // Patterns and negations are match rules, not names
@@ -425,18 +476,25 @@ fn parse_config_text(walk: &mut Walk, text: &str, depth: usize) {
                     }
                     let candidate =
                         HostCandidate::new(pattern.clone(), None, None, CandidateOrigin::Config);
-                    if let Some(index) = admit(walk, candidate) {
+                    if let Some(index) = admit(walk, candidate, Some(source)) {
                         open_block.push(index);
                         file_candidates.push(index);
                     }
                 }
             }
-            "match" => open_block.clear(),
+            "match" => {
+                in_block = true;
+                open_block.clear();
+            }
             "user" => {
                 let Some(value) = tokens.get(1) else {
                     continue;
                 };
-                if open_block.is_empty() {
+                if let Err(error) = RemoteEndpoint::parse(&format!("ssh://{value}@example")) {
+                    walk.reject(value, Some(source), error.to_string());
+                    continue;
+                }
+                if !in_block {
                     global_user.get_or_insert_with(|| value.clone());
                 } else {
                     for &index in &open_block {
@@ -453,7 +511,7 @@ fn parse_config_text(walk: &mut Walk, text: &str, depth: usize) {
                     walk.note(format!("port {value}: not a port; ignored"));
                     continue;
                 };
-                if open_block.is_empty() {
+                if !in_block {
                     global_port.get_or_insert(port);
                 } else {
                     for &index in &open_block {
@@ -637,7 +695,7 @@ fn parse_known_hosts(walk: &mut Walk, path: &Path) {
                 continue;
             };
             let candidate = HostCandidate::new(host, None, port, CandidateOrigin::KnownHosts);
-            admit(walk, candidate);
+            admit(walk, candidate, Some(path));
         }
     }
     if hashed > 0 {

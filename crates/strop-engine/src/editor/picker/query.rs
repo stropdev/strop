@@ -267,6 +267,10 @@ impl Editor {
             Kind::Files => self.files_query_changed(),
             Kind::Search => self.restart_search_query(),
             Kind::WorkspaceSymbols => self.workspace_symbols_query_changed(),
+            Kind::RemoteHosts => {
+                self.sync_remote_connect_row();
+                self.request_picker_ranking();
+            }
             Kind::RemoteAddress => {
                 if let Some(glue) = self.picker.as_mut() {
                     glue.picker.error = None;

@@ -15,12 +15,14 @@ read-only, as for a local file.
 ## Connecting
 
 Press **Space o** or run **`:remote`** to pick a host: the directories you
-opened before, the hosts you are connected to, and the hosts in your SSH
-config and `known_hosts`. Or select **Add a host…** and enter `host`,
-`user@host:port` or a complete `ssh://` address. Opening the list does not
-log in; Enter connects. A new host starts at `/`. strop remembers, on this
-machine only, the directory you last opened on each host (in
-`remote-destinations.json` under `$XDG_STATE_HOME/strop`, normally
+opened before, the hosts you are connected to, and the literal hosts in your
+SSH config and `known_hosts` (pattern entries such as `Host *`, wildcards,
+negations and `Match` blocks are skipped; rejected entries are listed in
+`:explain`). Type a `host`, `user@host:port` or complete `ssh://` address
+directly into the list to connect to it on Enter, or select **Add a host…**.
+Opening the list does not log in; Enter connects. A new host starts at `/`.
+strop remembers, on this machine only, the directory you last opened on each
+host (in `remote-destinations.json` under `$XDG_STATE_HOME/strop`, normally
 `~/.local/state/strop`).
 
 ```vim

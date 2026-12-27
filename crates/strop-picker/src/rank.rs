@@ -91,6 +91,9 @@ pub struct FilterRequest {
     pub catalog: Catalog,
     pub query: String,
     pub upstream_filtered: bool,
+    /// Count of leading catalog items that survive any query and always
+    /// rank first (e.g., RemoteHosts' `Connect to ssh://<target>` row).
+    pub pinned_head: usize,
     /// Count of trailing catalog items that survive any query — pinned
     /// affordances like the remote picker's "Add a host…" (0.21.0 field
     /// report: filtering hid the only way to enter a new destination).

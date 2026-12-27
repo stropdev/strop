@@ -41,6 +41,17 @@ impl Catalog {
         self.items.extend(items.into_iter().map(Arc::new));
         self.revision = self.revision.saturating_add(1);
     }
+    pub(crate) fn push_front(&mut self, item: Item) {
+        self.items.push_front(Arc::new(item));
+        self.revision = self.revision.saturating_add(1);
+    }
+    pub(crate) fn pop_front(&mut self) -> Option<Arc<Item>> {
+        let removed = self.items.pop_front();
+        if removed.is_some() {
+            self.revision = self.revision.saturating_add(1);
+        }
+        removed
+    }
     /// Drop trailing items (0063 §2): the pinned tail re-seats by
     /// truncating itself off before source rows append behind it.
     pub(crate) fn truncate(&mut self, len: usize) {

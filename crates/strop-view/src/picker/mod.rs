@@ -100,6 +100,9 @@ fn count_note(picker: &strop_picker::Picker, streaming: bool) -> String {
             );
         }
     }
+    if picker.kind == Kind::RemoteHosts {
+        return format!("{}{tail}", grouped(shown));
+    }
     if shown != total {
         format!("{} of {}{tail}", grouped(shown), grouped(total))
     } else {
@@ -274,6 +277,28 @@ pub(crate) fn render_picker(
             .current()
             .and_then(|item| p.open_row(item).map(|row| (item.text.as_str(), row)));
         preview::render_preview(preview, open, t, frame, layout);
+    } else if kind == Kind::RemoteHosts {
+        if let Some(rule) = layout.preview_rule {
+            head::rule(frame, super::from_cells(rule), t);
+        }
+        if let Some((preview, _)) = layout.preview {
+            let area = super::from_cells(preview);
+            let inset = Rect {
+                x: area.x.saturating_add(2).min(area.right()),
+                width: area.width.saturating_sub(2),
+                ..area
+            };
+            if !inset.is_empty() {
+                frame.render_widget(
+                    Paragraph::new(
+                        "Uses your SSH config and keys. A new host asks before its key is trusted.",
+                    )
+                    .style(Style::default().fg(t.muted).bg(t.surface))
+                    .wrap(Wrap { trim: true }),
+                    inset,
+                );
+            }
+        }
     }
     if let Some(notice) = &view.echo {
         super::echo::render_picker(notice, t, frame, area);

@@ -166,19 +166,17 @@ fn paste_newline_into_picker_is_rejected_with_a_message() {
 }
 
 #[test]
-fn remote_hosts_enter_carries_unmatched_text_into_the_address_box() {
-    // 0.21.0 field report: a typed hostname that matched no listed
-    // destination made Enter a no-op. Now the pinned "Add a host…"
-    // row survives filtering and Enter carries the text into the
-    // address box as a draft — never a blind connect to a host
-    // literally named like the filter text.
+fn remote_hosts_enter_connects_to_typed_host_and_add_row_carries_draft() {
+    // #1060: typing a valid host presents `Connect to ssh://<target>` as the
+    // first row; moving down to the pinned `Add a host…` row still opens the
+    // address box with the typed text as its draft.
     let mut e = Editor::new(Buffer::from_text("x\n"));
     let mut picker = Picker::new(
         Kind::RemoteHosts,
         vec![Item {
             badge: None,
             text: "Add a host\u{2026}".into(),
-            payload: Payload::RemoteConnect,
+            payload: Payload::RemoteConnect(None),
             facts: Default::default(),
         }],
         false,
@@ -194,8 +192,19 @@ fn remote_hosts_enter_carries_unmatched_text_into_the_address_box() {
             .picker
             .current()
             .map(|i| i.text.as_str()),
+        Some("Connect to ssh://ewosd-tt-925"),
+        "a typed host leads the list"
+    );
+    e.feed(strop_core::frontend_input::Key::Down);
+    assert_eq!(
+        e.picker
+            .as_ref()
+            .unwrap()
+            .picker
+            .current()
+            .map(|i| i.text.as_str()),
         Some("Add a host\u{2026}"),
-        "the pinned row survives a dead query"
+        "the pinned row stays reachable below the synthetic target"
     );
     e.feed(strop_core::frontend_input::Key::Enter);
     let glue = e.picker.as_ref().expect("the address box opens");
@@ -215,7 +224,7 @@ fn remote_hosts_empty_enter_opens_the_address_box() {
         vec![Item {
             badge: None,
             text: "Add a host\u{2026}".into(),
-            payload: Payload::RemoteConnect,
+            payload: Payload::RemoteConnect(None),
             facts: Default::default(),
         }],
         false,

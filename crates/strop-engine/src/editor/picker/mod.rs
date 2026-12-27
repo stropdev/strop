@@ -505,18 +505,22 @@ impl Editor {
             return;
         }
         let payload = glue.picker.current().map(|item| item.payload.clone());
-        // RemoteHosts: the pinned "Add a host…" row keeps one meaning —
-        // open the address box. Typed filter text comes along as the
-        // draft, so a hostname that matched no listed destination isn't
-        // lost (0.21.0 field report), and typing "Add" can't connect to
-        // a host literally named "add".
-        if glue.picker.kind == Kind::RemoteHosts && matches!(payload, Some(Payload::RemoteConnect))
+        // RemoteHosts: a parsed typed destination connects directly; the
+        // pinned "Add a host…" row opens the address box with any unmatched
+        // filter text as its draft.
+        if let (Kind::RemoteHosts, Some(Payload::RemoteConnect(target))) =
+            (glue.picker.kind, &payload)
         {
+            if let Some(location) = target.clone() {
+                self.close_picker();
+                self.request_target(
+                    crate::files::FileTarget::Remote(location),
+                    super::io::OpenIntent::RemoteDestination,
+                );
+                return;
+            }
             let draft = {
                 let text = glue.picker.input.text().trim();
-                // Filter text that matches the pinned row's own label was
-                // aimed AT the row ("Add"); only text that matched
-                // nothing — a bare hostname — becomes the address draft.
                 let aimed_at_row = glue
                     .picker
                     .current()

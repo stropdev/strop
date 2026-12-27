@@ -146,7 +146,9 @@ impl Pass {
             if index.is_multiple_of(128) && cancelled() {
                 return false;
             }
-            let pinned = index >= self.pinned_from;
+            let pinned_head = index < request.pinned_head;
+            let pinned_tail = !pinned_head && index >= self.pinned_from;
+            let pinned = pinned_head || pinned_tail;
             if !pinned
                 && self
                     .admission
@@ -157,7 +159,9 @@ impl Pass {
             }
             let start = columns.len();
             matched.clear();
-            let score = if pinned || request.upstream_filtered {
+            let score = if pinned_head {
+                Some(u32::MAX)
+            } else if pinned_tail || request.upstream_filtered {
                 Some(0)
             } else if request.query.is_empty() {
                 Some(if self.reached {

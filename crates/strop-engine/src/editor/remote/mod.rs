@@ -17,11 +17,19 @@ use strop_core::worker::{Completion, Ticket, WorkerId};
 use strop_remote::{ConnectionLease, RemoteClient};
 use strop_workspace::{RemoteEndpoint, RemoteFile};
 
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
+pub(crate) struct HostDiscoverySummary {
+    pub(crate) rejected_count: usize,
+    pub(crate) rejected: Vec<strop_remote::RejectedHost>,
+    pub(crate) notes: Vec<String>,
+}
+
 pub(crate) struct RemoteState {
     client: RemoteClient,
     controls: HashMap<WorkerId, ControlKey>,
     pins: HashMap<RemoteEndpoint, ConnectionLease>,
     choices: Option<Ticket<super::picker::PickerId>>,
+    discovery: HostDiscoverySummary,
     destination_write: Option<Ticket<RemoteFile>>,
     destination_queue: Vec<RemoteFile>,
     pub(crate) writes: save::WriteState,
@@ -29,6 +37,9 @@ pub(crate) struct RemoteState {
 impl RemoteState {
     pub(crate) fn client(&self) -> RemoteClient {
         self.client.clone()
+    }
+    pub(crate) fn discovery(&self) -> &HostDiscoverySummary {
+        &self.discovery
     }
 }
 impl Default for RemoteState {
@@ -38,6 +49,7 @@ impl Default for RemoteState {
             controls: HashMap::new(),
             pins: HashMap::new(),
             choices: None,
+            discovery: HostDiscoverySummary::default(),
             destination_write: None,
             destination_queue: Vec::new(),
             writes: save::WriteState::default(),

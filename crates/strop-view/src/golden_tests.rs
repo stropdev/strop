@@ -184,6 +184,7 @@ fn echo_row_wraps() {
 mod disk;
 mod jumps;
 mod open;
+mod remote;
 mod substitute;
 mod terminal;
 mod unsaved;

@@ -580,6 +580,7 @@ exact_rows = []
 mask = []
 differences = []
 matched = false
+script = "remote-1.strop"
 # `Space o`, `build.example`
 
 [split-1]

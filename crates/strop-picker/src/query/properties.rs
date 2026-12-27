@@ -246,6 +246,7 @@ fn a_qualifier_never_changes_how_bare_words_match() {
             catalog: catalog.clone(),
             query: needle,
             upstream_filtered: false,
+            pinned_head: 0,
             pinned_tail: 0,
             mode: MatchMode::Fuzzy(query.case_mode()),
             filter: Some(query),

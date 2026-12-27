@@ -262,7 +262,7 @@ impl Editor {
         match &item.payload {
             Payload::WorkspaceRoot(_)
             | Payload::RemoteDirectory(_)
-            | Payload::RemoteConnect
+            | Payload::RemoteConnect(_)
             | Payload::Buffer(_)
             | Payload::Action(_)
             | Payload::ProjectStatus(_)

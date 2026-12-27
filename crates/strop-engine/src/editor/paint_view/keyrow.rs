@@ -342,7 +342,20 @@ fn picker(editor: &Editor) -> Option<KeyRow> {
             "connect",
             p.error.is_none() && !p.input.text().trim().is_empty(),
         ),
-        Kind::RemoteHosts => ("choose", can_open),
+        Kind::RemoteHosts => {
+            let label = if p.current().is_some_and(|item| {
+                matches!(
+                    item.payload,
+                    strop_picker::Payload::RemoteConnect(Some(_))
+                        | strop_picker::Payload::RemoteDirectory(_)
+                )
+            }) {
+                "connect"
+            } else {
+                "choose"
+            };
+            (label, can_open)
+        }
         Kind::Theme | Kind::TabSize => ("apply", can_open),
         Kind::Branches => ("switch", can_open),
         Kind::Actions => ("run", can_open),
