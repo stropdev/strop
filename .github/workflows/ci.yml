@@ -176,8 +176,8 @@ jobs:
         run: python3 .github/scripts/engine-ratchets.py --self-test && python3 .github/scripts/engine-ratchets.py
       - name: Mock reader and comparison tests
         run: python3 .github/scripts/test_mock_compare.py
-      - name: Mutation runner tests (empty shard handling, #951)
-        run: python3 .github/scripts/test_mutants.py
+      - name: Mutation runner, input and evidence fixtures
+        run: python3 -B -m unittest discover -s .github/scripts -p 'test_mut*.py'
       - name: Rust 1.98.0 with Clippy, and Zig
         run: |
           rustup toolchain install 1.98.0 --profile minimal --component clippy --component rustfmt
