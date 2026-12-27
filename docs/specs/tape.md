@@ -29,7 +29,7 @@ pub struct Tick { pub monotonic_ms: u64, pub unix_seconds: i64 }
 
 // strop-server (today strop-engine, editor/trace/drive.rs:25)
 pub enum Action {
-    Start { open: Option<StartupOpen> },          // start the services; open what was named on the command line
+    Start { open: Option<StartupOpen>, watch: bool }, // start the services; open what was named on the command line
     Event(Event),                                 // a Request or a Completion (today AppEvent)
     Frame { columns: u16, rows: u16 },
     Finish,                                       // shutdown has begun
@@ -37,7 +37,7 @@ pub enum Action {
 
 // the two versions
 pub const SCHEMA_VERSION: u32 = 3;                // the shape of a log row; strop-trace
-const SEMANTIC_VERSION: u32 = 56;                 // what the recorded steps mean; stored in the seed
+const SEMANTIC_VERSION: u32 = 57;                 // what the recorded steps mean; stored in the seed
 ```
 
 ## Rules
@@ -49,6 +49,8 @@ const SEMANTIC_VERSION: u32 = 56;                 // what the recorded steps mea
 3. `End`.
 
 Version 56 records `grammar.resume` with its ticket number and a null key, not the queued input. Replay opens the same slot without posting a wake; `ResumeInput` remains a coalescible hint.
+
+Version 57 records `watch` on `Start`. When true, `notify.start` records the ticket and local root, both at startup and on replacement after `:cd`. Replay issues the same requests and reads readiness, failures and hints from `notify.drain` without starting a watcher. Headless records `watch: false` and issues no watch request.
 
 An event is recorded as it arrives, before the reducer decides whether it is stale, so a rejected result is replayed as a rejected result.
 
@@ -92,7 +94,7 @@ Raising it regenerates the golden tapes in the same pull request. The types in t
 | ID | Statement | Held by |
 |---|---|---|
 | `TAPE-1` | A complete content tape of the current version replays with every check equal and ends in the recorded state | `test`: `crates/strop/tests/tracing.rs::full_trace_roundtrips_literal_keys_and_closes_cleanly`, `::deferred_grammar_keeps_typeahead_repeat_and_macro_order_in_full_replay`, `::settle_waits_for_the_last_macro_key_and_replays_its_launches`; `editor/trace/tests.rs::recorded_frames_replay_the_same_cell_observation` |
-| `TAPE-2` | Replay touches nothing outside the process | `test`: `tracing.rs::completion_payloads_obey_privacy_and_full_replay_needs_no_provider`, `::asynchronous_completion_macros_keep_vim_order_in_native_free_replay`; a scheduler whose ports panic, planned #499 |
+| `TAPE-2` | Replay touches nothing outside the process | `test`: `tracing.rs::completion_payloads_obey_privacy_and_full_replay_needs_no_provider`, `::asynchronous_completion_macros_keep_vim_order_in_native_free_replay`; `editor/notify/tests/start.rs::live_start_before_lane_attachment_and_cd_replay_without_a_watcher`; a scheduler whose ports panic, planned #499 |
 | `TAPE-3` | A replay whose reducer does something else fails at the first differing node | `test`: `tracing.rs::full_recording_grows_linearly_replays_and_still_catches_a_changed_key`; `editor/trace/tests.rs::changing_recorded_request_identity_fails_before_native_launch`; `tapes.rs::golden_tapes_replay_to_the_recorded_state_twice`, `::a_changed_recording_fails_the_replay` over the 21 golden tapes in `crates/strop/tests/tapes/` |
 | `TAPE-4` | A tape of another semantic version, or without one, is refused with a message that says to record again | `test`: `editor/trace/seed.rs::a_seed_without_a_semantics_version_is_refused`; `tapes.rs::a_tape_of_another_semantic_version_is_refused` (a lower, a higher and a zero version) |
 | `TAPE-5` | A change in what is recorded without a version bump fails CI | `test`: `tapes.rs::golden_tapes_are_of_the_current_semantic_version`; a reducer change that moves a recorded step fails `golden_tapes_replay_to_the_recorded_state_twice` until the version is raised and the goldens are recorded again |
@@ -123,7 +125,7 @@ Raising it regenerates the golden tapes in the same pull request. The types in t
 | 17 semantic versions and no golden tape | `editor/trace/seed.rs:18-32` | **done:** `crates/strop/tests/tapes/` (21 tapes, one version: the current one; a raise records them again) | #518 |
 | `Action::Event` carries `AppEvent` | `editor/trace/drive.rs:34` | `Event`; a version bump | #498 |
 | Each launch site asks the tape itself | 35 `tape.request`, 27 `tape.call`, 10 `tape.observe_owned` | the scheduler ([scheduler.md](scheduler.md)) | #499 |
-| Work the tape does not see: a spawn reachable in replay; a clock, a file and the environment read on the reducer thread | `notify/reconcile.rs:384`; `recovery/mod.rs:292`, `recovery/surface.rs:137`, `ex/directory.rs:18` | jobs, the tick, startup values | #499, #500 |
+| Work the tape does not see: a clock, a file and the environment read on the reducer thread | `recovery/mod.rs:292`, `recovery/surface.rs:137`, `ex/directory.rs:18` | jobs, the tick, startup values | #500 |
 | The tape is a field of `Editor` behind an `Rc` | `editor/mod.rs:182` | owned by the session | #501 |
 | The clipboard write is gated under the name `terminal.osc52` | `editor/trace/drive.rs:102` | a host output recorded with its step | #526 |
 

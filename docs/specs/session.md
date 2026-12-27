@@ -87,6 +87,8 @@ pub fn serve(session: Session, transport: Transport) -> io::Result<()>;      // 
 
 **One thread.** The thread that calls `start` is the only one that calls `turn`, `frame` and `shutdown`, and the only one that touches the engine. `Session` is not `Send`. Other threads (a terminal reader, a pipe reader, the workers) hold a `RequestSender` or deliver completions through the scheduler; both wake the session's thread.
 
+**Watcher startup (D-073).** The recorded `Start` chooses whether to watch the local root: live drivers say yes, headless says no. The live session may connect the lane after `Start`. Connecting only attaches the lane and wakes it once for already queued records; it never starts a service. Replay needs no lane.
+
 **A turn.** `turn` takes one event (a request before any completion, [scheduler.md](scheduler.md)), records it on the tape, applies it, launches its effects, and returns the host outputs of that step. The presentation performs the one-shot outputs before it calls `turn` again, so a clipboard write is ordered before the next key. `Finished` means the turn's budget (32 events or 2 ms) is used and a frame should be painted; `Idle` means nothing was queued; `InputClosed` means every `RequestSender` is gone.
 
 **Modified keys (D-057).** The session passes the full event to its owner. In the editor, Super, Hyper or Meta makes the entire key unbound, including repeats, Alt prefixes, picker chords and Ctrl-C interrupts. A terminal pane in input mode receives the original event before this rule; its encoder decides what it can transmit.

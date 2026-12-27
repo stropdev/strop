@@ -43,7 +43,10 @@ pub fn start(
             .seed(&editor::trace::seed::Seed::capture(editor)?)?;
     }
     let tick = editor.tape().sample_tick();
-    editor.recorded_action(editor::trace::drive::Action::Start { open }, tick)
+    editor.recorded_action(
+        editor::trace::drive::Action::Start { open, watch: true },
+        tick,
+    )
 }
 
 use strop_engine::{editor, session as engine_session};

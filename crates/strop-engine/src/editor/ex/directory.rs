@@ -99,7 +99,7 @@ pub(crate) fn change_directory(editor: &mut Editor, directory: PathBuf) {
     // against the new one.
     editor.scheduler.port().retire_root(&old);
     let watching = editor.notify.push_coverage();
-    editor.notify.stop();
+    editor.stop_notifications();
     editor.close_picker();
     editor
         .workspaces

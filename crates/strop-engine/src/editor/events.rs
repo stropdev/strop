@@ -41,9 +41,8 @@ pub(crate) use types::EngineEvent;
 pub use types::{Completion, Event, Notice, Request};
 
 impl Editor {
-    /// Connect the editor's job channels to the app event channel
-    /// (TUI only — headless keeps the raw channels for its drains).
-    /// Late-attaching LSP servers forward through the retained sender.
+    /// Attach the session's lane. A live Start can already have issued
+    /// jobs and queued filesystem records before the lane exists.
     pub fn connect_events(&mut self, lane: std::sync::Arc<dyn crate::editor::events::Lane>) {
         let sink = std::sync::Arc::clone(&lane);
         if let Err(failure) = self
@@ -53,11 +52,8 @@ impl Editor {
             self.message = format!("job results unavailable: {}", failure.message);
         }
         self.completion.connect_events(std::sync::Arc::clone(&lane));
+        self.notify.queue.connect(lane.clone());
         self.lane = Some(lane);
-        // 0058 S7: the local scope subscription starts with the event
-        // loop, never at construction (pure seeding) — readiness is the
-        // subscribe settle on the notify queue.
-        self.start_notifications();
     }
 
     /// A quit may remove the last pane before the drivers have drained the
@@ -263,13 +259,6 @@ impl Editor {
             || !self.picker_ranking.retiring.is_empty()
     }
 
-    /// Never start the filesystem watch: its records (the settlement, the reconcile boundary,
-    /// hints) arrive on wall-clock time, so a recording that must be reproducible, a headless
-    /// script, runs without it (#863). A running watch is not stopped.
-    pub fn disable_notifications(&mut self) {
-        self.notify.disable();
-    }
-
     /// Deferred input is covered by its blocker or its resume ticket.
     /// Only remote work still lives outside the table (#423).
     pub fn async_pending(&self) -> bool {
@@ -287,7 +276,7 @@ impl Editor {
         self.stop_remote_work();
         self.close_picker();
         // The watcher thread stops with the session.
-        self.notify.stop();
+        self.stop_notifications();
         self.scheduler.port().close();
         self.cancel_review_preparation();
         self.stop_analysis();

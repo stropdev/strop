@@ -120,14 +120,14 @@ D-050 is the pattern; the terminal is done. Per service: the port in the model c
 
 ## #499 One scheduler and one ticket table
 
-**Left:** the resolution queue clause of `async_pending`; the notify watcher's start, which a replay never reaches (`start_notifications` is called from `crates/strop-engine/src/editor/events.rs:60` and `ex/directory.rs:113`); and the one `Command::new` in `config.rs`, which #500 pull request 1 takes.
+**At design time:** the resolution queue clause of `async_pending`; the notify watcher's start, which a replay never reaches (`start_notifications` is called from `crates/strop-engine/src/editor/events.rs:60` and `ex/directory.rs:113`); and the one `Command::new` in `config.rs`, which #500 pull request 1 takes.
 
 **Slices.**
 
 1. The resolution queue's work becomes tickets (`Effect::Launch`), so the clause goes.
 2. The watcher start becomes an effect that is launched on `Action::Start` and recorded, so a replay passes through it.
 
-After both, `async_pending` is the table plus `remote_work_pending()`, which #423 owns. Close #499 saying so.
+**As built (D-072, D-073).** `grammar.resume` (semantics 54) and `notify.start` (55) are tickets. `Start` records the watch choice; lane attachment only wakes a nonempty notify queue. `async_pending` is the table plus `remote_work_pending()`, which #423 owns.
 
 **Proof.** The scheduler's unit and loom tests; a headless script that would have quit early (a `settle` right after an action that queues resolution work); tape replay. **Tape:** launches are recorded, so both slices raise the semantic version.
 

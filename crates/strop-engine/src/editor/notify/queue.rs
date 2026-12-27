@@ -1,10 +1,12 @@
 //! The bounded landing zone between the watcher thread and the event
 //! loop: records, the coalescing queue, and the reload job key.
 use std::collections::VecDeque;
+use std::sync::Arc;
 
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 
+use super::super::events::{Completion, Lane};
 use strop_core::id::{BufferRevision, DocumentId};
 use strop_core::worker::Outcome;
 use strop_fs::notify::{Event, NotifyHint, Subscription};
@@ -40,6 +42,7 @@ pub(crate) struct SubscribedScope {
     /// The watched root with its symlinks resolved, taken once by the
     /// watcher thread: hints map to open documents' canonical identities
     /// without a filesystem call on the event loop (plan 0108 H7).
+    #[serde(with = "strop_core::path_serde")]
     pub root: std::path::PathBuf,
     /// Relative native path of this process's own trace output, if it
     /// lives below this watched root. Never suppress unrelated files.
@@ -48,6 +51,8 @@ pub(crate) struct SubscribedScope {
 
 #[derive(Default)]
 struct QueueState {
+    lane: Option<Arc<dyn Lane>>,
+    woken: bool,
     records: VecDeque<Record>,
     /// Subscribe outcomes are bounded by the in-flight subscribe jobs,
     /// not by advisory records. Losing one would permanently strand the
@@ -58,18 +63,42 @@ struct QueueState {
     owned_trace: Option<(Subscription, Vec<u8>)>,
 }
 
+impl QueueState {
+    fn is_idle(&self) -> bool {
+        self.records.is_empty() && self.settlements.is_empty() && !self.rescan
+    }
+}
+
 /// The bounded landing zone between the watcher thread and the event
 /// loop. Producers record state here, so
 /// the `Completion::Notify` wake hint may legally coalesce.
+#[derive(Default)]
 pub(crate) struct NotifyQueue {
     state: Mutex<QueueState>,
 }
 
 impl NotifyQueue {
-    pub(super) fn new() -> Self {
-        Self {
-            state: Mutex::new(QueueState::default()),
-        }
+    /// Start can precede the lane. Either the producer sees the attached lane
+    /// or this check sees its records; one post covers everything up to drain.
+    pub(crate) fn connect(&self, lane: Arc<dyn Lane>) {
+        self.state.lock().lane = Some(lane);
+        self.wake();
+    }
+
+    pub(super) fn wake(&self) {
+        let lane = {
+            let mut state = self.state.lock();
+            if state.woken || state.is_idle() {
+                return;
+            }
+            let Some(lane) = state.lane.clone() else {
+                return;
+            };
+            state.woken = true;
+            lane
+        };
+        // A hint always fits; only a closed receiver can refuse it.
+        lane.post(Completion::Notify);
     }
 
     /// Ignore only this capture's own writes: tracing a notification
@@ -167,8 +196,7 @@ impl NotifyQueue {
 
     /// Nothing is waiting to be drained: a wake now would observe nothing.
     pub(crate) fn is_idle(&self) -> bool {
-        let state = self.state.lock();
-        state.records.is_empty() && state.settlements.is_empty() && !state.rescan
+        self.state.lock().is_idle()
     }
 
     /// Drain everything recorded so far plus the rescan latch.
@@ -179,6 +207,7 @@ impl NotifyQueue {
 
     pub(crate) fn drain(&self) -> (Vec<Record>, bool) {
         let mut state = self.state.lock();
+        state.woken = false;
         let mut records = Vec::with_capacity(state.settlements.len() + state.records.len());
         records.extend(state.settlements.drain(..));
         records.extend(state.records.drain(..));

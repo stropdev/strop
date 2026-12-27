@@ -25,10 +25,8 @@ impl Editor {
         !self.tape.is_replay() && self.notify.queue.is_idle()
     }
 
-    /// Drain the notify queue and apply what it recorded. Settled
-    /// records apply first (subscribe completion may race hints across
-    /// the job/forwarder threads); hints stamped by a superseded
-    /// identity are dropped, never acted on.
+    /// Apply registration before hints from the same drain. A hint
+    /// stamped by a superseded identity never acts.
     pub(crate) fn handle_notify(&mut self) {
         // The wake is not the observation: the bounded queue may hold a
         // settled refusal or coalesced overflow. Replay has no watcher
@@ -82,7 +80,7 @@ impl Editor {
                 }
                 continue;
             }
-            if self.notify.subscription.is_none() && self.notify.subscribing {
+            if self.notify.subscribing() {
                 // The local subscribe settle has not landed yet; defer so
                 // the raced hints apply in order once identity exists.
                 deferred.push(record);
@@ -110,12 +108,22 @@ impl Editor {
         }
     }
 
-    /// The subscription settled: adopt the identity and arm the search
-    /// baseline's push coverage. A watcher that later fails settles
-    /// again with the failure: coverage is dropped and the baseline is
-    /// rescanned, never trusted stale.
+    /// Only the first outcome ends the ticket. A later failure is the
+    /// loss of a running service: drop coverage and rescan.
     fn notify_settled(&mut self, outcome: Outcome<SubscribedScope>) {
-        self.notify.subscribing = false;
+        if let Some(id) = self.notify.starting.take() {
+            // settle drops a job's handle. On readiness the service still
+            // needs it; dropping it now would stop the poll loop.
+            let actor = self.scheduler.handles.remove(&id);
+            if self.scheduler.settle(id, &outcome, |_| true) != Some(crate::effect::End::Finished) {
+                return;
+            }
+            if matches!(outcome, Outcome::Success(_)) {
+                self.notify.actor = actor;
+            }
+        } else if !self.notify.push_coverage() || !matches!(outcome, Outcome::Failed { .. }) {
+            return; // Only loss of a live watch can follow a settlement.
+        }
         match outcome {
             Outcome::Success(settled) => {
                 self.notify.subscription = Some(settled.subscription);
@@ -125,6 +133,7 @@ impl Editor {
                     .set_owned_trace(settled.owned_trace.map(|path| (settled.subscription, path)));
             }
             Outcome::Failed { failure, .. } => {
+                self.notify.actor = None;
                 let watched = self.notify.subscription.take().is_some();
                 self.notify.root = None;
                 self.notify.queue.set_owned_trace(None);

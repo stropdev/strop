@@ -1,7 +1,6 @@
 //! Subscription lifecycle: state, the in-process watcher thread, and the
 //! checked read a guarded reload performs.
 use std::collections::{HashMap, HashSet};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -11,58 +10,31 @@ use strop_fs::notify::{NotifyConfig, Subscription};
 use strop_fs_io::notify::NotifyManager;
 use strop_workspace::ResourceLocation;
 
-use super::super::events::Completion;
 use super::super::io::Opened;
 use super::super::{Document, Editor};
-use super::{Record, ReloadKey, SubscribedScope};
+use super::{NotifyQueue, Record, ReloadKey, SubscribedScope};
+use crate::effect::{Class, EngineJob, Scope, TicketId};
 
 /// How long one watcher poll waits; it also bounds how late the thread
 /// notices it was stopped.
 const WATCH_TICK: Duration = Duration::from_millis(25);
 
-/// The editor's notification state: subscription identity, the watcher
-/// thread's stop latch and the in-flight guarded reloads.
+/// Registration, the live subscription and in-flight guarded reloads.
+#[derive(Default)]
 pub(crate) struct NotifyState {
-    pub(crate) queue: Arc<super::NotifyQueue>,
+    pub(crate) queue: Arc<NotifyQueue>,
     /// The live subscription identity; events stamped otherwise are dead.
     pub(crate) subscription: Option<Subscription>,
     /// The live subscription's root with its symlinks resolved.
     pub(super) root: Option<std::path::PathBuf>,
-    pub(super) subscribing: bool,
-    /// No watch is ever started (a headless script: the watcher reports on wall-clock time).
-    pub(super) disabled: bool,
-    /// Set to stop the watcher thread (it owns the inotify instances).
-    pub(super) stop: Arc<AtomicBool>,
-    /// Held for the watcher thread's life: dropping it first would cancel the work.
-    actor: Option<strop_core::worker::CancelHandle>,
+    pub(super) starting: Option<TicketId>,
+    /// On readiness the actor takes over the start ticket's cancel handle.
+    pub(super) actor: Option<strop_core::worker::CancelHandle>,
     pub(super) reloads: HashMap<strop_core::worker::WorkerId, ReloadKey>,
     pub(super) reloading: HashMap<DocumentId, strop_core::worker::WorkerId>,
     /// A hint raced a reload, or the reload beat the store receipt.
     /// One fresh observation is owed when the last of them settles.
     pub(super) reload_again: HashSet<DocumentId>,
-}
-
-impl Default for NotifyState {
-    fn default() -> Self {
-        Self {
-            queue: Arc::new(super::NotifyQueue::new()),
-            subscription: None,
-            root: None,
-            subscribing: false,
-            disabled: false,
-            stop: Arc::new(AtomicBool::new(false)),
-            actor: None,
-            reloads: HashMap::new(),
-            reloading: HashMap::new(),
-            reload_again: HashSet::new(),
-        }
-    }
-}
-
-impl Drop for NotifyState {
-    fn drop(&mut self) {
-        self.stop.store(true, Ordering::Release);
-    }
 }
 
 impl NotifyState {
@@ -78,21 +50,9 @@ impl NotifyState {
         self.subscription.is_some()
     }
 
-    /// A subscription is being set up: its settle is not stamped, so the
-    /// scope must not change under it (`:cd` waits).
+    /// `:cd` cannot move the root until this launch settles.
     pub(crate) fn subscribing(&self) -> bool {
-        self.subscribing
-    }
-
-    /// Never start a watch.
-    pub(crate) fn disable(&mut self) {
-        self.disabled = true;
-    }
-
-    /// Stop the watcher thread; its inotify instances close with it.
-    pub(crate) fn stop(&mut self) {
-        self.stop.store(true, Ordering::Release);
-        self.subscription = None;
+        self.starting.is_some()
     }
 }
 
@@ -145,12 +105,7 @@ pub(super) fn reload_run(
 
 /// The watcher thread's body: subscribe, settle onto the notify queue, then pump hints there
 /// until stopped. It owns the inotify manager.
-fn watch(
-    scope: &ResourceLocation,
-    queue: &super::NotifyQueue,
-    notify: &impl Fn(),
-    stop: &AtomicBool,
-) {
+fn watch(scope: &ResourceLocation, queue: &NotifyQueue, cancel: &CancelToken) -> Outcome<()> {
     let root = std::fs::canonicalize(&scope.path).unwrap_or_else(|_| scope.path.clone());
     let owned_trace = strop_trace_io::active_path().and_then(|path| {
         path.strip_prefix(&root)
@@ -158,104 +113,90 @@ fn watch(
             .map(|relative| strop_workspace::addr::uri::path_bytes(relative).to_vec())
     });
     let mut manager = NotifyManager::new(NotifyConfig::default());
-    let settled = match manager.subscribe(scope, true) {
-        Ok(subscription) => {
-            // Before the first hint can be queued: this capture's own writes
-            // start the moment the watch does, and a hint that slipped in
-            // ahead of the settlement would put the trace file in the tape.
-            queue.set_owned_trace(owned_trace.clone().map(|path| (subscription, path)));
-            Outcome::Success(SubscribedScope {
-                subscription,
-                root,
-                owned_trace,
-            })
-        }
-        Err(error) => Outcome::failed(FailureKind::Unavailable, error.to_string()),
+    let subscription = match manager.subscribe(scope, true) {
+        Ok(subscription) => subscription,
+        Err(error) => return Outcome::failed(FailureKind::Unavailable, error.to_string()),
     };
-    let watching = matches!(settled, Outcome::Success(_));
-    queue.push_record(Record::Settled(settled));
-    notify();
-    while watching && !stop.load(Ordering::Acquire) {
-        let events = manager.poll(Some(WATCH_TICK)).and_then(|_| manager.drain());
-        match events {
-            Ok(events) => {
-                let mut woke = false;
-                for event in events {
-                    woke |= queue.push_event(event);
-                }
-                if woke {
-                    notify();
-                }
-            }
-            Err(error) => {
-                queue.push_record(Record::Settled(Outcome::failed(
-                    FailureKind::Io,
-                    error.to_string(),
-                )));
-                notify();
-                break;
-            }
+    // Suppress the capture's own writes before even the first hints can land.
+    queue.set_owned_trace(owned_trace.clone().map(|path| (subscription, path)));
+    queue.push_record(Record::Settled(Outcome::Success(SubscribedScope {
+        subscription,
+        root,
+        owned_trace,
+    })));
+    queue.wake();
+    while !cancel.is_cancelled() {
+        let events = match manager.poll(Some(WATCH_TICK)).and_then(|_| manager.drain()) {
+            Ok(events) => events,
+            Err(error) => return Outcome::failed(FailureKind::Io, error.to_string()),
+        };
+        let mut queued = false;
+        for event in events {
+            queued |= queue.push_event(event);
+        }
+        if queued {
+            queue.wake();
         }
     }
+    Outcome::Success(())
 }
 
 impl Editor {
-    /// Watch the editor's directory recursively on one thread that owns
-    /// the inotify manager: it subscribes, settles onto the notify queue,
-    /// then pumps hints there until stopped. Starts nothing under replay, while
-    /// subscribed/subscribing, or when finishing. Never blocks input:
-    /// the registration walk runs on that thread.
+    /// Only registration is pending. The worker owns the manager from the
+    /// recursive registration walk through the last poll.
     pub(crate) fn start_notifications(&mut self) {
-        if self.finishing
-            || self.notify.disabled
-            || self.notify.subscribing
-            || self.notify.subscription.is_some()
-            || self.tape.is_replay()
-        {
+        if self.finishing || self.notify.subscribing() || self.notify.push_coverage() {
             return;
         }
-        let stop = Arc::new(AtomicBool::new(false));
-        let thread_stop = Arc::clone(&stop);
-        let scope = ResourceLocation::local(self.cwd.clone());
-        let queue = Arc::clone(&self.notify.queue);
-        let wake = self.lane.clone();
-        let notify = move || {
-            if let Some(wake) = &wake {
-                wake.post(Completion::Notify);
+        let id = match self.scheduler.issue(Scope::Session, Class::Read) {
+            Ok(ticket) => ticket.id,
+            Err(error) => {
+                self.message = error.message;
+                return;
             }
         };
-        let start = move || {
-            let failed = Arc::new(parking_lot::Mutex::new(None::<strop_core::worker::Failure>));
-            let report = failed.clone();
-            let actor = strop_core_io::worker::spawn(
-                "fs-notify",
-                move |outcome: Outcome<()>| {
-                    if let Outcome::Failed { failure, .. } = outcome {
-                        *report.lock() = Some(failure);
-                    }
-                },
-                move |_token| {
-                    watch(&scope, &queue, &notify, &thread_stop);
-                    Outcome::Success(())
-                },
-            );
-            let started = failed.lock().take();
-            match started {
-                Some(failure) => Err(failure),
-                None => Ok(actor),
-            }
-        };
-        // Not a ticket: this start is called from `connect_events`, which a replay never runs, so
-        // a recorded start request would have nothing to meet in a replay (#499 keeps it open).
-        match start() {
-            Ok(actor) => {
-                self.notify.subscribing = true;
-                self.notify.stop = stop;
-                self.notify.actor = Some(actor);
-            }
-            Err(failure) => {
-                self.message = format!("filesystem notifications unavailable: {}", failure.message);
-            }
+        self.notify.starting = Some(id);
+        // A new manager can reuse the same native identity. Give each launch
+        // its own queue so late hints, overflow and failures stay retired.
+        let queue = Arc::new(NotifyQueue::default());
+        if let Some(lane) = &self.lane {
+            queue.connect(lane.clone());
         }
+        self.notify.queue = queue.clone();
+        let report = queue.clone();
+        let scope = ResourceLocation::local(self.cwd.clone());
+        let recorded = scope.clone();
+        let job = EngineJob::worker(
+            "notify.start",
+            &recorded,
+            "fs-notify",
+            move |outcome| {
+                // Spawn, subscription and poll failures (including panics)
+                // all reach the same recorded drain as readiness.
+                if let Outcome::Failed { failure, .. } = outcome {
+                    report.push_record(Record::Settled(Outcome::Failed {
+                        failure,
+                        partial: None,
+                    }));
+                    report.wake();
+                }
+            },
+            move |cancel| watch(&scope, &queue, &cancel),
+        );
+        self.launch_engine_job(id, job);
+    }
+
+    /// Finish can race registration. No wake is owed once the view closes,
+    /// so cancel and end the slot here rather than waiting for a drain.
+    pub(crate) fn stop_notifications(&mut self) {
+        if let Some(id) = self.notify.starting.take() {
+            debug_assert!(self.finishing);
+            self.scheduler.cancel(id, CancelReason::Shutdown);
+            let cancelled = Outcome::<()>::Cancelled(CancelReason::Shutdown);
+            self.end_engine_ticket(id, &cancelled);
+        }
+        self.notify.actor = None;
+        self.notify.subscription = None;
+        self.notify.root = None;
     }
 }

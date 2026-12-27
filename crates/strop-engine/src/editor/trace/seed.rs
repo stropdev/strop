@@ -95,7 +95,8 @@ use crate::editor::{Document, Editor, Pane};
 // Version 54: Git marks share a cell with the continuous viewport thumb (#1117).
 // Version 55: list layout, file ranking and split-open targets (#1039).
 // Version 56: a runnable deferred input launches a `grammar.resume` ticket (#499).
-const SEMANTIC_VERSION: u32 = 56;
+// Version 57: Start records whether to launch the `notify.start` ticket (#499).
+const SEMANTIC_VERSION: u32 = 57;
 
 /// One seeded document: its buffer plus whether it came from a file.
 /// Surfaces (diff/log/output) are job-owned content, never startup state.
@@ -152,14 +153,16 @@ impl Seed {
     }
 
     /// Capture the startup state. This is only legal at the seed boundary:
-    /// pickers, LSP servers, git surfaces and in-flight discovery mean
+    /// a watch, pickers, LSP servers, git surfaces and in-flight discovery mean
     /// services already started and the recording is not a full replay.
     pub fn capture(editor: &Editor) -> io::Result<Self> {
         let completion_settings_generation = editor
             .completion
             .seed_generation()
             .ok_or_else(|| io::Error::other("seed must precede completion service startup"))?;
-        if editor.picker.is_some()
+        if editor.notify.subscribing()
+            || editor.notify.push_coverage()
+            || editor.picker.is_some()
             || !editor.lsp_servers.is_empty()
             || matches!(editor.git_discovery, Load::Running(_))
             || editor.docs.iter().any(|(_, document)| {
