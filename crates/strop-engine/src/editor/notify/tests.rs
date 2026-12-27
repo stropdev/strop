@@ -11,6 +11,8 @@ use strop_core::worker::Outcome;
 use strop_core::Buffer;
 use strop_fs::notify::{Event, NotifyHint, NotifyKind, Subscription};
 
+mod start;
+
 const TIMEOUT: Duration = Duration::from_secs(30);
 
 /// An editor with the scope subscription established by the real
@@ -363,7 +365,7 @@ fn trace_owned_hints_do_not_wake_the_editor_but_other_files_still_do() {
         id: 1,
         generation: 1,
     };
-    let queue = NotifyQueue::new();
+    let queue = NotifyQueue::default();
     queue.set_owned_trace(Some((subscription, b"capture.jsonl".to_vec())));
     let hint = |path: &[u8]| NotifyHint {
         path: path.to_vec(),
@@ -423,22 +425,19 @@ fn the_owned_trace_is_known_before_the_settlement_is_visible() {
     drop(trace);
 }
 
-#[test]
-fn a_disabled_watch_never_starts() {
-    let directory = tempfile::tempdir().unwrap();
-    let mut editor = Editor::new_in(Buffer::from_text(""), directory.path().to_path_buf());
-    editor.disable_notifications();
-    editor.start_notifications();
-    assert!(!editor.notify.subscribing());
-    assert!(editor.notify.subscription.is_none());
-    assert!(!editor.notify.push_coverage());
+/// Supply an open registration without a native producer. These tests
+/// drive the bounded queue by hand but still run real reload workers.
+fn pending_subscription(editor: &mut Editor) {
+    use crate::effect::{Class, Scope};
+    let ticket = editor.scheduler.issue(Scope::Session, Class::Read).unwrap();
+    editor.notify.starting = Some(ticket.id);
 }
 
 #[test]
 fn a_full_notify_queue_cannot_drop_subscription_settlement() {
     let directory = tempfile::tempdir().unwrap();
     let mut editor = Editor::new_in(Buffer::from_text(""), directory.path().to_path_buf());
-    editor.notify.subscribing = true;
+    pending_subscription(&mut editor);
     // Distinct identities prevent tail coalescing: these records occupy the
     // complete bounded landing zone before the subscribe job settles.
     for id in 0..64 {
@@ -465,7 +464,7 @@ fn a_full_notify_queue_cannot_drop_subscription_settlement() {
 
     editor.drain_notify();
     assert!(
-        !editor.notify.subscribing,
+        !editor.notify.subscribing(),
         "the settled record must release the in-flight subscription"
     );
     assert_eq!(
@@ -479,7 +478,7 @@ fn a_full_notify_queue_cannot_drop_subscription_settlement() {
 /// hints are driven exactly; `root` is the watched root resolved.
 fn settled_editor(cwd: &std::path::Path) -> (Editor, Subscription) {
     let mut editor = Editor::new_in(Buffer::from_text(""), cwd.to_path_buf());
-    editor.notify.subscribing = true;
+    pending_subscription(&mut editor);
     let subscription = Subscription {
         id: 1,
         generation: 1,

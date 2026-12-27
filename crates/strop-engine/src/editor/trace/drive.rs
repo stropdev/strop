@@ -28,6 +28,8 @@ pub enum Action {
     Start {
         #[serde(default)]
         open: Option<StartupOpen>,
+        /// Headless scripts omit the wall-clock-driven filesystem watch.
+        watch: bool,
     },
     /// One external delivery, recorded at handler entry — before stale
     /// filters or acceptance decisions, so rejected results replay too.
@@ -65,7 +67,7 @@ impl Editor {
     /// to the tape-gated call sites inside these handlers.
     pub(crate) fn apply_recorded(&mut self, action: Action) -> io::Result<()> {
         match action {
-            Action::Start { open } => {
+            Action::Start { open, watch } => {
                 self.analysis.resolution.enabled = true;
                 let startup_message = self.message.clone();
                 self.recovery_read_prior();
@@ -75,6 +77,9 @@ impl Editor {
                 } else {
                     self.discover_git();
                     self.lsp_start_services();
+                }
+                if watch {
+                    self.start_notifications();
                 }
                 if !startup_message.is_empty() {
                     self.message = startup_message;

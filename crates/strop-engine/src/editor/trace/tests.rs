@@ -252,6 +252,16 @@ fn replay_preserves_rejected_filesystem_notification_status() {
 
     let mut editor = fixture();
     editor
+        .recorded_action(
+            Action::Start {
+                open: None,
+                watch: true,
+            },
+            editor.tape.now(),
+        )
+        .unwrap();
+    assert!(editor.notify.subscribing());
+    editor
         .notify
         .queue
         .push_record(Record::Settled(Outcome::<SubscribedScope>::failed(
@@ -260,7 +270,10 @@ fn replay_preserves_rejected_filesystem_notification_status() {
         )));
     action(&mut editor, events::Completion::Notify);
     assert!(editor.message.contains("freshness is on demand"));
+    assert!(!editor.notify.subscribing());
+    assert!(!editor.notify.push_coverage());
     let replayed = replay_fixture(&editor);
+    assert!(!replayed.notify.subscribing());
     assert_eq!(replayed.message, editor.message);
 }
 

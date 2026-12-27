@@ -122,7 +122,7 @@ Line numbers are in `editor/mod.rs` at `51adeb18`. A group is defined in the nex
 | `shell_requests` | 315 | engine | `E-term` | ticket slots with their intent |
 | `directories` | 166 | engine | `E-files` | server: the filter workers |
 | `filesystem` | 167 | engine | `E-files` | server: the local namespace handle |
-| `notify` | 170 | engine | `E-files` | server: the subscription and its queue |
+| `notify` | 170 | engine | `E-files` | the pending `notify.start` ticket and accepted identity stay; server: the actor and its per-launch queue with an attachable wake lane |
 | `io` | 171 | engine | `E-files` | server: the channel; the open, save and session requests are ticket slots |
 | `recovery` | 334 | engine | `E-files` | server: what is in flight and loading |
 | `changes` | 252 | engine | `E-collect` | pending writes are ticket slots |

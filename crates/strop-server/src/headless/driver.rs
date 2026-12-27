@@ -232,7 +232,6 @@ pub fn run_script(
         steps.next();
     }
     editor.set_session_policy(crate::engine_session::SessionPolicy::Disabled);
-    editor.disable_notifications();
     if editor.tape().observes() {
         editor.tape().seed(&Seed::capture(&editor)?)?;
     }
@@ -241,7 +240,7 @@ pub fn run_script(
         terminal: Terminal::new(TestBackend::new(cols, rows))?,
         seen: Seen::default(),
     };
-    driver.apply(Action::Start { open })?;
+    driver.apply(Action::Start { open, watch: false })?;
     // Start issues the git context and the first draw the analysis; settling both, in
     // order, means no recording depends on which finishes first (#863).
     driver.quiesce()?;
