@@ -363,7 +363,7 @@ fn incremental_syntax_equals_fresh_parse() {
         e.fixture_path(Some(std::path::PathBuf::from("/tmp/demo.rs")));
         // warm the tree BEFORE edits — without this the test passes
         // trivially through the full-parse fallback
-        e.analysis_fixture();
+        e.analysis_fixture().unwrap();
         for keys in &script {
             match *keys {
                 "<esc>" => e.feed(strop_core::frontend_input::Key::Esc),
@@ -375,7 +375,7 @@ fn incremental_syntax_equals_fresh_parse() {
         let rope = e.buf().text().clone();
         let len = e.buf().len_bytes();
         // incremental: the kept tree + lazy reparse
-        let inc = e.analysis_fixture().spans.clone();
+        let inc = e.analysis_fixture().unwrap().spans.clone();
         // fresh: no old tree at all
         let mut fresh = strop_syntax::Highlighter::for_path(
             std::path::Path::new("/tmp/demo.rs"),

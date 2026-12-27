@@ -7,7 +7,8 @@ pub(super) fn age(now_ms: u64, saved_ms: u64) -> String {
     if elapsed < 60_000 {
         return "just now".into();
     }
-    let seconds = i64::try_from(elapsed / 1000).unwrap_or(i64::MAX);
+    let seconds =
+        i64::try_from(std::time::Duration::from_millis(elapsed).as_secs()).unwrap_or(i64::MAX);
     format!("{} ago", strop_git::memory::age_at(seconds, 0))
 }
 

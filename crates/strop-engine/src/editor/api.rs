@@ -255,8 +255,11 @@ impl Editor {
 
     /// Supply Markdown to the real preparer for grid fixtures.
     #[cfg(any(test, feature = "test-support"))]
-    pub fn fixture_set_hover_card(&mut self, page: Option<String>) {
-        self.hover_card = page.map(|page| lsp::hover::fixture(self.analysis.queries.clone(), page));
+    pub fn fixture_set_hover_card(&mut self, page: Option<String>) -> Result<(), String> {
+        self.hover_card = page
+            .map(|page| lsp::hover::fixture(self.analysis.queries.clone(), page))
+            .transpose()?;
+        Ok(())
     }
 
     /// The armed search, when `n`/`N` have something to replay

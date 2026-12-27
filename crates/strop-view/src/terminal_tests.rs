@@ -86,11 +86,13 @@ fn search_and_hover_survive_tiny_resize_and_restore() {
         .draw(|frame| crate::paint_editor(&mut editor, frame))
         .unwrap();
     terminal.backend_mut().resize(7, 3);
-    editor.fixture_set_hover_card(Some("long hover".into()));
+    editor
+        .fixture_set_hover_card(Some("long hover".into()))
+        .unwrap();
     terminal
         .draw(|frame| crate::paint_editor(&mut editor, frame))
         .unwrap();
-    editor.fixture_set_hover_card(None);
+    editor.fixture_set_hover_card(None).unwrap();
     terminal.backend_mut().resize(80, 24);
     terminal
         .draw(|frame| crate::paint_editor(&mut editor, frame))

@@ -645,7 +645,7 @@ mod tests {
         assert!(hints(&e, "UNDO").contains(&("enter", "restore".into())));
         e.feed_text("kq");
         assert!(matches!(bottom_row(&e), Some(BottomRow::Status(_))));
-        e.fixture_set_hover_card(Some("docs".into()));
+        e.fixture_set_hover_card(Some("docs".into())).unwrap();
         assert!(matches!(bottom_row(&e), Some(BottomRow::Status(_))));
     }
 }

@@ -732,9 +732,14 @@ mod pathbuf_tests {
         let id = e.open_fixture(&path).expect("opens by bytes");
         e.switch_to(id);
         // extension detection works through the OsStr, not a lossy str
-        assert!(e.analysis_fixture().spans.iter().any(|span| span.start == 0
-            && span.end == 2
-            && span.class == strop_syntax::Class::Keyword));
+        assert!(e
+            .analysis_fixture()
+            .unwrap()
+            .spans
+            .iter()
+            .any(|span| span.start == 0
+                && span.end == 2
+                && span.class == strop_syntax::Class::Keyword));
         e.feed_text("dd"); // delete the line
         e.feed_text(":w\r");
         e.wait_io().unwrap();
