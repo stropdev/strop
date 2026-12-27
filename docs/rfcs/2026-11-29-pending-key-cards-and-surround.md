@@ -5,7 +5,7 @@ status: "accepted"
 implementation: "partial"
 authors: ["Fable"]
 created: "2026-11-29"
-updated: "2026-11-30"
+updated: "2026-12-27"
 issue: "https://github.com/stropdev/strop/issues/339"
 milestone: "v0.81.0"
 supersedes: []
@@ -84,6 +84,8 @@ Mutants (`proofs/mutants.py`): `innermost-first-not-shortest` (return the first 
 ## Decision and alternatives
 
 ### 1. `m` is the match prefix; marks are set with `gm`
+
+> **Superseded on 2026-12-27** by [section 5](#5-amendment-of-2026-12-27-marks-return-to-m-surround-is-ys-cs-ds): marks return to `m`, and surround is `ys` `cs` `ds` and Visual `S`. This section is kept as the record of the choice of 2026-11-29 and of its reasons.
 
 Decided by the owner (2026-11-29), against this RFC's first recommendation to keep `ds` `cs` `ys`.
 
@@ -166,6 +168,44 @@ Alternative considered: a pause before the card, as which-key.nvim does. It need
 
 `strop compat` Reassigned then reads, for these keys: `m` (Neovim: set a mark; strop: the match prefix, marks are `gm`), `gm` (Neovim: middle of the screen line; strop: set a mark), Visual `s` (Neovim: change the selection; strop: select matches inside, `c` changes). It loses `ds cs ys` and Visual `S`.
 
+### 5. Amendment of 2026-12-27: marks return to `m`; surround is `ys` `cs` `ds`
+
+Decided by the maintainer on 2026-12-27. The decision reached this record through the coordinating session. It supersedes the choice of 2026-11-29 in section 1, and the spellings in sections 3 and 4. Section 2 (the cards) and the behaviour in section 3 stand. Issue: [#1102](https://github.com/stropdev/strop/issues/1102).
+
+| Key | Does |
+|---|---|
+| `m{a-z}`, Normal and Visual | set a mark, as in Vim. `'a` and `` `a `` jump as before |
+| `ys{motion}{pair}` | add a pair around the motion's text: `ysiw(` |
+| `yss{pair}` | add a pair around the line's text, without its indent |
+| Visual `S{pair}` | add a pair around each selection |
+| `cs{pair}{pair}` | replace a pair: `cs("` |
+| `ds{pair}` | delete a pair: `ds(` |
+| `gm` | nothing. It returns to the Missing list as Vim's "middle of the screen line" |
+| Visual `R`, `C` | change the selected lines, as now. `S` leaves that row |
+
+What does not change: the pair table; `m` as the nearest pair (`dsm`, `csm"`) and the objects `im` `am`; punctuation that wraps with itself; one batch at every cursor and selection; the pair painted before the last key; a count that picks the pair (`2ds(`); `.`; the Visual-line form (`V` then `S{`). The kernel module `selections` and its claims are untouched.
+
+**Why the choice of 2026-11-29 is reversed.**
+
+- Doctrine 1 promises Neovim's keys, and `ma` is the mark a Vim hand reaches for first. The outside critique of 0.83.0 named `m` as the key that breaks the promise ([record](2026-12-26-independent-critique-0.83.md), verdict 10).
+- The reason for the `m` prefix was that strop and Helix would type the same (`miwms(`). 0.82.0 removed `mm`, `mi` and `ma`, so they no longer do. What was left of the prefix was three surround keys.
+- `ys` `cs` `ds` and Visual `S` are the spellings of vim-surround, which is what a Vim user who surrounds already types. They were this RFC's first recommendation.
+- The objection of 2026-11-29 to two parse paths does not apply: the `m` forms are removed, not kept beside the new ones. The other objection, an `s` row on every operator card, is now the way these keys are found.
+
+**No second spelling.** `gm{a-z}` is removed, not kept as an alias, and `ms` `mr` `md` are removed. The working rules forbid old and new pairs, and strop is in alpha.
+
+**No `Space` entry.** A mark is Vim's and surround is an operator form; neither is one of strop's own commands. Discovery is on the cards: after `y`, `c` and `d` the operator card gains a row for `s` (add, replace and delete a surrounding pair), and the card with the live marks moves from `gm` back to `m`.
+
+**Visual `S`, not `gS`.** `S` is vim-surround's key. Its cost is that Vim's own Visual `S` (change the selected lines, the same as `R`) is taken; `R` and `C` still do that. `gS` collides with nothing in strop or Neovim, and nobody's hands know it: in vim-surround, Visual `gS` is a different command. The maintainer chose `S`.
+
+**Doctrine 1.** The exception for `m` goes. The wording, applied to `AGENTS.md` by the pull request that moves the keys:
+
+> A second stated exception: Visual `s` selects every match of a pattern inside the selection; `c` changes it, as in Vim. Surround uses vim-surround's keys: `ys` `cs` `ds` add, replace and delete a surrounding pair, and Visual `S` wraps the selection (`R` changes the selected lines). They are listed in `strop compat` with the Neovim meaning. A difference from Neovim outside the listed exceptions is still a bug.
+
+`strop compat` then loses `m` (Normal and Visual) and `gm` from Reassigned, lists `gm` under Missing, and gains Visual `S` (Neovim: change the selected lines; strop: wrap the selection, `R` changes the lines) and `ds` `cs` `ys`, as before #363.
+
+**Delivery.** One pull request moves the keys ([#1102](https://github.com/stropdev/strop/issues/1102)): the grammar, the bindings, the cards, the message of a mark that is not set, help, `strop compat`, the docs, doctrine 1, the differential's mark cases and the tape version. Tags and calls ([#347](https://github.com/stropdev/strop/issues/347), now `dst`, `cst`, `ysiwt`, `ysiwf`, `dsf`) follow directly, so these keys move once. Sessions keep their marks. A recorded macro or tape that contains `gm{a}` or an `m` surround form needs recording again.
+
 ## Compatibility and delivery
 
 `m{a-z}` stops setting marks; `gm{a-z}` sets them. `ds` `cs` `ys` stop being surround and Visual `S` changes lines again. New: the `m` forms, `im` `am`, punctuation pairs, more cards. Sessions keep their marks; recorded macros that contain `m{a}` or the old surround keys need re-recording (alpha).
@@ -193,3 +233,4 @@ Finish line: every row of the problem table has a test that fails on `2e8793d`, 
   - The differential spells marks and the matching bracket with tokens, `<mark>` (Neovim `m`, strop `gm`) and `<match>` (Neovim `%`, strop `mm`), rather than rewriting `m{x}` inside arbitrary key strings, where an `m` may be inserted text. Visual `S` and `mm` cases joined the corpus.
   - Visual `ms` wraps every selection; the Visual-line form puts the opening delimiter at the first line's indent and the body one indent unit in. `Resolved.pair` carries the two delimiters; for `ms` they are the empty places it inserts at, and the preview after `ms` and a motion paints the motion's range per cursor.
 
+- 2026-12-27, **amended by the maintainer**: marks return to `m{a-z}`; surround is `ys` `yss` `cs` `ds` and Visual `S`; `gm` is removed with no alias; no `Space` entry; the cards after `y`, `c` and `d` gain a surround row. Section 5 has the keys and the reasons, and supersedes the choice of 2026-11-29 in section 1. The decision reached this record through the coordinating session. Not built yet: [#1102](https://github.com/stropdev/strop/issues/1102), then [#347](https://github.com/stropdev/strop/issues/347). The title of this RFC keeps its wording of 2026-11-29.

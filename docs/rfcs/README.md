@@ -86,6 +86,8 @@ Old citations such as `plan 0104 §4` or `plans/0104` in code, fixtures and past
 | — | [Refine strop flow by flow, with copper only for where you are](2026-12-24-flow-by-flow.md) | accepted | partial | — | [#1034](https://github.com/stropdev/strop/issues/1034) |
 | — | [Refine strop flow by flow, round two: open buffers, jumps and the remaining flows](2026-12-25-flow-by-flow-round-two.md) | accepted | partial | — | [#1051](https://github.com/stropdev/strop/issues/1051) |
 | — | [Design for the next release: shared structure, architecture slices, issue cards, merge order and mock matching](2026-12-25-next-release-design.md) | accepted | partial | — | [#1034](https://github.com/stropdev/strop/issues/1034), [#1051](https://github.com/stropdev/strop/issues/1051) |
+| — | [Triage an independent critique of 0.83.0 and record a verdict on every point](2026-12-26-independent-critique-0.83.md) | accepted | n/a | — | [#1094](https://github.com/stropdev/strop/issues/1094) |
+| — | [Format with an external command named in languages.toml](2026-12-27-external-formatter.md) | draft | not-started | — | [#1106](https://github.com/stropdev/strop/issues/1106) |
 
 ## Historical delivery
 
