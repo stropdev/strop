@@ -311,7 +311,10 @@ fn terminal_and_normal_present_distinct_states() {
     let buffer = terminal.backend().buffer().clone();
     let row = row_text(&buffer, statusline_y);
     assert!(row.contains("TERMINAL"), "{row}");
-    assert!(row.contains(" ctrl-\\ ctrl-n NORMAL"), "{row}");
+    assert!(
+        row.contains(" ctrl-\\ ctrl-n back to the editor keys"),
+        "{row}"
+    );
     assert!(!row.contains("F2"), "{row}");
     let (x, _) = find_cell(&buffer, "TERMINAL").unwrap();
     assert_eq!(buffer[(x, statusline_y)].bg, crate::tokens().mode_terminal);
@@ -321,7 +324,10 @@ fn terminal_and_normal_present_distinct_states() {
         .draw(|frame| crate::paint_editor(&mut editor, frame))
         .unwrap();
     let row = row_text(terminal.backend().buffer(), statusline_y);
-    assert!(row.contains("sends to child"), "{row}");
+    assert!(
+        row.contains("ctrl-n back to the editor keys") && row.contains("sends to child"),
+        "{row}"
+    );
     ctrl(&mut editor, 'n');
     assert!(!editor.terminal_input_active());
     assert_eq!(editor.message(), "", "no echo row over the prompt (T12)");

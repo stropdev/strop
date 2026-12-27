@@ -165,9 +165,9 @@ fn all_nine_states_at_the_three_design_widths() {
             ),
             (
                 if compact {
-                    " TERMINAL   ctrl-\\ ctrl-n NORMAL"
+                    " TERMINAL   ctrl-\\ ctrl-n editor"
                 } else {
-                    " TERMINAL  sh in tally  ctrl-\\ ctrl-n NORMAL"
+                    " TERMINAL  sh in tally  ctrl-\\ ctrl-n back to the editor keys"
                 }
                 .into(),
                 "main*  8:3 ".into(),

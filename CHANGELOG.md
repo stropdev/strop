@@ -6,6 +6,7 @@ Earlier releases cite designs by number; find the original decision and its deli
 
 ### Changed
 
+- **Terminal** ([#1062](https://github.com/stropdev/strop/issues/1062)). While typing in an embedded terminal, the bottom row always shows `ctrl-\ ctrl-n back to the editor keys` (dropping the launch context before the keys at narrow widths, and never letting an untrusted program title replace the launch label).
 - **Splits** ([#1061](https://github.com/stropdev/strop/issues/1061)). With more than one pane open, the active pane's title rule leads with a copper bar (`▌`) and inactive panes no longer show a filled block cursor.
 - **Merge conflicts** ([#1056](https://github.com/stropdev/strop/issues/1056)). `Space g g` names the active merge, rebase, cherry-pick or revert and how many files still need resolution. Unmerged files tint both sides, label the conflict markers, include conflict openers in `]c` and `[c`, and offer `Keep ours`, `Keep theirs` and `Keep both` under `Space a` as one undoable edit.
 - **Jump history** ([#1055](https://github.com/stropdev/strop/issues/1055)). `Space j` or `:jumps` lists the current place once, with the filename, line and number of steps to each destination. `Ctrl-O` and `Ctrl-I` show where you landed and how many places remain.

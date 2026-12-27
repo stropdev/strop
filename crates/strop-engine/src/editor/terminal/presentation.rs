@@ -14,7 +14,7 @@ impl Editor {
             .prefix
             .as_ref()
             .filter(|prefix| prefix.session == session)?;
-        Some("ctrl-\\ ctrl-n → NORMAL · any other key sends to child")
+        Some("ctrl-\\ ctrl-n → back to the editor keys · any other key sends to child")
     }
     pub(crate) fn terminal_status(&self, document: DocumentId) -> Option<serde_json::Value> {
         let source = self.terminal_document(document)?;
