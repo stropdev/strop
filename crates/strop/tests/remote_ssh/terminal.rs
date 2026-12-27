@@ -37,6 +37,8 @@ fn ssh_terminal_runs_on_the_host_takes_ctrl_c_and_retains_launch_identity() {
     assert!(output.contains("TYPED_AHEAD"), "{output}");
     assert!(output.contains("REMOTE_42"), "{output}");
     let frame = output.rsplit("─── frame ").next().unwrap();
-    assert!(frame.contains("ssh://fixture"), "{frame}");
+    let modeline = frame.lines().last().unwrap();
+    assert!(modeline.contains("ssh:fixture"), "{frame}");
+    assert!(modeline.contains("sh in terminal-workspace"), "{frame}");
     assert!(!frame.contains("launch local"), "{frame}");
 }
