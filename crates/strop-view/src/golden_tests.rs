@@ -628,6 +628,34 @@ fn editable_collection() {
     });
 }
 
+#[test]
+fn replace_fields() {
+    each("replace-empty", |editor| {
+        editor.feed_text(" Rmodeline");
+        editor.wait_picker();
+        editor.feed_text("<tab>");
+        settle_picker()
+    });
+    each("replace-excluded", |editor| {
+        editor.feed_text(" Rmodeline");
+        editor.wait_picker();
+        editor.feed_text("<tab>status<c-x>");
+        settle_picker()
+    });
+}
+
+#[test]
+fn replace_ambiguous() {
+    let root = workspace();
+    std::fs::write(root.path().join("retry.txt"), "retry request\n").unwrap();
+    let mut editor = editor(&root, ThemeId::Copper);
+    editor.feed_text(" Rretry AND request");
+    editor.wait_picker();
+    editor.feed_text("<tab>attempt");
+    let grid = frame(&mut editor, &mut settle_picker(), (48, 12));
+    assert_golden("replace-ambiguous-copper-48x12", &grid);
+}
+
 fn replace_review(editor: &mut Editor) {
     editor.open_search(true);
     editor.paste_bracketed("modeline");
@@ -648,8 +676,7 @@ fn review() {
     });
 }
 
-/// The same buffer after `Enter`: the diff stays under a heading that says
-/// what happened and how to take it back.
+/// After Enter, return to the original file with a receipt and a way back.
 #[test]
 fn review_applied() {
     each("review-applied", |editor| {

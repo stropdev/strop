@@ -214,15 +214,13 @@ impl Editor {
             return;
         }
         if key == Key::Char('c')
-            && self.status_view().is_some()
             && (self.walker.at_prefix(&["]"]) || self.walker.at_prefix(&["["]))
+            && self.step_diff_hunks(
+                self.walker.at_prefix(&["]"]),
+                self.walker.state.count().unwrap_or(1),
+            )
         {
-            let forward = self.walker.at_prefix(&["]"]);
-            let n = self.walker.state.count().unwrap_or(1);
             self.walker.clear();
-            for _ in 0..n {
-                self.status_hunk_step(forward);
-            }
             return;
         }
         if self.help_key(key) {

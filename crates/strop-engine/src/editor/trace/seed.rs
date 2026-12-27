@@ -98,7 +98,8 @@ use crate::editor::{Document, Editor, Pane};
 // Version 57: Start records whether to launch the `notify.start` ticket (#499).
 // Version 58: message rows clear inherited styles and fit whole action hints (#501).
 // Version 59: project-search landings arm n and the hit walk (#1040).
-const SEMANTIC_VERSION: u32 = 59;
+// Version 60: inline With, hunk review and a retained replacement result (#1041).
+const SEMANTIC_VERSION: u32 = 60;
 
 /// One seeded document: its buffer plus whether it came from a file.
 /// Surfaces (diff/log/output) are job-owned content, never startup state.

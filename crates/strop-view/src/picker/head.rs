@@ -10,7 +10,7 @@ use strop_paint::geometry::ListLayout;
 use strop_paint::PickerView;
 use strop_picker::{Field, Kind};
 
-use super::{count_note, EditSide};
+use super::count_note;
 use crate::field::{project, FieldInk};
 use crate::style::Tokens;
 
@@ -120,33 +120,18 @@ pub(super) fn render(
     for row in 0..fields.height {
         let with = if both { row == 1 } else { with_active };
         let active = with == with_active;
-        let (label, input, ink) = if with {
-            (
-                format!("{glyph} With"),
-                &p.replace_input,
-                FieldInk {
-                    literal: EditSide::New.ink(t),
-                    highlights: &[],
-                },
-            )
+        let (label, input) = if with {
+            (format!("{glyph} With "), &p.replace_input)
+        } else if replacing {
+            (format!("{glyph} Find "), &p.input)
+        } else if p.kind == Kind::Search {
+            (format!("{glyph} Find"), &p.input)
         } else {
-            let label = if p.kind == Kind::Search {
-                format!("{glyph} Find")
-            } else {
-                glyph.to_owned()
-            };
-            (
-                label,
-                &p.input,
-                FieldInk {
-                    literal: if replacing {
-                        EditSide::Old.ink(t)
-                    } else {
-                        Style::default().fg(t.text)
-                    },
-                    highlights: glue.query_highlights,
-                },
-            )
+            (glyph.to_owned(), &p.input)
+        };
+        let ink = FieldInk {
+            literal: Style::default().fg(t.text),
+            highlights: if with { &[] } else { glue.query_highlights },
         };
         let field = project(t, &label, input.text(), input.cursor(), active, width, ink);
         let x = fields.x.saturating_add(inset);
@@ -157,6 +142,17 @@ pub(super) fn render(
                 .map(|(column, len)| (column.saturating_add(inset), len));
         }
         let mut line = field.line;
+        if with && glue.review_deletion {
+            let room = usize::from(width).saturating_sub(line.width());
+            let full = "  type the new text; Enter on an empty field reviews deletion";
+            let short = "  Enter reviews deletion";
+            if room >= short.len() {
+                line.spans.push(Span::styled(
+                    if room >= full.len() { full } else { short },
+                    Style::default().fg(t.muted).add_modifier(Modifier::ITALIC),
+                ));
+            }
+        }
         if inset > 0 {
             line.spans.insert(0, Span::raw(" "));
         }

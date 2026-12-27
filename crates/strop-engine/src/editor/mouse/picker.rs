@@ -29,7 +29,6 @@ fn row_under(editor: &Editor, column: u16, row: u16) -> Option<usize> {
     }
     strop_paint::results::row_at(
         &glue.picker,
-        glue.picker.replacement_visible,
         usize::from(area.height),
         usize::from(row.saturating_sub(area.y)),
     )

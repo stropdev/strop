@@ -114,37 +114,102 @@ pub(super) fn match_window(
     (output, match_lo.map_or((0, 0), |first| (first, match_hi)))
 }
 
-pub(super) fn replacement_window(
+/// The four independently styled parts of one edit. The arrow between
+/// old and new is a cell in the budget, never parsed out of user text.
+#[derive(Debug)]
+pub(super) struct InlineEdit {
+    pub prefix: String,
+    pub old: String,
+    pub new: String,
+    pub suffix: String,
+}
+
+/// One bounded fragment, with tabs at the stops of its containing line.
+fn fragment(text: &str, column: usize, cells: usize, tab: usize) -> String {
+    let mut shown = String::new();
+    let origin = strop_core::id::DisplayColumn::new(column);
+    for (glyph, grapheme) in RopeGraphemes::new_at(text.into(), tab, origin) {
+        if glyph
+            .cell
+            .get()
+            .saturating_sub(column)
+            .saturating_add(glyph.width)
+            > cells
+        {
+            shown.push('…');
+            break;
+        }
+        if grapheme == "\t" {
+            shown.extend(std::iter::repeat_n(' ', glyph.width));
+        } else {
+            shown.push_str(printable_grapheme(&grapheme));
+        }
+    }
+    shown
+}
+
+pub(super) fn inline_window(
     line: &str,
     start: usize,
     end: usize,
     replacement: &str,
     budget: usize,
     tab: usize,
-) -> (String, (usize, usize)) {
-    if budget == 0 {
-        return (String::new(), (0, 0));
+) -> InlineEdit {
+    // The edit addresses bytes. If it only changes part of a cluster,
+    // show the untouched bytes of that cluster on both sides of the arrow.
+    let lo = grapheme_floor(line, start);
+    let mut hi = grapheme_floor(line, end);
+    if hi < end {
+        let cluster = line[hi..].graphemes(true).next().unwrap_or_default();
+        hi = hi.saturating_add(cluster.len());
     }
-    let prefix_start = before(line, grapheme_floor(line, start), budget, tab);
-    let replacement_end = after(replacement, 0, budget.saturating_mul(2), tab);
-    let suffix_end = if replacement_end == replacement.len() {
-        after(line, end, budget, tab)
+    let whole;
+    let replacement = if lo == start && hi == end {
+        replacement
     } else {
-        end
+        whole = format!("{}{replacement}{}", &line[lo..start], &line[end..hi]);
+        &whole
     };
-    let mut excerpt = String::new();
-    if prefix_start > 0 {
-        excerpt.push('…');
+    let from = before(line, lo, budget, tab);
+    let mut prefix = fragment(&line[from..lo], 0, budget, tab);
+    if from > 0 {
+        prefix.insert(0, '…');
     }
-    excerpt.push_str(&line[prefix_start..start]);
-    let first = excerpt.len();
-    excerpt.push_str(&replacement[..replacement_end]);
-    let last = excerpt.len();
-    excerpt.push_str(&line[end..suffix_end]);
-    if replacement_end < replacement.len() || suffix_end < line.len() {
-        excerpt.push('…');
+    let column = clip::width(&prefix);
+    let room = budget.saturating_sub(1);
+    let old = fragment(&line[lo..hi], column, room, tab);
+    let new = fragment(replacement, column, room, tab);
+    let old_width = clip::width(&old);
+    let new_width = clip::width(&new);
+    // Keep both sides before any context. A short side donates its spare cells.
+    let old_room = room
+        .saturating_sub(new_width.min(room.div_ceil(2)))
+        .min(old_width);
+    let new_room = room.saturating_sub(old_room).min(new_width);
+    let context = room.saturating_sub(old_room).saturating_sub(new_room);
+    let suffix = fragment(&line[hi..], column.saturating_add(new_width), context, tab);
+    let suffix_width = clip::width(&suffix);
+    let left = context
+        .saturating_sub(suffix_width.min(context.checked_div(2).unwrap_or(0)))
+        .min(column);
+    let trim_end = |text: String, width, room| {
+        if width <= room {
+            text
+        } else {
+            clip::clip_end(&text, room).into_owned()
+        }
+    };
+    InlineEdit {
+        prefix: if column <= left {
+            prefix
+        } else {
+            clip::clip_start(&prefix, left).into_owned()
+        },
+        old: trim_end(old, old_width, old_room),
+        new: trim_end(new, new_width, new_room),
+        suffix: trim_end(suffix, suffix_width, context.saturating_sub(left)),
     }
-    match_window(&excerpt, first, last, budget, tab)
 }
 
 #[cfg(test)]
@@ -177,15 +242,23 @@ mod tests {
     #[test]
     fn long_replacements_keep_only_visible_context() {
         let line = format!("{}needle{}", "x".repeat(100_000), "z".repeat(100_000));
-        let (window, span) = replacement_window(&line, 100_000, 100_006, "界new", 20, 4);
-        assert!(clip::width(&window) <= 20);
-        assert_eq!(
-            window
-                .chars()
-                .skip(span.0)
-                .take(span.1 - span.0)
-                .collect::<String>(),
-            "界new"
-        );
+        let edit = inline_window(&line, 100_000, 100_006, "界new", 20, 4);
+        assert_eq!(edit.old, "needle");
+        assert_eq!(edit.new, "界new");
+        assert!(edit.prefix.starts_with('…') && edit.suffix.ends_with('…'));
+        assert!(clip::width(&edit.prefix) + 6 + 1 + 5 + clip::width(&edit.suffix) <= 20);
+    }
+
+    #[test]
+    fn inline_tabs_and_partial_cluster_edits_use_the_original_hit() {
+        let edit = inline_window("x\te\u{301}!", 2, 3, "a", 40, 4);
+        assert_eq!(edit.prefix, "x   ");
+        assert_eq!(edit.old, "e\u{301}");
+        assert_eq!(edit.new, "a\u{301}");
+        assert_eq!(edit.suffix, "!");
+        let edit = inline_window("hi\tx", 2, 3, "o\t", 40, 4);
+        assert_eq!(edit.old, "  ");
+        assert_eq!(edit.new, "o ");
+        assert_eq!(edit.suffix, "x");
     }
 }

@@ -371,39 +371,77 @@ fn open(view: &StatusView, line: usize) -> Action {
     }
 }
 
-/// `]c` / `[c`: the next or previous hunk header; with no diff
-/// expanded, the next or previous file. `Err` is why there is none.
-pub(super) fn hunk_step(
-    view: &StatusView,
+/// A count may run past the end: land on the last stop reached, then
+/// report the boundary. Never iterate a (possibly saturated) count alone.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) struct Movement {
+    pub target: Option<usize>,
+    pub boundary: Option<&'static str>,
+}
+
+fn step<T>(
+    rows: &[T],
     line: usize,
     forward: bool,
-) -> Result<usize, &'static str> {
-    let hunks = view
-        .rows
-        .iter()
-        .any(|row| matches!(row, StatusRow::HunkHeader { .. }));
-    let stop = |row: &StatusRow| {
-        if hunks {
-            matches!(row, StatusRow::HunkHeader { .. })
-        } else {
-            matches!(row, StatusRow::File(_))
-        }
+    count: usize,
+    stop: impl Fn(&T) -> bool,
+    boundary: &'static str,
+) -> Movement {
+    let visit = |(index, row): (usize, &T)| stop(row).then_some(index);
+    let mut target = None;
+    let mut reached = 0usize;
+    let land = |index| {
+        target = Some(index);
+        reached = reached.saturating_add(1);
     };
-    let found = if forward {
-        view.rows
-            .iter()
-            .enumerate()
-            .skip(line + 1)
-            .find(|(_, row)| stop(row))
-            .map(|(at, _)| at)
+    let rows = rows.iter().enumerate();
+    if forward {
+        rows.skip(line.saturating_add(1))
+            .filter_map(visit)
+            .take(count)
+            .for_each(land);
     } else {
-        view.rows[..line.min(view.rows.len())]
-            .iter()
-            .rposition(stop)
-    };
-    found.ok_or(if hunks {
-        "no more hunks"
+        rows.take(line)
+            .rev()
+            .filter_map(visit)
+            .take(count)
+            .for_each(land);
+    }
+    Movement {
+        target,
+        boundary: (reached < count).then_some(boundary),
+    }
+}
+
+/// Git status falls back to file rows only when no diff is expanded.
+pub(super) fn status_step(view: &StatusView, line: usize, forward: bool, count: usize) -> Movement {
+    let header = |row: &StatusRow| matches!(row, StatusRow::HunkHeader { .. });
+    if view.rows.iter().any(header) {
+        step(&view.rows, line, forward, count, header, "no more hunks")
     } else {
-        "no more files"
-    })
+        step(
+            &view.rows,
+            line,
+            forward,
+            count,
+            |row| matches!(row, StatusRow::File(_)),
+            "no more files",
+        )
+    }
+}
+
+pub(super) fn review_step(
+    rows: &[crate::editor::ReviewRow],
+    line: usize,
+    forward: bool,
+    count: usize,
+) -> Movement {
+    step(
+        rows,
+        line,
+        forward,
+        count,
+        |row| matches!(row, crate::editor::ReviewRow::SearchLine(diff) if diff.hunk_start),
+        "no more hunks",
+    )
 }

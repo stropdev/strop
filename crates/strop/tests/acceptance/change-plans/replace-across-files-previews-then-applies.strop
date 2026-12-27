@@ -1,4 +1,4 @@
-# Space R: the first Enter shows the plan, the second applies it, u restores every file.
+# Space R: the first Enter shows the plan, the second applies it, Space a restores every file.
 # file origin.txt "start here\n"
 # file a.txt "old name\nold again\n"
 # file b.txt "an old one\n"
@@ -17,7 +17,9 @@ keys <cr>
 settle
 frame
 state
-keys u
+keys <space>a
+settle
+keys <cr>
 settle
 keys :e a.txt<cr>
 settle

@@ -56,7 +56,10 @@ pub struct PickerView<'a> {
     pub suggestions: Option<SuggestionsView<'a>>,
     /// The layout preparation committed for this picker.
     pub prepared: Option<PreparedPicker>,
+    /// Inline edits are only available with a single target and nonempty With.
     pub replacer: Option<Replacer>,
+    /// Enter in the empty With field would review deletion of included hits.
+    pub review_deletion: bool,
     pub cwd: &'a Path,
     pub tab_widths: TabWidths<'a>,
     /// The theme currently applied, for the theme chooser's detail.

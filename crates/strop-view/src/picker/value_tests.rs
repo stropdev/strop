@@ -62,6 +62,7 @@ fn paint(preview: Option<PreviewView>) -> String {
             suggestions: None,
             prepared: Some(prepared),
             replacer: None,
+            review_deletion: false,
             cwd,
             tab_widths: TabWidths::new(|_| 4),
             applied_theme: strop_core::theme::ThemeId::Copper,

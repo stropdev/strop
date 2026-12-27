@@ -336,14 +336,17 @@ pub(super) const REVIEW: &[Row] = &[
         "enter",
         "In With: prepare the review: the exact diff, nothing changed yet",
     ),
-    keys("enter", "In the review: apply every file and write it"),
     keys(
-        "u",
-        "In the review: revert the buffers and the files; names what it could not",
+        "enter",
+        "Write the reviewed changes and return; ]c and [c move by hunk",
+    ),
+    keys(
+        "space a",
+        "Show the diff or undo the whole replacement if the files are unchanged",
     ),
     keys(
         "q",
-        "Close the review; one that was never applied is cancelled",
+        "Before writing: return to Search with both fields intact",
     ),
     keys("$1 \\1", "With a regex: term, captures expand in With"),
 ];

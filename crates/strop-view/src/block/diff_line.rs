@@ -7,8 +7,10 @@
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::Span;
 
+use super::gutter;
 use crate::style::Tokens;
 use strop_git::{DiffLine, Hunk, LineOrigin};
+use strop_paint::rows::status::StatusRail;
 
 pub(crate) fn origin_fg(t: &Tokens, origin: LineOrigin) -> Color {
     match origin {
@@ -66,13 +68,79 @@ pub(crate) fn rail_style(t: &Tokens, origin: LineOrigin) -> Style {
     }
 }
 
+/// The list mark, one space, then the old and new fields. When the
+/// patch prefix scrolls off the left, keep it in the last gutter space.
+pub(crate) fn hunk_gutter(
+    t: &Tokens,
+    sign: gutter::Sign,
+    rail: StatusRail,
+    origin: LineOrigin,
+    numbers: [Option<usize>; 2],
+    scrolled: bool,
+) -> gutter::Cells {
+    let mark = gutter::list_mark(t, sign);
+    let style = rail_style(t, origin);
+    let mut spans = Vec::with_capacity(4);
+    spans.push(Span::styled(mark.symbol, mark.style));
+    let digits = rail.digits;
+    if digits > 0 {
+        for number in numbers {
+            let field = match number {
+                Some(n) => format!(" {n:>digits$}"),
+                None => " ".repeat(digits.saturating_add(1)),
+            };
+            spans.push(Span::styled(field, style));
+        }
+    }
+    let end = if scrolled {
+        prefix(t, origin)
+    } else {
+        Span::styled(" ", style)
+    };
+    spans.push(end);
+    gutter::Cells::Spans(spans)
+}
+
+pub(crate) fn prefix_style(t: &Tokens, origin: LineOrigin) -> Style {
+    rail_style(t, origin).add_modifier(Modifier::BOLD)
+}
+
 pub(crate) fn prefix(t: &Tokens, origin: LineOrigin) -> Span<'static> {
     let prefix = match origin {
         LineOrigin::Addition => "+",
         LineOrigin::Deletion => "-",
         LineOrigin::Context => " ",
     };
-    Span::styled(prefix, rail_style(t, origin).add_modifier(Modifier::BOLD))
+    Span::styled(prefix, prefix_style(t, origin))
+}
+
+/// Replacement edits give us the exact spans, including separate hits on
+/// one line. Paint a whole grapheme even if a hit touches only part of it.
+pub(crate) fn review_style(
+    t: &Tokens,
+    line: &strop_paint::rows::review::SearchLine,
+    byte: usize,
+    len: usize,
+) -> Style {
+    if byte == 0 {
+        return prefix_style(t, line.origin());
+    }
+    let next = line.emphasis.partition_point(|span| span.end <= byte);
+    if line
+        .emphasis
+        .get(next)
+        .is_none_or(|span| span.start >= byte.saturating_add(len))
+    {
+        return Style::default();
+    }
+    match line.origin() {
+        LineOrigin::Addition => Style::default()
+            .fg(t.diff_add)
+            .bg(t.diff_add_strong_bg)
+            .add_modifier(Modifier::BOLD),
+        LineOrigin::Deletion => Style::default().fg(t.diff_del).bg(t.diff_del_strong_bg),
+        LineOrigin::Context => Style::default(),
+    }
 }
 
 /// A status buffer's diff line: the tinted prefix remains byte zero;

@@ -1,0 +1,81 @@
+ search                                                                                                                   5 hits · 2 files  
+ ❯ Find  modeline                                                                                                                           
+ ❯ With  ▏  type the new text; Enter on an empty field reviews deletion                                                                     
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ docs/remote.md                                                           2  │ docs/remote.md:3                                             
+▌    3  The modeline identifies the endpoint.                                │   1  # Remote                                                
+     5  The modeline names the fixed root.                                   │   2                                                          
+ src/render/statusline.rs                                                 3  │▌  3  The modeline identifies the endpoint.                   
+     1  //! The modeline: one quiet row at the bottom edge.                  │   4                                                          
+     8  pub struct Modeline {                                                │   5  The modeline names the fixed root.                      
+    14  impl Modeline {                                                      │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+  SEARCH    enter review 5   tab field   ctrl-x leave out hit   ctrl-d file   esc keys                                                      
+
+  0: 8:#efebe3/#2a2826+b 113:reset/#2a2826 19:#968f85/#2a2826
+  1: 1:reset/#2a2826 8:#968f85/#2a2826 8:#efebe3/#2a2826 123:reset/#2a2826
+  2: 1:reset/#2a2826 8:#efebe3/#2a2826 1:#e8985f/#2a2826 61:#968f85/#2a2826+i 69:reset/#2a2826
+  3: 140:#403d39/#2a2826
+  4: 6:#968f85/#2a2826 9:#efebe3/#2a2826+b 60:#968f85/#2a2826 2:reset/#2a2826 1:#403d39/#2a2826 1:reset/#2a2826 5:#d0cabf/#2a2826 9:#efebe3/#2a2826+b 3:#d0cabf/#2a2826 44:reset/#2a2826
+  5: 1:#e8985f/#35322f 11:#efebe3/#35322f 8:#efebe3/#2f4440+b 25:#efebe3/#35322f 31:reset/#35322f 1:reset/#2a2826 1:#403d39/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 8:#efebe3/#2a2826 48:reset/#2a2826
+  6: 1:reset/#2a2826 7:#968f85/#2a2826 4:#efebe3/#2a2826 8:#efebe3/#2f4440+b 22:#efebe3/#2a2826 35:reset/#2a2826 1:#403d39/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 56:reset/#2a2826
+  7: 12:#968f85/#2a2826 13:#efebe3/#2a2826+b 50:#968f85/#2a2826 2:reset/#2a2826 1:#403d39/#2a2826 1:#e8985f/#35322f 5:#efebe3/#35322f+b 4:#efebe3/#35322f 8:#efebe3/#35322f+b 25:#efebe3/#35322f 19:reset/#2a2826
+  8: 1:reset/#2a2826 7:#968f85/#2a2826 8:#efebe3/#2a2826 8:#efebe3/#2f4440+b 35:#efebe3/#2a2826 18:reset/#2a2826 1:#403d39/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 56:reset/#2a2826
+  9: 1:reset/#2a2826 7:#968f85/#2a2826 11:#efebe3/#2a2826 8:#efebe3/#2f4440+b 2:#efebe3/#2a2826 48:reset/#2a2826 1:#403d39/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 34:#efebe3/#2a2826 22:reset/#2a2826
+ 10: 1:reset/#2a2826 7:#968f85/#2a2826 5:#efebe3/#2a2826 8:#efebe3/#2f4440+b 2:#efebe3/#2a2826 54:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 11: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 12: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 13: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 14: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 15: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 16: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 17: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 18: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 19: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 20: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 21: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 22: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 23: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 24: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 25: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 26: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 27: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 28: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 29: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 30: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 31: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 32: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 33: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 34: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 35: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 36: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 37: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 38: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+ 39: 10:#1f130b/#b5decc+b 2:reset/#2a2826 5:#efebe3/#2a2826+b 1:reset/#2a2826 8:#968f85/#2a2826 3:reset/#2a2826 3:#efebe3/#2a2826+b 1:reset/#2a2826 5:#968f85/#2a2826 3:reset/#2a2826 6:#efebe3/#2a2826+b 1:reset/#2a2826 13:#968f85/#2a2826 3:reset/#2a2826 6:#efebe3/#2a2826+b 1:reset/#2a2826 4:#968f85/#2a2826 3:reset/#2a2826 3:#efebe3/#2a2826+b 1:reset/#2a2826 4:#968f85/#2a2826 54:reset/#2a2826

@@ -162,9 +162,9 @@ mod tests {
     /// Space R against a temp tree: one open buffer, one unopened file.
     /// Enter in With presents one review covering both without changing
     /// anything; Enter in the review changes both buffers and writes both
-    /// files, and only those; `u` puts buffers and files back.
+    /// files, and only those; Space a puts buffers and files back.
     #[test]
-    fn replace_is_two_steps_and_u_reverts_buffers_and_files() {
+    fn replace_is_two_steps_and_actions_revert_buffers_and_files() {
         let dir = tempfile::tempdir().unwrap();
         let a = dir.path().join("a.txt");
         let b = dir.path().join("b.txt");
@@ -191,10 +191,7 @@ mod tests {
         assert_eq!(e.buf().name.as_deref(), Some("review: replace"));
         let review = e.current();
         let proposal = e.buf().text().to_string();
-        assert!(
-            proposal.starts_with("replace: 2 file(s) to change\nEnter applies and writes"),
-            "{proposal}"
-        );
+        assert!(proposal.starts_with("Replace foo with bar\n"), "{proposal}");
         assert!(proposal.contains("-alpha foo"), "{proposal}");
         assert!(proposal.contains("+alpha bar"), "{proposal}");
         assert!(proposal.contains("-beta foo"), "{proposal}");
@@ -222,14 +219,17 @@ mod tests {
         assert!(!e.docs.get(b_doc).unwrap().buf().is_dirty());
         assert_eq!(std::fs::read_to_string(&c).unwrap(), "unrelated\n");
         assert!(e.docs.get(c_doc).unwrap().buf().is_dirty());
-        assert_eq!(e.message, "replace: wrote 2 file(s)");
+        assert_eq!(e.current(), a_doc);
+        assert_eq!(e.message, "Replaced 3 in 2 files, all written.");
         let applied = text_of(&e, review);
         assert!(
-            applied.starts_with("replace: changed and wrote 2 file(s)\nu reverts"),
+            applied.starts_with("Replaced 3 in 2 files, all written.\n\na.txt"),
             "{applied}"
         );
 
-        e.feed_text("u");
+        e.feed_text(" a");
+        e.wait_picker();
+        e.feed(strop_core::frontend_input::Key::Enter);
         e.wait_io().unwrap();
         assert_eq!(text_of(&e, a_doc), "alpha foo\nbeta foo\ngamma\n");
         assert_eq!(text_of(&e, b_doc), "foo one\n");

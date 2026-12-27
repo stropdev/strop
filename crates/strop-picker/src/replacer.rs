@@ -1,4 +1,4 @@
-//! What With puts in place of one hit (0094 §3.2). The picker's `-`/`+`
+//! What With puts in place of one hit (0094 §3.2). The picker's inline
 //! rows and the review are built from these two functions, so the preview
 //! cannot disagree with the result.
 use std::borrow::Cow;

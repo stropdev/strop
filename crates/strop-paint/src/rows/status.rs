@@ -86,12 +86,29 @@ pub struct StatusView {
 
 /// Old and new numbers inserted between the list gutter and the real
 /// patch prefix. A missing side still occupies its column.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
 pub struct StatusRail {
     pub digits: usize,
 }
 
 impl StatusRail {
+    pub fn measured(largest: usize) -> Self {
+        let digits = usize::try_from(largest.checked_ilog10().unwrap_or(0))
+            .unwrap_or(0)
+            .saturating_add(1)
+            .max(3);
+        Self { digits }
+    }
+
+    /// Drop both columns before the sign and 60 code cells stop fitting.
+    pub fn fit(self, available: usize) -> Self {
+        if available.saturating_sub(self.width()) > 60 {
+            self
+        } else {
+            Self::default()
+        }
+    }
+
     pub fn width(self) -> usize {
         if self.digits == 0 {
             return 0;
@@ -104,10 +121,8 @@ impl StatusView {
     /// `available` excludes the list gutter and scrollbar. Drop both
     /// columns together before the sign and 60 code cells stop fitting.
     pub fn rail(&self, line: usize, available: usize) -> StatusRail {
-        if matches!(self.row(line), Some(StatusRow::Line { .. }))
-            && available.saturating_sub(self.rail.width()) > 60
-        {
-            self.rail
+        if matches!(self.row(line), Some(StatusRow::Line { .. })) {
+            self.rail.fit(available)
         } else {
             StatusRail::default()
         }
@@ -290,11 +305,7 @@ fn build(
             }
         }
     }
-    let digits = usize::try_from(largest.checked_ilog10().unwrap_or(0))
-        .unwrap_or(0)
-        .saturating_add(1)
-        .max(3);
-    (text, rows, StatusRail { digits })
+    (text, rows, StatusRail::measured(largest))
 }
 
 #[cfg(test)]

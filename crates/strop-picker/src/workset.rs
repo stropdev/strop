@@ -95,6 +95,18 @@ impl Workset {
         self.excluded
     }
 
+    pub(crate) fn included_file_count(&self) -> usize {
+        if self.excluded == 0 {
+            return self.counts.len();
+        }
+        self.counts
+            .iter()
+            .filter(|(path, counts)| {
+                counts.items > counts.excluded_rows && !self.files.contains(*path)
+            })
+            .count()
+    }
+
     pub(crate) fn file_count(&self, payload: &Payload) -> Option<usize> {
         self.counts
             .get(source_match(payload)?.path)
@@ -247,6 +259,7 @@ mod tests {
         }
         assert!(workset.toggle_file(&remote));
         assert_eq!(workset.count(), 1);
+        assert_eq!(workset.included_file_count(), 2);
         let snapshot = workset.snapshot();
         assert!(snapshot.is_excluded(&remote));
         assert!(!snapshot.is_excluded(&local));

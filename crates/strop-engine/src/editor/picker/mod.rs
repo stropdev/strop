@@ -222,6 +222,35 @@ impl PickerGlue {
             .is_some_and(|plan| plan.single_target().is_some())
     }
 
+    /// A count for the settled Search workset, not a promise about a partial stream.
+    pub(crate) fn review_count(&self) -> Option<usize> {
+        let included = self
+            .picker
+            .rows
+            .len()
+            .saturating_sub(self.picker.excluded_count());
+        (included > 0
+            && self.search.as_ref()?.scope.root.local_path().is_some()
+            && self.picker.error.is_none()
+            && !self.query_diagnosed()
+            && !self.partial_coverage
+            && !self.picker.streaming
+            && self.rank_pending.is_none()
+            && self.has_replace_target())
+        .then_some(included)
+    }
+
+    /// A missing target is not a literal replacement. An empty With keeps
+    /// the evidence intact until Enter opens the deletion review.
+    pub(crate) fn search_replacer(&self) -> Option<strop_picker::Replacer> {
+        let with = self.picker.replace_input.text();
+        if !self.picker.replacement_visible || with.is_empty() || self.query_diagnosed() {
+            return None;
+        }
+        let target = self.content_plan.as_ref()?.single_target()?;
+        Some(strop_picker::Replacer::new(Some(target), with))
+    }
+
     /// The field holds a query that is not Ready: its first diagnostic
     /// is on the card and the list stays as it was (0109 decision 3).
     pub(crate) fn query_diagnosed(&self) -> bool {
@@ -351,20 +380,6 @@ impl Editor {
 
     pub fn picker_open(&self) -> bool {
         self.picker.is_some()
-    }
-
-    /// What With puts in place of each hit, while the With field shows:
-    /// the same replacer the review is prepared with.
-    pub(crate) fn search_replacer(&self) -> Option<strop_picker::Replacer> {
-        let glue = self.picker.as_ref()?;
-        glue.picker.replacement_visible.then(|| {
-            strop_picker::Replacer::new(
-                glue.content_plan
-                    .as_ref()
-                    .and_then(|plan| plan.single_target()),
-                glue.picker.replace_input.text(),
-            )
-        })
     }
 
     /// Cancel/forget every preview this picker instance owns. Running

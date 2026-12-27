@@ -554,6 +554,10 @@ impl Picker {
     pub fn excluded_count(&self) -> usize {
         self.workset.count()
     }
+    /// Distinct Search files with at least one included hit.
+    pub fn included_file_count(&self) -> usize {
+        self.workset.included_file_count()
+    }
     pub fn file_match_count(&self, item: usize) -> Option<usize> {
         self.workset.file_count(&self.items.get(item)?.payload)
     }

@@ -159,7 +159,7 @@ fn the_row_paints_from_a_value_without_an_editor() {
         second: None,
         hints: &[strop_paint::KeyHint {
             keys: "space a",
-            label: "actions",
+            label: "actions".into(),
             short: None,
             rank: 0,
         }],
@@ -192,7 +192,7 @@ fn a_notice_keeps_every_word_and_clears_the_old_row_ink() {
         text: "hit 3 of 30",
         hints: &[KeyHint {
             keys: "]q",
-            label: "next",
+            label: "next".into(),
             short: None,
             rank: 0,
         }],

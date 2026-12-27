@@ -18,6 +18,7 @@ pub(crate) enum Entry {
     Feedback(super::feedback::actions::FeedbackChoice),
     Terminal(super::terminal::actions::TerminalAction),
     Review(ReviewAction),
+    Replacement(super::changes::review::result::Choice),
     /// Something to do with the folder in view.
     Folder(FolderAction),
     /// An index into the language server's pending action list.
@@ -66,7 +67,7 @@ impl Entry {
     /// recovery, then the language server's fixes, then everything else.
     fn rank(&self) -> u8 {
         match self {
-            Self::Feedback(_) | Self::Terminal(_) | Self::Review(_) => 0,
+            Self::Feedback(_) | Self::Terminal(_) | Self::Review(_) | Self::Replacement(_) => 0,
             Self::Code(_) => 1,
             Self::Folder(_) => 2,
         }
@@ -116,6 +117,11 @@ impl Editor {
             .into_iter()
             .map(Entry::Review)
             .collect();
+        if entries.is_empty() {
+            if let Some(result) = &self.review.result {
+                entries.extend(result.choices(self).into_iter().map(Entry::Replacement));
+            }
+        }
         entries.extend(self.context_entries());
         if self.directory().is_some() {
             entries.extend(FolderAction::ALL.into_iter().map(Entry::Folder));
@@ -179,6 +185,7 @@ impl Editor {
             Entry::Feedback(choice) => choice.title.clone(),
             Entry::Terminal(action) => self.terminal_action_title(action),
             Entry::Review(action) => action.title().into(),
+            Entry::Replacement(action) => action.title().into(),
             Entry::Folder(action) => action.title().into(),
             Entry::Code(index) => self
                 .changes
@@ -284,9 +291,10 @@ impl Editor {
         match owner.entries.swap_remove(index) {
             Entry::Feedback(choice) => self.invoke_feedback_action(choice.id, choice.action),
             Entry::Terminal(action) => self.invoke_terminal_action(action),
-            Entry::Review(_) if !fresh => {
+            Entry::Review(_) | Entry::Replacement(_) if !fresh => {
                 self.message = "the view changed since actions were listed; reopen actions".into();
             }
+            Entry::Replacement(action) => action.invoke(self),
             Entry::Review(ReviewAction::Apply) => self.review_apply_pub(),
             Entry::Review(ReviewAction::Revert) => self.review_revert(),
             Entry::Review(ReviewAction::Cancel) => self.review_cancel_pub(),

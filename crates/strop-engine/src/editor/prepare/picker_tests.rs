@@ -112,13 +112,11 @@ fn selection_survives_resize_and_scroll() {
             if layout.list.height == 0 {
                 assert_eq!(p.scroll_top, previous);
             } else {
-                let lines =
-                    strop_paint::results::lines(p, replace, usize::from(layout.list.height));
+                let lines = strop_paint::results::lines(p, usize::from(layout.list.height));
                 assert!(
                     lines
                         .iter()
-                        .any(|line| line.row == 20
-                            && line.part == strop_paint::results::Part::Row(0)),
+                        .any(|line| line.row == 20 && line.part == strop_paint::results::Part::Row),
                     "{layout:?} {lines:?}"
                 );
             }
@@ -127,7 +125,7 @@ fn selection_survives_resize_and_scroll() {
 }
 
 #[test]
-fn search_counts_file_headings_and_replacement_lines() {
+fn search_counts_file_headings_and_hits_once_with_either_field() {
     let root = tempfile::tempdir().unwrap();
     for (name, count) in [("one.txt", 2), ("two.txt", 1)] {
         std::fs::write(root.path().join(name), "needle\n".repeat(count)).unwrap();
@@ -140,6 +138,6 @@ fn search_counts_file_headings_and_replacement_lines() {
     assert_eq!(find.list, CellRect::new(0, 3, 100, 6));
     editor.feed(strop_core::frontend_input::Key::CtrlT);
     let replace = prepare(&mut editor, 100, 30).layout;
-    assert_eq!(replace.list, CellRect::new(0, 4, 100, 9));
-    assert_eq!(replace.preview_body(), Some(CellRect::new(0, 14, 100, 15)));
+    assert_eq!(replace.list, CellRect::new(0, 4, 100, 6));
+    assert_eq!(replace.preview_body(), Some(CellRect::new(0, 11, 100, 18)));
 }

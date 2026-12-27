@@ -462,3 +462,133 @@ fn batch_save_failure_names_the_file_and_reason_and_keeps_it_dirty() {
         editor.message
     );
 }
+
+pub(super) fn search_review() -> (Editor, tempfile::TempDir) {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("a.txt"),
+        "foo first\nfoo adjacent\na\nb\nc\nfoo second\n",
+    )
+    .unwrap();
+    std::fs::write(dir.path().join("b.txt"), "foo last\n").unwrap();
+    let mut editor = Editor::new_in(Buffer::from_text("scratch\n"), dir.path().to_path_buf());
+    editor.feed_text(" Rfoo");
+    editor.wait_picker();
+    editor.feed_text("<tab>bar<cr>");
+    editor.wait_io().unwrap();
+    assert_eq!(editor.buf().name.as_deref(), Some("review: replace"));
+    (editor, dir)
+}
+
+#[test]
+fn search_hunks_take_counts_and_stop_at_the_ends() {
+    let (mut editor, _dir) = search_review();
+    let current = |editor: &Editor| editor.buf().line_text(editor.buf().line_of(editor.head()));
+    assert_eq!(current(&editor), "a.txt");
+    editor.feed_text("2]c");
+    assert_eq!(current(&editor), "-foo second");
+    editor.feed_text("]c");
+    assert_eq!(current(&editor), "-foo last");
+    editor.feed_text("]c");
+    assert_eq!(editor.message, "no more hunks");
+    assert_eq!(current(&editor), "-foo last");
+    editor.feed_text("2[c");
+    assert_eq!(current(&editor), "-foo first");
+    editor.feed_text("[c");
+    assert_eq!(editor.message, "no more hunks");
+    assert_eq!(current(&editor), "-foo first");
+    editor.feed_text("99]c");
+    assert_eq!(editor.message, "no more hunks");
+    assert_eq!(current(&editor), "-foo last");
+    editor.feed_text("j");
+    assert_eq!(current(&editor), "+bar last");
+    editor.feed_text("[c");
+    assert_eq!(current(&editor), "-foo last");
+}
+
+#[test]
+fn search_review_rows_survive_heading_and_refusals() {
+    let (mut editor, dir) = search_review();
+    let doc = editor.current();
+    assert!(editor.review_has_hunks(doc));
+    assert_eq!(editor.buf().line_text(0), "Replace foo with bar");
+    let location = ResourceLocation::local(dir.path().join("refused.txt"));
+    editor.review_name_refusals(doc, &[(location, "one\ntwo".into())], false);
+    editor.review_heading(doc, "Apply refused", "bad\npath", true);
+    let text = editor.buf().text().to_string();
+    let rows = editor.review_rows(doc).unwrap();
+    assert_eq!(rows.len(), text.lines().count());
+    assert_eq!(editor.buf().line_text(2), "a.txt");
+    assert!(matches!(
+        rows[2],
+        ReviewRow::SearchFile {
+            added: 3,
+            deleted: 3
+        }
+    ));
+    assert!(matches!(rows.last(), Some(ReviewRow::Warning)));
+    assert!(text.contains("refused.txt — one\ntwo"));
+    assert!(editor.review_has_hunks(doc));
+    editor.feed_text("gg]c");
+    assert_eq!(
+        editor.buf().line_text(editor.buf().line_of(editor.head())),
+        "-foo first"
+    );
+}
+
+#[test]
+fn search_review_rail_fits_the_row_budget() {
+    use strop_paint::geometry::LIST_GUTTER;
+    let (mut editor, _dir) = search_review();
+    let doc = editor.current();
+    let file = editor.buf().line_of(editor.head());
+    assert_eq!(editor.row_inset(doc, file, 100), LIST_GUTTER);
+    editor.feed_text("]c");
+    let line = editor.buf().line_of(editor.head());
+    let wide = LIST_GUTTER + 8;
+    assert_eq!(editor.row_inset(doc, line, wide + 61), wide);
+    assert_eq!(editor.row_inset(doc, line, wide + 60), LIST_GUTTER);
+    assert_eq!(editor.row_inset(doc, line, 1), LIST_GUTTER);
+}
+
+#[test]
+fn review_double_click_selects_text_not_write() {
+    use strop_core::frontend_input::{Input, Modifiers, MouseButton, MouseEvent, MouseKind};
+    let (mut editor, _dir) = search_review();
+    editor.prepare_view(strop_paint::ViewGeometry {
+        columns: 80,
+        rows: 24,
+    });
+    let pane = editor.prepared_view().panes[0];
+    // The first deletion: two fixed cells, eight number cells, then -foo.
+    let press = |clicks| {
+        Input::Mouse(MouseEvent {
+            kind: MouseKind::Press(MouseButton::Left),
+            column: pane.budget.x + 12,
+            row: pane.budget.y + 3,
+            modifiers: Modifiers::default(),
+            clicks,
+        })
+    };
+    editor.handle_frontend_input(press(1));
+    assert_eq!(editor.head(), editor.buf().line_start(3) + 2);
+    editor.handle_frontend_input(press(2));
+    assert_eq!(editor.mode(), crate::editor::Mode::Visual);
+    assert!(!editor.io_pending());
+}
+
+#[test]
+fn refused_search_has_no_hunk_stops() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("a.txt");
+    std::fs::write(&file, "foo\n").unwrap();
+    let mut editor = Editor::new_in(Buffer::from_text("scratch\n"), dir.path().to_path_buf());
+    editor.feed_text(" Rfoo");
+    editor.wait_picker();
+    std::fs::remove_file(&file).unwrap();
+    editor.feed_text("<tab><cr>");
+    editor.wait_io().unwrap();
+    assert_eq!(editor.buf().line_text(0), "Delete foo");
+    assert!(editor.buf().text().to_string().contains("refused targets:"));
+    assert!(!editor.review_has_hunks(editor.current()));
+}

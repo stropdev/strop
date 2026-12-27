@@ -204,10 +204,17 @@ fn replacement_review_counts_only_the_spans_in_its_diff() {
     editor.feed(Key::Enter);
     editor.wait_io().unwrap();
     let review = editor.buf().text().to_string();
-    assert_eq!(
-        review.lines().nth(2),
-        Some("1 matches included, 0 excluded")
-    );
+    assert!(matches!(
+        editor.review_row(editor.current(), 0),
+        Some(crate::editor::ReviewRow::SearchHeading {
+            title: strop_paint::rows::review::SearchTitle::Plan {
+                included: 1,
+                files: 1,
+                ..
+            },
+            ..
+        })
+    ));
     assert!(review.lines().any(|line| line == "+X needle here"));
 }
 

@@ -112,6 +112,14 @@ pub(super) fn paint_content(
         if let Some(decoration) = style.decorations.get(decoration_index) {
             cell = cell.patch(decoration.style);
         }
+        if let Some(line) = style.search_line {
+            cell = cell.patch(crate::block::diff_line::review_style(
+                t,
+                line,
+                i,
+                grapheme.len(),
+            ));
+        }
         // intra-line emphasis overrides the row tint (delta two-tier)
         if let (Some(line), Some((a, b))) = (style.diff_line, style.emphasis) {
             if a < i + grapheme.len() && i < b {

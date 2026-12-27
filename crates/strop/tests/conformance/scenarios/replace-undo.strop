@@ -1,0 +1,23 @@
+# Undo through Actions, not a single-document undo after returning.
+#! file a.txt "old here\n"
+#! file b.txt "also old\n"
+#! open a.txt
+#! expect "also old"
+resize 100 20
+keys <space>Rold
+settle
+keys <tab>new<cr>
+settle
+frame
+keys <cr>
+settle
+frame
+keys <space>a
+settle
+frame
+keys <cr>
+settle
+frame
+keys :e<space>b.txt<cr>
+settle
+frame

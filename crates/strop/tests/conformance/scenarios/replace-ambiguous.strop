@@ -1,0 +1,14 @@
+# Both positive terms are evidence. Neither is a replacement target.
+#! file a.txt "retry request\n"
+#! open a.txt
+#! expect "replace needs one search term"
+resize 48 12
+keys <space>Rretry<space>AND<space>request
+settle
+frame
+keys <tab>again
+settle
+frame
+keys <cr>
+settle
+frame
