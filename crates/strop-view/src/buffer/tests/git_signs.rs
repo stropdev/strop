@@ -66,3 +66,31 @@ fn emptied_file_paints_the_deletion_on_its_only_row() {
     e.fixture_set_hunks(HunkSet::from_parts(vec![hunk], 1));
     assert_eq!(gutter_sign(&mut e, 0), Some(crate::tokens().diff_del));
 }
+
+#[test]
+fn commit_message_buffer_paints_no_git_gutter_signs() {
+    let (dir, mut e) = crate::git_fixtures::work_fixture();
+    std::fs::write(dir.path().join("notes.md"), "# staged change\n").unwrap();
+    let done = std::process::Command::new("git")
+        .args(["add", "notes.md"])
+        .current_dir(dir.path())
+        .output()
+        .unwrap();
+    assert!(done.status.success());
+    e.feed_text(" gg");
+    crate::git_fixtures::settle_work(&mut e);
+    e.feed_text("cc");
+    crate::git_fixtures::settle_work(&mut e);
+    e.feed_text("i");
+    e.paste_bracketed("docs: explain commit gutter");
+    e.feed_text("<esc>0");
+    crate::git_fixtures::pump_hunks(&mut e);
+    assert!(e.hunks().is_empty());
+    for y in 0..5 {
+        assert_eq!(
+            gutter_sign(&mut e, y),
+            None,
+            "commit buffer line {y} should have no git gutter sign"
+        );
+    }
+}

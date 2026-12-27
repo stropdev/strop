@@ -211,6 +211,78 @@ pub(crate) fn exact_name(word: &str) -> Option<(&'static ExCommand, &'static str
     })
 }
 
+/// The closest known Ex command name for a mistyped word, if one is close
+/// enough to be a likely typo (bounded optimal-string-alignment distance).
+pub(crate) fn closest_command(word: &str) -> Option<&'static str> {
+    if word.len() < 2 || word.len() > 20 || !word.is_ascii() {
+        return None;
+    }
+    let lowered = word.to_ascii_lowercase();
+    let typed = lowered.as_bytes();
+    let mut best: Option<(usize, &'static str)> = None;
+    for command in &COMMANDS {
+        for entry in command.names {
+            if entry.name.len() < 2 {
+                continue;
+            }
+            let candidate = entry.name.to_ascii_lowercase();
+            let limit = if typed.len().min(candidate.len()) <= 4 {
+                1
+            } else {
+                2
+            };
+            let dist = osa_distance(typed, candidate.as_bytes());
+            if dist <= limit && best.is_none_or(|(best_dist, _)| dist < best_dist) {
+                best = Some((dist, entry.name));
+            }
+        }
+    }
+    best.map(|(_, name)| name)
+}
+
+/// Optimal string alignment (Damerau-Levenshtein) distance over ASCII bytes:
+/// counts insertions, deletions, substitutions, and adjacent transpositions.
+fn osa_distance(a: &[u8], b: &[u8]) -> usize {
+    let mut prev_prev: Vec<usize> = Vec::new();
+    let mut prev: Vec<usize> = (0..=b.len()).collect();
+    let mut prev_a: Option<u8> = None;
+    for (i, &ca) in a.iter().enumerate() {
+        let mut cur = Vec::with_capacity(b.len().saturating_add(1));
+        cur.push(i.saturating_add(1));
+        let mut prev_b: Option<u8> = None;
+        for (j, &cb) in b.iter().enumerate() {
+            let sub = prev
+                .get(j)
+                .copied()
+                .unwrap_or(usize::MAX)
+                .saturating_add(usize::from(ca != cb));
+            let del = prev
+                .get(j.saturating_add(1))
+                .copied()
+                .unwrap_or(usize::MAX)
+                .saturating_add(1);
+            let ins = cur.last().copied().unwrap_or(usize::MAX).saturating_add(1);
+            let mut cost = sub.min(del).min(ins);
+            if let (Some(pa), Some(pb)) = (prev_a, prev_b) {
+                if ca == pb && cb == pa {
+                    let swap = prev_prev
+                        .get(j.saturating_sub(1))
+                        .copied()
+                        .unwrap_or(usize::MAX)
+                        .saturating_add(1);
+                    cost = cost.min(swap);
+                }
+            }
+            cur.push(cost);
+            prev_b = Some(cb);
+        }
+        prev_prev = prev;
+        prev = cur;
+        prev_a = Some(ca);
+    }
+    prev.last().copied().unwrap_or(usize::MAX)
+}
+
 /// The `?` rows of one family: usage, and the description with the
 /// command's other names (`list the buffers (also :buffers :files)`).
 pub(crate) fn help_rows(family: Family) -> impl Iterator<Item = (&'static str, String)> {

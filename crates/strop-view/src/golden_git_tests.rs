@@ -4,7 +4,7 @@
 //! driven through the keys a user presses.
 use std::path::Path;
 
-use crate::git_fixtures::{settle_work, work_fixture};
+use crate::git_fixtures::{pump_hunks, settle_work, work_fixture};
 
 use super::golden::assert_golden;
 use super::golden_tests::{frame, settle_analysis, Settle, SIZES, THEMES};
@@ -129,6 +129,7 @@ fn commit_buffer() {
         );
         // back to the subject's start, so the frame shows all of it
         editor.feed_text("<esc>0");
+        pump_hunks(editor);
         settle_analysis()
     });
 }

@@ -449,7 +449,7 @@ fn apply_substitution(
     );
     editor.flash(Range::charwise(start, end));
     editor.message = format!(
-        "{hits} substitution{} on {lines} line{}",
+        "{hits} change{} on {lines} line{}",
         if hits == 1 { "" } else { "s" },
         if lines == 1 { "" } else { "s" }
     );

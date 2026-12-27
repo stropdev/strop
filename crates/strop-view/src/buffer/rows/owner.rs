@@ -259,14 +259,16 @@ fn sign(t: &Tokens, view: &PaneView, line_idx: usize) -> gutter::Mark {
         return mark("●", t.severity(sev));
     }
     // git signs: add, change, deletion after (only for the working
-    // buffer — surfaces have no path, so no leak)
+    // buffer — surfaces and commit messages have no base, so no signs)
     // the four states in one column: unstaged sign wins; staged-only
     // lines get the committed-adjacent tint (0014 wave 4)
-    if let Some(sign) = view.marks.sign(view.doc, line_idx + 1) {
-        return mark("▎", t.git_sign(sign));
-    }
-    if view.marks.staged(view.doc, line_idx + 1) {
-        return mark("▎", t.dim(t.diff_add));
+    if !view.body.commit_message {
+        if let Some(sign) = view.marks.sign(view.doc, line_idx + 1) {
+            return mark("▎", t.git_sign(sign));
+        }
+        if view.marks.staged(view.doc, line_idx + 1) {
+            return mark("▎", t.dim(t.diff_add));
+        }
     }
     mark(" ", t.muted)
 }

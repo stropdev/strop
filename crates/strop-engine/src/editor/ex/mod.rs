@@ -262,7 +262,7 @@ fn run_ex_line(editor: &mut Editor, cmdline: &str) -> ExResult {
         arg,
     }) = split_command(rest)
     else {
-        return Err(format!("not an editor command: {rest}"));
+        return Err(unknown_command(rest));
     };
     match command.range {
         Addr::None if range.is_some() => return Err("no range allowed".into()),
@@ -286,6 +286,17 @@ fn run_ex_line(editor: &mut Editor, cmdline: &str) -> ExResult {
             arg,
         },
     )
+}
+
+fn unknown_command(rest: &str) -> String {
+    let word = rest
+        .split(|c: char| !(c.is_ascii_alphabetic() || c == '-'))
+        .next()
+        .unwrap_or("");
+    match table::closest_command(word) {
+        Some(suggestion) => format!("not an editor command: {rest} — did you mean :{suggestion}?"),
+        None => format!("not an editor command: {rest}"),
+    }
 }
 
 /// `@:`: the last command line again, `count` times.
