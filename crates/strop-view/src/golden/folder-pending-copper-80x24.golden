@@ -1,8 +1,9 @@
+  docs/  5 items                                                                
    1  guide/                           now                                      
 ▌  2  notes.txt                     6  now                                      
-   3  notes-copy.txt            copy of notes.txt                               
-   4  remote-notes.md           was remote.md                                   
-   5  new/                      new                                             
+   3  notes-copy.txt                6  now   copy of notes.txt                  
+   4  remote-notes.md              84  now   was remote.md                      
+   5  new/                                   new                                
                                                                                 
                                                                                 
                                                                                 
@@ -19,16 +20,15 @@
                                                                                 
                                                                                 
                                                                                 
-                                                                                
-                                                                                
-  FOLDER   docs/ ●  enter open   - up   :w review                       4 items 
+ › 4 changes waiting: 1 new, 1 rename, 1 copy, 1 trash     :w review   :e! drop 
+  FOLDER    enter open   - up   o new   cw rename   dd trash   g. dotfiles      
 
-  0: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 6:#d0cabf/#201e1c+b 30:#968f85/#201e1c 37:reset/#201e1c 1:reset/reset
-  1: 1:#e8985f/#262422+b 5:#e8985f/#262422 9:#efebe3/#262422+b 27:#968f85/#262422 37:#262422/#262422 1:reset/reset
-  2: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 14:#efebe3/#201e1c 29:#eeb480/#201e1c 30:reset/#201e1c 1:reset/reset
-  3: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 15:#efebe3/#201e1c 24:#eeb480/#201e1c 34:reset/#201e1c 1:reset/reset
-  4: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 4:#d0cabf/#201e1c+b 25:#eeb480/#201e1c 44:reset/#201e1c 1:reset/reset
-  5: 79:reset/#201e1c 1:reset/reset
+  0: 2:reset/#201e1c 5:#efebe3/#201e1c+b 2:reset/#201e1c 7:#968f85/#201e1c 64:reset/#201e1c
+  1: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 6:#d0cabf/#201e1c+b 30:#968f85/#201e1c 37:reset/#201e1c 1:reset/reset
+  2: 1:#e8985f/#262422+b 5:#e8985f/#262422 9:#efebe3/#262422+b 27:#968f85/#262422 37:#262422/#262422 1:reset/reset
+  3: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 14:#efebe3/#201e1c 22:#968f85/#201e1c 20:#a4d3bd/#201e1c 17:reset/#201e1c 1:reset/reset
+  4: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 15:#efebe3/#201e1c 21:#968f85/#201e1c 16:#a4d3bd/#201e1c 21:reset/#201e1c 1:reset/reset
+  5: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 4:#d0cabf/#201e1c+b 38:#a4d3bd/#201e1c 31:reset/#201e1c 1:reset/reset
   6: 79:reset/#201e1c 1:reset/reset
   7: 79:reset/#201e1c 1:reset/reset
   8: 79:reset/#201e1c 1:reset/reset
@@ -45,5 +45,5 @@
  19: 79:reset/#201e1c 1:reset/reset
  20: 79:reset/#201e1c 1:reset/reset
  21: 79:reset/#201e1c 1:reset/reset
- 22: 79:reset/#201e1c 1:reset/reset
- 23: 10:#d0cabf/#2a2826+b 1:reset/#2a2826 7:#efebe3/#2a2826+b 2:reset/#2a2826 5:#efebe3/#2a2826+b 1:reset/#2a2826 4:#968f85/#2a2826 3:reset/#2a2826 1:#efebe3/#2a2826+b 1:reset/#2a2826 2:#968f85/#2a2826 3:reset/#2a2826 2:#efebe3/#2a2826+b 1:reset/#2a2826 6:#968f85/#2a2826 23:reset/#2a2826 7:#968f85/#2a2826 1:reset/#2a2826
+ 22: 3:#efebe3/#2a2826+b 51:#efebe3/#2a2826 5:reset/#2a2826 2:#efebe3/#2a2826+b 1:reset/#2a2826 6:#968f85/#2a2826 3:reset/#2a2826 3:#efebe3/#2a2826+b 1:reset/#2a2826 4:#968f85/#2a2826 1:reset/#2a2826
+ 23: 10:#d0cabf/#2a2826+b 2:reset/#2a2826 5:#efebe3/#2a2826+b 1:reset/#2a2826 4:#968f85/#2a2826 3:reset/#2a2826 1:#efebe3/#2a2826+b 1:reset/#2a2826 2:#968f85/#2a2826 3:reset/#2a2826 1:#efebe3/#2a2826+b 1:reset/#2a2826 3:#968f85/#2a2826 3:reset/#2a2826 2:#efebe3/#2a2826+b 1:reset/#2a2826 6:#968f85/#2a2826 3:reset/#2a2826 2:#efebe3/#2a2826+b 1:reset/#2a2826 5:#968f85/#2a2826 3:reset/#2a2826 2:#efebe3/#2a2826+b 1:reset/#2a2826 8:#968f85/#2a2826 6:reset/#2a2826

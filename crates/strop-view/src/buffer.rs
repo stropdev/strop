@@ -84,13 +84,22 @@ pub(crate) fn render_panes(
         return;
     }
     for (i, pane) in view.panes.iter().enumerate() {
-        let rect = super::from_cells(pane.rect);
+        let mut rect = super::from_cells(pane.rect);
         let active = pane.active;
         let w = usize::from(rect.width);
         let h = usize::from(rect.height);
         if let (true, Some(title)) = (n > 1 && h > 0 && w > 0, pane.title.as_ref()) {
             chrome::render_title_rule(t, scratch, frame, rect, i, title, active);
         }
+        if let Some(head) = pane.folder_head.as_ref().filter(|_| h > 0 && w > 0) {
+            chrome::render_folder_head(t, scratch, frame, rect, head);
+            rect = Rect {
+                y: rect.y.saturating_add(1),
+                height: rect.height.saturating_sub(1),
+                ..rect
+            };
+        }
+        let h = usize::from(rect.height);
         let window = &pane.window;
         let Some(body) = pane.body.as_ref() else {
             if pane.terminal_input && w != 0 && h != 0 && pane.has_document {

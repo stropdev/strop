@@ -8,7 +8,7 @@ use ratatui::style::{Modifier, Style};
 use ratatui::text::Span;
 use ratatui::Frame;
 
-use strop_paint::{PaneLayout, PaneTitle};
+use strop_paint::{FolderHead, PaneLayout, PaneTitle};
 
 use std::fmt::Write as _;
 
@@ -141,6 +141,40 @@ pub(super) fn render_title_rule(
         }
         RowPainter::new(grid, row, 0).fixed(scratch, w, title.tab.max(1));
     };
+}
+
+/// A folder pane's non-editable head line: folder name and item count,
+/// drawn as chrome on the pane's top row (never part of the buffer).
+pub(super) fn render_folder_head(
+    t: &Tokens,
+    scratch: &mut Scratch,
+    frame: &mut Frame,
+    rect: Rect,
+    head: &FolderHead,
+) {
+    let w = usize::from(rect.width);
+    if w == 0 || rect.height == 0 {
+        return;
+    }
+    let row = Rect { height: 1, ..rect };
+    let grid = frame.buffer_mut();
+    grid.set_style(row, Style::default().bg(t.base));
+    let base = Style::default().bg(t.base);
+    let name_style = Style::default()
+        .fg(t.text)
+        .bg(t.base)
+        .add_modifier(Modifier::BOLD);
+    let summary_style = Style::default().fg(t.muted).bg(t.base);
+    scratch.clear();
+    scratch.text.push_str("  ");
+    scratch.runs.push((scratch.text.len(), base));
+    scratch.text.push_str(&head.name);
+    scratch.runs.push((scratch.text.len(), name_style));
+    scratch.text.push_str("  ");
+    scratch.runs.push((scratch.text.len(), base));
+    scratch.text.push_str(&head.summary);
+    scratch.runs.push((scratch.text.len(), summary_style));
+    RowPainter::new(grid, row, 0).fixed(scratch, w, 1);
 }
 
 /// A static flag's cells.

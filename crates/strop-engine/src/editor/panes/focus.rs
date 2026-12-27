@@ -104,7 +104,12 @@ impl Editor {
         let column = self
             .screen_column(pane.doc, head, pane.hscroll, line, budget)
             .unwrap_or(0);
-        let row = line.saturating_sub(pane.view_top);
-        (x + column.min(width - 1), y + 1 + row.min(height - 2))
+        let head_rows = usize::from(self.doc(pane.doc).directory_metadata_ref().is_some());
+        let row = line.saturating_sub(pane.view_top).saturating_add(head_rows);
+        (
+            x.saturating_add(column.min(width.saturating_sub(1))),
+            y.saturating_add(1)
+                .saturating_add(row.min(height.saturating_sub(2))),
+        )
     }
 }

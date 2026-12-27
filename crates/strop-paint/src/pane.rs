@@ -101,6 +101,15 @@ impl<'a> PaneBody<'a> {
     }
 }
 
+/// What a folder pane's non-editable head line shows above its rows.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FolderHead {
+    /// Folder name, workspace-relative with trailing `/`, e.g. `src/`.
+    pub name: String,
+    /// Item count and listing flags, e.g. `6 items`.
+    pub summary: String,
+}
+
 /// One pane of the prepared view.
 #[derive(Clone)]
 pub struct PanePaint<'a> {
@@ -112,6 +121,8 @@ pub struct PanePaint<'a> {
     /// Its document exists; a pane over a vanished one paints nothing.
     pub has_document: bool,
     pub title: Option<PaneTitle<'a>>,
+    /// A folder pane's non-editable chrome head line (`src/  6 items`).
+    pub folder_head: Option<FolderHead>,
     /// The document's line count (the scrollbar's travel space).
     pub lines: usize,
     /// The changed lines of the pane's document, when its hunks are live:

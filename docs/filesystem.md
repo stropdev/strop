@@ -8,17 +8,24 @@ folder of the current file with the cursor on it. Opening a folder does not
 change the project root.
 
 ```
-▌  1 crates/                            1d
-   2 docs/                              2w
-  18 AGENTS.md                   8.5K   1d
-  19 CHANGELOG.md                190K   1d
-  NORMAL    main  strop/                                   27 items    3%   1:1
+  strop/  27 items
+▌  1  crates/                            1d
+   2  docs/                              2w
+  18  AGENTS.md                   8.5K   1d
+  19  CHANGELOG.md                190K   1d
+  FOLDER    enter open   - up   o new   cw rename   dd trash   g. dotfiles
 ```
+
+A non-editable head line above the rows names the folder (relative to the
+project like a file) and how many items it lists. It is pane chrome, not
+buffer text: line numbers count names only, and the head line cannot be
+edited, counted or yanked.
 
 Folders come first, then files; a folder ends in `/`. Beside each name
 are its size (none for a folder) and how long ago it changed. They are not
-part of the text: `yy` yanks just the name. The modeline shows the folder,
-relative to the project like a file, and how many entries it lists.
+part of the text: `yy` yanks just the name. While the folder view has
+focus in Normal mode, the bottom row shows its key hints (`FOLDER`)
+instead of the modeline, with any pending key or count at the right.
 
 | Key | Does |
 |---|---|
@@ -42,8 +49,11 @@ Edit the names, then `:w`:
 - yank a line and paste it (`yyp`), then give the copy a new name, to copy
   a file.
 
-Each changed row says what writing it will do: `was main.rs`, `new`,
-`copy of lib.rs`. `u` undoes an edit; `:e!` drops all of them and lists
+Each changed row says what writing it will do at the right: `was main.rs`
+(a row renamed twice still shows its original name), `new`, or
+`copy of lib.rs`. While changes are waiting, the message row counts them
+(`2 changes waiting: 1 new, 1 rename`) with `:w review them` and
+`:e! drop them`. `u` undoes an edit; `:e!` drops all of them and lists
 the folder again.
 
 `:w` shows the changes before anything happens:

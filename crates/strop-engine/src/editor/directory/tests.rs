@@ -369,3 +369,114 @@ fn a_folder_reopens_with_the_cursor_where_it_was() {
     assert!(editor.directory().is_some());
     assert_eq!(editor.buf().line_of(editor.head()), 1, "back on other.txt");
 }
+
+#[test]
+fn chrome_head_line_is_outside_buffer_counts_viewport_and_mouse_hits() {
+    use strop_core::frontend_input::{Input, Modifiers, MouseButton, MouseEvent, MouseKind};
+    use strop_paint::ViewGeometry;
+
+    let (_root, mut editor) = fixture();
+    editor.feed_text(":e .<cr>");
+    editor.wait_io().unwrap();
+    editor.prepare_view(ViewGeometry {
+        columns: 80,
+        rows: 12,
+    });
+    let pane = editor.prepared_view().panes[0];
+    assert_eq!(pane.rect.y, 0);
+    assert_eq!(pane.rect.height, 11);
+    assert_eq!(pane.budget.y, 1, "head line occupies row 0 above text rows");
+    assert_eq!(pane.budget.height, 10, "pane text area loses one row");
+    assert_eq!(editor.view_rows(), 10);
+    // Buffer lines count names only: line 1 is child/, line 2 is other.txt.
+    assert_eq!(editor.buf().last_content_line(), 1);
+    editor.feed_text("ggyy");
+    assert_eq!(editor.register(None).text, "child/\n");
+
+    // Clicking row 0 (chrome head line) cannot move the cursor or open anything.
+    editor.feed_text("j");
+    assert_eq!(editor.buf().line_of(editor.head()), 1);
+    editor.handle_frontend_input(Input::Mouse(MouseEvent {
+        kind: MouseKind::Press(MouseButton::Left),
+        column: 8,
+        row: 0,
+        modifiers: Modifiers::default(),
+        clicks: 2,
+    }));
+    assert!(editor.directory().is_some());
+    assert_eq!(editor.buf().line_of(editor.head()), 1);
+
+    // Clicking row 1 (budget.y) selects line 0 (child/).
+    editor.handle_frontend_input(Input::Mouse(MouseEvent {
+        kind: MouseKind::Press(MouseButton::Left),
+        column: 8,
+        row: 1,
+        modifiers: Modifiers::default(),
+        clicks: 1,
+    }));
+    assert_eq!(editor.buf().line_of(editor.head()), 0);
+}
+
+#[test]
+fn double_rename_keeps_original_name_and_pending_notice_counts_every_kind() {
+    use crate::editor::paint_view::echo_view;
+
+    let (_root, mut editor) = fixture();
+    editor.feed_text(":e .<cr>");
+    editor.wait_io().unwrap();
+    assert_eq!(echo_view(&editor), None);
+    assert_eq!(editor.directory_summary().as_deref(), Some("2 items"));
+
+    // Rename other.txt twice: still shows `was other.txt` and counts as 1 rename.
+    editor.feed_text("jccmiddle.txt<esc>ccfinal.txt<esc>");
+    let draft = editor.directory().unwrap().draft.as_ref().unwrap();
+    assert!(matches!(
+        draft.row_change(1, "final.txt"),
+        crate::editor::filesystem::draft::RowChange::Renamed(source) if source.text == "other.txt"
+    ));
+    let notice = echo_view(&editor).expect("pending notice after rename");
+    assert_eq!(notice.text, "1 change waiting: 1 rename");
+    assert_eq!(notice.hints.len(), 2);
+    assert_eq!(
+        (
+            notice.hints[0].keys,
+            notice.hints[0].label.as_ref(),
+            notice.hints[0].rank
+        ),
+        (":w", "review them", 0)
+    );
+    assert_eq!(
+        (
+            notice.hints[1].keys,
+            notice.hints[1].label.as_ref(),
+            notice.hints[1].rank
+        ),
+        (":e!", "drop them", 1)
+    );
+
+    // Moving the cursor keeps the pending notice visible.
+    editor.feed_text("k");
+    assert_eq!(
+        echo_view(&editor).map(|v| v.text),
+        Some("1 change waiting: 1 rename")
+    );
+
+    // Add a new file, copy it via yank/paste of existing entry, and trash child/.
+    editor.feed_text("ofresh.txt<esc>");
+    assert_eq!(editor.directory_summary().as_deref(), Some("3 items"));
+    assert_eq!(
+        echo_view(&editor).map(|v| v.text),
+        Some("2 changes waiting: 1 new, 1 rename")
+    );
+    editor.feed_text("Gyypcccopy.txt<esc>ggdd");
+    assert_eq!(
+        echo_view(&editor).map(|v| v.text),
+        Some("4 changes waiting: 1 new, 1 rename, 1 copy, 1 trash")
+    );
+
+    // `:e!` drops all pending edits and clears the notice.
+    editor.feed_text(":e!<cr>");
+    editor.wait_io().unwrap();
+    assert_eq!(echo_view(&editor), None);
+    assert_eq!(editor.directory_summary().as_deref(), Some("2 items"));
+}

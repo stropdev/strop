@@ -15,6 +15,11 @@ use strop_workspace::{EntryKind, Observation};
 #[cfg(test)]
 mod tests;
 
+/// Width of the formatted `{size:>5}  {age:>3}` metadata column.
+const METADATA_WIDTH: usize = 10;
+/// Gap between the metadata column and a pending change label (`new`, `was …`).
+const CHANGE_GAP: usize = 3;
+
 pub(super) fn row(
     t: &Tokens,
     directory: &dyn DirectoryRows,
@@ -25,7 +30,7 @@ pub(super) fn row(
 ) -> Option<Painted<'static>> {
     let name = text.to_string();
     let quiet = Style::default().fg(t.muted);
-    let pending = Style::default().fg(t.warning);
+    let pending = Style::default().fg(t.diff_add);
     let row_bg = focused.then_some(t.cursorline);
     if name.is_empty() {
         let quiet = match row_bg {
@@ -40,35 +45,28 @@ pub(super) fn row(
             ..Default::default()
         });
     }
-    let (kind, note) = match directory.row(line, &name)? {
-        DirectoryRow::Entry(observation) => (
+    let (kind, observation, change) = match directory.row(line, &name)? {
+        DirectoryRow::Entry(observation) => (observation.kind, Some(observation), None),
+        DirectoryRow::Renamed { observation, was } => (
             observation.kind,
-            metadata(observation, now).map(|text| (text, quiet)),
+            Some(observation),
+            Some(format!("was {was}")),
         ),
-        DirectoryRow::Renamed { observation, was } => {
-            (observation.kind, Some((format!("was {was}"), pending)))
-        }
-        DirectoryRow::Copy { observation, of } => {
-            (observation.kind, Some((format!("copy of {of}"), pending)))
-        }
+        DirectoryRow::Copy { observation, of } => (
+            observation.kind,
+            Some(observation),
+            Some(format!("copy of {of}")),
+        ),
         DirectoryRow::New => (
             if name.ends_with('/') {
                 EntryKind::Directory
             } else {
                 EntryKind::File
             },
-            Some(("new".to_string(), pending)),
+            None,
+            Some("new".to_string()),
         ),
     };
-    let width = strop_paint::clip::width(&name);
-    let note = note.and_then(|(text, style)| {
-        let pad = directory.name_width().checked_sub(width)?;
-        let style = match row_bg {
-            Some(bg) => style.bg(bg),
-            None => style,
-        };
-        (pad >= 2).then(|| (format!("{}{text}", " ".repeat(pad)), style))
-    });
     let color = match kind {
         EntryKind::Directory => t.secondary,
         EntryKind::SymbolicLink => t.syn.function,
@@ -84,10 +82,49 @@ pub(super) fn row(
     } else {
         Style::default().fg(color)
     };
+    let width = strop_paint::clip::width(&name);
+    let quiet = match row_bg {
+        Some(bg) => quiet.bg(bg),
+        None => quiet,
+    };
+    let pending = match row_bg {
+        Some(bg) => pending.bg(bg),
+        None => pending,
+    };
+    let mut spans = vec![Span::styled(name, style)];
+    match directory
+        .name_width()
+        .checked_sub(width)
+        .filter(|&pad| pad >= 2)
+    {
+        Some(pad) => {
+            if let Some(meta) = observation.and_then(|obs| metadata(obs, now)) {
+                spans.push(Span::styled(format!("{}{meta}", " ".repeat(pad)), quiet));
+                if let Some(tag) = change {
+                    spans.push(Span::styled(
+                        format!("{}{tag}", " ".repeat(CHANGE_GAP)),
+                        pending,
+                    ));
+                }
+            } else if let Some(tag) = change {
+                let total = pad
+                    .saturating_add(METADATA_WIDTH)
+                    .saturating_add(CHANGE_GAP);
+                spans.push(Span::styled(format!("{}{tag}", " ".repeat(total)), pending));
+            }
+        }
+        None => {
+            if let Some(tag) = change {
+                spans.push(Span::styled(
+                    format!("{}{tag}", " ".repeat(CHANGE_GAP)),
+                    pending,
+                ));
+            }
+        }
+    }
     Some(Painted {
-        text: vec![Span::styled(name, style)],
+        text: spans,
         row_bg,
-        note,
         ..Default::default()
     })
 }

@@ -214,6 +214,7 @@ mod value_tests {
             active: true,
             has_document: true,
             title: None,
+            folder_head: None,
             lines,
             signs: Some(signs),
             marks: &strop_paint::marks::NoMarks,

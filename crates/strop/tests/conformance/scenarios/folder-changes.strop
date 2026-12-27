@@ -1,0 +1,29 @@
+# Folder view: head line, FOLDER key row, new/rename tags, pending notice, and :e! drop (#1064).
+#! file src/alpha.rs "fn a() {}\n"
+#! file src/beta.rs "fn b() {}\n"
+#! open src/alpha.rs
+#! expect "src/  2 items"
+#! expect "beta.rs"
+resize 100 20
+keys :e src<cr>
+settle
+frame
+#! expect-frame "src/  2 items"
+#! expect-frame "FOLDER"
+#! expect-frame "enter open   - up   o new   cw rename   dd trash   g. dotfiles"
+keys omoney.rs<esc>
+frame
+#! expect-frame "src/  3 items"
+#! expect-frame "money.rs"
+#! expect-frame "new"
+#! expect-frame "1 change waiting: 1 new"
+#! expect-frame ":w review them   :e! drop them"
+keys jcctotals.rs<esc>
+frame
+#! expect-frame "totals.rs"
+#! expect-frame "was beta.rs"
+#! expect-frame "2 changes waiting: 1 new, 1 rename"
+#! expect-frame ":w review them   :e! drop them"
+keys :e!<cr>
+settle
+frame

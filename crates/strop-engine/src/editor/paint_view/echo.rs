@@ -61,17 +61,27 @@ pub fn echo_view(editor: &Editor) -> Option<EchoView<'_>> {
             right: None,
         });
     }
-    let (kind, text) = match editor.io_status() {
-        Some(status) => (EchoKind::Io, status),
-        None => (EchoKind::Message, editor.diagnostic_echo()?),
-    };
-    Some(EchoView {
-        kind,
-        text,
-        second: None,
-        hints: &[],
-        right: None,
-    })
+    if let Some(status) = editor.io_status() {
+        return Some(EchoView {
+            kind: EchoKind::Io,
+            text: status,
+            second: None,
+            hints: &[],
+            right: None,
+        });
+    }
+    if let Some(text) = editor.diagnostic_echo() {
+        return Some(EchoView {
+            kind: EchoKind::Message,
+            text,
+            second: None,
+            hints: &[],
+            right: None,
+        });
+    }
+    editor
+        .folder_pending_notice()
+        .map(super::super::feedback::Notice::view)
 }
 
 /// The cell of the caret at `byte` of `doc` in the pane at `area` (text

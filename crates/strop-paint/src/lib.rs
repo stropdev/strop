@@ -25,7 +25,7 @@ pub mod surface;
 pub mod tabline;
 
 pub use keyrow::{BottomRow, KeyHint, KeyRow};
-pub use pane::{ConflictRow, PaneBody, PanePaint, PaneTitle};
+pub use pane::{ConflictRow, FolderHead, PaneBody, PanePaint, PaneTitle};
 pub use picker::{PickerView, PreviewBody, PreviewView, SuggestionsView, TabWidths};
 
 use strop_core::theme::ThemeId;

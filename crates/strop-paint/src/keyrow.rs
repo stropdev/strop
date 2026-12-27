@@ -25,6 +25,8 @@ pub struct KeyRow {
     /// A bold subject and its quieter description, e.g. `sh` and `in tally`.
     pub context: Option<(String, String)>,
     pub hints: Vec<KeyHint>,
+    /// A pending key prefix or count shown in bold at the right (e.g. `2d`).
+    pub pending: Option<String>,
     pub right: Option<String>,
     pub position: Option<String>,
     pub recording: bool,
@@ -88,18 +90,19 @@ enum Line<'a> {
 
 fn fit_line(line: Line<'_>, columns: usize) -> Vec<Piece<'_>> {
     let mut pieces = Vec::new();
-    let (hints, mut right, mut position, mut recording, mut context) = match line {
+    let (hints, mut pending, mut right, mut position, mut recording, mut context) = match line {
         Line::Bottom(row) => {
             pieces.push(Piece::Chip(&row.chip, columns.min(CHIP_CELLS)));
             (
                 row.hints.as_slice(),
+                row.pending.as_deref(),
                 row.right.as_deref(),
                 row.position.as_deref(),
                 row.recording,
                 row.context.as_ref(),
             )
         }
-        Line::Notice { hints, right } => (hints, right, None, false, None),
+        Line::Notice { hints, right } => (hints, None, right, None, false, None),
     };
     let prefix = pieces.len();
     let mut short = false;
@@ -127,6 +130,9 @@ fn fit_line(line: Line<'_>, columns: usize) -> Vec<Piece<'_>> {
             ]);
         }
         let tail = pieces.len();
+        if let Some(text) = pending {
+            pieces.extend([Piece::Gap(2), Piece::Name(text)]);
+        }
         if recording {
             pieces.extend([Piece::Gap(2), Piece::Recording]);
         }
@@ -157,6 +163,8 @@ fn fit_line(line: Line<'_>, columns: usize) -> Vec<Piece<'_>> {
             position = None;
         } else if recording {
             recording = false;
+        } else if pending.is_some() {
+            pending = None;
         } else {
             // Only the optional chip and four pieces per mandatory hint remain.
             while cells(&pieces) > columns {
@@ -246,6 +254,7 @@ mod tests {
                     rank: 0,
                 },
             ],
+            pending: None,
             right: Some("main*".into()),
             position: Some("1:3".into()),
             recording: false,
@@ -312,6 +321,7 @@ mod tests {
                 short: Some(("ctrl-\\ ctrl-n", "editor")),
                 rank: 0,
             }],
+            pending: None,
             right: Some("main*".into()),
             position: Some("3:3".into()),
             recording: false,
@@ -368,5 +378,76 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn folder_row_drops_lowest_ranked_hints_at_48_and_for_pending_keys() {
+        let mut row = KeyRow {
+            chip: Chip {
+                label: "FOLDER",
+                tone: ChipTone::Normal,
+            },
+            context: None,
+            hints: vec![
+                KeyHint {
+                    keys: "enter",
+                    label: "open".into(),
+                    short: None,
+                    rank: 0,
+                },
+                KeyHint {
+                    keys: "-",
+                    label: "up".into(),
+                    short: None,
+                    rank: 0,
+                },
+                KeyHint {
+                    keys: "o",
+                    label: "new".into(),
+                    short: None,
+                    rank: 1,
+                },
+                KeyHint {
+                    keys: "cw",
+                    label: "rename".into(),
+                    short: None,
+                    rank: 2,
+                },
+                KeyHint {
+                    keys: "dd",
+                    label: "trash".into(),
+                    short: None,
+                    rank: 3,
+                },
+                KeyHint {
+                    keys: "g.",
+                    label: "dotfiles".into(),
+                    short: None,
+                    rank: 4,
+                },
+            ],
+            pending: None,
+            right: None,
+            position: None,
+            recording: false,
+        };
+        let wide = fit(&row, 80);
+        for key in ["enter", "-", "o", "cw", "dd", "g."] {
+            assert!(wide.contains(&Piece::Keys(key)), "{wide:?}");
+        }
+        let compact = fit(&row, 48);
+        assert!(cells(&compact) <= 48);
+        for key in ["enter", "-", "o"] {
+            assert!(compact.contains(&Piece::Keys(key)), "{compact:?}");
+        }
+        for key in ["cw", "dd", "g."] {
+            assert!(!compact.contains(&Piece::Keys(key)), "{compact:?}");
+        }
+        row.pending = Some("2d".into());
+        let tight = fit(&row, 75);
+        assert!(cells(&tight) <= 75);
+        assert!(tight.contains(&Piece::Name("2d")), "{tight:?}");
+        assert!(!tight.contains(&Piece::Keys("g.")), "{tight:?}");
+        assert!(tight.contains(&Piece::Keys("dd")), "{tight:?}");
     }
 }

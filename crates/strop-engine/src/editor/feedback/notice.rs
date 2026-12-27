@@ -5,6 +5,7 @@ use strop_paint::{EchoKind, EchoView, KeyHint};
 mod disk;
 mod unsaved;
 
+#[derive(Debug, Clone)]
 pub(crate) struct Notice {
     pub kind: EchoKind,
     pub text: String,
@@ -22,6 +23,67 @@ impl Notice {
             right: self.right.as_deref(),
             second: self.second.as_deref(),
         }
+    }
+
+    pub(crate) fn folder_pending(
+        counts: crate::editor::filesystem::draft::PendingChanges,
+    ) -> Option<Self> {
+        let total = counts.total();
+        if total == 0 {
+            return None;
+        }
+        let mut parts = Vec::new();
+        if counts.new > 0 {
+            parts.push(format!("{} new", counts.new));
+        }
+        if counts.rename > 0 {
+            parts.push(if counts.rename == 1 {
+                "1 rename".to_string()
+            } else {
+                format!("{} renames", counts.rename)
+            });
+        }
+        if counts.copy > 0 {
+            parts.push(if counts.copy == 1 {
+                "1 copy".to_string()
+            } else {
+                format!("{} copies", counts.copy)
+            });
+        }
+        if counts.remove > 0 {
+            parts.push(if counts.trash {
+                format!("{} trash", counts.remove)
+            } else if counts.remove == 1 {
+                "1 delete".to_string()
+            } else {
+                format!("{} deletes", counts.remove)
+            });
+        }
+        let lead = if total == 1 {
+            "1 change waiting".to_string()
+        } else {
+            format!("{total} changes waiting")
+        };
+        Some(Self {
+            kind: EchoKind::Message,
+            text: format!("{lead}: {}", parts.join(", ")),
+            hints: vec![
+                KeyHint {
+                    keys: ":w",
+                    label: "review them".into(),
+                    short: Some((":w", "review")),
+                    rank: 0,
+                },
+                KeyHint {
+                    keys: ":e!",
+                    label: "drop them".into(),
+                    short: Some((":e!", "drop")),
+                    rank: 1,
+                },
+            ],
+            right: None,
+            second: None,
+        })
     }
 }
 

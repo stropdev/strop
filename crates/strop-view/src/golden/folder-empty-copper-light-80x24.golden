@@ -1,3 +1,4 @@
+  docs/guide/  0 items                                                          
 ▌  1  empty folder  ·  o adds a name, :w creates it                             
                                                                                 
                                                                                 
@@ -20,11 +21,10 @@
                                                                                 
                                                                                 
                                                                                 
-                                                                                
-  FOLDER   docs/guide/  - up   g. dotfiles                              0 items 
+  FOLDER    enter open   - up   o new   cw rename   dd trash   g. dotfiles      
 
-  0: 1:#9a4a1e/#f1ede4+b 5:#9a4a1e/#f1ede4 45:#4e5448/#f1ede4 28:#f1ede4/#f1ede4 1:reset/reset
-  1: 79:reset/#f7f4ed 1:reset/reset
+  0: 2:reset/#f7f4ed 11:#1d2320/#f7f4ed+b 2:reset/#f7f4ed 7:#4e5448/#f7f4ed 58:reset/#f7f4ed
+  1: 1:#9a4a1e/#f1ede4+b 5:#9a4a1e/#f1ede4 45:#4e5448/#f1ede4 28:#f1ede4/#f1ede4 1:reset/reset
   2: 79:reset/#f7f4ed 1:reset/reset
   3: 79:reset/#f7f4ed 1:reset/reset
   4: 79:reset/#f7f4ed 1:reset/reset
@@ -46,4 +46,4 @@
  20: 79:reset/#f7f4ed 1:reset/reset
  21: 79:reset/#f7f4ed 1:reset/reset
  22: 79:reset/#f7f4ed 1:reset/reset
- 23: 10:#424943/#efebe1+b 1:reset/#efebe1 11:#1d2320/#efebe1+b 2:reset/#efebe1 1:#1d2320/#efebe1+b 1:reset/#efebe1 2:#4e5448/#efebe1 3:reset/#efebe1 2:#1d2320/#efebe1+b 1:reset/#efebe1 8:#4e5448/#efebe1 30:reset/#efebe1 7:#4e5448/#efebe1 1:reset/#efebe1
+ 23: 10:#424943/#efebe1+b 2:reset/#efebe1 5:#1d2320/#efebe1+b 1:reset/#efebe1 4:#4e5448/#efebe1 3:reset/#efebe1 1:#1d2320/#efebe1+b 1:reset/#efebe1 2:#4e5448/#efebe1 3:reset/#efebe1 1:#1d2320/#efebe1+b 1:reset/#efebe1 3:#4e5448/#efebe1 3:reset/#efebe1 2:#1d2320/#efebe1+b 1:reset/#efebe1 6:#4e5448/#efebe1 3:reset/#efebe1 2:#1d2320/#efebe1+b 1:reset/#efebe1 5:#4e5448/#efebe1 3:reset/#efebe1 2:#1d2320/#efebe1+b 1:reset/#efebe1 8:#4e5448/#efebe1 6:reset/#efebe1
