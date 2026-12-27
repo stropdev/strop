@@ -11,7 +11,7 @@ fn golden_hover_moves_above_and_keeps_the_line_it_explains() {
     editor.set_theme(ThemeId::Copper);
     for (line, place, columns, height) in [(4, "below", 80, 22), (13, "above", 48, 16)] {
         editor.feed_text(&format!("{line}G^fp"));
-        editor.fixture_set_hover_card(Some("```rust\npub fn push(&mut self, value: T)\n```\n\n# Examples\n\n- Use `push` to append an entry.\n\n```rust\nledger.push(value);\n```\n\nConversions preserve the original entry and its timestamp.".into()));
+        editor.fixture_set_hover_card(Some("```rust\npub fn push(&mut self, value: T)\n```\n\n# Examples\n\n- Use `push` to append an entry.\n\n```rust\nledger.push(value);\n```\n\nConversions preserve the original entry and its timestamp.".into())).unwrap();
         let grid = frame(&mut editor, &mut settle_analysis(), (columns, height));
         let text = crate::grid_text(&grid, height);
         let lines: Vec<_> = text.lines().collect();

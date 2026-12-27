@@ -14,7 +14,7 @@ fn an_edit_serves_edit_mapped_spans_instead_of_blanking() {
     let mut e = Editor::new(Buffer::from_text("fn main() {}\nfn other() {}\n"));
     e.fixture_path(Some(PathBuf::from("/workspace/a.rs")));
     let doc = e.current();
-    let warm = e.analysis_fixture().spans.clone();
+    let warm = e.analysis_fixture().unwrap().spans.clone();
     assert!(!warm.is_empty(), "the rust grammar analyzes this source");
     // one space inserted at byte zero: every warm span shifts by one
     e.feed_text("i <esc>");
@@ -37,7 +37,7 @@ fn an_edit_serves_edit_mapped_spans_instead_of_blanking() {
         "this is the interim frame, not the fresh result"
     );
     e.wait_analysis(); // drain the cancelled pre-edit request
-    let exact = e.analysis_fixture_width(100);
+    let exact = e.analysis_fixture_width(100).unwrap();
     assert_eq!(exact.spans, expected, "the settled parse agrees");
 }
 
@@ -51,7 +51,7 @@ fn a_scrolled_viewport_serves_the_covered_overlap() {
     ));
     e.fixture_path(Some(PathBuf::from("/workspace/a.rs")));
     let doc = e.current();
-    let warm = e.analysis_fixture_width(80).spans.clone();
+    let warm = e.analysis_fixture_width(80).unwrap().spans.clone();
     let len = e.buf().len_bytes();
     let line1 = e.buf().line_end(0);
     let served = e
@@ -77,7 +77,7 @@ fn a_failed_window_loses_its_provisional_coverage() {
     let mut e = Editor::new(Buffer::from_text("fn main() {}\n"));
     e.fixture_path(Some(PathBuf::from("/workspace/a.rs")));
     let doc = e.current();
-    e.analysis_fixture();
+    e.analysis_fixture().unwrap();
     e.feed_text("i <esc>");
     let key = e
         .analysis_key(doc, 0, e.buf().len_bytes(), 0, 100)
@@ -181,7 +181,7 @@ fn a_typed_shebang_takes_effect_at_write() {
         e.doc(doc).syntax_language(),
         Some(strop_syntax::languages::LanguageId::Bash)
     );
-    let spans = e.analysis_fixture().spans.clone();
+    let spans = e.analysis_fixture().unwrap().spans.clone();
     assert!(!spans.is_empty(), "bash colours land after the write");
     // the shebang deleted and written: back to no language
     e.feed_text("ggdd:w<cr>");
@@ -196,7 +196,7 @@ fn the_interim_frame_never_serves_another_languages_spans() {
     let mut e = Editor::new(Buffer::from_text("fn one() {}\nfn two() {}\n"));
     e.fixture_path(Some(PathBuf::from("/workspace/a.rs")));
     let doc = e.current();
-    assert!(!e.analysis_fixture_width(80).spans.is_empty());
+    assert!(!e.analysis_fixture_width(80).unwrap().spans.is_empty());
     let len = e.buf().len_bytes();
     let line1 = e.buf().line_end(0);
     assert!(e
@@ -295,7 +295,7 @@ fn an_edit_then_an_immediate_match_analyses_the_edited_text() {
     let mut e = Editor::new(Buffer::from_text("fn main() {}\n"));
     e.fixture_path(Some(PathBuf::from("/workspace/a.rs")));
     let doc = e.current();
-    let _ = e.analysis_fixture();
+    e.analysis_fixture().unwrap();
     // the new `(` is the caret's delimiter only in the edited text
     e.feed_text("ggi(x) <esc>");
     let caret = 0;
@@ -392,7 +392,7 @@ mod engine_tickets {
         let mut e = rust("fn main() {}\n");
         let doc = e.current();
         let len = e.buf().len_bytes();
-        let _ = e.analysis_fixture();
+        e.analysis_fixture().unwrap();
         e.analysis.worker = None;
         e.feed_text("ggix<esc>");
         let len2 = e.buf().len_bytes().max(len);

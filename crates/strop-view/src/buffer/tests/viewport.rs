@@ -358,7 +358,7 @@ fn markdown_semantics_reach_the_real_cell_grid() {
     let mut buffer = Buffer::from_text("# Heading\n\n**bold** and *italic*\n");
     buffer.path = Some(std::path::PathBuf::from("guide.md"));
     let mut editor = Editor::new(buffer);
-    editor.analysis_fixture_width(79); // 0064 §1: the track reserves one column
+    editor.analysis_fixture_width(79).unwrap(); // 0064 §1: the track reserves one column
     let mut terminal = viewport_terminal(80, 10);
     terminal
         .draw(|frame| crate::paint_editor(&mut editor, frame))

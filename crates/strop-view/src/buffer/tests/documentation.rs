@@ -32,7 +32,7 @@ fn embedded_documentation_languages_reach_the_cell_grid() {
         let mut terminal = Terminal::new(TestBackend::new(80, 12)).unwrap();
         for width in [80, 32] {
             terminal.backend_mut().resize(width, 12);
-            editor.analysis_fixture_width(usize::from(width - 1));
+            editor.analysis_fixture_width(usize::from(width - 1)).unwrap();
             terminal
                 .draw(|frame| crate::paint_editor(&mut editor, frame))
                 .unwrap();

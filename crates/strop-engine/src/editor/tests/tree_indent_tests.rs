@@ -16,7 +16,7 @@ fn source() -> String {
 fn a_published_tree_answers_o_and_enter_on_the_input_path() {
     let text = source();
     let mut editor = code_editor(&text, "big.rs");
-    editor.analysis_fixture();
+    editor.analysis_fixture().unwrap();
     let admitted = editor.admission_probe().resolutions;
     let line = text.find("fn f300(").unwrap() + "fn f300(x: u32) -> u32 {\n    if x > 300 {".len();
     editor.set_head(line - 1);
@@ -29,7 +29,7 @@ fn a_published_tree_answers_o_and_enter_on_the_input_path() {
     let opened = editor.buf().text().to_string();
     assert!(opened.contains("    if x > 300 {\n        y\n        call(x,"));
     // inside the open call: Enter lands one unit in, the closer aligns
-    editor.analysis_fixture();
+    editor.analysis_fixture().unwrap();
     let at = opened.find("call(x,\n            300)").unwrap() + "call(".len();
     editor.set_head(at);
     editor.feed_text("i<cr><esc>");
@@ -46,7 +46,7 @@ fn a_published_tree_answers_o_and_enter_on_the_input_path() {
 fn a_tree_behind_the_buffer_defers_and_keeps_typeahead_in_order() {
     let text = source();
     let mut editor = code_editor(&text, "big.rs");
-    editor.analysis_fixture();
+    editor.analysis_fixture().unwrap();
     let line = text.find("fn f200(").unwrap() + "fn f200(x: u32) -> u32 {".len();
     editor.set_head(line);
     // an edit the published tree has not seen yet

@@ -48,19 +48,19 @@ impl From<Prepared> for HoverCard {
 }
 
 #[cfg(any(test, feature = "test-support"))]
-pub(crate) fn fixture(queries: strop_syntax::Queries, page: String) -> HoverCard {
+pub(crate) fn fixture(queries: strop_syntax::Queries, page: String) -> Result<HoverCard, String> {
     let mut worker = DocumentationWorker::new(queries);
-    let Outcome::Success(content) =
-        worker.render(&page, true, strop_core::worker::WorkerId::new(1), || false)
-    else {
-        panic!("fixture hover preparation failed");
+    let content = match worker.render(&page, true, strop_core::worker::WorkerId::new(1), || false) {
+        Outcome::Success(content) => content,
+        Outcome::Failed { failure, .. } => return Err(failure.message),
+        Outcome::Cancelled(reason) => return Err(format!("hover fixture cancelled: {reason:?}")),
     };
-    Prepared {
+    Ok(Prepared {
         signature_end: signature_end(&page),
         page,
         content,
     }
-    .into()
+    .into())
 }
 
 pub(super) fn prepare(editor: &mut Editor, context: ReplyContext, source: HoverSource) {

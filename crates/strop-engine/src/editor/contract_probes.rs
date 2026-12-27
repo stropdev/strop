@@ -11,7 +11,7 @@ fn syntax_editor() -> Editor {
 }
 
 fn spans(e: &mut Editor) -> Vec<strop_syntax::Span> {
-    e.analysis_fixture().spans.clone()
+    e.analysis_fixture().unwrap().spans.clone()
 }
 
 fn fresh_spans(e: &Editor) -> Vec<strop_syntax::Span> {

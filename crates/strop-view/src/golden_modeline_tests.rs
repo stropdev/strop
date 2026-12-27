@@ -154,7 +154,7 @@ fn command_line() {
 fn search_count() {
     each("search", |editor| {
         editor.feed_text("/beta<cr>nn");
-        editor.analysis_fixture();
+        editor.analysis_fixture().unwrap();
     });
 }
 

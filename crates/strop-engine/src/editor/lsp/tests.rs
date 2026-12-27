@@ -152,7 +152,8 @@ fn a_hover_card_arriving_mid_insert_swallows_no_keystroke() {
     let mut e = editor("a\n");
     e.feed_text("i");
     assert_eq!(e.mode, crate::editor::Mode::Insert);
-    e.fixture_set_hover_card(Some("late answer".into()));
+    e.fixture_set_hover_card(Some("late answer".into()))
+        .unwrap();
     e.feed(Key::Esc);
     assert!(e.hover_card.is_none(), "card dismissed");
     assert_eq!(
@@ -162,7 +163,7 @@ fn a_hover_card_arriving_mid_insert_swallows_no_keystroke() {
     );
     // a typed char dismisses the card and still inserts
     e.feed_text("i");
-    e.fixture_set_hover_card(Some("late again".into()));
+    e.fixture_set_hover_card(Some("late again".into())).unwrap();
     e.feed_text("z");
     assert_eq!(e.buf().text().to_string(), "za\n");
     assert!(e.hover_card.is_none());

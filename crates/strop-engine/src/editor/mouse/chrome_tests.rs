@@ -126,7 +126,9 @@ fn a_click_on_a_pane_title_focuses_the_pane_and_keeps_the_cursor() {
 fn a_card_that_owns_input_swallows_the_click() {
     let mut editor = Editor::new(Buffer::from_text("one\ntwo\n"));
     editor.prepare_view(geometry(60));
-    editor.fixture_set_hover_card(Some("fn main()".to_owned()));
+    editor
+        .fixture_set_hover_card(Some("fn main()".to_owned()))
+        .unwrap();
     let rect = editor.prepared_view().panes[0].rect;
     click(&mut editor, (rect.x + 1, rect.y + 1));
     assert_eq!(editor.head(), 0, "nothing behind the card is clicked");
