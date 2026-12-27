@@ -84,6 +84,51 @@ fn shutdown_reports_an_expired_settle_deadline_without_waiting() {
 }
 
 #[test]
+fn ordered_shutdown_delivers_one_completion_wake_after_both_stops() {
+    // Analysis reported first, native cleanup finished first, or neither yet.
+    for (analysis_stopping, exit_pending) in [(false, true), (true, false), (true, true)] {
+        let mut held = None;
+        let receive = || Ok(Completion::CompletionWake.into());
+        let timeout = || Err(RecvTimeoutError::Timeout);
+        // Polls must not start a drain, even with coalesced hints waiting.
+        for next in [timeout(), receive(), receive(), timeout(), timeout()] {
+            assert!(matches!(
+                ordered_shutdown_event(&mut held, analysis_stopping, exit_pending, || next),
+                Ok(None)
+            ));
+        }
+        // Other completions, including the analysis stop itself, must still pass.
+        assert!(matches!(
+            ordered_shutdown_event(&mut held, analysis_stopping, exit_pending, || {
+                Ok(Completion::Notify.into())
+            }),
+            Ok(Some(Event::Completion(Completion::Notify)))
+        ));
+        assert!(matches!(
+            ordered_shutdown_event(&mut held, false, false, || panic!("wake already received")),
+            Ok(Some(Event::Completion(Completion::CompletionWake)))
+        ));
+        assert!(held.is_none());
+    }
+}
+
+#[test]
+fn ordered_shutdown_with_both_stops_ready_delivers_the_wake_directly() {
+    let mut held = None;
+    assert!(matches!(
+        ordered_shutdown_event(&mut held, false, false, || Ok(
+            Completion::CompletionWake.into()
+        )),
+        Ok(Some(Event::Completion(Completion::CompletionWake)))
+    ));
+    assert!(held.is_none());
+    assert!(matches!(
+        ordered_shutdown_event(&mut held, false, false, || Err(RecvTimeoutError::Timeout)),
+        Err(RecvTimeoutError::Timeout)
+    ));
+}
+
+#[test]
 fn an_idle_editor_sleeps_until_woken_not_for_a_fixed_interval() {
     let mut session = Session::scripted(Editor::new(Buffer::from_text("text")), Delivery::Recorded);
     let now = Instant::now();

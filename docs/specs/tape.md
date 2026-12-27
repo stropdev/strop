@@ -54,6 +54,8 @@ Version 57 records `watch` on `Start`. When true, `notify.start` records the tic
 
 An event is recorded as it arrives, before the reducer decides whether it is stale, so a rejected result is replayed as a rejected result.
 
+**Ordered headless shutdown.** The completion worker posts its stop before it finishes releasing snapshots. After `Finish`, the session holds `CompletionWake` until it has applied the analysis worker's `Stopped` (if owed) and the retiring native completion worker has finished. Until then it polls under the shutdown deadline without generating a retirement wake. Delivery records the actual `completion.drain` and `completion.retired` answers; replay uses those answers without a worker.
+
 **What a check holds.** After `Start`, `Event` and `Finish`: for each document its identifier and a constant-size witness (revision, content digest, the undo tree's size and position); panes, tabs, the active pane and the recently used list; the mode, the quit flag and the message; the headless state; the hover card, the hunks and the picker's rows (`editor/trace/drive.rs:144-167`). After `Frame`: the size, the cursor and every cell of the grid as runs.
 
 **The frame observation is the bridge's cell type.** The cells are `Vec<Vec<strop_bridge::Run>>`, built by one function (`frame_observation`, `render/frame_capture.rs:24-52`). A change to `Run`, to that function or to its colour codes is a semantic version bump, and one golden test pins the observation of a fixed grid byte for byte.

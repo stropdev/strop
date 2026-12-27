@@ -416,9 +416,8 @@ impl Session {
         self.shutdown_with(limit, false)
     }
 
-    /// Shutdown with one fixed order for the two stop reports that race: the analysis
-    /// worker's `Stopped` is applied before the completion worker's wake, whichever
-    /// arrived first, so a recording of the shutdown is reproducible (#863).
+    /// Headless shutdown delivers the completion wake after both the analysis stop
+    /// report and the completion worker's final cleanup, in either order (#863).
     pub(crate) fn shutdown_in_order(self, limit: Duration) -> io::Result<()> {
         self.shutdown_with(limit, true)
     }
@@ -426,15 +425,9 @@ impl Session {
     fn shutdown_with(mut self, limit: Duration, ordered: bool) -> io::Result<()> {
         self.editor.begin_shutdown()?;
         let deadline = Instant::now() + limit;
-        let mut held = Vec::new();
-        while self.editor.async_pending() || !held.is_empty() {
+        let mut held = None;
+        while self.editor.async_pending() || held.is_some() {
             if ordered {
-                if !self.editor.analysis_stopping() {
-                    // the analysis report is in: what waited behind it goes now
-                    for event in held.drain(..) {
-                        Delivery::Recorded.apply(&mut self.editor, event)?;
-                    }
-                }
                 let remaining = deadline.saturating_duration_since(Instant::now());
                 if remaining.is_zero() {
                     return Err(io::Error::new(
@@ -442,19 +435,19 @@ impl Session {
                         "editor jobs did not settle",
                     ));
                 }
-                match self.app.recv_timeout(remaining.min(QUIESCENCE_POLL)) {
-                    Ok(event @ Event::Completion(Completion::CompletionWake))
-                        if self.editor.analysis_stopping() =>
-                    {
-                        held.push(event);
-                    }
-                    Ok(event) => {
+                match ordered_shutdown_event(
+                    &mut held,
+                    self.editor.analysis_stopping(),
+                    self.editor.completion_exit_pending(),
+                    || self.app.recv_timeout(remaining.min(QUIESCENCE_POLL)),
+                ) {
+                    Ok(Some(event)) => {
                         Delivery::Recorded.apply(&mut self.editor, event)?;
                     }
-                    Err(RecvTimeoutError::Timeout) if !self.editor.analysis_stopping() => {
+                    Ok(None) => {}
+                    Err(RecvTimeoutError::Timeout) => {
                         self.completion_wake()?;
                     }
-                    Err(RecvTimeoutError::Timeout) => {}
                     Err(error) => return Err(io::Error::other(error)),
                 }
                 continue;
@@ -481,6 +474,31 @@ impl Session {
             Err(RecvTimeoutError::Timeout) => self.completion_wake().map(drop),
             Err(error) => Err(io::Error::other(error)),
         }
+    }
+}
+
+/// Sample both gates before receiving: even if cleanup ends during a timeout,
+/// the next step must deliver a held wake before polling for another one.
+fn ordered_shutdown_event(
+    held: &mut Option<Event>,
+    analysis_stopping: bool,
+    completion_exit_pending: bool,
+    receive: impl FnOnce() -> Result<Event, RecvTimeoutError>,
+) -> Result<Option<Event>, RecvTimeoutError> {
+    if !analysis_stopping && !completion_exit_pending {
+        return match held.take() {
+            Some(wake) => Ok(Some(wake)),
+            None => receive().map(Some),
+        };
+    }
+    match receive() {
+        Ok(wake @ Event::Completion(Completion::CompletionWake)) => {
+            // As on the lane, a single hint covers the whole mailbox.
+            *held = Some(wake);
+            Ok(None)
+        }
+        Err(RecvTimeoutError::Timeout) => Ok(None),
+        result => result.map(Some),
     }
 }
 
