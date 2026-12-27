@@ -14,6 +14,7 @@ use strop_workspace::{Filesystem, ResourceLocation};
 
 pub(crate) mod attach;
 mod events;
+pub(crate) mod hover;
 mod lifecycle;
 pub(crate) mod locations;
 mod navigation;
@@ -41,13 +42,14 @@ pub struct LspServer {
 
 impl Editor {
     pub(crate) fn open_hover_document(&mut self) {
-        let Some(text) = self.hover_card.take() else {
+        let Some(card) = self.hover_card.take() else {
             return;
         };
-        let mut document = super::Document::documentation(strop_core::Buffer::from_text(&text));
+        let mut document =
+            super::Document::documentation(strop_core::Buffer::from_text(&card.page));
         document.set_return_point(self.jump_record());
         let Ok(id) = self.docs.try_insert(document) else {
-            self.hover_card = Some(text);
+            self.hover_card = Some(card);
             self.message = "document identity space exhausted".into();
             return;
         };
@@ -289,10 +291,14 @@ impl Editor {
                 let line = d.line.get().saturating_add(1);
                 let col = d.col.get().saturating_add(1);
                 let badge = d.severity_char().to_string();
-                // Keep the fuzzy spelling. Both paint and content filters read
-                // the message by its byte range, even with spaces in the path.
+                // Flat needles rank the whole row. Paint and Boolean content
+                // atoms read just the message, even with spaces in the path.
                 let mut text = format!("{endpoint}{}:{line} {badge} ", doc.path.display());
-                let start = text.len();
+                let end = text.len().saturating_add(d.message.len());
+                let (Ok(start), Ok(end)) = (u32::try_from(text.len()), u32::try_from(end)) else {
+                    self.message = "diagnostic too long for picker".into();
+                    return;
+                };
                 text.push_str(&d.message);
                 let payload = match &doc.filesystem {
                     Filesystem::Local => Payload::Grep {
@@ -314,7 +320,7 @@ impl Editor {
                     badge: Some(badge.into()),
                     facts: strop_picker::ItemFacts {
                         path: path.clone(),
-                        subject: Some(start as u32..text.len() as u32),
+                        subject: Some(start..end),
                         ..Default::default()
                     },
                     text,

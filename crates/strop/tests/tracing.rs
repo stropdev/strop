@@ -377,13 +377,36 @@ mod member_server;
 
 #[test]
 fn suggested_documentation_and_choice_replay_without_the_server() {
+    let state = member_replay("self\n", "settle\nkeys A.\nsettle\nframe\nkeys pu\nsettle\nframe\nkeys <tab>\nsettle\nkeys <tab>\nsettle\nframe\nkeys <c-y>\nsettle\nkeys <esc>\nsettle\nframe\nstate\n", &[
+        "ctrl-y accept push", "Appends an element", "Appends if there is spare capacity", "self.push_within_capacity",
+    ]);
+    assert_eq!(state["cursor"], "self.push_within_capacity".len() - 1);
+    assert_eq!(state["completion"]["worker"], "idle");
+}
+
+#[test]
+fn hover_and_original_page_replay_without_the_server() {
+    member_replay(
+        "self.entries.push(entry);\n",
+        "settle\nkeys fp<space>k\nsettle\nframe\nkeys <cr>\nsettle\nframe\nstate\n",
+        &[
+            "open as a page",
+            "mismatched types",
+            "```rust",
+            "# Panics",
+            "vec.push(4);",
+        ],
+    );
+}
+
+fn member_replay(initial: &str, keys: &str, expected: &[&str]) -> Value {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path();
     member_server::install(&root.join("config"));
     let source = root.join("ledger.rs");
-    std::fs::write(&source, "self\n").unwrap();
+    std::fs::write(&source, initial).unwrap();
     let script = root.join("members.keys");
-    std::fs::write(&script, "settle\nkeys A.\nsettle\nframe\nkeys pu\nsettle\nframe\nkeys <tab>\nsettle\nkeys <tab>\nsettle\nframe\nkeys <c-y>\nsettle\nkeys <esc>\nsettle\nframe\nstate\n").unwrap();
+    std::fs::write(&script, keys).unwrap();
     let trace = root.join("members.jsonl");
     let output = successful(run(
         root,
@@ -395,12 +418,7 @@ fn suggested_documentation_and_choice_replay_without_the_server() {
             "--log-content".as_ref(),
         ],
     ));
-    for text in [
-        "ctrl-y accept push",
-        "Appends an element",
-        "Appends if there is spare capacity",
-        "self.push_within_capacity",
-    ] {
+    for &text in expected {
         assert!(output.contains(text), "missing {text:?} in {output}");
     }
     std::fs::remove_file(source).unwrap();
@@ -417,9 +435,7 @@ fn suggested_documentation_and_choice_replay_without_the_server() {
             .output()
             .unwrap(),
     );
-    let state: Value = serde_json::from_str(&replayed).unwrap();
-    assert_eq!(state["cursor"], "self.push_within_capacity".len() - 1);
-    assert_eq!(state["completion"]["worker"], "idle");
+    serde_json::from_str(&replayed).unwrap()
 }
 
 #[test]

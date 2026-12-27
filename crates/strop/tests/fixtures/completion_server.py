@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Owned LSP fixture for 0059 and #1042, never a product completion provider.
+"""Owned LSP fixture for 0059, #1042 and #1043, never a product provider.
 
-The members mode serves complete, plain Rust insertions over stdio alone.
+The members mode serves Rust completions, hover and diagnostics over stdio alone.
 A private Unix control socket releases held requests in an exact chosen order.
 Cancellation is intentionally advisory: held requests retain their physical
 ownership until release or shutdown. No sleep, network, real HOME or toolchain.
@@ -55,6 +55,49 @@ def members(prefix: str) -> list[dict]:
                 "documentation": {"kind": "markdown", "value": f"```rust\n{detail}\n```\n{prose}"},
             })
     return items
+
+
+PUSH_HOVER = """```rust
+impl<T, A: Allocator> Vec<T, A>
+pub fn push(&mut self, value: T)
+```
+
+Appends an element to the back of a collection.
+
+# Panics
+Panics if the new capacity exceeds `isize::MAX` *bytes*.
+
+# Examples
+```rust
+let mut vec = vec![1, 2, 3];
+vec.push(4);
+assert_eq!(vec, [1, 2, 3, 4]);
+```
+
+- The original elements keep their order.
+- The last element is now `4`."""
+
+
+def member_diagnostics(lines: list[str]) -> list[dict]:
+    diagnostics = []
+    for number, line in enumerate(lines):
+        if ".push(entry)" in line:
+            start = line.index(".push(entry)") + len(".push(")
+            size, severity = len("entry"), 1
+            message = "mismatched types: expected `Entry`, found `&Entry`"
+        elif line.strip() == "&self.entries":
+            start = line.index("&self.entries")
+            size, severity = len("&self.entries"), 2
+            message = "consider using `self.entries.as_slice()`"
+        else:
+            continue
+        column = len(line[:start].encode("utf-16-le")) // 2
+        diagnostics.append({
+            "range": {"start": {"line": number, "character": column},
+                      "end": {"line": number, "character": column + size}},
+            "severity": severity, "message": message,
+        })
+    return diagnostics
 
 
 class Server:
@@ -124,6 +167,24 @@ class Server:
                          for index in range(512))
         return items
 
+    def hover(self, params: dict) -> dict | None:
+        uri = params["textDocument"]["uri"]
+        lines = self.documents[uri].split("\n")
+        at = params["position"]
+        line = lines[at["line"]].removesuffix("\r")
+        caret = position(line, at["character"])
+        dot = line.find(".push(")
+        if dot < 0 or not dot < caret <= dot + len("push"):
+            return None
+        # Publish before the awaited reply: settle then includes the diagnostics,
+        # rather than racing an unsolicited notification at startup.
+        sys.stdout.buffer.write(frame({
+            "jsonrpc": "2.0", "method": "textDocument/publishDiagnostics",
+            "params": {"uri": uri, "version": self.versions[uri],
+                       "diagnostics": member_diagnostics(lines)},
+        }))
+        return {"contents": {"kind": "markdown", "value": PUSH_HOVER}}
+
     def message(self, message: dict) -> None:
         method = message.get("method")
         params = message.get("params") or {}
@@ -133,6 +194,7 @@ class Server:
                 "positionEncoding": "utf-16", "textDocumentSync": 1,
                 "documentFormattingProvider": True,
                 "definitionProvider": True,
+                "hoverProvider": self.mode == "members",
                 "completionProvider": {"resolveProvider": self.mode != "members", "triggerCharacters": ["."]},
             }, "serverInfo": {"name": "strop-owned-completion-pressure-fixture"}})
         elif method in ("textDocument/didOpen", "textDocument/didChange"):
@@ -149,6 +211,8 @@ class Server:
         elif method == "textDocument/didClose":
             uri = params["textDocument"]["uri"]
             self.documents.pop(uri, None)
+        elif method == "textDocument/hover" and self.mode == "members":
+            self.reply(ident, self.hover(params))
         elif method == "textDocument/completion":
             self.counts["queries"] += 1
             if self.mode == "oversized-frame":

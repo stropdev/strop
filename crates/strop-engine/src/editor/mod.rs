@@ -27,6 +27,7 @@ mod cursor;
 mod diagnostics;
 mod directory;
 mod dispatch;
+mod documentation;
 mod filesystem;
 pub mod resolution;
 pub use diagnostics::DocumentDiagnostics;
@@ -253,7 +254,7 @@ pub struct Editor {
     /// latest publish stashed while the edited document is in Insert,
     /// applied at InsertLeave when still revision-current.
     pub(crate) pending_diags: HashMap<strop_core::id::DocumentId, DocumentDiagnostics>,
-    pub(crate) hover_card: Option<String>,
+    pub(crate) hover_card: Option<lsp::hover::HoverCard>,
     /// Shell jobs (`:!cmd` output buffers, `|cmd` pipes): results land
     /// in drain_shell — never a subprocess on the input path (0001 §3).
     pub(crate) shell_tx: shell::ShellTx,
@@ -476,7 +477,7 @@ impl Editor {
         let key = self.completion_normalize_key(key);
         self.cancel_hunk_command();
         self.check_stage_override(key);
-        self.lsp_state.hover = None;
+        self.cancel_pending_hover();
         if let Some(build) = self.collection_build.as_mut() {
             build.focus_on_ready = false;
         }

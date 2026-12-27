@@ -22,8 +22,8 @@ pub fn cards(editor: &Editor) -> Cards {
                 line: card.line,
                 uncommitted: card.is_uncommitted(),
             }),
-        hover: (owner == InputOwner::HoverCard)
-            .then(|| editor.hover_card().map(str::to_owned))
+        under: (owner == InputOwner::HoverCard)
+            .then(|| editor.hover_card.as_ref().map(|card| card.under.clone()))
             .flatten(),
         welcome: matches!(editor.cur().source, DocumentSource::Scratch)
             && editor.buf().path.is_none()

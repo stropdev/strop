@@ -11,7 +11,6 @@ use super::sync;
 use super::wire::{self, is_content_modified};
 use super::{Client, SwitchSourceHeader};
 use async_lsp::lsp_types as lt;
-use strop_lsp::hover_text;
 
 impl Client {
     /// Admit a request against the current open state without sending
@@ -387,18 +386,10 @@ async fn hover(
             .await;
     }
     match response {
-        Ok(Some(hover)) => {
-            let text = hover_text(&hover);
-            if text.is_empty() {
-                note(&env, context, "no hover information at the cursor".into());
-            } else {
-                strop_core::shutdown::send_or_shutdown(
-                    &env.tx,
-                    LspEvent::HoverText { context, text },
-                );
-            }
+        Ok(hover) => {
+            let text = hover.map(HoverSource::from).unwrap_or_default();
+            strop_core::shutdown::send_or_shutdown(&env.tx, LspEvent::HoverText { context, text });
         }
-        Ok(None) => note(&env, context, "no hover information at the cursor".into()),
         Err(error) => note(&env, context, format!("hover failed: {error}")),
     }
 }

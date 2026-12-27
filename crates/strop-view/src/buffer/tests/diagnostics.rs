@@ -35,7 +35,7 @@ fn cursor_line_shows_eol_diagnostic_only_in_the_driven_split_when_it_fits() {
 }
 
 #[test]
-fn diagnostic_after_a_jump_moves_between_the_line_and_echo_on_resize() {
+fn golden_diagnostic_after_a_jump_moves_between_the_line_and_echo_on_resize() {
     let mut e = diagnostic_editor(
         "let count: i32 = current.total_cents();\n",
         "mismatched types",

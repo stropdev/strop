@@ -103,6 +103,11 @@ fn initialize_carries_workspace_folders_and_config_answers_pulls() {
         .unwrap()
         .ends_with(dir.path().file_name().unwrap().to_str().unwrap()));
     assert_eq!(
+        params["capabilities"]["textDocument"]["hover"]["contentFormat"],
+        json!(["markdown", "plaintext"]),
+        "prefer Markdown hover and accept literal text"
+    );
+    assert_eq!(
         params["capabilities"]["workspace"]["configuration"],
         serde_json::json!(true),
         "the pull channel is advertised"

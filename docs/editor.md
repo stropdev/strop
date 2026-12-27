@@ -238,6 +238,18 @@ search, including for the current file. In lists that open a location,
 
 ## Language servers
 
+With the cursor on a symbol, press `Space k` to see its documentation
+below the line, or above it near the bottom of the pane. The card shows
+formatted text and code without moving the buffer. `Enter` opens the full
+original text as a searchable page; `Ctrl-O` returns. Any other key closes
+the card. If there is no documentation, no card opens.
+
+Use `]d` and `[d` to jump between diagnostics. Read the message after the
+code on the current line, or in the message area if there is no room.
+`Space d` lists the messages with their file and line at the right. Move
+through the list to preview each location below it when there is room;
+`Enter` opens the selected location.
+
 strop starts the language server for a file's language when that server is
 installed; `Space ?` lists which server each language uses. The status line
 shows `LSP!` when a server failed. If a server could not start, look in

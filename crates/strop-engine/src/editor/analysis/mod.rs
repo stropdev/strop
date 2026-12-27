@@ -37,6 +37,7 @@ pub use strop_paint::analysis::{FrameAnalysis, SearchSummary};
 #[derive(serde::Serialize, serde::Deserialize)]
 pub enum AnalysisEvent {
     Completed(Box<Completion<AnalysisKey, FrameAnalysis>>),
+    Hover(Box<super::lsp::hover::Done>),
     /// A matching-delimiter job landed (0051 §7 R09).
     Matched(Box<Completion<MatchKey, Option<PairMatch>>>),
     /// A symbol-outline job landed (0099 §4.1).
@@ -682,6 +683,10 @@ impl Editor {
                 self.analysis_stopped();
                 return;
             }
+            AnalysisEvent::Hover(done) => {
+                super::lsp::hover::deliver(self, *done);
+                return;
+            }
             AnalysisEvent::Matched(completion) => {
                 self.handle_match(*completion);
                 return;
@@ -776,46 +781,7 @@ impl Editor {
 }
 
 #[cfg(any(test, feature = "test-support"))]
-impl Editor {
-    /// Whether any analysis/match work is in flight (test/inspection probe).
-    pub fn analysis_pending_probe(&self) -> bool {
-        self.analysis.pending()
-    }
-
-    pub fn analysis_fixture(&mut self) -> Arc<FrameAnalysis> {
-        self.analysis_fixture_width(80)
-    }
-
-    /// The fixture at an explicit text budget: the pane's reserved
-    /// scrollbar column (0064 §1) narrows what paint requests, so a
-    /// test seeding spans for an N-wide terminal seeds at N-1.
-    pub fn analysis_fixture_width(&mut self, width: usize) -> Arc<FrameAnalysis> {
-        // 0066: document_analysis serves the interim frame before the
-        // exact result lands, so the fixture must await the exact cache
-        // explicitly — a projected frame must never satisfy a consumer
-        // asking for fresh analysis.
-        let document = self.current();
-        let len = self.buf().len_bytes();
-        self.analysis_key(document, 0, len, 0, width)
-            .expect("analysis fixture requires a syntax, guides or search surface");
-        loop {
-            let _interim = self.document_analysis(document, 0, len, 0, width);
-            if let Some(frame) = self
-                .analysis_key(document, 0, len, 0, width)
-                .and_then(|key| self.exact_analysis(&key))
-            {
-                return frame;
-            }
-            let delivery = self
-                .scheduler
-                .recv_matching(crate::editor::test_support::PATIENCE, |delivery| {
-                    matches!(delivery, crate::effect::Delivery::Engine(event) if event.is_analysis())
-                })
-                .expect("analysis completion");
-            self.handle_delivery(delivery);
-        }
-    }
-}
+mod fixtures;
 
 #[cfg(test)]
 mod tests;

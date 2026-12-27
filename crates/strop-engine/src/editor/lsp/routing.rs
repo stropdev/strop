@@ -144,16 +144,7 @@ impl Editor {
                     },
                 );
             }
-            LspEvent::HoverText { context, text } => {
-                if !self.finish_lsp_reply(&context) {
-                    trace::services::rejected(
-                        "lsp",
-                        "hover request/server/document/revision changed",
-                    );
-                    return;
-                }
-                self.hover_card = Some(text);
-            }
+            LspEvent::HoverText { context, text } => super::hover::prepare(self, context, text),
             LspEvent::Note { context, text } => {
                 if context.kind == strop_lsp::RequestKind::DocumentSymbols {
                     // an error or "no symbols": the build's owner words it

@@ -12,9 +12,8 @@ use strop_paint::{CompletionView, ViewGeometry};
 
 use super::card::row_marker;
 use super::style::Tokens;
-use documentation::Documentation;
+use crate::documentation::Documentation;
 
-mod documentation;
 #[cfg(test)]
 mod tests;
 

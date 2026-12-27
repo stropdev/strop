@@ -4,14 +4,11 @@ use super::super::model::{
     CandidateKey, CompletionDelivery, CompletionPayload, CompletionQuery, DeliveryScope,
     LanguageSuggestions, PreparedDocumentation,
 };
+use crate::editor::documentation;
 use ropey::Rope;
 use std::sync::Arc;
-use strop_core::id::BufferRevision;
-use strop_core::worker::{CancelReason, FailureKind, Outcome, WorkerId};
+use strop_core::worker::{Outcome, WorkerId};
 use strop_lsp::completion::{CompletionItem, Documentation, MarkupKind};
-
-const MAX_DOCUMENTATION_BYTES: usize = 8 * 1024;
-const MAX_DOCUMENTATION_SPANS: usize = 4096;
 
 pub(in crate::editor::completion) struct Preparation {
     pub query: Arc<CompletionQuery>,
@@ -56,14 +53,12 @@ impl Preparation {
 }
 
 pub(super) struct DocumentationWorker {
-    markdown: Option<strop_syntax::Highlighter>,
-    queries: strop_syntax::Queries,
+    renderer: documentation::DocumentationWorker,
 }
 impl DocumentationWorker {
     pub(super) fn new(queries: strop_syntax::Queries) -> Self {
         Self {
-            markdown: None,
-            queries,
+            renderer: documentation::DocumentationWorker::new(queries),
         }
     }
 
@@ -146,114 +141,8 @@ impl DocumentationWorker {
                 false,
             ),
         };
-        let mut end = source.len().min(MAX_DOCUMENTATION_BYTES);
-        while !source.is_char_boundary(end) {
-            end -= 1;
-        }
-        let mut truncated = end < source.len();
-        let mut spans = if markdown && end > 0 {
-            let rope = Rope::from_str(&source[..end]);
-            if self.markdown.is_none() {
-                self.markdown = strop_syntax::Highlighter::for_path(
-                    std::path::Path::new("completion.md"),
-                    &rope,
-                    &self.queries,
-                );
-            }
-            let Some(highlighter) = &mut self.markdown else {
-                return Outcome::failed(
-                    FailureKind::Unavailable,
-                    "Markdown documentation grammar is unavailable",
-                );
-            };
-            match highlighter.highlight_while(
-                &rope,
-                BufferRevision::new(work.get()),
-                0,
-                end,
-                &cancelled,
-            ) {
-                Ok(spans) => spans,
-                Err(strop_syntax::HighlightError::Cancelled) => {
-                    return Outcome::Cancelled(CancelReason::Superseded)
-                }
-                Err(error) => {
-                    return Outcome::failed(
-                        FailureKind::Protocol,
-                        format!("documentation highlighting failed: {error}"),
-                    )
-                }
-            }
-        } else {
-            Vec::new()
-        };
-        if cancelled() {
-            return Outcome::Cancelled(CancelReason::Superseded);
-        }
-        if spans.len() > MAX_DOCUMENTATION_SPANS {
-            end = end.min(spans[MAX_DOCUMENTATION_SPANS - 1].end);
-            while !source.is_char_boundary(end) {
-                end -= 1;
-            }
-            spans.truncate(MAX_DOCUMENTATION_SPANS);
-            spans.retain(|span| span.end <= end);
-            truncated = true;
-        }
-        let source = &source[..end];
-        let text = if markdown {
-            unfence(source, &mut spans)
-        } else {
-            Arc::from(source)
-        };
-        Outcome::Success(PreparedDocumentation {
-            text,
-            spans,
-            truncated,
-        })
+        self.renderer.render(source, markdown, work, cancelled)
     }
-}
-
-/// Highlight the original Markdown first, so language injections see the
-/// fences. Project both ends of every span through the same deletion map.
-fn unfence(source: &str, spans: &mut Vec<strop_syntax::Span>) -> Arc<str> {
-    let mut kept = String::with_capacity(source.len());
-    let mut offsets = Vec::with_capacity(source.len().saturating_add(1));
-    let mut open = None;
-    for line in source.split_inclusive('\n') {
-        let trimmed = line.trim_start_matches(' ');
-        let marker = trimmed.as_bytes().first().copied();
-        let mut hide = false;
-        if line.len().saturating_sub(trimmed.len()) <= 3 && matches!(marker, Some(b'`' | b'~')) {
-            let count = trimmed.bytes().take_while(|b| Some(*b) == marker).count();
-            let (_, rest) = trimmed.split_at(count);
-            match open {
-                None if count >= 3 && (marker != Some(b'`') || !rest.contains('`')) => {
-                    open = Some((marker, count));
-                    hide = true;
-                }
-                Some((start, len)) if start == marker && count >= len && rest.trim().is_empty() => {
-                    open = None;
-                    hide = true;
-                }
-                _ => {}
-            }
-        }
-        if hide {
-            offsets.extend(std::iter::repeat_n(kept.len(), line.len()));
-        } else {
-            let start = kept.len();
-            kept.push_str(line);
-            offsets.extend(start..kept.len());
-        }
-    }
-    offsets.push(kept.len());
-    spans.retain_mut(|span| {
-        debug_assert!(span.start <= span.end && span.end <= source.len());
-        span.start = offsets.get(span.start).copied().unwrap_or(kept.len());
-        span.end = offsets.get(span.end).copied().unwrap_or(kept.len());
-        span.start < span.end
-    });
-    Arc::from(kept)
 }
 
 #[cfg(test)]

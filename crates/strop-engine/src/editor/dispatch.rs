@@ -172,7 +172,7 @@ mod tests {
     fn late_cards_cannot_consume_modal_field_input() {
         let mut editor = Editor::new(Buffer::from_text("x\n"));
         editor.open_remote_address();
-        editor.hover_card = Some("late docs".into());
+        editor.fixture_set_hover_card(Some("late docs".into()));
         editor.feed_text("host");
         assert_eq!(editor.picker.as_ref().unwrap().picker.input.text(), "host");
     }
@@ -181,11 +181,11 @@ mod tests {
     fn overlays_forward_in_insert_and_consume_in_normal() {
         let mut e = Editor::new(Buffer::from_text("x\n"));
         e.feed_text("i");
-        e.hover_card = Some("late docs".into());
+        e.fixture_set_hover_card(Some("late docs".into()));
         e.feed(strop_core::frontend_input::Key::Esc);
         assert_eq!(e.mode, Mode::Normal, "esc landed through the overlay");
         assert!(e.hover_card.is_none());
-        e.hover_card = Some("docs".into());
+        e.fixture_set_hover_card(Some("docs".into()));
         e.feed(strop_core::frontend_input::Key::Char('j'));
         assert!(e.hover_card.is_none(), "normal mode: the key dismisses");
     }

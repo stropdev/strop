@@ -1,0 +1,22 @@
+# Space k renders the server's Markdown. Enter opens the original, unabridged page.
+#! completion-server
+#! file ledger.rs "self.entries.push(value);\n"
+#! open ledger.rs
+#! expect "```rust"
+#! expect "# Panics"
+#! expect "vec.push(4);"
+#! expect "- The last element is now `4`."
+resize 100 30
+settle
+frame
+#! expect-frame "rust-analyzer ready"
+keys fp<space>k
+settle
+frame
+#! expect-frame "self.entries.push(value);"
+#! expect-frame "pub fn push(&mut self, value: T)"
+#! expect-frame "Panics if the new capacity exceeds isize::MAX"
+#! expect-frame "open as a page"
+keys <cr>
+settle
+frame

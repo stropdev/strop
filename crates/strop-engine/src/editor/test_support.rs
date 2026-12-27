@@ -499,7 +499,7 @@ impl Editor {
     }
 
     pub fn wait_analysis(&mut self) {
-        while self.analysis.pending() {
+        while self.analysis.pending() || self.lsp_state.preparing_hover.is_some() {
             let received = self
                 .scheduler
                 .recv_matching(std::time::Duration::from_secs(60), is_engine);

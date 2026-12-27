@@ -33,6 +33,7 @@ mod cards_tests;
 mod cmdline;
 mod completion;
 pub(crate) mod diff;
+mod documentation;
 mod echo;
 #[cfg(test)]
 mod echo_tests;
@@ -174,7 +175,7 @@ pub(crate) fn render(
     picker::render_picker(view, &t, frame, &mut cursor);
     recovery_card::render(view.cards.recovery.as_ref(), &t, frame);
     blame_card::render_blame_card(view.cards.blame.as_ref(), &t, frame);
-    hover_card::render_hover_card(view.cards.hover.as_deref(), &t, frame);
+    hover_card::render(view.cards.under.as_deref(), &t, frame, pane_area, caret);
     completion::render(view.completion.as_ref(), &t, frame, pane_area, caret);
     which_key::render_which_key(view.which_key.as_ref(), view.echo.as_ref(), &t, frame);
     // The active key row is never part of a dimmed picker backdrop.

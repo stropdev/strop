@@ -7,7 +7,9 @@ use std::ops::ControlFlow;
 use std::sync::Arc;
 
 use async_lsp::lsp_types::notification::{LogMessage, PublishDiagnostics, ShowMessage};
-use async_lsp::lsp_types::{InitializeParams, InitializedParams};
+use async_lsp::lsp_types::{
+    HoverClientCapabilities, InitializeParams, InitializedParams, MarkupKind,
+};
 use async_lsp::router::Router;
 
 use super::queue::{self, WireEnv};
@@ -322,7 +324,10 @@ impl Client {
                 text_document: Some(async_lsp::lsp_types::TextDocumentClientCapabilities {
                     synchronization: Some(Default::default()),
                     publish_diagnostics: Some(Default::default()),
-                    hover: Some(Default::default()),
+                    hover: Some(HoverClientCapabilities {
+                        content_format: Some(vec![MarkupKind::Markdown, MarkupKind::PlainText]),
+                        ..Default::default()
+                    }),
                     definition: Some(Default::default()),
                     completion: Some(strop_lsp::completion::client_capabilities()),
                     ..Default::default()

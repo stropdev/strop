@@ -446,8 +446,13 @@ fn diagnostic_rows_show_severity_message_and_location() {
     assert!(lines[7].starts_with("─ diagnostics "), "{short}");
     assert!(lines[8].starts_with("▌ ● cannot find function"), "{short}");
 
-    // A content term found only in the path does not match the diagnostic.
+    // A flat exact needle ranks the whole row, including the path. In a
+    // Boolean expression both content atoms must match the message (0109).
     editor.paste_bracketed("text:folder");
+    editor.wait_picker();
+    let ranked = crate::frame_string(&mut editor, 100, 30).unwrap();
+    assert!(ranked.contains("▌ ● cannot find function"), "{ranked}");
+    editor.paste_bracketed(" AND text:xyz");
     editor.wait_picker();
     let filtered = crate::frame_string(&mut editor, 100, 30).unwrap();
     assert!(filtered.contains("No diagnostics match"), "{filtered}");
@@ -464,7 +469,7 @@ fn remote_diagnostic_keeps_the_message_before_the_authority_and_clips_the_path_f
     let item = Item {
         badge: Some("W".into()),
         facts: strop_picker::ItemFacts {
-            subject: Some(prefix.len() as u32..text.len() as u32),
+            subject: Some(u32::try_from(prefix.len()).unwrap()..u32::try_from(text.len()).unwrap()),
             ..Default::default()
         },
         text,

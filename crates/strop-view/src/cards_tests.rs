@@ -53,11 +53,22 @@ fn the_cards_paint_from_values_without_an_editor() {
     let text = paint(|frame| crate::blame_card::render_blame_card(Some(&uncommitted), &t, frame));
     assert!(!text.contains("dive"), "{text}");
 
-    let text = paint(|frame| crate::hover_card::render_hover_card(Some("fn main()"), &t, frame));
+    let card = strop_paint::UnderCard {
+        content: strop_paint::DocumentationView {
+            text: "fn main()".into(),
+            spans: vec![],
+            truncated: false,
+        },
+        signature_end: Some(9),
+    };
+    let text = paint(|frame| {
+        crate::hover_card::render(Some(&card), &t, frame, frame.area(), Some((4, 2)))
+    });
     assert!(
-        text.contains("hover") && text.contains("fn main()"),
+        text.contains("open as a page") && text.contains("fn main()"),
         "{text}"
     );
+    assert!(!text.contains('─'), "a signature alone has no rule");
 
     let text = paint(|frame| crate::render_welcome(true, &t, frame));
     assert!(text.contains("Nothing to configure"), "{text}");

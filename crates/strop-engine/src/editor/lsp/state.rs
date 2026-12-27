@@ -110,6 +110,7 @@ pub(crate) struct LspState {
     /// originating server. Consumed into a binding by didOpen.
     pub jump_contexts: HashMap<DocumentId, JumpContext>,
     pub hover: Option<RequestStamp>,
+    pub preparing_hover: Option<super::hover::Pending>,
     pub navigation: Option<RequestStamp>,
     pub attach: AttachState,
     /// Terminal server failures, one current reason per resource scope.
@@ -128,6 +129,7 @@ impl LspState {
             after_format: None,
             jump_contexts: HashMap::new(),
             hover: None,
+            preparing_hover: None,
             navigation: None,
             attach: AttachState::new(events),
             failures: Vec::new(),
@@ -306,7 +308,7 @@ impl Editor {
             self.lsp_send_close(args);
         }
         if self.lsp_state.hover.is_some_and(|r| r.document == document) {
-            self.lsp_state.hover = None;
+            self.cancel_pending_hover();
             self.hover_card = None;
         }
         if self
@@ -375,6 +377,14 @@ impl Editor {
         fresh
     }
 
+    pub(in crate::editor) fn cancel_pending_hover(&mut self) {
+        self.lsp_state.hover = None;
+        if let Some(ticket) = self.lsp_state.preparing_hover.take() {
+            self.scheduler
+                .cancel(ticket.request, strop_core::worker::CancelReason::Superseded);
+        }
+    }
+
     pub(super) fn lsp_request(&mut self, kind: RequestKind) {
         self.lsp_request_with(kind, None);
     }
@@ -390,7 +400,7 @@ impl Editor {
     fn lsp_request_with(&mut self, kind: RequestKind, rename_to: Option<String>) {
         let hover = kind == RequestKind::Hover;
         if hover {
-            self.lsp_state.hover = None;
+            self.cancel_pending_hover();
         } else {
             self.lsp_state.navigation = None;
             self.cancel_open(strop_core::worker::CancelReason::Superseded);

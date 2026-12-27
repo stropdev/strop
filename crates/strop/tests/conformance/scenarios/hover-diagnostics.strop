@@ -1,0 +1,20 @@
+# The fixture publishes diagnostics before the hover reply. The card consumes
+# x without editing the source, so Space d still has a current result to preview.
+#! completion-server
+#! file ledger.rs "impl Ledger {\n    fn append(&mut self, entry: &Entry) {\n        self.entries.push(entry);\n    }\n}\n"
+#! open ledger.rs
+#! expect "● mismatched types: expected `Entry`, found `&Entry`"
+#! expect "ledger.rs:3"
+#! expect "self.entries.push(entry);"
+resize 100 30
+settle
+frame
+#! expect-frame "rust-analyzer ready"
+keys 3G^fp<space>k
+settle
+frame
+#! expect-frame "self.entries.push(entry);  ▍ mismatched types"
+#! expect-frame "Appends an element to the back of a collection."
+keys x<space>d
+settle
+frame

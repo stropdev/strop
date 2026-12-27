@@ -48,11 +48,11 @@ fn hover_null_and_empty_results_are_explicit_empties() {
         let null_stamp = ask(&client, document, 0);
         let request = wire.next().await;
         wire.reply(&request, Value::Null).await;
-        let LspEvent::Note { context, text } = event(&rx).await else {
-            panic!("note")
+        let LspEvent::HoverText { context, text } = event(&rx).await else {
+            panic!("null hover must finish without a note")
         };
         assert_eq!(context.stamp, null_stamp);
-        assert_eq!(text, "no hover information at the cursor");
+        assert_eq!(text, HoverSource::default());
         // An empty hover payload is the same explicit empty.
         assert!(client.did_change(document, BufferRevision::new(1), path, Rope::from_str("y")));
         let _change = wire.next().await;
@@ -75,11 +75,59 @@ fn hover_null_and_empty_results_are_explicit_empties() {
             json!({ "contents": { "kind": "plaintext", "value": "" } }),
         )
         .await;
-        let LspEvent::Note { context, text } = event(&rx).await else {
-            panic!("note")
+        let LspEvent::HoverText { context, text } = event(&rx).await else {
+            panic!("empty hover must finish without a note")
         };
         assert_eq!(context.stamp, empty_stamp);
-        assert_eq!(text, "no hover information at the cursor");
+        assert_eq!(text, HoverSource::default());
+        wire.stop().await;
+    });
+}
+
+#[test]
+fn hover_replies_keep_page_and_card_sources_through_event_serialization() {
+    run(async {
+        let (client, rx, mut wire) = Wire::new();
+        let mut docs = Documents::default();
+        let document = docs.try_insert(()).unwrap();
+        initialize(&client);
+        assert!(client.did_open(
+            document,
+            BufferRevision::new(0),
+            Path::new("/workspace/a.rs"),
+            "rust",
+            Rope::from_str("a😀z")
+        ));
+        let _open = wire.next().await;
+        for (contents, page, markdown) in [
+            (
+                json!({"kind": "plaintext", "value": "# title"}),
+                "# title",
+                None,
+            ),
+            (
+                json!({"kind": "markdown", "value": "# title"}),
+                "# title",
+                Some("# title"),
+            ),
+            (
+                json!([{"language": "rust", "value": "fn f()"}, "Docs"]),
+                "fn f()\nDocs",
+                Some("```rust\nfn f()\n```\nDocs"),
+            ),
+        ] {
+            let stamp = ask(&client, document, 0);
+            let request = wire.next().await;
+            wire.reply(&request, json!({"contents": contents})).await;
+            let encoded = serde_json::to_vec(&event(&rx).await).unwrap();
+            let LspEvent::HoverText { context, text } = serde_json::from_slice(&encoded).unwrap()
+            else {
+                panic!("expected hover text")
+            };
+            assert_eq!(context.stamp, stamp);
+            assert_eq!(text.page, page);
+            assert_eq!(text.markdown.as_deref(), markdown);
+        }
         wire.stop().await;
     });
 }
