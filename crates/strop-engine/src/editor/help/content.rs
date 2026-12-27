@@ -350,7 +350,7 @@ pub(super) const REVIEW: &[Row] = &[
 
 pub(super) const ON_SCREEN: &[Row] = &[label(
     "right margin",
-    "The grey bar is the scrollbar: where the window is in the file. A coloured ▎ is a changed span (added, changed, deleted), drawn over the bar",
+    "The grey bar shows where the window is in the file. Git changes (added, changed, deleted) appear in colour to its left",
 )];
 
 pub(super) const DOCUMENTATION: &[Row] = &[keys(

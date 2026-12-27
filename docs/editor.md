@@ -86,9 +86,9 @@ The right-hand column of a pane is a scrollbar and a map of your changes
 in one. The half-width bar `▐` is the scrollbar: its length is the part of the file
 you can see and its place is where you are. A coloured `▎` is a changed
 span of the file against Git (the sign colours of the gutter: added, changed,
-deleted), placed by its position in the whole file, and drawn on top of the
-bar, so a change under the window is never hidden by it. A terminal pane
-shows the bar only.
+deleted), placed by its position in the whole file. Where the two meet,
+the Git colour fills the left half of the cell and the bar continues down
+the right half. A terminal pane shows the bar only.
 
 Things appear only when they have something to say. The scrollbar is
 hidden when the whole file fits. Pane titles appear when there are two or

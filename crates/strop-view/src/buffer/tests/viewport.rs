@@ -443,50 +443,49 @@ fn pane_scrollbar_carries_track_thumb_and_git_overview() {
     assert!((0..10).all(|y| grid[(39, y)].symbol() != "\u{25ae}"));
 }
 
-/// A hunk under the thumb is drawn over it, in its sign colour, on the base
-/// plane: a notch in the bar (no sign colour can contrast with the thumb and
-/// with the base at once). The rest of the thumb stays one thumb-coloured run.
+/// Reproduce #1117 with a real viewport: editing line 13 used to split
+/// the eight-cell thumb. Scrolling must move only the thumb, not the edit.
 #[test]
-fn a_git_mark_under_the_thumb_stays_visible() {
-    let text = format!("{}\n", "line\n".repeat(100));
+fn scrolling_past_a_git_mark_restores_the_thin_mark() {
+    let text = "line\n".repeat(100);
     let mut e = Editor::new(Buffer::from_text(&text));
     let hunk = strop_git::Hunk {
         kind: strop_git::HunkKind::Add,
-        new_start: 2,
+        new_start: 13,
         new_count: 1,
-        old_start: 1,
+        old_start: 12,
         old_count: 0,
         lines: vec![strop_git::DiffLine {
             origin: strop_git::LineOrigin::Addition,
             old_lineno: None,
-            new_lineno: Some(2),
+            new_lineno: Some(13),
             text: b"added\n".to_vec(),
             has_newline: true,
         }],
     };
     e.fixture_set_hunks(
-        strop_engine::editor::git_memory::hunk_set::HunkSet::from_parts(vec![hunk], 101),
+        strop_engine::editor::git_memory::hunk_set::HunkSet::from_parts(vec![hunk], 100),
     );
-    let mut terminal = viewport_terminal(40, 30);
+    let mut terminal = viewport_terminal(80, 30);
     terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
     let grid = terminal.backend().buffer();
     let tokens = crate::tokens();
     let thumb = tokens.scrollbar_thumb();
-    // line 2 maps to row 0, inside the thumb that starts the file
-    assert_eq!(grid[(39, 0)].symbol(), "\u{258e}");
-    assert_eq!(grid[(39, 0)].fg, tokens.diff_add);
-    assert_eq!(
-        grid[(39, 0)].bg,
-        tokens.base,
-        "the mark is a notch in the bar"
-    );
-    let rows: Vec<u16> = (0..29).filter(|&y| grid[(39, y)].fg == thumb).collect();
-    assert!(rows.len() >= 3, "the thumb is several rows: {rows:?}");
-    assert!(
-        rows.windows(2).all(|pair| pair[1] == pair[0] + 1),
-        "the thumb below the mark is one unbroken run: {rows:?}"
-    );
-    assert!((0..29).all(|y| grid[(39, y)].symbol() != "\u{25ae}"));
+    for y in 0..8 {
+        let cell = &grid[(79, y)];
+        assert_eq!((cell.symbol(), cell.fg), ("▐", thumb));
+        assert_eq!(cell.bg, if y == 3 { tokens.diff_add } else { tokens.base });
+    }
+    assert_eq!(grid[(79, 8)].symbol(), " ");
+    e.set_head(99 * 5);
+    terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
+    let grid = terminal.backend().buffer();
+    let mark = &grid[(79, 3)];
+    assert_eq!(mark.symbol(), "▎");
+    assert_eq!((mark.fg, mark.bg), (tokens.diff_add, tokens.base));
+    let rows: Vec<_> = (0..29).filter(|&y| grid[(79, y)].symbol() == "▐").collect();
+    assert_eq!(rows.len(), 8);
+    assert!(rows.windows(2).all(|pair| pair[1] == pair[0] + 1));
 }
 
 /// The first visible text row and the cursor's screen row after painting.
