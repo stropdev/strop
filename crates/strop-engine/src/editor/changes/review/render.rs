@@ -48,7 +48,10 @@ impl ChangedLines<'_> {
 }
 
 /// All edits sharing a source line contribute to the same pair of rows.
-fn changed_lines<'a>(buffer: &Buffer, edits: &'a [Replacement]) -> Vec<ChangedLines<'a>> {
+fn changed_lines<'a>(
+    buffer: &Buffer,
+    edits: &'a [Replacement],
+) -> Result<Vec<ChangedLines<'a>>, EditError> {
     let last_line = buffer.last_content_line();
     let mut groups: Vec<EditLines> = Vec::new();
     for (index, edit) in edits.iter().enumerate() {
@@ -79,7 +82,7 @@ fn changed_lines<'a>(buffer: &Buffer, edits: &'a [Replacement]) -> Vec<ChangedLi
             buffer.len_bytes()
         };
         let mut added = buffer.text().byte_slice(start..end).to_string();
-        let edits = &edits[group.edits];
+        let edits = edits.get(group.edits).ok_or(EditError::InvalidRange)?;
         for edit in edits.iter().rev() {
             added.replace_range(
                 edit.range.start.get() - start..edit.range.end.get() - start,
@@ -93,7 +96,7 @@ fn changed_lines<'a>(buffer: &Buffer, edits: &'a [Replacement]) -> Vec<ChangedLi
             added,
         });
     }
-    changed
+    Ok(changed)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -121,7 +124,7 @@ pub(super) fn file_diff(
         Format::Search => 1,
     };
     let last_line = buffer.last_content_line();
-    let changed = changed_lines(buffer, edits);
+    let changed = changed_lines(buffer, edits)?;
     match format {
         Format::Unified => {
             view.line(&format!("--- a/{label}"), ReviewRow::File);
@@ -139,7 +142,7 @@ pub(super) fn file_diff(
     let mut new_end = 0usize;
     for window in windows(&changed, context, last_line) {
         let Window { first, last, edits } = window;
-        let changes = &changed[edits];
+        let changes = changed.get(edits).ok_or(EditError::InvalidRange)?;
         debug_assert!(first >= old_end, "context windows do not overlap");
         let mut new = new_end
             .saturating_add(first.saturating_sub(old_end))

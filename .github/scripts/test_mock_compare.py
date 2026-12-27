@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Contracts for mock-compare, independent of the editor build."""
 
+import io
 import json
 import runpy
+import subprocess
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 
@@ -33,6 +36,61 @@ class MockCompare(unittest.TestCase):
         code = M["checked"](M["ROOT"] / M["FRAMES"]["code"]["mock"])
         self.assertIn("out.push_str", code.text()[11])
         self.assertEqual(code.cells[0][99].char, "▐")
+
+    def test_completion_captures_offer_plain_rust_members(self):
+        # Drive the configured command, including the same full sync a real editor sends.
+        uri = "file:///ledger.rs"
+        wire = bytearray()
+
+        def send(method, params, **fields):
+            body = json.dumps({"jsonrpc": "2.0", "method": method, "params": params, **fields}).encode()
+            wire.extend(b"Content-Length: %d\r\n\r\n" % len(body) + body)
+
+        send("initialize", {}, id=1)
+        send("initialized", {})
+        send("textDocument/didOpen", {"textDocument": {
+            "uri": uri, "languageId": "rust", "version": 1, "text": "self.",
+        }})
+        send("textDocument/completion", {"textDocument": {"uri": uri},
+                                         "position": {"line": 0, "character": 5}}, id=2)
+        send("textDocument/didChange", {"textDocument": {"uri": uri, "version": 2},
+                                        "contentChanges": [{"text": "self.pu"}]})
+        send("textDocument/completion", {"textDocument": {"uri": uri},
+                                         "position": {"line": 0, "character": 7}}, id=3)
+        send("shutdown", None, id=4)
+        send("exit", None)
+        with tempfile.TemporaryDirectory() as root:
+            commands = []
+            for name in ("completion-1", "completion-2", "completion-3"):
+                config = Path(root) / name
+                M["write_config"](config, M["FRAMES"][name])
+                layers = tomllib.loads((config / "languages.toml").read_text())
+                server = layers["language-server"]["rust-analyzer"]
+                commands.append([server["command"], *server["args"]])
+            self.assertEqual(commands, [commands[0]] * 3)
+            replies = io.BytesIO(subprocess.check_output(
+                commands[0], input=bytes(wire), cwd=root, env={"HOME": root, "PATH": "/usr/bin:/bin"}, timeout=10
+            ))
+
+        def result(ident):
+            length = int(replies.readline().removeprefix(b"Content-Length: "))
+            self.assertEqual(replies.readline(), b"\r\n")
+            reply = json.loads(replies.read(length))
+            self.assertEqual(reply["id"], ident)
+            return reply["result"]
+
+        provider = result(1)["capabilities"]["completionProvider"]
+        self.assertEqual(provider["triggerCharacters"], ["."])
+        self.assertFalse(provider["resolveProvider"])
+        dot, pu = result(2), result(3)
+        self.assertEqual([item["label"] for item in dot],
+                         ["push", "pop", "partition_point", "ptr_range", "push_within_capacity"])
+        self.assertEqual(pu, [dot[0], dot[-1]])
+        for item in pu:
+            self.assertEqual(item["insertText"], item["label"])
+            self.assertNotIn("textEdit", item)
+            self.assertIn(f'```rust\n{item["detail"]}\n```\nAppends', item["documentation"]["value"])
+        self.assertIsNone(result(4))
 
     def test_numeric_bold_definitions_and_plain_call(self):
         grid = M["checked"](M["ROOT"] / M["FRAMES"]["function-names-343"]["mock"])

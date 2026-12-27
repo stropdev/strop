@@ -1,36 +1,24 @@
-//! The completion card (0088 §2 mockup): a non-modal card inside the
-//! active pane, one row per candidate — kind in secondary, label in text
-//! with the matched prefix in bold, source as a 3-letter tag in muted
-//! — with key hints on the bottom row. Geometry
-//! depends on pane/caret cells, never on a candidate label's byte
-//! length or asynchronous arrival order.
-use super::card::{card_width, row_marker, Card};
-use super::style::Tokens;
+//! Insert completion: one overlay anchored at the replacement, with the
+//! candidates first and any remaining rows for their documentation.
+
 use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Paragraph, Wrap};
+use ratatui::widgets::Clear;
 use ratatui::Frame;
-use strop_paint::{CompletionView, DocumentationView};
+use strop_paint::clip::{clip_end, width};
+use strop_paint::geometry::{text_budget, under_line};
+use strop_paint::{CompletionView, ViewGeometry};
 
-const MENU_ROWS: u16 = 6;
-const DOC_WIDTH: u16 = 40;
-const KIND_W: usize = 6;
-const SOURCE_W: usize = 3;
-/// Cells around the label: marker, gaps, kind column and source tag.
-const CHROME_W: usize = 4 + 2 + KIND_W + 1 + 2 + SOURCE_W;
+use super::card::row_marker;
+use super::style::Tokens;
+use documentation::Documentation;
 
+mod documentation;
 #[cfg(test)]
 mod tests;
 
-/// Width from the visible candidates (rule 9): marker, kind column,
-/// the widest label plus its detail, the source tag — capped by the
-/// card rule and the pane.
-fn menu_width(menu: &CompletionView, bounds: Rect) -> u16 {
-    let widest = menu.widest.unwrap_or(16);
-    let content = CHROME_W.saturating_add(widest);
-    card_width(content, bounds.width).min(bounds.width)
-}
+const PANEL_WIDTH: u16 = 64;
 
 pub(super) fn render(
     menu: Option<&CompletionView>,
@@ -42,171 +30,174 @@ pub(super) fn render(
     let (Some(menu), Some((caret_x, caret_y))) = (menu, caret) else {
         return;
     };
-    let bounds = Rect {
-        width: pane.width.saturating_sub(1),
-        ..pane
-    }; // keep the pane's scrollbar
-    if bounds.width < 12 || bounds.height < 3 || caret_y < bounds.y || caret_y >= bounds.bottom() {
-        return;
-    }
-    // The keyword is bounded and contains no tab stops: its cells are
-    // measured with the real grapheme widths by the engine.
-    let prefix_cells = menu.prefix_cells;
-    let anchor = caret_x
-        .saturating_sub(u16::try_from(prefix_cells).unwrap_or(u16::MAX))
-        .max(bounds.x);
-    let below = bounds.bottom().saturating_sub(caret_y.saturating_add(1));
-    let above = caret_y.saturating_sub(bounds.y);
-    let wanted = if menu.is_empty() {
-        4
+    let bounds = text_budget(crate::to_cells(pane));
+    let prefix = u16::try_from(menu.prefix_cells).unwrap_or(u16::MAX);
+    let column = caret_x
+        .saturating_sub(prefix)
+        .saturating_sub(2)
+        .min(bounds.x.saturating_add(bounds.width.saturating_sub(32)));
+    let columns = if menu.is_empty() || menu.documentation.is_some() || menu.note.is_some() {
+        PANEL_WIDTH
     } else {
-        u16::try_from(menu.len)
-            .unwrap_or(u16::MAX)
-            .min(MENU_ROWS)
-            .saturating_add(2)
+        // The measured rows include the kind; add the bar, gaps and right inset.
+        let widest = u16::try_from(menu.widest.unwrap_or_default()).unwrap_or(u16::MAX);
+        widest.saturating_add(5).clamp(32, PANEL_WIDTH)
     };
-    let below_first = below >= wanted || below >= above;
-    let height = wanted.min(if below_first { below } else { above });
-    if height < 3 {
+    // Measure the available rows, then ask the same placement rule to
+    // anchor the actual height. Above the line the bottom stays fixed.
+    let place = |rows| under_line(caret_y, column, ViewGeometry { columns, rows }, bounds);
+    let available = place(u16::MAX);
+    if available.width < 12 || available.height == 0 {
         return;
     }
-    let width = menu_width(menu, bounds);
-    let card = Rect::new(
-        anchor.min(bounds.right().saturating_sub(width)),
-        if below_first {
-            caret_y.saturating_add(1)
-        } else {
-            caret_y.saturating_sub(height)
-        },
-        width,
-        height,
-    );
-    // the top-right note carries a live action status first, else why
-    // the list is partial
-    let note = menu.note;
-    let inner = Card::new("").note(note).render(frame, card, t);
-    // the card primitive pads one cell; candidate rows own the full inner
-    // width so the selected band reaches both sides
-    let inner = Rect {
-        x: inner.x.saturating_sub(1),
-        width: inner.width.saturating_add(2),
-        ..inner
+
+    let providers = || menu.providers.iter().filter(|p| p.state != "off");
+    let visible = if menu.is_empty() {
+        providers().count()
+    } else {
+        menu.rows.len()
+    };
+    let rows = u16::try_from(visible)
+        .unwrap_or(u16::MAX)
+        .min(available.height);
+    // The offer starts directly under the typed prefix. Ordinary overflow
+    // isn't a provider warning and mustn't cost a row of documentation.
+    let note = menu.note.filter(|_| rows < available.height);
+    let header = u16::from(note.is_some());
+    let list = header.saturating_add(rows);
+    let remaining = available.height.saturating_sub(list);
+    let documentation = menu
+        .documentation
+        .as_ref()
+        .filter(|doc| remaining > 0 && !menu.is_empty() && !doc.text.is_empty())
+        .map(|doc| Documentation::layout(doc, available.width, remaining, t));
+    let height = list.saturating_add(documentation.as_ref().map_or(0, Documentation::height));
+    let card = crate::from_cells(place(height));
+    frame.render_widget(Clear, card);
+    frame
+        .buffer_mut()
+        .set_style(card, Style::default().bg(t.surface));
+    if let Some(note) = note {
+        let text = clip_end(note, usize::from(card.width.saturating_sub(2)));
+        frame.render_widget(
+            Line::from(Span::styled(text, Style::default().fg(t.muted))).right_aligned(),
+            Rect {
+                width: card.width.saturating_sub(1),
+                height: 1,
+                ..card
+            },
+        );
+    }
+    let row = |offset: u16| Rect {
+        y: card.y.saturating_add(header).saturating_add(offset),
+        height: 1,
+        ..card
     };
     if menu.is_empty() {
-        let lines: Vec<_> = menu
-            .providers
-            .iter()
-            .filter(|provider| provider.state != "off")
-            .map(|provider| {
-                Line::from(vec![
-                    Span::styled(
-                        format!(" {}  ", provider.source),
-                        Style::default().fg(t.source(provider.source)),
+        for (offset, provider) in (0..rows).zip(providers()) {
+            let line = Line::from(vec![
+                Span::styled(
+                    format!(" {}  ", provider.source),
+                    Style::default().fg(t.source(provider.source)),
+                ),
+                Span::styled(
+                    clip_end(
+                        &provider.explanation,
+                        usize::from(card.width.saturating_sub(6)),
                     ),
-                    Span::styled(
-                        strop_paint::clip::clip_end(
-                            &provider.explanation,
-                            usize::from(inner.width.saturating_sub(6)),
-                        ),
-                        Style::default().fg(t.secondary),
-                    ),
-                ])
-            })
-            .collect();
-        frame.render_widget(Paragraph::new(lines), inner);
+                    Style::default().fg(t.secondary),
+                ),
+            ]);
+            frame.render_widget(line, row(offset));
+        }
         return;
     }
-    let selected = menu.selected;
-    let rows = usize::from(inner.height);
-    let start = super::menu::first_visible(selected, menu.len, rows);
+    let first = super::menu::first_visible(menu.selected, menu.len, usize::from(rows));
     for offset in 0..rows {
-        let index = start.saturating_add(offset);
-        let row_y = inner
-            .y
-            .saturating_add(u16::try_from(offset).unwrap_or(u16::MAX));
-        let row = Rect::new(inner.x, row_y, inner.width, 1);
-        render_row(t, menu, index, selected == Some(index), frame, row);
-    }
-    if menu.len > rows {
-        let indicator = format!(
-            " {}/{} ",
-            selected.map_or(start.saturating_add(1), |index| index.saturating_add(1)),
-            menu.len
-        );
-        let cells = u16::try_from(
-            strop_paint::clip::width(&indicator).min(usize::from(width.saturating_sub(2))),
-        )
-        .unwrap_or(u16::MAX);
-        frame.render_widget(
-            Paragraph::new(indicator).style(Style::default().fg(t.muted).bg(t.surface)),
-            Rect::new(
-                card.right().saturating_sub(cells).saturating_sub(1),
-                card.y,
-                cells,
-                1,
-            ),
+        render_row(
+            t,
+            menu,
+            first.saturating_add(usize::from(offset)),
+            frame,
+            row(offset),
         );
     }
-    if let Some(documentation) = menu.documentation.as_ref() {
-        if let Some(area) = documentation_area(bounds, card, caret_y) {
-            render_documentation(t, documentation, frame, area);
-        }
+    if let Some(doc) = documentation {
+        let area = Rect {
+            height: doc.height(),
+            ..row(rows)
+        };
+        doc.render(frame, area, t);
     }
 }
 
-fn render_row(
-    t: &Tokens,
-    menu: &CompletionView,
-    index: usize,
-    selected: bool,
-    frame: &mut Frame,
-    area: Rect,
-) {
+fn render_row(t: &Tokens, menu: &CompletionView, index: usize, frame: &mut Frame, area: Rect) {
+    let Some(row) = menu.row(index) else { return };
+    let selected = menu.selected == Some(index);
     let background = if selected { t.raised } else { t.surface };
     let base = Style::default().fg(t.text).bg(background);
+    let quiet = base.fg(t.readable(t.muted, background));
     frame.buffer_mut().set_style(area, base);
-    let Some(row) = menu.row(index) else { return };
-    let wide = area.width >= 24;
-    let kind_width = if wide { KIND_W + 1 } else { 0 };
-    let available = usize::from(area.width).saturating_sub(kind_width.saturating_add(SOURCE_W + 4));
-    let label_width = if wide { available.min(27) } else { available };
-    let detail_width = available.saturating_sub(label_width.saturating_add(1));
-    let label = strop_paint::clip::clip_end(&row.label, label_width);
-    let matched = prefix_end(&label, &menu.prefix);
-    let mut spans = Vec::with_capacity(9);
-    spans.push(row_marker(selected, t));
-    spans.push(Span::styled(" ", base));
-    if wide {
-        spans.push(Span::styled(
-            format!("{:<KIND_W$} ", row.kind),
-            base.fg(t.kind(row.kind)),
-        ));
-    }
-    spans.push(Span::styled(
-        label[..matched].to_owned(),
-        base.add_modifier(Modifier::BOLD),
-    ));
-    spans.push(Span::styled(label[matched..].to_owned(), base));
-    let label_cells = strop_paint::clip::width(&label);
-    spans.push(Span::styled(
-        " ".repeat(label_width.saturating_sub(label_cells)),
-        base,
-    ));
-    if detail_width > 0 {
-        let detail = strop_paint::clip::clip_end(
-            row.unsupported.unwrap_or(row.detail.as_str()),
-            detail_width,
+    let marker = if index == 0 && menu.selected.is_none() {
+        Span::styled("▌", base.fg(t.faint))
+    } else {
+        row_marker(selected, t)
+    };
+
+    // A refusal must not disappear behind a long label or a kind tag.
+    let room = usize::from(area.width.saturating_sub(3));
+    let reason = row.unsupported.map(|reason| {
+        if width(reason).saturating_add(5) <= room {
+            reason
+        } else {
+            "unsupported"
+        }
+    });
+    let reserved = reason.map_or(0, |reason| width(reason).saturating_add(1));
+    let kind = width(row.kind).saturating_add(1);
+    let show_kind = room >= kind.saturating_add(reserved).saturating_add(4);
+    let body = if show_kind {
+        room.saturating_sub(kind)
+    } else {
+        room
+    };
+    let label = clip_end(&row.label, body.saturating_sub(reserved).max(1));
+    let (prefix, suffix) = label.split_at(prefix_end(&label, &menu.prefix));
+    let name = if selected || index == 0 {
+        base
+    } else {
+        base.fg(t.secondary)
+    };
+    let detail = reason.unwrap_or(&row.detail);
+    let gap = !detail.is_empty() && !detail.starts_with(['(', ':', '[', '<', ' ']);
+    let cells = body
+        .saturating_sub(width(&label))
+        .saturating_sub(usize::from(gap));
+    let line = Line::from(vec![
+        marker,
+        Span::raw(" "),
+        Span::styled(prefix, base.add_modifier(Modifier::BOLD)),
+        Span::styled(suffix, name),
+        Span::raw(if gap { " " } else { "" }),
+        Span::styled(
+            clip_end(detail, cells),
+            if reason.is_some() {
+                base.fg(t.warning)
+            } else {
+                quiet
+            },
+        ),
+    ]);
+    frame.render_widget(line, area);
+    if show_kind {
+        frame.render_widget(
+            Line::from(Span::styled(row.kind, quiet)).right_aligned(),
+            Rect {
+                width: area.width.saturating_sub(1),
+                ..area
+            },
         );
-        let padding = detail_width.saturating_sub(strop_paint::clip::width(&detail));
-        spans.push(Span::styled(" ", base));
-        spans.push(Span::styled(detail.into_owned(), base.fg(t.secondary)));
-        spans.push(Span::styled(" ".repeat(padding), base));
     }
-    spans.push(Span::styled(
-        format!(" {:>SOURCE_W$} ", row.source),
-        base.fg(t.source(row.source)),
-    ));
-    frame.render_widget(Paragraph::new(Line::from(spans)).style(base), area);
 }
 
 fn prefix_end(label: &str, prefix: &str) -> usize {
@@ -222,93 +213,4 @@ fn prefix_end(label: &str, prefix: &str) -> usize {
         end = byte.saturating_add(character.len_utf8());
     }
     end
-}
-
-fn documentation_area(bounds: Rect, menu: Rect, caret_y: u16) -> Option<Rect> {
-    let right = bounds.right().saturating_sub(menu.right());
-    if right >= 28 {
-        return Some(Rect::new(
-            menu.right(),
-            menu.y,
-            right.min(DOC_WIDTH),
-            menu.height.min(bounds.bottom().saturating_sub(menu.y)),
-        ));
-    }
-    let left = menu.x.saturating_sub(bounds.x);
-    if left >= 28 {
-        let width = left.min(DOC_WIDTH);
-        return Some(Rect::new(
-            menu.x.saturating_sub(width),
-            menu.y,
-            width,
-            menu.height,
-        ));
-    }
-    let below = bounds.bottom().saturating_sub(menu.bottom());
-    if menu.bottom() > caret_y && below >= 4 {
-        return Some(Rect::new(menu.x, menu.bottom(), menu.width, below.min(8)));
-    }
-    let above = menu.y.saturating_sub(bounds.y);
-    if menu.y < caret_y && above >= 4 {
-        let height = above.min(8);
-        return Some(Rect::new(
-            menu.x,
-            menu.y.saturating_sub(height),
-            menu.width,
-            height,
-        ));
-    }
-    None
-}
-
-fn render_documentation(
-    t: &Tokens,
-    documentation: &DocumentationView,
-    frame: &mut Frame,
-    area: Rect,
-) {
-    let inner = Card::new("documentation")
-        .note(documentation.truncated.then_some("truncated"))
-        .render(frame, area, t);
-    let mut lines = Vec::new();
-    let mut byte = 0usize;
-    for raw in documentation.text.split_inclusive('\n') {
-        let text = raw.trim_end_matches(['\r', '\n']);
-        let end = byte.saturating_add(text.len());
-        let mut spans = Vec::new();
-        let mut offset = byte;
-        for syntax in documentation
-            .spans
-            .iter()
-            .filter(|span| span.end > byte && span.start < end)
-        {
-            let start = syntax.start.max(byte).max(offset);
-            let finish = syntax.end.min(end);
-            if start > offset {
-                spans.push(Span::raw(strop_core::layout::printable_text(
-                    &documentation.text[offset..start],
-                )));
-            }
-            if finish > start {
-                spans.push(Span::styled(
-                    strop_core::layout::printable_text(&documentation.text[start..finish]),
-                    t.syntax(syntax),
-                ));
-                offset = finish;
-            }
-        }
-        if offset < end {
-            spans.push(Span::raw(strop_core::layout::printable_text(
-                &documentation.text[offset..end],
-            )));
-        }
-        lines.push(Line::from(spans));
-        byte = byte.saturating_add(raw.len());
-    }
-    frame.render_widget(
-        Paragraph::new(lines)
-            .style(Style::default().fg(t.text))
-            .wrap(Wrap { trim: false }),
-        inner,
-    );
 }

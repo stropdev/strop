@@ -180,8 +180,6 @@ impl Editor {
         };
     }
 
-    /// Drivers include a retirement wake while this is true. A stopped record
-    /// can precede the final native thread epilogue; no input path joins it.
     /// The completion worker was woken and has not finished acting on it: it may still
     /// drop a source, free a snapshot and wake the editor about either. A script driver
     /// waits for this to clear before it issues its next step, so those wakes land in a
@@ -198,6 +196,17 @@ impl Editor {
         self.analysis.stopping()
     }
 
+    /// Ordered shutdown can receive the stop wake before the native worker finishes
+    /// releasing snapshots. Replay has no native worker to wait for.
+    pub fn completion_exit_pending(&self) -> bool {
+        matches!(
+            &self.completion.worker,
+            WorkerLifecycle::Stopping { native: Some(worker), .. } if !worker.is_finished()
+        )
+    }
+
+    /// Drivers include a retirement wake while this is true. A stopped record
+    /// can precede the final native thread epilogue; no input path joins it.
     pub fn completion_retiring(&self) -> bool {
         matches!(self.completion.worker, WorkerLifecycle::Stopping { .. })
     }
@@ -359,4 +368,50 @@ pub(super) fn work_ticket(
     };
     scheduler.launch(effect, tape);
     Ok(id)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::editor::{events, test_support::PATIENCE};
+    use std::time::Instant;
+
+    #[test]
+    fn native_exit_does_not_settle_the_stop_ticket_before_delivery() {
+        let mut editor = Editor::new_in(strop_core::Buffer::from_text(""), "/completion".into());
+        let mailbox = Arc::new(CompletionMailbox::default());
+        let (tx, rx) = events::channel();
+        mailbox.connect(events::TestLane::arc(tx));
+        let (release, wait) = std::sync::mpsc::channel();
+        let worker = Worker::start_running(
+            mailbox.clone(),
+            editor.analysis.queries.clone(),
+            move |_| {
+                wait.recv().unwrap();
+            },
+        )
+        .unwrap();
+        editor.completion.worker = WorkerLifecycle::Running {
+            native: Some(worker),
+            mailbox,
+            wake: Arc::new(|| {}),
+        };
+        assert!(!editor.completion_exit_pending());
+        editor.stop_completion();
+        assert!(editor.completion_exit_pending());
+
+        release.send(()).unwrap();
+        let wake = rx.recv_timeout(PATIENCE).unwrap();
+        let deadline = Instant::now() + PATIENCE;
+        while !editor.completion.worker.native().unwrap().is_finished() {
+            assert!(Instant::now() < deadline, "completion worker did not exit");
+            std::thread::yield_now();
+        }
+        assert!(!editor.completion_exit_pending());
+        assert!(editor.completion_retiring());
+        assert!(editor.async_pending());
+        editor.handle_app_event(wake);
+        assert!(!editor.completion_retiring());
+        assert!(!editor.async_pending());
+    }
 }

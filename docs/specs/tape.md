@@ -37,7 +37,7 @@ pub enum Action {
 
 // the two versions
 pub const SCHEMA_VERSION: u32 = 3;                // the shape of a log row; strop-trace
-const SEMANTIC_VERSION: u32 = 60;                 // what the recorded steps mean; stored in the seed
+const SEMANTIC_VERSION: u32 = 61;                 // what the recorded steps mean; stored in the seed
 ```
 
 ## Rules
@@ -53,6 +53,8 @@ Version 56 records `grammar.resume` with its ticket number and a null key, not t
 Version 57 records `watch` on `Start`. When true, `notify.start` records the ticket and local root, both at startup and on replacement after `:cd`. Replay issues the same requests and reads readiness, failures and hints from `notify.drain` without starting a watcher. Headless records `watch: false` and issues no watch request.
 
 An event is recorded as it arrives, before the reducer decides whether it is stale, so a rejected result is replayed as a rejected result.
+
+**Ordered headless shutdown.** The completion worker posts its stop before it finishes releasing snapshots. After `Finish`, the session holds `CompletionWake` until it has applied the analysis worker's `Stopped` (if owed) and the retiring native completion worker has finished. Until then it polls under the shutdown deadline without generating a retirement wake. Delivery records the actual `completion.drain` and `completion.retired` answers; replay uses those answers without a worker.
 
 **What a check holds.** After `Start`, `Event` and `Finish`: for each document its identifier and a constant-size witness (revision, content digest, the undo tree's size and position); panes, tabs, the active pane and the recently used list; the mode, the quit flag and the message; the headless state; the hover card, the hunks and the picker's rows (`editor/trace/drive.rs:144-167`). After `Frame`: the size, the cursor and every cell of the grid as runs.
 

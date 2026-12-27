@@ -44,7 +44,7 @@ pub(crate) const ARROWS: Binding = Binding {
 };
 pub(crate) const ACCEPT: Binding = Binding {
     keys: strop_paint::chords::ACCEPT,
-    desc: "accept choice",
+    desc: "accept the choice or first suggestion",
     labels: &[],
     sections: &["insert"],
     live: true,
@@ -64,7 +64,7 @@ pub(crate) const DISMISS: Binding = Binding {
 };
 pub(crate) const CYCLE: Binding = Binding {
     keys: strop_paint::chords::CYCLE,
-    desc: "indent/dedent; with the menu open, cycle candidates with a live preview",
+    desc: "indent/dedent; with the menu open, choose and cycle (preview buffer words)",
     labels: &[],
     sections: &["insert"],
     live: true,

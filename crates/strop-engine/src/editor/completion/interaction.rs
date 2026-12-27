@@ -9,6 +9,11 @@ use strop_core::frontend_input::Key;
 use strop_core::worker::CancelReason;
 use strop_lsp::completion::CompletionTrigger;
 
+enum Focus {
+    Suggest,
+    Choose(usize),
+}
+
 pub(crate) enum KeyDisposition {
     Requested,
     Navigated,
@@ -97,7 +102,7 @@ impl Editor {
                 KeyDisposition::Navigated
             }
             Key::CtrlY => {
-                self.completion_accept_selected();
+                self.completion_take_offer();
                 KeyDisposition::Accepted
             }
             Key::Tab | Key::Backtab
@@ -165,6 +170,20 @@ impl Editor {
                 KeyDisposition::PassThrough
             }
         }
+    }
+
+    /// Only Ctrl-Y can turn an offer into an acceptance in one key. Enter
+    /// and commit characters remain gated by an existing choice.
+    fn completion_take_offer(&mut self) {
+        if self
+            .completion
+            .session
+            .as_ref()
+            .is_some_and(|session| session.count() > 0 && session.selected().is_none())
+        {
+            self.completion_focus(Focus::Choose(0));
+        }
+        self.completion_accept_selected();
     }
 
     fn completion_request(&mut self, invocation: Invocation, direction: Option<Direction>) {
@@ -316,7 +335,7 @@ impl Editor {
             (None, Direction::Next) => 0,
             (None, Direction::Previous) => count - 1,
         };
-        self.completion_choose(index);
+        self.completion_focus(Focus::Choose(index));
     }
 
     /// Tab cycling with a live preview (0059 §6.1): retire the previous
@@ -366,6 +385,11 @@ impl Editor {
             self.message = format!("completion preview revert diverged: {error}");
             return;
         }
+        // If a server saw the speculative text, restore the exact source before
+        // checking the binding for a subsequent cycle or acceptance.
+        if self.lsp_state.bindings.contains_key(&active.document) {
+            self.lsp_sync_changed();
+        }
         let (request, invocation, scope, targets) = {
             let Some(session) = &self.completion.session else {
                 return;
@@ -404,10 +428,27 @@ impl Editor {
         }
     }
 
-    fn completion_choose(&mut self, index: usize) {
-        let Some(session) = &self.completion.session else {
+    fn completion_focus(&mut self, focus: Focus) {
+        let Some(session) = &mut self.completion.session else {
             return;
         };
+        let index = match focus {
+            Focus::Suggest => 0,
+            Focus::Choose(index) => index,
+        };
+        // Choosing the first suggestion transfers the generation as well as
+        // the key. Do not cancel and relaunch its in-flight resolve or docs.
+        if matches!(focus, Focus::Choose(0)) {
+            if let Selection::Suggested { key, generation } = &session.selection {
+                if session
+                    .candidate(0)
+                    .is_some_and(|candidate| candidate.matches(key))
+                {
+                    session.choose(0, key.clone(), *generation);
+                    return;
+                }
+            }
+        }
         let Some(candidate) = session.candidate(index) else {
             return;
         };
@@ -427,7 +468,10 @@ impl Editor {
             mailbox.select(Some(generation));
         }
         if let Some(session) = &mut self.completion.session {
-            session.selection = Selection::Chosen { key, generation };
+            match focus {
+                Focus::Suggest => session.selection = Selection::Suggested { key, generation },
+                Focus::Choose(index) => session.choose(index, key, generation),
+            }
             session.resolve = ResolveState::Idle;
             session.documentation = None;
             end_work(
@@ -448,13 +492,13 @@ impl Editor {
         };
         match &session.selection {
             Selection::Awaiting(direction) if session.count() > 0 => {
-                self.completion_choose(match direction {
+                self.completion_focus(Focus::Choose(match direction {
                     Direction::Next => 0,
                     Direction::Previous => session.count() - 1,
-                });
+                }));
             }
-            Selection::Chosen { key, .. }
-                if session.selected().is_none()
+            Selection::Chosen { key, .. } | Selection::Suggested { key, .. }
+                if session.focused().is_none()
                     && match key {
                         CandidateKey::Word(_) => !session.words.pending(),
                         CandidateKey::Language { .. } => !session.language.pending(),
@@ -481,14 +525,19 @@ impl Editor {
             }
             _ => {}
         }
+        let suggest = self.completion.session.as_ref().is_some_and(|session| {
+            matches!(session.selection, Selection::None)
+                && matches!(session.candidate(0), Some(Candidate::Language { .. }))
+        });
+        if suggest {
+            self.completion_focus(Focus::Suggest);
+            return;
+        }
         let details_needed = self.completion.session.as_ref().is_some_and(|session| {
             session.preparation.is_none()
                 && session.documentation.is_none()
                 && matches!(session.acceptance, Acceptance::Idle)
-                && matches!(
-                    session.selected(),
-                    Some((_, super::session::Candidate::Language { .. }))
-                )
+                && matches!(session.focused(), Some((_, Candidate::Language { .. })))
         });
         if details_needed {
             self.completion_prepare_documentation();

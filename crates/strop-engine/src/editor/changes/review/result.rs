@@ -162,9 +162,10 @@ impl Accepted {
             receipt.diff = doc.buf().text().clone();
         } else {
             // The accepted review was closed before its final save landed.
-            let end = receipt.diff.line_to_char(2);
-            receipt.diff.remove(..end);
-            receipt.diff.insert(0, &format!("{text}\n\n"));
+            let body = receipt.diff.slice(receipt.diff.line_to_char(2)..);
+            let mut completed = ropey::Rope::from_str(&format!("{text}\n\n"));
+            completed.append(body.into());
+            receipt.diff = completed;
         }
         let origin = doc
             .and_then(|doc| doc.return_point())

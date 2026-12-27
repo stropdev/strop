@@ -4,12 +4,10 @@ use std::os::fd::AsRawFd;
 use std::os::unix::net::UnixStream;
 use std::time::Duration;
 
-/// The completion card has no title (0088 §2 mockup): its rows end in a
-/// source tag. The card has no enclosing border (#1036).
+/// The suggestion and the deliberate choice both have a bar. Their styles
+/// differ, not their text. No provider column or enclosing border.
 fn completion_card(screen: &str) -> bool {
-    screen
-        .lines()
-        .any(|line| matches!(line.split_whitespace().next_back(), Some("buf" | "lsp")))
+    screen.contains('▌') && screen.contains("INSERT")
 }
 
 impl Tui {
@@ -52,7 +50,7 @@ fn completion_physical_word_keys_resize_accept_escape_and_undo() {
     let wide = tui.until(|screen| {
         completion_card(screen)
             && screen.contains("response")
-            && screen.contains("\u{258c} word")
+            && selected_source_word(screen)
             && screen.contains("INSERT")
     });
     assert!(numbered_line(&wide, "re"));
@@ -62,7 +60,7 @@ fn completion_physical_word_keys_resize_accept_escape_and_undo() {
         completion_card(screen)
             && screen
                 .lines()
-                .any(|line| line.contains("response") && line.contains("buf"))
+                .any(|line| line.contains("response") && line.contains("word"))
     });
     assert!(numbered_line(&narrow, "re"));
     eprintln!("0059 WORD PTY 26x12\n{narrow}");
@@ -191,11 +189,11 @@ fn completion_real_clangd_docs_narrow_split_and_acceptance() {
         completion_card(screen)
             && screen.contains("retry_budget")
             && screen.contains("retry_count")
-            && screen.contains("lsp")
+            && screen.contains("field")
     });
     tui.send(b"\x0e");
     let wide = tui.until(|screen| {
-        screen.contains(" documentation ") && screen.contains("Budget used by the retry loop.")
+        screen.contains("Budget used by the retry loop.") && screen.contains("enter ctrl-y")
     });
     assert!(wide
         .lines()
@@ -203,10 +201,7 @@ fn completion_real_clangd_docs_narrow_split_and_acceptance() {
     eprintln!("0059 CLANGD PTY 120x30\n{wide}");
     tui.resize_completion(60, 18);
     let narrow = tui.until(|screen| {
-        completion_card(screen)
-            && screen.contains("retry_budget")
-            && screen.contains("lsp")
-            && !screen.contains("documentation")
+        completion_card(screen) && screen.contains("retry_budget") && screen.contains("field")
     });
     assert!(narrow
         .lines()
@@ -217,14 +212,14 @@ fn completion_real_clangd_docs_narrow_split_and_acceptance() {
     tui.resize_completion(120, 30);
     tui.send(b":vs\r9G$a\x18\x0f");
     let split = tui.until(|screen| {
-        completion_card(screen) && screen.contains("retry_budget") && screen.contains("lsp")
+        completion_card(screen) && screen.contains("retry_budget") && screen.contains("field")
     });
     eprintln!("0059 CLANGD PTY SPLIT 120x30\n{split}");
     tui.send(b"\x0e");
     tui.until(|screen| {
-        screen
-            .lines()
-            .any(|line| line.contains("\u{258c}field") && line.contains("retry_budget"))
+        screen.lines().any(|line| {
+            line.contains('▌') && line.contains("field") && line.contains("retry_budget")
+        })
     });
     tui.send(b"\x19");
     tui.until(|screen| screen.contains("request.retry_budget") && !completion_card(screen));
@@ -254,7 +249,7 @@ fn fixture_command(
 fn selected_source_word(screen: &str) -> bool {
     screen
         .lines()
-        .any(|line| line.contains('\u{258c}') && line.contains("response") && line.contains("buf"))
+        .any(|line| line.contains('▌') && line.contains("response") && line.contains("word"))
 }
 
 #[test]
@@ -342,10 +337,13 @@ fn completion_held_language_keeps_physical_typing_resize_and_split_live() {
     );
     fixture_command(&mut control, serde_json::json!({"action": "release"}));
     let split = tui.until(|screen| {
-        selected_source_word(screen)
+        // A duplicate displaces the word, but may not turn a choice into a
+        // different edit. The replacement is suggested, not chosen.
+        !selected_source_word(screen)
+            && screen.contains("ctrl-y accept response")
             && screen
                 .lines()
-                .any(|line| line.contains("response") && line.contains("lsp"))
+                .any(|line| line.contains("response") && line.contains("variable"))
     });
     eprintln!("0059 LATE LANGUAGE PTY SPLIT 120x30\n{split}");
     tui.send(b"\x19");

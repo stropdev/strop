@@ -93,8 +93,8 @@ fn excerpts_edit_their_sources_and_w_writes_the_files() {
     assert_eq!(read(root, "b.rs"), b.replace("needle_three", "gamma"));
 }
 
-/// Replace across 34 files → Enter → Enter: 34 files changed on disk and
-/// no buffer dirty. `u`: 34 files byte-identical to before, no buffer dirty.
+/// Enter reviews 102 replacements; Enter writes all 34 files and returns
+/// to the origin. `u` in the diff reopened from Actions restores every byte.
 #[test]
 fn replace_is_two_steps_and_u_restores_every_file() {
     const FILES: usize = 34;
@@ -108,34 +108,33 @@ fn replace_is_two_steps_and_u_restores_every_file() {
     for index in 0..FILES {
         std::fs::write(root.join(format!("mod_{index:02}.rs")), original(index)).unwrap();
     }
-    let output = run(
-        root,
-        "keys <space>R\npaste \"open_picker\"\nsettle\nkeys <tab>\npaste \"open_the_picker\"\nsettle\n\
-         keys <cr>\nsettle\nframe\nstate\n\
-         keys <cr>\nsettle\nframe\nstate\n",
-        "origin.txt",
-    );
+    let apply = "keys <space>R\npaste \"open_picker\"\nsettle\n\
+                 keys <tab>\npaste \"open_the_picker\"\nsettle\n\
+                 keys <cr>\nsettle\nframe\nstate\n\
+                 keys <cr>\nsettle\nframe\nstate\n";
+    let output = run(root, apply, "origin.txt");
     let frames: Vec<&str> = output.split("─── frame ").collect();
-    assert!(
-        frames[1].contains("replace: 34 file(s) to change"),
-        "{}",
-        frames[1]
-    );
-    assert!(
-        frames[1].contains("Enter applies and writes"),
-        "{}",
-        frames[1]
-    );
-    assert!(
-        frames[2].contains("replace: changed and wrote 34 file(s)"),
-        "{}",
-        frames[2]
-    );
-    assert!(frames[2].contains("u reverts"), "{}", frames[2]);
+    let review = frames[1];
+    for text in [
+        "Replace open_picker with open_the_picker",
+        "102 in 34 files",
+        "mod_00.rs",
+        "+3 -3",
+        "-fn open_picker_0() {}",
+        "+fn open_the_picker_0() {}",
+        "enter write 34 files",
+    ] {
+        assert!(review.contains(text), "missing {text:?} in {review}");
+    }
+    let receipt = "Replaced 102 in 34 files, all written.";
+    let origin = frames[2].split_once("─── state ").unwrap().0;
+    assert!(origin.contains("start here"), "{origin}");
+    assert!(origin.contains(receipt), "{origin}");
+    assert!(origin.contains("space a undo or show the diff"), "{origin}");
     let states = states(&output);
     assert_eq!(states[0]["dirty_buffers"], 0, "a review changes nothing");
     assert_eq!(states[1]["dirty_buffers"], 0, "apply wrote what it changed");
-    assert_eq!(states[1]["message"], "replace: wrote 34 file(s)");
+    assert_eq!(states[1]["message"], receipt);
     for index in 0..FILES {
         assert_eq!(
             read(root, &format!("mod_{index:02}.rs")),
@@ -143,24 +142,22 @@ fn replace_is_two_steps_and_u_restores_every_file() {
         );
     }
 
-    // A headless run is read from disk when it ends, so the revert is a
-    // second run from the same starting tree: replace, apply, then `u`.
+    // We can inspect disk only after the run ends. Repeat the replacement
+    // from the original tree, then press `u` in the diff, not in origin.txt.
     for index in 0..FILES {
         std::fs::write(root.join(format!("mod_{index:02}.rs")), original(index)).unwrap();
     }
-    let output = run(
-        root,
-        "keys <space>R\npaste \"open_picker\"\nsettle\nkeys <tab>\npaste \"open_the_picker\"\nsettle\n\
-         keys <cr>\nsettle\nkeys <cr>\nsettle\n\
-         keys u\nsettle\nframe\nstate\n",
-        "origin.txt",
-    );
-    let frame = output.rsplit("─── frame ").next().unwrap();
-    assert!(
-        frame.contains("replace: reverted and wrote 34 file(s)"),
-        "{frame}"
-    );
-    assert_eq!(states_last(&output)["dirty_buffers"], 0);
+    let undo = "keys <space>a\nsettle\npaste \"show replacement diff\"\nsettle\n\
+                keys <cr>\nsettle\nframe\nkeys u\nsettle\nframe\nstate\n";
+    let output = run(root, &format!("{apply}{undo}"), "origin.txt");
+    let frames: Vec<&str> = output.split("─── frame ").collect();
+    let diff = frames[3];
+    assert!(diff.contains(receipt), "{diff}");
+    assert!(diff.contains("+fn open_the_picker_0() {}"), "{diff}");
+    assert!(frames[4].contains("Replacement undone"), "{}", frames[4]);
+    let undone = states_last(&output);
+    assert_eq!(undone["message"], "undo replacement: wrote 34 file(s)");
+    assert_eq!(undone["dirty_buffers"], 0);
     for index in 0..FILES {
         assert_eq!(
             std::fs::read(root.join(format!("mod_{index:02}.rs"))).unwrap(),

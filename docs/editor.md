@@ -483,17 +483,19 @@ unsaved changes. Tab pages are not kept in the session.
 ## Code completion
 
 In Insert mode strop suggests completions from the language server and
-words from the current buffer. Words work without a language server. Each
-row shows the kind (function, struct, …), where it came from (`lsp` or
-`buf`) and a short detail. No icon font is needed. A selected
-language-server item can show its documentation without changing the
-buffer.
+words from the current buffer. Words work without a language server. A word
+already offered by the server appears only once. After a trigger such as `.`,
+the menu follows the next letters without waiting for a second letter.
+Each row shows the name, signature when available, and kind. Documentation
+for the highlighted item appears below the list when there is room.
 
 - `Ctrl-Space`: ask for both kinds; `Ctrl-X Ctrl-O`: the language server
   only.
-- `Ctrl-N` / `Ctrl-P`: choose a candidate; `Ctrl-Y`: accept it.
-- `Tab` / `Shift-Tab` step through the candidates and show each one in the
-  text as you go. With the menu closed they indent and dedent.
+- `Ctrl-Y` takes the suggested first item, or the one you chose. `Ctrl-N`
+  and `Ctrl-P` move the choice without editing.
+- `Tab` / `Shift-Tab` choose and cycle. Buffer words preview in the text.
+  Language-server suggestions change the highlight and documentation, not
+  the text. With the menu closed these keys indent and dedent.
 - Enter accepts only after you have chosen a candidate; otherwise it starts
   a new line as usual.
 - `Ctrl-E`: close the menu without changing the text. Escape closes it and

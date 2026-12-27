@@ -372,6 +372,56 @@ fn completion_payloads_obey_privacy_and_full_replay_needs_no_provider() {
     assert_eq!(state["completion"]["publication"]["charged_bytes"], 0);
 }
 
+#[path = "fixtures/member_server.rs"]
+mod member_server;
+
+#[test]
+fn suggested_documentation_and_choice_replay_without_the_server() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    member_server::install(&root.join("config"));
+    let source = root.join("ledger.rs");
+    std::fs::write(&source, "self\n").unwrap();
+    let script = root.join("members.keys");
+    std::fs::write(&script, "settle\nkeys A.\nsettle\nframe\nkeys pu\nsettle\nframe\nkeys <tab>\nsettle\nkeys <tab>\nsettle\nframe\nkeys <c-y>\nsettle\nkeys <esc>\nsettle\nframe\nstate\n").unwrap();
+    let trace = root.join("members.jsonl");
+    let output = successful(run(
+        root,
+        &[
+            "headless".as_ref(),
+            script.as_os_str(),
+            source.as_os_str(),
+            log_flag(&trace).as_os_str(),
+            "--log-content".as_ref(),
+        ],
+    ));
+    for text in [
+        "ctrl-y accept push",
+        "Appends an element",
+        "Appends if there is spare capacity",
+        "self.push_within_capacity",
+    ] {
+        assert!(output.contains(text), "missing {text:?} in {output}");
+    }
+    std::fs::remove_file(source).unwrap();
+    let replayed = successful(
+        Command::new(env!("CARGO_BIN_EXE_strop"))
+            .current_dir(root)
+            .env("PATH", root.join("no-executables"))
+            .env("HOME", root.join("replay-home"))
+            .env("XDG_CONFIG_HOME", root.join("replay-config"))
+            .env("XDG_STATE_HOME", root.join("replay-state"))
+            .env_remove("STROP_LOG")
+            .arg("replay")
+            .arg(trace)
+            .output()
+            .unwrap(),
+    );
+    let state: Value = serde_json::from_str(&replayed).unwrap();
+    assert_eq!(state["cursor"], "self.push_within_capacity".len() - 1);
+    assert_eq!(state["completion"]["worker"], "idle");
+}
+
 #[test]
 fn asynchronous_completion_macros_keep_vim_order_in_native_free_replay() {
     let directory = tempfile::tempdir().unwrap();

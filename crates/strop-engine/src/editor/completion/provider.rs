@@ -259,18 +259,18 @@ impl Editor {
         if session.resolve.request().is_some() {
             return;
         }
-        let Some((_, Candidate::Language { entry, suggestions })) = session.selected() else {
+        let Some((_, Candidate::Language { entry, suggestions })) = session.focused() else {
             return;
         };
         if !suggestions.resolve_required {
             return;
         }
-        let Selection::Chosen { key, generation } = &session.selection else {
+        let Some((key, generation)) = session.selection.owner() else {
             return;
         };
         let query = session.query.clone();
         let candidate = key.clone();
-        let scope = DeliveryScope::Selection(*generation);
+        let scope = DeliveryScope::Selection(generation);
         let server = suggestions.origin.stamp.server;
         let item = entry.item.clone();
         let Some(input) = self.completion_input(&query, RequestKind::CompletionResolve) else {
@@ -376,6 +376,12 @@ impl Editor {
         let Some(session) = &self.completion.session else {
             return;
         };
+        // A Tab preview deliberately advances the document epoch. Preserve its
+        // inverse and original choice; deliveries still require the old context
+        // and edits still require a fresh owner check after the revert.
+        if session.preview.is_some() {
+            return;
+        }
         let owned = if let Some(language) = session.language() {
             language
                 .owner

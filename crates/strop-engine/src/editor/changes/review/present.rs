@@ -69,12 +69,14 @@ impl Editor {
         }
         if let Some(rows) = self.review.rows.get_mut(&buffer) {
             if let Some(first) = rows.first_mut() {
-                match first {
-                    ReviewRow::SearchHeading { title, .. } => {
-                        *title = SearchTitle::Report { warning }
-                    }
-                    _ if warning => *first = ReviewRow::Warning,
-                    _ => *first = ReviewRow::Heading,
+                if let ReviewRow::SearchHeading { title, .. } = first {
+                    *title = SearchTitle::Report { warning };
+                } else {
+                    *first = if warning {
+                        ReviewRow::Warning
+                    } else {
+                        ReviewRow::Heading
+                    };
                 }
             }
         }

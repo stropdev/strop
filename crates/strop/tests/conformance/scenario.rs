@@ -10,7 +10,9 @@
 //! - `#! staged` puts those files in the index of a new Git repository.
 //! - `#! conflict PATH` merges two edits of that file, leaving a real unmerged index.
 //! - `#! open PATH` is the file the editor starts on.
+//! - `#! completion-server` runs the Rust member fixture in the driver's own XDG config.
 //! - `#! expect JSON_STRING` must appear in the text of the last `frame`.
+//! - `#! expect-frame JSON_STRING` checks the preceding `frame` before replaying it live.
 //! - `#! expect-terminal JSON_STRING` and `#! expect-no-terminal JSON_STRING` do
 //!   the same for the build with and without the embedded terminal, respectively.
 //! - `#! reply JSON_STRING` is what a client answers when the editor reads its clipboard.
@@ -67,6 +69,8 @@ pub struct Scenario {
     staged: bool,
     conflict: Option<String>,
     pub open: Option<String>,
+    completion_server: bool,
+    frame_expect: Vec<Vec<String>>,
     pub expect: Vec<String>,
     pub reply: Option<String>,
     pub clipboard: Option<String>,
@@ -109,7 +113,7 @@ impl Dirs {
             .env("PATH", "/usr/bin:/bin")
             .env("SHELL", "/bin/sh")
             .env("HOME", self.home())
-            .env("XDG_CONFIG_HOME", self.env.join("config"))
+            .env("XDG_CONFIG_HOME", self.home().join("config"))
             .env("XDG_STATE_HOME", self.env.join("state"))
             .env("XDG_CACHE_HOME", self.env.join("cache"))
             .env("XDG_DATA_HOME", self.env.join("data"))
@@ -157,6 +161,9 @@ fn json_string(text: &str, name: &str) -> String {
     serde_json::from_str(text).unwrap_or_else(|error| panic!("{name}: {text}: {error}"))
 }
 
+#[path = "../fixtures/member_server.rs"]
+mod member_server;
+
 impl Scenario {
     pub fn load(ident: &str) -> Self {
         let path = directory().join(format!("{}.strop", ident.replace('_', "-")));
@@ -173,6 +180,8 @@ impl Scenario {
             staged: false,
             conflict: None,
             open: None,
+            completion_server: false,
+            frame_expect: Vec::new(),
             expect: Vec::new(),
             reply: None,
             clipboard: None,
@@ -187,7 +196,6 @@ impl Scenario {
             gaps: Vec::new(),
             ops: Vec::new(),
         };
-        let mut frames = 0;
         for line in script.lines() {
             if let Some(rest) = line.strip_prefix("#! ") {
                 let (word, rest) = rest.split_once(' ').unwrap_or((rest, ""));
@@ -199,7 +207,13 @@ impl Scenario {
                     "staged" => me.staged = true,
                     "conflict" => me.conflict = Some(rest.trim().to_owned()),
                     "open" => me.open = Some(rest.trim().to_owned()),
+                    "completion-server" => me.completion_server = true,
                     "expect" => me.expect.push(json_string(rest, name)),
+                    "expect-frame" => me
+                        .frame_expect
+                        .last_mut()
+                        .expect("#! expect-frame must follow a frame")
+                        .push(json_string(rest, name)),
                     "expect-terminal" | "expect-no-terminal" => {
                         let text = json_string(rest, name);
                         if (word == "expect-terminal") == cfg!(feature = "terminal") {
@@ -284,14 +298,17 @@ impl Scenario {
                     me.ops.push(Op::Resize(size[0], size[1]));
                 }
                 "frame" => {
-                    frames += 1;
-                    me.ops.push(Op::Frame(frames));
+                    me.frame_expect.push(Vec::new());
+                    me.ops.push(Op::Frame(me.frame_expect.len()));
                 }
                 "settle" | "wait" | "state" | "text" => {}
                 other => panic!("{name}: the live drivers cannot replay `{other}`"),
             }
         }
-        assert!(frames > 0, "{name}: a scenario needs a frame line");
+        assert!(
+            !me.frame_expect.is_empty(),
+            "{name}: a scenario needs a frame line"
+        );
         me.script = script;
         me
     }
@@ -318,8 +335,12 @@ impl Scenario {
         let _ = fs::remove_dir_all(&work);
         fs::create_dir(&work).unwrap();
         let env = base.join(format!("run-{run}"));
-        for dir in ["home", "config", "state", "cache", "data"] {
+        // The PTY harness uses $HOME/config; headless and the bridge use it too.
+        for dir in ["home/config", "state", "cache", "data"] {
             fs::create_dir_all(env.join(dir)).unwrap();
+        }
+        if self.completion_server {
+            member_server::install(&env.join("home/config"));
         }
         for (path, text) in &self.files {
             let at = work.join(path);
@@ -397,12 +418,7 @@ impl Scenario {
 
     /// The oracle: what `strop headless` paints at every `frame` line, in order.
     pub fn oracle(&self, project: &Project) -> Result<Vec<Observed>, String> {
-        let frames = self
-            .ops
-            .iter()
-            .filter(|op| matches!(op, Op::Frame(_)))
-            .count();
-        (1..=frames)
+        (1..=self.frame_expect.len())
             .map(|number| self.headless(project, number))
             .collect()
     }
@@ -454,11 +470,20 @@ impl Scenario {
                 cursor = serde_json::from_value(value["cursor"].clone()).unwrap();
             }
         }
-        Ok(Observed {
+        let frame = Observed {
             rows,
             cells,
             cursor,
-        })
+        };
+        for needle in &self.frame_expect[number - 1] {
+            if !frame.rows.iter().any(|row| row.contains(needle.as_str())) {
+                return Err(format!(
+                    "frame {number} lacks {needle:?}:\n{}",
+                    frame.text()
+                ));
+            }
+        }
+        Ok(frame)
     }
 
     /// The text the scenario expects in its last frame, on every driver.

@@ -161,24 +161,33 @@ pub(super) fn inline_window(
     let lo = grapheme_floor(line, start);
     let mut hi = grapheme_floor(line, end);
     if hi < end {
-        let cluster = line[hi..].graphemes(true).next().unwrap_or_default();
+        let cluster = line
+            .split_at(hi)
+            .1
+            .graphemes(true)
+            .next()
+            .unwrap_or_default();
         hi = hi.saturating_add(cluster.len());
     }
+    let (before_hit, rest) = line.split_at(lo);
+    let (hit, after_hit) = rest.split_at(hi.saturating_sub(lo));
     let whole;
     let replacement = if lo == start && hi == end {
         replacement
     } else {
-        whole = format!("{}{replacement}{}", &line[lo..start], &line[end..hi]);
+        let (left, _) = hit.split_at(start.saturating_sub(lo));
+        let (_, right) = hit.split_at(end.saturating_sub(lo));
+        whole = format!("{left}{replacement}{right}");
         &whole
     };
     let from = before(line, lo, budget, tab);
-    let mut prefix = fragment(&line[from..lo], 0, budget, tab);
+    let mut prefix = fragment(before_hit.split_at(from).1, 0, budget, tab);
     if from > 0 {
         prefix.insert(0, '…');
     }
     let column = clip::width(&prefix);
     let room = budget.saturating_sub(1);
-    let old = fragment(&line[lo..hi], column, room, tab);
+    let old = fragment(hit, column, room, tab);
     let new = fragment(replacement, column, room, tab);
     let old_width = clip::width(&old);
     let new_width = clip::width(&new);
@@ -188,7 +197,7 @@ pub(super) fn inline_window(
         .min(old_width);
     let new_room = room.saturating_sub(old_room).min(new_width);
     let context = room.saturating_sub(old_room).saturating_sub(new_room);
-    let suffix = fragment(&line[hi..], column.saturating_add(new_width), context, tab);
+    let suffix = fragment(after_hit, column.saturating_add(new_width), context, tab);
     let suffix_width = clip::width(&suffix);
     let left = context
         .saturating_sub(suffix_width.min(context.checked_div(2).unwrap_or(0)))

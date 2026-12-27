@@ -28,6 +28,9 @@ Status: adopted on 2026-12-09 with the foundation plan ([RFC](../rfcs/2026-12-09
 | [tape.md](tape.md) | What is recorded, the version rule, what replay guarantees | #461 |
 | [accent.md](accent.md) | Accent roles, search matches and scrollbar contrast | #1036 |
 | [bottom-row.md](bottom-row.md) | Modeline and input-owner key rows | #1038 |
+| [completion-session.md](completion-session.md) | Trigger continuation and provider merging | #1042 |
+| [completion-focus.md](completion-focus.md) | Suggested and chosen completions | #1042 |
+| [under-line.md](under-line.md) | Completion card placement and layout | #1042 |
 | [notices.md](notices.md) | Message text, hints and retained feedback | #501 |
 | [list-layout.md](list-layout.md) | List, prompt and preview geometry | #1039 |
 | [file-rows.md](file-rows.md) | File order and open-file marks | #1039 |

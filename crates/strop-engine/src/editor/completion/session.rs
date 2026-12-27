@@ -19,11 +19,27 @@ pub(super) enum Direction {
 pub(super) enum Selection {
     None,
     Awaiting(Direction),
+    /// Owns detail/resolve at row zero, but never an acceptance plan.
+    Suggested {
+        key: CandidateKey,
+        generation: WorkerId,
+    },
     Chosen {
         key: CandidateKey,
         generation: WorkerId,
     },
 }
+impl Selection {
+    pub(super) fn owner(&self) -> Option<(&CandidateKey, WorkerId)> {
+        match self {
+            Self::Suggested { key, generation } | Self::Chosen { key, generation } => {
+                Some((key, *generation))
+            }
+            Self::Awaiting(_) | Self::None => None,
+        }
+    }
+}
+
 pub(super) enum ProviderState {
     Off,
     Pending,
@@ -66,6 +82,9 @@ pub(super) enum Acceptance {
 /// insert undo unit, so previews never add user-visible undo steps or
 /// history branches.
 pub(super) struct ActivePreview {
+    /// Persistent pre-preview snapshot. Keep typed prefix bytes even when
+    /// the preview changes case, length or preceding imports.
+    pub original: ropey::Rope,
     pub document: strop_core::id::DocumentId,
     pub revision: BufferRevision,
     pub inverse: Vec<strop_core::Replacement>,
@@ -91,6 +110,11 @@ pub(super) struct Session {
     pub words: ProviderState,
     pub language: ProviderState,
     pub selection: Selection,
+    selected_index: Option<usize>,
+    /// Indices in the provider's immutable word window, only for mixed lists.
+    word_rows: Option<Vec<usize>>,
+    /// Unlike the wire trigger, survives proven growth of the same prefix.
+    pub triggered: bool,
     /// Applied Tab live preview awaiting revert/commit (0059 §6.1).
     pub preview: Option<ActivePreview>,
     pub acceptance: Acceptance,
@@ -121,6 +145,9 @@ impl Session {
             words,
             language,
             selection: direction.map_or(Selection::None, Selection::Awaiting),
+            selected_index: None,
+            word_rows: None,
+            triggered: false,
             preview: None,
             acceptance: Acceptance::Idle,
             request: None,
@@ -156,12 +183,66 @@ impl Session {
             _ => None,
         }
     }
+    pub(super) fn trigger_pending(&self) -> bool {
+        self.triggered && (self.language.pending() || self.words.pending())
+    }
+
+    /// Only provider deliveries change row order. Keep the original item owners
+    /// and ordinals, and look up a deliberate choice by identity, never by rank.
+    pub(super) fn providers_changed(&mut self) {
+        self.word_rows = self
+            .language()
+            .zip(self.words())
+            .and_then(|(language, words)| {
+                if language.items.items.is_empty() || words.items.is_empty() {
+                    return None;
+                }
+                let mut names: Vec<_> = language
+                    .items
+                    .items
+                    .iter()
+                    .map(|entry| {
+                        let label = entry.item.label();
+                        // A call label (e.g. rust-analyzer's `push(…)`) offers the
+                        // method name. Neither a fuzzy match nor filterText is a name.
+                        label.split_once('(').map_or(label, |(name, _)| name)
+                    })
+                    .collect();
+                names.sort_unstable();
+                Some(
+                    words
+                        .items
+                        .iter()
+                        .enumerate()
+                        .filter_map(|(index, word)| {
+                            names
+                                .binary_search(&word.text.as_ref())
+                                .is_err()
+                                .then_some(index)
+                        })
+                        .collect(),
+                )
+            });
+        self.selected_index = match &self.selection {
+            Selection::Chosen { key, .. } => (0..self.count()).find(|&index| {
+                self.candidate(index)
+                    .is_some_and(|candidate| candidate.matches(key))
+            }),
+            Selection::None | Selection::Awaiting(_) | Selection::Suggested { .. } => None,
+        };
+    }
+
     pub(crate) fn count(&self) -> usize {
+        let words = self.word_rows.as_ref().map_or_else(
+            || {
+                self.words()
+                    .map_or(0, |suggestions| suggestions.items.len())
+            },
+            Vec::len,
+        );
         self.language()
             .map_or(0, |suggestions| suggestions.items.items.len())
-            + self
-                .words()
-                .map_or(0, |suggestions| suggestions.items.len())
+            + words
     }
     pub(crate) fn candidate(&self, index: usize) -> Option<Candidate<'_>> {
         let language = self.language();
@@ -173,20 +254,35 @@ impl Session {
                 suggestions: language,
             })
         } else {
-            self.words()?
-                .items
-                .get(index - language_len)
-                .map(Candidate::Word)
+            let index = index - language_len;
+            let word = match &self.word_rows {
+                Some(rows) => *rows.get(index)?,
+                None => index,
+            };
+            self.words()?.items.get(word).map(Candidate::Word)
         }
+    }
+    pub(super) fn choose(&mut self, index: usize, key: CandidateKey, generation: WorkerId) {
+        debug_assert!(self
+            .candidate(index)
+            .is_some_and(|candidate| candidate.matches(&key)));
+        self.selection = Selection::Chosen { key, generation };
+        self.selected_index = Some(index);
+    }
+    pub(super) fn focused(&self) -> Option<(usize, Candidate<'_>)> {
+        if let Selection::Suggested { key, .. } = &self.selection {
+            let row = self.candidate(0)?;
+            return row.matches(key).then_some((0, row));
+        }
+        self.selected()
     }
     pub(crate) fn selected(&self) -> Option<(usize, Candidate<'_>)> {
         let Selection::Chosen { key, .. } = &self.selection else {
             return None;
         };
-        (0..self.count()).find_map(|index| {
-            let candidate = self.candidate(index)?;
-            candidate.matches(key).then_some((index, candidate))
-        })
+        let index = self.selected_index?;
+        let candidate = self.candidate(index)?;
+        candidate.matches(key).then_some((index, candidate))
     }
     pub(crate) fn resolved_item(&self, candidate: &CandidateKey) -> Option<&Arc<CompletionItem>> {
         let ResolveState::Complete(delivery) = &self.resolve else {
@@ -208,13 +304,8 @@ impl Session {
         }
     }
     pub(crate) fn documentation_pending(&self) -> bool {
-        let (
-            Selection::Chosen {
-                key: CandidateKey::Language { .. },
-                generation,
-            },
-            Some(work),
-        ) = (&self.selection, self.preparation)
+        let (Some((CandidateKey::Language { .. }, generation)), Some(work)) =
+            (self.selection.owner(), self.preparation)
         else {
             return false;
         };
@@ -222,7 +313,7 @@ impl Session {
             return false;
         }
         let scope = super::model::DeliveryScope::Preparation {
-            selection: *generation,
+            selection: generation,
             work,
         };
         self.documentation

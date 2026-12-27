@@ -102,9 +102,9 @@ Deliberate differences or Search patterns; any other difference is a bug.
 - `✓ ctrl-x ctrl-o` — language-service completion
 - `✓ ctrl-n ctrl-p` — source words; choose next/previous completion
 - `✓ up down` — choose completion when open; otherwise move the caret
-- `✓ ctrl-y` — accept choice
+- `✓ ctrl-y` — accept the choice or first suggestion
 - `✓ ctrl-e` — dismiss
-- `✓ tab s-tab` — indent/dedent; with the menu open, cycle candidates with a live preview
+- `✓ tab s-tab` — indent/dedent; with the menu open, choose and cycle (preview buffer words)
 - `✓ esc` — dismiss completion and enter Normal mode in one event (one undo unit)
 - `✓ backspace` — delete back
 - `✓ enter` — new line (auto-indent); accept completion only after deliberate selection

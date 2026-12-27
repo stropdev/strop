@@ -9,6 +9,7 @@ use strop_lsp::completion::CompletionItemKind as Kind;
 pub struct CompletionMenu<'a> {
     session: &'a Session,
     prefix: ropey::RopeSlice<'a>,
+    pub(crate) displayed: ropey::RopeSlice<'a>,
 }
 pub struct CompletionRow<'a> {
     pub label: &'a str,
@@ -29,6 +30,31 @@ pub struct CompletionProviderStatus<'a> {
     pub explanation: &'a str,
 }
 
+impl CompletionRow<'_> {
+    /// Protocol labels can include a call suffix, and a resolved detail can
+    /// repeat the entire declaration. Show the name only once.
+    pub(crate) fn signature(&self) -> (&str, &str) {
+        if !matches!(self.kind, "method" | "function" | "constructor") {
+            return (self.label, self.detail);
+        }
+        let (name, suffix) = self
+            .label
+            .find('(')
+            .map_or((self.label, ""), |at| self.label.split_at(at));
+        if let Some(at) = self.detail.find('(') {
+            return (name, self.detail.split_at(at).1);
+        }
+        (
+            name,
+            if suffix.is_empty() {
+                self.detail
+            } else {
+                suffix
+            },
+        )
+    }
+}
+
 impl Editor {
     pub fn completion_menu(&self) -> Option<CompletionMenu<'_>> {
         let session = self.completion.session.as_ref()?;
@@ -41,26 +67,42 @@ impl Editor {
                 .still_owns(self, self.completion.settings_generation);
         if !owns
             || session.language().is_some_and(|language| {
-                !language
-                    .owner
-                    .owns(self, &session.query.context, language.origin.stamp)
+                session.preview.is_none()
+                    && !language
+                        .owner
+                        .owns(self, &session.query.context, language.origin.stamp)
             })
-            || (!session.query.context.invocation.manual() && session.count() == 0)
+            || (!session.query.context.invocation.manual()
+                && session.count() == 0
+                && !session.trigger_pending())
         {
             return None;
         }
         let primary = session.query.context.primary()?;
         let source = self.docs.get(primary.source)?;
-        // The original context offsets can exceed the previewed buffer;
-        // clamp to a valid empty prefix rather than hiding the menu.
-        let len = source.buf().len_bytes();
-        let (start, caret) = (primary.start.min(len), primary.caret.min(len));
-        let prefix = source
-            .buf()
-            .text()
-            .get_byte_slice(start..caret)
-            .or_else(|| source.buf().text().get_byte_slice(0..0))?;
-        Some(CompletionMenu { session, prefix })
+        let original = session
+            .preview
+            .as_ref()
+            .map_or(source.buf().text(), |preview| &preview.original);
+        let prefix = original.get_byte_slice(primary.start..primary.caret)?;
+        let displayed = match &session.preview {
+            None => prefix,
+            Some(preview) => {
+                let caret = self.head();
+                let start = preview
+                    .inverse
+                    .iter()
+                    .find(|edit| edit.range.end.get() == caret)
+                    .map_or(caret, |edit| edit.range.start.get());
+                let line = self.buf().line_start(self.buf().line_of(caret));
+                self.buf().text().get_byte_slice(start.max(line)..caret)?
+            }
+        };
+        Some(CompletionMenu {
+            session,
+            prefix,
+            displayed,
+        })
     }
 
     /// Bounded logical presentation for semantic UI and forensic observations.
@@ -171,9 +213,22 @@ impl<'a> CompletionMenu<'a> {
                 unsupported: None,
             },
             Candidate::Language { entry, .. } => {
-                let item = &entry.item.protocol();
-                let unsupported =
-                    super::acceptance::unsupported_item(&entry.item).map(|refusal| match refusal {
+                let item = entry.item.protocol();
+                let resolved = self
+                    .session
+                    .selection
+                    .owner()
+                    .filter(|(key, _)| candidate.matches(key))
+                    .and_then(|(key, _)| self.session.resolved_item(key))
+                    .map(|item| item.protocol());
+                let unsupported = super::acceptance::unsupported_item(&entry.item)
+                    .or_else(|| {
+                        resolved?
+                            .command
+                            .as_ref()
+                            .map(|_| super::acceptance::UnsupportedItem::Command)
+                    })
+                    .map(|refusal| match refusal {
                         super::acceptance::UnsupportedItem::Snippet => "snippet unsupported",
                         super::acceptance::UnsupportedItem::WhitespaceMode => {
                             "whitespace adjustment unsupported"
@@ -184,7 +239,11 @@ impl<'a> CompletionMenu<'a> {
                     label: entry.item.label(),
                     kind: kind(item.kind),
                     source: "lsp",
-                    detail: item.detail.as_deref().unwrap_or(""),
+                    detail: resolved
+                        .and_then(|item| item.detail.as_deref())
+                        .or(item.detail.as_deref())
+                        .or_else(|| item.label_details.as_ref()?.detail.as_deref())
+                        .unwrap_or(""),
                     unsupported,
                 }
             }
@@ -208,6 +267,9 @@ impl<'a> CompletionMenu<'a> {
             || self.session.words().is_some_and(|words| {
                 words.truncated || words.coverage == super::words::IndexCoverage::Limited
             })
+    }
+    pub(crate) fn previewing(&self) -> bool {
+        self.session.preview.is_some()
     }
     pub(crate) fn action_status(&self) -> Option<&'static str> {
         match &self.session.acceptance {
@@ -296,29 +358,29 @@ fn bounded_label(text: &str) -> &str {
 
 fn kind(kind: Option<Kind>) -> &'static str {
     match kind {
-        Some(Kind::METHOD) => "meth",
-        Some(Kind::FUNCTION) => "func",
-        Some(Kind::CONSTRUCTOR) => "ctor",
+        Some(Kind::METHOD) => "method",
+        Some(Kind::FUNCTION) => "function",
+        Some(Kind::CONSTRUCTOR) => "constructor",
         Some(Kind::FIELD) => "field",
-        Some(Kind::VARIABLE) => "var",
+        Some(Kind::VARIABLE) => "variable",
         Some(Kind::CLASS) => "class",
-        Some(Kind::INTERFACE) => "iface",
-        Some(Kind::MODULE) => "mod",
-        Some(Kind::PROPERTY) => "prop",
+        Some(Kind::INTERFACE) => "interface",
+        Some(Kind::MODULE) => "module",
+        Some(Kind::PROPERTY) => "property",
         Some(Kind::UNIT) => "unit",
         Some(Kind::VALUE) => "value",
         Some(Kind::ENUM) => "enum",
-        Some(Kind::KEYWORD) => "key",
-        Some(Kind::SNIPPET) => "snip",
+        Some(Kind::KEYWORD) => "keyword",
+        Some(Kind::SNIPPET) => "snippet",
         Some(Kind::COLOR) => "color",
         Some(Kind::FILE) => "file",
-        Some(Kind::REFERENCE) => "ref",
-        Some(Kind::FOLDER) => "dir",
+        Some(Kind::REFERENCE) => "reference",
+        Some(Kind::FOLDER) => "folder",
         Some(Kind::ENUM_MEMBER) => "enum",
         Some(Kind::CONSTANT) => "const",
         Some(Kind::STRUCT) => "struct",
         Some(Kind::EVENT) => "event",
-        Some(Kind::OPERATOR) => "op",
+        Some(Kind::OPERATOR) => "operator",
         Some(Kind::TYPE_PARAMETER) => "type",
         _ => "text",
     }
