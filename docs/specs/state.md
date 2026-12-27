@@ -71,7 +71,7 @@ Line numbers are in `editor/mod.rs` at `51adeb18`. A group is defined in the nex
 | `panes` | 319 | engine | `E-core` | document, selections, jump list, viewport |
 | `active_pane` | 320 | engine | `E-core` | becomes a stable pane identifier |
 | `tabs` | 324 | engine | `E-core` | |
-| `config` | 328 | engine | `E-core` | data; the loader goes to the server (#500) |
+| `config` | 328 | engine | `E-core` | `Config` data; `strop_server::config::load` reads the user file at startup (D-076) |
 | `session_policy` | 331 | engine | `E-core` | |
 | `message` | 214 | engine | `E-status` | becomes a typed `Status`; written at about 610 sites in 116 files |
 | `feedback` | 215 | engine | `E-status` | |
@@ -209,7 +209,7 @@ The three remaining rows are the remote families, deleted by #423 before this st
 
 | # | What | Size |
 |---|---|---|
-| 1 | `config.rs`: `Config` data stays, the loader moves | 682 lines, 30 references from other modules |
+| 1 | Done: `strop-server/src/config.rs` resolves the path, reads and parses TOML. `strop-engine` owns `Config`, its validation and the pure knob report; the CLI prints it. | One module in each crate |
 | 2 | Startup values and the clock: the current directory (`editor/mod.rs:385`), `HOME` (`ex/directory.rs:18`), the environment capture (`filesystem/mod.rs:87`), `now_ms` (`recovery/store.rs:324`) | 6 sites |
 | 3 | Recovery store and session persistence become `Job::Persist` | `recovery/store.rs` 325, `recovery/surface.rs` 538, `session.rs` 475, `session/persistence.rs` 96 |
 | 4 | Clipboard, the shell process, native open | `registers/clipboard.rs` 120, `shell/process.rs` 396, `io/native.rs` 269 |

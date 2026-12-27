@@ -8,7 +8,8 @@ mod system_clipboard;
 pub mod terminal;
 mod update;
 
-use strop_engine::{config, editor, files, keymap, session};
+use strop_engine::{editor, files, keymap, session};
+use strop_server::config;
 
 use std::error::Error;
 use std::io::{self, IsTerminal, Read, Write};
@@ -114,12 +115,12 @@ fn execute(
         cli::Command::Version => println!("strop {}", env!("CARGO_PKG_VERSION")),
         cli::Command::Compat => print!("{}", keymap::compat_report()),
         cli::Command::Config => {
-            let (configuration, error) = config::Config::load();
+            let (configuration, error) = config::load();
             if let Some(error) = error {
                 eprintln!("warning: {error}");
             }
-            println!("strop config ({}):", config_path_display());
-            configuration.print_knobs();
+            println!("strop config ({}):", config::path_display());
+            print!("{}", configuration.knob_report());
         }
         cli::Command::Update { check_only } => update::update(check_only)?,
         cli::Command::Session(command) => {
@@ -150,7 +151,7 @@ fn execute(
             } = initial_editor(&path, readonly, stdin)?;
             editor.set_terminal_capture(terminal_capture);
             editor.set_terminal_keyboard(strop_terminal::model::SUPPORTED_KEYBOARD_FLAGS)?;
-            let (configuration, error) = config::Config::load();
+            let (configuration, error) = config::load();
             editor.set_theme(theme_flag.unwrap_or(configuration.theme));
             editor.set_config(configuration);
             editor.reresolve_indents();
@@ -225,7 +226,7 @@ fn prepared_editor(
     if bridge {
         editor.set_terminal_keyboard(strop_terminal::model::SUPPORTED_KEYBOARD_FLAGS)?;
     }
-    let (configuration, error) = config::Config::load();
+    let (configuration, error) = config::load();
     editor.set_theme(theme_flag.unwrap_or(configuration.theme));
     editor.set_config(configuration);
     editor.reresolve_indents();
@@ -501,14 +502,4 @@ fn print_help() {
         "  Remote URL: ssh://[user@]host[:port]/absolute/path[:LINE]\n  Keys: Space ? in the editor · Themes: :theme · Config: strop config\n  Terminal needs (true colour, optional kitty keys): docs/your-terminal.md\n  Docs: https://strop.dev · https://github.com/stropdev/strop\n",
     ));
     print!("{out}");
-}
-
-fn config_path_display() -> String {
-    std::env::var_os("XDG_CONFIG_HOME")
-        .map(std::path::PathBuf::from)
-        .or_else(|| {
-            std::env::var_os("HOME").map(|home| std::path::PathBuf::from(home).join(".config"))
-        })
-        .map(|path| path.join("strop/config.toml").display().to_string())
-        .unwrap_or_else(|| "no config dir".into())
 }
