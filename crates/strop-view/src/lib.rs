@@ -177,7 +177,13 @@ pub(crate) fn render(
     blame_card::render_blame_card(view.cards.blame.as_ref(), &t, frame);
     hover_card::render(view.cards.under.as_deref(), &t, frame, pane_area, caret);
     completion::render(view.completion.as_ref(), &t, frame, pane_area, caret);
-    which_key::render_which_key(view.which_key.as_ref(), view.echo.as_ref(), &t, frame);
+    which_key::render_which_key(
+        view.which_key.as_ref(),
+        view.echo.as_ref(),
+        &t,
+        frame,
+        caret,
+    );
     // The active key row is never part of a dimmed picker backdrop.
     statusline::render(view.bottom.as_ref(), &t, frame, area);
     // Every widget can display external text (paths, LSP messages, shell output).

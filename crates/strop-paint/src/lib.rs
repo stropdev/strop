@@ -10,6 +10,7 @@ pub mod geometry;
 pub mod git;
 pub mod help;
 pub mod hunks;
+pub mod key_cards;
 pub mod keyrow;
 pub mod marks;
 pub mod notation;
@@ -85,6 +86,8 @@ pub struct Card {
 /// planned binding, shown muted.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CardRow {
+    /// A single, unnamed group is enough for object and register cards.
+    pub group: &'static str,
     pub key: String,
     pub label: String,
     pub live: bool,
@@ -93,6 +96,7 @@ pub struct CardRow {
 impl CardRow {
     pub fn new(key: impl Into<String>, label: impl Into<String>) -> Self {
         Self {
+            group: "",
             key: key.into(),
             label: label.into(),
             live: true,
@@ -442,7 +446,7 @@ impl CompletionView {
 }
 
 /// The widest a which-key card label may be, in cells.
-pub const LABEL_CELLS: usize = 28;
+pub const LABEL_CELLS: usize = 18;
 
 /// The insert completion chords, shared by the keymap's binding rows and
 /// the completion key row so both always agree.

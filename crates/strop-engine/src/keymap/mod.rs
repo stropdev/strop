@@ -118,9 +118,11 @@ pub enum AbsorbKind {
 pub struct Binding {
     pub keys: &'static str,
     pub desc: &'static str,
-    /// One short label per key the row expands to, for the which-key
-    /// cards (at most `LABEL_CELLS` cells each); empty when the
-    /// description is the label. Help keeps the description.
+    /// Named card group; independent of the full help section.
+    pub group: &'static str,
+    /// Short name of the action or the prefix leading to its alternatives.
+    pub card: &'static str,
+    /// Optional overrides, one per expanded sequence, for its final key.
     pub labels: &'static [&'static str],
     /// Section ids (`SECTIONS`); the first is the row's home group.
     pub sections: &'static [&'static str],
@@ -138,8 +140,8 @@ pub struct Binding {
 /// The widest a card label may be.
 pub use strop_paint::LABEL_CELLS;
 
-/// A help/which-key group: the stable id rows name and the title the
-/// help buffer prints. Order here is the curated reading order.
+/// A help section: the stable id rows name and the title the help
+/// buffer prints. Card groups have their own reading order below.
 pub(crate) struct Section {
     pub id: &'static str,
     pub title: &'static str,
@@ -194,6 +196,34 @@ pub(crate) const SECTIONS: &[Section] = &[
         id: "cmdline",
         title: "Command line",
     },
+];
+
+/// Card reading order, not a second list of bindings. Within each group,
+/// familiar actions come first; new suffixes keep their table order after
+/// these preferences. No preference can create or suppress a key.
+pub(crate) const CARD_GROUPS: &[(&str, &[&str])] = &[
+    ("Find", &["f", "b", "/", "R", "e", "s", "S", "j"]),
+    ("Code", &["a", "k", "d", "m", "u", "|"]),
+    ("Open", &["g", "t", "o", "w", "?"]),
+    (
+        "Go to",
+        &["d", "D", "y", "I", "ri", "rr", "s", "g", ";", ","],
+    ),
+    ("Move", &["e", "E", "_", "0", "^", "$", "j", "k"]),
+    ("Change", &["c", "J", "u", "U", "~", "?", "p", "P", "&"]),
+    ("Select", &["v", "n", "N", "b", "B", "i"]),
+    ("More", &["ra", "rn", "m<a>", "*", "#", "t", "T", "tab"]),
+    ("Edit", &[]),
+    ("Visual", &[]),
+    ("Insert", &[]),
+    ("Search", &[]),
+    ("Window", &[]),
+    ("Git", &[]),
+    ("List", &[]),
+    ("Command", &[]),
+    ("Folder", &[]),
+    ("Terminal", &[]),
+    ("Match", &[]),
 ];
 
 impl Section {

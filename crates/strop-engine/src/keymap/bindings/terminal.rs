@@ -6,6 +6,8 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: ":terminal [cmd] :term",
         desc: "new shell (or cmd) in this pane; space t opens one in a split below",
+        group: "Terminal",
+        card: "open terminal",
         labels: &[],
         sections: &["terminal"],
         live: true,
@@ -16,6 +18,8 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "ctrl-\\ ctrl-n",
         desc: "TERMINAL → NORMAL: a live buffer that follows output while the cursor is on the last line; k stops, G resumes",
+        group: "Terminal",
+        card: "enter normal mode",
         labels: &[],
         sections: &["terminal"],
         live: true,
@@ -26,6 +30,8 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "i I a A",
         desc: "NORMAL → TERMINAL at the child's cursor; every key goes to the child, Esc and ctrl-w included",
+        group: "Terminal",
+        card: "resume input",
         labels: &[],
         sections: &["terminal"],
         live: true,
@@ -36,6 +42,8 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: ":q :bd!",
         desc: ":q hides a running terminal (space b returns), :bd! stops it; :qa refuses while terminals run, :qa! stops them",
+        group: "Terminal",
+        card: "hide or stop",
         labels: &[],
         sections: &["terminal"],
         live: true,
@@ -46,6 +54,8 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: ":r !cmd",
         desc: "insert a command's output below the cursor",
+        group: "Terminal",
+        card: "insert output",
         labels: &[],
         sections: &["terminal"],
         live: true,

@@ -86,4 +86,14 @@ flag the modeline scope separator at column 38, row 29 for contrast (#1061).
 The card and diagnostic did not trigger those warnings. This is not an
 exact match.
 
+`keys-space-new` and `keys-g-new` show the pending prefixes in Tally at
+100×30. Space has all 19 choices on the same rows as the mock, with
+`text in project` shortened to meet the label limit. The `g` card shows
+all 41 choices in five columns. It starts one line higher because `I` and
+`ri` are distinct spellings, each with a row. The selection actions name
+matches rather than just words. Both captures keep the source caret,
+ordinary pending-key ink, equal ink for keys and labels, and the editor's
+source highlighting and rail. Neither is an exact match. The three other
+palettes agree with the captures, including the contrast checks.
+
 Add other scripts with their issue. Set `matched = true` only after reviewing the report and pictures per [mocks.md](../../../../docs/rfcs/2026-12-25-next-release-design/mocks.md). `gate` runs these comparisons in the hosted unit-differential lane. No target is accepted by default.

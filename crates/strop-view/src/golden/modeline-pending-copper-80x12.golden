@@ -2,24 +2,24 @@
    2  let value_1 = alpha + beta * 1;                                          ▐
    3  let value_2 = alpha + beta * 2;                                           
    4  let value_3 = alpha + beta * 3;                                           
-   5  let value_4 = delete                                                      
-   6  let value_5 =         d  whole line                                       
-   7  let value_6 =         i  inside…                                          
-   8  let value_7 =         a  around…                                          
-   9  let value_8 =   w b e $  a motion: w b e $ G f t / …                      
-  10  let value_9 =                                                             
-  11  let value_10 = alpha + beta * 10;                                         
+   5  let value_4 = alpha + beta * 4;                                           
+   6  let value_5 = alpha + beta * 5;                                           
+─ delete ───────────────────────────────────────────────────────────────────────
+  d          whole line                                                         
+  i          inside…                                                            
+  a          around…                                                            
+  w b e $ …  a motion                                                           
  PENDING   …r/statusline/layout.rs  "a3d  ●1 ▲2  feature/modeline-design   1:1  
 
   0: 1:#968f85/#262422+b 4:#1f130b/#e8985f+b 1:#e8985f/#262422 31:#efebe3/#262422 42:#262422/#262422 1:#807b75/#201e1c
   1: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 31:#efebe3/#201e1c 42:reset/#201e1c 1:#807b75/#201e1c
   2: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 31:#efebe3/#201e1c 42:reset/#201e1c 1:reset/reset
   3: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 31:#efebe3/#201e1c 42:reset/#201e1c 1:reset/reset
-  4: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 13:#efebe3/#201e1c 8:#efebe3/#2a2826+b 33:reset/#2a2826 19:reset/#201e1c 1:reset/reset
-  5: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 13:#efebe3/#201e1c 2:reset/#2a2826 9:#efebe3/#35322f+b 11:#efebe3/#2a2826 19:reset/#2a2826 19:reset/#201e1c 1:reset/reset
-  6: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 13:#efebe3/#201e1c 2:reset/#2a2826 9:#efebe3/#35322f+b 8:#efebe3/#2a2826 22:reset/#2a2826 19:reset/#201e1c 1:reset/reset
-  7: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 13:#efebe3/#201e1c 2:reset/#2a2826 9:#efebe3/#35322f+b 8:#efebe3/#2a2826 22:reset/#2a2826 19:reset/#201e1c 1:reset/reset
-  8: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 13:#efebe3/#201e1c 2:reset/#2a2826 9:#efebe3/#35322f+b 28:#efebe3/#2a2826 2:reset/#2a2826 19:reset/#201e1c 1:reset/reset
-  9: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 13:#efebe3/#201e1c 41:reset/#2a2826 19:reset/#201e1c 1:reset/reset
- 10: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 33:#efebe3/#201e1c 40:reset/#201e1c 1:reset/reset
+  4: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 31:#efebe3/#201e1c 42:reset/#201e1c 1:reset/reset
+  5: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 31:#efebe3/#201e1c 42:reset/#201e1c 1:reset/reset
+  6: 1:#403d39/#2a2826 1:reset/#2a2826 6:#efebe3/#2a2826+b 1:reset/#2a2826 71:#403d39/#2a2826
+  7: 2:reset/#2a2826 1:#efebe3/#2a2826+b 10:reset/#2a2826 10:#efebe3/#2a2826 57:reset/#2a2826
+  8: 2:reset/#2a2826 1:#efebe3/#2a2826+b 10:reset/#2a2826 7:#efebe3/#2a2826 60:reset/#2a2826
+  9: 2:reset/#2a2826 1:#efebe3/#2a2826+b 10:reset/#2a2826 7:#efebe3/#2a2826 60:reset/#2a2826
+ 10: 2:reset/#2a2826 9:#efebe3/#2a2826+b 2:reset/#2a2826 8:#efebe3/#2a2826 59:reset/#2a2826
  11: 10:#1f130b/#eeb480+b 1:reset/#2a2826 14:#968f85/#2a2826 9:#efebe3/#2a2826+b 2:reset/#2a2826 4:#efebe3/#2a2826+b 2:reset/#2a2826 2:#ef9584/#2a2826 1:reset/#2a2826 2:#eeb480/#2a2826 2:reset/#2a2826 23:#968f85/#2a2826 2:reset/#2a2826 6:#e8985f/#2a2826+b

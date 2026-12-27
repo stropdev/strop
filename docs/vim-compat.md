@@ -285,6 +285,94 @@ Deliberate differences or Search patterns; any other difference is a bug.
 - `✓ enter` — in the command-line window: run the cursor's line (Insert too)
 - `✓ ctrl-c :q` — in the command-line window: close it
 
+## Pending key cards
+
+In Normal mode, press the prefix, then a key in its group. `Space ?` gives the full descriptions.
+
+### `Space` — Find
+
+- `f` — file
+- `b` — open buffer
+- `/` — text in project
+- `R` — find and replace
+- `e` — this folder
+- `s` — symbol in file
+- `S` — symbol in project
+- `j` — jump list
+
+### `Space` — Code
+
+- `a` — actions here
+- `k` — hover docs
+- `d` — diagnostics
+- `m` — selections …
+- `u` — undo tree
+- `|` — pipe to shell
+
+### `Space` — Open
+
+- `g` — git …
+- `t` — terminal below
+- `o` — remote host
+- `w` — window …
+- `?` — every key
+
+### `g` — Go to
+
+- `d` — definition
+- `D` — declaration
+- `y` — type
+- `I` — implementers
+- `ri` — implementations
+- `rr` — references
+- `s` — source/header
+- `g` — top of file
+- `;` — older change
+- `,` — newer change
+
+### `g` — Move
+
+- `e` — word end back
+- `E` — WORD end back
+- `_` — last non-blank
+- `0` — line start
+- `^` — first non-blank
+- `$` — line end
+- `j` — screen line down
+- `k` — screen line up
+
+### `g` — Change
+
+- `c` — comment
+- `J` — join as is
+- `u` — lowercase
+- `U` — uppercase
+- `~` — toggle case
+- `?` — rot13
+- `p` — put, go after
+- `P` — before, same
+- `&` — repeat last :s
+
+### `g` — Select
+
+- `v` — last visual
+- `n` — next match
+- `N` — previous match
+- `b` — add next match
+- `B` — add all matches
+- `i` — insert again
+
+### `g` — More
+
+- `ra` — actions
+- `rn` — rename
+- `m<a>` — set mark
+- `*` — word, loose
+- `#` — back, loose
+- `t` — next tab
+- `T` — prior tab
+- `tab` — last tab
+
 ## Command line: text
 
 - `✓ :s/pat/new/[flags]` — replace matches, with a live preview (flags g i I c n &)

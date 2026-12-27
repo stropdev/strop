@@ -21,12 +21,12 @@
 ~                                                                                                   
 ~                                                                                                   
 ~                                                                                                   
-~                                  m                                                                
-~                                    s  surround…                                                   
-~                                    r  replace pair…                                               
-~                                    d  delete pair…                                                
 ~                                                                                                   
 ~                                                                                                   
+─ m ────────────────────────────────────────────────────────────────────────────────────────────────
+  s  surround…                                                                                      
+  r  replace pair…                                                                                  
+  d  delete pair…                                                                                   
  PENDING   src/render/statusline.rs                                                 m          1:1  
 
   0: 1:#968f85/#262422+b 4:#1f130b/#e8985f+b 1:#e8985f/#262422 51:#968f85/#262422+i 42:#262422/#262422 1:reset/reset
@@ -52,10 +52,10 @@
  20: 1:#625d57/#201e1c 98:reset/#201e1c 1:reset/reset
  21: 1:#625d57/#201e1c 98:reset/#201e1c 1:reset/reset
  22: 1:#625d57/#201e1c 98:reset/#201e1c 1:reset/reset
- 23: 1:#625d57/#201e1c 33:reset/#201e1c 3:#efebe3/#2a2826+b 29:reset/#2a2826 33:reset/#201e1c 1:reset/reset
- 24: 1:#625d57/#201e1c 33:reset/#201e1c 2:reset/#2a2826 3:#efebe3/#35322f+b 10:#efebe3/#2a2826 17:reset/#2a2826 33:reset/#201e1c 1:reset/reset
- 25: 1:#625d57/#201e1c 33:reset/#201e1c 2:reset/#2a2826 3:#efebe3/#35322f+b 14:#efebe3/#2a2826 13:reset/#2a2826 33:reset/#201e1c 1:reset/reset
- 26: 1:#625d57/#201e1c 33:reset/#201e1c 2:reset/#2a2826 3:#efebe3/#35322f+b 13:#efebe3/#2a2826 14:reset/#2a2826 33:reset/#201e1c 1:reset/reset
- 27: 1:#625d57/#201e1c 33:reset/#201e1c 32:reset/#2a2826 33:reset/#201e1c 1:reset/reset
- 28: 1:#625d57/#201e1c 98:reset/#201e1c 1:reset/reset
+ 23: 1:#625d57/#201e1c 98:reset/#201e1c 1:reset/reset
+ 24: 1:#625d57/#201e1c 98:reset/#201e1c 1:reset/reset
+ 25: 1:#403d39/#2a2826 1:reset/#2a2826 1:#efebe3/#2a2826+b 1:reset/#2a2826 96:#403d39/#2a2826
+ 26: 2:reset/#2a2826 1:#efebe3/#2a2826+b 2:reset/#2a2826 9:#efebe3/#2a2826 86:reset/#2a2826
+ 27: 2:reset/#2a2826 1:#efebe3/#2a2826+b 2:reset/#2a2826 13:#efebe3/#2a2826 82:reset/#2a2826
+ 28: 2:reset/#2a2826 1:#efebe3/#2a2826+b 2:reset/#2a2826 12:#efebe3/#2a2826 83:reset/#2a2826
  29: 10:#1f130b/#eeb480+b 1:reset/#2a2826 11:#968f85/#2a2826 13:#efebe3/#2a2826+b 49:reset/#2a2826 1:#efebe3/#2a2826+b 9:reset/#2a2826 6:#e8985f/#2a2826+b

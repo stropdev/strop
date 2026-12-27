@@ -110,3 +110,4 @@ All taken by the maintainer on 2026-12-09 (RFC, "Decisions").
 - **D-080** (2026-12-27) Deliver the ordered headless completion stop after native cleanup as well as analysis retirement; never record a race with the worker epilogue as a second shutdown step. (#863)
 - **D-081** (2026-12-27) A [suggested completion](completion-focus.md) can own documentation without owning Enter. Ctrl-Y takes it; Tab chooses and previews only validated edits. (#1042)
 - **D-082** (2026-12-27) Keep the original [hover](under-line.md) page separate from the worker-prepared overlay so Enter is lossless and resize needs no parse. Measure [diagnostic](inline-diagnostics.md) room on the prepared line so the same note never needs both destinations. (#1043)
+- **D-083** (2026-12-27) Keep the short [card label and group](key-cards.md) on each binding beside the full help text. Use weight rather than colour for keys so the accent still marks position. (#1044, #65)

@@ -5,6 +5,8 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "ctrl-d ctrl-u ctrl-f ctrl-b",
         desc: "half/full page scroll (count = lines)",
+        group: "Move",
+        card: "scroll by page",
         labels: &[],
         sections: &["pickers"],
         live: true,
@@ -15,6 +17,8 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "up down left right tab s-tab",
         desc: "picker navigation / arrows = hjkl everywhere",
+        group: "List",
+        card: "navigate picker",
         labels: &[],
         sections: &["pickers"],
         live: true,
@@ -25,6 +29,8 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "alt-v alt-s",
         desc: "open a place in a split to the right / below",
+        group: "List",
+        card: "open in split",
         labels: &[],
         sections: &["pickers"],
         live: true,
@@ -35,6 +41,8 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "ctrl-c",
         desc: "close the whole picker at once",
+        group: "List",
+        card: "close picker",
         labels: &[],
         sections: &["pickers"],
         live: true,
@@ -45,6 +53,8 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "esc",
         desc: "dismiss suggestions; otherwise field keys, then close",
+        group: "List",
+        card: "back one level",
         labels: &[],
         sections: &["pickers"],
         live: true,
@@ -55,6 +65,8 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "ctrl-x",
         desc: "Search: exclude/include match",
+        group: "Search",
+        card: "toggle match",
         labels: &[],
         sections: &["pickers"],
         live: true,
@@ -65,6 +77,8 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "ctrl-space",
         desc: "query field: qualifier, language and value suggestions",
+        group: "List",
+        card: "show suggestions",
         labels: &[],
         sections: &["pickers"],
         live: true,
@@ -75,6 +89,8 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "ctrl-u",
         desc: "query field: clear back to the start",
+        group: "List",
+        card: "clear to start",
         labels: &[],
         sections: &["pickers"],
         live: true,
@@ -85,6 +101,8 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "alt-c alt-w alt-r",
         desc: "Search: match case / whole word / regex",
+        group: "Search",
+        card: "matching options",
         labels: &[],
         sections: &["pickers"],
         live: true,
@@ -95,6 +113,8 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "alt-h alt-i",
         desc: "Files, Search: hidden files / ignored files",
+        group: "List",
+        card: "file visibility",
         labels: &[],
         sections: &["pickers"],
         live: true,
@@ -105,6 +125,8 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "ctrl-d",
         desc: "Search: exclude/include file",
+        group: "Search",
+        card: "toggle file",
         labels: &[],
         sections: &["pickers"],
         live: true,
@@ -115,6 +137,8 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "ctrl-r",
         desc: "input field: insert register {reg} (\" is the last yank/delete)",
+        group: "List",
+        card: "insert register",
         labels: &[],
         sections: &["pickers"],
         live: true,
@@ -125,6 +149,8 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "ctrl-t",
         desc: "Search: toggle replacement",
+        group: "Search",
+        card: "toggle replacement",
         labels: &[],
         sections: &["pickers"],
         live: true,
@@ -135,6 +161,8 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "enter",
         desc: "Search: open the hit and set / to its sole positive term; in With: open the review",
+        group: "Search",
+        card: "open hit or review",
         labels: &[],
         sections: &["pickers"],
         live: true,
@@ -145,6 +173,8 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "ctrl-o",
         desc: "Search: collect included matches",
+        group: "Search",
+        card: "collect matches",
         labels: &[],
         sections: &["pickers"],
         live: true,
