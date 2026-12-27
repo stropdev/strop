@@ -4,6 +4,8 @@ Earlier releases cite designs by number; find the original decision and its deli
 
 ## Unreleased
 
+## 0.84.0 — 2026-12-27
+
 ### Changed
 
 - **Undo tree and revision timestamps** ([#1049](https://github.com/stropdev/strop/issues/1049), [#1067](https://github.com/stropdev/strop/issues/1067)). Each edit stores when it was committed from the action's tick (keeping old sessions compatible). `Space u` renders readable distance (`here`, `1 undo`, `side branch`), relative age, edit summary, line number, a live diff preview of restoring the selected revision, and the `UNDO` bottom row.

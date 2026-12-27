@@ -1,7 +1,7 @@
 # The Windows window
 
 `strop-gui` is a native Windows program that runs strop inside WSL, next to
-your files, and paints its screen in a window of its own. **0.83.0 ships the
+your files, and paints its screen in a window of its own. **0.84.0 ships the
 terminal editor only.** Run `strop` inside WSL or build the preview from
 source on Windows with `cargo build --release --locked` in `crates/strop-gui`.
 The window never installs or replaces anything in WSL.
