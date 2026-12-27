@@ -139,13 +139,15 @@ impl Editor {
 
     /// The message says why a command failed (drawn in error ink).
     pub fn message_failed(&self) -> bool {
-        !self.message.is_empty() && self.message == self.feedback.failure
+        self.current_notice()
+            .is_some_and(|notice| notice.kind == strop_paint::EchoKind::Failed)
     }
 
     /// The admitted message write (0056 AR02): startup/load failures and
     /// host-effect errors surface here; engine handlers keep setting the
     /// field directly.
     pub fn set_message(&mut self, message: impl Into<String>) {
+        self.feedback.notice = None;
         self.message = message.into();
     }
 

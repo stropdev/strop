@@ -123,7 +123,7 @@ pub struct View<'a> {
     /// The command line, while one is open; it has the bottom row.
     pub cmdline: Option<CmdlineView>,
     /// The live message row above the statusline.
-    pub echo: Option<EchoView>,
+    pub echo: Option<EchoView<'a>>,
     /// The active pane's caret cell, if it is on screen.
     pub caret: Option<(u16, u16)>,
     /// The recovery, blame, hover and welcome cards.
@@ -283,15 +283,12 @@ impl MenuItem {
 
 /// The one live message above the statusline: what it is, what it says.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EchoView {
+pub struct EchoView<'a> {
     pub kind: EchoKind,
-    pub text: String,
-    /// A notice's own instruction. Starts a row instead of borrowing
-    /// retained feedback's actions or explanation hint.
-    pub second: Option<String>,
-    /// For retained feedback: whether it has actions (`space a`) rather
-    /// than an explanation (`:explain`).
-    pub actions: bool,
+    pub text: &'a str,
+    pub second: Option<&'a str>,
+    pub hints: &'a [KeyHint],
+    pub right: Option<&'a str>,
 }
 
 /// Which source the echo reads, which decides its glyph and ink.
@@ -301,7 +298,6 @@ pub enum EchoKind {
     Failed,
     /// A command's response.
     Message,
-    Failure,
     Warning,
     Info,
     /// I/O activity.

@@ -7,6 +7,7 @@
 pub(crate) mod actions;
 mod messages;
 mod model;
+mod notice;
 mod store;
 #[cfg(test)]
 mod tests;
@@ -17,6 +18,7 @@ pub use model::{
 };
 
 pub(crate) use model::{FeedbackEvent, FeedbackKind, SaveRetry, TypedAction};
+pub(crate) use notice::Notice;
 pub(crate) use store::FeedbackStore;
 
 use std::path::PathBuf;
@@ -47,10 +49,27 @@ impl Editor {
         self.feedback.log.observe(&self.message, failed);
     }
 
+    pub(crate) fn say(&mut self, notice: Notice) {
+        self.message.clone_from(&notice.text);
+        self.feedback.notice = Some(notice);
+    }
+
+    pub(super) fn current_notice(&self) -> Option<&Notice> {
+        self.feedback
+            .notice
+            .as_ref()
+            .filter(|notice| !self.message.is_empty() && self.message == notice.text)
+    }
+
     /// A command failed: say why, as a failure (plan 0110 §3.2).
     pub(crate) fn fail(&mut self, message: String) {
-        self.feedback.failure.clone_from(&message);
-        self.message = message;
+        self.say(Notice {
+            kind: strop_paint::EchoKind::Failed,
+            text: message,
+            hints: Vec::new(),
+            right: None,
+            second: None,
+        });
     }
 
     /// `:messages`: the retained history as a temporary output buffer.

@@ -12,77 +12,47 @@
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::Paragraph;
+use ratatui::widgets::{Clear, Paragraph};
 use ratatui::Frame;
 use strop_paint::{EchoKind, EchoView};
 
-use super::card::{hint_spans, Hint};
+use super::statusline::key_spans;
 use super::style::Tokens;
 use strop_paint::clip::{width, wrap};
+use strop_paint::keyrow::fit_notice;
 
 struct Echo {
     glyph: &'static str,
     color: Color,
-    text: String,
-    hint: Option<Hint<'static>>,
 }
 
 fn gather(view: &EchoView, t: &Tokens) -> Echo {
     let (glyph, color) = match view.kind {
         // a failed command says so in error ink (0110 §3.2)
-        EchoKind::Failed | EchoKind::Failure => ("✗", t.error),
+        EchoKind::Failed => ("✗", t.error),
         EchoKind::Message => ("›", t.text),
         EchoKind::Warning => ("▲", t.warning),
         EchoKind::Info => ("●", t.info),
         EchoKind::Io => ("…", t.muted),
     };
-    let hint = match view.kind {
-        EchoKind::Failure | EchoKind::Warning | EchoKind::Info => Some(if view.actions {
-            Hint {
-                key: "space a",
-                desc: "actions",
-            }
-        } else {
-            Hint {
-                key: ":explain",
-                desc: "why",
-            }
-        }),
-        EchoKind::Failed | EchoKind::Message | EchoKind::Io => None,
-    }
-    .filter(|_| view.second.is_none());
-    Echo {
-        glyph,
-        color,
-        text: view.text.clone(),
-        hint,
-    }
+    Echo { glyph, color }
 }
 
 /// The most rows a message wraps to before it clips (`:messages` keeps
 /// the whole text).
 const MAX_ROWS: usize = 3;
 
-/// The echo laid out for one width: wrapped body rows and the hint that
-/// rides the last row.
+/// Wrap before fitting hints: a long action can never cost a word.
 struct Layout {
     echo: Echo,
     rows: Vec<String>,
     second_start: Option<usize>,
-    hint: Vec<Span<'static>>,
-    hint_w: usize,
 }
 
-fn layout(view: Option<&EchoView>, t: &Tokens, cells: usize) -> Option<Layout> {
-    let view = view?;
+fn layout(view: &EchoView, t: &Tokens, cells: usize) -> Layout {
     let echo = gather(view, t);
-    let text = strop_core::layout::printable_text(echo.text.replace('\n', " · "));
-    let hint = echo
-        .hint
-        .map(|hint| hint_spans(&[hint], cells.checked_div(2).unwrap_or(0), t))
-        .unwrap_or_default();
-    let hint_w: usize = hint.iter().map(|span| width(&span.content)).sum();
-    let body = cells.saturating_sub(hint_w.saturating_add(3));
+    let text = strop_core::layout::printable_text(view.text.replace('\n', " · "));
+    let body = cells.saturating_sub(3);
     let reserved = usize::from(view.second.is_some());
     let mut rows = wrap(&text, body, MAX_ROWS.saturating_sub(reserved));
     let second_start = view.second.as_ref().map(|second| {
@@ -90,19 +60,18 @@ fn layout(view: Option<&EchoView>, t: &Tokens, cells: usize) -> Option<Layout> {
         rows.extend(wrap(second, body, MAX_ROWS.saturating_sub(start)));
         start
     });
-    Some(Layout {
+    Layout {
         echo,
         rows,
         second_start,
-        hint,
-        hint_w,
-    })
+    }
 }
 
 /// How many rows the echo paints this frame (0 when no message is live):
 /// cards above the statusline make room for them.
 pub(super) fn rows(view: Option<&EchoView>, t: &Tokens, columns: u16) -> u16 {
-    layout(view, t, usize::from(columns)).map_or(0, |layout| {
+    view.map_or(0, |view| {
+        let layout = layout(view, t, usize::from(columns));
         u16::try_from(layout.rows.len().max(1)).unwrap_or(u16::MAX)
     })
 }
@@ -121,9 +90,8 @@ pub(super) fn render(
         return;
     }
     let cells = usize::from(area.width);
-    let Some(layout) = layout(view, t, cells) else {
-        return;
-    };
+    let Some(view) = view else { return };
+    let layout = layout(view, t, cells);
     // never taller than the pane rows above the statusline, minus one
     // row for the cursor line to stay visible
     let fits = usize::from(area.height.saturating_sub(2));
@@ -161,20 +129,17 @@ pub(super) fn render(
         } else {
             Span::styled("   ", style.add_modifier(Modifier::BOLD))
         };
-        let pad = cells.saturating_sub(width(&body).saturating_add(3).saturating_add(if last {
-            layout.hint_w
-        } else {
-            0
-        }));
-        let mut spans = vec![lead, Span::styled(body, style), Span::raw(" ".repeat(pad))];
+        let spare = cells.saturating_sub(width(&body).saturating_add(3));
+        let mut spans = vec![lead, Span::styled(body, style)];
         if last {
-            spans.extend(layout.hint.iter().cloned());
+            spans.extend(key_spans(fit_notice(view.hints, view.right, spare), t));
         }
         let rect = Rect {
             y: top.saturating_add(index),
             height: 1,
             ..area
         };
+        frame.render_widget(Clear, rect);
         frame.render_widget(
             Paragraph::new(Line::from(spans)).style(Style::default().bg(t.surface)),
             rect,

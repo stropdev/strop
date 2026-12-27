@@ -3,48 +3,69 @@
 use super::super::feedback::FeedbackSeverity;
 use super::super::Editor;
 use strop_core::id::{DisplayColumn, DocumentId};
-use strop_paint::{CellRect, EchoKind, EchoView};
+use strop_paint::{CellRect, EchoKind, EchoView, KeyHint};
+
+const ACTIONS: &[KeyHint] = &[KeyHint {
+    keys: "space a",
+    label: "actions",
+    short: None,
+    rank: 0,
+}];
+const EXPLAIN: &[KeyHint] = &[KeyHint {
+    keys: ":explain",
+    label: "why",
+    short: None,
+    rank: 0,
+}];
 
 /// The echo of `editor`; `None` while the picker owns the frame, a terminal
 /// owns the keys, or nothing is live.
-pub fn echo_view(editor: &Editor) -> Option<EchoView> {
+pub fn echo_view(editor: &Editor) -> Option<EchoView<'_>> {
     // the picker owns the frame, and in terminal input the child owns
     // every pane row — its own last line must stay visible
     if editor.picker_open() || editor.terminal_input_active() {
         return None;
     }
     if !editor.message().is_empty() {
-        let second = editor.stage_override_hint().map(str::to_owned);
+        if let Some(notice) = editor.current_notice() {
+            return Some(notice.view());
+        }
+        let second = editor.stage_override_hint();
         return Some(EchoView {
             kind: if second.is_some() {
                 EchoKind::Warning
-            } else if editor.message_failed() {
-                EchoKind::Failed
             } else {
                 EchoKind::Message
             },
-            text: editor.message().to_owned(),
+            text: editor.message(),
             second,
-            actions: false,
+            hints: &[],
+            right: None,
         });
     }
     if let Some(record) = editor.presented_feedback() {
         return Some(EchoView {
             kind: match record.severity() {
-                FeedbackSeverity::Failure => EchoKind::Failure,
+                FeedbackSeverity::Failure => EchoKind::Failed,
                 FeedbackSeverity::Warning => EchoKind::Warning,
                 FeedbackSeverity::Info => EchoKind::Info,
             },
-            text: record.summary().to_owned(),
+            text: record.summary(),
             second: None,
-            actions: editor.presented_feedback_has_actions(),
+            hints: if editor.presented_feedback_has_actions() {
+                ACTIONS
+            } else {
+                EXPLAIN
+            },
+            right: None,
         });
     }
     editor.io_status().map(|status| EchoView {
         kind: EchoKind::Io,
-        text: status.to_owned(),
+        text: status,
         second: None,
-        actions: false,
+        hints: &[],
+        right: None,
     })
 }
 

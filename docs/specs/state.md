@@ -74,7 +74,7 @@ Line numbers are in `editor/mod.rs` at `51adeb18`. A group is defined in the nex
 | `config` | 328 | engine | `E-core` | `Config` data; `strop_server::config::load` reads the user file at startup (D-076) |
 | `session_policy` | 331 | engine | `E-core` | |
 | `message` | 214 | engine | `E-status` | becomes a typed `Status`; written at about 610 sites in 116 files |
-| `feedback` | 215 | engine | `E-status` | |
+| `feedback` | 215 | engine | `E-status` | includes the current typed [notice](notices.md) (group 3a) |
 | `undo_browser` | 199 | engine | `E-edit` | |
 | `selecting` | 207 | engine | `E-edit` | occurrence session, planted cursor |
 | `marks` | 210 | engine | `E-edit` | a position holder ([positions.md](positions.md)) |

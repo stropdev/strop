@@ -118,7 +118,8 @@ A failed save, a failed connection or a terminal that needs a decision
 leaves a message that stays until you deal with it. Moving, searching or a
 later success message does not clear it. `Space a` lists what you can do
 about it (retry, or dismiss the message) and `:explain` shows the full
-detail. Dismissing the message only hides it. It does not cancel anything
+detail. When there is room, the message shows the key for its actions or
+explanation on the right. Dismissing the message only hides it. It does not cancel anything
 and does not mark a save as done. `:messages` lists the last 50 messages.
 
 ## Themes

@@ -19,6 +19,16 @@ fn row(grid: &ratatui::buffer::Buffer, y: u16) -> String {
     crate::row_symbols(grid, y).collect()
 }
 
+#[test]
+fn golden_retained_action_beside_the_message() {
+    let mut editor = Editor::new(Buffer::from_text("scratch\n"));
+    editor.fixture_feedback_info("Remote connection restored");
+    for columns in [36, 80] {
+        let grid = grid(&mut editor, columns, 6);
+        crate::golden::assert_golden(&format!("echo-action-copper-{columns}x6"), &grid);
+    }
+}
+
 /// U1: the response to the last key is never hidden by retained info
 /// feedback — the echo row shows the fresh message first.
 #[test]
@@ -28,7 +38,7 @@ fn a_fresh_message_outranks_retained_info_feedback() {
     let frame = grid(&mut editor, 80, 6);
     let echo = row(&frame, 4);
     assert!(echo.contains("● Remote connection restored"), "{echo:?}");
-    assert!(echo.contains(" space a  actions"), "{echo:?}");
+    assert!(echo.ends_with(" space a actions "), "{echo:?}");
     editor.set_message("unsaved changes — :e! to force");
     let frame = grid(&mut editor, 80, 6);
     let echo = row(&frame, 4);
@@ -61,7 +71,7 @@ fn failures_wear_the_error_glyph_and_an_empty_row_is_not_painted() {
     let frame = grid(&mut editor, 80, 6);
     let echo = row(&frame, 4);
     assert!(echo.contains("✗ local save failed"), "{echo:?}");
-    assert!(echo.contains(" space a  actions"), "{echo:?}");
+    assert!(echo.ends_with(" space a actions "), "{echo:?}");
     let glyph = (0..80).find(|&x| frame[(x, 4)].symbol() == "✗").unwrap();
     assert_eq!(frame[(glyph, 4)].fg, tokens().error);
     assert_eq!(frame[(glyph, 4)].bg, tokens().surface);
@@ -145,9 +155,15 @@ fn the_row_paints_from_a_value_without_an_editor() {
     use strop_paint::{EchoKind, EchoView};
     let view = EchoView {
         kind: EchoKind::Warning,
-        text: "disk is nearly full".to_owned(),
+        text: "disk is nearly full",
         second: None,
-        actions: true,
+        hints: &[strop_paint::KeyHint {
+            keys: "space a",
+            label: "actions",
+            short: None,
+            rank: 0,
+        }],
+        right: None,
     };
     let paint = |caret| {
         let mut terminal = Terminal::new(TestBackend::new(60, 6)).unwrap();
@@ -161,10 +177,56 @@ fn the_row_paints_from_a_value_without_an_editor() {
     let at_bottom = paint(None);
     let echo = row(&at_bottom, 4);
     assert!(echo.contains("▲ disk is nearly full"), "{echo:?}");
-    assert!(echo.contains("space a  actions"), "{echo:?}");
+    assert!(echo.ends_with("space a actions "), "{echo:?}");
     let stepped = paint(Some((2, 4)));
     assert!(!row(&stepped, 4).contains("disk"), "{:?}", row(&stepped, 4));
     assert!(row(&stepped, 3).contains("disk"), "{:?}", row(&stepped, 3));
+}
+
+#[test]
+fn a_notice_keeps_every_word_and_clears_the_old_row_ink() {
+    use ratatui::style::Modifier;
+    use strop_paint::{EchoKind, EchoView, KeyHint};
+    let notice = EchoView {
+        kind: EchoKind::Message,
+        text: "hit 3 of 30",
+        hints: &[KeyHint {
+            keys: "]q",
+            label: "next",
+            short: None,
+            rank: 0,
+        }],
+        right: Some("界"),
+        second: None,
+    };
+    for columns in [14, 24, 48, 100] {
+        let mut terminal = Terminal::new(TestBackend::new(columns, 5)).unwrap();
+        terminal
+            .draw(|frame| {
+                let area = frame.area();
+                for x in 0..columns {
+                    let cell = &mut frame.buffer_mut()[(x, 3)];
+                    cell.set_symbol("X");
+                    cell.modifier = Modifier::ITALIC | Modifier::UNDERLINED;
+                }
+                super::echo::render(Some(&notice), None, &tokens(), frame, area);
+            })
+            .unwrap();
+        let grid = terminal.backend().buffer();
+        let echo = row(grid, 3);
+        assert!(echo.starts_with(" › hit 3 of 30"), "{echo}");
+        assert_eq!(echo.contains("]q next"), columns >= 24, "{echo}");
+        if columns >= 48 {
+            assert!(echo.trim_end().ends_with("]q next  界"), "{echo}");
+        }
+        for x in 0..columns {
+            let cell = &grid[(x, 3)];
+            assert!(!cell
+                .modifier
+                .intersects(Modifier::ITALIC | Modifier::UNDERLINED));
+            assert_ne!(cell.symbol(), "X");
+        }
+    }
 }
 
 #[test]
@@ -172,9 +234,10 @@ fn a_warning_can_own_its_second_line_without_a_feedback_hint() {
     use strop_paint::{EchoKind, EchoView};
     let view = EchoView {
         kind: EchoKind::Warning,
-        text: "c.txt still has a conflict at line 1, so it is not staged".into(),
-        second: Some("s again stages it as it is".into()),
-        actions: false,
+        text: "c.txt still has a conflict at line 1, so it is not staged",
+        second: Some("s again stages it as it is"),
+        hints: &[],
+        right: None,
     };
     let mut terminal = Terminal::new(TestBackend::new(100, 6)).unwrap();
     terminal
