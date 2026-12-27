@@ -40,6 +40,12 @@ impl LogColumns {
     }
 }
 
+/// A ref name as the log displays it: `HEAD -> main` reads as `main`
+/// (the renderer marks the checked-out branch by weight, not prefix text).
+pub fn display_ref(name: &str) -> &str {
+    name.strip_prefix("HEAD -> ").unwrap_or(name)
+}
+
 /// One row's buffer text. A connector row (`|\`) is its graph alone.
 pub fn row_text(row: &LogRow, columns: LogColumns) -> String {
     let Some(commit) = &row.commit else {
@@ -54,7 +60,12 @@ pub fn row_text(row: &LogRow, columns: LogColumns) -> String {
     );
     if !commit.refs.is_empty() {
         text.push('(');
-        text.push_str(&commit.refs.join(", "));
+        for (at, name) in commit.refs.iter().enumerate() {
+            if at > 0 {
+                text.push_str(", ");
+            }
+            text.push_str(display_ref(name));
+        }
         text.push_str(") ");
     }
     text.push_str(&commit.subject);
@@ -107,7 +118,7 @@ mod tests {
         columns.fit(&rows);
         assert_eq!(
             text(&rows, columns),
-            "*   0d21f9e   (HEAD -> main) merge\n\
+            "*   0d21f9e   (main) merge\n\
              |\\\n\
              | * e8c10345  side\n\
              *   8cc6dd6   (tag: v1, origin/main) base\n"

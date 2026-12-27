@@ -146,3 +146,27 @@ fn a_listed_key_does_what_its_command_does() {
         );
     }
 }
+
+#[test]
+fn closest_command_suggests_nearby_typos_and_ignores_far_words() {
+    for (typed, expected) in [
+        ("thme", Some("theme")),
+        ("theem", Some("theme")),
+        ("Theme", Some("theme")),
+        ("wrte", Some("write")),
+        ("wriet", Some("write")),
+        ("quti", Some("quit")),
+        ("hlep", Some("help")),
+        ("formt", Some("format")),
+        ("tabnwe", Some("tabnew")),
+        ("frob", None),
+        ("xyzzy", None),
+        ("foo", None),
+        ("bar", None),
+        ("a", None),
+        ("zz", None),
+        ("this-is-way-too-long-to-match", None),
+    ] {
+        assert_eq!(super::closest_command(typed), expected, ":{typed}");
+    }
+}

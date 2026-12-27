@@ -68,8 +68,8 @@ pub(crate) fn age_words(seconds: i64) -> String {
 }
 
 /// One log row's text spans: the buffer row's own bytes, styled — lane-
-/// coloured graph, the sha grey, refs bold with the branch `HEAD` points
-/// to in text ink, the subject in text — then, for a commit, the
+/// coloured graph, the sha grey, refs in secondary ink with the checked-out
+/// branch in bold text, the subject in text — then, for a commit, the
 /// author and age at the right edge of `cells`.
 pub(crate) fn row_spans(
     t: &Tokens,
@@ -106,29 +106,25 @@ fn pad(spans: &mut Vec<Span<'static>>, cells: usize) {
     }
 }
 
-/// `(HEAD -> main, tag: v1) `: bold `fg.secondary`, the checked-out
-/// branch in bold text.
+/// `(main, tag: v1) `: other refs in regular `fg.secondary`, the checked-out
+/// branch (or detached `HEAD`) in bold `fg.text` without raw `HEAD -> ` text.
 fn refs_spans(t: &Tokens, commit: &LogCommit) -> Vec<Span<'static>> {
     if commit.refs.is_empty() {
         return Vec::new();
     }
-    let quiet = Style::default()
-        .fg(t.secondary)
-        .add_modifier(Modifier::BOLD);
+    let quiet = Style::default().fg(t.secondary);
+    let current = Style::default().fg(t.text).add_modifier(Modifier::BOLD);
     let mut spans = vec![Span::styled("(", quiet)];
     for (at, name) in commit.refs.iter().enumerate() {
         if at > 0 {
             spans.push(Span::styled(", ", quiet));
         }
-        match name.strip_prefix("HEAD -> ") {
-            Some(branch) => {
-                spans.push(Span::styled("HEAD -> ", quiet));
-                spans.push(Span::styled(
-                    branch.to_owned(),
-                    Style::default().fg(t.text).add_modifier(Modifier::BOLD),
-                ));
-            }
-            None => spans.push(Span::styled(name.clone(), quiet)),
+        if let Some(branch) = name.strip_prefix("HEAD -> ") {
+            spans.push(Span::styled(branch.to_owned(), current));
+        } else if name == "HEAD" {
+            spans.push(Span::styled(name.clone(), current));
+        } else {
+            spans.push(Span::styled(name.clone(), quiet));
         }
     }
     spans.push(Span::styled(") ", quiet));
@@ -238,9 +234,17 @@ mod tests {
         assert!(text.ends_with("Ada Example    2m"), "{text}");
         assert_eq!(clip::width(&text), 70);
         let ink = |needle: &str| spans.iter().find(|s| s.content == needle).unwrap().style;
+        assert!(!text.contains("HEAD -> "), "{text}");
         assert_eq!(ink("51b63a8").fg, Some(t.secondary), "the sha is grey");
         assert_eq!(ink("main").fg, Some(t.text), "the branch HEAD is on");
-        assert_eq!(ink("HEAD -> ").fg, Some(t.secondary));
+        assert!(
+            ink("main").add_modifier.contains(Modifier::BOLD),
+            "the current branch is marked by weight"
+        );
+        assert!(
+            !ink("(").add_modifier.contains(Modifier::BOLD),
+            "delimiters stay regular weight"
+        );
         assert_eq!(ink("polish").fg, Some(t.text));
         assert_eq!(ink("Ada Example").fg, Some(t.muted));
         // A branch is text; the graph lanes never take the accent.
@@ -248,6 +252,57 @@ mod tests {
             .iter()
             .filter(|s| "|*/\\".contains(s.content.as_ref()))
             .all(|s| s.style.fg != Some(crate::style::color(t.id.palette().accent))));
+    }
+
+    #[test]
+    fn current_branch_is_marked_by_weight_without_head_arrow() {
+        let t = tokens();
+        let columns = LogColumns {
+            graph: 2,
+            sha: 7,
+            author: 0,
+        };
+        let row = commit(
+            "* ",
+            &["HEAD -> main", "origin/main", "tag: v1"],
+            "release",
+            "Ada",
+            NOW - 60,
+        );
+        let spans = row_spans(&t, &row, columns, 3, NOW, 70);
+        let text = joined(&spans);
+        assert!(
+            text.starts_with(&log_text::row_text(&row, columns)),
+            "{text}"
+        );
+        assert!(!text.contains("HEAD -> "), "{text}");
+        assert!(text.contains("(main, origin/main, tag: v1) "), "{text}");
+        let ink = |needle: &str| spans.iter().find(|s| s.content == needle).unwrap().style;
+        assert_eq!(ink("main").fg, Some(t.text));
+        assert!(ink("main").add_modifier.contains(Modifier::BOLD));
+        for other in ["origin/main", "tag: v1"] {
+            assert_eq!(ink(other).fg, Some(t.secondary), "{other}");
+            assert!(
+                !ink(other).add_modifier.contains(Modifier::BOLD),
+                "{other} should not be bold"
+            );
+        }
+
+        // Detached HEAD stays bold text without a branch arrow.
+        let detached = commit("* ", &["HEAD", "tag: v1"], "detached", "Ada", NOW - 60);
+        let detached_spans = row_spans(&t, &detached, columns, 3, NOW, 70);
+        let detached_ink = |needle: &str| {
+            detached_spans
+                .iter()
+                .find(|s| s.content == needle)
+                .unwrap()
+                .style
+        };
+        assert_eq!(detached_ink("HEAD").fg, Some(t.text));
+        assert!(detached_ink("HEAD").add_modifier.contains(Modifier::BOLD));
+        assert!(!detached_ink("tag: v1")
+            .add_modifier
+            .contains(Modifier::BOLD));
     }
 
     /// A subject too long for the pane is cut with `…` before the fact.

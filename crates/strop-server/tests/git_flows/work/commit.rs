@@ -33,6 +33,40 @@ fn cc_opens_the_message_file_with_the_staged_summary() {
 }
 
 #[test]
+fn commit_message_buffer_has_no_git_gutter_signs() {
+    crate::real_git();
+    let (_dir, mut e) = commit_fixture();
+    write_message(&mut e, "notes: no added bars");
+    strop_engine::editor::test_support::git::pump_hunks(&mut e);
+    assert!(
+        e.hunks().is_empty(),
+        "commit message buffer must not get unstaged added bars"
+    );
+    assert!(
+        e.staged_hunks().is_empty(),
+        "commit message buffer must not get staged bars"
+    );
+    assert!(
+        !e.message().contains("git diff failed"),
+        "unexpected error: {}",
+        e.message()
+    );
+    // Opening COMMIT_EDITMSG directly (outside a Space g c session) also gets no git gutter signs.
+    let (direct_dir, mut direct) = work_fixture();
+    let msg_path = direct_dir.path().join(".git/COMMIT_EDITMSG");
+    std::fs::write(&msg_path, "direct commit message\n").unwrap();
+    direct.open_fixture(&msg_path).unwrap();
+    strop_engine::editor::test_support::git::pump_hunks(&mut direct);
+    assert!(direct.hunks().is_empty());
+    assert!(direct.staged_hunks().is_empty());
+    assert!(
+        !direct.message().contains("git diff failed"),
+        "unexpected error: {}",
+        direct.message()
+    );
+}
+
+#[test]
 fn cc_opens_the_message_when_the_status_refreshed_meanwhile() {
     crate::real_git();
     // writing the template wakes the watcher, and the status buffer

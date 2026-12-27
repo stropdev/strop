@@ -6,6 +6,7 @@ Earlier releases cite designs by number; find the original decision and its deli
 
 ### Changed
 
+- **Flow-review polish** ([#1046](https://github.com/stropdev/strop/issues/1046)). `:s` reports how many changes landed on how many lines, unknown Ex commands suggest the closest typo fix (such as `:thme` → `:theme`), commit buffers no longer paint green added bars, Git log marks the current branch cleanly without `HEAD ->`, and `gd` flashes the destination.
 - **Folder view** ([#1064](https://github.com/stropdev/strop/issues/1064)). Directory buffers show a non-editable folder head line above the numbered names, a `FOLDER` bottom row in Normal mode, `new` and `was <original>` labels on edited rows, and a pending-changes notice naming `:w review them` and `:e! drop them`.
 - **Substitute confirmation** ([#1065](https://github.com/stropdev/strop/issues/1065)). `:s///c` names all five keys on the `CONFIRM` bottom row and shows the replacement question alongside bounded match progress (`3 of 7`, `3 of 1000+`) without scanning an entire large file before the first prompt.
 - **Changed on disk** ([#1063](https://github.com/stropdev/strop/issues/1063)). When a file with unsaved edits changes or is deleted on disk, the warning names both ways out (`:e! take the disk` and `:w! keep yours`, or `:w! write it back` and `:bd! drop buffer`) and repeats them if `:w` is refused or `:explain` is opened.

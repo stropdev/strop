@@ -39,6 +39,14 @@ enum HunkTarget<'a> {
     Stale,
 }
 
+/// Files inside `.git/` or named `COMMIT_EDITMSG` are Git metadata rather
+/// than working-tree files: they have no base to diff against.
+fn is_git_metadata_path(path: &std::path::Path) -> bool {
+    path.components()
+        .any(|component| component == std::path::Component::Normal(std::ffi::OsStr::new(".git")))
+        || path.file_name() == Some(std::ffi::OsStr::new("COMMIT_EDITMSG"))
+}
+
 impl Editor {
     /// Register the next gutter diff. Render-safe (R6): pure checks and
     /// registration only — the diff itself runs on a worker against an
@@ -51,6 +59,10 @@ impl Editor {
             return; // discovery pending (or honestly not a repo)
         };
         let doc = self.current();
+        if self.is_commit_message(doc) {
+            self.cancel_hunk_owner();
+            return;
+        }
         let Some(document) = self.docs.get(doc) else {
             return;
         };
@@ -59,10 +71,20 @@ impl Editor {
         // a remote buffer never contributes a local path spelling
         let file = match &document.source {
             super::document::DocumentSource::Remote(remote) => {
+                if is_git_metadata_path(remote.file.path()) {
+                    self.cancel_hunk_owner();
+                    return;
+                }
                 FileTarget::Remote(remote.file.clone().into())
             }
             super::document::DocumentSource::File => match document.buf().path.as_deref() {
-                Some(path) => FileTarget::Local(std::path::PathBuf::from(path)),
+                Some(path) => {
+                    if is_git_metadata_path(path) {
+                        self.cancel_hunk_owner();
+                        return;
+                    }
+                    FileTarget::Local(std::path::PathBuf::from(path))
+                }
                 // a scratch buffer has no git identity: no owner, no vectors
                 None => {
                     self.cancel_hunk_owner();

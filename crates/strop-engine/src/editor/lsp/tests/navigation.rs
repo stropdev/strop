@@ -717,3 +717,40 @@ while True:
         1
     );
 }
+
+#[test]
+fn goto_definition_flashes_the_target_line_then_clears() {
+    let mut e = editor("fn caller() { target(); }\n");
+    let target = insert_target(&mut e, "/workspace/lib.rs", "// header\nfn target() {}\n");
+    let context = arm(&mut e, 1, RequestKind::Goto, PositionEncoding::Utf8);
+    assert_eq!(e.flash_range(), None);
+
+    let landed = e.finish_lsp_jump(
+        target,
+        ServerPosition {
+            line: LineIndex::new(1),
+            column: ServerColumn::new(3),
+        },
+        context,
+        OpenDestination::Current,
+    );
+    assert!(landed);
+    let expected = strop_core::Range::charwise(e.buf().line_start(1), e.buf().line_end(1));
+    assert!(!expected.is_empty());
+    assert_eq!(e.flash_range(), Some(expected));
+
+    let mut tick = e.tape().now();
+    tick.monotonic_ms += u64::try_from(crate::editor::FLASH_FOR.as_millis()).unwrap() + 1;
+    e.tape().set_tick(tick).unwrap();
+    assert_eq!(e.flash_range(), None);
+
+    // A stale jump is rejected without setting a flash.
+    assert!(!e.finish_lsp_jump(target, at_origin(), context, OpenDestination::Current));
+    assert_eq!(e.flash_range(), None);
+
+    // Header switching jumps to the file top without flashing a symbol line.
+    let switch = arm(&mut e, 2, RequestKind::SwitchHeader, PositionEncoding::Utf8);
+    let header = insert_target(&mut e, "/workspace/lib.h", "void target(void);\n");
+    assert!(e.finish_lsp_jump(header, at_origin(), switch, OpenDestination::Current));
+    assert_eq!(e.flash_range(), None);
+}

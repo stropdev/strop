@@ -83,7 +83,7 @@ fn query_metacharacters_and_non_global_line_semantics_are_not_literal() {
     assert_eq!(editor.buf().text().to_string(), "X X ac\naa\naa\n");
     editor.feed_text(":%s/a/b/\r");
     assert_eq!(editor.buf().text().to_string(), "X X bc\nba\nba\n");
-    assert_eq!(editor.message(), "3 substitutions on 3 lines");
+    assert_eq!(editor.message(), "3 changes on 3 lines");
 }
 
 #[test]
@@ -430,4 +430,23 @@ fn the_previewed_text_of_every_changed_line_is_the_line_after_enter() {
             );
         }
     }
+}
+
+#[test]
+fn substitute_reports_changes_and_lines_with_singular_and_plural() {
+    let mut one = Editor::new(Buffer::from_text("alpha\nbeta\n"));
+    one.feed_text(":%s/alpha/omega/\r");
+    assert_eq!(one.message(), "1 change on 1 line");
+
+    let mut two_on_one = Editor::new(Buffer::from_text("alpha alpha\nbeta\n"));
+    two_on_one.feed_text(":%s/alpha/omega/g\r");
+    assert_eq!(two_on_one.message(), "2 changes on 1 line");
+
+    let mut many_text = String::from("alpha alpha\n");
+    for _ in 0..11 {
+        many_text.push_str("alpha\n");
+    }
+    let mut many = Editor::new(Buffer::from_text(&many_text));
+    many.feed_text(":%s/alpha/omega/g\r");
+    assert_eq!(many.message(), "13 changes on 12 lines");
 }

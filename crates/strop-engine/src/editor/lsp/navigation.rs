@@ -80,7 +80,14 @@ impl Editor {
         };
         let root = binding.root.clone();
         self.lsp_state.navigation = None;
-        self.land_server_location(target, position, context, destination, &root)
+        let landed = self.land_server_location(target, position, context, destination, &root);
+        if landed && context.kind != strop_lsp::RequestKind::SwitchHeader {
+            let line = self.buf().line_of(self.head());
+            let start = self.buf().line_start(line);
+            let end = self.buf().line_end(line);
+            self.flash(strop_core::Range::charwise(start, end));
+        }
+        landed
     }
 
     /// A reference step is owned by the frozen list, not by the original

@@ -211,3 +211,32 @@ fn marks_set_and_deleted_from_the_command_line() {
     e.feed_text(":delm!<cr>");
     assert_eq!(e.mark_offset('b'), None);
 }
+
+#[test]
+fn unknown_ex_command_suggests_closest_command_when_close() {
+    for (keys, expected) in [
+        (
+            ":thme<cr>",
+            "not an editor command: thme — did you mean :theme?",
+        ),
+        (
+            ":thme copper<cr>",
+            "not an editor command: thme copper — did you mean :theme?",
+        ),
+        (
+            ":wrte<cr>",
+            "not an editor command: wrte — did you mean :write?",
+        ),
+        (
+            ":quti<cr>",
+            "not an editor command: quti — did you mean :quit?",
+        ),
+        (":xyzzy<cr>", "not an editor command: xyzzy"),
+        (":frob 3<cr>", "not an editor command: frob 3"),
+    ] {
+        let mut e = editor("one\n");
+        e.feed_text(keys);
+        assert_eq!(e.message(), expected, "{keys}");
+        assert!(e.message_failed(), "{keys}");
+    }
+}
