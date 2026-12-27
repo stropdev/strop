@@ -16,6 +16,24 @@ pub fn which_key(editor: &Editor) -> Option<Card> {
     pending_card(editor)
 }
 
+/// A method call supplies the receiver. The declaration in the documentation
+/// keeps it, but it is not a parameter the caller has to type.
+fn call_detail(kind: &str, signature: &str) -> String {
+    if kind == "method" {
+        for receiver in ["(&mut self", "(&self", "(self"] {
+            if let Some(tail) = signature.strip_prefix(receiver) {
+                if tail.starts_with(')') {
+                    return format!("({tail}");
+                }
+                if let Some(params) = tail.strip_prefix(',') {
+                    return format!("({}", params.trim_start());
+                }
+            }
+        }
+    }
+    signature.to_owned()
+}
+
 pub fn completion_view(editor: &Editor) -> Option<CompletionView> {
     let menu = editor.completion_menu()?;
     let len = menu.len();
@@ -25,38 +43,39 @@ pub fn completion_view(editor: &Editor) -> Option<CompletionView> {
     let first = selected
         .map_or(0, |index| index.saturating_sub(MENU_ROWS.saturating_sub(1)))
         .min(len.saturating_sub(MENU_ROWS));
-    let item = |row: super::super::CompletionRow<'_>| CompletionItem {
-        label: row.label.to_owned(),
-        kind: row.kind,
-        source: row.source,
-        detail: row.detail.to_owned(),
-        unsupported: row.unsupported,
-    };
-    let widest = (0..len)
+    let rows: Vec<_> = (first..first.saturating_add(MENU_ROWS))
         .filter_map(|index| menu.row(index))
         .map(|row| {
-            let detail = row.unsupported.unwrap_or(row.detail);
-            scope_cells(row.label).saturating_add(if detail.is_empty() {
-                0
-            } else {
-                scope_cells(detail).saturating_add(2)
-            })
+            let (name, signature) = row.signature();
+            CompletionItem {
+                label: name.to_owned(),
+                kind: row.kind,
+                source: row.source,
+                detail: call_detail(row.kind, signature),
+                unsupported: row.unsupported,
+            }
+        })
+        .collect();
+    let widest = rows
+        .iter()
+        .map(|row| {
+            let detail = row.unsupported.unwrap_or(&row.detail);
+            scope_cells(&row.label)
+                .saturating_add(scope_cells(detail))
+                .saturating_add(scope_cells(row.kind))
         })
         .max();
     let prefix: String = menu.prefix().chars().collect();
     Some(CompletionView {
         len,
         selected,
-        prefix_cells: strop_core::layout::RopeGraphemes::new(menu.prefix(), 1)
+        prefix_cells: strop_core::layout::RopeGraphemes::new(menu.displayed, 1)
             .map(|(span, _)| span.width)
             .sum(),
         prefix,
         widest,
         first,
-        rows: (first..first.saturating_add(MENU_ROWS))
-            .filter_map(|index| menu.row(index))
-            .map(item)
-            .collect(),
+        rows,
         note: menu.action_status().or(if menu.incomplete() {
             Some("incomplete")
         } else if menu.limited() {

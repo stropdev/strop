@@ -1,0 +1,35 @@
+# Wait for the declared trigger on every driver before typing. Each frame
+# must show the suggestions, not just agree with an equally empty oracle.
+#! completion-server
+#! file ledger.rs "impl Ledger {\n    fn append(&mut self, value: T) {\n        (value);\n    }\n}\n"
+#! open ledger.rs
+#! expect "self.push(value);"
+#! expect "INSERT"
+resize 100 30
+settle
+frame
+#! expect-frame "rust-analyzer ready"
+keys 3G^iself.
+settle
+frame
+#! expect-frame "self.(value);"
+#! expect-frame "partition_point"
+#! expect-frame "Appends an element to the back of a collection."
+#! expect-frame "ctrl-y accept push"
+keys p
+settle
+frame
+#! expect-frame "self.p(value);"
+#! expect-frame "push_within_capacity"
+#! expect-frame "Appends an element to the back of a collection."
+#! expect-frame "ctrl-y accept push"
+keys u
+settle
+frame
+#! expect-frame "self.pu(value);"
+#! expect-frame "push_within_capacity"
+#! expect-frame "Appends an element to the back of a collection."
+#! expect-frame "ctrl-y accept push"
+keys <c-y>
+settle
+frame

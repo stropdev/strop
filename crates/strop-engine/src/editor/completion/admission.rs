@@ -1,4 +1,4 @@
-use super::context::{self, Invocation};
+use super::context::{self, CompletionContext, Invocation};
 use super::lifecycle::work_ticket;
 use super::model::CompletionQuery;
 use super::session::{end_work, CompletionState, ProviderState, Session, WorkerLifecycle};
@@ -7,6 +7,7 @@ use crate::editor::Editor;
 use std::sync::Arc;
 use strop_core::id::{BufferRevision, DocumentId};
 use strop_core::worker::{CancelReason, Failure, FailureKind};
+use strop_lsp::completion::CompletionTrigger;
 
 impl Editor {
     /// Called at the shared action boundary, never during paint. An intent
@@ -79,13 +80,13 @@ impl Editor {
                 return;
             }
         };
-        // No unsolicited empty/one-character word popup. A server-declared
-        // trigger character can request semantics at an empty keyword prefix.
+        // Admission follows the live prefix, not cache eligibility. Even a
+        // cold, incomplete or range-bearing trigger result can need a new query.
+        let growing = self.completion.growing_session(&context);
+        let triggered = matches!(intent.trigger, CompletionTrigger::Character(_))
+            || growing.is_some_and(|session| session.triggered);
         if intent.invocation == Invocation::Automatic
-            && !matches!(
-                intent.trigger,
-                strop_lsp::completion::CompletionTrigger::Character(_)
-            )
+            && !triggered
             && context.primary().is_none_or(|target| {
                 self.docs.get(target.source).is_none_or(|source| {
                     source
@@ -102,19 +103,18 @@ impl Editor {
             self.completion_close(CancelReason::Superseded);
             return;
         }
-        let cache_valid = self.completion.session.as_ref().is_some_and(|session| {
-            let (Some(before), Some(after)) = (session.query.context.primary(), context.primary())
-            else {
-                return false;
-            };
-            self.completion.prefix_growth == Some((session.query.request, after.revision))
-                && Arc::ptr_eq(&session.query.context.scope, &context.scope)
-                && before.source == after.source
-                && before.start == after.start
-                && after.caret > before.caret
-                && before.end - before.caret == after.end - after.caret
-        });
-        let cache = intent.cached_language.filter(|_| cache_valid);
+        let trigger = if intent.trigger == CompletionTrigger::Invoked
+            && growing.is_some_and(|session| {
+                session.trigger == CompletionTrigger::Incomplete && session.language.pending()
+            }) {
+            CompletionTrigger::Incomplete
+        } else {
+            intent.trigger
+        };
+        // Keep the worker's stricter single-caret cache contract.
+        let cache = intent
+            .cached_language
+            .filter(|_| growing.is_some() && context.targets.len() == 1);
         let selection = intent
             .selection
             .filter(|key| matches!(key, super::model::CandidateKey::Word(_)) || cache.is_some());
@@ -136,7 +136,8 @@ impl Editor {
         });
         let mut session = Session::new(query, intent.direction);
         session.cached_language = cache;
-        session.trigger = intent.trigger;
+        session.trigger = trigger;
+        session.triggered = triggered;
 
         if let Some(key) = selection {
             let generation = match self.scheduler.ids.allocate() {
@@ -250,6 +251,25 @@ impl Editor {
 }
 
 impl CompletionState {
+    fn growing_session(&self, context: &CompletionContext) -> Option<&Session> {
+        let session = self.session.as_ref()?;
+        let previous = &session.query.context;
+        let grew = self.prefix_growth == Some((session.query.request, context.view_revision))
+            && Arc::ptr_eq(&previous.scope, &context.scope)
+            && previous.targets.len() == context.targets.len()
+            && previous
+                .targets
+                .iter()
+                .zip(&context.targets)
+                .all(|(before, after)| {
+                    before.source == after.source
+                        && (previous.targets.len() > 1 || before.start == after.start)
+                        && after.caret.abs_diff(after.start) > before.caret.abs_diff(before.start)
+                        && before.end.abs_diff(before.caret) == after.end.abs_diff(after.caret)
+                });
+        grew.then_some(session)
+    }
+
     /// Consume the same pre-edit publication journal as syntax analysis. A
     /// frozen replacement is admitted under the worker's retirement budget;
     /// refused snapshots remain explicitly pending in the UI model.
@@ -261,6 +281,32 @@ impl CompletionState {
         text: &ropey::Rope,
         changes: &[strop_core::Change],
     ) -> Result<(), String> {
+        if let (Some(session), Some(intent)) = (&self.session, &self.intent) {
+            let context = &session.query.context;
+            if context.scope.view == document
+                && (session.triggered || intent.cached_language.is_some())
+            {
+                // Mirrored inserts run right to left, so every change still
+                // names a pre-edit caret. A replacement or journal gap breaks
+                // the chain even if the resulting prefix happens to look right.
+                let inserted = context.targets.len() == changes.len()
+                    && u64::try_from(changes.len())
+                        .ok()
+                        .and_then(|count| context.view_revision.get().checked_add(count))
+                        == Some(revision.get())
+                    && changes
+                        .last()
+                        .is_some_and(|change| change.revision == revision)
+                    && changes.iter().all(|change| {
+                        let (start, old_end, new_end) = change.extent();
+                        change.origin == strop_core::ChangeOrigin::User
+                            && start == old_end
+                            && new_end > start
+                            && context.targets.iter().any(|target| target.caret == start)
+                    });
+                self.prefix_growth = inserted.then_some((session.query.request, revision));
+            }
+        }
         let Some(source) = self
             .source
             .as_mut()
@@ -268,28 +314,6 @@ impl CompletionState {
         else {
             return Ok(());
         };
-        if let Some(session) = &self.session {
-            if self
-                .intent
-                .as_ref()
-                .is_some_and(|intent| intent.cached_language.is_some())
-            {
-                self.prefix_growth = match (session.query.context.primary(), changes) {
-                    (Some(target), [change])
-                        if session.query.context.targets.len() == 1
-                            && target.source == document
-                            && target.revision.get().checked_add(1) == Some(revision.get())
-                            && change.revision == revision
-                            && change.edit.start_byte == target.caret
-                            && change.edit.old_end_byte == target.caret
-                            && change.edit.new_end_byte > target.caret =>
-                    {
-                        Some((session.query.request, revision))
-                    }
-                    _ => None,
-                };
-            }
-        }
         let args = (
             source.generation,
             document,

@@ -4,6 +4,7 @@ use crate::editor::{events, Editor, Mode};
 use std::sync::Arc;
 use strop_core::frontend_input::Key;
 use strop_core::Buffer;
+mod continuation;
 mod language;
 mod preview;
 mod snippet;
@@ -82,7 +83,10 @@ fn explicit_word_acceptance_changes_text_once_and_one_escape_commits_one_undo_gr
     else {
         panic!("expected completion keys")
     };
-    assert!(row.hints.iter().any(|hint| hint.keys == "ctrl-y"));
+    assert!(row
+        .hints
+        .iter()
+        .any(|hint| hint.keys == "enter ctrl-y" && hint.label == "accept"));
     editor.feed(Key::CtrlL);
     assert!(
         selected(&editor),
@@ -101,6 +105,22 @@ fn explicit_word_acceptance_changes_text_once_and_one_escape_commits_one_undo_gr
 }
 
 #[test]
+fn ctrl_y_accepts_the_suggested_word_without_a_preceding_move() {
+    let (mut editor, events) = fixture("result\n\n", 7);
+    editor.feed_text("re");
+    until(&mut editor, &events, words_ready);
+    assert!(!selected(&editor));
+    editor.feed(Key::CtrlY);
+    until(&mut editor, &events, |editor| {
+        editor.completion.session.is_none()
+    });
+    assert_eq!(editor.buf().text().to_string(), "result\nresult\n");
+    editor.feed(Key::Esc);
+    editor.feed_text("u");
+    assert_eq!(editor.buf().text().to_string(), "result\n\n");
+}
+
+#[test]
 fn automatic_results_do_not_steal_newline_or_indent_without_selection() {
     let (mut editor, events) = fixture("result\n\n", 7);
     editor.feed_text("re");
@@ -109,7 +129,14 @@ fn automatic_results_do_not_steal_newline_or_indent_without_selection() {
     else {
         panic!("expected completion keys")
     };
-    assert!(!row.hints.iter().any(|hint| hint.keys == "ctrl-y"));
+    assert!(row
+        .hints
+        .iter()
+        .any(|hint| hint.keys == "ctrl-y" && hint.label == "accept result"));
+    assert!(row
+        .hints
+        .iter()
+        .any(|hint| hint.keys == "enter" && hint.label == "new line"));
     assert!(matches!(
         editor.completion.session.as_ref().unwrap().selection,
         Selection::None

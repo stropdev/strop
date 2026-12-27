@@ -199,12 +199,84 @@ impl DocumentationWorker {
             spans.retain(|span| span.end <= end);
             truncated = true;
         }
+        let source = &source[..end];
+        let text = if markdown {
+            unfence(source, &mut spans)
+        } else {
+            Arc::from(source)
+        };
         Outcome::Success(PreparedDocumentation {
-            text: Arc::from(&source[..end]),
+            text,
             spans,
             truncated,
         })
     }
+}
+
+/// Highlight the original Markdown first, so language injections see the
+/// fences. Project both ends of every span through the same deletion map.
+fn unfence(source: &str, spans: &mut Vec<strop_syntax::Span>) -> Arc<str> {
+    let mut kept = String::with_capacity(source.len());
+    let mut offsets = Vec::with_capacity(source.len().saturating_add(1));
+    let mut open = None;
+    for line in source.split_inclusive('\n') {
+        let trimmed = line.trim_start_matches(' ');
+        let marker = trimmed.as_bytes().first().copied();
+        let mut hide = false;
+        if line.len().saturating_sub(trimmed.len()) <= 3 && matches!(marker, Some(b'`' | b'~')) {
+            let count = trimmed.bytes().take_while(|b| Some(*b) == marker).count();
+            let (_, rest) = trimmed.split_at(count);
+            match open {
+                None if count >= 3 && (marker != Some(b'`') || !rest.contains('`')) => {
+                    open = Some((marker, count));
+                    hide = true;
+                }
+                Some((start, len)) if start == marker && count >= len && rest.trim().is_empty() => {
+                    open = None;
+                    hide = true;
+                }
+                _ => {}
+            }
+        }
+        if hide {
+            offsets.extend(std::iter::repeat_n(kept.len(), line.len()));
+        } else {
+            let start = kept.len();
+            kept.push_str(line);
+            offsets.extend(start..kept.len());
+        }
+    }
+    offsets.push(kept.len());
+    spans.retain_mut(|span| {
+        debug_assert!(span.start <= span.end && span.end <= source.len());
+        span.start = offsets.get(span.start).copied().unwrap_or(kept.len());
+        span.end = offsets.get(span.end).copied().unwrap_or(kept.len());
+        span.start < span.end
+    });
+    Arc::from(kept)
+}
+
+#[cfg(test)]
+#[test]
+fn fenced_documentation_preserves_unicode_syntax_and_literal_fences() {
+    let item: CompletionItem = serde_json::from_value(serde_json::json!({
+        "label": "café", "documentation": {"kind": "markdown", "value":
+            "Ångström\n````rust\nfn café() {}\n// ```\n````\nFin.\n~~~txt\nπ\n~~~"}
+    }))
+    .unwrap();
+    let mut worker = DocumentationWorker::new(strop_syntax::Queries::new());
+    let Outcome::Success(doc) = worker.documentation(&item, None, WorkerId::new(1), || false)
+    else {
+        panic!("expected highlighted documentation");
+    };
+    assert_eq!(&*doc.text, "Ångström\nfn café() {}\n// ```\nFin.\nπ\n");
+    let tokens: Vec<_> = doc
+        .spans
+        .iter()
+        .map(|span| &doc.text[span.start..span.end])
+        .collect();
+    assert!(tokens.contains(&"fn"), "{tokens:?}");
+    assert!(tokens.contains(&"café"), "{tokens:?}");
 }
 
 /// The caller proves that only the captured keyword prefix grew. Eligibility

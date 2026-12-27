@@ -8,6 +8,9 @@ use strop_picker::{Kind, Picker};
 
 use crate::{CellRect, ViewGeometry};
 
+mod under_line;
+pub use under_line::under_line;
+
 /// The blame column's reserved width (0011 §4): preparation's left inset
 /// and the margin paint agree on exactly this.
 pub const BLAME_GUTTER_WIDTH: usize = 22;

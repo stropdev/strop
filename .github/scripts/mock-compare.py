@@ -310,6 +310,17 @@ def fixture(tmp, name, env):
     return cwd
 
 
+def write_config(config, spec):
+    config.mkdir(parents=True)
+    (config / "config.toml").write_text(f'theme = "{spec["theme"]}"\n')
+    if spec.get("completion_server"):
+        server = DATA.parent / "fixtures/completion_server.py"
+        args = json.dumps(["-I", str(server), "--mode", "members"], ensure_ascii=False)
+        (config / "languages.toml").write_text(
+            f'[language-server.rust-analyzer]\ncommand = "python3"\nargs = {args}\n'
+        )
+
+
 def capture_one(spec, script, roles):
     with tempfile.TemporaryDirectory(prefix="strop-mock-") as root:
         tmp = Path(root)
@@ -322,9 +333,7 @@ def capture_one(spec, script, roles):
             "XDG_CONFIG_HOME": str(tmp / "config"),
         }
         cwd = fixture(tmp, spec["fixture"], env)
-        config = tmp / "config/strop/config.toml"
-        config.parent.mkdir(parents=True)
-        config.write_text(f'theme = "{spec["theme"]}"\n')
+        write_config(tmp / "config/strop", spec)
         steps = tmp / "script.strop"
         width, height = spec["size"]
         steps.write_text(f"resize {width} {height}\n" + (DATA / script).read_text())

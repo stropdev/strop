@@ -1,8 +1,6 @@
 use super::mailbox::CompletionDrain;
 use super::model::{CompletionDelivery, CompletionPayload, DeliveryScope};
-use super::session::{
-    end_work, Acceptance, ProviderState, RetirementStage, Selection, WorkerLifecycle,
-};
+use super::session::{end_work, Acceptance, ProviderState, RetirementStage, WorkerLifecycle};
 use crate::editor::Editor;
 use std::sync::Arc;
 use strop_core::worker::{CancelReason, Outcome};
@@ -26,6 +24,16 @@ impl Editor {
             | CompletionPayload::Acceptance { candidate, .. } => Some(candidate),
             _ => None,
         };
+        // The provider slots precede preparation in a drain. A new server
+        // row can have displaced the chosen word before selection is reconciled.
+        if let CompletionPayload::Acceptance { candidate, .. } = &delivery.payload {
+            if session
+                .selected()
+                .is_none_or(|(_, row)| !row.matches(candidate))
+            {
+                return false;
+            }
+        }
         if matches!(candidate, Some(super::model::CandidateKey::Language { .. }))
             && session.language().is_none_or(|language| {
                 !language
@@ -35,15 +43,12 @@ impl Editor {
         {
             return false;
         }
-        match (delivery.scope, &session.selection) {
+        match (delivery.scope, session.selection.owner()) {
             (DeliveryScope::Query, _) => true,
-            (DeliveryScope::Selection(owner), Selection::Chosen { generation, .. }) => {
-                owner == *generation
+            (DeliveryScope::Selection(owner), Some((_, generation))) => owner == generation,
+            (DeliveryScope::Preparation { selection, work }, Some((_, generation))) => {
+                selection == generation && session.preparation == Some(work)
             }
-            (
-                DeliveryScope::Preparation { selection, work },
-                Selection::Chosen { generation, .. },
-            ) => selection == *generation && session.preparation == Some(work),
             _ => false,
         }
     }
@@ -105,6 +110,7 @@ impl Editor {
                 CompletionPayload::Words { .. } if delivery.scope == DeliveryScope::Query => {
                     if let Some(session) = &mut self.completion.session {
                         session.words = ProviderState::Settled(delivery);
+                        session.providers_changed();
                         end_work(
                             &mut self.scheduler,
                             session.words_ticket.take(),
@@ -125,6 +131,7 @@ impl Editor {
                             if let Some(session) = &mut self.completion.session {
                                 session.language =
                                     ProviderState::Unavailable("language context changed");
+                                session.providers_changed();
                             }
                             continue;
                         }
@@ -133,13 +140,14 @@ impl Editor {
                         session.request = None;
                         session.cached_language = None;
                         session.language = ProviderState::Settled(delivery);
+                        session.providers_changed();
                     }
                 }
                 CompletionPayload::Resolved { candidate, reply } => {
                     let valid = self.completion.session.as_ref().is_some_and(|session| {
                         session.resolve.request() == Some(reply.context.stamp)
                             && session
-                                .selected()
+                                .focused()
                                 .is_some_and(|(_, selected)| selected.matches(candidate))
                     });
                     if !valid {
@@ -174,7 +182,7 @@ impl Editor {
                 CompletionPayload::Documentation { candidate, .. } => {
                     if let Some(session) = self.completion.session.as_mut().filter(|session| {
                         session
-                            .selected()
+                            .focused()
                             .is_some_and(|(_, selected)| selected.matches(candidate))
                     }) {
                         // The id stays (it is how later deliveries prove ownership); only the

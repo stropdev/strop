@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Owned LSP pressure fixture for 0059, never a product completion provider.
+"""Owned LSP fixture for 0059 and #1042, never a product completion provider.
 
+The members mode serves complete, plain Rust insertions over stdio alone.
 A private Unix control socket releases held requests in an exact chosen order.
 Cancellation is intentionally advisory: held requests retain their physical
 ownership until release or shutdown. No sleep, network, real HOME or toolchain.
@@ -35,15 +36,38 @@ def position(text: str, units: int) -> int:
     raise ValueError("fixture received an invalid UTF-16 position")
 
 
+def members(prefix: str) -> list[dict]:
+    methods = [
+        ("push", "(&mut self, value: T)", "Appends an element to the back of a collection."),
+        ("pop", "(&mut self) -> Option<T>", "Removes and returns the last element."),
+        ("partition_point", "(&self, pred: P) -> usize", "Finds the end of the first partition."),
+        ("ptr_range", "(&self) -> Range<*const T>", "Returns the pointer range of the slice."),
+        ("push_within_capacity", "(&mut self, value: T) -> Result<(), T>",
+         "Appends if there is spare capacity, or returns it."),
+    ]
+    items = []
+    for index, (name, signature, prose) in enumerate(methods):
+        if name.startswith(prefix):
+            detail = f"fn {name}{signature}"
+            items.append({
+                "label": name, "kind": 2, "sortText": str(index), "insertText": name,
+                "detail": detail,
+                "documentation": {"kind": "markdown", "value": f"```rust\n{detail}\n```\n{prose}"},
+            })
+    return items
+
+
 class Server:
-    def __init__(self, mode: str, control: Path):
+    def __init__(self, mode: str, control: Path | None):
         self.mode = mode
         self.selector = selectors.DefaultSelector()
         self.selector.register(sys.stdin.fileno(), selectors.EVENT_READ, "lsp")
-        self.listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        self.listener.bind(str(control))
-        self.listener.listen(1)
-        self.selector.register(self.listener, selectors.EVENT_READ, "accept")
+        self.listener = None
+        if control is not None:
+            self.listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            self.listener.bind(str(control))
+            self.listener.listen(1)
+            self.selector.register(self.listener, selectors.EVENT_READ, "accept")
         self.clients: dict[socket.socket, bytearray] = {}
         self.waiters: dict[socket.socket, dict] = {}
         self.input = bytearray()
@@ -81,6 +105,8 @@ class Server:
         while start and (line[start - 1].isalnum() or line[start - 1] == "_"):
             start -= 1
         prefix = line[start:caret]
+        if self.mode == "members":
+            return members(prefix) if line[:start].endswith(".") else []
         beginning = len(line[:start].encode("utf-16-le")) // 2
         labels = ["response", "result"]
         if prefix and not any(label.startswith(prefix) for label in labels):
@@ -107,7 +133,7 @@ class Server:
                 "positionEncoding": "utf-16", "textDocumentSync": 1,
                 "documentFormattingProvider": True,
                 "definitionProvider": True,
-                "completionProvider": {"resolveProvider": True, "triggerCharacters": ["."]},
+                "completionProvider": {"resolveProvider": self.mode != "members", "triggerCharacters": ["."]},
             }, "serverInfo": {"name": "strop-owned-completion-pressure-fixture"}})
         elif method in ("textDocument/didOpen", "textDocument/didChange"):
             document = params["textDocument"]
@@ -214,7 +240,7 @@ class Server:
                     if event.data == "lsp":
                         self.read_messages()
                     elif event.data == "accept":
-                        client, _ = self.listener.accept()
+                        client, _ = event.fileobj.accept()
                         self.clients[client] = bytearray()
                         self.selector.register(client, selectors.EVENT_READ, "control")
                     else:
@@ -242,16 +268,19 @@ class Server:
         finally:
             for client in self.clients:
                 client.close()
-            self.listener.close()
+            if self.listener is not None:
+                self.listener.close()
             self.selector.close()
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--control", type=Path, required=True)
+    parser.add_argument("--control", type=Path)
     parser.add_argument("--mode", choices=("ready", "hold", "ignore", "resolve-hold", "import",
-                                          "oversized", "oversized-frame"), default="ready")
+                                          "oversized", "oversized-frame", "members"), default="ready")
     args = parser.parse_args()
+    if args.control is None and args.mode != "members":
+        parser.error("--control is required outside members mode")
     Server(args.mode, args.control).run()
 
 

@@ -13,10 +13,10 @@ impl Editor {
         let Some(session) = &self.completion.session else {
             return;
         };
-        let Some((_, Candidate::Language { entry, .. })) = session.selected() else {
+        let Some((_, Candidate::Language { entry, .. })) = session.focused() else {
             return;
         };
-        let Selection::Chosen { key, generation } = &session.selection else {
+        let Some((key, generation)) = session.selection.owner() else {
             return;
         };
         let resolved = session.resolved_item(key).cloned();
@@ -39,7 +39,7 @@ impl Editor {
         let preparation = Preparation {
             query: session.query.clone(),
             candidate: key.clone(),
-            selection: *generation,
+            selection: generation,
             work: request,
             operation: PreparationOperation::Documentation {
                 original: entry.item.clone(),
@@ -154,6 +154,11 @@ impl Editor {
                 text: word.text.clone(),
                 recorded_chars,
             },
+            Candidate::Language { .. } if preview => {
+                // Server edits target the source, not the view (0059 §6.1).
+                // Do not supersede documentation with an unusable preview.
+                return;
+            }
             Candidate::Language { entry, suggestions } => {
                 if let Some(refusal) = super::acceptance::unsupported_item(&entry.item) {
                     self.message = AcceptanceRefusal::from(refusal).to_string();
@@ -161,11 +166,6 @@ impl Editor {
                 }
                 let resolved = session.resolved_item(key).cloned();
                 if suggestions.resolve_required && resolved.is_none() {
-                    if preview {
-                        // Highlight only until the required resolve lands
-                        // (0059 §6.1); completion_choose already requested it.
-                        return;
-                    }
                     let key = key.clone();
                     if let Some(session) = &mut self.completion.session {
                         session.acceptance = Acceptance::Resolving { candidate: key };
@@ -451,6 +451,7 @@ impl Editor {
                     - (edit.range.end.get() - edit.range.start.get()) as isize;
             }
         }
+        let original = self.doc(document).buf().text().clone();
         let outcome = self.apply(
             document,
             plan.target.revision(),
@@ -481,6 +482,7 @@ impl Editor {
         if let Some(session) = &mut self.completion.session {
             session.preview = Some(ActivePreview {
                 document,
+                original,
                 revision: committed.revision,
                 inverse,
             });

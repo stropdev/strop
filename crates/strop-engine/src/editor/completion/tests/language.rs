@@ -80,10 +80,7 @@ pub(super) fn prepare(editor: &mut Editor, value: serde_json::Value) -> model::C
             suffix: Arc::from(""),
         })),
     }));
-    session.selection = session::Selection::Chosen {
-        key: candidate.clone(),
-        generation: selection,
-    };
+    session.choose(0, candidate.clone(), selection);
     session.preparation = Some(work);
     session.acceptance = session::Acceptance::Preparing {
         candidate: candidate.clone(),

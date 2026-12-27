@@ -101,18 +101,33 @@ fn document(editor: &Editor) -> Option<KeyRow> {
     if editor.mode() == Mode::Insert {
         let menu = editor.completion_menu()?;
         let mut hints = Vec::new();
-        if !menu.is_empty() {
-            hints.push(hint(chords::CYCLE, "cycle", 1));
+        let chosen = menu.selected();
+        let accepting = menu
+            .row(chosen.unwrap_or(0))
+            .filter(|item| item.unsupported.is_none() && menu.action_status().is_none());
+        if chosen.is_some() {
+            if accepting.is_some() {
+                hints.push(chord("enter ctrl-y", "enter ^y", "accept", 0));
+            }
+            hints.push(hint("tab", "next", 1));
+        } else if !menu.is_empty() {
+            hints.push(hint("tab", "choose", 1));
+            if let Some(item) = accepting {
+                let (name, _) = item.signature();
+                hints.push(KeyHint {
+                    label: format!("accept {}", printable_text(name)).into(),
+                    ..chord(chords::ACCEPT, "^y", "accept", 0)
+                });
+            }
         }
-        if menu.action_status().is_none()
-            && menu
-                .selected()
-                .and_then(|i| menu.row(i))
-                .is_some_and(|item| item.unsupported.is_none())
-        {
-            hints.push(chord(chords::ACCEPT, "^y", "accept", 0));
+        let mut dismiss = chord(chords::DISMISS, "^e", "dismiss", 0);
+        if menu.previewing() && menu.prefix().len_bytes() != 0 {
+            dismiss.label = format!("back to {}", menu.prefix()).into();
         }
-        hints.push(chord(chords::DISMISS, "^e", "dismiss", 0));
+        hints.push(dismiss);
+        if chosen.is_none() {
+            hints.push(hint("enter", "new line", 2));
+        }
         let mut row = keys(chip(editor), hints);
         row.position = Some(format!(
             "{}:{}",

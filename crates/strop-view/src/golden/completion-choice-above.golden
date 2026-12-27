@@ -1,0 +1,25 @@
+                                                
+                                                
+                                                
+                                                
+                                                
+      push(value: T)                    method  
+    ▌ push_within_capacity(value: T)    method  
+    ─────────────────────────────── 1 more row  
+      fn push_within_capacity(&mut self,        
+      value: T) -> Result<(), T>                
+      Appends if there is spare capacity, or    
+                                                
+
+  0: 48:reset/reset
+  1: 48:reset/reset
+  2: 48:reset/reset
+  3: 48:reset/reset
+  4: 48:reset/reset
+  5: 4:reset/reset 2:#efebe3/#2a2826 2:#efebe3/#2a2826+b 2:#efebe3/#2a2826 10:#968f85/#2a2826 20:#efebe3/#2a2826 6:#968f85/#2a2826 1:#efebe3/#2a2826 1:reset/reset
+  6: 4:reset/reset 1:#e8985f/#35322f 1:#efebe3/#35322f 2:#efebe3/#35322f+b 39:#efebe3/#35322f 1:reset/reset
+  7: 4:reset/reset 31:#403d39/#2a2826 12:#968f85/#2a2826 1:reset/reset
+  8: 4:reset/reset 2:reset/#2a2826 2:#a9c3cf/#2a2826 38:#d0cabf/#2a2826 1:reset/#2a2826 1:reset/reset
+  9: 4:reset/reset 2:reset/#2a2826 40:#d0cabf/#2a2826 1:reset/#2a2826 1:reset/reset
+ 10: 4:reset/reset 2:reset/#2a2826 40:#d0cabf/#2a2826 1:reset/#2a2826 1:reset/reset
+ 11: 48:reset/reset

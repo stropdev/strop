@@ -239,7 +239,9 @@ exact_rows = []
 mask = []
 differences = [4]
 matched = false
-# `19G`, `o`, `self.entries.`
+file = "src/ledger.rs"
+completion_server = true
+script = "completion-1.strop"
 
 [completion-2]
 mock = "docs/rfcs/2026-12-24-flow-by-flow/completion-2.svg"
@@ -252,7 +254,9 @@ exact_rows = []
 mask = []
 differences = [4]
 matched = false
-# as above, `pu`
+file = "src/ledger.rs"
+completion_server = true
+script = "completion-2.strop"
 
 [completion-3]
 mock = "docs/rfcs/2026-12-24-flow-by-flow/completion-3.svg"
@@ -265,7 +269,9 @@ exact_rows = []
 mask = []
 differences = [4, 9]
 matched = false
-# as above, Tab
+file = "src/ledger.rs"
+completion_server = true
+script = "completion-3.strop"
 
 [hover-new]
 mock = "docs/rfcs/2026-12-24-flow-by-flow/hover-new.svg"
