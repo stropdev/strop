@@ -148,7 +148,7 @@ mod tests {
             .edit()
             .replace(crate::Range::charwise(5, 8), "XY")
             .unwrap();
-        let _ = buffer.close_step(step);
+        let _ = buffer.close_step(step, None);
         buffer.disk_stamp = Some(crate::DiskStamp {
             modified: std::time::UNIX_EPOCH,
             object: None,
@@ -172,7 +172,7 @@ mod tests {
             .edit()
             .replace(crate::Range::charwise(0, 1), "z")
             .unwrap();
-        let _ = buffer.close_step(step);
+        let _ = buffer.close_step(step, None);
         buffer.mark_clean();
         assert_ne!(buffer.saved_at, Some(0));
         let mut restored = buffer.seed().into_buffer().unwrap();
@@ -190,7 +190,7 @@ mod tests {
             .edit()
             .replace(crate::Range::charwise(0, 1), "z")
             .unwrap();
-        let _ = buffer.close_step(step);
+        let _ = buffer.close_step(step, None);
         buffer.dirty = true;
         buffer.saved_at = None;
         let restored = buffer.seed().into_buffer().unwrap();
@@ -206,7 +206,7 @@ mod tests {
             .edit()
             .replace(crate::Range::charwise(0, 1), "z")
             .unwrap();
-        let _ = buffer.close_step(step);
+        let _ = buffer.close_step(step, None);
         let mut seed = buffer.seed();
         seed.text = "different bytes\n".into();
         assert!(seed.into_buffer().is_err());

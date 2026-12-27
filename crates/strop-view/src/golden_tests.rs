@@ -187,6 +187,7 @@ mod open;
 mod remote;
 mod substitute;
 mod terminal;
+mod undo;
 mod unsaved;
 
 /// 0095 §4: `:` from Visual opens with the selection's range typed.

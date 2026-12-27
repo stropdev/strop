@@ -506,11 +506,12 @@ impl super::Editor {
             core,
             began,
         } = step;
+        let at = u64::try_from(self.tape.now().unix_seconds).ok();
         let Some(doc) = self.docs.get_mut(document) else {
             return Closed::Empty;
         };
         let depth = doc.buf().history().depth();
-        let closed = doc.meta().close_step(core);
+        let closed = doc.meta().close_step(core, at);
         // A step that began or ended with several selections keeps both, so
         // `u` and `Ctrl-R` return to them (many-selections RFC §2).
         if let (Closed::Committed(_), Some(before)) = (closed, began) {

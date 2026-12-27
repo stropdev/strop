@@ -150,14 +150,18 @@ impl Buffer {
     pub fn open_step(&mut self) -> crate::history::Step {
         self.history.open_step()
     }
-    /// Close a step; the outermost close commits the group.
-    pub fn close_step(&mut self, step: crate::history::Step) -> crate::history::Closed {
-        self.history.close_step(step)
+    /// Close a step; the outermost close commits the group with `at`.
+    pub fn close_step(
+        &mut self,
+        step: crate::history::Step,
+        at: Option<u64>,
+    ) -> crate::history::Closed {
+        self.history.close_step(step, at)
     }
     /// Commit the group that edits opened by themselves (a view's edit
     /// written into a source), unless a step holds it open.
-    pub fn settle_group(&mut self) {
-        self.history.commit_unless_stepping();
+    pub fn settle_group(&mut self, at: Option<u64>) {
+        self.history.commit_unless_stepping(at);
     }
     /// Keep the selections around a committed revision (`History::keep_selections`).
     pub fn keep_selections(
@@ -255,7 +259,7 @@ impl Buffer {
             self.replace_validated(replacement.range, &replacement.text, ChangeOrigin::User);
         }
         if !undo_open {
-            self.history.commit_unless_stepping();
+            self.history.commit_unless_stepping(None);
         }
         Ok(self.revision())
     }

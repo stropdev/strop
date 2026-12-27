@@ -243,6 +243,21 @@ pub fn prepare_picker(picker: &Picker, geometry: ViewGeometry) -> PreparedPicker
     }
 }
 
+/// A2 list-with-preview geometry for the undo browser (`Space u`): one
+/// heading row, one rule, the revision list, and a diff preview below (or
+/// beside on wide screens).
+pub fn prepare_undo(rows: usize, geometry: ViewGeometry) -> ListLayout {
+    let area = above_keys(geometry.into());
+    list_layout(
+        ListSpec {
+            rows,
+            head_rows: 1,
+            mode: ListMode::Adaptive,
+        },
+        area,
+    )
+}
+
 // --- gutter geometry (moved from the renderer; one composition for
 // preparation clamps and paint, 0011 §3/§4) ---
 
@@ -366,6 +381,7 @@ mod tests {
             ("jumps-1", 100, 30, 11, 2, 11, 14),
             ("replace-1", 100, 30, 12, 3, 12, 12),
             ("replace-2", 100, 30, 12, 3, 12, 12),
+            ("undo-1", 100, 30, 4, 1, 5, 21),
         ] {
             let layout = list_layout(workspace(rows, head), area(width, height - 1));
             assert_eq!(layout.head, area(width, head), "{name}");
@@ -448,7 +464,7 @@ mod tests {
                         ListMode::ListOnly,
                         ListMode::BelowOrDock,
                     ] {
-                        for head_rows in [2, 3] {
+                        for head_rows in [1, 2, 3] {
                             let layout = list_layout(
                                 ListSpec {
                                     rows,

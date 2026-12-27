@@ -119,6 +119,7 @@ impl Editor {
                 self.admit_visible_work(pane);
             }
             let picker = self.prepare_picker(geometry);
+            let undo = self.prepare_undo_browser(geometry);
             self.view.prepared = PreparedView {
                 generation: self.view.view_generation,
                 geometry,
@@ -126,6 +127,7 @@ impl Editor {
                 panes,
                 dividers: placed.dividers,
                 picker,
+                undo,
             };
             if settled {
                 self.view.frame_stamp = Some(stamp);

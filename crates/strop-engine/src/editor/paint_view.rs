@@ -46,6 +46,7 @@ pub fn view(editor: &Editor) -> View<'_> {
         has_panes: !editor.panes().is_empty(),
         now: editor.tape().now().unix_seconds,
         picker: picker::picker_view(editor),
+        undo: editor.undo_view(),
         panes: panes::panes(editor),
     }
 }

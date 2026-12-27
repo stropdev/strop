@@ -77,6 +77,7 @@ mod terminal;
 mod terminal_tests;
 #[cfg(test)]
 mod theme_tests;
+mod undo;
 mod welcome;
 #[cfg(test)]
 mod welcome_tests;
@@ -148,6 +149,11 @@ pub(crate) fn render(
         .picker
         .as_ref()
         .and_then(|glue| glue.prepared?.layout.cleared(to_cells(area)))
+        .or_else(|| {
+            view.undo
+                .as_ref()
+                .and_then(|undo| undo.layout.cleared(to_cells(area)))
+        })
         .is_some_and(|cleared| {
             covers(
                 from_cells(cleared),
@@ -166,12 +172,13 @@ pub(crate) fn render(
         echo::render(view.echo.as_ref(), view.caret, &t, frame, area);
     }
     cmdline::render(view.cmdline.as_ref(), &t, frame, area, &mut cursor);
-    let caret = if view.cmdline.is_none() && !view.focus.terminal_input {
+    let caret = if view.cmdline.is_none() && !view.focus.terminal_input && view.undo.is_none() {
         place_buffer_cursor(view, frame, &mut cursor)
     } else {
         None
     };
     picker::render_picker(view, &t, frame, &mut cursor);
+    undo::render(view.undo.as_ref(), view.echo.as_ref(), view.now, &t, frame);
     recovery_card::render(view.cards.recovery.as_ref(), &t, frame);
     blame_card::render_blame_card(view.cards.blame.as_ref(), &t, frame);
     hover_card::render(view.cards.under.as_deref(), &t, frame, pane_area, caret);

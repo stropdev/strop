@@ -4,7 +4,7 @@
 
 use strop_core::id::{BufferRevision, DisplayColumn, DocumentId};
 
-use crate::geometry::PreparedPicker;
+use crate::geometry::{ListLayout, PreparedPicker};
 use crate::{CellRect, ViewGeometry};
 
 /// Declared bounds of a prepared pane window (AR03): a consumer can tell
@@ -72,6 +72,7 @@ pub struct PreparedView {
     /// The divider columns between side-by-side panes (plans/0104 §5.1).
     pub dividers: Vec<CellRect>,
     pub picker: Option<PreparedPicker>,
+    pub undo: Option<ListLayout>,
 }
 
 impl PreparedView {
@@ -86,6 +87,7 @@ impl PreparedView {
             panes: Vec::new(),
             dividers: Vec::new(),
             picker: None,
+            undo: None,
         }
     }
 

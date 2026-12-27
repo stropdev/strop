@@ -29,12 +29,35 @@ pub enum Closed {
     Joined,                  // an inner step closed: the group stays open
 }
 
+pub enum Distance {
+    Here,
+    Undos(usize),
+    Redos(usize),
+    Side,
+}
+
+pub struct RevisionRow {
+    pub index: usize,
+    pub parent: usize,
+    pub depth: usize,
+    pub distance: Distance,
+    pub line: usize,
+    pub summary: String,
+    pub at: Option<u64>,
+    pub is_current: bool,
+    pub branches: bool,
+}
+
+pub fn age(now: u64, at: u64) -> String;
+
 impl History {
-    pub fn open(&mut self) -> Step;                // opens a group, or joins the open one
-    pub fn close(&mut self, step: Step) -> Closed;
-    pub fn position(&self) -> Option<RevisionId>;  // None while an open group holds edits
-    pub fn witness(&self) -> HistoryWitness;       // constant size: node count, position, pending counts
-    pub fn snapshot(&self, revisions: usize, text_bytes: usize) -> History;   // what is persisted
+    pub fn open_step(&mut self) -> Step;                               // opens a group, or joins the open one
+    pub fn close_step(&mut self, step: Step, at: Option<u64>) -> Closed;
+    pub fn committed_position(&self) -> Option<usize>;                 // None while an open group holds edits
+    pub fn witness(&self) -> HistoryWitness;                           // constant size: node count, position, pending counts
+    pub fn tree_rows(&self, text: &ropey::Rope) -> Vec<RevisionRow>;   // newest-first rows for the undo browser
+    pub fn text_at(&self, current: &ropey::Rope, target: usize) -> Option<ropey::Rope>; // revision text on a clone
+    pub fn snapshot(&self, revisions: usize, text_bytes: usize) -> History; // what is persisted
     pub fn validate_for(&self, text: &ropey::Rope) -> Result<(), HistoryError>;
 }
 
@@ -50,7 +73,11 @@ impl Editor {
 
 Edits are recorded only by `transact` with `Origin::User(&step)` or `Origin::Service(&step)` ([edit.md](edit.md)); `History::record` is not public. Undo, redo and jump are `transact(doc, base, Change::Travel(..), Origin::History)`.
 
-A node holds its parent, its last visited child, the edits that undo it and the edits that redo it. Both directions are stored, so redo replays exactly what undo removed.
+A node holds its parent, its last visited child, the edits that undo it, the edits that redo it, and an optional commit timestamp (`#[serde(default)] at: Option<u64>`, wall-clock unix seconds). Both directions are stored, so redo replays exactly what undo removed.
+
+**Timestamps (#1067).** When the outermost step closes in the engine (`Editor::close_step`), it passes the action tick's wall-clock second (`self.tape.now().unix_seconds`, converted to `Option<u64>`). History travel (`undo`, `redo`, `Jump`) never creates a revision and never alters `at` on any node. Tree order always comes from revision indices and parent links, never from timestamps. `strop-core` reads no clock; relative display ages are formatted by the pure `age(now, at)` helper (`just now` under a minute or for a future timestamp, `N min ago`, `N hr ago`, then `YYYY-MM-DD`).
+
+**Undo browser rows and preview (#1049).** `History::tree_rows(text)` walks a clone of the current rope without mutating the document (`EDIT-1`) and computes, newest first, each revision's `distance` from the current node (`Here`, `Undos(n)`, `Redos(n)`, `Side`), its 1-based first touched `line` in that revision's text, a coalesced `summary` clipped at 40 display cells, and its optional `at`. `History::text_at(current, target)` computes any revision's text on a clone of `current` so the undo browser can show a diff preview of restoring the selected row without mutating the live buffer.
 
 ## Rules
 
@@ -79,7 +106,7 @@ A step owned by a session is a field of that session's state. At the end of ever
 
 **Bounds.** In memory the tree is not capped; it lives as long as the document. A `Generated` change that replaces the whole text and every `Reload` start a new tree: recorded offsets would point into text that is gone.
 
-**Persistence.** The session file stores, for each file-backed writable buffer, `snapshot(200, 1 MiB)`: the newest linear path from the root to the current node, cut where either bound is reached. Branches and kept selections are not stored. If the newest step alone exceeds the byte bound, nothing is stored. On restore the history is adopted only if the file's content hash equals the one captured and `validate_for` accepts it against the text; otherwise it is dropped with a message. Nothing else persists history.
+**Persistence.** The session file stores, for each file-backed writable buffer, `snapshot(200, 1 MiB)`: the newest linear path from the root to the current node, cut where either bound is reached. Retained revisions keep their optional `at` timestamp (`#[serde(default)] at: Option<u64>`), so older session files without timestamps load cleanly with `at: None`. Branches and kept selections are not stored. If the newest step alone exceeds the byte bound, nothing is stored. On restore the history is adopted only if the file's content hash (`undo_hash`, covering buffer text only, never `at`) equals the one captured and `validate_for` accepts it against the text; otherwise it is dropped with a message. Nothing else persists history.
 
 ## Invariants
 
@@ -98,6 +125,7 @@ A step owned by a session is a field of that session's state. At the end of ever
 | `HIST-11` | Undo back to the saved node clears `dirty`; leaving it sets it | `test`: `editor/tests/undo_tests.rs::undo_back_to_the_loaded_text_clears_modified`, `::the_save_point_moves_with_each_write` |
 | `HIST-12` | A restored history is adopted only if it validates against the text it is attached to | `test`: `session/tests.rs::undo_history_crosses_when_disk_matches`; the refusal: `strop-core/src/buffer/edit_tests.rs::a_history_that_does_not_fit_the_text_is_refused_and_changes_nothing` |
 | `HIST-13` | The per-action tape observation of a history has constant size | `test`: `crates/strop/tests/tracing.rs::full_recording_grows_linearly_replays_and_still_catches_a_changed_key` |
+| `HIST-14` | History travel never assigns or alters `at`; tree order never depends on timestamps; `undo_hash` does not cover `at`; older session files without `at` load with `at: None` | `test`: `strop-core/src/history.rs::tests`, `strop-engine/src/editor/undo/mod.rs::tests`, `strop-engine/src/session/tests.rs` |
 
 `HIST-1`, `HIST-2`, `HIST-4` and `HIST-5` are the sentences #511 proves; `HIST-3` belongs to #510.
 
