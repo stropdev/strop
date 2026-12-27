@@ -9,6 +9,8 @@ use strop_fs::notify::NotifyHint;
 use strop_workspace::Filesystem;
 
 use super::super::directory::DirectoryTask;
+use super::super::document::ExternalChange;
+use super::super::feedback::Notice;
 use super::super::io::{IoEvent, Opened};
 use super::super::DocumentSource;
 use super::super::Editor;
@@ -280,7 +282,7 @@ impl Editor {
             .collect();
         for (id, dirty) in open {
             if dirty {
-                self.notify_mark_external(id);
+                self.notify_mark_external(id, ExternalChange::Changed);
             } else {
                 self.request_notify_reload(id);
             }
@@ -327,17 +329,18 @@ impl Editor {
 
     /// A dirty (or vanished-from-under-clean) document gains
     /// external-change state; the buffer and its edits are preserved.
-    pub(super) fn notify_mark_external(&mut self, document: DocumentId) {
+    pub(super) fn notify_mark_external(&mut self, document: DocumentId, change: ExternalChange) {
         let Some(doc) = self.docs.get_mut(document) else {
             return;
         };
-        if doc.external_change {
+        if doc.external_change == Some(change) {
             return;
         }
-        doc.external_change = true;
-        let label = doc.label(&self.cwd);
-        self.message =
-            format!("{label}: changed on disk; the buffer keeps your edits (:w! forces)");
+        doc.external_change = Some(change);
+        if !self.docs.is_empty() && self.current() == document {
+            let label = self.doc(document).label(&self.cwd).into_owned();
+            self.say(Notice::disk_change(&label, change, true));
+        }
     }
 
     /// An observation can beat the receipt for the rename it observed. Once
@@ -453,13 +456,10 @@ impl Editor {
             // unless the observation is the baseline itself, which is the
             // echo of this editor's own write (#571).
             if document.buf().is_dirty() {
-                let own_write = matches!(
-                    &completion.outcome,
-                    Outcome::Success(Some(opened))
-                        if opened.document.buf().disk_stamp() == document.buf().disk_stamp()
-                );
-                if !own_write {
-                    self.notify_mark_external(key.document);
+                if let Some(change) =
+                    dirty_external_change(&completion.outcome, document.buf().disk_stamp())
+                {
+                    self.notify_mark_external(key.document, change);
                 }
             }
             return;
@@ -494,7 +494,7 @@ impl Editor {
             Outcome::Success(None) => {
                 // Vanished or no longer a regular file: preserve the
                 // buffer, surface the state, never clobber.
-                self.notify_mark_external(key.document);
+                self.notify_mark_external(key.document, ExternalChange::Deleted);
             }
             Outcome::Failed { .. } | Outcome::Cancelled(_) => {}
         }
@@ -506,5 +506,17 @@ impl Editor {
         {
             self.request_notify_reload(key.document);
         }
+    }
+}
+
+fn dirty_external_change(
+    outcome: &Outcome<Option<Opened>>,
+    baseline: Option<strop_core::DiskStamp>,
+) -> Option<ExternalChange> {
+    match outcome {
+        Outcome::Success(Some(opened)) if opened.document.buf().disk_stamp() == baseline => None,
+        Outcome::Success(None) => Some(ExternalChange::Deleted),
+        Outcome::Success(Some(_)) | Outcome::Failed { .. } => Some(ExternalChange::Changed),
+        Outcome::Cancelled(_) => None,
     }
 }

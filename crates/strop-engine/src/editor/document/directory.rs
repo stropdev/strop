@@ -277,7 +277,7 @@ impl Document {
             indent_override: super::IndentOverride::default(),
             detection: None,
             source: DocumentSource::Directory(Box::new(source)),
-            external_change: false,
+            external_change: None,
             loan: None,
             last_view: None,
         }

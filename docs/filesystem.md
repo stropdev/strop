@@ -86,6 +86,27 @@ keeps its text, unsaved edits and undo history. While another folder has
 unwritten edits that touch the same paths, writing is refused until you
 write or drop those.
 
+## Files changed on disk
+
+When a file changes on disk while open without unsaved edits, strop
+reloads it automatically (`reloaded — changed on disk`) and keeps your
+place.
+
+When a file changes on disk while the buffer has unsaved edits, strop
+keeps your edits and shows a warning naming both ways out:
+
+- `:e!` takes the disk version and discards your edits.
+- `:w!` writes your buffer over the disk version.
+
+Plain `:w` refuses while the file on disk differs from what you opened
+and repeats the same warning with both hints if an earlier message
+cleared the echo row. `:explain` lists the state and both commands until
+a save or reload settles it.
+
+When a file is deleted on disk while open, strop keeps the buffer
+untouched and names `:w!` to write it back and `:bd!` to drop the
+buffer.
+
 ## Saves in progress, and unconfirmed changes
 
 On your own machine strop makes one disk change at a time: while a save

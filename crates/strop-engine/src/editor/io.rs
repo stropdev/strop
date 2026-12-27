@@ -148,11 +148,16 @@ pub struct StoreAttempt {
 }
 
 /// The save completion payload (0058 WK09): a committed receipt as
-/// before, an unconfirmed outcome with its frozen attempt, or a
-/// verification result for a previously unconfirmed store.
+/// before, a typed disk-divergence conflict, an unconfirmed outcome with
+/// its frozen attempt, or a verification result for a previously
+/// unconfirmed store.
 #[derive(serde::Serialize, serde::Deserialize)]
 pub enum SaveOutcome {
     Written(SaveReceipt),
+    Conflict {
+        change: super::document::ExternalChange,
+        detail: String,
+    },
     Unconfirmed {
         detail: String,
         attempt: Box<StoreAttempt>,
@@ -310,67 +315,7 @@ impl Editor {
             IoEvent::NotifyReload(completion) => self.notify_reload_done(*completion),
             IoEvent::Open(completion) => self.open_done(*completion),
             IoEvent::CheckReplacement(done) => super::changes::review::result::checked(self, done),
-            IoEvent::Save(completion) => {
-                let request = completion.ticket.request;
-                if !self.end_engine_ticket(request, &completion.outcome) {
-                    return;
-                }
-                if self.io.saves.get(&completion.ticket.key.document) != Some(&completion.ticket) {
-                    return;
-                }
-                let key = completion.ticket.key;
-                self.io.saves.remove(&key.document);
-                let result = match completion.outcome {
-                    Outcome::Success(SaveOutcome::Written(receipt)) => {
-                        self.accept_store_receipt(&key, receipt);
-                        Ok(())
-                    }
-                    Outcome::Success(SaveOutcome::Unconfirmed { detail, attempt }) => {
-                        // Frozen evidence, dirty text preserved; the next
-                        // :w verifies against fresh evidence (0058 WK09).
-                        let revision = attempt.revision;
-                        self.io.store_attempts.insert(key.document, *attempt);
-                        let reason = format!(
-                            "write outcome unconfirmed: {detail}; :w verifies before any rewrite"
-                        );
-                        self.note_unconfirmed_save(key.document, revision, reason.clone());
-                        Err(reason)
-                    }
-                    Outcome::Success(SaveOutcome::Verified { attempt, verified }) => {
-                        self.store_verified(&key, *attempt, verified)
-                    }
-                    Outcome::Failed { failure, .. } => {
-                        let reason = format!("write failed: {}", failure.message);
-                        if let Some(revision) = self
-                            .io
-                            .store_attempt(key.document)
-                            .map(|attempt| attempt.revision)
-                        {
-                            self.note_unconfirmed_save(key.document, revision,
-                                format!(
-                                    "verification failed: {}; the original write remains unconfirmed",
-                                    failure.message
-                                ),
-                            );
-                        } else {
-                            self.note_save_failure(
-                                key.document,
-                                false,
-                                key.revision,
-                                key.target.clone(),
-                                key.force,
-                                key.close,
-                                true,
-                                reason.clone(),
-                            );
-                        }
-                        Err(reason)
-                    }
-                    Outcome::Cancelled(_) => Err("write cancelled".into()),
-                };
-                self.finish_save_feedback(request, key.document, result);
-                self.notify_save_settled(key.document);
-            }
+            IoEvent::Save(completion) => self.handle_save_completion(*completion),
             IoEvent::Session { request, outcome } => self.handle_session(request, outcome),
             IoEvent::LspRetired { request, outcome } => {
                 self.end_engine_ticket(request, &outcome);

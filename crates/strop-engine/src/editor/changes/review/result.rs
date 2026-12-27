@@ -268,7 +268,7 @@ impl Receipt {
             {
                 return Err(refusal("has a pending write"));
             }
-            if doc.external_change
+            if doc.external_change.is_some()
                 || buf.revision() != applied.revision
                 || buf.is_dirty()
                 || buf.history().committed_position() != Some(applied.position)

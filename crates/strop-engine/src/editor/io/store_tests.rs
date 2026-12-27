@@ -122,11 +122,36 @@ fn save_conflict_on_a_moved_baseline_and_force_overwrites() {
     assert!(editor.request_save_document(document, None, false, false));
     editor.wait_io().unwrap();
     assert!(
-        editor.message.contains("file changed on disk"),
-        "typed conflict, dirty preserved: {}",
+        editor
+            .message
+            .ends_with("note.txt changed on disk; your edits are kept"),
+        "typed conflict notice, dirty preserved: {}",
         editor.message
     );
+    let echo = crate::editor::paint_view::echo_view(&editor).unwrap();
+    assert_eq!(echo.kind, strop_paint::EchoKind::Warning);
+    assert_eq!(echo.hints.len(), 2);
+    assert_eq!(
+        (
+            echo.hints[0].keys,
+            echo.hints[0].label.as_ref(),
+            echo.hints[0].rank
+        ),
+        (":e!", "take the disk", 0)
+    );
+    assert_eq!(
+        (
+            echo.hints[1].keys,
+            echo.hints[1].label.as_ref(),
+            echo.hints[1].rank
+        ),
+        (":w!", "keep yours", 1)
+    );
     assert!(editor.buf().is_dirty());
+    assert_eq!(
+        editor.cur().external_change,
+        Some(crate::editor::ExternalChange::Changed)
+    );
     assert!(editor.feedback()[0]
         .detail()
         .contains("file changed on disk"));
@@ -136,6 +161,7 @@ fn save_conflict_on_a_moved_baseline_and_force_overwrites() {
     editor.wait_io().unwrap();
     assert_eq!(std::fs::read_to_string(&path).unwrap(), "mine\nbefore\n");
     assert!(!editor.buf().is_dirty());
+    assert_eq!(editor.cur().external_change, None);
     assert_eq!(
         editor.feedback()[0].lifecycle(),
         crate::editor::feedback::FeedbackLifecycle::Resolved

@@ -60,6 +60,17 @@ impl Editor {
         if self.buf().readonly {
             let _ = writeln!(text, "  readonly  yes — {}", self.readonly_explanation());
         }
+        if let Some(change) = self.cur().external_change {
+            let detail = match change {
+                super::document::ExternalChange::Changed => {
+                    "changed on disk; your edits are kept — :e! takes the disk, :w! keeps yours"
+                }
+                super::document::ExternalChange::Deleted => {
+                    "deleted on disk; your buffer is kept — :w! writes it back, :bd! drops the buffer"
+                }
+            };
+            let _ = writeln!(text, "  disk      {detail}");
+        }
         self.explain_terminal(&mut text);
         match self.lsp_state.bindings.get(&self.current()) {
             Some(binding) => {

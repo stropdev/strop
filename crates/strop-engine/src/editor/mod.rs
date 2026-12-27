@@ -92,7 +92,7 @@ pub use completion::{
     CompletionDocumentation, CompletionMenu, CompletionProviderStatus, CompletionRow,
 };
 pub use document::Document;
-pub use document::{DiffRow, Directory, DocumentSource, RemoteDocument, Surface};
+pub use document::{DiffRow, Directory, DocumentSource, ExternalChange, RemoteDocument, Surface};
 pub use filesystem::draft::RowChange;
 pub use git_memory::log_text::LogColumns;
 pub use git_memory::{BlameGutter, GitJob};
