@@ -18,7 +18,7 @@
   17  +an new one                                                     
 ~                                                                     
  › replace: review of 2 file(s) — Enter applies and writes            
-  NORMAL    review: replace [RO]                            5%   1:1  
+  REVIEW    enter apply   q cancel                                    
 ─── frame 70×20
    1  replace: changed and wrote 2 file(s)                            
    2  u reverts the buffers and the files · q closes                  
@@ -39,7 +39,7 @@
   17  +an new one                                                     
 ~                                                                     
  › replace: wrote 2 file(s)                                           
-  NORMAL    review: replace [RO]                            5%   1:1  
+  REVIEW    u revert   q close                                        
 ─── state {"active_pane":0,"active_tab":0,"cmdline":"","col":1,"cursor":0,"dirty":false,"dirty_buffers":0,"extra_cursors":[],"layout":1,"line":1,"message":"replace: wrote 2 file(s)","mode":"NORMAL","panes":1,"picker":false,"picker_input":null,"picker_items":null,"picker_streaming":null,"register":"","registers":{"-":"","0":"","1":"","2":"","a":"","b":""},"selections":[{"anchor":0,"head":0}],"tabs":[1],"terminal":null}
 ─── text "old name\nold again\n"
 ─── text "an old one\n"
