@@ -358,6 +358,7 @@ mod remote;
 mod navigation;
 
 mod diagnostics;
+mod walk;
 
 mod attachment;
 mod project;

@@ -4,9 +4,12 @@ use crate::editor::{
     io::{OpenDestination, OpenIntent},
     trace, Editor,
 };
+use crate::files::FileTarget;
 use strop_workspace::{Filesystem, ResourceLocation};
 
 impl Editor {
+    pub(crate) const OUTSIDE_WORKSPACE: &str = "readonly — outside workspace (:set noro to edit)";
+
     pub(crate) fn jump_to_location(
         &mut self,
         location: strop_lsp::ServerLocation,
@@ -31,38 +34,32 @@ impl Editor {
         intent: OpenIntent,
         destination: OpenDestination,
     ) {
+        match self.navigation_target(location) {
+            Ok(target) => self.request_target_in(target, intent, destination),
+            Err(message) => self.message = message,
+        }
+    }
+
+    pub(crate) fn navigation_target(
+        &self,
+        location: ResourceLocation,
+    ) -> Result<FileTarget, String> {
         match location.filesystem {
             Filesystem::Local if !location.path.is_absolute() => {
-                self.message = strop_workspace::AddressError::RelativePath.to_string();
+                Err(strop_workspace::AddressError::RelativePath.to_string())
             }
-            Filesystem::Local => self.request_target_in(
-                crate::files::FileTarget::Local(location.path),
-                intent,
-                destination,
-            ),
+            Filesystem::Local => Ok(FileTarget::Local(location.path)),
             Filesystem::Remote(endpoint) => {
-                // The target is a file on the replying server's host:
-                // resolve it through an open document's canonical seed
-                // (`with_path` keeps endpoint + native bytes) — the
-                // analogous local path is never opened or probed.
-                match self.remote_file_for(&endpoint) {
-                    Some(seed) => match seed.with_path(location.path) {
-                        Ok(file) => self.request_target_in(
-                            crate::files::FileTarget::Remote(file.into()),
-                            intent,
-                            destination,
-                        ),
-                        Err(error) => {
-                            trace::services::rejected("lsp", "remote navigation target invalid");
-                            self.message = format!("lsp: remote target invalid: {error}");
-                        }
-                    },
-                    None => {
-                        trace::services::rejected("lsp", "remote navigation endpoint lost");
-                        self.message =
-                            "lsp: the remote workspace for this target was closed".into();
-                    }
-                }
+                let seed = self.remote_file_for(&endpoint).ok_or_else(|| {
+                    trace::services::rejected("lsp", "remote navigation endpoint lost");
+                    "lsp: the remote workspace for this target was closed".to_owned()
+                })?;
+                seed.with_path(location.path)
+                    .map(|file| FileTarget::Remote(file.into()))
+                    .map_err(|error| {
+                        trace::services::rejected("lsp", "remote navigation target invalid");
+                        format!("lsp: remote target invalid: {error}")
+                    })
             }
         }
     }
@@ -73,39 +70,53 @@ impl Editor {
         position: strop_lsp::ServerPosition,
         context: strop_lsp::ReplyContext,
         destination: OpenDestination,
-    ) {
+    ) -> bool {
         if !self.lsp_context_fresh(&context) {
             trace::services::rejected("lsp", "navigation changed while target was loading");
-            return;
+            return false;
         }
-        let Some(target_doc) = self.docs.get(target) else {
-            return;
-        };
         let Some(binding) = self.lsp_state.bindings.get(&context.stamp.document) else {
-            return;
+            return false;
+        };
+        let root = binding.root.clone();
+        self.lsp_state.navigation = None;
+        self.land_server_location(target, position, context, destination, &root)
+    }
+
+    /// A reference step is owned by the frozen list, not by the original
+    /// request. Its root still governs outside-workspace protection.
+    pub(crate) fn land_server_location(
+        &mut self,
+        target: strop_core::id::DocumentId,
+        position: strop_lsp::ServerPosition,
+        context: strop_lsp::ReplyContext,
+        destination: OpenDestination,
+        root: &std::path::Path,
+    ) -> bool {
+        let Some(target_doc) = self.docs.get(target) else {
+            return false;
         };
         let outside = match &target_doc.source {
             // A remote target is outside the workspace when its remote
             // path leaves the binding's remote root — never by
             // comparing against local paths.
             crate::editor::document::DocumentSource::Remote(file) => {
-                !file.file.path().starts_with(&binding.root)
+                !file.file.path().starts_with(root)
             }
             _ => target_doc
                 .buf()
                 .path
                 .as_ref()
-                .is_some_and(|path| !self.cwd.join(path).starts_with(&binding.root)),
+                .is_some_and(|path| !self.cwd.join(path).starts_with(root)),
         };
         let head = position
             .navigation_offset(target_doc.buf(), context.encoding)
             .get();
         self.begin_jump_in(destination);
-        self.lsp_state.navigation = None;
         self.switch_to_target(target);
         if outside && !self.buf().readonly {
             self.set_readonly(strop_core::ReadonlyReason::OutsideWorkspace);
-            self.message = "readonly — outside workspace (:set noro to edit)".into();
+            self.message = Self::OUTSIDE_WORKSPACE.into();
         }
         self.set_head(head);
         self.clamp_cursor();
@@ -120,6 +131,7 @@ impl Editor {
             .lsp_state
             .bindings
             .get(&context.stamp.document)
+            .filter(|b| b.server == context.stamp.server && b.root == root)
             .map(|b| {
                 (
                     b.server,
@@ -162,42 +174,6 @@ impl Editor {
         }
         self.scroll_to_cursor(self.view_rows());
         self.lsp_attach_document(self.current());
-    }
-
-    /// A server-owned location uses the reply's encoding. Diagnostics
-    /// without a reply context already carry byte columns. Both keep the
-    /// producer's namespace and require a live seed on a remote host.
-    pub(crate) fn open_picker_location(
-        &mut self,
-        location: ResourceLocation,
-        line: usize,
-        col: usize,
-        context: Option<strop_lsp::ReplyContext>,
-        destination: OpenDestination,
-    ) {
-        let line = strop_core::id::LineIndex::new(line.saturating_sub(1));
-        let col = col.saturating_sub(1);
-        if let Some(context) = context {
-            self.jump_to_location(
-                strop_lsp::ServerLocation {
-                    doc: location,
-                    position: strop_lsp::ServerPosition {
-                        line,
-                        column: strop_lsp::ServerColumn::new(col),
-                    },
-                },
-                context,
-                destination,
-            );
-        } else {
-            self.request_navigation_target(
-                location,
-                OpenIntent::Grep {
-                    line,
-                    column: strop_core::id::ByteColumn::new(col),
-                },
-                destination,
-            );
-        }
+        true
     }
 }

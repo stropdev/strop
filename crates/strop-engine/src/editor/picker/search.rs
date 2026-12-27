@@ -136,15 +136,6 @@ impl Editor {
             .find(|context| context.stamp.session == session)
             .map(|context| context.stamp)
     }
-    pub(super) fn open_search_hit(&mut self, destination: OpenDestination) {
-        let Some(glue) = self.picker.as_mut() else {
-            return;
-        };
-        match walk::Walk::accept(glue) {
-            Ok(visit) => visit.open(self, destination),
-            Err(message) => self.message = message,
-        }
-    }
 
     pub(super) fn new_search_context(
         &mut self,

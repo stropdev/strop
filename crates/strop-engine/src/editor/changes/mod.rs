@@ -68,7 +68,7 @@ pub(crate) struct ChangeState {
     pub(crate) writes: Vec<write::BatchWrite>,
     /// The quickfix list: the newest collection (0094 §3.1).
     pub(crate) quickfix: Option<DocumentId>,
-    /// A landed project Search owns the bracket keys until the next collection.
+    /// A landed Search, reference or diagnostic owns the bracket keys until replaced.
     pub(crate) walk: Option<super::picker::walk::Walk>,
 }
 

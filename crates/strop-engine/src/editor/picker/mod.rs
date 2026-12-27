@@ -551,9 +551,13 @@ impl Editor {
             self.message = "no matching entries".into();
             return;
         };
-        if glue.picker.kind == Kind::Search {
-            self.open_search_hit(destination);
-            return;
+        match walk::Walk::accept(glue, &self.lsp_state) {
+            Ok(Some(visit)) => return visit.open(self, destination),
+            Ok(None) => {}
+            Err(message) => {
+                self.message = message;
+                return;
+            }
         }
         if glue.picker.kind == Kind::Files {
             let Payload::File(path) = payload else {

@@ -112,3 +112,4 @@ All taken by the maintainer on 2026-12-09 (RFC, "Decisions").
 - **D-082** (2026-12-27) Keep the original [hover](under-line.md) page separate from the worker-prepared overlay so Enter is lossless and resize needs no parse. Measure [diagnostic](inline-diagnostics.md) room on the prepared line so the same note never needs both destinations. (#1043)
 - **D-083** (2026-12-27) Keep the short [card label and group](key-cards.md) on each binding beside the full help text. Use weight rather than colour for keys so the accent still marks position. (#1044, #65)
 - **D-084** (2026-12-27) [`:e file` keeps a changed buffer open](unsaved.md), like Files, so switching preserves text and undo history. Only `:e` without a path asks to reload. (#1045)
+- **D-085** (2026-12-27) Opening a reference or diagnostic keeps the displayed order for the [bracket walk](search-continuation.md). Only a successful landing takes ownership; only Search can change the search register. (#1066)

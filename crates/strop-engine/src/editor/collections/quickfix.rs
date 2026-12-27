@@ -145,12 +145,20 @@ impl Editor {
         );
     }
 
-    /// Only the bracket keys share a walk with uncollected Search results.
+    /// Only the bracket keys share a walk with uncollected picker results.
     pub(crate) fn step_hit(&mut self, forward: bool) {
         if self.collections.contains_key(&self.current()) {
             self.quickfix_step(forward);
+        } else if let Some(walk) = &self.changes.walk {
+            walk.step(forward).next(self);
+        } else if self
+            .changes
+            .quickfix
+            .is_some_and(|id| self.collections.contains_key(&id))
+        {
+            self.quickfix_step(forward);
         } else {
-            super::super::picker::walk::Walk::step(self, forward);
+            self.message = "no hits yet — open a search result, reference or diagnostic".into();
         }
     }
 
