@@ -8,6 +8,8 @@ use crate::files::FileTarget;
 use strop_workspace::{Filesystem, ResourceLocation};
 
 impl Editor {
+    pub(crate) const OUTSIDE_WORKSPACE: &str = "readonly — outside workspace (:set noro to edit)";
+
     pub(crate) fn jump_to_location(
         &mut self,
         location: strop_lsp::ServerLocation,
@@ -114,7 +116,7 @@ impl Editor {
         self.switch_to_target(target);
         if outside && !self.buf().readonly {
             self.set_readonly(strop_core::ReadonlyReason::OutsideWorkspace);
-            self.message = "readonly — outside workspace (:set noro to edit)".into();
+            self.message = Self::OUTSIDE_WORKSPACE.into();
         }
         self.set_head(head);
         self.clamp_cursor();

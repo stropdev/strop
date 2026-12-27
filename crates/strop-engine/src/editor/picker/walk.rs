@@ -337,7 +337,11 @@ impl Visit {
                 rank: 0,
             }],
             right: None,
-            second: None,
+            second: matches!(
+                editor.buf().readonly_reason,
+                Some(strop_core::ReadonlyReason::OutsideWorkspace)
+            )
+            .then(|| Editor::OUTSIDE_WORKSPACE.into()),
         });
     }
 }

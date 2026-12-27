@@ -135,6 +135,10 @@ fn reference_steps_cross_projects_and_skip_failed_reads_and_invalid_utf16_places
     assert_eq!(e.buf().path.as_ref(), Some(&last));
     assert_eq!(e.head(), e.buf().line_start(1) + 5);
     assert!(e.buf().readonly, "the original server's root still applies");
+    assert_eq!(
+        crate::editor::paint_view::echo_view(&e).unwrap().second,
+        Some("readonly — outside workspace (:set noro to edit)")
+    );
     assert_eq!(e.docs.len(), 3, "no missing or stale document admitted");
     assert_eq!(e.register(Some('/')).text, "needle");
     e.feed_text("[q");
