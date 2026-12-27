@@ -55,6 +55,12 @@ option and case rules carry over. If there isn't exactly one positive term,
 your previous search stays in effect; use `]q` to walk the project results.
 Typing a new `/` search changes what `n` repeats, not what `]q` visits.
 
+Opening a reference (`grr`) or a diagnostic (`Space d`) also sets the list
+for `]q` and `[q`, without changing your search. The list keeps the order
+you saw when you opened the hit, even if the server sends new diagnostics.
+Missing places are skipped. The walk does not wrap or retarget paths to a
+different project.
+
 An empty pattern in `:s//` reuses the project term with its case setting.
 To override case with `i` or `I`, type a Vim pattern instead. A substitution
 that would split a Windows CRLF line ending is refused before editing.

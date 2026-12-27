@@ -1,0 +1,28 @@
+# Accepting a reference keeps the displayed list, without collecting it.
+#! completion-server
+#! file ledger.rs "fn append() {\n    first.push(one);\n    second.push(two);\n}\n"
+#! open ledger.rs
+#! expect "hit 1 of 2"
+#! expect "2:11"
+resize 100 24
+settle
+frame
+#! expect-frame "rust-analyzer ready"
+keys 2G^fpgrr
+settle
+frame
+#! expect-frame "ledger.rs:2"
+#! expect-frame "ledger.rs:3"
+keys <cr>
+settle
+frame
+#! expect-frame "hit 1 of 2"
+#! expect-frame "2:11"
+keys ]q
+settle
+frame
+#! expect-frame "hit 2 of 2"
+#! expect-frame "3:12"
+keys [q
+settle
+frame

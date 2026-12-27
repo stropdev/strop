@@ -399,6 +399,17 @@ fn hover_and_original_page_replay_without_the_server() {
     );
 }
 
+#[test]
+fn a_reference_walk_replays_without_the_server_or_source() {
+    let source = "first.push(one);\nsecond.push(two);\n";
+    let state = member_replay(
+        source,
+        "settle\nkeys fpgrr\nsettle\nframe\nkeys <cr>\nsettle\nframe\nkeys ]q\nsettle\nframe\nstate\n",
+        &["hit 1 of 2", "hit 2 of 2", "2:8"],
+    );
+    assert_eq!(state["cursor"], source.rfind("push").unwrap());
+}
+
 fn member_replay(initial: &str, keys: &str, expected: &[&str]) -> Value {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path();

@@ -75,16 +75,26 @@ fn remote_diagnostics_never_alias_local_paths() {
             version: Some(WireVersion::new(1)),
         },
         doc: strop_workspace::ResourceLocation::remote(endpoint, path.to_owned()),
-        diags: vec![Diag {
-            line: LineIndex::new(0),
-            col: ServerColumn::new(2),
-            end_line: LineIndex::new(0),
-            end_col: ServerColumn::new(4),
-            severity: Severity::Error,
-            message: "remote problem".into(),
-        }],
+        diags: vec![
+            Diag {
+                line: LineIndex::new(0),
+                col: ServerColumn::new(2),
+                end_line: LineIndex::new(0),
+                end_col: ServerColumn::new(4),
+                severity: Severity::Error,
+                message: "remote problem".into(),
+            },
+            Diag {
+                line: LineIndex::new(0),
+                col: ServerColumn::new(7),
+                end_line: LineIndex::new(0),
+                end_col: ServerColumn::new(8),
+                severity: Severity::Warning,
+                message: "remote warning".into(),
+            },
+        ],
     });
-    assert_eq!(e.diag_counts(remote), (1, 0));
+    assert_eq!(e.diag_counts(remote), (1, 1));
     assert_eq!(e.diag_counts(local), (0, 0));
 
     e.feed_text(" d");
@@ -111,6 +121,17 @@ fn remote_diagnostics_never_alias_local_paths() {
     assert_eq!(rope, "remote twin\n");
     e.feed(Key::Enter);
     assert_eq!((e.current(), e.head()), (remote, 2));
+    e.switch_to(local);
+    e.feed_text("]q");
+    assert_eq!((e.current(), e.head()), (remote, 7));
+    assert_eq!(e.message(), "hit 2 of 2");
+    e.switch_to(local);
+    e.release_document(remote);
+    let here = e.head();
+    e.feed_text("[q");
+    assert_eq!((e.current(), e.head()), (local, here));
+    assert_eq!(e.message(), "first hit", "the closed endpoint has no seed");
+    assert!(e.io.open.is_empty());
 }
 
 /// A goto on a remote server routes to the endpoint's file identity —
@@ -286,4 +307,11 @@ fn split_location_preserves_endpoint_encoding_and_the_original_server() {
     );
     e.feed(Key::CtrlO);
     assert_eq!(e.current(), origin);
+    e.feed_text("]q");
+    assert_eq!((e.current(), e.head()), (target, 0));
+    assert_eq!(e.message(), "hit 2 of 2");
+    e.feed_text("[q");
+    assert_eq!((e.current(), e.head()), (target, 5));
+    assert_eq!(e.panes().len(), 2);
+    assert_eq!(e.panes()[0].doc, origin);
 }

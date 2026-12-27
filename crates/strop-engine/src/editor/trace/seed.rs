@@ -99,7 +99,7 @@ use crate::editor::{Document, Editor, Pane};
 // Version 58: message rows clear inherited styles and fit whole action hints (#501).
 // Version 59: project-search landings arm n and the hit walk (#1040).
 // Version 60: inline With, hunk review and a retained replacement result (#1041).
-const SEMANTIC_VERSION: u32 = 64;
+const SEMANTIC_VERSION: u32 = 65;
 
 /// One seeded document: its buffer plus whether it came from a file.
 /// Surfaces (diff/log/output) are job-owned content, never startup state.

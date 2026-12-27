@@ -1,0 +1,33 @@
+# The diagnostics notification precedes the hover reply. Open the first
+# diagnostic, then visit the next one and come back without a collection.
+#! completion-server
+#! file ledger.rs "fn append() {\n    self.entries.push(entry);\n    &self.entries\n}\n"
+#! open ledger.rs
+#! expect "hit 1 of 2"
+#! expect "2:23"
+resize 100 24
+settle
+frame
+#! expect-frame "rust-analyzer ready"
+keys 2G^fp<space>k
+settle
+frame
+#! expect-frame "Appends an element"
+keys <esc><space>d
+settle
+frame
+#! expect-frame "mismatched types"
+#! expect-frame "consider using"
+keys <cr>
+settle
+frame
+#! expect-frame "hit 1 of 2"
+#! expect-frame "2:23"
+keys ]q
+settle
+frame
+#! expect-frame "hit 2 of 2"
+#! expect-frame "3:5"
+keys [q
+settle
+frame

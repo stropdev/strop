@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Owned LSP fixture for 0059, #1042 and #1043, never a product provider.
 
-The members mode serves Rust completions, hover and diagnostics over stdio alone.
+The members mode serves Rust completions, hover, references and diagnostics over stdio alone.
 A private Unix control socket releases held requests in an exact chosen order.
 Cancellation is intentionally advisory: held requests retain their physical
 ownership until release or shutdown. No sleep, network, real HOME or toolchain.
@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import selectors
 import socket
 import sys
@@ -167,6 +168,28 @@ class Server:
                          for index in range(512))
         return items
 
+    def references(self, params: dict) -> list[dict]:
+        # Return the matching identifiers from this synchronized document in
+        # source order. Positions on the wire count UTF-16 units, not bytes.
+        uri = params["textDocument"]["uri"]
+        lines = self.documents[uri].split("\n")
+        at = params["position"]
+        line = lines[at["line"]]
+        caret = position(line, at["character"])
+        word = next((m.group() for m in re.finditer(r"\w+", line)
+                     if m.start() <= caret < m.end()), None)
+        if word is None:
+            return []
+        places = []
+        for number, source in enumerate(lines):
+            for match in re.finditer(rf"\b{re.escape(word)}\b", source):
+                start = len(source[:match.start()].encode("utf-16-le")) // 2
+                end = len(source[:match.end()].encode("utf-16-le")) // 2
+                places.append({"uri": uri, "range": {
+                    "start": {"line": number, "character": start},
+                    "end": {"line": number, "character": end}}})
+        return places
+
     def hover(self, params: dict) -> dict | None:
         uri = params["textDocument"]["uri"]
         lines = self.documents[uri].split("\n")
@@ -194,6 +217,7 @@ class Server:
                 "positionEncoding": "utf-16", "textDocumentSync": 1,
                 "documentFormattingProvider": True,
                 "definitionProvider": True,
+                "referencesProvider": self.mode == "members",
                 "hoverProvider": self.mode == "members",
                 "completionProvider": {"resolveProvider": self.mode != "members", "triggerCharacters": ["."]},
             }, "serverInfo": {"name": "strop-owned-completion-pressure-fixture"}})
@@ -211,6 +235,8 @@ class Server:
         elif method == "textDocument/didClose":
             uri = params["textDocument"]["uri"]
             self.documents.pop(uri, None)
+        elif method == "textDocument/references" and self.mode == "members":
+            self.reply(ident, self.references(params))
         elif method == "textDocument/hover" and self.mode == "members":
             self.reply(ident, self.hover(params))
         elif method == "textDocument/completion":

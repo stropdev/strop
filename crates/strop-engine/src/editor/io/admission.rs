@@ -23,6 +23,12 @@ impl Editor {
         self.request_with_visit(target, intent, destination, None);
     }
 
+    pub(crate) fn existing_target(&self, path: &FileTarget) -> Option<DocumentId> {
+        self.docs
+            .iter()
+            .find_map(|(id, document)| document.matches_target(path).then_some(id))
+    }
+
     pub(crate) fn request_with_visit(
         &mut self,
         target: FileTarget,
@@ -71,10 +77,7 @@ impl Editor {
             remote => remote,
         };
         self.cancel_open(worker::CancelReason::Superseded);
-        let existing = self
-            .docs
-            .iter()
-            .find_map(|(id, document)| document.matches_target(&path).then_some(id));
+        let existing = self.existing_target(&path);
         if let Some(id) = existing.filter(|&id| {
             !matches!(intent, OpenIntent::Refresh)
                 && (!matches!(
@@ -116,14 +119,15 @@ impl Editor {
             intent,
             destination,
         };
+        let allow_new = destination == OpenDestination::Current
+            && visit.is_none()
+            && !matches!(key.intent, OpenIntent::SearchHit(_));
         if !matches!(key.intent, OpenIntent::CollectionSource { .. }) {
             self.io.navigation = Some(Navigation { request, visit });
         }
         self.io.open.insert(request, key.clone());
         self.message = format!("loading {path}");
         let tx = self.io.tx.clone();
-        let allow_new = destination == OpenDestination::Current
-            && !matches!(key.intent, OpenIntent::SearchHit(_));
         let ticket = Ticket { request, key };
         let work = super::open::OpenRead {
             local: self.filesystem.local().clone(),
@@ -205,7 +209,7 @@ impl Editor {
         self.launch_engine_job(request, job);
     }
 
-    fn open_fresh(&self, key: &OpenKey) -> bool {
+    fn open_fresh(&self, key: &OpenKey, visit: Option<&Visit>) -> bool {
         if self.finishing {
             return false;
         }
@@ -218,7 +222,9 @@ impl Editor {
                     .is_some_and(|build| build.owner == owner);
         }
         if let OpenIntent::LspLocation { context, .. } = &key.intent {
-            if !self.lsp_context_fresh(context) {
+            if visit.and_then(Visit::reference_step_root).is_none()
+                && !self.lsp_context_fresh(context)
+            {
                 return false;
             }
         }
@@ -256,10 +262,10 @@ impl Editor {
         self.resolve_indent_for(document);
         match intent {
             OpenIntent::SearchHit(hit) => {
-                let Some((visit, at)) = visit.and_then(|visit| {
-                    let at = visit.position(self.doc(document).buf().text(), &hit)?;
-                    Some((visit, at))
-                }) else {
+                let Some(at) = visit
+                    .as_ref()
+                    .and_then(|visit| visit.position(self.doc(document).buf().text(), &hit))
+                else {
                     self.message = format!(
                         "{}: search hit changed; refresh Search before opening it",
                         self.doc(document).label(&self.cwd)
@@ -270,7 +276,6 @@ impl Editor {
                 self.jump_land(document, at);
                 self.discover_git();
                 self.lsp_attach_document(self.current());
-                visit.publish(self);
             }
             OpenIntent::Symbol {
                 query,
@@ -388,7 +393,15 @@ impl Editor {
                 self.lsp_attach_document(document);
             }
             OpenIntent::LspLocation { context, position } => {
-                self.finish_lsp_jump(document, position, context, destination)
+                let landed = match visit.as_ref().and_then(Visit::reference_step_root) {
+                    Some(root) => {
+                        self.land_server_location(document, position, context, destination, root)
+                    }
+                    None => self.finish_lsp_jump(document, position, context, destination),
+                };
+                if !landed {
+                    return;
+                }
             }
             OpenIntent::Split { vertical } => self.split_document(vertical, document),
             OpenIntent::Tab => super::super::tabs::open_document(self, document),
@@ -456,6 +469,9 @@ impl Editor {
                 self.recovery_offer_for(document);
             }
         }
+        if let Some(visit) = visit {
+            visit.set_walk_list(self);
+        }
     }
 
     pub(super) fn open_done(&mut self, completion: Completion<OpenKey, super::Opened>) {
@@ -474,7 +490,7 @@ impl Editor {
             .navigation
             .take_if(|nav| nav.request == request)
             .and_then(|nav| nav.visit);
-        if !self.open_fresh(&key) {
+        if !self.open_fresh(&key, visit.as_ref()) {
             return;
         }
         match completion.outcome {
@@ -486,9 +502,28 @@ impl Editor {
                 if !self.cur().matches_target(&opened.canonical) {
                     opened.document.set_return_point(self.jump_record());
                 }
-                let existing = self.docs.iter().find_map(|(id, document)| {
-                    document.matches_target(&opened.canonical).then_some(id)
-                });
+                let existing = self.existing_target(&opened.canonical);
+                // A canonical alias may have been edited since the read.
+                // Check the rope that will actually receive the cursor before
+                // inserting a document or dropping the pristine scratch.
+                let target = existing.map_or(&opened.document, |id| self.doc(id));
+                let admitted = match &visit {
+                    Some(visit) => visit.admits(target, &key.intent),
+                    None => !matches!(key.intent, OpenIntent::SearchHit(_)),
+                };
+                if !admitted {
+                    if let Some(step) = visit.filter(Visit::can_skip) {
+                        step.next(self);
+                    } else if matches!(key.intent, OpenIntent::SearchHit(_)) {
+                        self.message = format!(
+                            "{}: search hit changed; refresh Search before opening it",
+                            key.path
+                        );
+                    } else {
+                        self.message = "location changed — reopen the list".into();
+                    }
+                    return;
+                }
                 if existing.is_some()
                     && matches!(key.intent, OpenIntent::Symbol { buffer: None, .. })
                 {
@@ -504,18 +539,6 @@ impl Editor {
                     }
                     id
                 } else {
-                    if let OpenIntent::SearchHit(hit) = &key.intent {
-                        if !visit
-                            .as_ref()
-                            .is_some_and(|visit| visit.admits(opened.document.buf().text(), hit))
-                        {
-                            self.message = format!(
-                                "{}: search hit changed; refresh Search before opening it",
-                                key.path
-                            );
-                            return;
-                        }
-                    }
                     // Background loads never steal the view: the
                     // pristine scratch stays until a foreground
                     // open or the built collection replaces it.
@@ -592,6 +615,12 @@ impl Editor {
                 }
             }
             Outcome::Failed { failure, .. } => {
+                if matches!(failure.kind, FailureKind::Io | FailureKind::InvalidInput) {
+                    if let Some(step) = visit.filter(Visit::can_skip) {
+                        step.next(self);
+                        return;
+                    }
+                }
                 if let OpenIntent::CollectionSource { owner } = key.intent {
                     self.collection_source_ready(owner);
                 }

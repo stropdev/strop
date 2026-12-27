@@ -9,6 +9,11 @@ impl Editor {
             .io
             .navigation
             .as_ref()
+            .filter(|nav| {
+                nav.visit
+                    .as_ref()
+                    .is_none_or(|visit| visit.reference_step_root().is_none())
+            })
             .and_then(|nav| self.io.open.get(&nav.request))
             .is_some_and(|key| {
                 matches!(&key.intent, OpenIntent::LspLocation { context, .. }

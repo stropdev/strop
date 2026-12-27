@@ -1,6 +1,10 @@
 //! Picker acceptance: open the selected file and preserve coordinate domains.
-use super::super::{io::OpenDestination, Editor};
+use super::super::{
+    io::{OpenDestination, OpenIntent},
+    Editor,
+};
 use strop_picker::Payload;
+use strop_workspace::ResourceLocation;
 
 impl Editor {
     pub(crate) fn accept_picker(
@@ -62,30 +66,60 @@ impl Editor {
             Payload::Symbol { .. } => {
                 self.message = "symbol choice requires its original list".into();
             }
-            Payload::Grep {
-                location,
-                line,
-                col,
-                ..
-            } => {
-                self.open_picker_location(location, line, col, context, destination);
-            }
-            // A remote hit routes through the endpoint's file identity
-            // (0036): the analogous local path is never opened.
-            Payload::Remote {
-                endpoint,
-                path,
-                line,
-                col,
-            } => {
-                self.open_picker_location(
-                    strop_workspace::ResourceLocation::remote(endpoint, path),
-                    line,
-                    col,
-                    context,
-                    destination,
-                );
+            Payload::Grep { .. } | Payload::Remote { .. } => {
+                if context.is_some_and(|context| !self.lsp_context_fresh(&context)) {
+                    return;
+                }
+                match location(&payload, context) {
+                    Ok((location, intent)) => {
+                        self.request_navigation_target(location, intent, destination)
+                    }
+                    Err(message) => self.message = message,
+                }
             }
         }
     }
+}
+
+/// A location list carries the server's column units until landing. The
+/// diagnostic list already has byte columns, including on a remote host.
+pub(super) fn location(
+    payload: &Payload,
+    context: Option<strop_lsp::ReplyContext>,
+) -> Result<(ResourceLocation, OpenIntent), String> {
+    let (location, line, col) = match payload {
+        Payload::Grep {
+            location,
+            line,
+            col,
+            ..
+        } => (location.clone(), line, col),
+        Payload::Remote {
+            endpoint,
+            path,
+            line,
+            col,
+        } => (
+            ResourceLocation::remote(endpoint.clone(), path.clone()),
+            line,
+            col,
+        ),
+        _ => return Err("result has no location".into()),
+    };
+    let line = strop_core::id::LineIndex::new(line.checked_sub(1).ok_or("invalid result line")?);
+    let col = col.checked_sub(1).ok_or("invalid result column")?;
+    let intent = match context {
+        Some(context) => OpenIntent::LspLocation {
+            context,
+            position: strop_lsp::ServerPosition {
+                line,
+                column: strop_lsp::ServerColumn::new(col),
+            },
+        },
+        None => OpenIntent::Grep {
+            line,
+            column: strop_core::id::ByteColumn::new(col),
+        },
+    };
+    Ok((location, intent))
 }
