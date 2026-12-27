@@ -228,6 +228,26 @@ fn kitty_keypad_codes_keep_the_keypad_flag_and_repeat_kind() {
 }
 
 #[test]
+fn kitty_system_keys_are_not_private_use_text_and_pause_is_not_media_pause() {
+    for (number, code) in [
+        (57358, KeyCode::CapsLock),
+        (57359, KeyCode::ScrollLock),
+        (57360, KeyCode::NumLock),
+        (57361, KeyCode::PrintScreen),
+        (57362, KeyCode::Pause),
+        (57363, KeyCode::Menu),
+        (57429, KeyCode::Media(MediaKey::Pause)),
+    ] {
+        let digits = number.to_string();
+        assert_eq!(
+            decode(&[b"\x1b[", digits.as_bytes(), b"u"]),
+            [Decoded::Key(KeyEvent::press(code))],
+            "CSI {number} u"
+        );
+    }
+}
+
+#[test]
 fn kitty_extended_function_keys_are_not_keypad_keys() {
     for (number, function) in (57376..=57398).zip(13..=35) {
         let seq = format!("\x1b[{number}u");
