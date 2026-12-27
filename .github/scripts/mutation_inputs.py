@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import re
 import subprocess
 from fnmatch import fnmatchcase
 from pathlib import Path
@@ -11,8 +12,52 @@ from pathlib import Path
 SHARED = (
     "Cargo.toml", "Cargo.lock", "rust-toolchain*", ".cargo/*", ".config/*",
     "mutants.toml", ".mutants.toml", ".gitignore", ".gitattributes", ".ignore",
-    "fixtures/*", "tests/*", "assets/*",
+    "fixtures/*", "assets/*",
 )
+
+VERSION_LINE = re.compile(r'^(\s*version\s*=\s*)"[^"]*"(\s*(?:#.*)?)$')
+
+
+def normalize_workspace_toml(text: str) -> str:
+    """Normalize [workspace.package] version so a release bump does not bust crate digests (#1139)."""
+    in_pkg = False
+    out = []
+    for line in text.splitlines(keepends=True):
+        stripped = line.strip()
+        if stripped.startswith("[") and not stripped.startswith("[["):
+            in_pkg = stripped == "[workspace.package]"
+        elif in_pkg:
+            line = VERSION_LINE.sub(r'\1"<workspace>"\2', line)
+        out.append(line)
+    return "".join(out)
+
+
+def normalize_cargo_lock(text: str, members: set[str]) -> str:
+    """Normalize workspace-member version lines in Cargo.lock; external packages stay exact (#1139)."""
+    blocks = re.split(r"(\n\n+)", text)
+    out = []
+    for block in blocks:
+        if not block.lstrip().startswith("[[package]]"):
+            out.append(block)
+            continue
+        name = None
+        has_source = False
+        for line in block.splitlines():
+            m = re.match(r'^name\s*=\s*"([^"]+)"', line.strip())
+            if m:
+                name = m.group(1)
+            elif line.strip().startswith("source"):
+                has_source = True
+        if name in members and not has_source:
+            lines = [VERSION_LINE.sub(r'\1"<workspace>"\2', line) for line in block.splitlines(keepends=True)]
+            out.append("".join(lines))
+        else:
+            out.append(block)
+    return "".join(out)
+
+
+def indexed_text(root: Path, path: str) -> str:
+    return subprocess.check_output(["git", "show", f":{path}"], cwd=root).decode("utf-8")
 
 # Inputs outside the Cargo graph. protocol.rs and read_sites.rs walk sibling
 # sources (fnmatch's * spans directories); the GUI is a separate workspace.
@@ -75,6 +120,14 @@ def digests(root: Path | str, tools: dict[str, str]) -> dict[str, str]:
     for path in ["Cargo.toml", "Cargo.lock", *manifests.values()]:
         if str(path) not in files:
             raise ValueError(f"not tracked: {path}")
+
+    members = set(packages)
+    mode_toml = files["Cargo.toml"].split(" ", 1)[0]
+    norm_toml = normalize_workspace_toml(indexed_text(root, "Cargo.toml")).encode("utf-8")
+    files["Cargo.toml"] = f"{mode_toml} sha256:{hashlib.sha256(norm_toml).hexdigest()}"
+    mode_lock = files["Cargo.lock"].split(" ", 1)[0]
+    norm_lock = normalize_cargo_lock(indexed_text(root, "Cargo.lock"), members).encode("utf-8")
+    files["Cargo.lock"] = f"{mode_lock} sha256:{hashlib.sha256(norm_lock).hexdigest()}"
 
     result = {}
     for name, pkg in packages.items():

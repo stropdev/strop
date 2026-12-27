@@ -59,8 +59,8 @@ routine local gate is:
 1. The changed feature's real UI/CLI smoke.
 2. `.github/scripts/release-local.sh package <x.y.z>`. It first runs
    `qualify` on the same checkout: an exact clean committed tree whose
-   workspace version matches, a green GitHub `ci` run for HEAD,
-   `sh tests/release-catalog.sh`, `sh tests/release-candidate.sh`,
+   workspace version matches, a green GitHub `ci` run for HEAD, a passing
+   check of recorded Linux mutation outcomes (below), `sh tests/release-catalog.sh`, `sh tests/release-candidate.sh`,
    `sh tests/install.sh` and the Compose `test` and `proofs` gates.
    Only then does it build through Compose into a fresh candidate directory
    under `dist/v<x.y.z>/<full-commit>/` and run checksum, static-link, version, headless-parse
@@ -72,6 +72,21 @@ routine local gate is:
 run; it now runs it itself, so no artifact is built from an unqualified
 commit and no receipt file is needed. The TLC `model` lane is deleted.
 BuildKit caches are performance state, never qualification evidence.
+
+*2026-12-27 ([#1112](https://github.com/stropdev/strop/issues/1112)):*
+Before Compose, `qualify` runs `python3 -B .github/scripts/check_mutations.py`.
+Neither qualification nor packaging starts `cargo-mutants`. The hosted `mutants.yml`
+workflow records whole Linux crates for 14 days. It checks every shard against the
+union's full selection, then publishes outcomes even if the survivor list needs a
+correction. File-filtered and pull-request runs never count. The release reads only
+checksum-verified artifacts from scheduled or dispatched `main` runs at HEAD or
+an ancestor. For each opted-in crate it takes the newest matching inputs (including
+tests, fixtures, workspace dependencies, lockfile, toolchain and runner settings),
+then applies the **current** strict or ratchet policy including stale counts. A
+failing match cannot be replaced by an older pass. A list or judge change alone
+needs no new run. Missing, expired, incomplete, changed or failing results block
+release and name the crates to dispatch on `main`. This does not replace the local
+Lean gate or any of its mutant calibrations.
 
 *2026-11-21 ([#252](https://github.com/stropdev/strop/issues/252)):*
 The same version can have multiple candidate commits. `package` never adopts

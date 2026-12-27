@@ -123,7 +123,7 @@ tests, Loom, real sshd/Docker journeys, the Neovim differential harness.
   `sh proofs/refresh.sh` and commit `proofs/Extracted/` — the gate refuses
   drift between the crate and the committed translation.
 - **Mutation testing** (RFC 2026-12-09 V2): `cargo-mutants` is run per crate by
-  `.github/scripts/mutants.py` (compose service `mutants`, run by `release-local.sh qualify`),
+  `.github/scripts/mutants.py` on hosted runners (never as part of local qualification),
   judged against `tauten-mutants.json` by the policy a crate
   opts into with `mutants = "strict" | "ratchet"` in `[package.metadata.tauten]`. A
   `strict` (kernel) crate lists a survivor only with a reason; a `ratchet` crate's list
@@ -135,9 +135,12 @@ tests, Loom, real sshd/Docker journeys, the Neovim differential harness.
   judges stale entries too and publishes `linux-mutation-evidence` for 14 days. Dispatch
   `gh workflow run mutants.yml --ref main -f packages='strop-core strop-kernel'` to
   refresh whole crates. A `files` filter is diagnostic only and never produces evidence.
-  After a test kills survivors, shrink a ratchet crate's list with
-  `mutants.py -p <crate> --record`; `--allow-increase` is for a reviewed local change. cargo-mutants copies the tree once per
-  job into `TMPDIR` (`~/.cache/mutants-tmp` when unset); never let it fill a small `/tmp`.
+  `release-local.sh qualify` and `package` check hosted outcomes before Compose;
+  `.github/scripts/check_mutations.py` rejudges the newest matching whole crate from
+  `main` at HEAD or an ancestor. Keep the runner settings in `mutation_evidence.py`
+  current and register non-Cargo fixture inputs in `mutation_inputs.py`. When tests
+  kill survivors, shrink the list and recheck the saved results. Never start a local
+  mutation run to qualify a release. The Lean proof calibrations still run locally.
 - **The survival rule:** an artefact stays only if it is a machine-checked
   proof about shipped code, a test of behaviour a user can see, or a
   counterexample finder with a recorded catch. No evidence inventories,
@@ -172,8 +175,8 @@ exactly that: partial. The authoritative procedure is the [local Linux release R
 and `.github/scripts/release-local.sh`.
 
 1. **Local qualification**: a clean committed Linux/WSL checkout whose GitHub
-   `ci` run is green (test, ssh-pythonfree) passes the
-   Compose `test` and `proofs` gates, the release fixtures, a
+   `ci` run is green (test, ssh-pythonfree) passes the recorded mutation check,
+   the Compose `test` and `proofs` gates, the release fixtures, a
    changed-feature smoke and the static artifact checks. `proofs` there runs
    every stage including the mutant calibration; in hosted CI a change that
    touches `crates/strop-kernel` or `proofs/` runs it without the mutants

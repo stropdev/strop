@@ -101,11 +101,34 @@ class MutationInputs(unittest.TestCase):
     def test_list_judge_and_build_products_are_not_inputs(self):
         before = digests(self.root, TOOLS)
         for path in ("tauten-mutants.json", ".github/scripts/mutants.py", ".github/scripts/test_mutants.py",
-                     "docs/specs/decisions.md", "crates/kernel/target/generated.rs"):
+                     "docs/specs/decisions.md", "crates/kernel/target/generated.rs",
+                     "tests/release-candidate.sh"):
             self.write(path, "changed")
         self.git("add", ".")
         self.write("crates/kernel/src/untracked.rs", "not in the checkout")
         self.assertEqual(digests(self.root, TOOLS), before)
+
+    def test_workspace_version_bump_does_not_invalidate_crates(self):
+        self.write("Cargo.toml", '[workspace]\nmembers = ["crates/*"]\n'
+                   'exclude = ["crates/strop-gui"]\nresolver = "2"\n\n'
+                   '[workspace.package]\nversion = "0.83.0"\nedition = "2021"\n')
+        self.write("Cargo.lock", 'version = 3\n\n'
+                   '[[package]]\nname = "kernel"\nversion = "0.83.0"\n\n'
+                   '[[package]]\nname = "ext"\nversion = "1.0.0"\nsource = "registry+https://example"\n')
+        self.git("add", "Cargo.toml", "Cargo.lock")
+        before = digests(self.root, TOOLS)
+        self.write("Cargo.toml", '[workspace]\nmembers = ["crates/*"]\n'
+                   'exclude = ["crates/strop-gui"]\nresolver = "2"\n\n'
+                   '[workspace.package]\nversion = "0.84.0"\nedition = "2021"\n')
+        self.write("Cargo.lock", 'version = 3\n\n'
+                   '[[package]]\nname = "kernel"\nversion = "0.84.0"\n\n'
+                   '[[package]]\nname = "ext"\nversion = "1.0.0"\nsource = "registry+https://example"\n')
+        self.git("add", "Cargo.toml", "Cargo.lock")
+        self.assertEqual(digests(self.root, TOOLS), before)
+        # External dependency version changes still invalidate all crates.
+        self.check_change("Cargo.lock", ALL, 'version = 3\n\n'
+                          '[[package]]\nname = "kernel"\nversion = "0.84.0"\n\n'
+                          '[[package]]\nname = "ext"\nversion = "1.0.1"\nsource = "registry+https://example"\n')
 
     def test_untracked_lockfile_refused(self):
         self.git("rm", "--cached", "-q", "Cargo.lock")
