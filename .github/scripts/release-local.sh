@@ -1,7 +1,8 @@
 #!/bin/sh
 # Local Linux/WSL release entrypoint (plans/0079, plans/0086 §8).
 # qualify: every blocking gate on the exact clean source, including the
-# GitHub ci run for HEAD, the local-only Lean proofs gate and the mutation lane.
+# GitHub ci run for HEAD, recorded whole-crate mutation evidence before Compose,
+# and the local Lean proofs gate. Neither qualify nor package runs cargo-mutants.
 # package: builds into a fresh directory and gives it its qualified name
 # only after the extracted bytes pass the gates. Promotion never rebuilds.
 # gui: attaches the Windows window's zip and checksum (#382) to the release.
@@ -94,14 +95,13 @@ qualify() {
         echo "ci for $COMMIT is '$conclusion', not success — push and wait for green" >&2
         exit 1
     fi
+    python3 -B .github/scripts/check_mutations.py
     sh tests/release-catalog.sh
     sh tests/binary-report.sh
     sh tests/release-candidate.sh
     sh tests/install.sh
     docker compose run --build --rm test
     docker compose run --build --rm proofs
-    # Interim mutation lane (#527): kernel and bridge, tauten's dev image.
-    docker compose run --build --rm mutants
     clean_source
 }
 

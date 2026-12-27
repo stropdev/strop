@@ -13,6 +13,14 @@ mkdir -p "$HOME" "$W/bin" "$W/repo/.github/scripts" "$W/repo/tests" "$W/export/$
 cd "$W/repo"
 cp "$ROOT"/.github/scripts/release-local.sh "$ROOT"/.github/scripts/release-catalog.py \
     "$ROOT"/.github/scripts/changelog-notes.py .github/scripts/
+# The real evidence reader has separate offline fixtures. Check that both
+# entrypoints honor its refusal before starting even the first Compose gate.
+cat > .github/scripts/check_mutations.py <<'PY'
+import os
+if os.environ.get('FIXTURE_EVIDENCE') == 'missing':
+    raise SystemExit('fixture missing mutation evidence')
+print('fixture mutation evidence passed')
+PY
 # The tiny repository has no other suites (and must not recursively run this one).
 for suite in release-catalog binary-report release-candidate install; do
     printf 'echo "fixture gate: %s"\n' "$suite" > "tests/$suite.sh"
@@ -49,7 +57,8 @@ cat > "$W/bin/docker" <<'DOCKER'
 set -eu
 for last do :; done
 case "$last" in
-    test|proofs|mutants) echo "fixture compose: $last" ;;
+    test|proofs) echo "fixture compose: $last" ;;
+    mutants) echo 'qualification must not run cargo-mutants' >&2; exit 1 ;;
     release)
         git rev-parse HEAD >> "$W/builds"
         cp strop "$W/export/$PKG/strop"
@@ -115,6 +124,12 @@ refuse() {
     fi
 }
 
+for command in qualify package; do
+    FIXTURE_EVIDENCE=missing refuse "$command" 'no recorded mutation results'
+    grep -q 'fixture missing mutation evidence' "$W/refusal"
+    if grep -q 'fixture compose:' "$W/refusal"; then exit 1; fi
+    [ ! -e "dist/$TAG/$A" ]
+done
 # A failure in the packaged binary's own tests stops packaging, and promotes nothing.
 FIXTURE_PACKAGED=fail refuse package 'the packaged binary fails its tests'
 grep -q "acceptance differs" "$W/refusal"
