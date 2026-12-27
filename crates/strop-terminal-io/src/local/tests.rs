@@ -3,6 +3,22 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
+#[test]
+fn a_park_timeout_rechecks_the_queue_without_reading_stale_errno() {
+    for ready in [0, 1, 2] {
+        wait_result(ready, || panic!("poll succeeded; errno is stale")).unwrap();
+    }
+    wait_result(-1, || io::Error::from_raw_os_error(libc::EINTR)).unwrap();
+    let error = wait_result(-1, || io::Error::from_raw_os_error(libc::EBADF)).unwrap_err();
+    assert!(matches!(
+        error,
+        Error::Io {
+            operation: "wait for terminal input",
+            ..
+        }
+    ));
+}
+
 fn slow_greeter() -> Launch {
     Launch {
         program: "/bin/sh".into(),

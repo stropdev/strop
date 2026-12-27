@@ -10,6 +10,9 @@ use strop_lsp::completion::{
 use strop_lsp::{ReplyContext, RequestStamp};
 use tokio::sync::oneshot;
 
+#[cfg(test)]
+mod tests;
+
 pub(super) const MAX_PHYSICAL_REQUESTS: usize = 2;
 pub(super) const MAX_CAPTURE_BYTES: usize = 8 * 1024 * 1024;
 
@@ -25,6 +28,13 @@ struct ControlState {
     wake: Option<Waker>,
     submitted: bool,
 }
+impl ControlState {
+    /// Logical cancellation alone does not release the wire ordering barrier.
+    fn awaiting_submission(&self) -> bool {
+        !self.submitted && self.disposition != Disposition::Finished
+    }
+}
+
 pub(super) struct Control {
     state: Mutex<ControlState>,
     framed: Condvar,
@@ -93,7 +103,7 @@ impl Control {
     /// therefore never hold the input-side document synchronization lock.
     fn wait_submitted(&self) {
         let mut state = self.state.lock();
-        while !state.submitted && state.disposition != Disposition::Finished {
+        while state.awaiting_submission() {
             self.framed.wait(&mut state);
         }
     }

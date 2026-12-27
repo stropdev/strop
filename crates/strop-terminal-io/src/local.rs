@@ -239,14 +239,20 @@ impl LocalPty {
         // SAFETY: the caller owns the wake, this PTY owns the master, and
         // the pollfd storage lives for the duration of the call.
         let result = unsafe { libc::poll(descriptors.as_mut_ptr(), 2, PARK_MS) };
-        if result < 0 {
-            let error = io::Error::last_os_error();
-            if error.kind() != io::ErrorKind::Interrupted {
-                return Err(io_error("wait for terminal input", error));
-            }
-        }
-        Ok(())
+        wait_result(result, io::Error::last_os_error)
     }
+}
+
+/// A zero return is the lost-wake recovery tick, not an error. Only a
+/// failed poll sets errno. On interruption the actor checks its queue again.
+fn wait_result(ready: i32, errno: impl FnOnce() -> io::Error) -> Result<(), Error> {
+    if ready < 0 {
+        let error = errno();
+        if error.kind() != io::ErrorKind::Interrupted {
+            return Err(io_error("wait for terminal input", error));
+        }
+    }
+    Ok(())
 }
 
 fn size(geometry: Geometry) -> PtySize {
