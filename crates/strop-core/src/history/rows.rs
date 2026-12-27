@@ -126,31 +126,42 @@ impl History {
         let count = self.revisions.len();
         let mut depths = vec![0usize; count];
         for i in 1..count {
-            depths[i] = depths[self.revisions[i].parent].saturating_add(1);
+            let parent = self.revisions.get(i).map_or(0, |rev| rev.parent);
+            let next = depths.get(parent).copied().unwrap_or(0).saturating_add(1);
+            if let Some(slot) = depths.get_mut(i) {
+                *slot = next;
+            }
         }
         let distances = self.distances();
         let states = self.revision_states(text);
         let mut out: Vec<RevisionRow> = (1..count)
             .rev()
-            .map(|i| {
-                let rev = &self.revisions[i];
+            .filter_map(|i| {
+                let rev = self.revisions.get(i)?;
                 let (line, summary) = match states.as_deref() {
-                    Some(states) => {
-                        summarize_with_states(&states[rev.parent], &states[i], &rev.redo)
-                    }
+                    Some(states) => match (states.get(rev.parent), states.get(i)) {
+                        (Some(before), Some(after)) => {
+                            summarize_with_states(before, after, &rev.redo)
+                        }
+                        _ => (1, summarize_fallback(&rev.redo)),
+                    },
                     None => (1, summarize_fallback(&rev.redo)),
                 };
-                RevisionRow {
+                let branches = self
+                    .revisions
+                    .get(1..i)
+                    .is_some_and(|prior| prior.iter().any(|r| r.parent == rev.parent));
+                Some(RevisionRow {
                     index: i,
                     parent: rev.parent,
-                    depth: depths[i],
-                    distance: distances[i],
+                    depth: depths.get(i).copied().unwrap_or(0),
+                    distance: distances.get(i).copied().unwrap_or(Distance::Side),
                     line,
                     summary,
                     at: rev.at,
                     is_current: i == self.current,
-                    branches: self.revisions[1..i].iter().any(|r| r.parent == rev.parent),
-                }
+                    branches,
+                })
             })
             .collect();
         out.sort_by_key(|r| std::cmp::Reverse(r.index));
@@ -179,7 +190,7 @@ impl History {
             if at == 0 {
                 break;
             }
-            let parent = self.revisions[at].parent;
+            let parent = self.revisions.get(at)?.parent;
             if parent >= at {
                 return None;
             }
@@ -189,7 +200,7 @@ impl History {
         let mut t = target;
         while !anc_cur.contains(&t) {
             up_path.push(t);
-            let parent = self.revisions[t].parent;
+            let parent = self.revisions.get(t)?.parent;
             if parent >= t {
                 return None;
             }
@@ -198,40 +209,48 @@ impl History {
         let fork = t;
         let mut c = self.current;
         while c != fork {
-            validate::apply(&mut text, self.revisions[c].undo.iter().rev()).ok()?;
-            c = self.revisions[c].parent;
+            let rev = self.revisions.get(c)?;
+            validate::apply(&mut text, rev.undo.iter().rev()).ok()?;
+            c = rev.parent;
         }
         for &r in up_path.iter().rev() {
-            validate::apply(&mut text, self.revisions[r].redo.iter()).ok()?;
+            let rev = self.revisions.get(r)?;
+            validate::apply(&mut text, rev.redo.iter()).ok()?;
         }
         Some(text)
     }
 
     fn distances(&self) -> Vec<Distance> {
         let mut out = vec![Distance::Side; self.revisions.len()];
-        if self.current >= self.revisions.len() {
+        let Some(slot) = out.get_mut(self.current) else {
             return out;
-        }
-        out[self.current] = Distance::Here;
+        };
+        *slot = Distance::Here;
         let mut at = self.current;
         let mut steps = 0usize;
         while at != 0 {
-            let parent = self.revisions[at].parent;
+            let Some(parent) = self.revisions.get(at).map(|rev| rev.parent) else {
+                break;
+            };
             if parent >= at {
                 break;
             }
             steps = steps.saturating_add(1);
-            out[parent] = Distance::Undos(steps);
+            if let Some(slot) = out.get_mut(parent) {
+                *slot = Distance::Undos(steps);
+            }
             at = parent;
         }
         let mut at = self.current;
         let mut steps = 0usize;
-        while let Some(child) = self.revisions[at].last_child {
+        while let Some(child) = self.revisions.get(at).and_then(|rev| rev.last_child) {
             if child <= at || child >= self.revisions.len() {
                 break;
             }
             steps = steps.saturating_add(1);
-            out[child] = Distance::Redos(steps);
+            if let Some(slot) = out.get_mut(child) {
+                *slot = Distance::Redos(steps);
+            }
             at = child;
         }
         out
@@ -249,8 +268,9 @@ impl History {
             if at == 0 {
                 break;
             }
-            validate::apply(&mut root, self.revisions[at].undo.iter().rev()).ok()?;
-            at = self.revisions[at].parent;
+            let rev = self.revisions.get(at)?;
+            validate::apply(&mut root, rev.undo.iter().rev()).ok()?;
+            at = rev.parent;
         }
         let mut states = Vec::with_capacity(self.revisions.len());
         states.push(root);

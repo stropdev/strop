@@ -54,10 +54,10 @@ pub(crate) fn render(view: Option<&WelcomeView>, t: &Tokens, frame: &mut Frame, 
         .min(area.height);
     let x = area
         .x
-        .saturating_add(area.width.saturating_sub(block_w) / 2);
+        .saturating_add(area.width.saturating_sub(block_w) >> 1);
     let y = area
         .y
-        .saturating_add(area.height.saturating_sub(block_h) / 2);
+        .saturating_add(area.height.saturating_sub(block_h) >> 1);
     let rect = Rect {
         x,
         y,

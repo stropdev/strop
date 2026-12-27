@@ -151,12 +151,14 @@ fn fit_line(line: Line<'_>, columns: usize) -> Vec<Piece<'_>> {
             pieces.insert(gap, Piece::Gap(columns.saturating_sub(used)));
             return pieces;
         }
-        if context.is_some() {
-            context = None;
-        } else if !short {
+        if !short && highest > 0 {
             short = true;
         } else if highest > 0 {
             rank = highest.saturating_sub(1);
+        } else if context.is_some() {
+            context = None;
+        } else if !short {
+            short = true;
         } else if right.is_some() {
             right = None;
         } else if position.is_some() {
@@ -378,6 +380,38 @@ mod tests {
                 );
             }
         }
+        // When all hints are optional (rank > 0), they drop before context (e.g.
+        // ambiguous replace reason at 48 columns).
+        let reason = KeyRow {
+            chip: Chip {
+                label: "SEARCH",
+                tone: ChipTone::Insert,
+            },
+            context: Some(("replace needs one search term".into(), String::new())),
+            hints: vec![
+                KeyHint {
+                    keys: "tab",
+                    label: "field".into(),
+                    short: None,
+                    rank: 1,
+                },
+                KeyHint {
+                    keys: "esc",
+                    label: "keys".into(),
+                    short: None,
+                    rank: 1,
+                },
+            ],
+            pending: None,
+            right: None,
+            position: None,
+            recording: false,
+        };
+        let narrow = fit(&reason, 48);
+        assert!(
+            narrow.contains(&Piece::Name("replace needs one search term")),
+            "{narrow:?}"
+        );
     }
 
     #[test]

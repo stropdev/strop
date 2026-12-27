@@ -686,7 +686,7 @@ impl Editor {
             (DiveLanding::Files { sha, files }, Outcome::Success(DiveData::Delta(diff))) => {
                 let path = match &key.target {
                     DiveTarget::FileDelta { path, .. } => path.clone(),
-                    _ => return,
+                    DiveTarget::CommitFiles { .. } => return,
                 };
                 let binary = files.file_at_path(&path).is_some_and(|file| file.binary);
                 let commit = CommitFile {

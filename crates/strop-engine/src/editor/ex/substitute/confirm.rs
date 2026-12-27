@@ -127,7 +127,8 @@ impl Scanner {
                     let after = self.spec.within.partition_point(|span| span.0 <= hit_start);
                     if !after
                         .checked_sub(1)
-                        .is_some_and(|index| hit.end.get() < self.spec.within[index].1)
+                        .and_then(|index| self.spec.within.get(index))
+                        .is_some_and(|span| hit.end.get() < span.1)
                     {
                         return ControlFlow::Continue(());
                     }

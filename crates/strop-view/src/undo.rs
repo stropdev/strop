@@ -298,10 +298,12 @@ fn render_list(frame: &mut Frame, t: &Tokens, undo: &UndoView, now: u64, area: R
 }
 
 fn has_trunk_around(rows: &[RevisionRow], index: usize) -> bool {
-    let above = rows[..index].iter().any(|r| r.distance != Distance::Side);
-    let below = rows[index.saturating_add(1)..]
-        .iter()
-        .any(|r| r.distance != Distance::Side);
+    let above = rows
+        .get(..index)
+        .is_some_and(|slice| slice.iter().any(|r| r.distance != Distance::Side));
+    let below = rows
+        .get(index.saturating_add(1)..)
+        .is_some_and(|slice| slice.iter().any(|r| r.distance != Distance::Side));
     above && below
 }
 
@@ -532,14 +534,11 @@ fn preview_lines(t: &Tokens, preview: &UndoDiffPreview, body: Rect) -> Vec<Line<
     } else {
         (height.min(preview.lines.len()), 0)
     };
-    let max_line = preview.lines[..show]
-        .iter()
-        .map(|l| l.line)
-        .max()
-        .unwrap_or(1);
+    let visible = preview.lines.get(..show).unwrap_or(&[]);
+    let max_line = visible.iter().map(|l| l.line).max().unwrap_or(1);
     let num_col = decimal_digits(max_line).max(2).saturating_add(4);
     let mut out = Vec::with_capacity(show.saturating_add(usize::from(omitted > 0)));
-    for line in &preview.lines[..show] {
+    for line in visible {
         out.push(format_diff_line(t, line, num_col, total_w));
     }
     if omitted > 0 {

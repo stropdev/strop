@@ -326,15 +326,11 @@ impl Editor {
             );
         }
         let admitted = super::privacy::persistence_admitted(&policy, target);
-        let _ = writeln!(
-            text,
-            "  persistence   {}",
-            if admitted {
-                "drafts admitted to private state storage".to_string()
-            } else {
-                "remote drafts not persisted without :recover consent remote".to_string()
-            }
-        );
+        text.push_str(if admitted {
+            "  persistence   drafts admitted to private state storage\n"
+        } else {
+            "  persistence   remote drafts not persisted without :recover consent remote\n"
+        });
         if !strop_trace_io::enabled() {
             text.push_str("  (no trace active — capture policy applies when recording)\n");
         }
@@ -353,30 +349,31 @@ impl Editor {
         }
         text.push_str("\n[remote hosts]\n");
         if discovery.rejected_count > 0 {
-            let _ = writeln!(
-                text,
-                "  rejected  {} SSH config/known_hosts entr{} skipped",
+            let suffix = if discovery.rejected_count == 1 {
+                "y"
+            } else {
+                "ies"
+            };
+            text.push_str(&format!(
+                "  rejected  {} SSH config/known_hosts entr{suffix} skipped\n",
                 discovery.rejected_count,
-                if discovery.rejected_count == 1 {
-                    "y"
-                } else {
-                    "ies"
-                }
-            );
+            ));
             for entry in &discovery.rejected {
                 match &entry.source {
                     Some(source) => {
-                        let _ =
-                            writeln!(text, "    {} ({}): {}", entry.entry, source, entry.reason);
+                        text.push_str(&format!(
+                            "    {} ({}): {}\n",
+                            entry.entry, source, entry.reason
+                        ));
                     }
                     None => {
-                        let _ = writeln!(text, "    {}: {}", entry.entry, entry.reason);
+                        text.push_str(&format!("    {}: {}\n", entry.entry, entry.reason));
                     }
                 }
             }
         }
         for note in &discovery.notes {
-            let _ = writeln!(text, "  note      {note}");
+            text.push_str(&format!("  note      {note}\n"));
         }
     }
     /// The true source of the current buffer's readonly policy (0056
