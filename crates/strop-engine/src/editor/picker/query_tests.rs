@@ -150,7 +150,19 @@ fn a_source_warning_keeps_results_acceptable() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(dir.path().join("a.txt"), "needle\n").unwrap();
     let mut editor = Editor::new_in(Buffer::from_text(""), dir.path().to_path_buf());
-    editor.open_picker(strop_picker::Listing::Search);
+    editor.open_search(false);
+    // The synthetic stream below belongs to a real compiled expression,
+    // just like a worker's. Opening its hit must also set the last search.
+    editor
+        .picker
+        .as_mut()
+        .unwrap()
+        .picker
+        .input
+        .set_text("needle");
+    editor
+        .picker_query_eval(strop_picker::Kind::Search)
+        .unwrap();
     // register a stream by hand (the worker_lifecycle pattern: no real rg)
     let picker = editor.picker.as_ref().unwrap().id;
     let request = editor
@@ -202,6 +214,9 @@ fn a_source_warning_keeps_results_acceptable() {
     );
     editor.feed(Key::Enter);
     assert!(!editor.picker_open(), "Enter accepts under a warning");
+    editor.wait_io().unwrap();
+    assert_eq!(editor.buf().line_text(0), "needle");
+    assert!(editor.message().contains("hit 1 of 1"));
 }
 
 /// Editing qualifiers (never part of the rank needle) must not clear the
