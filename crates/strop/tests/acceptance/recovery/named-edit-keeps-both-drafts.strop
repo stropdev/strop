@@ -1,0 +1,23 @@
+# Refusing to close, switching, returning and undoing keep both buffers.
+# file one.txt "first\nsecond  \n"
+# file two.txt "other\n"
+# open one.txt
+resize 100 12
+settle
+keys jI!<esc>:q<cr>
+settle
+frame
+keys :e two.txt<cr>
+settle
+keys I+<esc>:qa<cr>
+settle
+frame
+keys <c-^>
+settle
+text
+keys u
+settle
+text
+keys <c-^>
+settle
+text

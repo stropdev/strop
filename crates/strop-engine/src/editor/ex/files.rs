@@ -95,7 +95,9 @@ pub(crate) fn quit_after_writes(editor: &mut Editor) {
 
 /// `:e[!] [+N] [file]`
 pub(crate) fn ex_edit(editor: &mut Editor, call: &ExCall<'_>) -> ExResult {
-    if editor.buf().is_dirty() && !call.bang {
+    // A path switches documents, just like Files. Only a reload would
+    // replace the current text. Identity and +N stay with normal admission.
+    if call.arg.is_empty() && editor.buf().is_dirty() && !call.bang {
         return Err("unsaved changes — :e! to force".into());
     }
     if call.arg.is_empty() && editor.buf().is_dirty() && editor.directory().is_some() {

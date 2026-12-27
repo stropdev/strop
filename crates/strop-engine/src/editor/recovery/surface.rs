@@ -6,7 +6,7 @@
 //! re-grants remote authority; saving the draft goes through the existing
 //! source-admission/conflict paths.
 
-use super::offer::{captured_len, Choice, Inherited, Offer};
+use super::offer::{Choice, Comparison, Inherited, Offer};
 use super::record::{DraftOrigin, DraftRecord, Snapshot};
 use super::{Editor, SurfaceIntent};
 use crate::editor::Document;
@@ -265,12 +265,10 @@ impl Editor {
             );
         }
         match status.durable_cohort {
-            Some((cohort, ms)) => {
-                let _ = writeln!(
-                    text,
-                    "durable checkpoint: cohort {cohort} captured at {ms} ({} draft(s))",
-                    status.durable_records
-                );
+            Some((_, ms)) => {
+                let summary =
+                    super::checkpoint(self.tape.now().unix_ms(), ms, status.durable_records);
+                let _ = writeln!(text, "durable checkpoint this session: {summary}");
             }
             None => text.push_str("durable checkpoint: none completed this session\n"),
         }
@@ -297,11 +295,13 @@ impl Editor {
             Some(cohort) => {
                 let _ = writeln!(
                     text,
-                    "  cohort {} captured at {} — workspace {} (binding epoch {})\n",
-                    cohort.header.cohort,
-                    cohort.header.captured_ms,
-                    cohort.header.workspace.filesystem.label(),
-                    cohort.header.workspace.incarnation
+                    "  {} — workspace {}\n",
+                    super::checkpoint(
+                        self.tape.now().unix_ms(),
+                        cohort.header.captured_ms,
+                        cohort.texts.iter().flatten().count()
+                    ),
+                    cohort.header.workspace.filesystem.label()
                 );
                 let rows: Vec<String> = cohort
                     .header
@@ -395,9 +395,13 @@ impl Editor {
                     .map(|stamp| super::record::millis(stamp.modified))
                     != Some(observed.modified_ms)
         });
+        let revision = doc.buf().revision();
+        let comparison = super::comparison::start(self, document, revision, draft);
         self.recovery.offer = Some(Offer {
             document,
             draft,
+            revision,
+            comparison,
             source_changed,
         });
     }
@@ -416,11 +420,30 @@ impl Editor {
         };
         Some(RecoveryOffer {
             path,
-            revision: draft.record.revision.get(),
-            bytes: captured_len(&draft.record),
-            captured_ms: draft.captured_ms,
+            saved: super::when::age(self.tape.now().unix_ms(), draft.captured_ms),
+            comparison: if self.docs.get(offer.document)?.buf().revision() != offer.revision {
+                strop_paint::DraftComparison::Unavailable
+            } else {
+                match offer.comparison {
+                    Comparison::Pending(_) => strop_paint::DraftComparison::Pending,
+                    Comparison::Ready(result) => result,
+                }
+            },
             source_changed: offer.source_changed,
         })
+    }
+
+    /// A pending comparison cannot outlive the draft index it describes.
+    pub(super) fn dismiss_recovery_offer(&mut self) {
+        if let Some(request) = self
+            .recovery
+            .offer
+            .take()
+            .and_then(|o| o.comparison.request())
+        {
+            self.scheduler
+                .cancel(request, strop_core::worker::CancelReason::Dismissed);
+        }
     }
 
     /// The offer owns every key until answered; other keys are refused
@@ -435,11 +458,18 @@ impl Editor {
                     .into();
             return;
         };
-        self.recovery.offer = None;
-        let live = self.docs.get(offer.document).is_some();
+        self.dismiss_recovery_offer();
+        if self
+            .docs
+            .get(offer.document)
+            .is_none_or(|doc| doc.buf().revision() != offer.revision)
+        {
+            self.message = "the buffer changed — the draft is kept; :recover lists it".into();
+            return;
+        }
         match choice {
-            Choice::Recover if live => self.recover_into(offer),
-            Choice::ReadOnly if live => {
+            Choice::Recover => self.recover_into(offer),
+            Choice::ReadOnly => {
                 self.recovery.prior[offer.draft].declined = true;
                 if let Some(doc) = self.docs.get_mut(offer.document) {
                     doc.meta().set_readonly(strop_core::ReadonlyReason::Command);
@@ -453,7 +483,7 @@ impl Editor {
                 self.forget_prior_draft(&record);
                 self.message = "deleted the recovery draft — its bytes are gone".into();
             }
-            _ => {
+            Choice::EditAnyway => {
                 self.recovery.prior[offer.draft].declined = true;
                 self.message =
                     "editing the file on disk — the draft is kept; :recover lists it".into();
@@ -493,6 +523,7 @@ impl Editor {
     /// it from every later publication, and republish now so a delete is
     /// real even if nothing else changes this session.
     fn forget_prior_draft(&mut self, record: &DraftRecord) {
+        self.dismiss_recovery_offer();
         let before = self.recovery.prior.len();
         self.recovery
             .prior

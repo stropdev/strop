@@ -2,6 +2,8 @@
 //! action and is visible only while the editor still says the same thing.
 use strop_paint::{EchoKind, EchoView, KeyHint};
 
+mod unsaved;
+
 pub(crate) struct Notice {
     pub kind: EchoKind,
     pub text: String,

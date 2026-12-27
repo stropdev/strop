@@ -9,7 +9,11 @@
 //! stay separate. Remote/sensitive drafts persist only with explicit
 //! session consent; memory-only mode persists nothing and says so.
 
+mod comparison;
+mod difference;
 mod offer;
+mod when;
+pub(super) use when::checkpoint;
 #[cfg(test)]
 mod offer_tests;
 mod record;
@@ -49,6 +53,8 @@ pub enum RecoveryReport {
     Checkpoint(store::Published),
     Loaded(Option<Box<StoredCohort>>),
     Discarded(Box<StoredCohort>),
+    /// Exact counts, or no comparison within the worker's budget.
+    Compared(Option<(usize, usize)>),
 }
 
 /// One publication work item. Captures and deliberate discards share the
@@ -164,7 +170,12 @@ impl RecoveryState {
 
 impl RecoveryState {
     pub(crate) fn pending(&self) -> bool {
-        self.in_flight.is_some() || self.loading.is_some()
+        self.in_flight.is_some()
+            || self.loading.is_some()
+            || self
+                .offer
+                .and_then(|offer| offer.comparison.request())
+                .is_some()
     }
     pub(crate) fn write_pending(&self, request: WorkerId) -> bool {
         self.in_flight == Some(request)
@@ -321,6 +332,7 @@ impl Editor {
     /// the new one. Read the drafts already there before publishing this
     /// session's into it (the read's completion republishes).
     pub(crate) fn recovery_enter_project(&mut self) {
+        self.dismiss_recovery_offer();
         let recovery = &mut self.recovery;
         recovery.captured.clear();
         recovery.durable.clear();
@@ -330,7 +342,6 @@ impl Editor {
         recovery.intent = None;
         recovery.prior.clear();
         recovery.prior_changed = false;
-        recovery.offer = None;
         recovery.announced = false;
         self.recovery_read_prior();
     }
@@ -562,6 +573,15 @@ impl Editor {
     /// move only on a completed publication; failures reach status/explain.
     pub(crate) fn handle_recovery(&mut self, done: RecoveryDone) {
         super::trace::services::recovery(&done);
+        if self
+            .recovery
+            .offer
+            .and_then(|offer| offer.comparison.request())
+            == Some(done.request)
+        {
+            comparison::deliver(self, done);
+            return;
+        }
         let RecoveryDone { request, outcome } = done;
         if !self.end_engine_ticket(request, &outcome) {
             return;
@@ -618,6 +638,7 @@ impl Editor {
             Outcome::Success(RecoveryReport::Discarded(kept)) => {
                 // a deliberately discarded earlier-session draft must not
                 // ride back in with the next publication
+                self.dismiss_recovery_offer();
                 self.recovery.prior.retain(|draft| {
                     kept.header
                         .records

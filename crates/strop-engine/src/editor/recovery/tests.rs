@@ -72,6 +72,10 @@ fn dirty_document_checkpoints_and_restores_after_crash() {
     let rows = surface(&restarted);
     assert!(rows.contains("a.txt"), "{rows}");
     assert!(rows.contains("[current]"), "{rows}");
+    assert!(
+        rows.contains("1 draft saved just now — workspace"),
+        "{rows}"
+    );
     restarted.feed_text(":recover restore 1<cr>");
     settle(&mut restarted);
     assert_eq!(restarted.buf().text().to_string(), "lpha\n");
@@ -264,6 +268,14 @@ fn an_over_bound_draft_is_reported_not_truncated() {
     settle(&mut editor);
     let rows = surface(&editor);
     assert!(rows.contains("[over-bound]"), "{rows}");
+    assert!(
+        rows.contains("1 draft saved just now — workspace"),
+        "{rows}"
+    );
+    assert!(
+        rows.contains("durable checkpoint this session: 1 draft saved just now"),
+        "{rows}"
+    );
     let huge_index = stored
         .header
         .records

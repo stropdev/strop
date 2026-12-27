@@ -259,12 +259,13 @@ impl Editor {
             text.push_str("  policy      automatic — dirty local documents and scratch drafts checkpoint to private state storage\n");
         }
         match status.durable_cohort {
-            Some((cohort, ms)) => {
-                let _ = writeln!(
-                    text,
-                    "  checkpoint  durable cohort {cohort} captured at {ms} ({} draft(s))",
-                    status.durable_records
+            Some((_, ms)) => {
+                let summary = super::recovery::checkpoint(
+                    self.tape.now().unix_ms(),
+                    ms,
+                    status.durable_records,
                 );
+                let _ = writeln!(text, "  checkpoint  {summary}");
             }
             None => text.push_str("  checkpoint  none completed this session\n"),
         }

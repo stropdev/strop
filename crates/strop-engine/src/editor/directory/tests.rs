@@ -235,6 +235,31 @@ fn enter_on_a_name_not_yet_written_says_so() {
     assert!(editor.directory().is_some());
 }
 
+#[cfg(unix)]
+#[test]
+fn named_edit_through_a_directory_alias_never_replaces_a_filename_draft() {
+    let (root, mut editor) = fixture();
+    std::os::unix::fs::symlink("child", root.path().join("alias")).unwrap();
+    editor.feed_text(":e child<cr>");
+    editor.wait_io().unwrap();
+    let folder = editor.current();
+    editor.feed_text("ccrenamed.txt<esc>:e other.txt<cr>");
+    editor.wait_io().unwrap();
+    assert_eq!(editor.buf().text(), "outside\n");
+    editor.feed_text(":e alias<cr>");
+    editor.wait_io().unwrap();
+    // Folder locations keep their spelling, unlike a file's canonical
+    // identity. Visiting the other spelling must not publish over the draft.
+    assert_eq!(editor.buf().text(), "- name.txt\n");
+    assert_eq!(editor.doc(folder).buf().text(), "renamed.txt\n");
+    editor.feed_text(":e child<cr>");
+    editor.wait_io().unwrap();
+    assert_eq!(editor.current(), folder);
+    assert_eq!(editor.buf().text(), "renamed.txt\n");
+    assert!(editor.buf().is_dirty());
+    assert!(root.path().join("child/- name.txt").is_file());
+}
+
 #[test]
 fn bang_edit_drops_pending_edits_and_lists_the_folder_again() {
     let (_root, mut editor) = fixture();

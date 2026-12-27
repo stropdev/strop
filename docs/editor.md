@@ -417,6 +417,12 @@ Commands take their Vim abbreviations (`:s`, `:g`, `:norm`, `:d`, `:m`,
   listing as a read-only buffer. Switching back with `Ctrl-^`, `:b`, `:e`
   or a picker restores this pane's selection and scroll, or the last pane's
   place if this pane has none. A destination such as `:e +12 file` wins.
+  `:e file` keeps unsaved changes in the previous buffer, just like `Space f`.
+  Return with `Ctrl-^` to keep editing or undo. Without a path, `:e` reloads
+  and refuses unsaved changes. `:e!` discards them and reloads from disk.
+  If `:q` or `:qa` would lose changes, the warning names the affected
+  buffers. `:wq` saves and quits the current file; `:wqa` saves all named
+  files and quits only if no unsaved work remains.
   `:ls` shows the remembered line for hidden buffers, or 0 if never shown.
 - **Files**: `:w`, `:up` (only if modified), `:wa` (every modified file; it
   says how many, and names the count of modified buffers that have no file
@@ -596,7 +602,9 @@ file (under `$XDG_STATE_HOME/strop`, normally `~/.local/state/strop`), so
 a crash or a closed terminal does not lose it. Saving the file removes the
 copy. Unsaved text over 16 MiB is not kept, and strop says so.
 
-When you open a file that has such a copy, a card offers:
+When you open a file that has such a copy, a card shows when it was saved.
+It compares the draft with the file you just opened and shows how many
+lines recovering it would add and remove. You can answer while it compares:
 
 | Key | Does |
 | --- | --- |

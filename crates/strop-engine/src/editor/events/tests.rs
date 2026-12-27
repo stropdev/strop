@@ -427,7 +427,8 @@ fn close_quits_as_qa_does_and_quit_does_not_ask() {
     e.handle_app_event(key('y'));
     e.handle_app_event(Request::Close);
     assert!(!e.should_quit());
-    assert!(e.message.contains("unsaved buffer"), "{}", e.message);
+    assert_eq!(e.message(), "[scratch] has unsaved changes.");
+    assert_eq!(e.buf().text(), "yx\n");
     e.handle_app_event(Request::Quit);
     assert!(e.should_quit());
 
@@ -435,6 +436,29 @@ fn close_quits_as_qa_does_and_quit_does_not_ask() {
     clean.session_policy = crate::session::SessionPolicy::Disabled;
     clean.handle_app_event(Request::Close);
     assert!(clean.should_quit());
+}
+
+#[test]
+fn close_warns_about_a_hidden_file_and_offers_session_commands() {
+    let mut buffer = strop_core::Buffer::from_text("ledger\n");
+    buffer.path = Some("/project/src/ledger.rs".into());
+    let mut e = Editor::new_in(buffer, "/project".into());
+    let ledger = e.current();
+    e.feed_text("x:enew<cr>");
+    let clean = e.current();
+    assert_ne!(clean, ledger);
+    e.handle_app_event(Request::Close);
+    assert!(!e.should_quit());
+    let echo = crate::editor::paint_view::echo_view(&e).unwrap();
+    assert_eq!(echo.kind, strop_paint::EchoKind::Warning);
+    assert_eq!(echo.text, "src/ledger.rs has unsaved changes.");
+    assert_eq!(
+        echo.hints.iter().map(|h| h.keys).collect::<Vec<_>>(),
+        [":wqa", ":qa!"]
+    );
+    assert_eq!(e.current(), clean);
+    assert_eq!(e.buf().text(), "");
+    assert_eq!(e.doc(ledger).buf().text(), "edger\n");
 }
 
 /// `Request::Open` is `:e FILE` as a request (#409): a clean buffer switches to the file, a

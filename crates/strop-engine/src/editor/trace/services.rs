@@ -126,6 +126,9 @@ pub(crate) fn recovery(done: &crate::editor::recovery::RecoveryDone) {
             strop_core::worker::Outcome::Success(
                 crate::editor::recovery::RecoveryReport::Discarded(_),
             ) => "discard",
+            strop_core::worker::Outcome::Success(
+                crate::editor::recovery::RecoveryReport::Compared(_),
+            ) => "compare",
             _ => "publication",
         };
         json!({"service":"io","result":result,"request":done.request,"outcome":outcome(&done.outcome)})

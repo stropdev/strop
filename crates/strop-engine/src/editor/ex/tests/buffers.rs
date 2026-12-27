@@ -1,10 +1,24 @@
-//! `:ls`, `:b`, `:bn`, `:bp`, `:bd`, `:reg`, `:marks`, `:wa`, `:wqa`.
+//! `:ls`, `:b`, `:bn`, `:bp`, `:bd`, `:q`, `:qa`, `:reg`, `:marks`, `:wa`, `:wqa`.
 
 use super::super::{buffer_listing, mark_listing, register_listing};
 use super::{editor, text, three_buffers};
 use strop_core::Buffer;
 
-use crate::editor::Editor;
+use crate::editor::{paint_view::echo_view, Editor};
+
+fn assert_warning(e: &Editor, message: &str, hints: &[(&str, &str)]) {
+    assert!(!e.should_quit());
+    let echo = echo_view(e).unwrap();
+    assert_eq!(echo.kind, strop_paint::EchoKind::Warning);
+    assert_eq!(echo.text, message);
+    assert_eq!(
+        echo.hints
+            .iter()
+            .map(|h| (h.keys, h.label.as_ref()))
+            .collect::<Vec<_>>(),
+        hints
+    );
+}
 
 #[test]
 fn ls_lists_number_flags_name_and_line_in_vims_columns() {
@@ -111,12 +125,123 @@ fn bd_keeps_a_modified_buffer_unless_forced() {
     let (mut e, [a, b, _]) = three_buffers();
     e.feed_text(":b 2<cr>x:b 1<cr>");
     e.feed_text(":bd 2<cr>");
-    assert!(e.docs.get(b).is_some());
-    assert_eq!(e.message(), "unsaved changes — :q! to force");
+    assert_eq!(e.doc(b).buf().text(), "eta\n");
     assert_eq!(e.current(), a);
+    // A :q! hint here would discard a.txt, not the refused b.txt.
+    assert_warning(&e, "b.txt has unsaved changes.", &[(":ls", "buffers")]);
     e.feed_text(":bd! 2<cr>");
     assert!(e.docs.get(b).is_none());
     assert_eq!(e.current(), a);
+}
+
+#[test]
+fn quit_names_only_the_buffer_it_would_release() {
+    let (mut e, [a, _, c]) = three_buffers();
+    e.feed_text("x:b 3<cr>x:vs<cr>:q<cr>");
+    assert_eq!(
+        e.panes().len(),
+        1,
+        "a split closes without losing its document"
+    );
+    e.feed_text(":q<cr>");
+    assert_warning(
+        &e,
+        "src/lib.rs has unsaved changes.",
+        &[(":wq", "save and quit"), (":q!", "discard")],
+    );
+    assert_eq!(e.current(), c);
+    assert_eq!(text(&e), "amma\n");
+    e.feed_text(":q!<cr>");
+    assert!(e.docs.get(c).is_none());
+    assert_eq!(e.doc(a).buf().text(), "lpha\n");
+}
+
+#[test]
+fn quit_all_counts_hidden_edits_and_checks_writability_past_the_third_name() {
+    let (mut e, [a, b, c]) = three_buffers();
+    let d = super::add_file(&mut e, std::path::Path::new("/project/d.txt"), "delta\n");
+    e.feed_text("x:b 2<cr>x:b 3<cr>x:b 4<cr>x:qa<cr>");
+    assert_warning(
+        &e,
+        "a.txt, b.txt, src/lib.rs and 1 more have unsaved changes.",
+        &[(":wqa", "save and quit"), (":qa!", "discard")],
+    );
+    e.feed_text(":enew<cr>idraft<esc>:qa<cr>");
+    assert_warning(
+        &e,
+        "a.txt, b.txt, src/lib.rs and 2 more have unsaved changes.",
+        &[(":ls", "buffers"), (":qa!", "discard")],
+    );
+    assert_eq!(text(&e), "draft");
+    for (id, expected) in [(a, "lpha\n"), (b, "eta\n"), (c, "amma\n"), (d, "elta\n")] {
+        assert_eq!(e.doc(id).buf().text(), expected);
+    }
+    e.feed_text(":qa!<cr>");
+    assert!(e.should_quit());
+}
+
+#[test]
+fn readonly_quit_never_promises_a_write_or_suggests_forcing_one() {
+    let (mut e, [a, _, _]) = three_buffers();
+    e.feed_text("x:view<cr>:q<cr>");
+    assert_warning(
+        &e,
+        "a.txt has unsaved changes.",
+        &[(":set noro", "allow writing"), (":q!", "discard")],
+    );
+    assert!(e.buf().readonly);
+    e.feed_text(":set noro<cr>");
+    assert!(!e.buf().readonly);
+    e.set_readonly(strop_core::ReadonlyReason::Filesystem);
+    e.feed_text(":q<cr>");
+    assert_warning(
+        &e,
+        "a.txt has unsaved changes.",
+        &[(":explain", "why readonly"), (":q!", "discard")],
+    );
+    e.feed_text(":b 2<cr>:qa<cr>");
+    assert_warning(
+        &e,
+        "a.txt has unsaved changes.",
+        &[(":ls", "buffers"), (":qa!", "discard")],
+    );
+    assert_eq!(e.doc(a).buf().text(), "lpha\n");
+}
+
+#[test]
+fn unnamed_quit_offers_a_name_before_discard() {
+    let mut e = editor("one\n");
+    e.feed_text("x:q<cr>");
+    assert_warning(
+        &e,
+        "[scratch] has unsaved changes.",
+        &[(":w NAME", "save as"), (":q!", "discard")],
+    );
+    assert_eq!(text(&e), "ne\n");
+    e.feed_text("u");
+    assert_eq!(text(&e), "one\n");
+}
+
+#[test]
+fn folder_quit_offers_review_not_a_write_and_quit() {
+    let root = tempfile::tempdir().unwrap();
+    std::fs::write(root.path().join("old"), "content").unwrap();
+    let mut e = Editor::new_in(Buffer::from_text(""), root.path().to_owned());
+    e.open_fixture(root.path()).unwrap();
+    e.feed_text("ccnew<esc>:q<cr>");
+    let message = format!("{} has unsaved changes.", root.path().display());
+    assert_warning(
+        &e,
+        &message,
+        &[(":w", "review changes"), (":q!", "discard")],
+    );
+    e.feed_text(":qa<cr>");
+    assert_warning(&e, &message, &[(":ls", "buffers"), (":qa!", "discard")]);
+    assert_eq!(text(&e), "new\n");
+    assert_eq!(
+        std::fs::read_to_string(root.path().join("old")).unwrap(),
+        "content"
+    );
 }
 
 #[test]

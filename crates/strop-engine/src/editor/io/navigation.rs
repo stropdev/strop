@@ -28,8 +28,8 @@ impl Editor {
             Err(error) => self.message = error,
         }
     }
-    /// A file dropped on a window (#409): `:e FILE` for a local absolute path. A modified
-    /// buffer refuses it, as `:e` does; every refusal is a message and nothing else changes.
+    /// A host drop (#409) still refuses a dirty buffer. Unlike an explicit
+    /// `:e FILE`, it may not be an intentional request to switch away.
     pub(crate) fn open_dropped(&mut self, path: &str) {
         let path = match dropped_path(path) {
             Ok(path) => path,
@@ -40,7 +40,7 @@ impl Editor {
         };
         if self.buf().is_dirty() {
             self.message = format!(
-                "unsaved changes — save, or :e! {} to discard",
+                "unsaved changes — save first, or :e {} to keep this buffer",
                 path.display()
             );
             return;
