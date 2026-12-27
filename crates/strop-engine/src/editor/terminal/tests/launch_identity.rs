@@ -68,26 +68,21 @@ fn terminal_fixtures_retain_full_launch_identity_and_ignore_shell_metadata() {
     );
 
     editor.open_picker(strop_picker::Listing::Buffers);
-    let rows = &editor.picker.as_ref().unwrap().picker.items;
-    let local_prefix = format!(
-        "term:///host/launch//{}:",
-        editor.terminal_document(local_id).unwrap().session.get()
-    );
-    let remote_prefix = format!(
-        "term://ssh://fixture/srv/launch//{}:",
-        editor.terminal_document(remote_id).unwrap().session.get()
-    );
-    let local_row = rows
-        .iter()
-        .find(|item| item.text.starts_with(&local_prefix))
-        .unwrap_or_else(|| panic!("{local_prefix} in {rows:?}"));
-    let remote_row = rows
-        .iter()
-        .find(|item| item.text.starts_with(&remote_prefix))
-        .unwrap_or_else(|| panic!("{remote_prefix} in {rows:?}"));
-    assert!(local_row.text.ends_with("· running"), "{local_row:?}");
-    assert!(!remote_row.text.contains("spoofed"), "{remote_row:?}");
-    assert!(!remote_row.text.contains("shell-owned"), "{remote_row:?}");
+    let picker = &editor.picker.as_ref().unwrap().picker;
+    for (id, detail) in [
+        (local_id, "terminal in launch"),
+        (remote_id, "terminal in ssh://fixture/srv/launch"),
+    ] {
+        let item = picker
+            .items
+            .iter()
+            .find(|item| matches!(item.payload, strop_picker::Payload::Buffer(doc) if doc == id))
+            .unwrap();
+        assert_eq!(item.text, "sh");
+        let row = picker.open_row(item).unwrap();
+        assert_eq!(row.phase.as_deref(), Some("running"));
+        assert_eq!(row.detail.as_deref(), Some(detail));
+    }
 }
 
 #[test]

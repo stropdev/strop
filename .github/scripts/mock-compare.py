@@ -336,7 +336,8 @@ def capture_one(spec, script, roles):
         write_config(tmp / "config/strop", spec)
         steps = tmp / "script.strop"
         width, height = spec["size"]
-        steps.write_text(f"resize {width} {height}\n" + (DATA / script).read_text())
+        setup = (DATA / spec["setup"]).read_text() if "setup" in spec else ""
+        steps.write_text(f"resize {width} {height}\n" + setup + (DATA / script).read_text())
         log = tmp / "frame.jsonl"
         args = [STROP, "headless", steps, f"--log={log}", "--log-content"]
         # Only explicitly named synthetic terminal fixtures in the temporary HOME.

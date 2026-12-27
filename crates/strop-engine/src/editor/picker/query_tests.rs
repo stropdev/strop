@@ -15,6 +15,8 @@ fn filter_only_files_and_literal_content_share_scope() {
     std::fs::write(dir.path().join(".hidden.rs"), "request.id()\n").unwrap();
     for kind in [Listing::Files, Listing::Search] {
         let mut editor = Editor::new_in(Buffer::from_text(""), dir.path().to_path_buf());
+        // Include a live file that the language filter must reject.
+        editor.open_fixture(&dir.path().join("b.py")).unwrap();
         editor.open_picker(kind);
         editor.paste_bracketed(if kind == Listing::Files {
             "language:rust hidden:exclude"
@@ -102,13 +104,7 @@ fn relative_spelling_keeps_the_dirty_live_preview() {
     editor.open_picker(strop_picker::Listing::Files);
     editor.wait_picker();
     let picker = &editor.picker.as_ref().unwrap().picker;
-    assert!(
-        picker
-            .priors
-            .open_file(picker.current().unwrap())
-            .unwrap()
-            .dirty
-    );
+    assert!(picker.open_row(picker.current().unwrap()).unwrap().dirty);
     let (_, _, preview) = editor.picker_preview().unwrap();
     assert!(matches!(preview, PreviewSource::Buffer(document) if document == source));
     assert_eq!(

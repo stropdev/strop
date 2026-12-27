@@ -48,6 +48,8 @@ pub struct PickerView<'a> {
     pub picker: &'a Picker,
     /// Results are still arriving or being ranked.
     pub streaming: bool,
+    /// Enter broadens a settled Buffers miss to Files with the same query.
+    pub search_all_files: bool,
     pub query_highlights: &'a [HighlightSpan],
     /// The query parsed with a located error.
     pub query_diagnosed: bool,

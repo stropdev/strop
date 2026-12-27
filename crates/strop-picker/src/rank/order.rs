@@ -7,82 +7,67 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct OpenFile {
-    pub last: bool,
-    pub dirty: bool,
-}
+use strop_core::id::DocumentId;
 
-#[derive(Debug)]
-struct Prior {
-    place: u32,
-    current: bool,
-    open: Option<OpenFile>,
+#[derive(Debug, Default)]
+struct Places {
+    buffers: HashMap<DocumentId, u32>,
+    paths: HashMap<PathBuf, u32>,
+    current: Option<DocumentId>,
 }
 
 /// Paths the user reached for, best first. The empty query lists them
 /// ahead of the walk; a typed query adds a small bonus, so among equal
 /// matches the familiar file leads and a better match still wins.
 #[derive(Debug, Clone, Default)]
-pub struct Priors(Arc<HashMap<PathBuf, Prior>>);
+pub struct Priors(Arc<Places>);
 
 impl Priors {
-    /// Paths are relative to one picker root. Visit history can repeat open
-    /// files; inserting those first keeps their identity and MRU position.
+    /// Open rows are already in display order. History only ranks inventory
+    /// rows and can never promote a namesake over a live document.
     pub fn new(
-        current: Option<(PathBuf, bool)>,
-        others: impl IntoIterator<Item = (PathBuf, bool)>,
+        current: Option<DocumentId>,
+        open: impl IntoIterator<Item = DocumentId>,
         history: impl IntoIterator<Item = PathBuf>,
     ) -> Self {
-        let mut places = HashMap::new();
-        let mut insert = |path, current, open| {
-            let place = u32::try_from(places.len()).unwrap_or(u32::MAX);
-            places.entry(path).or_insert(Prior {
-                place,
-                current,
-                open,
-            });
+        let mut places = Places {
+            current,
+            ..Places::default()
         };
-        for (i, (path, dirty)) in others.into_iter().enumerate() {
-            insert(
-                path,
-                false,
-                Some(OpenFile {
-                    last: i == 0,
-                    dirty,
-                }),
-            );
-        }
-        if let Some((path, dirty)) = current {
-            insert(path, true, Some(OpenFile { last: false, dirty }));
+        for id in open {
+            let place = u32::try_from(places.buffers.len()).unwrap_or(u32::MAX);
+            places.buffers.entry(id).or_insert(place);
         }
         for path in history {
-            insert(path, false, None);
+            let place = places.buffers.len().saturating_add(places.paths.len());
+            places
+                .paths
+                .entry(path)
+                .or_insert(u32::try_from(place).unwrap_or(u32::MAX));
         }
         Self(Arc::new(places))
     }
 
     pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
+        self.0.buffers.is_empty() && self.0.paths.is_empty()
     }
 
-    fn prior(&self, item: &Item) -> Option<&Prior> {
-        let Payload::File(path) = &item.payload else {
-            return None;
-        };
-        self.0.get(path)
-    }
-
-    pub fn open_file(&self, item: &Item) -> Option<OpenFile> {
-        self.prior(item)?.open
+    fn prior(&self, item: &Item) -> Option<u32> {
+        match &item.payload {
+            Payload::Buffer(id) => self.0.buffers.get(id).copied(),
+            Payload::File(path) => self.0.paths.get(path).copied(),
+            _ => None,
+        }
     }
 
     /// Reserve zero for the active file so even an unvisited alternative
     /// ranks above it, independent of the order the walk delivers them in.
     pub(super) fn standing(&self, item: &Item) -> u32 {
+        if matches!(item.payload, Payload::Buffer(id) if Some(id) == self.0.current) {
+            return 0;
+        }
         match self.prior(item) {
-            Some(prior) if prior.current => 0,
-            Some(prior) => u32::MAX.saturating_sub(prior.place).max(2),
+            Some(place) => u32::MAX.saturating_sub(place).max(2),
             None => 1,
         }
     }
@@ -90,7 +75,7 @@ impl Priors {
     /// A typed query's bonus: about three matched characters for the
     /// handful most reached for, tapering to one.
     pub(super) fn bonus(&self, item: &Item) -> u32 {
-        match self.prior(item).map(|p| p.place) {
+        match self.prior(item) {
             Some(0..8) => 48,
             Some(8..32) => 32,
             Some(_) => 16,
@@ -161,39 +146,28 @@ mod tests {
     }
 
     #[test]
-    fn priors_keep_the_first_place_a_path_was_given() {
-        let priors = Priors::new(
-            Some(("here/b".into(), false)),
-            [("other/b".into(), true)],
-            ["a".into(), "other/b".into(), "here/b".into()],
-        );
-        let file = |path: &str| Item {
+    fn priors_rank_by_document_or_native_path_not_display_spelling() {
+        let mut arena = strop_core::id::Arena::default();
+        let here = arena.try_insert(()).unwrap();
+        let previous = arena.try_insert(()).unwrap();
+        let priors = Priors::new(Some(here), [previous, here], ["a".into(), "a".into()]);
+        let [last, recent, unknown, current] = [
+            Payload::Buffer(previous),
+            Payload::File("a".into()),
+            Payload::File("new/b".into()),
+            Payload::Buffer(here),
+        ]
+        .map(|payload| Item {
             badge: None,
             text: "same display".into(),
-            payload: Payload::File(path.into()),
+            payload,
             facts: Default::default(),
-        };
-        let [last, recent, unknown, current] = ["other/b", "a", "new/b", "here/b"].map(file);
+        });
         assert!(priors.standing(&last) > priors.standing(&recent));
         assert!(priors.standing(&recent) > priors.standing(&unknown));
         assert!(priors.standing(&unknown) > priors.standing(&current));
         assert_eq!(priors.bonus(&unknown), 0);
         assert!(priors.bonus(&last) > 0);
-        assert_eq!(
-            priors.open_file(&last),
-            Some(OpenFile {
-                last: true,
-                dirty: true
-            })
-        );
-        assert_eq!(
-            priors.open_file(&current),
-            Some(OpenFile {
-                last: false,
-                dirty: false
-            })
-        );
-        assert_eq!(priors.open_file(&recent), None);
-        assert_eq!(priors.open_file(&unknown), None);
+        assert!(priors.bonus(&current) > 0);
     }
 }

@@ -238,9 +238,14 @@ list so paths have the whole width. At 130 columns or more it appears on
 the right. A very short window leaves it out. Lists without a preview,
 such as Themes, sit just above the bottom row.
 
-`Space f` lists the other open files first. `open · last` marks the one
-you last visited, and `●` means unsaved changes. Type part of a path to
-search, including for the current file. In lists that open a location,
+`Space f` finds open files, scratch buffers and terminals as well as project
+files. `open · last` marks the previous file. `Space b` limits the list to
+open buffers and starts on the previous buffer, even a terminal. `:95` means
+you will land on line 95, `●` means unsaved changes, and `here` marks the
+current buffer. `Ctrl-X` closes the selected buffer without leaving the list.
+It won't discard unsaved changes or stop a running program.
+
+In lists that open a location,
 `Enter` opens it here, `Alt-V` in a split on the right, and `Alt-S` below.
 
 ## Language servers

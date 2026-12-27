@@ -13,6 +13,7 @@ pub(super) fn picker_view(editor: &Editor) -> Option<PickerView<'_>> {
         streaming: glue.picker.streaming || glue.rank_pending.is_some(),
         query_highlights: glue.query_highlights.as_slice(),
         query_diagnosed: glue.query_diagnosed(),
+        search_all_files: glue.search_all_files(),
         status_row: glue.status_row.as_str(),
         suggestions: glue.suggestions.as_ref().map(|list| SuggestionsView {
             items: list.items.as_slice(),

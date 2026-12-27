@@ -179,7 +179,7 @@ fn focus_loss_cancels_a_pending_terminal_escape_prefix() {
 /// buffer, its label, the buffer list (with vim's `!` job badge and the
 /// live phase).
 #[test]
-fn terminal_buffers_carry_term_names_in_the_buffer_list() {
+fn terminal_buffers_keep_term_names_but_match_only_the_program_in_the_list() {
     let directory = tempfile::tempdir().unwrap();
     let mut editor = Editor::new_in(Buffer::from_text("origin"), directory.path().to_owned());
     let id = retained_terminal(&mut editor);
@@ -195,14 +195,11 @@ fn terminal_buffers_carry_term_names_in_the_buffer_list() {
         .picker
         .items
         .iter()
-        .find(|item| item.text.starts_with("term://"))
+        .find(|item| matches!(item.payload, strop_picker::Payload::Buffer(doc) if doc == id))
         .expect("terminal listed in buffers");
-    assert_eq!(terminal_item.badge.as_deref(), Some("!"));
-    assert!(
-        terminal_item.text.ends_with("//1:sh · exited 0"),
-        "{}",
-        terminal_item.text
-    );
+    assert_eq!(terminal_item.text, "sh");
+    let row = glue.picker.open_row(terminal_item).unwrap();
+    assert_eq!(row.phase.as_deref(), Some("exited 0"));
 }
 
 #[test]

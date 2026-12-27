@@ -1,4 +1,4 @@
-//! File finder rows (0106): ` STATUS.md      plans/` — the name, then its
+//! Files and Buffers (#1054): ` STATUS.md      plans/` — the name, then its
 //! folder at one column per list. A name too wide for the column is shown
 //! alone and whole, as the folder view does (0102 §2.1).
 use ratatui::style::Style;
@@ -22,27 +22,48 @@ pub(super) fn file_row(
     width: u16,
     active: bool,
 ) -> Line<'static> {
-    let name = row.name;
-    let name_off = row.folder.chars().count();
-    let (dir_cols, name_cols) = split_match_cols(match_cols, name_off, name_off);
-    // Keep one quiet cell between the last mark and the scrollbar.
-    let right = usize::from(width).saturating_sub(1);
-    let budget = right.saturating_sub(2);
+    let detail = row.detail;
+    let label = if detail.is_none() && row.text.starts_with("ssh://") {
+        file_name::Label::parse(row.text)
+    } else {
+        file_name::Label::local(row.text)
+    };
+    let (folder, name) = if detail.is_some() {
+        ("", label.path.as_ref())
+    } else {
+        file_name::split(&label.path)
+    };
     let mut spans = vec![row_marker(active, t), plain(" ", Style::default())];
-    let name_w = clip::width(name);
+    let mut name_w = clip::width(name);
+    // A decoded URI is no longer in the match text's coordinates. Keep the
+    // authority with the name, never in the elidable directory.
+    let match_cols: &[u32] = if let Some(authority) = &label.authority {
+        let prefix = format!("{authority} ");
+        name_w = name_w.saturating_add(clip::width(&prefix));
+        spans.push(plain(prefix, file_name::authority_style(t)));
+        &[]
+    } else {
+        match_cols
+    };
+    let name_off = folder.chars().count();
+    let (dir_cols, name_cols) = split_match_cols(match_cols, name_off, name_off);
     spans.extend(emphasis(
         t,
         name,
         &name_cols,
         file_name::name_style(Role::Row, t),
     ));
-    let (room, marks) = row.fit(name_column, budget);
-    if !row.folder.is_empty() && room >= 2 {
+    let columns = row.fit(name_w, name_column, usize::from(width));
+    let room = columns.folder_room;
+    if (detail.is_some() || !folder.is_empty()) && room >= 2 {
         spans.push(plain(
             " ".repeat(name_column.saturating_sub(name_w)),
             Style::default(),
         ));
-        let shown = clip::clip_start(row.folder, room);
+        let shown = match detail {
+            Some(detail) => clip::clip_end(detail, room),
+            None => clip::clip_start(folder, room),
+        };
         let mut cols = dir_cols;
         // The ellipsis occupies one character; the tail still lines up
         // with the end of the original directory, including its slash.
@@ -58,16 +79,16 @@ pub(super) fn file_row(
         }
         spans.extend(emphasis(t, &shown, &cols, file_name::dir_style(t)));
     }
-    if !marks.is_empty() {
+    for (right, field) in [columns.line, columns.marks].into_iter().flatten() {
         let used = spans
             .iter()
             .map(ratatui::text::Span::width)
             .fold(0, usize::saturating_add);
         let gap = right
             .saturating_sub(used)
-            .saturating_sub(clip::width(marks));
+            .saturating_sub(clip::width(&field));
         spans.push(plain(" ".repeat(gap), Style::default()));
-        spans.push(plain(marks, Style::default().fg(t.secondary)));
+        spans.push(plain(field, Style::default().fg(t.secondary)));
     }
     finish(t, spans, width, active)
 }
@@ -77,7 +98,7 @@ mod tests {
     use super::*;
     use ratatui::style::Modifier;
     use strop_paint::rows::place::file_name_column;
-    use strop_picker::{rank::OpenFile, Item, Kind, Payload, Picker};
+    use strop_picker::{Item, Kind, OpenRow, Payload, Picker};
 
     fn t() -> Tokens {
         Tokens::new(strop_core::theme::ThemeId::Copper)
@@ -123,7 +144,7 @@ mod tests {
         let t = t();
         let a = file_row(
             &t,
-            PlaceRow::file("plans/STATUS.md", None),
+            PlaceRow::new("plans/STATUS.md", None, Kind::Files, true),
             &[0, 1],
             14,
             44,
@@ -131,7 +152,12 @@ mod tests {
         );
         let b = file_row(
             &t,
-            PlaceRow::file("crates/strop-engine/src/editor/lsp/status.rs", None),
+            PlaceRow::new(
+                "crates/strop-engine/src/editor/lsp/status.rs",
+                None,
+                Kind::Files,
+                true,
+            ),
             &[],
             14,
             44,
@@ -147,7 +173,7 @@ mod tests {
             assert!(
                 file_row(
                     &t,
-                    PlaceRow::file("plans/STATUS.md", None),
+                    PlaceRow::new("plans/STATUS.md", None, Kind::Files, true),
                     &[],
                     14,
                     width,
@@ -165,7 +191,7 @@ mod tests {
         let long = "plans/0081-product-coherence-and-workspace-experience-handoff.md";
         let cut = text(&file_row(
             &t,
-            PlaceRow::file(long, None),
+            PlaceRow::new(long, None, Kind::Files, true),
             &[],
             14,
             44,
@@ -183,7 +209,7 @@ mod tests {
         let name = named(58);
         let whole = file_row(
             &t,
-            PlaceRow::file(&format!("src/{name}"), None),
+            PlaceRow::new(&format!("src/{name}"), None, Kind::Files, true),
             &[],
             35,
             71,
@@ -194,7 +220,7 @@ mod tests {
         assert!(!text(&whole).contains('…'));
         let cut = text(&file_row(
             &t,
-            PlaceRow::file(&format!("src/{name}"), None),
+            PlaceRow::new(&format!("src/{name}"), None, Kind::Files, true),
             &[],
             20,
             41,
@@ -204,13 +230,15 @@ mod tests {
     }
 
     #[test]
-    fn the_name_column_stops_at_thirty_cells_including_the_gap() {
+    fn the_name_column_includes_the_gap_and_respects_each_lists_cap() {
         let short = picker(&[named(6)]);
         let middling = picker(&[named(6), named(24)]);
-        let long = picker(&[named(6), named(60)]);
+        let mut long = picker(&[named(6), named(60)]);
         assert_eq!(file_name_column(&short), 8);
         assert_eq!(file_name_column(&middling), 26);
         assert_eq!(file_name_column(&long), 30);
+        long.kind = Kind::Buffers;
+        assert_eq!(file_name_column(&long), 18);
         let mut deep: Vec<String> = (0..300).map(|_| named(6)).collect();
         deep[299] = named(60);
         assert_eq!(file_name_column(&picker(&deep)), 8, "past row 256");
@@ -225,7 +253,15 @@ mod tests {
             (false, false, "open"),
         ] {
             for width in 0..=100 {
-                let row = PlaceRow::file("project/src/界.rs", Some(OpenFile { last, dirty }));
+                let open = OpenRow {
+                    line: 95,
+                    dirty,
+                    last,
+                    here: false,
+                    detail: None,
+                    phase: None,
+                };
+                let row = PlaceRow::new("project/src/界.rs", Some(&open), Kind::Files, true);
                 let line = file_row(&t(), row, &[], 10, width, true);
                 assert_eq!(line.width(), usize::from(width));
                 let shown = text(&line);
@@ -235,8 +271,83 @@ mod tests {
                 if usize::from(width) >= 10 + clip::width(label) {
                     assert!(shown.ends_with(&format!("{label} ")), "{shown}");
                 }
+                if usize::from(width) >= 15 + clip::width(label) {
+                    assert!(shown.contains(":95"), "{shown}");
+                }
             }
         }
+    }
+
+    #[test]
+    fn open_rows_share_the_line_column_and_preserve_non_file_name_offsets() {
+        let mut open = OpenRow {
+            line: 95,
+            dirty: true,
+            last: false,
+            here: true,
+            detail: None,
+            phase: None,
+        };
+        for width in [79, 99] {
+            let row = PlaceRow::new("docs/source.rs", Some(&open), Kind::Buffers, true);
+            let line = file_row(&t(), row, &[], 18, width, false);
+            let shown = text(&line);
+            assert_eq!(column(&shown, "docs/"), Some(20));
+            assert_eq!(column(&shown, ":95"), Some(65));
+            assert!(shown.ends_with("here ● "), "{shown}");
+            for (needle, ink) in [("source.rs", t().text), ("docs/", t().secondary)] {
+                assert_eq!(
+                    line.spans
+                        .iter()
+                        .find(|s| s.content == needle)
+                        .unwrap()
+                        .style
+                        .fg,
+                    Some(ink)
+                );
+            }
+        }
+        open.detail = Some("terminal in strop".into());
+        open.phase = Some("running".into());
+        open.here = false;
+        open.dirty = false;
+        for (kind, label) in [(Kind::Files, "open"), (Kind::Buffers, "running")] {
+            let row = PlaceRow::new("bin/sh", Some(&open), kind, false);
+            let line = file_row(&t(), row, &[4, 5], 18, 47, false);
+            let shown = text(&line);
+            assert!(shown.starts_with("  bin/sh"), "{shown}");
+            assert!(shown.contains("terminal in strop"), "{shown}");
+            assert!(!shown.contains(":95"));
+            assert!(shown.ends_with(&format!("{label} ")), "{shown}");
+            let bold: String = line
+                .spans
+                .iter()
+                .filter(|span| span.style.add_modifier.contains(Modifier::BOLD))
+                .map(|s| s.content.as_ref())
+                .collect();
+            assert_eq!(bold, "sh");
+        }
+    }
+
+    #[test]
+    fn an_open_remote_keeps_the_authority_with_the_name() {
+        let open = OpenRow {
+            line: 42,
+            dirty: false,
+            last: false,
+            here: true,
+            detail: None,
+            phase: None,
+        };
+        let row = PlaceRow::new(
+            "ssh://dev@box:2299/home/dev/docs/a%20b.txt",
+            Some(&open),
+            Kind::Buffers,
+            true,
+        );
+        let shown = text(&file_row(&t(), row, &[], 18, 47, false));
+        assert!(shown.starts_with("  ssh:box a b.txt"), "{shown}");
+        assert!(shown.contains(":42") && shown.ends_with("here "), "{shown}");
     }
 
     #[test]
@@ -245,7 +356,7 @@ mod tests {
         // `src/mod.rs`: `s` of the folder and `mo` of the name
         let line = file_row(
             &t,
-            PlaceRow::file("src/mod.rs", None),
+            PlaceRow::new("src/mod.rs", None, Kind::Files, true),
             &[0, 4, 5],
             12,
             40,

@@ -1,64 +1,19 @@
-//! Picker openers and the item builders behind them.
-
+//! Picker openers and the shared Files/Buffers source.
 use super::{Editor, Item, Kind, Payload, Picker, PickerGlue};
-use strop_picker::ItemFacts;
-use strop_picker::Listing;
+use std::path::PathBuf;
+use strop_core::id::DocumentId;
+use strop_picker::{ItemFacts, Listing, OpenRow};
+use strop_workspace::ResourceLocation;
 
 impl Editor {
-    /// Open one of the pickers built from the editor's own state. The
-    /// other kinds have their own entry points (`open_jumps_picker`,
-    /// `open_branches`, `context_actions`, ...).
     pub fn open_picker(&mut self, listing: Listing) {
-        let kind = listing.kind();
         if listing == Listing::Search {
             self.open_search(false);
             return;
         }
-        let items = match listing {
-            Listing::Buffers => {
-                let cwd = self.cwd.clone();
-                self.mru
-                    .iter()
-                    .map(|&i| {
-                        // Terminals are real switchable buffers: they list
-                        // with vim's `!` job flag and their live phase, so
-                        // "what is open?" has one truthful answer.
-                        let (badge, name) = match self.terminal_document(i) {
-                            Some(_) => {
-                                let phase = self
-                                    .terminal_phase(i)
-                                    .map(terminal_phase_label)
-                                    .unwrap_or_else(|| "unknown".into());
-                                (Some("!"), format!("{} · {phase}", self.doc(i).label(&cwd)))
-                            }
-                            None => (None, self.doc(i).label(&cwd).into_owned()),
-                        };
-                        let badge = badge.map(std::borrow::Cow::Borrowed);
-                        Item {
-                            badge,
-                            text: name,
-                            payload: Payload::Buffer(i),
-                            facts: ItemFacts {
-                                path: document_path(self.doc(i), &cwd),
-                                ..ItemFacts::default()
-                            },
-                        }
-                    })
-                    .collect()
-            }
-            // Files launches its walk right after install; symbols stream
-            // from the outline and language servers.
-            Listing::Files | Listing::Symbols | Listing::WorkspaceSymbols | Listing::Search => {
-                vec![]
-            }
-        };
-        let mut picker = Picker::new(kind, items, false);
-        match listing {
-            // The current buffer leads the list; the bar rests on the one
-            // before it, so `Space b` Enter is the alternate (0093 §3.6).
-            Listing::Buffers => picker.resting_row = 1,
-            Listing::Files => picker.priors = self.file_priors(),
-            Listing::Search | Listing::Symbols | Listing::WorkspaceSymbols => {}
+        let mut picker = Picker::new(listing.kind(), Vec::new(), false);
+        if listing == Listing::Buffers {
+            self.populate_open(&mut picker, &self.current_workspace_root());
         }
         self.set_picker(PickerGlue::diagnostics(picker));
         if matches!(listing, Listing::Files | Listing::WorkspaceSymbols) {
@@ -66,40 +21,151 @@ impl Editor {
         }
     }
 
-    /// Capture open identities once per finder, relative to the same root
-    /// as the walk. A local visit must never promote a remote namesake.
-    fn file_priors(&self) -> strop_picker::rank::Priors {
-        let root = self.current_workspace_root();
+    /// Files is rebuilt on walk-scope changes. Only the captured root, not
+    /// a subsequent root selection, can join these documents to the walk.
+    pub(super) fn refresh_open_files(&mut self) {
+        let Some(mut glue) = self.picker.take() else {
+            return;
+        };
+        if let Some(root) = &glue.file_root {
+            self.populate_open(&mut glue.picker, root);
+        }
+        self.picker = Some(glue);
+        self.request_picker_ranking();
+    }
+
+    pub(super) fn populate_open(&self, picker: &mut Picker, root: &ResourceLocation) {
+        let files = picker.kind == Kind::Files;
         let current = self.current();
-        let open = |id: &strop_core::id::DocumentId| {
-            let doc = self.docs.get(*id)?;
-            let location = doc.file_target(&self.cwd)?.resource_location()?;
-            if location.filesystem != root.filesystem {
-                return None;
+        let mut rows: Vec<(DocumentId, Item, OpenRow, Option<PathBuf>)> = Vec::new();
+        let mut others = Vec::new();
+        for &id in &self.mru {
+            let Some(doc) = self.docs.get(id) else {
+                continue;
+            };
+            let buf = doc.buf();
+            let location = doc
+                .file_target(&self.cwd)
+                .and_then(|t| t.resource_location());
+            let file = location.is_some() && doc.directory_metadata_ref().is_none();
+            if files
+                && (root.filesystem.is_remote()
+                    || location
+                        .as_ref()
+                        .is_some_and(|l| l.filesystem != root.filesystem))
+            {
+                continue;
             }
-            let relative = location.path.strip_prefix(&root.path).ok()?;
-            Some((relative.to_path_buf(), doc.buf().is_dirty()))
-        };
-        let others = self
-            .mru
-            .iter()
-            .filter(|id| **id != current)
-            .filter_map(open);
-        let history = if root.filesystem.is_remote() {
-            Vec::new()
+            let relative = location
+                .as_ref()
+                .filter(|l| file && l.filesystem == root.filesystem)
+                .and_then(|l| l.path.strip_prefix(&root.path).ok())
+                .map(PathBuf::from);
+            let (text, detail, phase) = if let Some(terminal) = self.terminal_document(id) {
+                let (name, folder) = super::super::paint_view::terminal_parts(terminal);
+                let phase = self
+                    .terminal_phase(id)
+                    .map(terminal_phase_label)
+                    .unwrap_or_else(|| "unknown".into());
+                let detail = if terminal.launch.filesystem.is_remote() {
+                    format!("terminal in {}", terminal.launch.label())
+                } else {
+                    format!("terminal {folder}")
+                };
+                (name, Some(detail), Some(phase))
+            } else if file {
+                let path = relative
+                    .as_deref()
+                    .map(strop_picker::display_path)
+                    .unwrap_or_else(|| doc.label(&root.path));
+                (path.into_owned(), None, None)
+            } else {
+                let detail = if doc.directory_metadata_ref().is_some() {
+                    "folder"
+                } else if buf.name.is_none() {
+                    "not saved anywhere yet"
+                } else {
+                    "buffer"
+                };
+                (
+                    doc.label(&self.cwd).into_owned(),
+                    Some(detail.to_owned()),
+                    None,
+                )
+            };
+            let facts = ItemFacts {
+                path: file.then(|| text.as_str().into()),
+                ..ItemFacts::default()
+            };
+            let item = Item {
+                badge: None,
+                text,
+                payload: Payload::Buffer(id),
+                facts,
+            };
+            let here = id == current;
+            let group = if files && !file {
+                &mut others
+            } else {
+                &mut rows
+            };
+            let row = OpenRow {
+                line: buf.line_of(self.buffer_landing(id)).saturating_add(1),
+                dirty: buf.is_dirty(),
+                last: !here && (!files || file) && group.iter().all(|(doc, ..)| *doc == current),
+                here,
+                detail,
+                phase,
+            };
+            group.push((id, item, row, relative));
+        }
+        let no_previous = !rows.iter().any(|(id, ..)| *id != current);
+        // With only non-files ahead of the inventory, rest on the first file
+        // instead. The current file always ranks below unvisited alternatives.
+        picker.resting_row = if files && no_previous {
+            others.iter().filter(|(id, ..)| *id != current).count()
         } else {
-            self.picker_ranking.recent.ranked()
+            0
         };
-        let frecent = history.into_iter().filter_map(|path| {
-            Some(
-                self.cwd
-                    .join(path)
-                    .strip_prefix(&root.path)
-                    .ok()?
-                    .to_path_buf(),
-            )
+        rows.extend(others);
+        picker.priors = self.open_priors(files, root, rows.iter().map(|r| r.0));
+        picker.set_open_rows(
+            rows.into_iter()
+                .map(|(_, item, row, path)| (item, row, path)),
+        );
+    }
+
+    fn open_priors(
+        &self,
+        files: bool,
+        root: &ResourceLocation,
+        open: impl Iterator<Item = DocumentId>,
+    ) -> strop_picker::rank::Priors {
+        let history = if files && !root.filesystem.is_remote() {
+            self.picker_ranking.recent.ranked()
+        } else {
+            vec![]
+        };
+        let history = history.into_iter().filter_map(|path| {
+            self.cwd
+                .join(path)
+                .strip_prefix(&root.path)
+                .ok()
+                .map(PathBuf::from)
         });
-        strop_picker::rank::Priors::new(open(&current), others, frecent)
+        strop_picker::rank::Priors::new(Some(self.current()), open, history)
+    }
+
+    pub(super) fn buffer_landing(&self, id: DocumentId) -> usize {
+        if id == self.current() {
+            return self.head();
+        }
+        self.view()
+            .seen
+            .iter()
+            .find(|record| record.document == id)
+            .or(self.doc(id).last_view.as_ref())
+            .map_or(0, |r| r.offset.min(self.doc(id).buf().len_bytes()))
     }
 
     /// `space S` (0063 §2): every declaration in the opened scope —
@@ -141,9 +207,7 @@ fn jump_items(editor: &Editor) -> Vec<Item> {
     items
 }
 
-/// The workspace-relative (or native remote) path a buffer or jump row
-/// is filtered by. Nameless scratch and output buffers have none, so
-/// path filters keep them (0063 §4).
+/// A jump's native path, not the label chosen for display.
 fn document_path(
     document: &super::super::Document,
     cwd: &std::path::Path,
@@ -160,9 +224,6 @@ fn document_path(
     })
 }
 
-/// One jumplist row; dead documents drop out (0047 §2). The payload
-/// stays a plain destination — accepting a menu entry is a NEW jump
-/// landing (0051 §7), not a ctrl-o view restore.
 fn terminal_phase_label(phase: &strop_terminal::model::Phase) -> String {
     use strop_terminal::model::Phase;
     match phase {
@@ -181,6 +242,7 @@ fn terminal_phase_label(phase: &strop_terminal::model::Phase) -> String {
         Phase::Failed(_) => "failed".into(),
     }
 }
+
 fn jump_row(
     editor: &Editor,
     record: &super::super::jumps::JumpRecord,
@@ -192,9 +254,9 @@ fn jump_row(
     let line = doc.buf().line_of(offset);
     let line_text: String = doc.buf().line_text(line);
     let shown: String = line_text.trim().chars().take(48).collect();
-    let text = format!("{marker}{name}:{}  {shown}", line + 1);
-    // Content filters match the line, not the file name before it.
-    let subject = (text.len() - shown.len()) as u32..text.len() as u32;
+    let text = format!("{marker}{name}:{}  {shown}", line.saturating_add(1));
+    let subject = u32::try_from(text.len().saturating_sub(shown.len())).ok()?
+        ..u32::try_from(text.len()).ok()?;
     Some(Item {
         badge: None,
         text,

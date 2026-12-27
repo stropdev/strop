@@ -1,0 +1,27 @@
+# From beta, the last buffer was cat but the last file was alpha (#1054).
+#! file alpha.txt "first line\nsecond line\nprevious file\n"
+#! file beta.txt "current file\n"
+#! open alpha.txt
+#! text-only
+#! expect "NORMAL"
+#! expect "previous file"
+#! expect "3:2"
+resize 120 30
+keys 3Gl:terminal cat<cr>
+settle
+frame
+#! expect-frame "cat in work"
+keys <c-\><c-n>:e beta.txt<cr>
+settle
+frame
+#! expect-frame "current file"
+keys <space>f
+settle
+frame
+#! expect-frame "FILES"
+#! expect-frame "alpha.txt"
+#! expect-frame ":3"
+#! expect-frame "cat"
+keys <cr>
+settle
+frame

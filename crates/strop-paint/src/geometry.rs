@@ -172,6 +172,7 @@ fn list_mode(picker: &Picker) -> ListMode {
     match picker.kind {
         Kind::Diagnostics if picker.current().is_some() => ListMode::BelowOrDock,
         Kind::Files
+        | Kind::Buffers
         | Kind::Search
         | Kind::Symbols
         | Kind::WorkspaceSymbols
@@ -184,7 +185,6 @@ fn list_mode(picker: &Picker) -> ListMode {
             }
         }
         Kind::Diagnostics
-        | Kind::Buffers
         | Kind::RemoteHosts
         | Kind::RemoteAddress
         | Kind::Actions

@@ -64,7 +64,7 @@ pub(super) const ROWS: &[Binding] = &[
     },
     Binding {
         keys: "ctrl-x",
-        desc: "Search: exclude/include match",
+        desc: "Files/Buffers: close buffer; Search: exclude/include match",
         group: "Search",
         card: "toggle match",
         labels: &[],

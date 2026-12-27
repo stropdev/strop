@@ -20,6 +20,7 @@ mod panes;
 mod picker;
 mod source;
 mod status;
+pub(crate) use status::terminal_parts;
 
 pub use cards::cards;
 pub use cmdline::cmdline_view;

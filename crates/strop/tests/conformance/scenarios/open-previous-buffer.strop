@@ -1,0 +1,25 @@
+# The same history as open-previous-file, but Buffers returns to cat (#1054).
+#! file alpha.txt "first line\nsecond line\nprevious file\n"
+#! file beta.txt "current file\n"
+#! open alpha.txt
+#! text-only
+#! expect "NORMAL"
+#! expect "cat in work"
+resize 120 30
+keys 3Gl:terminal cat<cr>
+settle
+frame
+#! expect-frame "cat in work"
+keys <c-\><c-n>:e beta.txt<cr>
+settle
+frame
+#! expect-frame "current file"
+keys <space>b
+settle
+frame
+#! expect-frame "BUFFERS"
+#! expect-frame "3 open"
+#! expect-frame "here"
+keys <cr>
+settle
+frame

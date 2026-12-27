@@ -92,12 +92,10 @@ impl Editor {
             _ => strop_picker::rank::MatchMode::Fuzzy(case),
         };
         // Where the row filters run (0109 §3.2d): Search's workers apply
-        // them per hit; the Files walk applies the flat ones, so the
-        // ranking pass judges only an operator query's rows there; every
-        // other list's rows are judged in the ranking pass.
+        // them per hit. Files also has live rows that never went through
+        // the inventory walk, so the ranker judges all kept lists.
         glue.picker.filter = match kind {
             Kind::Search => None,
-            Kind::Files => query.boolean.is_some().then(|| query.clone()),
             _ => Some(query.clone()),
         };
         Some(query)
@@ -259,6 +257,7 @@ impl Editor {
         if let Some(glue) = self.picker.as_mut() {
             glue.suggestions = None;
             glue.deferred = None;
+            glue.picker.set_close_index(None);
             if kind == Kind::Search && glue.picker.field == strop_picker::Field::Replace {
                 self.search_intent_changed();
                 return;
@@ -312,6 +311,7 @@ impl Editor {
                 glue.rank_pending = None;
                 glue.ranked_query = None;
             }
+            self.refresh_open_files();
             self.launch_files_request(plans);
         }
     }

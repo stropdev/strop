@@ -21,7 +21,7 @@
                                put back what was typed                          
     ctrl-r                     insert a register (" a-z 0 : / +); ctrl-r        
                                ctrl-w / ctrl-a: the word / WORD under the       
-  NORMAL   help [RO]  Commands                                           448:1  
+  NORMAL   help [RO]  Commands                                           449:1  
 
   0: 2:reset/#201e1c 2:#625d57/#201e1c 8:#efebe3/#201e1c+b 67:#625d57/#201e1c 1:reset/reset
   1: 79:reset/#201e1c 1:reset/reset

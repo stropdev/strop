@@ -94,7 +94,11 @@ fn open(kind: Kind, root: &std::path::Path) -> Editor {
                 vec!["fn parse_config() {}".into(), "def check_probe():".into()],
             );
         }
-        Kind::Files => e.open_picker(Listing::Files),
+        Kind::Files => {
+            // Exercise admission on both the open prefix and the walk.
+            e.open_fixture(&lib).unwrap();
+            e.open_picker(Listing::Files);
+        }
         Kind::WorkspaceSymbols => e.open_picker(Listing::WorkspaceSymbols),
         other => unreachable!("{other:?} is not in LISTS"),
     }

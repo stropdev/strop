@@ -86,11 +86,35 @@ pub(super) fn render(
     frame: &mut Frame,
     area: Rect,
 ) {
+    if let Some(view) = view {
+        paint(view, caret, t, frame, area, 0);
+    }
+}
+
+/// A picker notice overlays the preview, not the editor behind it. Its
+/// hints end at the same column as the count and open marks. The title
+/// is outside the area so the reserved cursor row protects the field.
+pub(super) fn render_picker(view: &EchoView, t: &Tokens, frame: &mut Frame, area: Rect) {
+    let body = Rect {
+        y: area.y.saturating_add(1),
+        height: area.height.saturating_sub(1),
+        ..area
+    };
+    paint(view, None, t, frame, body, 1);
+}
+
+fn paint(
+    view: &EchoView,
+    caret: Option<(u16, u16)>,
+    t: &Tokens,
+    frame: &mut Frame,
+    area: Rect,
+    hint_inset: usize,
+) {
     if area.width < 8 || area.height < 4 {
         return;
     }
     let cells = usize::from(area.width);
-    let Some(view) = view else { return };
     let layout = layout(view, t, cells);
     // never taller than the pane rows above the statusline, minus one
     // row for the cursor line to stay visible
@@ -132,7 +156,10 @@ pub(super) fn render(
         let spare = cells.saturating_sub(width(&body).saturating_add(3));
         let mut spans = vec![lead, Span::styled(body, style)];
         if last {
-            spans.extend(key_spans(fit_notice(view.hints, view.right, spare), t));
+            spans.extend(key_spans(
+                fit_notice(view.hints, view.right, spare.saturating_sub(hint_inset)),
+                t,
+            ));
         }
         let rect = Rect {
             y: top.saturating_add(index),

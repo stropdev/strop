@@ -1,0 +1,21 @@
+# The fuzzy query is visible only in the field, not in the matching filename (#1054).
+#! file note.txt "original note\n"
+#! file manual.txt "project manual\n"
+#! open note.txt
+#! expect "NORMAL"
+#! expect "project manual"
+resize 100 24
+keys <space>bmnl
+settle
+frame
+#! expect-frame "BUFFERS"
+#! expect-frame "mnl"
+keys <cr>
+settle
+frame
+#! expect-frame "FILES"
+#! expect-frame "mnl"
+#! expect-frame "manual.txt"
+keys <cr>
+settle
+frame

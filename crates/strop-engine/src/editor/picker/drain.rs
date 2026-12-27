@@ -79,7 +79,11 @@ impl Editor {
                 let items = items.into_items();
                 self.observe_search_items(&items);
                 if let Some(glue) = self.picker.as_mut() {
-                    glue.picker.append(items);
+                    if glue.picker.kind == strop_picker::Kind::Files {
+                        glue.picker.append_inventory(items);
+                    } else {
+                        glue.picker.append(items);
+                    }
                 }
             }
             PickerMsg::PartialCoverage => glue.partial_coverage = true,

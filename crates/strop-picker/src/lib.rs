@@ -13,6 +13,8 @@ mod evidence;
 pub mod io;
 pub use evidence::{ProjectFacts, SymbolEvidence};
 mod line_edit;
+mod open;
+pub use open::OpenRow;
 mod replacer;
 pub use replacer::{replace_span, Replacer};
 mod score;
@@ -275,8 +277,8 @@ pub struct Picker {
     /// the top one — so a streaming catalog can never slide a different
     /// file under Enter (0093 §3.1). A moved bar follows its item.
     selection_moved: bool,
-    /// The resting row while the query is empty: 0 everywhere except
-    /// Buffers, which rests on the alternate buffer (0093 §3.6).
+    /// The resting row while the query is empty. Files skips non-file
+    /// rows when there is no previous file to put first.
     pub resting_row: usize,
     /// First logical result in the viewport, independent of replacement visibility.
     pub scroll_top: usize,
@@ -308,6 +310,7 @@ pub struct Picker {
     /// buffers, then frecent files. It orders the empty query and nudges
     /// equal matches; it never admits a row the query rejects.
     pub priors: rank::Priors,
+    open: open::Open,
 }
 
 impl Picker {
@@ -335,6 +338,7 @@ impl Picker {
             rank_mode: rank::MatchMode::default(),
             filter: None,
             priors: rank::Priors::default(),
+            open: open::Open::default(),
         };
         p.append(items);
         p
@@ -497,7 +501,9 @@ impl Picker {
             self.selected = locate(selected, self.selected);
             self.scroll_top = locate(top, self.scroll_top);
         } else {
-            self.selected = if self.input.text().is_empty() {
+            self.selected = if let Some(index) = self.open.after_close {
+                index.min(last)
+            } else if self.input.text().is_empty() {
                 self.resting_row.min(last)
             } else {
                 0

@@ -32,12 +32,12 @@ fn picker_normal_mode_jk_walk_results() {
     e.open_picker(strop_picker::Listing::Buffers);
     e.wait_picker();
     let sel = |e: &Editor| e.picker.as_ref().unwrap().picker.selected;
-    assert_eq!(sel(&e), 1, "the bar rests on the alternate buffer");
+    assert_eq!(sel(&e), 0, "the alternate buffer leads");
     e.feed(strop_core::frontend_input::Key::Esc); // normal mode on the field
     e.feed_text("jj");
-    assert_eq!(sel(&e), 3, "j moved the selection down twice");
+    assert_eq!(sel(&e), 2, "j moved the selection down twice");
     e.feed_text("k");
-    assert_eq!(sel(&e), 2);
+    assert_eq!(sel(&e), 1);
     e.feed_text("i"); // back to insert
     e.feed_text("j"); // types into the query instead
     assert_eq!(

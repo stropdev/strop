@@ -181,6 +181,7 @@ fn echo_row_wraps() {
     });
 }
 
+mod open;
 mod unsaved;
 
 /// 0095 §4: `:` from Visual opens with the selection's range typed.

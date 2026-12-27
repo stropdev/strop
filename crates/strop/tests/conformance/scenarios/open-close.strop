@@ -1,0 +1,34 @@
+# Close the previous buffer; Enter at the same index now opens the next row (#1054).
+#! file alpha.txt "oldest file\n"
+#! file beta.txt "previous file\n"
+#! file gamma.txt "current file\n"
+#! open alpha.txt
+#! expect "2 open"
+#! expect "gamma.txt"
+resize 100 24
+keys :e beta.txt<cr>
+settle
+frame
+#! expect-frame "previous file"
+keys :e gamma.txt<cr>
+settle
+frame
+#! expect-frame "current file"
+keys <space>b
+settle
+frame
+#! expect-frame "3 open"
+keys <c-x>
+settle
+frame
+#! expect-frame "closed beta.txt"
+#! expect-frame "BUFFERS"
+#! expect-frame "alpha.txt"
+keys <cr>
+settle
+frame
+#! expect-frame "NORMAL"
+#! expect-frame "oldest file"
+keys <space>b
+settle
+frame

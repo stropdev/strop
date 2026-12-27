@@ -118,15 +118,21 @@ pub(crate) fn ex_buffer_delete(editor: &mut Editor, call: &ExCall<'_>) -> ExResu
         let target = buffer_operand(editor, call)?;
         target.unwrap_or(editor.current())
     };
+    delete_selected(editor, target, call.bang);
+    Ok(())
+}
+
+/// Both :bd and an open-list close address a document, not a pane.
+pub(crate) fn delete_selected(editor: &mut Editor, target: DocumentId, force: bool) {
     if target == editor.current() {
-        editor.delete_buffer(call.bang);
-        return Ok(());
+        editor.delete_buffer(force);
+        return;
     }
     let mut pane = editor.view().clone();
     editor.switch_to(target);
-    editor.delete_buffer(call.bang);
+    editor.delete_buffer(force);
     if editor.should_quit || editor.docs.get(pane.doc).is_none() {
-        return Ok(());
+        return;
     }
     let refused = editor.docs.get(target).is_some();
     let message = std::mem::take(&mut editor.message);
@@ -135,10 +141,11 @@ pub(crate) fn ex_buffer_delete(editor: &mut Editor, call: &ExCall<'_>) -> ExResu
     if !refused {
         pane.forget(target);
     }
-    editor.panes[active] = pane;
+    if let Some(slot) = editor.panes.get_mut(active) {
+        *slot = pane;
+    }
     if refused {
         // Say why, and leave the user looking at their own buffer.
         editor.message = message;
     }
-    Ok(())
 }

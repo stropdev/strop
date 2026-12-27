@@ -7,6 +7,8 @@ use strop_core::worker::Outcome;
 use strop_core::Buffer;
 use strop_picker::PickerMsg;
 
+mod open;
+
 fn file(path: &str) -> Item {
     Item {
         badge: None,
@@ -39,7 +41,6 @@ fn own_files_stream(editor: &mut Editor) -> Ticket<PickerKey> {
         .id;
     let glue = editor.picker.as_mut().unwrap();
     glue.revoke(&mut editor.scheduler, CancelReason::Superseded);
-    glue.picker.clear_items();
     let ticket = Ticket {
         request,
         key: PickerKey {
@@ -259,9 +260,9 @@ fn the_buffer_list_rests_on_the_alternate_buffer() {
     editor.open_picker(strop_picker::Listing::Buffers);
     editor.wait_picker();
     assert_eq!(
-        rows(&editor)[..2],
-        ["c.rs", "b.rs"],
-        "the current buffer leads"
+        rows(&editor),
+        ["b.rs", "a.rs", "c.rs"],
+        "the alternate leads and the current buffer comes last"
     );
     assert_eq!(selected(&editor), "b.rs", "the bar rests on the alternate");
     editor.feed(Key::Enter);
@@ -308,7 +309,11 @@ fn ctrl_u_clears_the_query_back_to_the_start() {
     editor.feed(Key::CtrlU);
     editor.wait_picker();
     assert_eq!(editor.picker.as_ref().unwrap().picker.input.text(), "");
-    assert_eq!(rows(&editor).len(), 2, "the whole list is back");
+    assert_eq!(
+        rows(&editor),
+        ["alpha.rs", "beta.rs", "[scratch]"],
+        "the whole list is back"
+    );
     // only the text before the caret goes, as in a shell
     editor.feed_text("alpha");
     editor.feed(Key::Left);
@@ -325,7 +330,10 @@ fn alt_h_and_alt_i_toggle_hidden_and_ignored_files_in_the_finder() {
     std::fs::write(root.join(".gitignore"), "target/\n").unwrap();
     editor.open_picker(strop_picker::Listing::Files);
     editor.wait_picker();
-    assert_eq!(rows(&editor), [".env", ".gitignore", "src/main.rs"]);
+    assert_eq!(
+        rows(&editor),
+        [".env", ".gitignore", "src/main.rs", "[scratch]"]
+    );
     assert_eq!(editor.picker.as_ref().unwrap().status_row, "");
 
     editor.handle_frontend_input(alt('i'));
@@ -338,7 +346,7 @@ fn alt_h_and_alt_i_toggle_hidden_and_ignored_files_in_the_finder() {
 
     editor.handle_frontend_input(alt('h'));
     editor.wait_picker();
-    assert_eq!(rows(&editor), ["src/main.rs", "target/out.rs"]);
+    assert_eq!(rows(&editor), ["src/main.rs", "target/out.rs", "[scratch]"]);
     assert_eq!(
         editor.picker.as_ref().unwrap().status_row,
         "hidden files skipped · ignored files shown"
@@ -349,7 +357,7 @@ fn alt_h_and_alt_i_toggle_hidden_and_ignored_files_in_the_finder() {
     editor.close_picker();
     editor.open_picker(strop_picker::Listing::Files);
     editor.wait_picker();
-    assert_eq!(rows(&editor), ["src/main.rs", "target/out.rs"]);
+    assert_eq!(rows(&editor), ["src/main.rs", "target/out.rs", "[scratch]"]);
     editor.handle_frontend_input(alt('h'));
     editor.handle_frontend_input(alt('i'));
     editor.wait_picker();

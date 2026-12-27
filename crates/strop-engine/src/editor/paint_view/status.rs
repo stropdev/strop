@@ -202,7 +202,12 @@ fn spec(editor: &Editor) -> String {
 /// The address is still the buffer identity. The row names the launch,
 /// never a title or working directory reported by an untrusted child.
 pub(super) fn terminal_label(editor: &Editor) -> Option<(String, String)> {
-    let terminal = editor.terminal_document(editor.current())?;
+    editor
+        .terminal_document(editor.current())
+        .map(terminal_parts)
+}
+
+pub(crate) fn terminal_parts(terminal: &crate::editor::TerminalDocument) -> (String, String) {
     let command = terminal.program.split_whitespace().next().unwrap_or("sh");
     let name = std::path::Path::new(command)
         .file_name()
@@ -213,10 +218,10 @@ pub(super) fn terminal_label(editor: &Editor) -> Option<(String, String)> {
         .path
         .file_name()
         .unwrap_or_else(|| terminal.launch.path.as_os_str());
-    Some((
+    (
         printable(name.to_owned()),
         printable(format!("in {}", folder.to_string_lossy())),
-    ))
+    )
 }
 
 fn phase_label(phase: &strop_terminal::model::Phase) -> &'static str {
