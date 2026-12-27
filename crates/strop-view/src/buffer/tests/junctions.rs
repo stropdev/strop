@@ -29,7 +29,8 @@ fn junction_glyphs_follow_the_rules_they_meet() {
 }
 
 /// §6 (a)–(c): each junction at its cell, in the divider's ink; focus
-/// moves inks, never a symbol; no corners anywhere.
+/// moves only the active bar, never a junction or divider symbol; no
+/// corners anywhere.
 #[test]
 fn nested_layouts_draw_their_junctions_in_the_divider_ink() {
     // the keys, the pane whose title row the junction is on, the glyph
@@ -50,12 +51,22 @@ fn nested_layouts_draw_their_junctions_in_the_divider_ink() {
         let before: String = grid.content().iter().map(|cell| cell.symbol()).collect();
         assert!(!before.contains(['╭', '╮', '╰', '╯']), "{keys}");
         editor.focus_pane(0);
-        let after: String = draw(&mut editor, 80, 24)
+        let after_grid = draw(&mut editor, 80, 24);
+        assert_eq!(after_grid[(x, y)].symbol(), glyph, "{keys}");
+        assert_eq!(after_grid[(x, y)].fg, t.faint, "{keys}");
+        assert_eq!(after_grid[(x, y + 1)].symbol(), "│", "{keys}");
+        assert_eq!(after_grid[(0, 0)].symbol(), "▌", "{keys}");
+        let after: String = after_grid
             .content()
             .iter()
             .map(|cell| cell.symbol())
             .collect();
-        assert_eq!(before, after, "{keys}: focus changes no symbol");
+        assert_ne!(before, after, "{keys}: focus moves the active bar");
+        assert_eq!(
+            before.replace('▌', "─"),
+            after.replace('▌', "─"),
+            "{keys}: focus moves only the active bar"
+        );
     }
 }
 

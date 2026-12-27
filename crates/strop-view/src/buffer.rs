@@ -5,20 +5,22 @@
 //! cannot drift apart again.
 //!
 //! 0031 R6: every pane owns a horizontal display-cell origin
-//! (`Pane.hscroll`). Glyphs, overlays and all three caret kinds
-//! (native, extra, static) project through the ONE `clip` seam in
+//! (`Pane.hscroll`). Glyphs, overlays and both caret kinds
+//! (native, extra) project through the ONE `clip` seam in
 //! strop-core — tabs, wide, combining and control graphemes included.
 //! The fixed left margins (sign+number gutter, blame column, sidebar)
 //! never scroll. Content columns stay `usize` end to end; narrowing to
 //! u16 happens only at the final terminal-coordinate conversion.
 //!
-//! Chrome (0088 §2 rule 4, 0103 §4): with two or more panes each pane's
-//! identity sits in its title rule (`─ 1 statusline.rs ● ────`), focused
-//! rule `fg.muted`, unfocused `fg.faint`. Corners are for cards only. Side
-//! by side, a `│` divider in `fg.faint` runs the height of its split and
-//! meets the title rules in junctions (`┬ ├ ┤ ┼`, and `┴` where it ends on a
-//! title below, plans/0104 §6); stacked, the lower pane's title rule is the
-//! boundary. The chrome lives in `buffer/chrome.rs`.
+//! Chrome (0088 §2 rule 4, 0103 §4, #1061): with two or more panes each
+//! pane's identity sits in its title rule — `▌ 1 statusline.rs ● ────` on
+//! the active pane (`▌` in `AccentRole::ActivePaneBar`, rule `fg.muted`)
+//! and `─ 1 statusline.rs ● ────` on inactive panes (rule `fg.faint`).
+//! Corners are for cards only. Side by side, a `│` divider in `fg.faint`
+//! runs the height of its split and meets the title rules in junctions
+//! (`┬ ├ ┤ ┼`, and `┴` where it ends on a title below, plans/0104 §6);
+//! stacked, the lower pane's title rule is the boundary. The chrome lives
+//! in `buffer/chrome.rs`.
 
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};
@@ -120,8 +122,6 @@ pub(crate) fn render_panes(
             scrollbar::render(t, frame, rect, pane, &pane_view);
             if active {
                 render_extra_cursors(t, frame, &pane_view);
-            } else {
-                render_static_caret(t, frame, &pane_view);
             }
         }
     }
@@ -182,14 +182,6 @@ pub(crate) fn caret_position(
         top,
         origin,
     )
-}
-
-/// The inactive pane's position, unfocused: a faint block on the saved
-/// cursor cell, offsets pane-local (unlike the native cursor).
-fn render_static_caret(t: &Tokens, frame: &mut Frame, view: &PaneView) {
-    if let Some(at) = view.body.static_caret {
-        frame.buffer_mut()[at].set_bg(t.faint);
-    }
 }
 
 /// Secondary cursors (0013 §4): solid blocks on the active pane, like

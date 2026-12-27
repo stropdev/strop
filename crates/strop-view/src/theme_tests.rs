@@ -343,6 +343,10 @@ fn only_here_is_accented() {
         editor.wait_analysis();
         let accent = crate::style::color(id.palette().accent);
         let source = draw(&mut editor);
+        let active_pane = editor.prepared_view().panes[editor.prepared_view().active_pane].rect;
+        let active_bar = (active_pane.x, active_pane.y.saturating_sub(1));
+        assert_eq!(source[active_bar].symbol(), "▌", "{id:?} active pane bar");
+        assert_eq!(source[active_bar].fg, accent, "{id:?} active pane bar ink");
         let check = |grid: &Grid, list: bool| {
             let mut marks = 0;
             for y in 0..30 {
@@ -369,6 +373,7 @@ fn only_here_is_accented() {
                         x > 85 && (glyph == ":" || glyph == " " || glyph.parse::<u8>().is_ok())
                     } else {
                         y == 0
+                            || ((x, y) == active_bar && glyph == "▌")
                             || matches!(glyph, "╭" | "╰" | "│")
                             || ((x < 6 || (50..56).contains(&x))
                                 && (glyph == " " || glyph.parse::<u8>().is_ok()))

@@ -9,7 +9,7 @@
    8  }                                                                         
    9                                                                            
   10  impl Modeline {                                                           
-─ 2 command line ───────────────────────────────────────────────────────────────
+▌ 2 command line ───────────────────────────────────────────────────────────────
    1  e src/main.rs                                                             
    2  e src/remote.rs                                                           
    3  e src/render/statusline.rs                                                
@@ -27,14 +27,14 @@
   1: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 51:#4e5448/#f7f4ed+i 22:reset/#f7f4ed 1:#817d74/#f7f4ed
   2: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 73:reset/#f7f4ed 1:#817d74/#f7f4ed
   3: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 19:#4e5448/#f7f4ed+i 54:reset/#f7f4ed 1:#817d74/#f7f4ed
-  4: 1:#4e5448/#f7f4ed+b 5:#9a4a1e/#f7f4ed 1:#064f6e/#a39f96 2:#064f6e/#f7f4ed 1:#1d2320/#f7f4ed 6:#064f6e/#f7f4ed 1:#1d2320/#f7f4ed 8:#1d2320/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#424943/#f7f4ed 52:reset/#f7f4ed 1:#817d74/#f7f4ed
+  4: 1:#4e5448/#f7f4ed+b 5:#9a4a1e/#f7f4ed 3:#064f6e/#f7f4ed 1:#1d2320/#f7f4ed 6:#064f6e/#f7f4ed 1:#1d2320/#f7f4ed 8:#1d2320/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#424943/#f7f4ed 52:reset/#f7f4ed 1:#817d74/#f7f4ed
   5: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 1:#d9d5ca/#f7f4ed 7:#1d2320/#f7f4ed 1:#424943/#f7f4ed 1:#1d2320/#f7f4ed 6:#0d5c74/#f7f4ed 1:#424943/#f7f4ed 56:reset/#f7f4ed 1:#817d74/#f7f4ed
   6: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 1:#d9d5ca/#f7f4ed 8:#1d2320/#f7f4ed 1:#424943/#f7f4ed 1:#1d2320/#f7f4ed 4:#0d5c74/#f7f4ed 1:#424943/#f7f4ed 57:reset/#f7f4ed 1:#817d74/#f7f4ed
   7: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 1:#d9d5ca/#f7f4ed 7:#1d2320/#f7f4ed 1:#424943/#f7f4ed 1:#1d2320/#f7f4ed 5:#0d5c74/#f7f4ed 1:#424943/#f7f4ed 57:reset/#f7f4ed 1:reset/reset
   8: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 1:#424943/#f7f4ed 72:reset/#f7f4ed 1:reset/reset
   9: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 73:reset/#f7f4ed 1:reset/reset
  10: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 4:#064f6e/#f7f4ed 1:#1d2320/#f7f4ed 8:#0d5c74/#f7f4ed 1:#1d2320/#f7f4ed 1:#424943/#f7f4ed 58:reset/#f7f4ed 1:reset/reset
- 11: 2:#4e5448/#f7f4ed 2:#1d2320/#f7f4ed 12:#1d2320/#f7f4ed+b 64:#4e5448/#f7f4ed
+ 11: 1:#9a4a1e/#f7f4ed 1:#4e5448/#f7f4ed 2:#1d2320/#f7f4ed 12:#1d2320/#f7f4ed+b 64:#4e5448/#f7f4ed
  12: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 13:#1d2320/#f7f4ed 60:reset/#f7f4ed 1:reset/reset
  13: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 15:#1d2320/#f7f4ed 58:reset/#f7f4ed 1:reset/reset
  14: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 26:#1d2320/#f7f4ed 47:reset/#f7f4ed 1:reset/reset

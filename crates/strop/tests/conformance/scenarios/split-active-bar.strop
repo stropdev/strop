@@ -1,0 +1,25 @@
+# The active pane's title leads with `▌` in the accent; inactive panes lead
+# with `─`; moving focus moves the bar across two and three panes (#1061).
+#! file one.txt "alpha\n"
+#! file two.txt "beta\n"
+#! file three.txt "gamma\n"
+#! open one.txt
+#! expect "─ 1 one.txt"
+#! expect "─ 2 two.txt"
+#! expect "▌ 3 three.txt"
+resize 100 20
+keys :vs two.txt<cr>
+settle
+frame
+#! expect-frame "─ 1 one.txt"
+#! expect-frame "▌ 2 two.txt"
+keys <c-w>h
+frame
+#! expect-frame "▌ 1 one.txt"
+#! expect-frame "─ 2 two.txt"
+keys <c-w>l:sp three.txt<cr>
+settle
+frame
+#! expect-frame "─ 1 one.txt"
+#! expect-frame "─ 2 two.txt"
+#! expect-frame "▌ 3 three.txt"

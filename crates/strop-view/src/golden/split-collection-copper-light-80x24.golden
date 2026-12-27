@@ -1,4 +1,4 @@
-─ 1 src/render/statusline.rs ──────────┬─ 2 collection: search modeline ────────
+─ 1 src/render/statusline.rs ──────────┬▌ 2 collection: search modeline ────────
    1  //! The modeline: one quiet row  │      search modeline — 5 hits in 2 fi…▐
    2  //!                              │                                       ▐
    3  //! Every width is a display cel │━━━━━ docs/remote.md ━━━━━━━━━━━ 2 hits▐
@@ -23,8 +23,8 @@
  › 5 hits in 2 files — ]q next, Enter opens the file, :w writes                 
   NORMAL   collection: search modeline                          Spaces:2   6:5  
 
-  0: 2:#a39f96/#f7f4ed 13:#4e5448/#f7f4ed 13:#4e5448/#f7f4ed+b 12:#a39f96/#f7f4ed 2:#4e5448/#f7f4ed 2:#1d2320/#f7f4ed 27:#1d2320/#f7f4ed+b 9:#4e5448/#f7f4ed
-  1: 1:#4e5448/#f7f4ed+b 5:#9a4a1e/#f7f4ed 1:#4e5448/#a39f96+i 31:#4e5448/#f7f4ed+i 1:reset/reset 1:#a39f96/#f7f4ed 6:reset/#f7f4ed 15:#1d2320/#f7f4ed+b 18:#424943/#f7f4ed 1:#817d74/#f7f4ed
+  0: 2:#a39f96/#f7f4ed 13:#4e5448/#f7f4ed 13:#4e5448/#f7f4ed+b 12:#a39f96/#f7f4ed 1:#9a4a1e/#f7f4ed 1:#4e5448/#f7f4ed 2:#1d2320/#f7f4ed 27:#1d2320/#f7f4ed+b 9:#4e5448/#f7f4ed
+  1: 1:#4e5448/#f7f4ed+b 5:#9a4a1e/#f7f4ed 32:#4e5448/#f7f4ed+i 1:reset/reset 1:#a39f96/#f7f4ed 6:reset/#f7f4ed 15:#1d2320/#f7f4ed+b 18:#424943/#f7f4ed 1:#817d74/#f7f4ed
   2: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 3:#4e5448/#f7f4ed+i 29:reset/#f7f4ed 1:reset/reset 1:#a39f96/#f7f4ed 39:reset/#f7f4ed 1:#817d74/#f7f4ed
   3: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 32:#4e5448/#f7f4ed+i 1:reset/reset 1:#a39f96/#f7f4ed 5:#4e5448/#f7f4ed 1:reset/#f7f4ed 5:#424943/#f7f4ed 9:#1d2320/#f7f4ed+b 13:#4e5448/#f7f4ed 6:#424943/#f7f4ed 1:#817d74/#f7f4ed
   4: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 32:reset/#f7f4ed 1:reset/reset 1:#a39f96/#f7f4ed 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 8:#1d2320/#f7f4ed+b 25:reset/#f7f4ed 1:#817d74/#f7f4ed

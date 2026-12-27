@@ -6,6 +6,7 @@ Earlier releases cite designs by number; find the original decision and its deli
 
 ### Changed
 
+- **Splits** ([#1061](https://github.com/stropdev/strop/issues/1061)). With more than one pane open, the active pane's title rule leads with a copper bar (`▌`) and inactive panes no longer show a filled block cursor.
 - **Merge conflicts** ([#1056](https://github.com/stropdev/strop/issues/1056)). `Space g g` names the active merge, rebase, cherry-pick or revert and how many files still need resolution. Unmerged files tint both sides, label the conflict markers, include conflict openers in `]c` and `[c`, and offer `Keep ours`, `Keep theirs` and `Keep both` under `Space a` as one undoable edit.
 - **Jump history** ([#1055](https://github.com/stropdev/strop/issues/1055)). `Space j` or `:jumps` lists the current place once, with the filename, line and number of steps to each destination. `Ctrl-O` and `Ctrl-I` show where you landed and how many places remain.
 - **Files and Buffers** ([#1054](https://github.com/stropdev/strop/issues/1054)). `Space f` finds open files outside the project, ignored files, scratch buffers and terminals. `Space b` shows only open buffers. Both show where you'll land. `Ctrl-X` closes a buffer without leaving the list, refusing unsaved work and running programs.

@@ -57,8 +57,6 @@ pub struct PaneBody<'a> {
     pub help: Option<&'a crate::help::HelpPage>,
     /// The buffer is a commit message.
     pub commit_message: bool,
-    /// An inactive pane's saved caret cell, pane-relative to the screen.
-    pub static_caret: Option<(u16, u16)>,
     pub rows: &'a dyn crate::source::RowFacts,
     pub analysis: &'a dyn crate::source::AnalysisSource,
 }
@@ -97,7 +95,6 @@ impl<'a> PaneBody<'a> {
             directory: None,
             help: None,
             commit_message: false,
-            static_caret: None,
             rows: &crate::source::NoRows,
             analysis: &crate::source::NoRows,
         }

@@ -140,12 +140,12 @@ fn split_titles_show_the_space_w_jump_numbers() {
     terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
     let titles = row_symbols(terminal.backend().buffer(), 0, 0, 50).join("");
     assert!(titles.contains("─ 1 [scratch]"), "{titles:?}");
-    assert!(titles.contains("─ 2 [scratch]"), "{titles:?}");
+    assert!(titles.contains("▌ 2 [scratch]"), "{titles:?}");
     assert!(titles.contains('┬'), "{titles:?}");
 }
 
 #[test]
-fn split_resize_focus_preserves_independent_origins_and_static_caret() {
+fn split_resize_focus_preserves_independent_origins_without_inactive_caret() {
     let mut e = Editor::new(Buffer::from_text("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ\n"));
     e.set_head(3);
     e.split(true, None); // :vs of the same document keeps the whole view
@@ -160,12 +160,9 @@ fn split_resize_focus_preserves_independent_origins_and_static_caret() {
         row_symbols(terminal.backend().buffer(), 6, 1, 10),
         ["0", "1", "2", "3", "4", "5", "6", "7", "8", " "]
     );
-    // the inactive pane's saved cursor (head 3 → cell 3) paints a
-    // muted block, pane-local, through its own zero origin
-    assert_eq!(
-        terminal.backend().buffer()[(9, 1)].bg,
-        crate::tokens().faint
-    );
+    // #1061: an inactive pane keeps its saved place without painting a
+    // filled block cursor over its text cell
+    assert_eq!(terminal.backend().buffer()[(9, 1)].bg, crate::tokens().base);
     assert_eq!(
         row_symbols(terminal.backend().buffer(), 23, 1, 10),
         ["C", "D", "E", "F", "G", "H", "I", "J", "K", " "]
@@ -185,7 +182,7 @@ fn split_resize_focus_preserves_independent_origins_and_static_caret() {
     );
     assert_eq!(
         terminal.backend().buffer()[(30, 1)].bg,
-        crate::tokens().faint
+        crate::tokens().base
     );
     assert_eq!(terminal.backend().buffer()[(32, 1)].symbol(), " ");
     terminal.backend_mut().resize(23, 5);

@@ -1,4 +1,4 @@
-─ 1 render/statusline.rs  ┬─ 2 render/statusline.rs  ┬─ 3 render/statusline.rs  
+─ 1 render/statusline.rs  ┬▌ 2 render/statusline.rs  ┬─ 3 render/statusline.rs  
    1  //! The modeline: o │   1  //! The modeline: o │   1  //! The modeline: o 
    2  //!                 │   2  //!                 │   2  //!                 
    3  //! Every width is  │   3  //! Every width is  │   3  //! Every width is  
@@ -23,8 +23,8 @@
 ~                         │~                         │~                         
   NORMAL   src/render/statusline.rs                                        3:1  
 
-  0: 2:#625d57/#201e1c 9:#968f85/#201e1c 13:#968f85/#201e1c+b 2:reset/#201e1c 1:#625d57/#201e1c 2:#968f85/#201e1c 2:#efebe3/#201e1c 7:#d0cabf/#201e1c 13:#efebe3/#201e1c+b 2:reset/#201e1c 3:#625d57/#201e1c 9:#968f85/#201e1c 13:#968f85/#201e1c+b 2:reset/#201e1c
-  1: 1:#968f85/#201e1c+b 5:#e8985f/#201e1c 1:#968f85/#625d57+i 18:#968f85/#201e1c+i 1:reset/reset 1:#625d57/#201e1c 1:#968f85/#201e1c+b 5:#968f85/#201e1c 19:#968f85/#201e1c+i 1:reset/reset 1:#625d57/#201e1c 1:#968f85/#201e1c+b 5:#e8985f/#201e1c 1:#968f85/#625d57+i 18:#968f85/#201e1c+i 1:reset/reset
+  0: 2:#625d57/#201e1c 9:#968f85/#201e1c 13:#968f85/#201e1c+b 2:reset/#201e1c 1:#625d57/#201e1c 1:#e8985f/#201e1c 1:#968f85/#201e1c 2:#efebe3/#201e1c 7:#d0cabf/#201e1c 13:#efebe3/#201e1c+b 2:reset/#201e1c 3:#625d57/#201e1c 9:#968f85/#201e1c 13:#968f85/#201e1c+b 2:reset/#201e1c
+  1: 1:#968f85/#201e1c+b 5:#e8985f/#201e1c 19:#968f85/#201e1c+i 1:reset/reset 1:#625d57/#201e1c 1:#968f85/#201e1c+b 5:#968f85/#201e1c 19:#968f85/#201e1c+i 1:reset/reset 1:#625d57/#201e1c 1:#968f85/#201e1c+b 5:#e8985f/#201e1c 19:#968f85/#201e1c+i 1:reset/reset
   2: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 3:#968f85/#201e1c+i 16:reset/#201e1c 1:reset/reset 1:#625d57/#201e1c 1:#968f85/#201e1c+b 5:#968f85/#201e1c 3:#968f85/#201e1c+i 16:reset/#201e1c 1:reset/reset 1:#625d57/#201e1c 1:#968f85/#201e1c+b 5:#968f85/#201e1c 3:#968f85/#201e1c+i 16:reset/#201e1c 1:reset/reset
   3: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 19:#968f85/#201e1c+i 1:reset/reset 1:#625d57/#201e1c 1:#968f85/#262422+b 4:#1f130b/#e8985f+b 1:#e8985f/#262422 19:#968f85/#262422+i 1:reset/reset 1:#625d57/#201e1c 1:#968f85/#201e1c+b 5:#968f85/#201e1c 19:#968f85/#201e1c+i 1:reset/reset
   4: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 19:reset/#201e1c 1:reset/reset 1:#625d57/#201e1c 1:#968f85/#201e1c+b 5:#968f85/#201e1c 19:reset/#201e1c 1:reset/reset 1:#625d57/#201e1c 1:#968f85/#201e1c+b 5:#968f85/#201e1c 19:reset/#201e1c 1:reset/reset

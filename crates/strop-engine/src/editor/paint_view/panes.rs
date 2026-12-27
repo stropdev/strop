@@ -30,7 +30,7 @@ pub(super) fn panes(editor: &Editor) -> Vec<PanePaint<'_>> {
                 body: if terminal_input {
                     None
                 } else {
-                    body(editor, window, index == prepared.active_pane)
+                    pane_body(editor, window.doc)
                 },
                 overlays: super::overlays::overlays(editor, index == prepared.active_pane, window),
                 marks: editor,
@@ -67,8 +67,7 @@ fn title<'a>(editor: &'a Editor, document: &'a crate::editor::Document) -> PaneT
     }
 }
 
-/// A pane's document as paint reads it, without a caret cell: what a
-/// frontend test builds a `PaneBody` from.
+/// A pane's document as paint reads it.
 #[must_use]
 pub fn pane_body(editor: &Editor, doc: strop_core::id::DocumentId) -> Option<PaneBody<'_>> {
     let document = editor.document(doc)?;
@@ -91,29 +90,7 @@ pub fn pane_body(editor: &Editor, doc: strop_core::id::DocumentId) -> Option<Pan
             .map(|directory| -> &dyn DirectoryRows { directory }),
         help: document.help_page(),
         commit_message: editor.is_commit_message(doc),
-        static_caret: None,
         rows: editor,
         analysis: editor,
     })
-}
-
-fn body<'a>(
-    editor: &'a Editor,
-    window: &strop_paint::prepared::PreparedPane,
-    active: bool,
-) -> Option<PaneBody<'a>> {
-    let mut body = pane_body(editor, window.doc)?;
-    body.static_caret = (!active)
-        .then(|| {
-            super::caret_cell(
-                editor,
-                window.budget,
-                window.doc,
-                window.cursor,
-                window.view_top,
-                window.hscroll,
-            )
-        })
-        .flatten();
-    Some(body)
 }

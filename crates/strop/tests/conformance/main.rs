@@ -77,6 +77,7 @@ scenarios! {
     resize,
     search,
     selection_over_wide_glyph,
+    split_active_bar,
     system_chords,
     terminal_pane,
     terminal_readonly,
