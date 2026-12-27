@@ -51,7 +51,9 @@ fn replacement_row_paints_the_change_colour() {
 #[test]
 fn emptied_file_paints_the_deletion_on_its_only_row() {
     // `@@ -1,3 +0,0 @@`: Git's zero coordinate lands on row 1
-    let mut e = Editor::new(Buffer::from_text(""));
+    let mut buffer = Buffer::from_text("");
+    buffer.path = Some("/w/emptied.rs".into());
+    let mut e = Editor::new(buffer);
     let hunk = Hunk::build(
         1,
         3,
