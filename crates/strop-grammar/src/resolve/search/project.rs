@@ -12,18 +12,33 @@ pub(super) fn walk(
     query: &CompiledQuery,
     from: usize,
     groups: bool,
-    mut visitor: impl FnMut(SearchMatch, &[Option<SearchMatch>]) -> ControlFlow<()>,
+    visitor: impl FnMut(SearchMatch, &[Option<SearchMatch>]) -> ControlFlow<()>,
 ) -> Result<(), QueryError> {
-    if from > buf.len_bytes() {
-        return check_cancel(query.cancel_flag());
+    walk_until(buf, query, from, buf.len_bytes(), groups, visitor).map(|_| ())
+}
+
+pub(super) fn walk_until(
+    buf: &Buffer,
+    query: &CompiledQuery,
+    from: usize,
+    stop_at: usize,
+    groups: bool,
+    mut visitor: impl FnMut(SearchMatch, &[Option<SearchMatch>]) -> ControlFlow<()>,
+) -> Result<usize, QueryError> {
+    let total_len = buf.len_bytes();
+    let stop_at = stop_at.min(total_len);
+    if from > total_len || (stop_at < total_len && from >= stop_at) {
+        check_cancel(query.cancel_flag())?;
+        return Ok(from);
     }
     let prog = query.program();
     let mut spans = Vec::new();
     let first = buf.line_of(from);
     let mut base = buf.line_start(first);
+    let mut stopped_at: Option<usize> = None;
     for line in buf.text().lines_at(first) {
         let len = line.len_bytes();
-        if query.cancelled() || len == 0 {
+        if query.cancelled() || len == 0 || (stop_at < total_len && base >= stop_at) {
             // A trailing LF does not create another physical search row.
             break;
         }
@@ -55,7 +70,15 @@ pub(super) fn walk(
                 spans.clear();
                 spans.extend(caps.iter().skip(1).map(|group| group.map(absolute)));
             }
-            visitor(found, &spans)
+            if visitor(found, &spans).is_break() {
+                stopped_at = Some(if found.end.get() > found.start.get() {
+                    found.end.get()
+                } else {
+                    super::next_boundary(buf, found.start.get())
+                });
+                return ControlFlow::Break(());
+            }
+            ControlFlow::Continue(())
         };
         let flow = if groups && prog.groups > 0 {
             prog.regex.captures_iter(input).try_for_each(|caps| {
@@ -75,7 +98,14 @@ pub(super) fn walk(
         }
         base = base.saturating_add(len);
     }
-    check_cancel(query.cancel_flag())
+    check_cancel(query.cancel_flag())?;
+    if let Some(next) = stopped_at {
+        Ok(next)
+    } else if stop_at < total_len {
+        Ok(base.max(stop_at))
+    } else {
+        Ok(total_len.saturating_add(1))
+    }
 }
 
 #[cfg(test)]

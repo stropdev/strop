@@ -1,0 +1,4 @@
+settle
+keys :%s/entries/rows/gc<cr>yn
+settle
+frame

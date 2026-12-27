@@ -649,4 +649,5 @@ exact_rows = []
 mask = []
 differences = []
 matched = false
-# `:%s/entries/rows/gc` Enter, `y`, `y`
+file = "src/ledger.rs"
+script = "substitute-1.strop"

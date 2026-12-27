@@ -52,12 +52,17 @@ impl<'a> Walker<'a> {
     /// boundary), as the reported span (`\zs`/`\ze` applied). The text
     /// before `at` is context for anchors and word boundaries.
     fn find(&mut self, at: usize) -> Result<Option<(usize, usize)>, QueryError> {
+        self.find_in(at, self.buf.len_bytes())
+    }
+
+    /// Bounded [`Self::find`]: restricts the search span to `at..limit`.
+    fn find_in(&mut self, at: usize, limit: usize) -> Result<Option<(usize, usize)>, QueryError> {
         if self.query.cancelled() {
             return Err(QueryError::Cancelled);
         }
         let cursor = RopeCursor::at(self.buf.text(), at, self.query.cancel_flag());
         let mut input = Input::new(cursor);
-        input.set_span(at..self.buf.len_bytes());
+        input.set_span(at..limit.min(self.buf.len_bytes()));
         let found = if self.captures {
             self.prog.regex.search_captures(input, &mut self.caps);
             self.caps.get_match().map(|m| {
@@ -103,19 +108,24 @@ impl<'a> Walker<'a> {
 
     /// The next character boundary strictly after `pos`.
     fn next_boundary(&self, pos: usize) -> usize {
-        let len = self.buf.len_bytes();
-        if pos >= len {
-            return len + 1;
-        }
-        let (chunk, chunk_start, _, _) = self.buf.text().chunk_at_byte(pos);
-        let width = match chunk.as_bytes()[pos - chunk_start] {
-            0x00..=0x7f => 1,
-            0xc0..=0xdf => 2,
-            0xe0..=0xef => 3,
-            _ => 4,
-        };
-        (pos + width).min(len)
+        next_boundary(self.buf, pos)
     }
+}
+
+/// The next character boundary strictly after `pos` (or `len + 1` past EOF).
+pub(super) fn next_boundary(buf: &Buffer, pos: usize) -> usize {
+    let len = buf.len_bytes();
+    if pos >= len {
+        return len.saturating_add(1);
+    }
+    let (chunk, chunk_start, _, _) = buf.text().chunk_at_byte(pos);
+    let width = match chunk.as_bytes()[pos.saturating_sub(chunk_start)] {
+        0x00..=0x7f => 1,
+        0xc0..=0xdf => 2,
+        0xe0..=0xef => 3,
+        _ => 4,
+    };
+    pos.saturating_add(width).min(len)
 }
 
 /// Occurrence selection's matcher (0049 §7): plain bytes, no pattern
@@ -243,43 +253,84 @@ pub(crate) fn visit_captures(
     walk(buf, query, from, true, visitor)
 }
 
+/// Bounded [`visit_captures`]: visits matches whose start is in `from..stop_at`
+/// and returns the next byte offset to resume from.
+pub(crate) fn visit_captures_until(
+    buf: &Buffer,
+    query: &CompiledQuery,
+    from: usize,
+    stop_at: usize,
+    visitor: impl FnMut(SearchMatch, &[Option<SearchMatch>]) -> ControlFlow<()>,
+) -> Result<usize, QueryError> {
+    walk_until(buf, query, from, stop_at, true, visitor)
+}
+
 fn walk(
     buf: &Buffer,
     query: &CompiledQuery,
     from: usize,
     groups: bool,
-    mut visitor: impl FnMut(SearchMatch, &[Option<SearchMatch>]) -> ControlFlow<()>,
+    visitor: impl FnMut(SearchMatch, &[Option<SearchMatch>]) -> ControlFlow<()>,
 ) -> Result<(), QueryError> {
+    walk_until(buf, query, from, buf.len_bytes(), groups, visitor).map(|_| ())
+}
+
+fn walk_until(
+    buf: &Buffer,
+    query: &CompiledQuery,
+    from: usize,
+    stop_at: usize,
+    groups: bool,
+    mut visitor: impl FnMut(SearchMatch, &[Option<SearchMatch>]) -> ControlFlow<()>,
+) -> Result<usize, QueryError> {
     if query.is_project() {
-        return project::walk(buf, query, from, groups, visitor);
+        return project::walk_until(buf, query, from, stop_at, groups, visitor);
+    }
+    let len = buf.len_bytes();
+    let stop_at = stop_at.min(len);
+    if from > len || (stop_at < len && from >= stop_at) {
+        crate::resolve::check_cancel(query.cancel_flag())?;
+        return Ok(from);
     }
     let mut walker = Walker::new(buf, query, groups);
-    let len = buf.len_bytes();
+    let span_end = if query.program().multiline {
+        len
+    } else {
+        stop_at
+    };
     let mut spans = Vec::new();
-    let mut at = from.min(len);
+    let mut at = from;
     // every round moves `at` on by at least a byte, so this bound is never reached
     for _ in 0..len.saturating_add(2) {
-        if at > len {
+        if at > len || (stop_at < len && at >= stop_at) {
             break;
         }
-        let Some((start, end)) = walker.find(at)? else {
+        let Some((start, end)) = walker.find_in(at, span_end)? else {
             break;
+        };
+        if stop_at < len && start >= stop_at {
+            break;
+        }
+        let next_at = if end > start {
+            end
+        } else {
+            walker.next_boundary(start)
         };
         if start < len || start < end {
             if groups {
                 walker.groups(&mut spans);
             }
             if visitor(hit(start, end), &spans).is_break() {
-                return Ok(());
+                return Ok(next_at);
             }
         }
-        at = if end > start {
-            end
-        } else {
-            walker.next_boundary(start)
-        };
+        at = next_at;
     }
-    Ok(())
+    if stop_at < len {
+        Ok(at.max(stop_at))
+    } else {
+        Ok(len.saturating_add(1))
+    }
 }
 
 #[cfg(test)]

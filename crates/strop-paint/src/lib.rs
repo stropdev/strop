@@ -311,6 +311,8 @@ pub enum EchoKind {
     Message,
     /// Position in this pane's jump list.
     Trail,
+    /// An interactive prompt expecting a key (e.g. `:s///c`).
+    Question,
     Warning,
     Info,
     /// I/O activity.

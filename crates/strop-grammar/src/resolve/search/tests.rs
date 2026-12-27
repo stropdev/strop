@@ -585,3 +585,38 @@ fn a_two_byte_literal_straddling_a_chunk_boundary_is_found() {
         assert_eq!(literal_from(&buf, 0, b"xy"), Some((at, at + 2)), "{at}");
     }
 }
+
+#[test]
+fn bounded_capture_walk_matches_full_walk_across_line_windows() {
+    let buf = Buffer::from_text("alpha beta\nalpha\n\nbeta alpha\na\nb\n");
+    for query in [
+        compile("alpha"),
+        compile("^"),
+        compile("$"),
+        compile("a*"),
+        compile("a\\nb"),
+        crate::compile_project("alpha", "alpha", false).unwrap(),
+    ] {
+        let mut full = Vec::new();
+        visit_captures(&buf, &query, 0, |hit, _| {
+            full.push((hit.start.get(), hit.end.get()));
+            ControlFlow::Continue(())
+        })
+        .unwrap();
+        let mut chunked = Vec::new();
+        let mut cursor = 0usize;
+        for line in 0..=buf.last_content_line() {
+            let stop = if line < buf.last_content_line() {
+                buf.line_start(line + 1)
+            } else {
+                buf.len_bytes()
+            };
+            cursor = visit_captures_until(&buf, &query, cursor, stop, |hit, _| {
+                chunked.push((hit.start.get(), hit.end.get()));
+                ControlFlow::Continue(())
+            })
+            .unwrap();
+        }
+        assert_eq!(chunked, full, "pattern {:?}", query.source());
+    }
+}

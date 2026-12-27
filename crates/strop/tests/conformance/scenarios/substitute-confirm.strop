@@ -1,0 +1,58 @@
+# :s///c names all five keys, shows progress, and answers y, n, l, q, and a.
+#! file entries.txt "one entries\ntwo entries\nthree entries\nfour entries\nfive entries\n"
+#! open entries.txt
+#! expect "five rows"
+#! expect "3 substitutions"
+#! expect "NORMAL"
+resize 100 16
+settle
+keys :%s/entries/rows/gc<cr>
+settle
+frame
+#! expect-frame "replace entries with rows?"
+#! expect-frame "1 of 5"
+#! expect-frame "CONFIRM"
+#! expect-frame "y yes"
+#! expect-frame "n no"
+#! expect-frame "a all the rest"
+#! expect-frame "l this and stop"
+#! expect-frame "q stop"
+keys y
+settle
+frame
+#! expect-frame "one rows"
+#! expect-frame "2 of 5"
+keys n
+settle
+frame
+#! expect-frame "two entries"
+#! expect-frame "3 of 5"
+keys l
+settle
+frame
+#! expect-frame "three rows"
+#! expect-frame "four entries"
+#! expect-frame "2 substitutions"
+#! expect-frame "NORMAL"
+keys :%s/entries/rows/gc<cr>
+settle
+frame
+#! expect-frame "1 of 3"
+keys q
+settle
+frame
+#! expect-frame "0 substitutions"
+#! expect-frame "two entries"
+#! expect-frame "NORMAL"
+keys :%s/entries/rows/gc<cr>
+settle
+frame
+#! expect-frame "1 of 3"
+keys a
+settle
+frame
+#! expect-frame "two rows"
+#! expect-frame "four rows"
+#! expect-frame "five rows"
+#! expect-frame "3 substitutions"
+#! expect-frame "NORMAL"

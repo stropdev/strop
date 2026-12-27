@@ -24,6 +24,8 @@ use strop_paint::keyrow::fit_notice;
 struct Echo {
     glyph: &'static str,
     color: Color,
+    text: Color,
+    bold_glyph: bool,
 }
 
 fn gather(view: &EchoView, t: &Tokens) -> Echo {
@@ -32,11 +34,18 @@ fn gather(view: &EchoView, t: &Tokens) -> Echo {
         EchoKind::Failed => ("✗", t.error),
         EchoKind::Message => ("›", t.text),
         EchoKind::Trail => ("‹", t.text),
+        EchoKind::Question => ("›", t.muted),
         EchoKind::Warning => ("▲", t.warning),
         EchoKind::Info => ("●", t.info),
         EchoKind::Io => ("…", t.muted),
     };
-    Echo { glyph, color }
+    let plain = view.second.is_some() || view.kind == EchoKind::Question;
+    Echo {
+        glyph,
+        color,
+        text: if plain { t.text } else { color },
+        bold_glyph: !plain,
+    }
 }
 
 /// The most rows a message wraps to before it clips (`:messages` keeps
@@ -130,8 +139,7 @@ fn paint(
         }
     }
     let top = bottom.saturating_add(1).saturating_sub(count);
-    let notice = layout.second_start.is_some();
-    let style = Style::default().fg(if notice { t.text } else { layout.echo.color });
+    let style = Style::default().fg(layout.echo.text);
     for index in 0..count {
         let body = layout
             .rows
@@ -140,19 +148,26 @@ fn paint(
             .unwrap_or_default();
         let last = index.saturating_add(1) == count;
         let lead = if index == 0 {
-            let glyph = style.fg(layout.echo.color);
+            let glyph = Style::default().fg(layout.echo.color);
             Span::styled(
                 format!(" {} ", layout.echo.glyph),
-                if notice {
-                    glyph
-                } else {
+                if layout.echo.bold_glyph {
                     glyph.add_modifier(Modifier::BOLD)
+                } else {
+                    glyph
                 },
             )
         } else if layout.second_start == Some(usize::from(index)) {
             Span::styled(" › ", style.fg(t.muted))
         } else {
-            Span::styled("   ", style.add_modifier(Modifier::BOLD))
+            Span::styled(
+                "   ",
+                if layout.echo.bold_glyph {
+                    style.add_modifier(Modifier::BOLD)
+                } else {
+                    style
+                },
+            )
         };
         let spare = cells.saturating_sub(width(&body).saturating_add(3));
         let mut spans = vec![lead, Span::styled(body, style)];

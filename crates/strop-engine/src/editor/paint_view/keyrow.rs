@@ -58,10 +58,16 @@ fn key_row(editor: &Editor) -> Option<KeyRow> {
         InputOwner::SubstituteConfirm => Some(surface(
             "CONFIRM",
             vec![
-                hint("y", "replace", 0),
-                hint("n", "skip", 0),
-                hint("a", "all", 1),
-                hint("l", "last", 2),
+                hint("y", "yes", 0),
+                hint("n", "no", 0),
+                KeyHint {
+                    short: Some(("a", "all")),
+                    ..hint("a", "all the rest", 1)
+                },
+                KeyHint {
+                    short: Some(("l", "last")),
+                    ..hint("l", "this and stop", 1)
+                },
                 hint("q", "stop", 0),
             ],
         )),
@@ -447,6 +453,16 @@ mod tests {
             assert!(bottom_row(&e).is_none());
             e.feed(Key::Enter);
             let offered = hints(&e, "CONFIRM");
+            assert_eq!(
+                offered,
+                [
+                    ("y", "yes".into()),
+                    ("n", "no".into()),
+                    ("a", "all the rest".into()),
+                    ("l", "this and stop".into()),
+                    ("q", "stop".into()),
+                ]
+            );
             assert!(offered.iter().any(|(key, _)| *key == answer));
             let first = e.confirm_range().unwrap();
             e.feed_text(answer);
@@ -456,6 +472,39 @@ mod tests {
             }
             assert!(matches!(bottom_row(&e), Some(BottomRow::Status(_))));
         }
+    }
+
+    #[test]
+    fn confirm_key_row_shortens_then_drops_secondary_keys_when_narrow() {
+        let mut e = Editor::new_in(Buffer::from_text("a a\n"), "/project".into());
+        e.feed_text(":s/a/X/gc<cr>");
+        let Some(BottomRow::Keys(row)) = bottom_row(&e) else {
+            panic!("expected CONFIRM keys")
+        };
+        let labels = |columns| {
+            strop_paint::keyrow::fit(&row, columns)
+                .into_iter()
+                .filter_map(|piece| match piece {
+                    strop_paint::keyrow::Piece::Quiet(label) => Some(label),
+                    strop_paint::keyrow::Piece::Chip(_, _)
+                    | strop_paint::keyrow::Piece::Gap(_)
+                    | strop_paint::keyrow::Piece::Name(_)
+                    | strop_paint::keyrow::Piece::Keys(_)
+                    | strop_paint::keyrow::Piece::Position(_)
+                    | strop_paint::keyrow::Piece::Recording => None,
+                })
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            labels(100),
+            ["yes", "no", "all the rest", "this and stop", "stop"]
+        );
+        assert_eq!(
+            labels(80),
+            ["yes", "no", "all the rest", "this and stop", "stop"]
+        );
+        assert_eq!(labels(50), ["yes", "no", "all", "last", "stop"]);
+        assert_eq!(labels(48), ["yes", "no", "stop"]);
     }
 
     #[test]

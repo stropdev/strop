@@ -35,6 +35,8 @@ pub(crate) struct Program {
     pub(crate) ze: Option<usize>,
     /// Capture index of the marker before a final `$`'s consumed `\r\n`.
     pub(crate) dollar: Option<usize>,
+    /// Whether any branch of the pattern can consume a line break.
+    pub(crate) multiline: bool,
 }
 
 struct Lower {
@@ -86,7 +88,30 @@ pub(super) fn lower(
         zs: zs.map(|index| index as usize),
         ze: ze.map(|index| index as usize),
         dollar: dollar.map(|index| index as usize),
+        multiline: crosses_lines(node),
     })
+}
+
+/// Whether any atom in `node` can consume a line break (`\n` or `\r\n`).
+fn crosses_lines(node: &Node) -> bool {
+    match node {
+        Node::Seq(items) | Node::Alt(items) | Node::PrefixOpt(items) => {
+            items.iter().any(crosses_lines)
+        }
+        Node::Rep { node, .. } | Node::Group { node, .. } => crosses_lines(node),
+        Node::Literal(bytes) => bytes.contains(&b'\n') || bytes.contains(&b'\r'),
+        Node::Set(set) => set.nl,
+        Node::Any { nl } => *nl,
+        Node::Break => true,
+        Node::LineStart
+        | Node::LineEnd
+        | Node::BufStart
+        | Node::BufEnd
+        | Node::WordStart
+        | Node::WordEnd
+        | Node::SetStart
+        | Node::SetEnd => false,
+    }
 }
 
 /// Whether a `$` ends the pattern on some branch: the last item of a

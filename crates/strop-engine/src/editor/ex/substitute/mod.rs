@@ -350,10 +350,26 @@ pub(crate) fn ex_substitute(editor: &mut Editor, call: &super::ExCall<'_>) -> su
     }
     remember_substitute(editor, &spec);
     let cursors = editor.all_cursors();
-    // A compound command (`:g`, `:normal`) and a confirmation need the
-    // answer now; a lone `:s` on a large buffer resolves off the input
-    // path.
-    let inline = editor.cmdline.ex.compound > 0 || spec.flags.confirm;
+    // Confirmation scans incrementally in bounded steps so a large file
+    // asks its first question without waiting for a whole-buffer scan.
+    if spec.flags.confirm && !spec.flags.count_only {
+        editor.analysis.resolution.cancel_preview();
+        if let Some(cached) = editor.take_substitution(&spec, &cursors) {
+            let plan = cached.map_err(|error| format!("substitution failed: {error}"))?;
+            if plan.edits.is_empty() {
+                if !spec.flags.quiet {
+                    return Err(format!("pattern not found: {}", spec.pattern));
+                }
+                return Ok(());
+            }
+            begin_confirm(editor, plan);
+            return Ok(());
+        }
+        return begin_confirm_spec(editor, spec);
+    }
+    // A compound command (`:g`, `:normal`) needs the answer now; a lone
+    // `:s` on a large buffer resolves off the input path.
+    let inline = editor.cmdline.ex.compound > 0;
     if !inline && editor.substitution_is_large() && !editor.substitution_ready(&spec, &cursors) {
         editor.defer_substitute(spec, cursors, ResolutionPurpose::Execute);
         return Ok(());
