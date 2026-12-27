@@ -105,9 +105,10 @@ codec = ["serde_json"]
 # The tape (docs/specs/tape.md, TAPE-12, #518): what a recording holds, as far as the types
 # that name it. A change to the serialised form of one is a change to what a tape means, so
 # it comes with a raise of SEMANTIC_VERSION and new golden tapes (`crates/strop/tests/tapes`);
-# it is then accepted here as `retired`, since an old tape is refused, never read. Types a
-# payload reaches through these (the seed's configuration, panes and undo history; the
-# requests' payloads) are not listed yet: tauten does not follow a field's type.
+# record `rewritten` for the new goldens. Old tapes are refused, not migrated; `retired`
+# is for a removed declaration. Types a payload reaches through these (the seed's
+# configuration, panes and undo history; the requests' payloads) are not listed yet:
+# tauten does not follow a field's type.
 [[workspace.metadata.tauten.persisted]]
 name = "tape"
 items = [

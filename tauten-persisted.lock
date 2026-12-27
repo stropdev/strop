@@ -98,7 +98,7 @@
         "item:crates/strop-engine/src/editor/events/types.rs::Event": "4bf400ff41907f60",
         "item:crates/strop-engine/src/editor/events/types.rs::Notice": "1e0a1e5c61868e80",
         "item:crates/strop-engine/src/editor/events/types.rs::Request": "dcb4db3fda71eb46",
-        "item:crates/strop-engine/src/editor/trace/drive.rs::Action": "f935ae1d2a8c9f0b",
+        "item:crates/strop-engine/src/editor/trace/drive.rs::Action": "1116276a4edd3088",
         "item:crates/strop-engine/src/editor/trace/drive.rs::StartupOpen": "249a15d58ea5e7f7",
         "item:crates/strop-engine/src/editor/trace/seed.rs::DocSeed": "5674765f9a64d574",
         "item:crates/strop-engine/src/editor/trace/seed.rs::Seed": "460fb211f1356d96"
@@ -194,6 +194,18 @@
           "reason": "DocSeed now records the last view for each document. Tape semantics raised to 44 and all 21 tapes re-recorded (#1052).",
           "evidence": [
             "crates/strop/tests/tapes.rs"
+          ]
+        },
+        {
+          "disposition": "rewritten",
+          "to": "0ddefdc1a8800e78",
+          "moved": [
+            "item:crates/strop-engine/src/editor/trace/drive.rs::Action"
+          ],
+          "reason": "Action::Start now records watch enablement. Semantic version 57 refuses older tapes and requires fresh golden recordings (#499).",
+          "evidence": [
+            "crates/strop/tests/tapes.rs",
+            "crates/strop-engine/src/editor/notify/tests/start.rs"
           ]
         }
       ]
