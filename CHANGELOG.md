@@ -6,6 +6,7 @@ Earlier releases cite designs by number; find the original decision and its deli
 
 ### Changed
 
+- **Jump history** ([#1055](https://github.com/stropdev/strop/issues/1055)). `Space j` or `:jumps` lists the current place once, with the filename, line and number of steps to each destination. `Ctrl-O` and `Ctrl-I` show where you landed and how many places remain.
 - **Files and Buffers** ([#1054](https://github.com/stropdev/strop/issues/1054)). `Space f` finds open files outside the project, ignored files, scratch buffers and terminals. `Space b` shows only open buffers. Both show where you'll land. `Ctrl-X` closes a buffer without leaving the list, refusing unsaved work and running programs.
 - **References and diagnostics** ([#1066](https://github.com/stropdev/strop/issues/1066)). Open a hit from `grr` or `Space d`, then use `]q` and `[q` to visit the rest without collecting them or changing your search.
 - **Unsaved work** ([#1045](https://github.com/stropdev/strop/issues/1045)). `:e file` keeps the previous buffer and its undo history. Quit warnings name the files and offer to save before discarding. Recovery shows the draft's age and how many lines it would add or remove.

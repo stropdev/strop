@@ -25,14 +25,7 @@ impl Editor {
             Payload::RemoteConnect => self.open_remote_address(),
             // A jumplist menu entry: record the present position first,
             // so ctrl-o after the picker jump returns here (0047 §2).
-            Payload::Jump { document, offset } => {
-                if self.docs.get(document).is_some() {
-                    self.begin_jump_in(destination);
-                    // accepting a menu entry is a new landing (0051 §7):
-                    // deliberate placement, not a ctrl-o view restore
-                    self.jump_land(document, offset);
-                }
-            }
+            Payload::Jump { document, offset } => self.accept_jump(document, offset, destination),
             // Indentation choices retain a captured source owner and are
             // handled before closing the selector, never against current focus.
             Payload::IndentChoice(_) => {

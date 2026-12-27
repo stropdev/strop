@@ -396,6 +396,7 @@ In Normal mode, press the prefix, then a key in its group. `Space ?` gives the f
 - `✓ :u[ndo]` — undo one change
 - `✓ :red[o]` — redo one undone change
 - `✓ :k {a}` — set mark a on the line (also :mark)
+- `✓ :ju[mps]` — open the jump list instead of printing it
 - `✓ :marks` — list the marks
 - `✓ :delm[arks][!] {a b c-e}` — delete marks (! every lowercase mark)
 - `✓ :reg [names]` — list the registers (also :display)

@@ -12,6 +12,8 @@ pub use rank::{FilterRequest, Ranking, RankingEvent, RankingWorker, Row};
 mod evidence;
 pub mod io;
 pub use evidence::{ProjectFacts, SymbolEvidence};
+mod jumps;
+pub use jumps::JumpRow;
 mod line_edit;
 mod open;
 pub use open::OpenRow;
@@ -311,6 +313,7 @@ pub struct Picker {
     /// equal matches; it never admits a row the query rejects.
     pub priors: rank::Priors,
     open: open::Open,
+    jumps: Vec<JumpRow>,
 }
 
 impl Picker {
@@ -339,6 +342,7 @@ impl Picker {
             filter: None,
             priors: rank::Priors::default(),
             open: open::Open::default(),
+            jumps: Vec::new(),
         };
         p.append(items);
         p
@@ -550,6 +554,7 @@ impl Picker {
     fn clear_catalog(&mut self) {
         let pinned_from = self.items.len().saturating_sub(self.pinned.len());
         self.items = self.items.split_off(pinned_from);
+        self.jumps.clear();
         self.clear_results();
     }
 

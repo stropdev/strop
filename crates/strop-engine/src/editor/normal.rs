@@ -160,6 +160,8 @@ impl Editor {
                 let last = key;
                 match row.id {
                     "visible-jumps" => self.jump_visible(last, n),
+                    "jumplist" => self.walk_jumps(false, n),
+                    "jump-forward" => self.walk_jumps(true, n),
                     "insert-entries" => {
                         self.insert_session.insert_count = n;
                         f(self, last);

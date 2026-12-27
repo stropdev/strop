@@ -1,0 +1,21 @@
+# The old trail showed the live row twice at this index (#1055).
+#! file trail.txt "start\nword one\nword two\nword three\nlast\n"
+#! open trail.txt
+#! expect "1:1"
+#! expect "NORMAL"
+resize 100 24
+keys /word<cr>nn<c-o><c-o><c-o><c-i>
+settle
+frame
+#! expect-frame "trail.txt:2"
+#! expect-frame "1 ahead"
+keys <space>j
+settle
+frame
+#! expect-frame "2 ahead  trail.txt:4"
+#! expect-frame "1 ahead  trail.txt:3"
+#! expect-frame "here     trail.txt:2"
+#! expect-frame "▌ 1 back   trail.txt:1"
+keys <cr>
+settle
+frame

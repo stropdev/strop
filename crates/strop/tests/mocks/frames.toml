@@ -466,7 +466,9 @@ exact_rows = [0, 1, 2, 29]
 mask = []
 differences = []
 matched = false
-# make eleven jumps, `Space j`
+file = "crates/strop-view/src/statusline.rs"
+setup = "jumps-setup.strop"
+script = "jumps-1.strop"
 
 [jumps-2]
 mock = "docs/rfcs/2026-12-25-flow-by-flow-round-two/jumps-2.svg"
@@ -479,7 +481,9 @@ exact_rows = [0, 1, 2, 29]
 mask = []
 differences = []
 matched = false
-# as above, `Ctrl-N` several times
+file = "crates/strop-view/src/statusline.rs"
+setup = "jumps-setup.strop"
+script = "jumps-2.strop"
 
 [jumps-3]
 mock = "docs/rfcs/2026-12-25-flow-by-flow-round-two/jumps-3.svg"
@@ -492,7 +496,9 @@ exact_rows = [28, 29]
 mask = []
 differences = [1]
 matched = false
-# `Ctrl-O` twice
+file = "crates/strop-view/src/statusline.rs"
+setup = "jumps-setup.strop"
+script = "jumps-3.strop"
 
 [jumps-4]
 mock = "docs/rfcs/2026-12-25-flow-by-flow-round-two/jumps-4.svg"
@@ -505,7 +511,9 @@ exact_rows = [0, 1, 2, 23]
 mask = []
 differences = []
 matched = false
-# `resize 80 24`, part way back, `Space j`
+file = "crates/strop-view/src/statusline.rs"
+setup = "jumps-setup.strop"
+script = "jumps-4.strop"
 
 [conflict-1]
 mock = "docs/rfcs/2026-12-25-flow-by-flow-round-two/conflict-1.svg"

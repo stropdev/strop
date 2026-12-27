@@ -140,6 +140,8 @@ pub(crate) fn delete_selected(editor: &mut Editor, target: DocumentId, force: bo
     let active = editor.active_pane;
     if !refused {
         pane.forget(target);
+        // Teardown attached closed-file coordinates to the live history.
+        pane.jumps = std::mem::take(&mut editor.view_mut().jumps);
     }
     if let Some(slot) = editor.panes.get_mut(active) {
         *slot = pane;

@@ -483,6 +483,7 @@ fn restore_jumps(
             .filter(|_| !entries.is_empty())
             .map(|p| p.min(entries.len() - 1)),
         entries,
+        ..Default::default()
     }
 }
 

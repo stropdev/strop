@@ -208,6 +208,16 @@ pub(super) const ROWS: &[ExCommand] = &[
     )
     .lines()
     .arg(Arg::Mark),
+    c(
+        &[name("jumps", 2)],
+        ":ju[mps]",
+        "open the jump list instead of printing it",
+        |e, _| {
+            e.open_jumps_picker();
+            Ok(())
+        },
+    )
+    .key("space j"),
     c(&[name("marks", 5)], ":marks", "list the marks", |e, _| {
         open_marks_listing(e);
         Ok(())

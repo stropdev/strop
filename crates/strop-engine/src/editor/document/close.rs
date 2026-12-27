@@ -69,6 +69,7 @@ impl Editor {
         for pane in self.panes.iter_mut().chain(self.tabs.panes_mut()) {
             pane.forget(closed);
         }
+        self.retain_file_jumps(closed);
         self.forget_terminal_document(closed);
         debug_assert!(
             !self.collections.values().any(|collection| collection

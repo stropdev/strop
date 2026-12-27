@@ -378,28 +378,16 @@ fn docked_picker_uses_the_same_scrollbar_vocabulary() {
 fn jump_preview_marks_the_live_buffer_destination_line() {
     let text = format!("{}fn dispatch() {{}}\n", "filler\n".repeat(41));
     let mut editor = Editor::new(Buffer::from_text(&text));
-    let document = editor.current();
-    let offset = editor.buf().line_start(41);
-    editor.open_jumps_picker();
-    editor.picker_items_fixture(vec![strop_picker::Item {
-        badge: None,
-        text: "jump to dispatch".into(),
-        payload: strop_picker::Payload::Jump { document, offset },
-        facts: Default::default(),
-    }]);
+    editor.feed_text("42Ggg<space>j");
     editor.wait_picker();
-    // The list holds the window's first position (every window starts with
-    // one, as in Neovim's `:jumps`), the live row, then the fixture row.
-    editor.feed_text("<esc>jj");
-
     let grid = draw(&mut editor, 100, 30);
-    // The selected row is the fixture row the preview is about, not the live
-    // row or the first position.
     let (_, selected) = selected_band(&grid, 100, 30);
-    let selected_row: String = (0..55).map(|x| grid[(x, selected)].symbol()).collect();
+    let selected_row: String = (0..100).map(|x| grid[(x, selected)].symbol()).collect();
     assert!(
-        selected_row.contains("jump to dispatch"),
-        "the selected row is the fixture jump: {selected_row:?}"
+        selected_row.contains("1 back")
+            && selected_row.contains(":42")
+            && selected_row.contains("fn dispatch"),
+        "the selected row is the preceding jump: {selected_row:?}"
     );
     let preview = editor
         .prepared_view()

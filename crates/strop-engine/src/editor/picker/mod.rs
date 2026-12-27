@@ -18,6 +18,7 @@ mod drain;
 mod find_tests;
 #[cfg(test)]
 mod generation_guard_tests;
+pub(in crate::editor) mod jumps;
 mod keys;
 #[cfg(test)]
 mod lifecycle_traces;

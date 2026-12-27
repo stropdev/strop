@@ -193,11 +193,11 @@ impl Editor {
             Payload::Jump {
                 document: id,
                 offset,
-            } => {
+            } if self.docs.get(*id).is_some() => {
                 return Some(PreviewPlan {
                     resource: None,
                     preview: document(*id, Some(*offset)),
-                })
+                });
             }
             _ => match self.preview_item_source(item) {
                 Some(source) => source,
@@ -254,7 +254,7 @@ impl Editor {
     }
 
     /// The resource a file-backed item previews, with its focus line.
-    /// Documents (`Buffer`, `Jump`) and non-file items have none.
+    /// Live document jumps already preview the actual buffer.
     fn preview_item_source(
         &self,
         item: &strop_picker::Item,
@@ -264,12 +264,18 @@ impl Editor {
             | Payload::RemoteDirectory(_)
             | Payload::RemoteConnect
             | Payload::Buffer(_)
-            | Payload::Jump { .. }
             | Payload::Action(_)
             | Payload::ProjectStatus(_)
             | Payload::IndentChoice(_)
             | Payload::ThemeChoice(_)
             | Payload::Branch(_) => None,
+            Payload::Jump { document, offset } => {
+                let entry = self.view().jumps.closed_jump(*document, *offset)?;
+                Some((
+                    entry.target.resource_location()?,
+                    Some(entry.line.saturating_add(1)),
+                ))
+            }
             Payload::File(path) => Some((
                 strop_workspace::ResourceLocation::local(self.picker_path(path)),
                 None,

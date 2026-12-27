@@ -31,6 +31,7 @@ fn gather(view: &EchoView, t: &Tokens) -> Echo {
         // a failed command says so in error ink (0110 §3.2)
         EchoKind::Failed => ("✗", t.error),
         EchoKind::Message => ("›", t.text),
+        EchoKind::Trail => ("‹", t.text),
         EchoKind::Warning => ("▲", t.warning),
         EchoKind::Info => ("●", t.info),
         EchoKind::Io => ("…", t.muted),

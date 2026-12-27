@@ -355,7 +355,7 @@ impl Editor {
                 anchor: 0,
                 extras: Vec::new(),
             }],
-            position: None,
+            ..Default::default()
         };
         Self {
             docs,
@@ -487,6 +487,9 @@ impl Editor {
     fn feed_inner(&mut self, key: Key) {
         let key = self.completion_normalize_key(key);
         self.cancel_hunk_command();
+        if key != Key::Esc {
+            self.cancel_jump_open();
+        }
         self.check_stage_override(key);
         self.cancel_pending_hover();
         if let Some(build) = self.collection_build.as_mut() {

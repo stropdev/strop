@@ -14,6 +14,13 @@ use strop_core::id::{DisplayColumn, DocumentId};
 
 use super::Editor;
 
+mod closed;
+#[cfg(test)]
+mod closed_tests;
+mod trail;
+use closed::ClosedJump;
+pub use closed::JumpRequest;
+
 pub const JUMP_LIST_CAP: usize = 100;
 
 /// One indexed history per window. `None` is below the newest entry.
@@ -21,6 +28,8 @@ pub const JUMP_LIST_CAP: usize = 100;
 pub struct JumpList {
     pub entries: Vec<JumpRecord>,
     pub position: Option<usize>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) closed: Vec<ClosedJump>,
 }
 
 /// One jumplist entry (0051 §7): the whole navigation/view record.
@@ -42,6 +51,17 @@ pub struct JumpRecord {
     /// Selection anchor; equals `offset` for a bare caret.
     pub anchor: usize,
     pub extras: Vec<strop_core::selection::Selection>,
+}
+
+/// The initial backward traversal and its preview apply exactly the same
+/// Vim recording rule, including when the live line is already in history.
+fn other_lines<'a>(
+    buf: &'a strop_core::Buffer,
+    record: &JumpRecord,
+) -> impl Fn(&JumpRecord) -> bool + 'a {
+    let document = record.document;
+    let line = buf.line_of(record.offset);
+    move |old| old.document != document || buf.line_of(old.offset) != line
 }
 
 impl Editor {
@@ -118,24 +138,14 @@ impl Editor {
         let Some(document) = self.docs.get(record.document) else {
             return;
         };
-        let line = document
-            .buf()
-            .line_of(record.offset.min(document.buf().len_bytes()));
-        let docs = &self.docs;
+        let keep = other_lines(document.buf(), &record);
         let jumps = &mut self.panes[self.active_pane].jumps;
-        jumps.entries.retain(|old| {
-            old.document != record.document
-                || docs.get(old.document).is_none_or(|old_doc| {
-                    old_doc
-                        .buf()
-                        .line_of(old.offset.min(old_doc.buf().len_bytes()))
-                        != line
-                })
-        });
+        jumps.entries.retain(keep);
         jumps.entries.push(record);
         let excess = jumps.entries.len().saturating_sub(JUMP_LIST_CAP);
         if excess > 0 {
             jumps.entries.drain(..excess);
+            jumps.prune_closed();
         }
         jumps.position = None;
         debug_assert!(jumps.entries.len() <= JUMP_LIST_CAP);
@@ -149,55 +159,6 @@ impl Editor {
         }
         let record = self.jump_record();
         self.push_jump_record(record);
-    }
-
-    /// `ctrl-o`: only the first backward step from below the newest entry
-    /// snapshots the live position. Traversal itself never records motions.
-    pub(crate) fn jump_back(&mut self) {
-        if self.view().jumps.entries.is_empty() {
-            self.message = "no jumps".into();
-            return;
-        }
-        if self.view().jumps.position.is_none() {
-            let here = self.jump_record();
-            self.push_jump_record(here);
-            let jumps = &mut self.view_mut().jumps;
-            jumps.position = Some(jumps.entries.len() - 1);
-        }
-        loop {
-            let index = self.view().jumps.position.unwrap();
-            let Some(next) = index.checked_sub(1) else {
-                self.message = "no jumps".into();
-                return;
-            };
-            self.view_mut().jumps.position = Some(next);
-            let record = self.view().jumps.entries[next].clone();
-            if self.docs.get(record.document).is_some() {
-                self.jump_to(record);
-                return;
-            }
-        }
-    }
-
-    /// `ctrl-i` (Tab in a terminal): advance only the index, restoring the
-    /// stored record and skipping dead documents in either direction.
-    pub(crate) fn jump_forward(&mut self) {
-        let Some(index) = self.view().jumps.position else {
-            self.message = "at newest jump".into();
-            return;
-        };
-        let mut next = index + 1;
-        while next < self.view().jumps.entries.len() {
-            self.view_mut().jumps.position = Some(next);
-            let record = self.view().jumps.entries[next].clone();
-            if self.docs.get(record.document).is_some() {
-                self.jump_to(record);
-                return;
-            }
-            next += 1;
-        }
-        self.view_mut().jumps.position = None;
-        self.message = "at newest jump".into();
     }
 
     /// Land on a jumplist record: switch document when needed, then
@@ -278,6 +239,49 @@ impl Editor {
         }
         self.view_place('z');
     }
+
+    pub(crate) fn jump_back(&mut self) {
+        self.walk_jumps(false, 1);
+    }
+
+    pub(crate) fn jump_forward(&mut self) {
+        self.walk_jumps(true, 1);
+    }
+
+    pub(in crate::editor) fn walk_jumps(&mut self, forward: bool, count: usize) {
+        trail::walk(self, forward, count);
+    }
+
+    pub(in crate::editor) fn jump_picker(&self) -> strop_picker::Picker {
+        trail::picker(self)
+    }
+
+    pub(in crate::editor) fn retain_file_jumps(&mut self, closed: DocumentId) {
+        closed::retain(self, closed);
+    }
+
+    pub(in crate::editor) fn rebind_file_jumps(&mut self, id: DocumentId) {
+        closed::rebind(self, id);
+    }
+
+    fn reopen_jump(
+        &mut self,
+        document: DocumentId,
+        offset: usize,
+        step: Option<trail::Step>,
+        destination: crate::editor::io::OpenDestination,
+    ) {
+        closed::reopen(self, document, offset, step, destination);
+    }
+
+    pub(in crate::editor) fn accept_jump(
+        &mut self,
+        document: DocumentId,
+        offset: usize,
+        destination: crate::editor::io::OpenDestination,
+    ) {
+        closed::accept(self, document, offset, destination);
+    }
 }
 
 #[cfg(test)]
@@ -285,6 +289,40 @@ mod tests {
     use super::*;
     use crate::editor::Document;
     use strop_core::Buffer;
+
+    #[test]
+    fn counted_and_repeated_traversals_report_the_same_depth_and_landing() {
+        use strop_core::frontend_input::Key;
+        for counted in [true, false] {
+            let mut e = Editor::new(Buffer::from_text("one\ntwo\nthree\nfour\nfive\nsix\n"));
+            e.feed_text("2G3G4G5G6G");
+            if counted {
+                e.feed_text("2");
+            } else {
+                e.feed(Key::CtrlO);
+            }
+            e.feed(Key::CtrlO);
+            assert_eq!(e.message(), "2 back · [scratch]:4 · 3 older");
+            let notice = e.current_notice().unwrap();
+            assert_eq!(notice.kind, strop_paint::EchoKind::Trail);
+            assert_eq!(notice.hints[0].keys, "ctrl-i");
+            assert_eq!(notice.hints[1].keys, "space j");
+            e.feed_text("3");
+            e.feed(Key::CtrlO);
+            assert_eq!(e.message(), "5 back · [scratch]:1 · oldest");
+            if counted {
+                e.feed_text("2");
+            } else {
+                e.feed(Key::Tab);
+            }
+            e.feed(Key::Tab);
+            assert_eq!(e.message(), "2 ahead · [scratch]:3 · 3 newer");
+            assert_eq!(e.current_notice().unwrap().hints[0].keys, "ctrl-o");
+            e.feed_text("3");
+            e.feed(Key::Tab);
+            assert_eq!(e.message(), "5 ahead · [scratch]:6 · newest");
+        }
+    }
 
     #[test]
     fn jumplist_walks_back_and_forward_across_buffers() {
@@ -577,7 +615,7 @@ mod tests {
         // Returning on line 3 no longer deduplicates the initial line-1 origin.
         assert_eq!(e.buf().line_of(e.head()), 0);
         e.jump_back();
-        assert_eq!(e.message, "no jumps");
+        assert!(e.message.ends_with("oldest"));
     }
 
     /// A tall document with the caret parked at `line`, the viewport

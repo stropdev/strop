@@ -1,0 +1,61 @@
+ jumps                                                                                           6  
+ ❯ ▏                                                                                                
+language:rust path:src/ glob:"**/*.rs" case:sensitive                                               
+  2 ahead  remote.md:5           docs/        The modeline names the fixed root.                    
+  1 ahead  remote.md:3           docs/        The modeline identifies the endpoint.                 
+  here     remote.md:1           docs/        # Remote                                              
+▌ 1 back   statusline.rs:14      src/render/  impl Modeline {                                       
+  2 back   statusline.rs:8       src/render/  pub struct Modeline {                                 
+  3 back   statusline.rs:1       src/render/  //! The modeline: one quiet row at the bottom edge.   
+                                                                                                    
+─ src/render/statusline.rs:14 ──────────────────────────────────────────────────────────────────────
+   8  pub struct Modeline {                                                                         
+   9      chip: String,                                                                             
+  10      dirty: bool,                                                                              
+  11      line: usize,                                                                              
+  12  }                                                                                             
+  13                                                                                                
+▌ 14  impl Modeline {                                                                               
+  15      fn gather(path: &Path, line: usize) -> Self {                                             
+  16          let chip = format!(" {} ", "NORMAL");                                                 
+  17          // the filename must survive truncation                                               
+  18          Self { chip, dirty: path.exists(), line }                                             
+  19      }                                                                                         
+  20  }                                                                                             
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+  JUMPS     enter open   alt-v right   alt-s below   ↑↓ move   ^space filters   ^c close   esc keys 
+
+  0: 7:#efebe3/#2a2826+b 89:reset/#2a2826 4:#968f85/#2a2826
+  1: 1:reset/#2a2826 2:#efebe3/#2a2826 1:#e8985f/#2a2826 96:reset/#2a2826
+  2: 100:#968f85/#2a2826
+  3: 1:reset/#2a2826 8:#d0cabf/#2a2826 2:reset/#2a2826 9:#efebe3/#2a2826 2:#d0cabf/#2a2826 11:reset/#2a2826 5:#d0cabf/#2a2826 8:reset/#2a2826 34:#d0cabf/#2a2826 20:reset/#2a2826
+  4: 1:reset/#2a2826 8:#d0cabf/#2a2826 2:reset/#2a2826 9:#efebe3/#2a2826 2:#d0cabf/#2a2826 11:reset/#2a2826 5:#d0cabf/#2a2826 8:reset/#2a2826 37:#d0cabf/#2a2826 17:reset/#2a2826
+  5: 1:reset/#2a2826 5:#d0cabf/#2a2826 5:reset/#2a2826 9:#efebe3/#2a2826 2:#d0cabf/#2a2826 11:reset/#2a2826 5:#d0cabf/#2a2826 8:reset/#2a2826 8:#d0cabf/#2a2826 46:reset/#2a2826
+  6: 1:#e8985f/#35322f 7:#d0cabf/#35322f 3:reset/#35322f 13:#efebe3/#35322f 3:#d0cabf/#35322f 6:reset/#35322f 11:#d0cabf/#35322f 2:reset/#35322f 15:#d0cabf/#35322f 38:reset/#35322f 1:reset/#2a2826
+  7: 1:reset/#2a2826 7:#d0cabf/#2a2826 3:reset/#2a2826 13:#efebe3/#2a2826 2:#d0cabf/#2a2826 7:reset/#2a2826 11:#d0cabf/#2a2826 2:reset/#2a2826 21:#d0cabf/#2a2826 33:reset/#2a2826
+  8: 1:reset/#2a2826 7:#d0cabf/#2a2826 3:reset/#2a2826 13:#efebe3/#2a2826 2:#d0cabf/#2a2826 7:reset/#2a2826 11:#d0cabf/#2a2826 2:reset/#2a2826 51:#d0cabf/#2a2826 3:reset/#2a2826
+  9: 100:reset/#2a2826
+ 10: 2:#403d39/#2a2826 11:#d0cabf/#2a2826 13:#efebe3/#2a2826+b 4:#d0cabf/#2a2826 70:#403d39/#2a2826
+ 11: 1:reset/#2a2826 5:#968f85/#2a2826 3:#a9c3cf/#2a2826 1:#efebe3/#2a2826 6:#a9c3cf/#2a2826 1:#efebe3/#2a2826 8:#efebe3/#2a2826+b 1:#efebe3/#2a2826 1:#d0cabf/#2a2826 73:reset/#2a2826
+ 12: 1:reset/#2a2826 5:#968f85/#2a2826 8:#efebe3/#2a2826 1:#d0cabf/#2a2826 1:#efebe3/#2a2826 6:#b5decc/#2a2826 1:#d0cabf/#2a2826 77:reset/#2a2826
+ 13: 1:reset/#2a2826 5:#968f85/#2a2826 9:#efebe3/#2a2826 1:#d0cabf/#2a2826 1:#efebe3/#2a2826 4:#b5decc/#2a2826 1:#d0cabf/#2a2826 78:reset/#2a2826
+ 14: 1:reset/#2a2826 5:#968f85/#2a2826 8:#efebe3/#2a2826 1:#d0cabf/#2a2826 1:#efebe3/#2a2826 5:#b5decc/#2a2826 1:#d0cabf/#2a2826 78:reset/#2a2826
+ 15: 1:reset/#2a2826 5:#968f85/#2a2826 1:#d0cabf/#2a2826 93:reset/#2a2826
+ 16: 1:reset/#2a2826 5:#968f85/#2a2826 94:reset/#2a2826
+ 17: 1:#e8985f/#35322f 5:#efebe3/#35322f+b 4:#a9c3cf/#35322f 1:#efebe3/#35322f 8:#b5decc/#35322f 1:#efebe3/#35322f 1:#d0cabf/#35322f 79:reset/#2a2826
+ 18: 1:reset/#2a2826 5:#968f85/#2a2826 4:#efebe3/#2a2826 2:#a9c3cf/#2a2826 1:#efebe3/#2a2826 6:#efebe3/#2a2826+b 1:#d0cabf/#2a2826 4:#efebe3/#2a2826 1:#d0cabf/#2a2826 1:#efebe3/#2a2826 1:#d0cabf/#2a2826 4:#b5decc/#2a2826 1:#d0cabf/#2a2826 5:#efebe3/#2a2826 1:#d0cabf/#2a2826 1:#efebe3/#2a2826 5:#b5decc/#2a2826 1:#d0cabf/#2a2826 1:#efebe3/#2a2826 2:#d0cabf/#2a2826 1:#efebe3/#2a2826 4:#b5decc/#2a2826 1:#efebe3/#2a2826 1:#d0cabf/#2a2826 45:reset/#2a2826
+ 19: 1:reset/#2a2826 5:#968f85/#2a2826 8:#efebe3/#2a2826 3:#a9c3cf/#2a2826 6:#efebe3/#2a2826 1:#d0cabf/#2a2826 7:#efebe3/#2a2826 2:#d0cabf/#2a2826 6:#b9cf9b/#2a2826 1:#d0cabf/#2a2826 1:#efebe3/#2a2826 8:#b9cf9b/#2a2826 2:#d0cabf/#2a2826 49:reset/#2a2826
+ 20: 1:reset/#2a2826 5:#968f85/#2a2826 8:#efebe3/#2a2826 39:#968f85/#2a2826+i 47:reset/#2a2826
+ 21: 1:reset/#2a2826 5:#968f85/#2a2826 13:#efebe3/#2a2826 1:#d0cabf/#2a2826 5:#efebe3/#2a2826 1:#d0cabf/#2a2826 6:#efebe3/#2a2826 1:#d0cabf/#2a2826 5:#efebe3/#2a2826 1:#d0cabf/#2a2826 6:#efebe3/#2a2826 3:#d0cabf/#2a2826 6:#efebe3/#2a2826 1:#d0cabf/#2a2826 45:reset/#2a2826
+ 22: 1:reset/#2a2826 5:#968f85/#2a2826 4:#efebe3/#2a2826 1:#d0cabf/#2a2826 89:reset/#2a2826
+ 23: 1:reset/#2a2826 5:#968f85/#2a2826 1:#d0cabf/#2a2826 93:reset/#2a2826
+ 24: 100:reset/#2a2826
+ 25: 100:reset/#2a2826
+ 26: 100:reset/#2a2826
+ 27: 100:reset/#2a2826
+ 28: 100:reset/#2a2826
+ 29: 10:#1f130b/#b5decc+b 2:reset/#2a2826 5:#efebe3/#2a2826+b 1:reset/#2a2826 4:#968f85/#2a2826 3:reset/#2a2826 5:#efebe3/#2a2826+b 1:reset/#2a2826 5:#968f85/#2a2826 3:reset/#2a2826 5:#efebe3/#2a2826+b 1:reset/#2a2826 5:#968f85/#2a2826 3:reset/#2a2826 2:#efebe3/#2a2826+b 1:reset/#2a2826 4:#968f85/#2a2826 3:reset/#2a2826 6:#efebe3/#2a2826+b 1:reset/#2a2826 7:#968f85/#2a2826 3:reset/#2a2826 2:#efebe3/#2a2826+b 1:reset/#2a2826 5:#968f85/#2a2826 3:reset/#2a2826 3:#efebe3/#2a2826+b 1:reset/#2a2826 4:#968f85/#2a2826 1:reset/#2a2826
