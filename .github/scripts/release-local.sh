@@ -93,11 +93,11 @@ qualify_proofs() {
 import json, sys
 with open("proofs/claims.json", "rb") as stream:
     data = json.load(stream)
-sys.exit(0 if data.get("level") == "ship" and data.get("claims") else 1)
+sys.exit(0 if data.get("level") in ("ship", "full") and data.get("claims") else 1)
 PY
     then
         if cargo-tauten tauten proofs --check-record; then
-            echo "proofs: committed ship-level claims.json is fresh; skipping redundant local mutant run"
+            echo "proofs: committed ship/full-level claims.json is fresh; skipping redundant local mutant run"
             return 0
         fi
     fi

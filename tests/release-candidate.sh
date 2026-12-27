@@ -157,8 +157,13 @@ git add proofs/claims.json && git commit -qm A-ship
 FIXTURE_PROOFS_FRESH=0 release qualify > "$W/qualify-stale" 2>&1
 grep -q 'fixture compose: proofs' "$W/qualify-stale"
 FIXTURE_PROOFS_FRESH=1 release qualify > "$W/qualify-fresh" 2>&1
-grep -q 'committed ship-level claims.json is fresh' "$W/qualify-fresh"
+grep -q 'committed ship/full-level claims.json is fresh' "$W/qualify-fresh"
 if grep -q 'fixture compose: proofs' "$W/qualify-fresh"; then exit 1; fi
+printf '{"level":"full","claims":[{"id":"a"}]}\n' > proofs/claims.json
+git add proofs/claims.json && git commit -qm A-full
+FIXTURE_PROOFS_FRESH=1 release qualify > "$W/qualify-full" 2>&1
+grep -q 'committed ship/full-level claims.json is fresh' "$W/qualify-full"
+if grep -q 'fixture compose: proofs' "$W/qualify-full"; then exit 1; fi
 git reset -q --hard "$A"
 # A failure in the packaged binary's own tests stops packaging, and promotes nothing.
 FIXTURE_PACKAGED=fail refuse package 'the packaged binary fails its tests'

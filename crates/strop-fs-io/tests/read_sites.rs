@@ -56,6 +56,7 @@ fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
 
 fn is_test_file(relative: &str) -> bool {
     relative.contains("/tests/")
+        || relative.contains("_tests/")
         || relative.ends_with("tests.rs")
         || relative.ends_with("_tests.rs")
         || relative.ends_with("test_support.rs")

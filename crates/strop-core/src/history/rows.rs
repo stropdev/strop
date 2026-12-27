@@ -479,12 +479,9 @@ mod tests {
 
     fn apply_step(h: &mut History, rope: &mut Rope, at_byte: usize, text: &str, time: Option<u64>) {
         let step = h.open_step();
-        h.record(
-            edit(at_byte, text, EditKind::Delete),
-            edit(at_byte, text, EditKind::Insert),
-        );
-        let char_at = rope.byte_to_char(at_byte);
-        strop_rope_edit::insert(rope, char_at, text);
+        let redo = edit(at_byte, text, EditKind::Insert);
+        h.record(edit(at_byte, text, EditKind::Delete), redo.clone());
+        validate::apply(rope, std::iter::once(&redo)).unwrap();
         let _ = h.close_step(step, time);
     }
 
@@ -602,8 +599,9 @@ mod tests {
         let step = h.open_step();
         for (i, ch) in "hello".chars().enumerate() {
             let s = ch.to_string();
-            h.record(edit(i, &s, EditKind::Delete), edit(i, &s, EditKind::Insert));
-            strop_rope_edit::insert(&mut rope, i, &s);
+            let redo = edit(i, &s, EditKind::Insert);
+            h.record(edit(i, &s, EditKind::Delete), redo.clone());
+            validate::apply(&mut rope, std::iter::once(&redo)).unwrap();
         }
         let _ = h.close_step(step, Some(1));
         assert_eq!(h.tree_rows(&rope)[0].summary, "+ \"hello\"");

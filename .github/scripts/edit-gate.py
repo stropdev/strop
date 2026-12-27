@@ -42,6 +42,7 @@ def is_test(path: Path) -> bool:
     name = path.stem
     return (
         "tests" in path.parts
+        or any(part.endswith("_tests") for part in path.parts)
         or name.endswith("_tests")
         or name in {"tests", "test_support", "contract_probes", "fixtures"}
     )

@@ -19,7 +19,11 @@ OWNERS = {"strop-engine", "strop-server"}
 
 
 def is_test(path: Path) -> bool:
-    return "tests" in path.parts or "test" in path.stem
+    return (
+        "tests" in path.parts
+        or any(part.endswith("_tests") for part in path.parts)
+        or "test" in path.stem
+    )
 
 
 
