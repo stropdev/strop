@@ -94,7 +94,8 @@ use crate::editor::{Document, Editor, Pane};
 // Version 53: file-first modeline and input-owner key rows change painted cells (#1038).
 // Version 54: Git marks share a cell with the continuous viewport thumb (#1117).
 // Version 55: list layout, file ranking and split-open targets (#1039).
-const SEMANTIC_VERSION: u32 = 55;
+// Version 56: a runnable deferred input launches a `grammar.resume` ticket (#499).
+const SEMANTIC_VERSION: u32 = 56;
 
 /// One seeded document: its buffer plus whether it came from a file.
 /// Surfaces (diff/log/output) are job-owned content, never startup state.

@@ -205,6 +205,44 @@ fn deferred_grammar_keeps_typeahead_repeat_and_macro_order_in_full_replay() {
 }
 
 #[test]
+fn settle_waits_for_the_last_macro_key_and_replays_its_launches() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let script = root.join("resume.keys");
+    let trace = root.join("resume.jsonl");
+    // More continuations than a single turn can handle. There is no worker
+    // left to keep settle open on this small buffer.
+    std::fs::write(
+        &script,
+        format!(
+            "buffer \"{}\"\nkeys qalq40@a\nsettle 5000\nstate\n",
+            "x".repeat(50)
+        ),
+    )
+    .unwrap();
+    let output = successful(run(
+        root,
+        &[
+            "headless".as_ref(),
+            script.as_os_str(),
+            log_flag(&trace).as_os_str(),
+            "--log-content".as_ref(),
+        ],
+    ));
+    assert_eq!(replayed_state(&output)["cursor"], 41);
+    let launches: Vec<_> = events(&trace)
+        .into_iter()
+        .filter(|row| row["fields"]["operation"] == "grammar.resume")
+        .map(|row| row["fields"]["arguments"]["request"].as_u64().unwrap())
+        .collect();
+    assert_eq!(launches.len(), 40);
+    assert!(launches.windows(2).all(|ids| ids[0] < ids[1]));
+    let replay = successful(run(root, &["replay".as_ref(), trace.as_os_str()]));
+    let state: Value = serde_json::from_str(&replay).unwrap();
+    assert_eq!(state["cursor"], 41);
+}
+
+#[test]
 fn completion_payloads_obey_privacy_and_full_replay_needs_no_provider() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path();

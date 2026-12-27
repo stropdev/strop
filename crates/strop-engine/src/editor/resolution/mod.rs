@@ -1,11 +1,13 @@
 //! Bounded input work: large grammar reads run on one CPU owner. Input after an
 //! accepted command stays ordered; cancellation revokes it. Preview and execution use
 //! the same revision/cursor/command-stamped pure resolver result.
+pub(super) mod deferred;
 mod indentation;
 mod worker;
 use super::ex::substitute::{self, SubstituteSpec, SubstitutionPlan};
 use super::structural_indent::{Batch as IndentRequest, Edit as IndentEdit, Trigger};
 use super::Editor;
+pub use deferred::DeferredInput;
 use std::collections::VecDeque;
 use std::sync::{
     atomic::{AtomicBool, Ordering},
@@ -14,7 +16,7 @@ use std::sync::{
 use strop_core::frontend_input::Key;
 use strop_core::{
     id::{BufferRevision, DocumentId},
-    worker::{Completion, FailureKind, Outcome, Ticket},
+    worker::{CancelReason, Completion, FailureKind, Outcome, Ticket},
 };
 use strop_grammar::{ActionPlan, Command, Resolved};
 
@@ -86,31 +88,7 @@ struct Pending {
 /// Re-resolutions a live terminal buffer gets before its deferred input
 /// is dropped like any other stale delivery.
 const LIVE_RETRIES: u8 = 8;
-pub enum DeferredInput {
-    Key(Key),
-    GeneratedKey {
-        key: Key,
-        depth: usize,
-    },
-    InsertStep {
-        step: super::insert::replay::InsertStep,
-        depth: usize,
-    },
-    Paste(String),
-    Mouse(strop_core::frontend_input::MouseEvent),
-    Leaf {
-        handler: fn(&mut Editor, char),
-        key: char,
-        remaining: usize,
-        depth: usize,
-    },
-    Macro {
-        keys: Arc<[Key]>,
-        position: usize,
-        repetitions: usize,
-        depth: usize,
-    },
-}
+
 /// The resolution workers' way onto the scheduler's channel.
 #[derive(Clone)]
 pub(crate) struct ResolutionTx(crate::effect::EngineSender<super::events::EngineEvent>);
@@ -134,7 +112,7 @@ pub struct ResolutionState {
     pub queue: VecDeque<DeferredInput>,
     pub staged: VecDeque<DeferredInput>,
     pub in_action: bool,
-    resume_scheduled: bool,
+    resume: deferred::Resume,
     started: bool,
     /// The actor keeps running until its `Stopped` arrives; its handle is
     /// held until then, since dropping it would report a stop that has not
@@ -154,7 +132,7 @@ impl ResolutionState {
             queue: VecDeque::new(),
             staged: VecDeque::new(),
             in_action: false,
-            resume_scheduled: false,
+            resume: deferred::Resume::Idle,
             started: false,
             actor: None,
             stopping: None,
@@ -170,6 +148,12 @@ impl ResolutionState {
     }
     pub fn pending(&self) -> bool {
         self.pending.is_some() || self.stopping.is_some() || !self.queue.is_empty()
+    }
+    pub(super) fn resume_error(&self) -> Option<&str> {
+        match &self.resume {
+            deferred::Resume::Failed(message) => Some(message),
+            _ => None,
+        }
     }
     pub fn cancel(&mut self) {
         if let Some(pending) = self.pending.take() {
@@ -192,8 +176,7 @@ impl Editor {
     /// its `Stopped` arrives the stop is a ticket of its own.
     pub(crate) fn stop_resolution(&mut self) {
         self.analysis.resolution.cancel();
-        self.analysis.resolution.queue.clear();
-        self.analysis.resolution.staged.clear();
+        deferred::discard(self, CancelReason::Shutdown);
         self.analysis.resolution.worker = None;
         if !self.analysis.resolution.started || self.analysis.resolution.stopping.is_some() {
             return;
@@ -665,7 +648,7 @@ impl Editor {
                 }
                 return;
             }
-            self.analysis.resolution.queue.clear();
+            deferred::discard(self, CancelReason::Superseded);
             if !self.finishing {
                 self.message =
                     "resolution cancelled: source, cursor, mode or settings changed".into();
@@ -680,14 +663,14 @@ impl Editor {
                         .install_line_layouts(key.revision, &data.layouts)
                 }) {
                     self.message = "invalid layout publication".into();
-                    self.analysis.resolution.queue.clear();
+                    deferred::discard(self, CancelReason::Superseded);
                     return;
                 }
                 Ok(data)
             }
             Outcome::Failed { failure, .. } => Err(failure.message),
             Outcome::Cancelled(_) => {
-                self.resume_deferred_input();
+                deferred::advance(self, deferred::Delivery::Resolution);
                 return;
             }
         };
@@ -699,7 +682,8 @@ impl Editor {
         if succeeded {
             let saved_depth = self.repeat.macro_depth;
             self.repeat.macro_depth = pending.macro_depth;
-            self.run_input_action(|editor| {
+            // This delivery can take one queued input itself, before posting a wake.
+            deferred::action(self, |editor| {
                 if let Operation::Indentation(request) = &key.operation {
                     if editor.indentation_request(request.trigger).as_ref() == Some(request)
                         && matches!(
@@ -736,75 +720,18 @@ impl Editor {
             });
             self.repeat.macro_depth = saved_depth;
         }
-        self.resume_deferred_input();
+        deferred::advance(self, deferred::Delivery::Resolution);
     }
 
     pub(crate) fn resume_deferred_input(&mut self) {
-        self.analysis.resolution.resume_scheduled = false;
-        // Exactly one queued input per delivery keeps replay independent of
-        // host timing. The outer event loop owns the render/time budget.
-        if !self.analysis.resolution.blocked()
-            && !self.completion.blocks_deferred_input()
-            && !self.should_quit
-        {
-            if let Some(input) = self.analysis.resolution.queue.pop_front() {
-                self.run_input_action(|editor| {
-                    match input {
-                        DeferredInput::Key(key) => editor.feed_inner(key),
-                        DeferredInput::GeneratedKey { key, depth } => {
-                            let saved = editor.repeat.macro_depth;
-                            editor.repeat.macro_depth = depth;
-                            editor.feed_inner(key);
-                            editor.repeat.macro_depth = saved;
-                        }
-                        DeferredInput::InsertStep { step, depth } => {
-                            let saved = editor.repeat.macro_depth;
-                            editor.repeat.macro_depth = depth;
-                            editor.apply_insert_step(step);
-                            editor.repeat.macro_depth = saved;
-                        }
-                        DeferredInput::Paste(text) => editor.paste_bracketed(&text),
-                        DeferredInput::Mouse(event) => crate::editor::mouse::apply(editor, event),
-                        DeferredInput::Leaf {
-                            handler,
-                            key,
-                            remaining,
-                            depth,
-                        } => {
-                            let saved = editor.repeat.macro_depth;
-                            editor.repeat.macro_depth = depth;
-                            editor.run_counted_leaf(handler, key, remaining);
-                            editor.repeat.macro_depth = saved;
-                        }
-                        DeferredInput::Macro {
-                            keys,
-                            position,
-                            repetitions,
-                            depth,
-                        } => {
-                            editor.run_macro_step(keys, position, repetitions, depth);
-                        }
-                    }
-                    editor.prepare_resolution_preview();
-                });
-            }
-        }
-        self.schedule_deferred_input();
+        deferred::advance(self, deferred::Delivery::Hint);
     }
 
     pub(crate) fn run_input_action(&mut self, action: impl FnOnce(&mut Editor)) {
-        let nested = self.analysis.resolution.in_action;
-        self.analysis.resolution.in_action = true;
-        action(self);
-        self.analysis.resolution.in_action = nested;
-        if !nested {
-            while let Some(input) = self.analysis.resolution.staged.pop_back() {
-                self.analysis.resolution.queue.push_front(input);
-            }
-            self.completion_after_action();
-            self.schedule_deferred_input();
-        }
+        deferred::action(self, action);
+        deferred::schedule(self);
     }
+
     pub(crate) fn run_counted_leaf(
         &mut self,
         handler: fn(&mut Editor, char),
@@ -831,21 +758,7 @@ impl Editor {
                     remaining: count - 1,
                     depth: self.repeat.macro_depth,
                 });
-        }
-        self.schedule_deferred_input();
-    }
-    pub(super) fn schedule_deferred_input(&mut self) {
-        if !self.analysis.resolution.blocked()
-            && !self.completion.blocks_deferred_input()
-            && !self.analysis.resolution.queue.is_empty()
-            && !self.analysis.resolution.resume_scheduled
-        {
-            self.analysis.resolution.resume_scheduled = true;
-            if let Some(lane) = &self.lane {
-                if !lane.post(super::events::Completion::ResumeInput) {
-                    self.message = "deferred input channel closed".into();
-                }
-            }
+            deferred::schedule(self);
         }
     }
     pub(crate) fn queue_macro(&mut self, keys: Vec<Key>, repetitions: usize, depth: usize) {
@@ -861,74 +774,9 @@ impl Editor {
                 repetitions,
                 depth,
             });
-        self.schedule_deferred_input();
-    }
-    fn run_macro_step(
-        &mut self,
-        keys: Arc<[Key]>,
-        position: usize,
-        repetitions: usize,
-        depth: usize,
-    ) {
-        let key = keys[position];
-        let next = position + 1;
-        if next < keys.len() {
-            self.analysis
-                .resolution
-                .queue
-                .push_front(DeferredInput::Macro {
-                    keys,
-                    position: next,
-                    repetitions,
-                    depth,
-                });
-        } else if repetitions > 1 {
-            self.analysis
-                .resolution
-                .queue
-                .push_front(DeferredInput::Macro {
-                    keys,
-                    position: 0,
-                    repetitions: repetitions - 1,
-                    depth,
-                });
-        }
-        let saved = self.repeat.macro_depth;
-        self.repeat.macro_depth = depth;
-        self.feed_inner(key);
-        self.repeat.macro_depth = saved;
+        deferred::schedule(self);
     }
 }
 
 #[cfg(test)]
-mod actor_tests {
-    use super::*;
-
-    /// The actor's start ends its own ticket at once; its stop holds a ticket
-    /// until the actor's `Stopped` arrives, and the table alone answers
-    /// whether anything is pending.
-    #[test]
-    fn a_stopping_resolution_actor_holds_a_ticket_until_it_has_stopped() {
-        let mut editor = Editor::new(strop_core::Buffer::from_text("a\n"));
-        editor.start_resolution_actor().expect("the actor starts");
-        assert!(
-            !editor.async_pending(),
-            "a running actor is not pending work"
-        );
-        editor.stop_resolution();
-        assert!(editor.async_pending(), "the stop is pending until Stopped");
-        let delivery = editor
-            .scheduler
-            .recv_matching(crate::editor::test_support::PATIENCE, |delivery| {
-                matches!(
-                    delivery,
-                    crate::effect::Delivery::Engine(
-                        crate::editor::events::EngineEvent::Resolution(ResolutionEvent::Stopped)
-                    )
-                )
-            })
-            .expect("the actor reports it stopped");
-        editor.handle_delivery(delivery);
-        assert!(!editor.async_pending());
-    }
-}
+mod tests;
