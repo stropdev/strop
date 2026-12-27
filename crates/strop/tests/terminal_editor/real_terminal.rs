@@ -13,9 +13,9 @@ fn cells(row: &str, from: usize, to: usize) -> String {
     row.chars().skip(from).take(to - from).collect::<String>()
 }
 
-/// TERMINAL mode: its own chip with the one escape chord as the hint.
+/// TERMINAL mode: its own chip with the escape chord back to the editor keys.
 fn terminal_input(screen: &str) -> bool {
-    screen.contains("TERMINAL") && screen.contains("ctrl-\\ ctrl-n NORMAL")
+    screen.contains("TERMINAL") && screen.contains("ctrl-\\ ctrl-n back to the editor keys")
 }
 
 /// Match the shell prompt on a child grid row.

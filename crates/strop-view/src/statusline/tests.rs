@@ -538,10 +538,22 @@ fn terminal_hints_survive_golden_cell_sizes() {
     for (columns, rows) in [(100, 30), (80, 24), (48, 16)] {
         let shown = row(&editor, columns, rows);
         assert!(shown.contains("TERMINAL"), "{columns}x{rows}: {shown}");
-        assert!(
-            shown.contains(" ctrl-\\ ctrl-n NORMAL"),
-            "{columns}x{rows}: {shown}"
-        );
+        if columns == 48 {
+            assert!(
+                shown.contains(" ctrl-\\ ctrl-n editor"),
+                "{columns}x{rows}: {shown}"
+            );
+            assert!(
+                !shown.contains("sh in "),
+                "context drops before keys at 48 columns: {shown}"
+            );
+        } else {
+            assert!(shown.contains("sh in "), "{columns}x{rows}: {shown}");
+            assert!(
+                shown.contains(" ctrl-\\ ctrl-n back to the editor keys"),
+                "{columns}x{rows}: {shown}"
+            );
+        }
         assert!(!shown.contains("F2"), "{columns}x{rows}: {shown}");
         assert!(
             !shown.contains("ctrl-\\ ctrl-n alt"),
@@ -587,6 +599,89 @@ fn terminal_hints_survive_golden_cell_sizes() {
         let shown = row(&editor, columns, rows);
         assert!(
             width(&shown) <= usize::from(columns),
+            "{columns}x{rows}: {shown}"
+        );
+    }
+}
+
+/// #1062: a child's program-set title never overwrites or spoofs the bottom
+/// row's launch identity or crowds out the escape keys; NORMAL mode on the
+/// same terminal buffer shows the ordinary Normal modeline.
+#[test]
+fn terminal_program_title_never_replaces_launch_context_or_exit_keys() {
+    let mut editor = editor("origin", None);
+    editor.fixture_set_git(Some(GitContext {
+        repo: strop_git::RepoTarget::Local {
+            workdir: "/w".into(),
+        },
+        head_sha: None,
+        head_branch: Some("main".into()),
+    }));
+    let document = editor.terminal_fixture_at(
+        strop_workspace::ResourceLocation::local("/w/tally".into()),
+        &[("$ ", strop_terminal::model::Style::default())],
+        strop_terminal::model::Phase::Running,
+    );
+    editor.terminal_fixture_title(
+        document,
+        "evil-title\x1b]0;spoofed-title-long-enough-to-crowd-keys",
+    );
+
+    editor.feed_text("i");
+    for (columns, rows) in [(100, 30), (80, 24), (48, 16)] {
+        let shown = row(&editor, columns, rows);
+        assert!(shown.contains("TERMINAL"), "{columns}x{rows}: {shown}");
+        assert!(
+            !shown.contains("evil-title") && !shown.contains("spoofed"),
+            "child title must not reach the bottom row at {columns}x{rows}: {shown}"
+        );
+        assert!(shown.contains("main"), "{columns}x{rows}: {shown}");
+        assert!(shown.contains("1:1"), "{columns}x{rows}: {shown}");
+        if columns == 48 {
+            assert!(
+                shown.contains(" ctrl-\\ ctrl-n editor"),
+                "{columns}x{rows}: {shown}"
+            );
+            assert!(
+                !shown.contains("sh in tally"),
+                "context leaves before keys at 48 columns: {shown}"
+            );
+        } else {
+            assert!(shown.contains("sh in tally"), "{columns}x{rows}: {shown}");
+            assert!(
+                shown.contains(" ctrl-\\ ctrl-n back to the editor keys"),
+                "{columns}x{rows}: {shown}"
+            );
+        }
+    }
+
+    let ctrl = |editor: &mut Editor, ch: char| {
+        use strop_core::frontend_input::{Input, KeyCode, KeyEvent, Modifiers};
+        let code = KeyCode::Char(ch);
+        editor.handle_app_event(strop_engine::editor::events::Request::Input(Input::Key(
+            KeyEvent {
+                code,
+                modifiers: Modifiers {
+                    control: true,
+                    ..Default::default()
+                },
+                ..KeyEvent::press(code)
+            },
+        )));
+    };
+    ctrl(&mut editor, '\\');
+    ctrl(&mut editor, 'n');
+    for (columns, rows) in [(100, 30), (80, 24), (48, 16)] {
+        let shown = row(&editor, columns, rows);
+        assert!(shown.contains(" NORMAL "), "{columns}x{rows}: {shown}");
+        assert!(shown.contains("sh in tally"), "{columns}x{rows}: {shown}");
+        assert!(!shown.contains("TERMINAL"), "{columns}x{rows}: {shown}");
+        assert!(
+            !shown.contains("ctrl-\\ ctrl-n"),
+            "{columns}x{rows}: {shown}"
+        );
+        assert!(
+            !shown.contains("evil-title") && !shown.contains("spoofed"),
             "{columns}x{rows}: {shown}"
         );
     }

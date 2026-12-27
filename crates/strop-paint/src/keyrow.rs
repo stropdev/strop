@@ -145,12 +145,12 @@ fn fit_line(line: Line<'_>, columns: usize) -> Vec<Piece<'_>> {
             pieces.insert(gap, Piece::Gap(columns.saturating_sub(used)));
             return pieces;
         }
-        if !short {
+        if context.is_some() {
+            context = None;
+        } else if !short {
             short = true;
         } else if highest > 0 {
             rank = highest.saturating_sub(1);
-        } else if context.is_some() {
-            context = None;
         } else if right.is_some() {
             right = None;
         } else if position.is_some() {
@@ -295,6 +295,78 @@ mod tests {
         let pieces = fit(&list, 100);
         for key in ["enter", "alt-v", "alt-s", "^x", "^space", "esc"] {
             assert!(pieces.contains(&Piece::Keys(key)), "{pieces:?}");
+        }
+    }
+
+    #[test]
+    fn terminal_key_row_drops_context_before_keys_at_narrow_widths() {
+        let row = KeyRow {
+            chip: Chip {
+                label: "TERMINAL",
+                tone: ChipTone::Terminal,
+            },
+            context: Some(("sh".into(), "in tally".into())),
+            hints: vec![KeyHint {
+                keys: "ctrl-\\ ctrl-n",
+                label: "back to the editor keys".into(),
+                short: Some(("ctrl-\\ ctrl-n", "editor")),
+                rank: 0,
+            }],
+            right: Some("main*".into()),
+            position: Some("3:3".into()),
+            recording: false,
+        };
+        for columns in [100, 80] {
+            let pieces = fit(&row, columns);
+            assert_eq!(cells(&pieces), usize::from(columns));
+            assert!(pieces.contains(&Piece::Name("sh")), "{columns}: {pieces:?}");
+            assert!(
+                pieces.contains(&Piece::Quiet("in tally")),
+                "{columns}: {pieces:?}"
+            );
+            assert!(
+                pieces.contains(&Piece::Keys("ctrl-\\ ctrl-n")),
+                "{columns}: {pieces:?}"
+            );
+            assert!(
+                pieces.contains(&Piece::Quiet("back to the editor keys")),
+                "{columns}: {pieces:?}"
+            );
+            assert!(
+                pieces.contains(&Piece::Quiet("main*")),
+                "{columns}: {pieces:?}"
+            );
+            assert!(
+                pieces.contains(&Piece::Position("3:3")),
+                "{columns}: {pieces:?}"
+            );
+        }
+        let compact = fit(&row, 48);
+        assert_eq!(cells(&compact), 48);
+        assert!(!compact.contains(&Piece::Name("sh")), "{compact:?}");
+        assert!(!compact.contains(&Piece::Quiet("in tally")), "{compact:?}");
+        assert!(
+            compact.contains(&Piece::Keys("ctrl-\\ ctrl-n")),
+            "{compact:?}"
+        );
+        assert!(compact.contains(&Piece::Quiet("editor")), "{compact:?}");
+        assert!(compact.contains(&Piece::Quiet("main*")), "{compact:?}");
+        assert!(compact.contains(&Piece::Position("3:3")), "{compact:?}");
+        for columns in 0..=120 {
+            let pieces = fit(&row, columns);
+            assert!(cells(&pieces) <= usize::from(columns));
+            if columns >= 32 {
+                assert!(
+                    pieces.contains(&Piece::Keys("ctrl-\\ ctrl-n")),
+                    "{columns}: {pieces:?}"
+                );
+            }
+            if pieces.contains(&Piece::Name("sh")) {
+                assert!(
+                    pieces.contains(&Piece::Keys("ctrl-\\ ctrl-n")),
+                    "context must never outlive the escape keys at {columns}: {pieces:?}"
+                );
+            }
         }
     }
 }

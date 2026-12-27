@@ -37,7 +37,7 @@ $
                                                                                                                                             
                                                                                                                                             
                                                                                                                                             
- TERMINAL  sh in work  ctrl-\ ctrl-n NORMAL                                                                                             1:1 
+ TERMINAL  sh in work  ctrl-\ ctrl-n back to the editor keys                                                                            1:1 
 
   0: 2:#a39f96/#f7f4ed 13:#4e5448/#f7f4ed 13:#4e5448/#f7f4ed+b 112:#a39f96/#f7f4ed
   1: 1:#4e5448/#f7f4ed+b 5:#9a4a1e/#f7f4ed 51:#4e5448/#f7f4ed+i 82:reset/#f7f4ed 1:#817d74/#f7f4ed
@@ -78,4 +78,4 @@ $
  36: 139:reset/#f7f4ed 1:reset/reset
  37: 139:reset/#f7f4ed 1:reset/reset
  38: 139:reset/#f7f4ed 1:reset/reset
- 39: 10:#ffffff/#14546a+b 1:reset/#efebe1 2:#1d2320/#efebe1+b 1:reset/#efebe1 7:#4e5448/#efebe1 2:reset/#efebe1 13:#1d2320/#efebe1+b 1:reset/#efebe1 6:#4e5448/#efebe1 93:reset/#efebe1 3:#9a4a1e/#efebe1+b 1:reset/#efebe1
+ 39: 10:#ffffff/#14546a+b 1:reset/#efebe1 2:#1d2320/#efebe1+b 1:reset/#efebe1 7:#4e5448/#efebe1 2:reset/#efebe1 13:#1d2320/#efebe1+b 1:reset/#efebe1 23:#4e5448/#efebe1 76:reset/#efebe1 3:#9a4a1e/#efebe1+b 1:reset/#efebe1

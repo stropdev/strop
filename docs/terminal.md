@@ -16,8 +16,10 @@ in its output with the usual keys.
 | `:r !CMD` | insert a command's output below the cursor (as in Vim) |
 
 **TERMINAL mode** sends every key to the program: Esc, Ctrl-C, Ctrl-W, Alt
-and function keys included. The mode chip reads `TERMINAL`, and the status
-line shows the one way out. Some terminals send `Ctrl-\` as the byte `0x1c`
+and function keys included. The mode chip reads `TERMINAL`, and the bottom
+row always shows `ctrl-\ ctrl-n` back to the editor keys — dropping the
+terminal name before the keys when space is short. Some terminals send
+`Ctrl-\` as the byte `0x1c`
 (what Vim calls `Ctrl-4`); it is the same key. A paste arrives the way any
 terminal would send it: bracketed when the program asked for bracketed
 paste, as plain typing otherwise.
@@ -34,9 +36,10 @@ once.
 
 A terminal buffer is named `term://{directory}//{N}:{program}` (`N` counts
 terminals from 1) in `Space b` and pane titles. The bottom row uses the
-program and its launch folder instead, for example `sh in tally`. In
-TERMINAL mode the escape chord takes priority over the name when space
-is short. In NORMAL mode the usual status line returns. Switching
+program and its launch folder instead, for example `sh in tally` (never a
+title reported by the child program). In TERMINAL mode the escape chord
+takes priority over the name when space is short. In NORMAL mode the usual
+status line returns. Switching
 away and back (`Ctrl-^`, `Space b`, pane focus) restores the cursor and the
 scroll position and lands in NORMAL mode. A terminal whose program has
 exited stays readable, with its exit status; `:terminal` starts a new one.

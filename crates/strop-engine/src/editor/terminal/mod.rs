@@ -454,4 +454,30 @@ impl Editor {
             warning: None,
         });
     }
+
+    /// Publish a child-reported title for a fixture session, through the real update path.
+    pub fn terminal_fixture_title(&mut self, document: DocumentId, title: impl Into<String>) {
+        let Some(session) = self
+            .terminal_document(document)
+            .map(|source| source.session)
+        else {
+            return;
+        };
+        let Some(phase) = self
+            .terminals
+            .entries
+            .get(&session)
+            .map(|entry| entry.phase.clone())
+        else {
+            return;
+        };
+        self.apply_terminal_update(strop_terminal::model::Update {
+            session,
+            phase,
+            frame: None,
+            effects: vec![strop_terminal::model::Effect::Title(title.into())],
+            acknowledged_input: 0,
+            warning: None,
+        });
+    }
 }

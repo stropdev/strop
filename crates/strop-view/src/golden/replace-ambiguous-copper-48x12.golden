@@ -9,7 +9,7 @@
                                                 
                                                 
                                                 
-  SEARCH   replace needs one search term        
+  SEARCH    tab field   esc keys                
 
   0: 8:#efebe3/#2a2826+b 22:reset/#2a2826 18:#968f85/#2a2826
   1: 1:reset/#2a2826 8:#968f85/#2a2826 6:#efebe3/#2a2826 3:#efebe3/#2a2826+b 8:#efebe3/#2a2826 22:reset/#2a2826
@@ -22,4 +22,4 @@
   8: 48:reset/#2a2826
   9: 48:reset/#2a2826
  10: 48:reset/#2a2826
- 11: 10:#1f130b/#b5decc+b 1:reset/#2a2826 29:#efebe3/#2a2826+b 8:reset/#2a2826
+ 11: 10:#1f130b/#b5decc+b 2:reset/#2a2826 3:#efebe3/#2a2826+b 1:reset/#2a2826 5:#968f85/#2a2826 3:reset/#2a2826 3:#efebe3/#2a2826+b 1:reset/#2a2826 4:#968f85/#2a2826 16:reset/#2a2826
