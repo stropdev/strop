@@ -255,3 +255,33 @@ fn a_warning_can_own_its_second_line_without_a_feedback_hint() {
     }
     assert_eq!(super::echo::rows(Some(&view), &tokens(), 34), 3);
 }
+
+#[test]
+fn a_question_paints_a_muted_glyph_primary_text_and_right_progress() {
+    use ratatui::style::Modifier;
+    use strop_paint::{EchoKind, EchoView};
+    let view = EchoView {
+        kind: EchoKind::Question,
+        text: "replace entries with rows?",
+        second: None,
+        hints: &[],
+        right: Some("3 of 7"),
+    };
+    let mut terminal = Terminal::new(TestBackend::new(100, 6)).unwrap();
+    terminal
+        .draw(|frame| {
+            super::echo::render(Some(&view), None, &tokens(), frame, frame.area());
+        })
+        .unwrap();
+    let grid = terminal.backend().buffer();
+    let line = row(grid, 4);
+    assert!(
+        line.starts_with(" › replace entries with rows?"),
+        "{line:?}"
+    );
+    assert!(line.ends_with("3 of 7 "), "{line:?}");
+    assert_eq!(grid[(1, 4)].fg, tokens().muted);
+    assert!(!grid[(1, 4)].modifier.contains(Modifier::BOLD));
+    assert_eq!(grid[(3, 4)].fg, tokens().text);
+    assert!(!grid[(3, 4)].modifier.contains(Modifier::BOLD));
+}

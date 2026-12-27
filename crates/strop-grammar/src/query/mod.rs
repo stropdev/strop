@@ -185,6 +185,7 @@ impl QuerySpec {
                     zs: None,
                     ze: None,
                     dollar: None,
+                    multiline: false,
                 }
             }
         };
@@ -313,4 +314,18 @@ pub fn search_visit_captures(
     visitor: impl FnMut(SearchMatch, &[Option<SearchMatch>]) -> std::ops::ControlFlow<()>,
 ) -> Result<(), QueryError> {
     super::resolve::search::visit_captures(buf, query, from, visitor)
+}
+
+/// Bounded [`search_visit_captures`]: visits matches whose start lies in
+/// `from..stop_at` (when `stop_at < buf.len_bytes()`, pass a line start so
+/// single-line patterns never scan past it). Returns the next byte offset
+/// to resume from.
+pub fn search_visit_captures_until(
+    buf: &Buffer,
+    query: &CompiledQuery,
+    from: usize,
+    stop_at: usize,
+    visitor: impl FnMut(SearchMatch, &[Option<SearchMatch>]) -> std::ops::ControlFlow<()>,
+) -> Result<usize, QueryError> {
+    super::resolve::search::visit_captures_until(buf, query, from, stop_at, visitor)
 }
