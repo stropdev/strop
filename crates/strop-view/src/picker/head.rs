@@ -88,7 +88,6 @@ pub(super) fn render(
     t: &Tokens,
     glue: &PickerView<'_>,
     layout: ListLayout,
-    docked: bool,
     placed: &mut Option<(u16, u16)>,
 ) {
     let p = glue.picker;
@@ -97,7 +96,7 @@ pub(super) fn render(
         return;
     }
     let top = Rect { height: 1, ..head };
-    let fields = if docked {
+    let fields = if layout.docked {
         rule(frame, top, t);
         title(frame, t, glue, top, true)
     } else if head.height > 1 {
@@ -156,7 +155,7 @@ pub(super) fn render(
         if inset > 0 {
             line.spans.insert(0, Span::raw(" "));
         }
-        if docked {
+        if layout.docked {
             line.spans.push(Span::raw(" "));
         }
         frame.render_widget(

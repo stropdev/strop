@@ -53,7 +53,7 @@ pub fn push_end(out: &mut String, text: &str, cells: usize) {
 
 /// Where [`clip_end`] cuts `text` to fit `cells` cells with its
 /// ellipsis; `None` when the whole text fits.
-fn end_cut(text: &str, cells: usize) -> Option<usize> {
+pub(crate) fn end_cut(text: &str, cells: usize) -> Option<usize> {
     let mut used = 0usize;
     let mut edge = 0;
     for (byte, grapheme) in text.grapheme_indices(true) {

@@ -56,11 +56,16 @@ fn remote_arm(
 fn remote_diagnostics_never_alias_local_paths() {
     let endpoint = strop_workspace::RemoteEndpoint::parse("ssh://builder.example").unwrap();
     let mut e = editor("local twin\n");
-    e.fixture_path(Some(PathBuf::from("/w/proj/a.rs")));
+    let path = Path::new("/w/proj/a file.rs");
+    e.fixture_path(Some(path.to_owned()));
     let local = e.current();
-    let remote = remote_doc(&mut e, "ssh://builder.example/w/proj/a.rs", "remote twin\n");
+    let remote = remote_doc(
+        &mut e,
+        "ssh://builder.example/w/proj/a%20file.rs",
+        "remote twin\n",
+    );
     let _local_arm = arm(&mut e, 0, RequestKind::Hover, PositionEncoding::Utf8);
-    let context = remote_arm(&mut e, remote, &endpoint, Path::new("/w/proj/a.rs"));
+    let context = remote_arm(&mut e, remote, &endpoint, path);
     e.handle_lsp_event(LspEvent::Diagnostics {
         context: strop_lsp::DiagnosticContext {
             server: context.stamp.server,
@@ -69,10 +74,10 @@ fn remote_diagnostics_never_alias_local_paths() {
             encoding: PositionEncoding::Utf8,
             version: Some(WireVersion::new(1)),
         },
-        doc: strop_workspace::ResourceLocation::remote(endpoint, PathBuf::from("/w/proj/a.rs")),
+        doc: strop_workspace::ResourceLocation::remote(endpoint, path.to_owned()),
         diags: vec![Diag {
             line: LineIndex::new(0),
-            col: ServerColumn::new(0),
+            col: ServerColumn::new(2),
             end_line: LineIndex::new(0),
             end_col: ServerColumn::new(4),
             severity: Severity::Error,
@@ -81,6 +86,31 @@ fn remote_diagnostics_never_alias_local_paths() {
     });
     assert_eq!(e.diag_counts(remote), (1, 0));
     assert_eq!(e.diag_counts(local), (0, 0));
+
+    e.feed_text(" d");
+    e.wait_picker();
+    let item = e.picker().unwrap().picker.current().unwrap();
+    assert_eq!(item.facts().text, "remote problem");
+    assert_eq!(item.facts().path, path.to_str());
+    assert_eq!(item.badge.as_deref(), Some("E"));
+    e.prepare_view(strop_paint::ViewGeometry {
+        columns: 100,
+        rows: 30,
+    });
+    let preview = crate::editor::paint_view::view(&e)
+        .picker
+        .unwrap()
+        .preview
+        .unwrap();
+    assert_eq!(preview.authority.as_deref(), Some("ssh:builder.example"));
+    assert_eq!(preview.path, "/w/proj/a file.rs");
+    assert_eq!(preview.focus_line, Some(1));
+    let strop_paint::PreviewBody::Source { rope, .. } = preview.body else {
+        panic!("expected the open remote document");
+    };
+    assert_eq!(rope, "remote twin\n");
+    e.feed(Key::Enter);
+    assert_eq!((e.current(), e.head()), (remote, 2));
 }
 
 /// A goto on a remote server routes to the endpoint's file identity —

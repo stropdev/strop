@@ -5,7 +5,7 @@ use strop_paint::hunks::Sign;
 use strop_paint::marks::LineMarks;
 use strop_paint::rows::diagnostics::DiagnosticSeverity;
 
-use crate::editor::Editor;
+use crate::editor::{diagnostics::CursorDiagnostic, Editor};
 
 fn severity(severity: strop_lsp::Severity) -> DiagnosticSeverity {
     match severity {
@@ -21,9 +21,21 @@ impl LineMarks for Editor {
         self.diag_severity_at(doc, line).map(severity)
     }
 
-    fn message(&self, doc: DocumentId, line: usize) -> Option<(DiagnosticSeverity, &str)> {
-        self.diag_message_at(doc, line)
-            .map(|(found, message)| (severity(found), message))
+    fn inline_diagnostic(
+        &self,
+        doc: DocumentId,
+        line: usize,
+    ) -> Option<(DiagnosticSeverity, &str)> {
+        let CursorDiagnostic::Inline {
+            line: row,
+            severity: found,
+            note,
+        } = self.view.cursor_diagnostic.as_ref()?
+        else {
+            return None;
+        };
+        (doc == self.current() && line == row.saturating_add(1))
+            .then_some((severity(*found), note.as_str()))
     }
 
     fn sign(&self, doc: DocumentId, line: usize) -> Option<Sign> {

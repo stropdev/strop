@@ -251,14 +251,13 @@ impl Editor {
         let Some(d) = target else {
             return;
         };
-        let (line, col, msg) = (d.line.get(), d.col.get(), d.message.clone());
+        let (line, col) = (d.line.get(), d.col.get());
         let start = self
             .buf()
             .line_start(line.min(self.buf().len_lines().saturating_sub(1)));
         self.set_head(self.buf().clamp_boundary(start + col));
         self.clamp_cursor();
         self.scroll_to_cursor(self.view_rows());
-        self.message = msg;
     }
 
     pub(crate) fn open_diagnostics_picker(&mut self) {
@@ -281,64 +280,46 @@ impl Editor {
                 .unwrap_or(&doc.path)
                 .to_str()
                 .map(Into::into);
+            let endpoint = doc
+                .filesystem
+                .endpoint()
+                .map(ToString::to_string)
+                .unwrap_or_default();
             for d in diags {
-                let line = d.line.get() + 1;
-                let col = d.col.get() + 1;
-                let facts = |text: &str| strop_picker::ItemFacts {
-                    path: path.clone(),
-                    // content filters match the message
-                    subject: Some((text.len() - d.message.len()) as u32..text.len() as u32),
-                    ..Default::default()
+                let line = d.line.get().saturating_add(1);
+                let col = d.col.get().saturating_add(1);
+                let badge = d.severity_char().to_string();
+                // Keep the fuzzy spelling. Both paint and content filters read
+                // the message by its byte range, even with spaces in the path.
+                let mut text = format!("{endpoint}{}:{line} {badge} ", doc.path.display());
+                let start = text.len();
+                text.push_str(&d.message);
+                let payload = match &doc.filesystem {
+                    Filesystem::Local => Payload::Grep {
+                        location: doc.clone(),
+                        line,
+                        col,
+                        match_len: 1,
+                        line_text: d.message.clone().into(),
+                    },
+                    // Preview and acceptance both use this exact endpoint (0036).
+                    Filesystem::Remote(endpoint) => Payload::Remote {
+                        endpoint: endpoint.clone(),
+                        path: doc.path.clone(),
+                        line,
+                        col,
+                    },
                 };
-                match &doc.filesystem {
-                    Filesystem::Local => {
-                        let text = format!(
-                            "{}:{} {} {}",
-                            doc.path.display(),
-                            line,
-                            d.severity_char(),
-                            d.message
-                        );
-                        items.push(Item {
-                            badge: None,
-                            facts: facts(&text),
-                            text,
-                            payload: Payload::Grep {
-                                location: strop_workspace::ResourceLocation::local(
-                                    doc.path.clone(),
-                                ),
-                                line,
-                                col,
-                                match_len: 1,
-                                line_text: d.message.clone().into(),
-                            },
-                        })
-                    }
-                    // Remote diagnostics carry their endpoint: the
-                    // preview stays local-clean and acceptance opens
-                    // the remote target (0036).
-                    Filesystem::Remote(endpoint) => {
-                        let text = format!(
-                            "{}{}:{} {} {}",
-                            endpoint,
-                            doc.path.display(),
-                            line,
-                            d.severity_char(),
-                            d.message
-                        );
-                        items.push(Item {
-                            badge: None,
-                            facts: facts(&text),
-                            text,
-                            payload: Payload::Remote {
-                                endpoint: endpoint.clone(),
-                                path: doc.path.clone(),
-                                line,
-                                col,
-                            },
-                        })
-                    }
-                }
+                items.push(Item {
+                    badge: Some(badge.into()),
+                    facts: strop_picker::ItemFacts {
+                        path: path.clone(),
+                        subject: Some(start as u32..text.len() as u32),
+                        ..Default::default()
+                    },
+                    text,
+                    payload,
+                });
             }
         }
         if items.is_empty() {

@@ -139,6 +139,8 @@ impl Editor {
         // stamp change (analysis completion, hunk publication) — refresh
         // them on every preparation pass.
         self.refresh_pane_bounds();
+        // Diagnostics, like layout completions, can arrive without a new stamp.
+        self.view.cursor_diagnostic = self.prepare_cursor_diagnostic();
         // The picker's reveal clamp and preview admission are externally
         // keyed (selection/rows, preview load keys) and internally
         // idempotent: they run on every preparation, as before.

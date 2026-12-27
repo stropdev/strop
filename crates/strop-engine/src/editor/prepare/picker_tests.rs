@@ -61,7 +61,6 @@ fn no_preview_kinds_dock_without_blank_rows() {
         Kind::Actions,
         Kind::Buffers,
         Kind::TabSize,
-        Kind::Diagnostics,
         Kind::RemoteHosts,
     ] {
         let mut editor = picker(kind, &["first", "second"]);
@@ -72,6 +71,27 @@ fn no_preview_kinds_dock_without_blank_rows() {
             assert_eq!(dock.preview, None);
             assert_eq!(dock.preview_rule, None);
         }
+    }
+}
+
+#[test]
+fn diagnostics_preview_below_or_dock() {
+    let mut editor = picker(Kind::Diagnostics, &["first", "second"]);
+    editor.feed(strop_core::frontend_input::Key::Down);
+    for width in [48, 100, 130, 160] {
+        let full = prepare(&mut editor, width, 11).layout;
+        assert!(!full.docked);
+        assert_eq!(full.list, CellRect::new(0, 3, width, 2));
+        assert_eq!(
+            full.preview,
+            Some((CellRect::new(0, 6, width, 4), Side::Below))
+        );
+        let dock = prepare(&mut editor, width, 10).layout;
+        assert!(dock.docked);
+        assert_eq!(dock.head, CellRect::new(0, 6, width, 1));
+        assert_eq!(dock.list, CellRect::new(0, 7, width, 2));
+        assert_eq!((dock.preview_rule, dock.preview), (None, None));
+        assert_eq!(editor.picker().unwrap().picker.selected, 1);
     }
 }
 

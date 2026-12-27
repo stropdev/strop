@@ -104,11 +104,6 @@ fn diagnostic_line(t: &Tokens, column: u16, width: u16, message: &str) -> Line<'
     ])
 }
 
-/// A workspace list covers the pane layer; a dock still needs it.
-pub(super) fn cleared(area: Rect, kind: strop_picker::Kind) -> Option<Rect> {
-    strop_paint::geometry::picker_cleared(super::to_cells(area), kind).map(super::from_cells)
-}
-
 pub(crate) fn render_picker(
     view: &strop_paint::View<'_>,
     t: &Tokens,
@@ -126,8 +121,7 @@ pub(crate) fn render_picker(
     let area = frame.area();
     let p = glue.picker;
     let kind = p.kind;
-    let covered = cleared(area, kind);
-    let docked = covered.is_none();
+    let covered = layout.cleared(super::to_cells(area)).map(super::from_cells);
     let results = super::from_cells(layout.list);
     let top = super::from_cells(layout.head);
     let surface = covered.unwrap_or_else(|| {
@@ -149,7 +143,7 @@ pub(crate) fn render_picker(
         Block::default().style(Style::default().bg(t.surface)),
         surface,
     );
-    head::render(frame, t, glue, layout, docked, placed);
+    head::render(frame, t, glue, layout, placed);
     if results.is_empty() {
         return;
     }

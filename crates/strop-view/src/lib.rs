@@ -144,10 +144,16 @@ pub(crate) fn render(
     let pane_area = buffer::active_area(&view.focus.layout, area);
     // A picker that owns the frame clears every cell of the pane layer:
     // painting it would be erased unseen (RFC 2026-11-28 D8).
-    let covered = view.focus.picker.is_some_and(|kind| {
-        picker::cleared(area, kind)
-            .is_some_and(|cleared| covers(cleared, buffer::layer_bounds(&view.focus.layout, area)))
-    });
+    let covered = view
+        .picker
+        .as_ref()
+        .and_then(|glue| glue.prepared?.layout.cleared(to_cells(area)))
+        .is_some_and(|cleared| {
+            covers(
+                from_cells(cleared),
+                buffer::layer_bounds(&view.focus.layout, area),
+            )
+        });
     if !covered {
         // pane geometry (heights feed the vertical viewport, widths the
         // horizontal origin) is decided per pane inside render_panes —

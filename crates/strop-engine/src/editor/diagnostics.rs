@@ -4,7 +4,20 @@
 
 use strop_lsp::{ResolvedDiag, Severity};
 
-use super::{Editor, Mode};
+use super::{Editor, Mode, SubstitutePreviewState};
+
+/// Only the fitted note needs storage. The echo borrows the original
+/// message from the diagnostic set that preparation just selected from.
+pub(super) enum CursorDiagnostic {
+    Inline {
+        line: usize,
+        severity: Severity,
+        note: String,
+    },
+    Echo {
+        index: usize,
+    },
+}
 
 pub struct DocumentDiagnostics {
     pub revision: strop_core::id::BufferRevision,
@@ -105,18 +118,65 @@ impl Editor {
         (self.docs.get(idx)?.buf().revision() == cached.revision).then_some(cached.items.as_slice())
     }
 
-    /// The worst diagnostic's (severity, message) on a 1-based line —
-    /// the cursor line's end-of-line note (0009 UX).
-    pub(crate) fn diag_message_at(
-        &self,
-        idx: strop_core::id::DocumentId,
-        line_1based: usize,
-    ) -> Option<(Severity, &str)> {
-        self.diags_for(idx)?
+    /// A jump lands at the start of a diagnostic. Prefer that destination
+    /// over a worse one elsewhere on the line, without changing the gutter.
+    pub(super) fn prepare_cursor_diagnostic(&self) -> Option<CursorDiagnostic> {
+        let prepared = self.prepared_view();
+        let pane = prepared.pane(prepared.active_pane)?;
+        let items = self.diags_for(pane.doc)?;
+        let buf = self.doc(pane.doc).buf();
+        let line = buf.line_of(pane.cursor);
+        let col = pane.cursor.saturating_sub(buf.line_start(line));
+        let (index, diag) = items
             .iter()
-            .filter(|d| d.line.get() + 1 == line_1based)
-            .min_by_key(|d| d.severity)
-            .map(|d| (d.severity, d.message.as_str()))
+            .enumerate()
+            .filter(|(_, d)| d.line.get() == line && !d.message.trim().is_empty())
+            .min_by_key(|(_, d)| (d.col.get() != col, d.severity))?;
+        Some(
+            match self.inline_diagnostic_note(pane, line, &diag.message) {
+                Some(note) => CursorDiagnostic::Inline {
+                    line,
+                    severity: diag.severity,
+                    note,
+                },
+                None => CursorDiagnostic::Echo { index },
+            },
+        )
+    }
+
+    fn inline_diagnostic_note(
+        &self,
+        pane: &strop_paint::prepared::PreparedPane,
+        line: usize,
+        message: &str,
+    ) -> Option<String> {
+        let document = self.doc(pane.doc);
+        let buf = document.buf();
+        if line.checked_sub(pane.view_top)? >= usize::from(pane.budget.height)
+            || line > buf.last_content_line()
+            || document.directory_metadata_ref().is_some()
+            || matches!(self.substitute_preview(), Some(SubstitutePreviewState::Ready(preview)) if preview.line(line).is_some())
+        {
+            return None;
+        }
+        // The same row-specific tab stops and inset as paint_content. A
+        // cold long line declines the bounded probe until analysis lands.
+        let tab = self
+            .indentation_at(pane.doc, buf.line_start(line))
+            .tab
+            .max(1);
+        let end = buf.try_cell_col_with_tab(buf.line_end(line), tab)?;
+        let budget = usize::from(pane.budget.width);
+        let width = budget.checked_sub(self.row_inset(pane.doc, line, budget))?;
+        let used = end.get().checked_sub(pane.hscroll.get())?;
+        strop_paint::rows::diagnostics::inline_note(message, end, tab, width.checked_sub(used)?)
+    }
+
+    pub(super) fn diagnostic_echo(&self) -> Option<&str> {
+        let CursorDiagnostic::Echo { index } = self.view.cursor_diagnostic.as_ref()? else {
+            return None;
+        };
+        Some(&self.diags_for(self.current())?.get(*index)?.message)
     }
 
     /// Worst diagnostic severity for a 1-based line of buffer `idx`, if
@@ -143,6 +203,15 @@ mod tests {
     use super::*;
     use strop_core::id::{BufferRevision, ByteColumn, LineIndex};
     use strop_core::Buffer;
+    use strop_paint::marks::LineMarks;
+    use strop_paint::rows::diagnostics::DiagnosticSeverity;
+    use strop_paint::{EchoKind, ViewGeometry};
+
+    use crate::editor::paint_view::echo_view;
+
+    fn geometry(columns: u16) -> ViewGeometry {
+        ViewGeometry { columns, rows: 8 }
+    }
 
     fn diag_set(revision: u64) -> DocumentDiagnostics {
         DocumentDiagnostics {
@@ -156,6 +225,122 @@ mod tests {
                 message: "partial word".into(),
             }],
         }
+    }
+
+    #[test]
+    fn a_jump_prefers_its_diagnostic_but_the_gutter_keeps_the_worst() {
+        let mut e = Editor::new(Buffer::from_text("word here\n"));
+        let doc = e.current();
+        let mut set = diag_set(e.buf().revision().get());
+        set.items[0].col = ByteColumn::new(5);
+        set.items[0].end_col = ByteColumn::new(9);
+        set.items.insert(
+            0,
+            ResolvedDiag {
+                line: LineIndex::new(0),
+                col: ByteColumn::new(0),
+                end_line: LineIndex::new(0),
+                end_col: ByteColumn::new(4),
+                severity: Severity::Error,
+                message: "bad word".into(),
+            },
+        );
+        e.record_diagnostics(doc, set);
+        e.feed_text("]d");
+        assert_eq!(e.head(), 5);
+        assert!(e.message().is_empty());
+        e.prepare_view(geometry(60));
+        assert_eq!(e.severity(doc, 1), Some(DiagnosticSeverity::Error));
+        assert_eq!(
+            e.inline_diagnostic(doc, 1),
+            Some((DiagnosticSeverity::Warning, "  ▍ partial word"))
+        );
+        assert!(echo_view(&e).is_none());
+        e.prepare_view(geometry(17));
+        assert!(e.inline_diagnostic(doc, 1).is_none());
+        assert_eq!(echo_view(&e).unwrap().text, "partial word");
+        e.feed_text("[d");
+        e.prepare_view(geometry(60));
+        assert_eq!(
+            e.inline_diagnostic(doc, 1),
+            Some((DiagnosticSeverity::Error, "  ▍ bad word"))
+        );
+        assert!(echo_view(&e).is_none());
+    }
+
+    #[test]
+    fn a_publish_and_resize_use_the_visible_tail_not_the_whole_line() {
+        let mut e = Editor::new(Buffer::from_text("0123456789abcdefg\n"));
+        let doc = e.current();
+        e.set_head(16);
+        e.prepare_view(geometry(18));
+        assert_eq!(e.view().hscroll.get(), 6);
+        assert!(echo_view(&e).is_none());
+        e.record_diagnostics(doc, diag_set(e.buf().revision().get()));
+        e.prepare_view(geometry(18));
+        assert_eq!(echo_view(&e).unwrap().text, "partial word");
+        // Six more cells: four for the prefix, one for `p`, one for `…`.
+        e.prepare_view(geometry(24));
+        assert_eq!(e.view().hscroll.get(), 6);
+        assert_eq!(e.inline_diagnostic(doc, 1).unwrap().1, "  ▍ p…");
+        assert!(echo_view(&e).is_none());
+        e.feed_text("0");
+        e.prepare_view(geometry(24));
+        assert_eq!(echo_view(&e).unwrap().text, "partial word");
+        e.record_diagnostics(
+            doc,
+            DocumentDiagnostics {
+                revision: e.buf().revision(),
+                items: vec![],
+            },
+        );
+        e.prepare_view(geometry(24));
+        assert!(echo_view(&e).is_none());
+    }
+
+    #[test]
+    fn a_substitution_owns_the_row_until_the_command_is_cancelled() {
+        let mut e = Editor::new(Buffer::from_text("word here\n"));
+        let doc = e.current();
+        e.record_diagnostics(doc, diag_set(e.buf().revision().get()));
+        e.feed_text(":%s/word/text/g");
+        e.prepare_view(geometry(60));
+        assert!(e.inline_diagnostic(doc, 1).is_none());
+        assert_eq!(echo_view(&e).unwrap().text, "partial word");
+        e.feed(strop_core::frontend_input::Key::Esc);
+        e.prepare_view(geometry(60));
+        assert!(echo_view(&e).is_none());
+        assert_eq!(e.inline_diagnostic(doc, 1).unwrap().1, "  ▍ partial word");
+    }
+
+    #[test]
+    fn the_fallback_yields_to_messages_even_with_equal_text_and_to_feedback() {
+        let mut e = Editor::new(Buffer::from_text("word here\n"));
+        let doc = e.current();
+        let revision = e.buf().revision();
+        e.record_diagnostics(doc, diag_set(revision.get()));
+        e.fail("partial word".into());
+        for columns in [60, 16] {
+            e.prepare_view(geometry(columns));
+            let echo = echo_view(&e).unwrap();
+            assert_eq!(echo.kind, EchoKind::Failed);
+            assert_eq!(echo.text, "partial word");
+        }
+        e.message = "written".into();
+        assert_eq!(echo_view(&e).unwrap().text, "written");
+        e.note_save_failure(
+            doc,
+            false,
+            revision,
+            None,
+            false,
+            false,
+            false,
+            "failed".into(),
+        );
+        e.feed_text("l");
+        e.prepare_view(geometry(16));
+        assert_eq!(echo_view(&e).unwrap().text, "local save failed");
     }
 
     /// Insert-mode freeze (Neovim's update_in_insert=false default):
