@@ -55,6 +55,10 @@ option and case rules carry over. If there isn't exactly one positive term,
 your previous search stays in effect; use `]q` to walk the project results.
 Typing a new `/` search changes what `n` repeats, not what `]q` visits.
 
+An empty pattern in `:s//` reuses the project term with its case setting.
+To override case with `i` or `I`, type a Vim pattern instead. A substitution
+that would split a Windows CRLF line ending is refused before editing.
+
 ## Keys in the search field
 
 | Key | Where | Does |

@@ -111,6 +111,11 @@ pub(super) fn emit_rope(
         if token.is_cancelled() || !tx.inventory_current() {
             return Err(SnapshotError::Delivery(BatchError::Cancelled));
         }
+        // A final LF ends a physical line. Ropey's following empty slice
+        // is not another row for a zero-width regex to find.
+        if text.len_bytes() == 0 {
+            break;
+        }
         if text.len_bytes() > RECORD_LIMIT {
             return Err(SnapshotError::Match(
                 "open source line exceeds the 1 MiB search bound".into(),
