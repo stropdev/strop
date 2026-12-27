@@ -1,0 +1,23 @@
+# An open prefix survives a resize, and Esc dismisses before the next card.
+#! file ledger.txt "first\nsecond\nthird\n"
+#! open ledger.txt
+#! expect "Go to"
+#! expect "Change"
+#! expect "Select"
+#! expect "More"
+resize 100 30
+settle
+keys <space>
+frame
+#! expect-frame "Find"
+#! expect-frame "Code"
+#! expect-frame "Open"
+resize 48 24
+frame
+#! expect-frame " more"
+keys <esc>g
+frame
+#! expect-frame "Go to"
+#! expect-frame " more"
+resize 100 30
+frame

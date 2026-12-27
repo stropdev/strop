@@ -299,7 +299,8 @@ exact_rows = []
 mask = []
 differences = []
 matched = false
-# `Space`
+file = "src/ledger.rs"
+script = "keys-space-new.strop"
 
 [keys-g-new]
 mock = "docs/rfcs/2026-12-24-flow-by-flow/keys-g-new.svg"
@@ -312,7 +313,8 @@ exact_rows = []
 mask = []
 differences = []
 matched = false
-# `g`
+file = "src/ledger.rs"
+script = "keys-g-new.strop"
 
 [welcome-new]
 mock = "docs/rfcs/2026-12-24-flow-by-flow/welcome-new.svg"

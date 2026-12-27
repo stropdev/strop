@@ -24,19 +24,19 @@
 ~                                                                                                                                           
 ~                                                                                                                                           
 ~                                                                                                                                           
-~                 space                                                                                                                     
-~                   |  pipe line/selection through shell (:! runs)    k  hover docs                                                         
-~                   e  this file's folder, cursor on the file         a  actions here (fixes and code; in a folder: sear…                   
-~                   f  file finder                                    s  document symbols picker                                            
-~                   o  open remote destination                        S  workspace symbols picker                                           
-~                   t  terminal in a split below (TERMINAL mode)      j  jumplist picker                                                    
-~                   b  buffers (MRU)                                  u  undo-tree browser                                                  
-~                   /  Search the project (or return to it)           m  selections…                                                        
-~                   R  Search with replacement                        w  focus pane 1-9                                                     
-~                   ?  help buffer                                    g  git…                                                               
-~                   d  diagnostics picker                                                                                                   
 ~                                                                                                                                           
 ~                                                                                                                                           
+~                                                                                                                                           
+─ space ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Find                                           Code                                           Open                                        
+  f  file                                        a  actions here                                g  git …                                    
+  b  open buffer                                 k  hover docs                                  t  terminal below                           
+  /  text in project                             d  diagnostics                                 o  remote host                              
+  R  find and replace                            m  selections …                                w  window …                                 
+  e  this folder                                 u  undo tree                                   ?  every key                                
+  s  symbol in file                              |  pipe to shell                                                                           
+  S  symbol in project                                                                                                                      
+  j  jump list                                                                                                                              
  PENDING   src/render/statusline.rs                                                                                         space      1:1  
 
   0: 1:#4e5448/#f1ede4+b 4:#ffffff/#9a4a1e+b 1:#9a4a1e/#f1ede4 51:#4e5448/#f1ede4+i 82:#f1ede4/#f1ede4 1:reset/reset
@@ -65,17 +65,17 @@
  23: 1:#a39f96/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
  24: 1:#a39f96/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
  25: 1:#a39f96/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
- 26: 1:#a39f96/#f7f4ed 16:reset/#f7f4ed 7:#1d2320/#efebe1+b 99:reset/#efebe1 16:reset/#f7f4ed 1:reset/reset
- 27: 1:#a39f96/#f7f4ed 16:reset/#f7f4ed 2:reset/#efebe1 3:#1d2320/#e2ddd1+b 44:#1d2320/#efebe1 3:reset/#efebe1 3:#1d2320/#e2ddd1+b 11:#1d2320/#efebe1 40:reset/#efebe1 16:reset/#f7f4ed 1:reset/reset
- 28: 1:#a39f96/#f7f4ed 16:reset/#f7f4ed 2:reset/#efebe1 3:#1d2320/#e2ddd1+b 39:#1d2320/#efebe1 8:reset/#efebe1 3:#1d2320/#e2ddd1+b 49:#1d2320/#efebe1 2:reset/#efebe1 16:reset/#f7f4ed 1:reset/reset
- 29: 1:#a39f96/#f7f4ed 16:reset/#f7f4ed 2:reset/#efebe1 3:#1d2320/#e2ddd1+b 12:#1d2320/#efebe1 35:reset/#efebe1 3:#1d2320/#e2ddd1+b 24:#1d2320/#efebe1 27:reset/#efebe1 16:reset/#f7f4ed 1:reset/reset
- 30: 1:#a39f96/#f7f4ed 16:reset/#f7f4ed 2:reset/#efebe1 3:#1d2320/#e2ddd1+b 24:#1d2320/#efebe1 23:reset/#efebe1 3:#1d2320/#e2ddd1+b 25:#1d2320/#efebe1 26:reset/#efebe1 16:reset/#f7f4ed 1:reset/reset
- 31: 1:#a39f96/#f7f4ed 16:reset/#f7f4ed 2:reset/#efebe1 3:#1d2320/#e2ddd1+b 42:#1d2320/#efebe1 5:reset/#efebe1 3:#1d2320/#e2ddd1+b 16:#1d2320/#efebe1 35:reset/#efebe1 16:reset/#f7f4ed 1:reset/reset
- 32: 1:#a39f96/#f7f4ed 16:reset/#f7f4ed 2:reset/#efebe1 3:#1d2320/#e2ddd1+b 14:#1d2320/#efebe1 33:reset/#efebe1 3:#1d2320/#e2ddd1+b 18:#1d2320/#efebe1 33:reset/#efebe1 16:reset/#f7f4ed 1:reset/reset
- 33: 1:#a39f96/#f7f4ed 16:reset/#f7f4ed 2:reset/#efebe1 3:#1d2320/#e2ddd1+b 37:#1d2320/#efebe1 10:reset/#efebe1 3:#1d2320/#e2ddd1+b 12:#1d2320/#efebe1 39:reset/#efebe1 16:reset/#f7f4ed 1:reset/reset
- 34: 1:#a39f96/#f7f4ed 16:reset/#f7f4ed 2:reset/#efebe1 3:#1d2320/#e2ddd1+b 24:#1d2320/#efebe1 23:reset/#efebe1 3:#1d2320/#e2ddd1+b 15:#1d2320/#efebe1 36:reset/#efebe1 16:reset/#f7f4ed 1:reset/reset
- 35: 1:#a39f96/#f7f4ed 16:reset/#f7f4ed 2:reset/#efebe1 3:#1d2320/#e2ddd1+b 12:#1d2320/#efebe1 35:reset/#efebe1 3:#1d2320/#e2ddd1+b 5:#1d2320/#efebe1 46:reset/#efebe1 16:reset/#f7f4ed 1:reset/reset
- 36: 1:#a39f96/#f7f4ed 16:reset/#f7f4ed 2:reset/#efebe1 3:#1d2320/#e2ddd1+b 19:#1d2320/#efebe1 82:reset/#efebe1 16:reset/#f7f4ed 1:reset/reset
- 37: 1:#a39f96/#f7f4ed 16:reset/#f7f4ed 106:reset/#efebe1 16:reset/#f7f4ed 1:reset/reset
- 38: 1:#a39f96/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
+ 26: 1:#a39f96/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
+ 27: 1:#a39f96/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
+ 28: 1:#a39f96/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
+ 29: 1:#d9d5ca/#efebe1 1:reset/#efebe1 5:#1d2320/#efebe1+b 1:reset/#efebe1 132:#d9d5ca/#efebe1
+ 30: 2:reset/#efebe1 4:#4e5448/#efebe1 43:reset/#efebe1 4:#4e5448/#efebe1 43:reset/#efebe1 4:#4e5448/#efebe1 40:reset/#efebe1
+ 31: 2:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 4:#1d2320/#efebe1 40:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 12:#1d2320/#efebe1 32:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 5:#1d2320/#efebe1 36:reset/#efebe1
+ 32: 2:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 11:#1d2320/#efebe1 33:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 10:#1d2320/#efebe1 34:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 14:#1d2320/#efebe1 27:reset/#efebe1
+ 33: 2:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 15:#1d2320/#efebe1 29:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 11:#1d2320/#efebe1 33:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 11:#1d2320/#efebe1 30:reset/#efebe1
+ 34: 2:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 16:#1d2320/#efebe1 28:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 12:#1d2320/#efebe1 32:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 8:#1d2320/#efebe1 33:reset/#efebe1
+ 35: 2:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 11:#1d2320/#efebe1 33:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 9:#1d2320/#efebe1 35:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 9:#1d2320/#efebe1 32:reset/#efebe1
+ 36: 2:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 14:#1d2320/#efebe1 30:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 13:#1d2320/#efebe1 75:reset/#efebe1
+ 37: 2:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 17:#1d2320/#efebe1 118:reset/#efebe1
+ 38: 2:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 9:#1d2320/#efebe1 126:reset/#efebe1
  39: 10:#ffffff/#60470c+b 1:reset/#efebe1 11:#4e5448/#efebe1 13:#1d2320/#efebe1+b 89:reset/#efebe1 5:#1d2320/#efebe1+b 5:reset/#efebe1 6:#9a4a1e/#efebe1+b

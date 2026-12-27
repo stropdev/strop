@@ -118,10 +118,10 @@ fn which_key_children() {
     }
     let space = children_of(" ", Mode::Normal);
     let g = space.iter().find(|h| h.key == "g").expect("space g hint");
-    assert_eq!(g.desc, "git…");
-    assert!(g.live);
+    assert_eq!(g.binding.desc, "git…");
+    assert!(g.binding.live);
     assert!(
-        space.iter().any(|h| h.key == "j" && h.live),
+        space.iter().any(|h| h.key == "j" && h.binding.live),
         "space j is the live jumplist picker (0047)"
     );
     let git = children_of(" g", Mode::Normal);
@@ -130,10 +130,10 @@ fn which_key_children() {
                                // here as it does in the status buffer, `X` discards
     assert!(git
         .iter()
-        .any(|h| h.key == "u" && h.desc.contains("unstage")));
+        .any(|h| h.key == "u" && h.binding.desc.contains("unstage")));
     assert!(git
         .iter()
-        .any(|h| h.key == "X" && h.desc.contains("discard")));
+        .any(|h| h.key == "X" && h.binding.desc.contains("discard")));
     assert_eq!(children_of("gm", Mode::Normal)[0].key, "<a>");
     // the match prefix (pending-key cards RFC §1)
     let keys: Vec<String> = children_of("m", Mode::Normal)
@@ -149,7 +149,7 @@ fn which_key_children() {
     let v = children_of(" ", Mode::Visual);
     let keys: Vec<&str> = v.iter().map(|h| h.key.as_str()).collect();
     assert_eq!(keys, ["|", "m", "g"]);
-    assert!(v[1].desc.contains("selections"));
+    assert!(v[1].binding.desc.contains("selections"));
     let git: Vec<String> = children_of(" g", Mode::Visual)
         .into_iter()
         .map(|h| h.key)

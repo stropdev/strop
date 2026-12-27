@@ -14,13 +14,7 @@ use super::Editor;
 
 /// The text a register or mark row shows: its first line, trimmed.
 fn first_line(text: &str) -> String {
-    text.lines()
-        .next()
-        .unwrap_or("")
-        .trim()
-        .chars()
-        .take(48)
-        .collect()
+    strop_paint::clip::clip_end(text.lines().next().unwrap_or("").trim(), 48).into_owned()
 }
 
 /// The registers a card lists, in `:reg`'s order: the ones a yank or a
@@ -67,36 +61,41 @@ pub(crate) fn pending_card(editor: &Editor) -> Option<Card> {
 /// The children of a trie prefix, with the live rows the prefix reads
 /// (marks after a mark key, macro registers after `q` and `@`).
 fn trie_card(editor: &Editor, prefix: &str, title: String) -> Option<Card> {
-    // a surface's own keys (help's `]]`) are its business, not the card's
-    let hints: Vec<_> = keymap::children_of(prefix, editor.mode())
-        .into_iter()
-        .filter(|hint| !hint.contextual)
-        .collect();
+    let hints = keymap::lookup::card_hints(prefix, editor.mode());
     // `f` `t` `r` take any character: nothing to list
     if hints.is_empty() || hints.iter().all(|hint| hint.key == "<c>") {
         return None;
     }
-    let mut rows = Vec::with_capacity(hints.len());
-    for section in keymap::SECTIONS {
-        for hint in hints.iter().filter(|hint| hint.section == section.id) {
-            rows.push(CardRow {
-                key: if hint.key == "<a>" {
-                    "a-z".into()
-                } else {
-                    hint.key.clone()
-                },
-                label: hint.label.to_owned(),
-                live: hint.live,
-            });
-        }
-    }
+    let mut rows: Vec<_> = hints
+        .into_iter()
+        .map(|hint| CardRow {
+            key: if hint.key == "<a>" {
+                "a-z".into()
+            } else {
+                hint.key
+            },
+            label: hint.label.to_owned(),
+            group: hint.binding.group,
+            live: hint.binding.live,
+        })
+        .collect();
+    // Live contents elaborate the first row; they do not start an
+    // anonymous second group below the range that selects them.
+    let group = rows.first()?.group;
     match prefix_reads(prefix) {
         Reads::Marks => {
             for (name, line, text) in editor.mark_rows() {
-                rows.push(CardRow::new(name.to_string(), format!(":{line}  {text}")));
+                rows.push(CardRow {
+                    group,
+                    ..CardRow::new(name.to_string(), format!(":{line}  {text}"))
+                });
             }
         }
-        Reads::Macros => rows.extend(register_rows(editor, true)),
+        Reads::Macros => rows.extend(
+            register_rows(editor, true)
+                .into_iter()
+                .map(|row| CardRow { group, ..row }),
+        ),
         Reads::Nothing => {}
     }
     Some(Card { title, rows })
@@ -115,7 +114,8 @@ fn prefix_reads(prefix: &str) -> Reads {
 /// the names that always take a register.
 fn register_card(editor: &Editor) -> Card {
     let mut rows = vec![
-        CardRow::new("a-z", "a named register (A-Z appends)"),
+        CardRow::new("a-z", "named register"),
+        CardRow::new("A-Z", "append to register"),
         CardRow::new("+ *", "the clipboard"),
         CardRow::new("_", "the black hole"),
     ];
@@ -161,7 +161,7 @@ fn operator_card(op: Op, motion: &str) -> Option<Card> {
                     CardRow::new(doubled, "whole line"),
                     CardRow::new("i", "inside…"),
                     CardRow::new("a", "around…"),
-                    CardRow::new("w b e $", "a motion: w b e $ G f t / …"),
+                    CardRow::new("w b e $ …", "a motion"),
                 ],
             })
         }
@@ -191,9 +191,7 @@ fn pair_card(slot: strop_grammar::PairSlot) -> Card {
         .collect();
     match slot {
         strop_grammar::PairSlot::Find => rows.push(CardRow::new("m", "the nearest pair")),
-        strop_grammar::PairSlot::Wrap => {
-            rows.push(CardRow::new("* _ | …", "other punctuation: itself"))
-        }
+        strop_grammar::PairSlot::Wrap => rows.push(CardRow::new("* _ | …", "other punctuation")),
     }
     Card {
         title: "pair".into(),

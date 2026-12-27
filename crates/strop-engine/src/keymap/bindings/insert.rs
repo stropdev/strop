@@ -12,6 +12,8 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "esc",
         desc: "dismiss completion and enter Normal mode in one event (one undo unit)",
+        group: "Insert",
+        card: "leave insert mode",
         labels: &[],
         sections: &["insert"],
         live: true,
@@ -22,6 +24,8 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "backspace",
         desc: "delete back",
+        group: "Insert",
+        card: "delete back",
         labels: &[],
         sections: &["insert"],
         live: true,
@@ -32,6 +36,8 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "enter",
         desc: "new line (auto-indent); accept completion only after deliberate selection",
+        group: "Insert",
+        card: "new line",
         labels: &[],
         sections: &["insert"],
         live: true,
@@ -42,6 +48,8 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "} ] )",
         desc: "closer on indent-only line aligns to its opener",
+        group: "Insert",
+        card: "align closer",
         labels: &[],
         sections: &["insert"],
         live: true,

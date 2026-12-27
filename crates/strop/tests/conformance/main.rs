@@ -30,6 +30,7 @@ scenarios! {
     hunk_first,
     hunk_rail,
     hunk_scrollbar,
+    key_cards,
     list_exit,
     mouse_capture_off,
     mouse_click,

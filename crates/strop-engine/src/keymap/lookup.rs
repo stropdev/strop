@@ -299,17 +299,11 @@ pub fn any_visual_child(path: &[String]) -> bool {
     VISUAL.has_child(ROOT, path)
 }
 
-/// One which-key hint row: the next key after a pending prefix, with
-/// the row's home section so cards group the way help does.
+/// An expanded suffix still points to its exact row in full help.
 pub struct Hint {
     pub key: String,
-    pub desc: &'static str,
-    /// The card label: the row's label for this key, else `desc`.
     pub label: &'static str,
-    /// A surface's own key (help's `]]`), not the document trie's.
-    pub contextual: bool,
-    pub live: bool,
-    pub section: &'static str,
+    pub binding: &'static Binding,
 }
 
 /// The sections whose rows a mode can reach: Insert and Terminal rows
@@ -338,25 +332,41 @@ pub fn children_of(prefix: &str, mode: crate::editor::Mode) -> Vec<Hint> {
         }
         if let Some(key) = seq.child_key(prefix, plen) {
             if !out.iter().any(|hint| hint.key == key) {
-                // a label names the sequence's last key; a key that leads
-                // further keeps the row's description
+                // An alternative label names only its final key. For a
+                // prefix such as `space w`, use the binding's group action.
                 let last = plen + key.chars().count() == seq.char_len;
                 out.push(Hint {
                     label: if last {
-                        b.labels.get(seq.alt).copied().unwrap_or(b.desc)
+                        b.labels.get(seq.alt).copied().unwrap_or(b.card)
                     } else {
-                        b.desc
+                        b.card
                     },
                     key,
-                    desc: b.desc,
-                    contextual: matches!(b.handler, super::Handler::Contextual),
-                    live: b.live,
-                    section: b.sections.first().copied().unwrap_or(""),
+                    binding: b,
                 });
             }
         }
     }
     out
+}
+
+/// A surface's contextual commands (such as help's `]]`) are not
+/// document suffixes. Order the remaining hints only after expansion and
+/// precedence have selected the binding behind each one.
+pub(crate) fn card_hints(prefix: &str, mode: crate::editor::Mode) -> Vec<Hint> {
+    let mut hints = children_of(prefix, mode);
+    hints.retain(|hint| !matches!(hint.binding.handler, super::Handler::Contextual));
+    hints.sort_by_key(|hint| {
+        let group = super::CARD_GROUPS
+            .iter()
+            .position(|(name, _)| *name == hint.binding.group);
+        debug_assert!(group.is_some(), "unregistered card group");
+        let rank = group
+            .and_then(|i| super::CARD_GROUPS.get(i))
+            .and_then(|(_, order)| order.iter().position(|key| *key == hint.key));
+        (group.unwrap_or(usize::MAX), rank.unwrap_or(usize::MAX))
+    });
+    hints
 }
 
 /// The vim-compatibility report, generated from the single binding table.
@@ -374,6 +384,19 @@ pub fn compat_report() -> String {
             let mark = if b.live { "✓" } else { "·" };
             let soon = if b.live { "" } else { " (soon)" };
             out.push_str(&format!("- `{mark} {}` — {}{}\n", b.keys, b.desc, soon));
+        }
+    }
+    out.push_str("\n## Pending key cards\n\nIn Normal mode, press the prefix, then a key in its group. `Space ?` gives the full descriptions.\n");
+    for (prefix, name) in [(" ", "Space"), ("g", "g")] {
+        let mut previous = None;
+        for hint in card_hints(prefix, crate::editor::Mode::Normal) {
+            let group = hint.binding.group;
+            if previous != Some(group) {
+                out.push_str(&format!("\n### `{name}` — {group}\n\n"));
+                previous = Some(group);
+            }
+            let soon = if hint.binding.live { "" } else { " (soon)" };
+            out.push_str(&format!("- `{}` — {}{soon}\n", hint.key, hint.label));
         }
     }
     for family in crate::editor::ex::Family::ALL {

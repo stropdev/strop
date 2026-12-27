@@ -22,6 +22,19 @@ fn card(name: &str, keys: &str) {
 }
 
 #[test]
+fn narrow_cards_count_the_unseen_choices() {
+    let root = workspace();
+    for (keys, name, group) in [(" ", "space", "Find"), ("g", "g", "Go to")] {
+        let mut editor = editor(&root, ThemeId::Copper);
+        editor.feed_text(keys);
+        let grid = frame(&mut editor, &mut settle_analysis(), (48, 24));
+        let text = crate::grid_text(&grid, 24);
+        assert!(text.contains(group) && text.contains(" more"), "{text}");
+        assert_golden(&format!("card-{name}-copper-48x24"), &grid);
+    }
+}
+
+#[test]
 fn card_g() {
     card("g", "g");
 }

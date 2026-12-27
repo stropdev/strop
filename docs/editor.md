@@ -198,6 +198,13 @@ file that is not valid TOML is ignored whole.
 
 ## Help
 
+Press `Space` to see what can follow it, grouped under Find, Code and
+Open. Press `g` instead to see motions, changes and other commands.
+The **bold** keys continue the command. For example, `d` under Go to on
+the `g` card means `gd`, go to definition. `Esc` cancels. Narrow windows
+show fewer columns and a count of the choices that did not fit; the keys
+still work.
+
 `Space ?` (or `:help`) opens every key, command and filter as one
 readonly buffer you can search with `/`, walk with motions and yank from;
 `q` closes it. The top line names its nine sections: Move, Edit, Visual,

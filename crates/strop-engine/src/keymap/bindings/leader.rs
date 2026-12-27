@@ -5,6 +5,8 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "space |",
         desc: "pipe line/selection through shell (:! runs)",
+        group: "Code",
+        card: "pipe to shell",
         labels: &[],
         sections: &["leader"],
         live: true,
@@ -15,6 +17,8 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "space e",
         desc: "this file's folder, cursor on the file",
+        group: "Find",
+        card: "this folder",
         labels: &[],
         sections: &["leader"],
         live: true,
@@ -25,6 +29,8 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "space f",
         desc: "file finder",
+        group: "Find",
+        card: "file",
         labels: &[],
         sections: &["leader"],
         live: true,
@@ -35,6 +41,8 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "space o",
         desc: "open remote destination",
+        group: "Open",
+        card: "remote host",
         labels: &[],
         sections: &["leader"],
         live: true,
@@ -45,6 +53,8 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "space t",
         desc: "terminal in a split below (TERMINAL mode)",
+        group: "Open",
+        card: "terminal below",
         labels: &[],
         sections: &["leader", "terminal"],
         live: true,
@@ -55,6 +65,8 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "space b",
         desc: "buffers (MRU)",
+        group: "Find",
+        card: "open buffer",
         labels: &[],
         sections: &["leader"],
         live: true,
@@ -65,6 +77,8 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "space /",
         desc: "Search the project (or return to it)",
+        group: "Find",
+        card: "text in project",
         labels: &[],
         sections: &["leader"],
         live: true,
@@ -75,6 +89,8 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "space R",
         desc: "Search with replacement",
+        group: "Find",
+        card: "find and replace",
         labels: &[],
         sections: &["leader"],
         live: true,
@@ -85,6 +101,8 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "space ?",
         desc: "help buffer",
+        group: "Open",
+        card: "every key",
         labels: &[],
         sections: &["leader"],
         live: true,
@@ -95,6 +113,8 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "space d",
         desc: "diagnostics picker",
+        group: "Code",
+        card: "diagnostics",
         labels: &[],
         sections: &["leader"],
         live: true,
@@ -105,6 +125,8 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "space k",
         desc: "hover docs",
+        group: "Code",
+        card: "hover docs",
         labels: &[],
         sections: &["leader"],
         live: true,
@@ -115,6 +137,8 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "space a",
         desc: "actions here (fixes and code; in a folder: search, terminal, copy path)",
+        group: "Code",
+        card: "actions here",
         labels: &[],
         sections: &["leader"],
         live: true,
@@ -125,6 +149,8 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "space s",
         desc: "document symbols picker",
+        group: "Find",
+        card: "symbol in file",
         labels: &[],
         sections: &["leader"],
         live: true,
@@ -135,6 +161,8 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "space S",
         desc: "workspace symbols picker",
+        group: "Find",
+        card: "symbol in project",
         labels: &[],
         sections: &["leader"],
         live: true,
@@ -145,6 +173,8 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "space j",
         desc: "jumplist picker",
+        group: "Find",
+        card: "jump list",
         labels: &[],
         sections: &["leader"],
         live: true,
@@ -155,6 +185,8 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "space u",
         desc: "undo-tree browser",
+        group: "Code",
+        card: "undo tree",
         labels: &[],
         sections: &["leader"],
         live: true,
@@ -165,6 +197,8 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "space m",
         desc: "selections…",
+        group: "Code",
+        card: "selections …",
         labels: &[],
         sections: &["leader"],
         live: true,
@@ -175,6 +209,8 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "space m x",
         desc: "drop the main selection (occurrences: skip this one)",
+        group: "Select",
+        card: "drop selection",
         labels: &[],
         sections: &["leader"],
         live: true,

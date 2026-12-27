@@ -32,6 +32,8 @@ const TOTAL: usize = moving::ROWS.len()
 const PLACEHOLDER: Binding = Binding {
     keys: "",
     desc: "",
+    group: "",
+    card: "",
     labels: &[],
     sections: &[],
     live: false,

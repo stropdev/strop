@@ -21,10 +21,11 @@ fn cursor_line(e: &Editor) -> String {
 
 /// A row's whole description: its first line's and its continuations'.
 fn description(e: &Editor, page: &HelpPage, at: usize) -> String {
-    let mut words = vec![line(e, at)
-        .get(page::DESC_COLUMN..)
-        .unwrap_or("")
-        .to_owned()];
+    // Long keys occupy their own line; their tail isn't description text.
+    let mut words = Vec::new();
+    if let LineKind::Entry { keys, .. } = &page.lines[at] {
+        words.push(line(e, at)[keys.end..].trim_start().to_owned());
+    }
     let mut next = at + 1;
     while matches!(page.lines.get(next), Some(LineKind::Continuation { .. })) {
         words.push(line(e, next).trim_start().to_owned());
@@ -32,6 +33,55 @@ fn description(e: &Editor, page: &HelpPage, at: usize) -> String {
     }
     words.retain(|word| !word.is_empty());
     words.join(" ")
+}
+
+#[test]
+fn pending_cards_and_rendered_help_agree_on_the_binding() {
+    use crate::editor::{cards::pending_card, Mode};
+    use crate::keymap::lookup::card_hints;
+    let help = help();
+    let page = page(&help);
+    for (keys, prefix, mode) in [
+        (" ", " ", Mode::Normal),
+        ("g", "g", Mode::Normal),
+        (" g", " g", Mode::Normal),
+        ("v ", " ", Mode::Visual),
+        ("vg", "g", Mode::Visual),
+    ] {
+        let mut editor = Editor::new(Buffer::from_text("one line\n"));
+        editor.feed_text(keys);
+        let card = pending_card(&editor).unwrap();
+        let hints = card_hints(prefix, mode);
+        assert_eq!(card.rows.len(), hints.len());
+        for (row, hint) in card.rows.iter().zip(hints) {
+            let binding = hint.binding;
+            assert_eq!(
+                (&row.key, row.label.as_str(), row.group, row.live),
+                (&hint.key, hint.label, binding.group, binding.live)
+            );
+            let described = page.lines.iter().enumerate().any(|(i, kind)| {
+                let LineKind::Entry {
+                    cell: Cell::Keys,
+                    keys,
+                    planned,
+                } = kind
+                else {
+                    return false;
+                };
+                line(&help, i).get(keys.clone()) == Some(binding.keys)
+                    && *planned != binding.live
+                    && description(&help, &page, i).split_whitespace().eq(binding
+                        .desc
+                        .split_whitespace()
+                        .chain(planned.then_some("(soon)")))
+            });
+            assert!(
+                described,
+                "{keys:?} {:?} has no full help for {}: {}",
+                row.key, binding.keys, binding.desc
+            );
+        }
+    }
 }
 
 #[test]

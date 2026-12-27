@@ -30,6 +30,7 @@ Status: adopted on 2026-12-09 with the foundation plan ([RFC](../rfcs/2026-12-09
 | [bottom-row.md](bottom-row.md) | Modeline and input-owner key rows | #1038 |
 | [completion-session.md](completion-session.md) | Trigger continuation and provider merging | #1042 |
 | [completion-focus.md](completion-focus.md) | Suggested and chosen completions | #1042 |
+| [key-cards.md](key-cards.md) | Grouped pending keys, short labels and layout | #1044 |
 | [under-line.md](under-line.md) | Completion and hover card placement, preparation and layout | #1042, #1043 |
 | [inline-diagnostics.md](inline-diagnostics.md) | Cursor-line diagnostic placement and echo fallback | #1043 |
 | [notices.md](notices.md) | Message text, hints and retained feedback | #501 |

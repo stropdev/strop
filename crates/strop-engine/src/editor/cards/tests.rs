@@ -111,7 +111,7 @@ fn every_trie_prefix_has_a_card() {
             );
             hints
                 .iter()
-                .filter(|hint| !hint.contextual)
+                .filter(|hint| !matches!(hint.binding.handler, Handler::Contextual))
                 .all(|hint| hint.key == "<c>")
         };
         assert_eq!(
@@ -180,11 +180,19 @@ fn a_trie_card_lists_exactly_the_keys_that_follow() {
     }
 }
 
-/// Labels: none for a one-key row's description to repeat, else one per
-/// key, each short enough for a card column.
+/// Every binding names its group and action. Multi-action rows can
+/// override the compact label once per expanded sequence.
 #[test]
 fn labels_match_their_rows() {
     for binding in BINDINGS {
+        assert!(
+            crate::keymap::CARD_GROUPS
+                .iter()
+                .any(|(group, _)| *group == binding.group),
+            "{}: unknown group {:?}",
+            binding.keys,
+            binding.group
+        );
         let keys = expand(binding.keys).len();
         assert!(
             binding.labels.is_empty() || binding.labels.len() == keys,
@@ -192,14 +200,39 @@ fn labels_match_their_rows() {
             binding.keys,
             binding.labels.len()
         );
-        for label in binding.labels {
+        for label in std::iter::once(binding.card).chain(binding.labels.iter().copied()) {
             assert!(
-                unicode_width::UnicodeWidthStr::width(*label) <= LABEL_CELLS,
+                (1..=4).contains(&label.split_whitespace().count()),
+                "{}: expected 1–4 words: {label:?}",
+                binding.keys
+            );
+            assert!(
+                unicode_width::UnicodeWidthStr::width(label) <= LABEL_CELLS,
                 "{}: label {label:?} is wider than {LABEL_CELLS} cells",
                 binding.keys
             );
         }
     }
+}
+
+#[test]
+fn named_cards_keep_their_order_and_nested_prefixes() {
+    let groups = |prefix: &str| {
+        let card = card_for(&[prefix.into()]).unwrap();
+        let mut names: Vec<_> = card.rows.iter().map(|r| r.group).collect();
+        names.dedup();
+        names
+    };
+    assert_eq!(groups("space"), ["Find", "Code", "Open"]);
+    assert_eq!(groups("g"), ["Go to", "Move", "Change", "Select", "More"]);
+    let space = card_for(&["space".into()]).unwrap();
+    assert_eq!(
+        space.rows.iter().find(|r| r.key == "w").unwrap().label,
+        "window …"
+    );
+    let panes = card_for(&["space".into(), "w".into()]).unwrap();
+    assert_eq!(panes.rows.len(), 9);
+    assert!(panes.rows.iter().all(|r| r.label == "focus pane"));
 }
 
 /// No two keys on a trie card read the same: a row with several keys
@@ -278,6 +311,17 @@ fn the_register_card_lists_live_registers() {
     assert_eq!(row("a").as_deref(), Some("alpha"));
     assert_eq!(row("b").as_deref(), Some("beta"));
     assert!(row("c").is_none());
+}
+
+#[test]
+fn live_register_previews_keep_a_whole_last_grapheme() {
+    let prefix = "界".repeat(23);
+    let line = format!("{prefix}e\u{301}longer\nsecond");
+    let mut e = Editor::new(Buffer::from_text(&line));
+    e.feed_text("\"ayy\"");
+    let card = pending_card(&e).unwrap();
+    let value = card.rows.iter().find(|row| row.key == "a").unwrap();
+    assert_eq!(value.label, format!("{prefix}e\u{301}…"));
 }
 
 /// `q` and `@` list the registers a macro can live in that hold one.

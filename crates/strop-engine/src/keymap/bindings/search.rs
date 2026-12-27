@@ -5,6 +5,8 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "/ ?",
         desc: "literal search forward / backward (live as you type or delete)",
+        group: "Search",
+        card: "search buffer",
         labels: &[],
         sections: &["search"],
         live: true,
@@ -15,6 +17,8 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "n",
         desc: "next match",
+        group: "Search",
+        card: "next match",
         labels: &[],
         sections: &["search"],
         live: true,
@@ -25,6 +29,8 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "N",
         desc: "previous match",
+        group: "Search",
+        card: "previous match",
         labels: &[],
         sections: &["search"],
         live: true,
@@ -35,6 +41,8 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "* #",
         desc: "word under cursor, forward / backward",
+        group: "Search",
+        card: "find whole word",
         labels: &[],
         sections: &["search"],
         live: true,
@@ -45,7 +53,9 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "g* g#",
         desc: "word under cursor, also inside longer words",
-        labels: &["word forward, inside words", "word back, inside words"],
+        group: "More",
+        card: "find partial word",
+        labels: &["word, loose", "back, loose"],
         sections: &["search"],
         live: true,
         readonly: true,
@@ -55,6 +65,8 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: ":noh",
         desc: "clear the persistent search highlight",
+        group: "Search",
+        card: "clear highlights",
         labels: &[],
         sections: &["search"],
         live: true,
