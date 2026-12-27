@@ -63,7 +63,7 @@ impl HunkCommand {
                 return None;
             }
             Load::Ready(_) => {}
-            _ => {
+            Load::Idle | Load::Failed { .. } | Load::Cancelled { .. } => {
                 if editor.message.is_empty() {
                     editor.message = "no diff for this buffer".into();
                 }
@@ -75,10 +75,10 @@ impl HunkCommand {
             "a ready diff owns its snapshot"
         );
         let data = editor.hunk_snapshot.as_ref()?;
-        let line = editor.buf().line_of(editor.head()) + 1;
+        let line = editor.buf().line_of(editor.head()).saturating_add(1);
         let (hunks, miss) = match self {
             Self::Unstage => (&data.staged, "no staged hunk here"),
-            _ => (&data.unstaged, "no hunk here"),
+            Self::Preview | Self::Stage | Self::Discard => (&data.unstaged, "no hunk here"),
         };
         let Some(index) = hunks.at_line(line) else {
             editor.message = miss.into();
