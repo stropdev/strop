@@ -10,7 +10,7 @@
 //! never typed as keys. Editor
 //! normalization belongs after input ownership in the engine; nothing here
 //! expands Alt, filters releases or turns Ctrl-C into quit.
-use strop_core::frontend_input::{
+use strop_server::input::{
     KeyCode, KeyEvent, KeyKind, KeyState, MediaKey, ModifierKey, Modifiers, MouseEvent,
 };
 

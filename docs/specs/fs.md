@@ -107,7 +107,8 @@ A store never follows a link at the final name (`O_NOFOLLOW`, `strop-fs/src/loca
 | Search: grep and the symbol scan | `strop-picker-io/src/grep/disk.rs`, `src/symbols.rs` | the walk reads many files through the searcher; a hit is a row, and opening it goes through the port. In the search I/O crate |
 | Language-server context lines | `strop-lsp-io/src/client/wire.rs:201` | bounded by file count and size; the result is a label |
 | Private state: configuration, session, trust, recent files, recovery drafts, language settings | `strop-server/src/config.rs`, `session/persistence.rs:13`, `editor/recovery/store.rs`, `strop-lsp/src/languages.rs:293` | not a user's file content; `Job::Persist` and startup values (#500) |
-| The binary's own inputs: a tape, a script, an update archive | `crates/strop/src/main.rs:45,131`, `replay.rs:18,176`, `update.rs` | read before or outside a session |
+| The binary's own inputs: a tape, a script, an update archive | `strop/src/lib.rs`, `strop-server/src/replay.rs`, `strop/src/update.rs` | read before or outside a session |
+| Developer benchmarks | `strop-server/src/bench.rs`, `bench/{felt,status,open_file}.rs` | the benchmark's own reports, process statistics and fixtures, not user documents |
 
 Writers have no exception: Git discard goes through the store (#456), and the second writer in `strop-core` is deleted (#493).
 

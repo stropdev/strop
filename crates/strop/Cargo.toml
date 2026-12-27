@@ -18,27 +18,10 @@ mutant-frame-seq-stuck = ["strop-bridge/mutant-frame-seq-stuck"]
 
 [dependencies]
 strop-bridge = { path = "../strop-bridge" }
-strop-engine = { path = "../strop-engine", default-features = false }
-strop-view = { path = "../strop-view" }
 strop-server = { path = "../strop-server", default-features = false }
-strop-paint = { path = "../strop-paint" }
-strop-trace = { path = "../strop-trace" }
-strop-trace-io = { path = "../strop-trace-io" }
-strop-core = { path = "../strop-core" }
-strop-kernel = { path = "../strop-kernel" }
-strop-terminal = { path = "../strop-terminal" }
-strop-grammar = { path = "../strop-grammar" }
-strop-picker = { path = "../strop-picker" }
-strop-picker-io = { path = "../strop-picker-io" }
-strop-git = { path = "../strop-git" }
-strop-syntax = { path = "../strop-syntax" }
-strop-lsp = { path = "../strop-lsp" }
-strop-workspace = { path = "../strop-workspace" }
-unicode-segmentation = "1"
 crossterm = "0.28"
 signal-hook = "0.3"
 ratatui = "0.29"
-ropey.workspace = true
 serde_json = "1"
 tempfile = "3"
 sha2 = "0.10"
@@ -60,14 +43,15 @@ name = "strop-dev"
 path = "src/bin/strop-dev/main.rs"
 
 [dev-dependencies]
-# Only the SSH exec journeys (tests/ssh_exec) name it; the binary reaches it
-# through strop-engine.
+# The reducer, frame and SSH journeys exercise these crates directly.
+strop-core = { path = "../strop-core" }
+strop-paint = { path = "../strop-paint" }
+strop-view = { path = "../strop-view" }
+strop-workspace = { path = "../strop-workspace" }
 strop-remote = { path = "../strop-remote" }
 libc = "0.2"
 vt100 = "0.15"
 strop-engine = { path = "../strop-engine", default-features = false, features = ["test-support"] }
-strop-trace = { path = "../strop-trace", features = ["test-support"] }
-strop-trace-io = { path = "../strop-trace-io", features = ["test-support"] }
 
 # Tier and layer checked by `cargo tauten check` (the `tauten` CI job, #472).
 [package.metadata.tauten]

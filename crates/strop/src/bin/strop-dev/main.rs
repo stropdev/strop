@@ -1,12 +1,11 @@
 //! `strop-dev`: development tooling that does not ship in the `strop`
 //! binary: speed scenarios and the palette used for mock comparisons.
 #![deny(unreachable_pub)]
-mod bench;
+mod screen;
 mod theme_roles;
 
 use std::process::ExitCode;
-use strop_editor::terminal;
-use strop_engine::{editor, session};
+use strop_server::bench;
 
 /// The same allocator as `strop`: timings measured over another one would
 /// not describe the shipped binary (RFC 2026-11-28 D1).
@@ -23,7 +22,8 @@ fn main() -> ExitCode {
         arguments.next(),
     ) {
         (Some("bench"), scenario, None) => {
-            bench::run(scenario.as_deref().unwrap_or("all")).map_err(|error| error.to_string())
+            bench::run::<screen::Screen>(scenario.as_deref().unwrap_or("all"))
+                .map_err(|error| error.to_string())
         }
         (Some("theme-roles"), Some(name), None) => theme_roles::print(&name),
         _ => Err(USAGE.to_string()),

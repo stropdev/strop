@@ -2,18 +2,18 @@
 use std::ffi::{OsStr, OsString};
 use std::path::PathBuf;
 
-use crate::files::FileTarget;
 use strop_core::id::LineIndex;
+use strop_engine::files::FileTarget;
 use strop_workspace::RemoteLocation;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct FileLocation {
-    pub(crate) path: FileTarget,
-    pub(crate) line: Option<LineIndex>,
+pub struct FileLocation {
+    pub(super) path: FileTarget,
+    pub(super) line: Option<LineIndex>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) enum LocationError {
+pub enum LocationError {
     InvalidLine,
     MissingPath,
     DuplicateLine,
@@ -33,7 +33,11 @@ impl std::fmt::Display for LocationError {
 impl std::error::Error for LocationError {}
 
 impl FileLocation {
-    pub(super) fn parse(value: OsString, literal: bool) -> Result<Self, LocationError> {
+    pub fn local_path(&self) -> Option<&std::path::Path> {
+        self.path.local_path()
+    }
+
+    pub fn parse(value: OsString, literal: bool) -> Result<Self, LocationError> {
         if !literal {
             if let Some(uri) = value.to_str().filter(|text| text.starts_with("ssh://")) {
                 // FILE[:LINE] parity with local files: a trailing
@@ -74,7 +78,7 @@ impl FileLocation {
         })
     }
 
-    pub(super) fn with_line(mut self, line: Option<LineIndex>) -> Result<Self, LocationError> {
+    pub fn with_line(mut self, line: Option<LineIndex>) -> Result<Self, LocationError> {
         if line.is_some() && self.line.is_some() {
             return Err(LocationError::DuplicateLine);
         }
@@ -83,7 +87,7 @@ impl FileLocation {
     }
 }
 
-pub(crate) fn parse_line(text: &str) -> Result<LineIndex, LocationError> {
+pub fn parse_line(text: &str) -> Result<LineIndex, LocationError> {
     if text.is_empty() || !text.bytes().all(|byte| byte.is_ascii_digit()) {
         return Err(LocationError::InvalidLine);
     }

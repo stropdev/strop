@@ -17,7 +17,7 @@
 //! numbers against the previous release on the same host.
 //!
 //! Two scenario families:
-//! - Buffer scenarios drive `Editor::feed` + `strop_server::frame_string`
+//! - Buffer scenarios drive `Editor::feed` + `crate::frame_string`
 //!   on in-memory text.
 //! - Stress scenarios (picker streams, project replace, cancel/reopen,
 //!   stale-worker drops) need the async services, so they generate
@@ -249,7 +249,7 @@ fn bench_buffer(lines: usize, label: &str) {
     let mut undo = Op::new("u");
     for _ in 0..3 {
         let t0 = Instant::now();
-        let mut e = strop_editor::editor_in_process_cwd(Buffer::from_text(&text));
+        let mut e = crate::startup::editor_in_process_cwd(Buffer::from_text(&text));
         open.samples.push(t0.elapsed());
         e.feed_text(&format!(":{}\r", lines / 2));
         session.time(|| {
@@ -280,7 +280,7 @@ const NAV_SEARCH: Duration = Duration::from_millis(20);
 fn bench_nav_100k() -> io::Result<()> {
     let mut text = gen_source(100_000);
     text.push_str("needle_zzz\n");
-    let mut e = strop_editor::editor_in_process_cwd(Buffer::from_text(&text));
+    let mut e = crate::startup::editor_in_process_cwd(Buffer::from_text(&text));
     let mut g = Op::new("G");
     let mut gg = Op::new("gg");
     let mut j500 = Op::new("500j");
@@ -302,7 +302,7 @@ fn bench_nav_100k() -> io::Result<()> {
 /// 1k cursors: `gb` takes the next `foo` 999 times, then one cascaded insert.
 fn bench_cursors_1k() {
     let lines: String = (0..1200).map(|i| format!("foo work_{i}\n")).collect();
-    let mut e = strop_editor::editor_in_process_cwd(Buffer::from_text(&lines));
+    let mut e = crate::startup::editor_in_process_cwd(Buffer::from_text(&lines));
     let mut add = Op::new("add_cursor");
     for _ in 0..999 {
         add.time(|| e.feed_text("gb"));
@@ -323,7 +323,7 @@ fn bench_cursors_1k() {
 /// the 95th percentile (D3, #519).
 fn bench_input_frame() -> io::Result<()> {
     let text = gen_source(10_000);
-    let mut e = strop_editor::editor_in_process_cwd(Buffer::from_text(&text));
+    let mut e = crate::startup::editor_in_process_cwd(Buffer::from_text(&text));
     e.feed_text(":5000\r");
     e.feed_text("i");
     let frame = frame::best_round(|| {
@@ -332,7 +332,7 @@ fn bench_input_frame() -> io::Result<()> {
             let c = (b'a' + (i % 26) as u8) as char;
             frame.time(|| {
                 e.feed(Key::Char(c));
-                consume(strop_server::frame_string(&mut e, 160, 50));
+                consume(crate::frame_string(&mut e, 160, 50));
             });
         }
         Ok(frame)
@@ -347,7 +347,7 @@ fn bench_input_frame() -> io::Result<()> {
 /// single MARKZ sentinel at ~90% for the worst-case find.
 /// `STROP_BENCH_SMOKE` (tests/bench_smoke.rs) checks that a scenario runs, not
 /// that it scales: fixtures shrink to `small`.
-pub(crate) fn scaled(full: usize, small: usize) -> usize {
+fn scaled(full: usize, small: usize) -> usize {
     if std::env::var_os("STROP_BENCH_SMOKE").is_some() {
         small
     } else {
@@ -388,11 +388,11 @@ fn bench_line_1mb() {
     let mut words = Op::new("500w");
     for _ in 0..3 {
         let t0 = Instant::now();
-        let mut e = strop_editor::editor_in_process_cwd(Buffer::from_text(&text));
+        let mut e = crate::startup::editor_in_process_cwd(Buffer::from_text(&text));
         open.samples.push(t0.elapsed());
         end.time(|| e.feed_text("$"));
         frame.time(|| {
-            consume(strop_server::frame_string(&mut e, 120, 40));
+            consume(crate::frame_string(&mut e, 120, 40));
         });
         home.time(|| e.feed_text("0"));
         find.time(|| e.feed_text("fZ"));
@@ -620,8 +620,15 @@ fn bench_drop_stale() -> io::Result<()> {
     Ok(())
 }
 
-pub(super) fn run(which: &str) -> io::Result<()> {
-    let ran = run_scenarios(which);
+/// The frame benchmark uses the physical frontend's presenter, not a
+/// simulated screen. Each measured view keeps its own terminal buffers.
+pub trait Presenter: Sized {
+    fn new(columns: u16, rows: u16) -> io::Result<Self>;
+    fn present(&mut self, session: &mut crate::Session, repaint: bool) -> io::Result<()>;
+}
+
+pub fn run<P: Presenter>(which: &str) -> io::Result<()> {
+    let ran = run_scenarios::<P>(which);
     let compared = record_and_compare();
     match (ran, compared) {
         (Ok(()), compared) => compared,
@@ -630,7 +637,7 @@ pub(super) fn run(which: &str) -> io::Result<()> {
     }
 }
 
-fn run_scenarios(which: &str) -> io::Result<()> {
+fn run_scenarios<P: Presenter>(which: &str) -> io::Result<()> {
     let all = which == "all";
     if all || which.starts_with("buffer_") {
         for (lines, label) in [
@@ -662,7 +669,7 @@ fn run_scenarios(which: &str) -> io::Result<()> {
         bench_input_frame()?;
     }
     if all || which == "frame" {
-        frame::run()?;
+        frame::run::<P>()?;
     }
     if all || which == "picker_100k" {
         bench_picker_100k()?;
@@ -730,7 +737,7 @@ fn run_scenarios(which: &str) -> io::Result<()> {
 
 /// A frame built only to be timed: the value is kept from being optimised away,
 /// and a failed frame is as good as a built one for the measurement.
-pub(crate) fn consume<T, E>(frame: Result<T, E>) {
+fn consume<T, E>(frame: Result<T, E>) {
     match frame {
         Ok(frame) => {
             std::hint::black_box(frame);

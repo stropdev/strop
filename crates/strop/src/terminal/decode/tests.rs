@@ -322,7 +322,7 @@ fn an_x10_mouse_report_is_swallowed_whole() {
 
 #[test]
 fn sgr_mouse_reports_decode_to_events_between_keys() {
-    use strop_core::frontend_input::{MouseButton, MouseKind};
+    use strop_server::input::{MouseButton, MouseKind};
     let events = decode(&[b"a\x1b[<0;3;2M\x1b[<0;3;2mb"]);
     assert_eq!(events.len(), 4);
     assert_eq!(events[0], plain(KeyCode::Char('a')));

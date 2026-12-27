@@ -222,6 +222,27 @@ fn headless_readonly_refuses_edits_and_writes_to_the_named_file() {
     }
 }
 
+#[test]
+fn startup_open_refusal_takes_priority_over_a_config_warning() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let config = root.join("config/strop");
+    std::fs::create_dir_all(&config).unwrap();
+    std::fs::write(config.join("config.toml"), "tab_size = ").unwrap();
+    std::fs::write(root.join("steps"), "state\n").unwrap();
+    std::fs::write(root.join("invalid.txt"), [0xff]).unwrap();
+
+    let mut args = vec![OsString::from("headless"), OsString::from("steps")];
+    let warning = message(&text(run(root, &args)));
+    assert!(warning.contains("using defaults"), "{warning}");
+    args.push("invalid.txt".into());
+    let refusal = message(&text(run(root, &args)));
+    assert!(
+        refusal.starts_with("open ") && refusal.ends_with("invalid UTF-8"),
+        "{refusal}"
+    );
+}
+
 /// 0108 H6: the file on the command line goes through `:e`'s guarded
 /// read. A FIFO, a device and a file that is not UTF-8 reach the editor
 /// with `:e`'s refusal on an empty buffer — never a hang, an unbounded

@@ -1,6 +1,6 @@
 //! Read the compiled palette, not a second copy of its RGB values.
 use std::collections::BTreeMap;
-use strop_core::theme::{Rgb, ThemeId};
+use strop_server::config::{Rgb, ThemeId};
 
 pub(super) fn print(name: &str) -> Result<(), String> {
     let theme = ThemeId::from_name(name)

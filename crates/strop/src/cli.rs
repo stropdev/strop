@@ -2,10 +2,11 @@
 use std::ffi::{OsStr, OsString};
 use std::os::unix::ffi::OsStrExt;
 use std::path::PathBuf;
-use strop_trace::ContentPolicy;
-
-mod location;
-pub(crate) use location::FileLocation;
+use strop_server::{
+    config::ThemeId,
+    location::{self, FileLocation},
+    recording::ContentPolicy,
+};
 
 #[derive(Debug)]
 pub(super) enum Command {
@@ -79,7 +80,7 @@ pub(super) struct Options {
     pub(super) bridge_log: Option<PathBuf>,
     /// `--theme NAME`: session-start palette override over the
     /// config file's `theme` knob.
-    pub(super) theme: Option<strop_core::theme::ThemeId>,
+    pub(super) theme: Option<ThemeId>,
 }
 
 pub(super) fn parse(args: Vec<OsString>) -> Result<Options, String> {
@@ -139,13 +140,9 @@ fn parse_with_log(args: Vec<OsString>, log: Option<OsString>) -> Result<Options,
                     let value = value
                         .to_str()
                         .ok_or("--theme requires a UTF-8 palette name")?;
-                    theme =
-                        Some(strop_core::theme::ThemeId::from_name(value).ok_or_else(|| {
-                            format!(
-                                "unknown theme {value:?}; choose {}",
-                                strop_core::theme::ThemeId::choices()
-                            )
-                        })?);
+                    theme = Some(ThemeId::from_name(value).ok_or_else(|| {
+                        format!("unknown theme {value:?}; choose {}", ThemeId::choices())
+                    })?);
                     continue;
                 }
                 "--" => {
@@ -266,7 +263,7 @@ fn parse_with_log(args: Vec<OsString>, log: Option<OsString>) -> Result<Options,
         && (stdin
             || operand
                 .as_ref()
-                .and_then(|f| f.path.local_path())
+                .and_then(FileLocation::local_path)
                 .is_some_and(|p| p == std::path::Path::new("-")))
     {
         return Err("--ui-stdio reserves stdin for the protocol; `-` is not an operand".into());
@@ -443,7 +440,7 @@ mod tests {
             else {
                 panic!("expected the file {file} in headless mode");
             };
-            assert_eq!(location.path.local_path(), Some(std::path::Path::new(file)));
+            assert_eq!(location.local_path(), Some(std::path::Path::new(file)));
         }
     }
 
@@ -451,7 +448,7 @@ mod tests {
     fn version_and_theme_options_are_not_operands() {
         assert!(matches!(parse(&["-V"]).unwrap().command, Command::Version));
         let opts = parse(&["--theme", "copper-light"]).unwrap();
-        assert_eq!(opts.theme, Some(strop_core::theme::ThemeId::CopperLight));
+        assert_eq!(opts.theme, Some(ThemeId::CopperLight));
     }
 
     #[test]
@@ -548,10 +545,7 @@ mod tests {
                     Command::Edit {
                         ref path,
                         ..
-                    } if matches!(
-                        path.as_ref().map(|location| &location.path),
-                        Some(crate::files::FileTarget::Remote(_))
-                    )
+                    } if path.as_ref().is_some_and(|location| location.local_path().is_none())
                 ),
                 "{url}"
             );
@@ -602,7 +596,7 @@ mod tests {
         else {
             panic!("expected to edit the literal file");
         };
-        assert_eq!(file.path, crate::files::FileTarget::Local("compat".into()));
+        assert_eq!(file.local_path(), Some(std::path::Path::new("compat")));
     }
 
     fn session(args: &[&str]) -> Result<SessionCommand, String> {

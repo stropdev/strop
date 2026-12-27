@@ -1,12 +1,12 @@
 //! The default `+`/`*` provider: the Wayland then X11 helper programs.
-//! Installed on the editor by the binary; the engine itself spawns nothing.
+//! Installed on the editor at startup; the engine itself spawns nothing.
 
 use crate::editor::ClipboardSource;
 use strop_core::worker::{FailureKind, Outcome};
 
 /// Try the Wayland then X11 helpers; report failures rather than treating
 /// a missing or broken helper as an empty clipboard.
-pub(crate) struct SystemClipboard;
+pub(super) struct SystemClipboard;
 
 impl ClipboardSource for SystemClipboard {
     fn read(&self) -> Outcome<String> {

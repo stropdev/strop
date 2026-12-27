@@ -2,9 +2,9 @@
 use std::io;
 use std::time::{Duration, Instant};
 
+use crate::{host, Delivery, Session, Step, Turn, WaitError};
 use ratatui::{backend::TestBackend, Terminal};
 use strop_core::frontend_input::Key;
-use strop_server::{host, Delivery, Session, Step, Turn, WaitError};
 
 use crate::editor::{
     events::{Event, EventSender, Request},
@@ -61,8 +61,8 @@ impl Drive {
         // Fixture editors are built with their own cwd, not through the
         // CLI constructor. Install the same file picker without test-support.
         editor.set_picker_io(std::sync::Arc::new(strop_picker_io::LocalPickerIo));
-        strop_server::git::install(&mut editor);
-        editor.set_session_policy(crate::session::SessionPolicy::Disabled);
+        crate::git::install(&mut editor);
+        editor.set_session_policy(crate::engine_session::SessionPolicy::Disabled);
         let (session, sender) = Session::scripted_with_sender(editor, Delivery::ReducerOnly);
         let mut drive = Self {
             session,
@@ -116,7 +116,7 @@ impl Drive {
             if self.host.take_repaint() {
                 self.terminal.clear()?;
             }
-            strop_server::paint(&mut self.terminal, |frame| self.session.draw(frame, false))?;
+            crate::paint(&mut self.terminal, |frame| self.session.draw(frame, false))?;
         }
         Ok(())
     }

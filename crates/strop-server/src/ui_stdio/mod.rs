@@ -17,9 +17,9 @@ use crate::{
 use clipboard::Clipboard;
 use copy::{Copier, Copy};
 use ratatui::{backend::TestBackend, Terminal};
+pub(crate) use session_server::serve_session;
 pub use session_server::{
-    attach, list, probe, serve_session, stop, AlreadyRunning, Bound, Listed, Probe, SessionDir,
-    StopOutcome,
+    attach, list, probe, stop, AlreadyRunning, Bound, Listed, Probe, SessionDir, StopOutcome,
 };
 use std::{io, thread, time::Instant};
 use strop_bridge::{
@@ -31,7 +31,7 @@ use transport::{Reader, Writer};
 
 /// Serve one attached painted-grid client over `transport` until the editor
 /// quits or the pipe fails; then shut the session down either way.
-pub fn serve(mut editor: Editor, transport: Transport) -> io::Result<()> {
+pub(crate) fn serve(mut editor: Editor, transport: Transport) -> io::Result<()> {
     let clipboard = Clipboard::new();
     editor.set_clipboard_source(Box::new(clipboard.clone()));
     let (mut session, requests) = Session::live(editor);
@@ -231,7 +231,7 @@ fn paint(
     let text_input = frame_facts.text_input;
     let mut rows = frame_capture::frame_observation(grid, grid.area);
     frame_capture::extend_covered_cells(&mut rows);
-    let facts = facts(editor, host).only(agreed);
+    let facts = facts(session, host).only(agreed);
     Ok(Grid {
         size: (grid.area.width, grid.area.height),
         rows,
@@ -244,14 +244,13 @@ fn paint(
 }
 
 /// Every fact the session knows; `Facts::only` keeps what was agreed.
-fn facts(editor: &Editor, host: &GridHost) -> strop_bridge::Facts {
-    let (name, dirty) = strop_engine::editor::paint_view::window_title(editor);
-    let palette = editor.theme().palette();
+fn facts(session: &Session, host: &GridHost) -> strop_bridge::Facts {
+    let palette = session.editor().theme().palette();
     let code =
         |c: strop_core::theme::Rgb| u32::from(c.r) << 16 | u32::from(c.g) << 8 | u32::from(c.b);
     let text = code(palette.fg.text);
     strop_bridge::Facts {
-        title: Some(strop_bridge::Title::new(&name, dirty)),
+        title: Some(session.window_title()),
         theme: Some(strop_bridge::Theme {
             base: code(palette.bg.base),
             text,

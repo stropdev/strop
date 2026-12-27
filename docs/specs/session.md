@@ -10,8 +10,8 @@ A **session** is one running editor, and it is the only thing a presentation hol
 |---|---|---|
 | engine | `strop-engine`: `Engine`, `Request`, `Notice`, `HostOutputs`, `View` | `AppEvent` (`editor/events.rs:37-75`); `HostOutputs` (`editor/frontend.rs`; clipboard reads and the deadline still separate); 69 `Editor` methods read during paint |
 | view | `strop-view`: `paint(&View, &mut Cells) -> Painted` | `crates/strop/src/render/`, called through `frame_capture::draw` (`render/frame_capture.rs:86`) |
-| server | `strop-server`: `Session`, `RequestSender`, `serve`, the drivers for headless, replay and bench | `Session::{live, scripted, turn, idle, frame_due, painted, draw, shutdown}`; the terminal, `serve`, headless and the benchmark all drive it (#479). **today:** `Session` takes a configured `Editor` instead of a `Startup`; `draw` paints into a surface the caller owns and the tape's frame step is still `frame_capture` (#480); `Action`, `recorded_action` and `apply_recorded` are still in the engine |
-| presentation | the terminal program and `strop-gui`: depend on `strop-server` and `strop-bridge` only | the terminal program holds the editor, the renderer and the bridge server |
+| server | `strop-server`: `Startup`, `Session`, `RequestSender`, `serve`, the drivers for headless, replay and bench | `startup.rs` prepares the editor and installs the ports; the terminal, `serve`, headless and the benchmark drive `Session` (#479). **today:** `draw` paints into a surface the caller owns and the tape's frame step is still `frame_capture` (#480); `Action`, `recorded_action` and `apply_recorded` are still in the engine |
+| presentation | the terminal program and `strop-gui`: depend on `strop-server` and `strop-bridge` only | `strop-editor` owns the CLI, terminal input and physical presenter, including the benchmark's sink; `strop-gui` uses only the bridge |
 
 ## Interface
 
@@ -87,6 +87,8 @@ pub fn serve(session: Session, transport: Transport) -> io::Result<()>;      // 
 
 **One thread.** The thread that calls `start` is the only one that calls `turn`, `frame` and `shutdown`, and the only one that touches the engine. `Session` is not `Send`. Other threads (a terminal reader, a pipe reader, the workers) hold a `RequestSender` or deliver completions through the scheduler; both wake the session's thread.
 
+**Startup (#1033).** The CLI passes the operand, read-only and stdin flags, terminal capture and theme override to `strop-server` as `Startup`. The server opens the initial buffer, loads configuration, installs host services and prepares deferred opens. A file refusal takes precedence over a configuration warning (`cli_locations.rs::startup_open_refusal_takes_priority_over_a_config_warning`). Only live drivers load recent files and restore a session, the latter only without an operand or stdin. Headless reads stdin whole; the terminal streams it. A bridge negotiates or binds before startup. **today:** `startup.rs` exposes driver-specific entry points instead of `Session::start`: `serve`, `serve_session`, `run_script` and `Startup::terminal`. The latter seeds the tape and records `Start` before raw mode; `TerminalStartup::connect` connects the live session and request sender only after the terminal is set up.
+
 **Watcher startup (D-073).** The recorded `Start` chooses whether to watch the local root: live drivers say yes, headless says no. The live session may connect the lane after `Start`. Connecting only attaches the lane and wakes it once for already queued records; it never starts a service. Replay needs no lane.
 
 **A turn.** `turn` takes one event (a request before any completion, [scheduler.md](scheduler.md)), records it on the tape, applies it, launches its effects, and returns the host outputs of that step. The presentation performs the one-shot outputs before it calls `turn` again, so a clipboard write is ordered before the next key. `Finished` means the turn's budget (32 events or 2 ms) is used and a frame should be painted; `Idle` means nothing was queued; `InputClosed` means every `RequestSender` is gone.
@@ -129,7 +131,7 @@ While detached, the loop keeps running turns, so completions, language servers a
 
 **Drivers.** Headless turns script directives into requests and implements `settle` as "run turns until `Engine::pending()` is false". Replay starts a session whose scheduler has no ports and feeds it the recorded actions. The benchmark drives turns without a tape. None of them has its own event channel or its own shutdown order.
 
-**Dependencies.** A presentation crate depends on `strop-server` and `strop-bridge` and on no other workspace crate. `strop-gui` depends on `strop-bridge` only.
+**Dependencies.** The only workspace dependencies allowed for production and build code in `strop-editor` and `strop-gui` are `strop-server` and `strop-bridge`. `strop-gui` uses `strop-bridge` only. Tests may drive the engine directly.
 
 ## Invariants
 
@@ -137,7 +139,7 @@ While detached, the loop keeps running turns, so completions, language servers a
 |---|---|---|
 | `SESS-1` | One function runs a turn for every driver: outside `strop-server` nothing calls `connect_events`, `recorded_action`, `handle_app_event`, `take_frontend_effects`, `async_pending` or `begin_shutdown`, and nothing builds an event channel | `gate`: `.github/scripts/session-gate.py` (production code and tools; tests drive the reducer directly) |
 | `SESS-2` | A presentation can send a `Request` and nothing else | `type`: `RequestSender::send(Request)`, planned #498; `gate`: the dependency rule below |
-| `SESS-3` | A presentation crate depends on no workspace crate but `strop-server` and `strop-bridge` | `gate`: the script of #521, planned #479 |
+| `SESS-3` | A presentation crate depends on no workspace crate but `strop-server` and `strop-bridge` | `gate`: `.github/scripts/gate-levels.py`, `presentation` and `edge_deps` in the root `Cargo.toml` |
 | `SESS-4` | The same scenario gives the same frames and the same final state through the terminal, the pipe and headless | `test`: the conformance suite, `crates/strop/tests/conformance` (headless oracle and `--ui-stdio`) and `crates/strop/tests/terminal_editor/conformance.rs` (the terminal), 21 scenarios in `tests/conformance/scenarios/`; listed gaps carry their issue |
 | `SESS-5` | Every event is recorded on the tape before it is applied, whatever sent it | `test`: `crates/strop/tests/tracing.rs::full_trace_roundtrips_literal_keys_and_closes_cleanly`; `ui_stdio.rs::clipboard_reply_pastes_and_the_recorded_session_replays` |
 | `SESS-6` | No presentation reads the editor: each step's host outputs are returned by that step | `gate`: no call of `cursor_style()`, `mouse_capture()`, `take_frontend_effects()` or `should_quit()` outside the engine, planned #526 |

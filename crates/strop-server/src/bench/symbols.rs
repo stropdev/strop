@@ -18,7 +18,7 @@ use strop_picker::Kind;
 use super::{Drive, Fixture, Op, SETTLE};
 use crate::editor::io::OpenIntent;
 use crate::editor::Editor;
-use strop_server::{Delivery, Session};
+use crate::{Delivery, Session};
 
 const OPEN_KEPT: Duration = Duration::from_millis(10);
 const KEY_DURING_BUILD: Duration = Duration::from_millis(5);

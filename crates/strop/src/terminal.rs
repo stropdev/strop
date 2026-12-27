@@ -1,6 +1,5 @@
 //! Real terminal lifecycle and event loop. No alternate-screen writes escape
 //! this boundary; the trace writer owns a different, private file.
-use crate::editor::Editor;
 use crossterm::event::{
     DisableBracketedPaste, DisableFocusChange, EnableBracketedPaste, EnableFocusChange,
     KeyboardEnhancementFlags, PopKeyboardEnhancementFlags, PushKeyboardEnhancementFlags,
@@ -12,7 +11,7 @@ use std::io::{self, Write};
 use std::time::Instant;
 use strop_server::{
     host::{self, CursorShape, CursorStyle, Frontend, HostOutputs},
-    Session, Step, Turn,
+    Session, Step, TerminalStartup, Turn,
 };
 mod decode;
 mod mouse;
@@ -64,7 +63,7 @@ impl Drop for TerminalLease {
     }
 }
 
-pub fn run(editor: Editor) -> io::Result<()> {
+pub(crate) fn run(startup: TerminalStartup) -> io::Result<()> {
     let previous_hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         restore_terminal();
@@ -95,7 +94,7 @@ pub fn run(editor: Editor) -> io::Result<()> {
     ));
     best_effort(output.write_all(PUSH_TITLE.as_bytes()));
     let mut effects = TerminalEffects::default();
-    let (mut session, requests) = Session::live(editor);
+    let (mut session, requests) = startup.connect();
     effects.apply(&mut output, session.host_outputs())?;
     let mut terminal = ratatui::Terminal::new(ratatui::backend::CrosstermBackend::new(output))?;
     if let Some(sink) = session.stdin_sink() {
@@ -172,8 +171,7 @@ impl TerminalEffects {
         let cursor = self
             .cursor
             .ok_or_else(|| io::Error::other("paint before initial host outputs"))?;
-        let (name, dirty) = strop_engine::editor::paint_view::window_title(session.editor());
-        let title = strop_bridge::Title::new(&name, dirty);
+        let title = session.window_title();
         set_title(terminal.backend_mut(), &title, &mut self.sent_title)?;
         present::present(
             terminal,

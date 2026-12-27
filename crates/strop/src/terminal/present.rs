@@ -52,13 +52,13 @@ pub fn present<W: Write, T>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::editor::{events::Request, Editor};
     use crate::terminal::TerminalEffects;
     use ratatui::layout::Rect;
     use ratatui::text::Line;
     use std::cell::RefCell;
     use std::rc::Rc;
     use strop_core::{frontend_input::Key, Buffer};
+    use strop_engine::editor::{events::Request, Editor};
     use strop_server::{Delivery, Session};
 
     /// Records each write call the terminal would receive.

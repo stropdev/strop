@@ -7,19 +7,17 @@
 //! keyboard while stdin carries the document: a third thread streams
 //! stdin into the editor as it arrives (`tail -f log | strop -`).
 use super::decode::{Decoded, Decoder};
-use crate::editor::events::{Request, RequestSender, StdinSink};
 use std::io::{self, Read};
-use strop_core::frontend_input::Input;
-use strop_trace_io::{record_with, EventKind};
+use strop_server::{
+    input::{is_interrupt, Input, Interrupt, Request, RequestSender, StdinSink},
+    recording,
+};
 
 /// Large enough that one read holds any burst a terminal writes at once;
 /// a read that fills it says more bytes are already waiting.
 const READ_BYTES: usize = 4096;
 
-pub(super) fn spawn(
-    sender: RequestSender,
-    interrupt: crate::editor::interrupt::Interrupt,
-) -> io::Result<()> {
+pub(super) fn spawn(sender: RequestSender, interrupt: Interrupt) -> io::Result<()> {
     // Without a controlling terminal, a terminal stdin is the keyboard.
     let tty: Box<dyn Read + Send> = match std::fs::File::open("/dev/tty") {
         Ok(tty) => Box::new(tty),
@@ -36,10 +34,7 @@ pub(super) fn spawn(
                 let Ok((columns, rows)) = crossterm::terminal::size() else {
                     continue;
                 };
-                record_with(
-                    EventKind::Resize,
-                    || serde_json::json!({"columns":columns,"rows":rows}),
-                );
+                recording::resize(columns, rows);
                 Request::Resize { columns, rows }
             } else if terminating {
                 // a second request while the orderly quit is still
@@ -73,10 +68,7 @@ pub(super) fn spawn_stdin(sender: StdinSink) {
                 Ok(read) => read,
                 Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
                 Err(error) => {
-                    record_with(
-                        EventKind::Error,
-                        || serde_json::json!({"source":"stdin_read","message":error.to_string()}),
-                    );
+                    recording::read_error("stdin_read", &error);
                     0
                 }
             };
@@ -121,11 +113,7 @@ fn take_text(pending: &mut Vec<u8>, end: bool) -> String {
     text
 }
 
-fn read_keys(
-    mut tty: Box<dyn Read + Send>,
-    sender: RequestSender,
-    interrupt: crate::editor::interrupt::Interrupt,
-) {
+fn read_keys(mut tty: Box<dyn Read + Send>, sender: RequestSender, interrupt: Interrupt) {
     let mut decoder = Decoder::default();
     let mut clicks = super::mouse::Clicks::default();
     let mut bytes = [0u8; READ_BYTES];
@@ -136,10 +124,7 @@ fn read_keys(
             Ok(read) => read,
             Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
             Err(error) => {
-                record_with(
-                    EventKind::Error,
-                    || serde_json::json!({"source":"terminal_read","message":error.to_string()}),
-                );
+                recording::read_error("terminal_read", &error);
                 return;
             }
         };
@@ -156,8 +141,7 @@ fn read_keys(
             };
             // A command running on the input thread sees Ctrl-C now;
             // the key itself follows in order.
-            if matches!(&event, Request::Input(input) if crate::editor::interrupt::is_interrupt(input))
-            {
+            if matches!(&event, Request::Input(input) if is_interrupt(input)) {
                 interrupt.raise();
             }
             // FIFO input ownership is resolved by the engine, never here.

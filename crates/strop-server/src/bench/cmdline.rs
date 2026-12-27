@@ -13,11 +13,11 @@ pub(super) fn run() {
     let mut substitute = Op::new("key+frame :%s");
     let mut complete = Op::new("key+frame :wri tab");
     for _ in 0..4 {
-        let mut e = strop_editor::editor_in_process_cwd(Buffer::from_text(&text));
+        let mut e = crate::startup::editor_in_process_cwd(Buffer::from_text(&text));
         for key in ":%s/foo/bar/g".chars() {
             substitute.time(|| {
                 e.feed(Key::Char(key));
-                super::consume(strop_server::frame_string(&mut e, 120, 40));
+                super::consume(crate::frame_string(&mut e, 120, 40));
             });
         }
         e.feed(Key::Esc);
@@ -28,7 +28,7 @@ pub(super) fn run() {
         for key in keys {
             complete.time(|| {
                 e.feed(key);
-                super::consume(strop_server::frame_string(&mut e, 120, 40));
+                super::consume(crate::frame_string(&mut e, 120, 40));
             });
         }
         e.feed(Key::Esc);
