@@ -278,4 +278,44 @@ mod tests {
         assert_eq!(result, Err(QueryError::Cancelled));
         assert_eq!(search_forward(&buf, 0, &q), Err(QueryError::Cancelled));
     }
+
+    #[test]
+    fn walk_boundaries_and_group_gate_match_spec() {
+        let buf = Buffer::from_text("abc");
+        let eof = query("$");
+        // from == total_len still visits the zero-width match at EOF.
+        assert_eq!(search_forward(&buf, 3, &eof).unwrap(), Some(hit(3, 3)));
+        assert_eq!(search_forward(&buf, 4, &eof).unwrap(), None);
+
+        // groups == false must not populate capture spans even when prog.groups > 0.
+        let grouped = query("(a)");
+        let mut captured_when_disabled = Vec::new();
+        walk(&buf, &grouped, 0, false, |m, spans| {
+            captured_when_disabled.push((m, spans.to_vec()));
+            ControlFlow::Continue(())
+        })
+        .unwrap();
+        assert_eq!(captured_when_disabled, [(hit(0, 1), vec![])]);
+
+        // Bounded stop_at strictly limits the visited lines and respects from >= stop_at.
+        let lines = Buffer::from_text("a\na\na");
+        let a = query("a");
+        let mut seen = Vec::new();
+        let next = walk_until(&lines, &a, 2, 2, false, |m, _| {
+            seen.push(m);
+            ControlFlow::Continue(())
+        })
+        .unwrap();
+        assert!(seen.is_empty());
+        assert_eq!(next, 2);
+
+        let mut bounded = Vec::new();
+        let next = walk_until(&lines, &a, 0, 2, false, |m, _| {
+            bounded.push(m);
+            ControlFlow::Continue(())
+        })
+        .unwrap();
+        assert_eq!(bounded, [hit(0, 1)]);
+        assert_eq!(next, 2);
+    }
 }
