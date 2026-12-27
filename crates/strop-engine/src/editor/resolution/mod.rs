@@ -152,7 +152,7 @@ impl ResolutionState {
     pub(super) fn resume_error(&self) -> Option<&str> {
         match &self.resume {
             deferred::Resume::Failed(message) => Some(message),
-            _ => None,
+            deferred::Resume::Idle | deferred::Resume::Scheduled(_) => None,
         }
     }
     pub fn cancel(&mut self) {

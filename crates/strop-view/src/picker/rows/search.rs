@@ -138,7 +138,9 @@ pub(super) fn search_row(
     }
     // Expand the same captures the review uses. A stale witness has no edit.
     let delta = match mode {
-        SearchMode::With(Some(replacer)) if !excluded => replacer.text(&line_text[start..end]),
+        SearchMode::With(Some(replacer)) if !excluded => {
+            line_text.get(start..end).and_then(|hit| replacer.text(hit))
+        }
         SearchMode::With(_) | SearchMode::Find => None,
     };
     if let Some(delta) = delta {
