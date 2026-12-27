@@ -71,3 +71,52 @@ fn real_sgr_reports_place_the_cursor_and_scroll_and_reporting_ends_on_exit() {
         "reporting is switched off on exit"
     );
 }
+
+/// At the harness's 120 columns the preview follows the list. Choose the
+/// unselected result by its painted name, not by a hard-coded offset.
+#[test]
+fn a_click_selects_the_painted_picker_row() {
+    let root = tempfile::tempdir().unwrap();
+    for name in ["first.pick", "second.pick"] {
+        std::fs::write(root.path().join(name), format!("inside {name}\n")).unwrap();
+    }
+    let trace = root.path().join("terminal.jsonl");
+    let mut tui = Tui::start(root.path(), &trace);
+    tui.until(|screen| screen.contains("NORMAL"));
+    tui.send(b" f\x1b[200~.pick\x1b[201~");
+    let screen = tui.until(|screen| {
+        screen.contains("FILES")
+            && screen.contains("❯ .pick")
+            && screen
+                .lines()
+                .next()
+                .is_some_and(|title| !title.contains('…'))
+            && screen.contains("first.pick")
+            && screen.contains("second.pick")
+            && screen
+                .lines()
+                .any(|line| line.starts_with('▌') && line.contains(".pick"))
+    });
+    let selected = screen
+        .lines()
+        .find(|line| line.starts_with('▌'))
+        .expect("selected row");
+    let target = if selected.contains("first.pick") {
+        "second.pick"
+    } else {
+        "first.pick"
+    };
+    let cell = find(&screen, target);
+    tui.send(&sgr(0, cell, 'M'));
+    tui.send(&sgr(0, cell, 'm'));
+    tui.until(|screen| {
+        screen
+            .lines()
+            .nth(cell.1)
+            .is_some_and(|line| line.starts_with('▌') && line.contains(target))
+    });
+    tui.send(b"\r");
+    tui.until(|screen| screen.contains("NORMAL") && screen.contains(&format!("inside {target}")));
+    tui.send(b":qa!\r");
+    tui.expect_clean_exit("picker click opened the wrong file");
+}

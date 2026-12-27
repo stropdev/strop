@@ -110,7 +110,8 @@ the branch and `line:column`. Only facts that apply appear.
 When a picker, review, undo tree, folder, substitute question, terminal
 or Insert completion menu takes the keys, its hints take the bottom row.
 For example, in a picker `esc keys` switches to Normal mode in the field;
-then `esc close` leaves the picker. On narrow screens `^x` means `Ctrl-X`.
+then `esc close` leaves the picker. `Ctrl-C` closes it in one step, even
+when suggestions are open. On narrow screens `^x` means `Ctrl-X`.
 A card under a line keeps its own hints.
 
 A failed save, a failed connection or a terminal that needs a decision
@@ -224,10 +225,15 @@ the host (`ssh:devbox /etc/app.conf`). `●` marks unsaved changes and `[RO]`
 a read-only buffer. In a narrow pane the directories are shortened first;
 the number, the file name and the markers stay.
 
-In Files, Search and the symbol pickers, the preview takes the spare width
-when the result rows are short. When paths are long, the list keeps its
-width. In a narrow terminal the preview moves below the list, or is
-hidden.
+In Files, Search and the symbol pickers, the preview appears below the
+list so paths have the whole width. At 130 columns or more it appears on
+the right. A very short window leaves it out. Lists without a preview,
+such as Themes, sit just above the bottom row.
+
+`Space f` lists the other open files first. `open · last` marks the one
+you last visited, and `●` means unsaved changes. Type part of a path to
+search, including for the current file. In lists that open a location,
+`Enter` opens it here, `Alt-V` in a split on the right, and `Alt-S` below.
 
 ## Language servers
 

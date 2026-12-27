@@ -117,6 +117,7 @@ file = "src/ledger.rs"
 strips = ["modeline-normal.strop", "modeline-pending.strop"]
 
 [find-1]
+script = "find-1.strop"
 mock = "docs/rfcs/2026-12-24-flow-by-flow/find-1.svg"
 issue = 1039
 fixture = "strop"
@@ -130,6 +131,7 @@ matched = false
 # `Space f`
 
 [find-2]
+script = "find-2.strop"
 mock = "docs/rfcs/2026-12-24-flow-by-flow/find-2.svg"
 issue = 1039
 fixture = "strop"
@@ -143,6 +145,7 @@ matched = false
 # `Space f`, `status`
 
 [find-3]
+script = "find-3.strop"
 mock = "docs/rfcs/2026-12-24-flow-by-flow/find-3.svg"
 issue = 1039
 fixture = "strop"
@@ -156,6 +159,7 @@ matched = false
 # `Space f`, `status`, `Ctrl-N`
 
 [find-4]
+script = "find-4.strop"
 mock = "docs/rfcs/2026-12-24-flow-by-flow/find-4.svg"
 issue = 1039
 fixture = "strop"

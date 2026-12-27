@@ -1,5 +1,4 @@
-//! The workspace pickers (find-file, symbols, grep) own one stable
-//! near-full-frame layout; the file preview carries the evidence.
+//! Prepared picker geometry as painted: source, scrollbar and list.
 mod paired_ink;
 
 use crate::editor::Editor;
@@ -34,88 +33,87 @@ fn selected_band(grid: &ratatui::buffer::Buffer, width: u16, height: u16) -> (u1
 }
 
 #[test]
-fn find_file_and_symbols_share_the_full_frame_workspace_with_a_wider_preview() {
+fn file_preview_moves_below_the_list_and_uses_every_body_row() {
     let root = tempfile::tempdir().unwrap();
     let path = root.path().join("source.txt");
-    std::fs::write(
-        &path,
-        "preview evidence with useful source tail: FINAL_EVIDENCE\n",
-    )
-    .unwrap();
+    let source: String = (1..=60).map(|line| format!("evidence {line}\n")).collect();
+    std::fs::write(&path, source).unwrap();
     let mut editor = Editor::new_in(Buffer::from_text(""), root.path().to_path_buf());
     editor.open_fixture(&path).unwrap();
     editor.open_picker(strop_picker::Listing::Files);
     editor.wait_picker();
-
-    let grid = draw(&mut editor, 100, 30);
-    // near-full-frame card: columns − 4 at 100 columns and up (rule 9)
-    for at in [(2, 0), (97, 0), (2, 28)] {
-        assert_eq!(grid[at].bg, crate::tokens().surface);
-        assert_eq!(grid[at].symbol(), " ");
+    for width in [140, 130, 129, 100, 80, 48] {
+        let grid = draw(&mut editor, width, 30);
+        let layout = editor.prepared_view().picker.unwrap().layout;
+        let list = layout.list;
+        let preview = layout.preview_body().expect("preview");
+        let row = |y| {
+            (0..width)
+                .map(|x| grid[(x, y)].symbol())
+                .collect::<String>()
+        };
+        assert!(row(0).starts_with(" files "));
+        assert!(row(1).starts_with(" ❯ ▏"));
+        assert_eq!(row(2), "─".repeat(usize::from(width)));
+        assert_eq!(grid[(0, list.y)].symbol(), "▌");
+        assert_eq!(grid[(list.width - 2, list.y)].bg, crate::tokens().raised);
+        assert_eq!(preview.y + preview.height, 29);
+        assert!(row(preview.y).contains("evidence 1"));
+        assert!(row(28).contains(&format!("evidence {}", preview.height)));
+        if width < 130 {
+            assert_eq!(list.width, width);
+            assert_eq!(list.height, 2);
+            assert_eq!(preview.y, 6);
+            assert!(row(5).starts_with("─ source.txt ─"), "{}", row(5));
+        } else {
+            assert_eq!(preview.x, list.width + 1);
+            assert_eq!(grid[(list.width, list.y)].symbol(), "│");
+            assert!(row(list.y).contains("│ source.txt"));
+        }
     }
-    assert_eq!(grid[(1, 0)].bg, crate::tokens().base);
-    let (band_edge, band_row) = selected_band(&grid, 100, 30);
-    let prepared = editor.prepared_view().picker.expect("prepared files");
-    let list = prepared.results.expect("file results");
-    let preview = prepared.preview.expect("file preview");
-    assert!(
-        preview.width > list.width,
-        "short names return unused list cells to the preview: list={} preview={}",
-        list.width,
-        preview.width
-    );
-    assert_eq!(band_edge + 2, preview.x);
-    // the preview pane follows the list (scrollbar column, then its border)
-    let border_x = preview.x;
-    assert_eq!(grid[(border_x, band_row)].symbol(), "│");
-    let title: String = (border_x + 1..98)
-        .map(|x| grid[(x, band_row)].symbol())
-        .collect();
-    assert!(
-        title.contains("source.txt"),
-        "preview names its file: {title:?}"
-    );
-    let evidence: String = (border_x + 1..98)
-        .map(|x| grid[(x, band_row + 1)].symbol())
-        .collect();
-    assert!(
-        evidence.contains("FINAL_EVIDENCE"),
-        "the old 42-cell preview clipped this evidence tail: {evidence:?}"
-    );
+}
 
-    // symbols join the same workspace; the transient card stays floating
-    editor.open_picker(strop_picker::Listing::Symbols);
-    editor.picker_items_fixture(vec![strop_picker::Item {
-        badge: Some("fn".into()),
-        text: "dispatch  container.rs · :12".into(),
-        payload: strop_picker::Payload::Grep {
-            location: strop_workspace::ResourceLocation::local(path.clone()),
-            line: 1,
-            col: 1,
-            match_len: 0,
-            line_text: "dispatch".into(),
-        },
-        facts: Default::default(),
-    }]);
-    let grid = draw(&mut editor, 100, 30);
-    assert_eq!(grid[(2, 0)].bg, crate::tokens().surface);
-    assert_eq!(grid[(97, 0)].bg, crate::tokens().surface);
-    let (band_edge, band_row) = selected_band(&grid, 100, 30);
-    let prepared = editor.prepared_view().picker.expect("prepared symbols");
-    let list = prepared.results.expect("symbol results");
-    let preview = prepared.preview.expect("symbol preview");
-    assert!(preview.width > list.width, "symbols share the policy");
-    assert_eq!(band_edge + 2, preview.x);
-    assert_eq!(grid[(preview.x, band_row)].symbol(), "│");
-
+#[test]
+fn empty_search_uses_the_full_width_for_both_help_lines() {
+    let root = tempfile::tempdir().unwrap();
     let mut editor = Editor::new_in(Buffer::from_text(""), root.path().to_path_buf());
-    editor.open_remote_address();
-    let grid = draw(&mut editor, 100, 30);
-    assert_ne!(
-        grid[(2, 0)].bg,
-        crate::tokens().surface,
-        "transient pickers stay floating"
-    );
+    editor.open_search(false);
+    editor.wait_picker();
+    let schema = strop_picker::Kind::Search.schema();
+    for width in [140, 100, 80, 48] {
+        let grid = draw(&mut editor, width, 30);
+        let layout = editor.prepared_view().picker.unwrap().layout;
+        assert!(layout.preview.is_none());
+        assert_eq!(layout.list.width, width);
+        let row = |y| {
+            (0..width)
+                .map(|x| grid[(x, y)].symbol())
+                .collect::<String>()
+        };
+        let first = row(layout.list.y);
+        assert!(first.trim_end().len() > usize::from(width) / 2, "{first:?}");
+        let shown = (layout.list.y..29).map(row).collect::<Vec<_>>().join(" ");
+        let help = shown.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert_eq!(
+            help,
+            format!("{} {}", schema.examples(), schema.bare.describe())
+        );
+    }
+}
+
+#[test]
+fn a_short_dock_shows_suggestions_above_its_editable_prompt() {
+    let mut editor = Editor::new(Buffer::from_text("scratch\n"));
+    editor.open_picker(strop_picker::Listing::Buffers);
+    editor.wait_picker();
+    editor.feed(Key::CtrlSpace);
+    let grid = draw(&mut editor, 80, 24);
+    let layout = editor.prepared_view().picker.unwrap().layout;
+    let row = |y| (0..80).map(|x| grid[(x, y)].symbol()).collect::<String>();
+    assert!((0..layout.head.y).any(|y| row(y).contains("suggest")));
+    assert!(row(layout.head.y).contains("❯ ▏"));
+    assert!(row(layout.list.y).contains("scratch"));
+    assert!(row(23).contains("dismiss"));
 }
 
 #[test]
@@ -141,24 +139,15 @@ fn long_file_paths_keep_basename_and_preview_identity_visible() {
 
     let grid = draw(&mut editor, 100, 30);
     let prepared = editor.prepared_view().picker.unwrap();
-    let list = prepared.results.unwrap();
-    let preview = prepared.preview.unwrap();
-    let historical = strop_paint::geometry::picker_split(
-        crate::to_cells(ratatui::layout::Rect::new(0, 0, 100, 30)),
-        strop_picker::Kind::Files,
-        false,
-    )
-    .unwrap()
-    .0;
-    assert_eq!(list.width, historical.width);
+    let list = prepared.layout.list;
+    let title_row = prepared.layout.preview_rule.unwrap().y;
+    assert_eq!(list.width, 100);
     let (_, row) = selected_band(&grid, 100, 30);
     let result: String = (list.x..list.x + list.width - 1)
         .map(|x| grid[(x, row)].symbol())
         .collect();
     assert!(result.contains("basename.rs"), "{result:?}");
-    let title: String = (preview.x + 1..preview.x + preview.width)
-        .map(|x| grid[(x, row)].symbol())
-        .collect();
+    let title: String = (0..100).map(|x| grid[(x, title_row)].symbol()).collect();
     assert!(title.contains("basename.rs"), "{title:?}");
 }
 
@@ -172,7 +161,7 @@ fn track_column(editor: &mut Editor, width: u16, height: u16) -> (u16, std::ops:
     let results = editor
         .prepared_view()
         .picker
-        .and_then(|picker| picker.results)
+        .map(|picker| picker.layout.list)
         .expect("results area");
     let results = crate::from_cells(results);
     (
@@ -263,8 +252,9 @@ fn workspace_symbols_scrollbar_paints_track_thumb_and_moves_with_selection() {
     }
     let grid = draw(&mut editor, 100, 30);
     let thumbs = assert_track(&grid, track_x, rows.clone());
-    assert!(
-        thumbs[0] >= rows.start + 8,
+    assert_eq!(
+        thumbs[0],
+        rows.start + 5,
         "selection 20/{row_count} moves the thumb down the track: {thumbs:?}"
     );
 }
@@ -342,8 +332,8 @@ fn short_lists_keep_the_reserved_column_empty_when_text_overflows() {
 }
 
 #[test]
-fn floating_card_picker_uses_the_same_scrollbar_vocabulary() {
-    // 0064 §3: the vocabulary is not workspace-only — the floating card
+fn docked_picker_uses_the_same_scrollbar_vocabulary() {
+    // 0064 §3: the vocabulary is not workspace-only — a docked picker
     // paints the same reserved column, quiet track and half-cell thumb,
     // and the thumb moves with the selection.
     let mut editor = Editor::new(Buffer::from_text("scratch\n"));
@@ -408,8 +398,15 @@ fn jump_preview_marks_the_live_buffer_destination_line() {
         selected_row.contains("jump to dispatch"),
         "the selected row is the fixture jump: {selected_row:?}"
     );
-    let rendered: Vec<String> = (0..30)
-        .map(|y| (55..100).map(|x| grid[(x, y)].symbol()).collect())
+    let preview = editor
+        .prepared_view()
+        .picker
+        .unwrap()
+        .layout
+        .preview_body()
+        .unwrap();
+    let rendered: Vec<String> = (preview.y..preview.y + preview.height)
+        .map(|y| (0..100).map(|x| grid[(x, y)].symbol()).collect())
         .collect();
     assert!(
         rendered
@@ -479,179 +476,23 @@ fn unopened_file_preview_loads_and_highlights_through_preparation() {
     }
 }
 
-/// The unmeasured split remains the toolkit-solver baseline for transient
-/// pickers and the long-path cap. Admitted workspace allocation is covered
-/// above and by the engine's preparation tests.
 #[test]
-fn unmeasured_picker_geometry_matches_the_toolkit_solver() {
-    use ratatui::layout::{Constraint, Direction, Layout, Rect};
-    use strop_paint::geometry::{picker_card, picker_field_split, picker_inner, picker_split};
-    use strop_picker::Kind;
-
-    let kinds = [
-        Kind::Search,
-        Kind::Files,
-        Kind::Symbols,
-        Kind::WorkspaceSymbols,
-        Kind::Buffers,
-        Kind::Jumps,
-        Kind::RemoteHosts,
-        Kind::RemoteAddress,
-    ];
-    for width in [
-        1u16, 2, 3, 4, 5, 6, 10, 19, 20, 21, 30, 60, 61, 63, 64, 65, 70, 75, 76, 94, 95, 100, 101,
-        120, 121, 150, 151, 170, 190, 200, 240,
-    ] {
-        for height in [1u16, 2, 3, 4, 5, 6, 8, 10, 11, 12, 13, 16, 20, 24, 30, 50] {
-            let area = Rect::new(0, 0, width, height);
-            let cells = crate::to_cells(area);
-            for kind in kinds {
-                // card geometry
-                let expected_card = solver_card(area, kind);
-                assert_eq!(
-                    crate::from_cells(picker_card(cells, kind)),
-                    expected_card,
-                    "card {width}x{height} {kind:?}"
-                );
-                for replace in [false, true] {
-                    // field split + results/preview split
-                    let engine = picker_split(cells, kind, replace)
-                        .map(|(r, p)| (crate::from_cells(r), p.map(crate::from_cells)));
-                    let solver = solver_split(area, kind, replace);
-                    assert_eq!(
-                        engine, solver,
-                        "split {width}x{height} {kind:?} replace={replace}"
-                    );
-                }
-            }
-            // the field split itself across input heights
-            let inner = picker_inner(picker_card(cells, Kind::Files));
-            for input_h in [2u16, 3] {
-                let (f, c) = picker_field_split(inner, input_h);
-                let rows = Layout::default()
-                    .direction(Direction::Vertical)
-                    .constraints([Constraint::Length(input_h), Constraint::Min(1)])
-                    .split(crate::from_cells(inner));
-                assert_eq!(
-                    (crate::from_cells(f), crate::from_cells(c)),
-                    (rows[0], rows[1]),
-                    "field split {width}x{height} input_h={input_h}"
-                );
-            }
-        }
-    }
-}
-
-/// The pre-allocation toolkit-solver layout, kept here as the reference
-/// oracle for the unmeasured engine geometry and historical width caps.
-fn solver_card(area: ratatui::layout::Rect, kind: strop_picker::Kind) -> ratatui::layout::Rect {
-    use ratatui::layout::Rect;
-    use strop_picker::Kind;
-    if matches!(
-        kind,
-        Kind::Search | Kind::Files | Kind::Symbols | Kind::WorkspaceSymbols
-    ) {
-        let margin = if area.width >= 100 { 2 } else { 0 };
-        Rect {
-            x: area.x + margin,
-            y: area.y,
-            width: area.width.saturating_sub(2 * margin),
-            height: area.height.saturating_sub(1),
-        }
-    } else {
-        let width = ((u32::from(area.width) * 84 / 100) as u16)
-            .max(50)
-            .min(area.width.saturating_sub(2));
-        let height = if kind == Kind::RemoteAddress {
-            8
-        } else {
-            ((u32::from(area.height) * 70 / 100) as u16).max(12)
-        }
-        .min(area.height.saturating_sub(2));
-        Rect {
-            x: (area.width - width) / 2,
-            y: (area.height - height) / 2,
-            width,
-            height,
-        }
-    }
-}
-
-fn solver_split(
-    area: ratatui::layout::Rect,
-    kind: strop_picker::Kind,
-    replace_visible: bool,
-) -> Option<(ratatui::layout::Rect, Option<ratatui::layout::Rect>)> {
-    use ratatui::layout::{Constraint, Direction, Layout, Rect};
-    use strop_picker::Kind;
-    let card = solver_card(area, kind);
-    let search_mode = kind == Kind::Search;
-    let remote_picker = matches!(kind, Kind::RemoteHosts | Kind::RemoteAddress);
-    let inner_width = card.width.saturating_sub(4);
-    let inner_height = card.height.saturating_sub(2);
-    let input_h: u16 = if search_mode && replace_visible { 3 } else { 2 };
-    if inner_height < input_h + 1 {
-        return None;
-    }
-    let rows = Layout::default()
-        .direction(Direction::Vertical)
-        .constraints([Constraint::Length(input_h), Constraint::Min(1)])
-        .split(Rect {
-            x: card.x + 2,
-            y: card.y + 1,
-            width: inner_width,
-            height: inner_height,
-        });
-    let split = |results, preview| Some((results, preview));
-    if remote_picker {
-        return split(rows[1], None);
-    }
-    if card.width < 64 && rows[1].height >= 12 {
-        let stacked = Layout::default()
-            .direction(Direction::Vertical)
-            .constraints([Constraint::Min(8), Constraint::Length(8)])
-            .split(rows[1]);
-        return split(stacked[0], Some(stacked[1]));
-    }
-    if card.width < 64 {
-        return split(rows[1], None);
-    }
-    let list = if search_mode { 60 } else { 55 };
-    let cols = Layout::default()
-        .direction(Direction::Horizontal)
-        .constraints([
-            Constraint::Percentage(list),
-            Constraint::Percentage(100 - list),
-        ])
-        .split(rows[1]);
-    split(cols[0], Some(cols[1]))
-}
-
-/// B10: nothing of the pane layer shows beside the workspace card — a
-/// collection's card border (or any long line) under Search used to leave
-/// `╮`/`╯` fragments in the two-cell margin next to the picker border.
-#[test]
-fn the_workspace_card_margin_shows_no_backdrop() {
+fn a_workspace_list_clears_the_pane_right_to_both_edges() {
     let root = tempfile::tempdir().unwrap();
-    let path = root.path().join("wide.txt");
-    let wide: String = (0..30)
-        .map(|n| format!("{n:>3} {}╮\n", "x".repeat(140)))
-        .collect();
-    std::fs::write(&path, &wide).unwrap();
-    let mut editor = Editor::new_in(Buffer::from_text(""), root.path().to_path_buf());
-    editor.open_fixture(&path).unwrap();
-    editor.open_picker(strop_picker::Listing::Search);
+    let wide = format!("{}╮\n", "x".repeat(119)).repeat(30);
+    let mut editor = Editor::new_in(Buffer::from_text(&wide), root.path().to_path_buf());
+    editor.open_search(false);
     editor.wait_picker();
     let grid = draw(&mut editor, 120, 30);
     for y in 0..29 {
         for x in [0u16, 1, 118, 119] {
-            assert_eq!(grid[(x, y)].symbol(), " ", "backdrop leaked at ({x}, {y})");
-            assert_eq!(grid[(x, y)].bg, crate::tokens().base);
+            assert_ne!(grid[(x, y)].symbol(), "╮");
+            assert_eq!(grid[(x, y)].bg, crate::tokens().surface);
         }
     }
     assert!(
         (0..120).any(|x| grid[(x, 29)].symbol() != " "),
-        "the statusline row stays"
+        "the key row stays"
     );
 }
 
@@ -688,7 +529,7 @@ fn file_finder_folder_column_does_not_move_while_scrolling() {
             editor.feed(Key::Down);
         }
         let grid = draw(&mut editor, 140, 30);
-        let list = editor.prepared_view().picker.unwrap().results.unwrap();
+        let list = editor.prepared_view().picker.unwrap().layout.list;
         for y in list.y..list.y + list.height {
             let row: Vec<&str> = (list.x..list.x + list.width - 1)
                 .map(|x| grid[(x, y)].symbol())

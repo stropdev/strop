@@ -11,6 +11,7 @@ pub(super) struct OpenRead {
     pub target: FileTarget,
     pub browse: bool,
     pub requires_file: bool,
+    pub allow_new: bool,
     pub client: strop_remote::RemoteClient,
     pub local: crate::editor::namespace::LocalFs,
     pub previous_directories: Vec<super::super::Directory>,
@@ -43,7 +44,13 @@ impl OpenRead {
                     {
                         Outcome::failed(FailureKind::InvalidInput, "browse requires a directory")
                     }
-                    _ => open_local_file(&self.local, path, strop_fs::Limits::DOCUMENT, cancel),
+                    _ => open_local_file(
+                        &self.local,
+                        path,
+                        strop_fs::Limits::DOCUMENT,
+                        self.allow_new,
+                        cancel,
+                    ),
                 }
             }
             FileTarget::Remote(location) => {
@@ -139,7 +146,7 @@ fn open_file(path: std::path::PathBuf, limits: strop_fs::Limits) -> Result<Buffe
         Ok(Some(observation)) if observation.kind == strop_workspace::EntryKind::Directory => {
             file_required()
         }
-        Ok(_) => open_local_file(&local, &path, limits, &cancel),
+        Ok(_) => open_local_file(&local, &path, limits, true, &cancel),
         Err(error) => observe_failed(error),
     };
     match outcome {
@@ -176,18 +183,19 @@ fn observe_failed(error: strop_workspace::operation::FsFailure) -> Outcome<Opene
     Outcome::failed(FailureKind::Io, error.to_string())
 }
 
-/// A local path that is not a directory: a missing one is a new empty
-/// buffer with that path (vim semantics — `:w` creates it); a regular
-/// file is read whole through the port; anything else is refused.
+/// A missing file opens as an empty buffer (`:w` creates it), except
+/// when splitting to a picker result: a vanished target is a failed open.
 fn open_local_file(
     local: &crate::editor::namespace::LocalFs,
     path: &std::path::Path,
     limits: strop_fs::Limits,
+    allow_new: bool,
     cancel: &CancelToken,
 ) -> Outcome<Opened> {
     let location = ResourceLocation::local(path.to_path_buf());
     let read = match local.read(cancel, &location, limits) {
         Ok(Some(read)) => read,
+        Ok(None) if !allow_new => return Outcome::failed(FailureKind::Io, "file no longer exists"),
         Ok(None) => {
             return Outcome::Success(Opened {
                 document: Document::new(Buffer::from_read(

@@ -1,0 +1,202 @@
+//! A workspace title and prompt(s), or one docked rule sharing the prompt.
+
+use ratatui::layout::Rect;
+use ratatui::style::{Modifier, Style};
+use ratatui::text::{Line, Span};
+use ratatui::widgets::Paragraph;
+use ratatui::Frame;
+use strop_paint::clip::{clip_end, width};
+use strop_paint::geometry::ListLayout;
+use strop_paint::PickerView;
+use strop_picker::{Field, Kind};
+
+use super::{count_note, EditSide};
+use crate::field::{project, FieldInk};
+use crate::style::Tokens;
+
+pub(super) fn rule(frame: &mut Frame, area: Rect, t: &Tokens) {
+    for x in area.x..area.right() {
+        frame.buffer_mut()[(x, area.y)]
+            .set_symbol("─")
+            .set_fg(t.guide);
+    }
+}
+
+/// Title left, count or notice right. Return the cells between them for
+/// the dock's inline field. The field wins when only a few cells fit.
+fn title(frame: &mut Frame, t: &Tokens, glue: &PickerView<'_>, area: Rect, docked: bool) -> Rect {
+    let p = glue.picker;
+    let title = p.kind.title().trim();
+    let note = count_note(p, glue.streaming);
+    let note = strop_core::layout::printable_text(&note);
+    let reserve = if docked { area.width.min(12) } else { 0 };
+    let room = area.width.saturating_sub(reserve);
+    let start = if docked { 1 } else { 0 };
+    let mut left = area.x;
+    if room > 3 {
+        let title = clip_end(title, usize::from(room.saturating_sub(3)));
+        let line = Line::from(Span::styled(
+            format!(" {title} "),
+            Style::default().fg(t.text).add_modifier(Modifier::BOLD),
+        ));
+        left = area
+            .x
+            .saturating_add(start)
+            .saturating_add(u16::try_from(line.width()).unwrap_or(room));
+        frame.render_widget(
+            Paragraph::new(line),
+            Rect {
+                x: area.x.saturating_add(start),
+                width: room.saturating_sub(start),
+                ..area
+            },
+        );
+    }
+    let mut right = area.right();
+    let room = right.saturating_sub(left).saturating_sub(reserve);
+    if room > 3 && !note.is_empty() {
+        let note = clip_end(&note, usize::from(room.saturating_sub(3)));
+        let cells = u16::try_from(width(&note))
+            .unwrap_or(room)
+            .saturating_add(3);
+        right = right.saturating_sub(cells);
+        let ink = if p.error.is_some() {
+            t.error
+        } else if p.warning.is_some() {
+            t.warning
+        } else {
+            t.muted
+        };
+        frame.render_widget(
+            Paragraph::new(Span::styled(format!(" {note}  "), Style::default().fg(ink))),
+            Rect {
+                x: right,
+                width: cells,
+                ..area
+            },
+        );
+    }
+    Rect {
+        x: left,
+        width: right.saturating_sub(left),
+        ..area
+    }
+}
+
+pub(super) fn render(
+    frame: &mut Frame,
+    t: &Tokens,
+    glue: &PickerView<'_>,
+    layout: ListLayout,
+    docked: bool,
+    placed: &mut Option<(u16, u16)>,
+) {
+    let p = glue.picker;
+    let head = crate::from_cells(layout.head);
+    if head.is_empty() {
+        return;
+    }
+    let top = Rect { height: 1, ..head };
+    let fields = if docked {
+        rule(frame, top, t);
+        title(frame, t, glue, top, true)
+    } else if head.height > 1 {
+        title(frame, t, glue, top, false);
+        Rect {
+            y: head.y.saturating_add(1),
+            height: head.height.saturating_sub(1),
+            ..head
+        }
+    } else {
+        head
+    };
+    let replacing = p.replacement_visible;
+    let with_active = replacing && p.field == Field::Replace;
+    let both = replacing && fields.height > 1;
+    let glyph = if p.input_normal() { "▮" } else { "❯" };
+    let inset = u16::from(fields.width > 1);
+    let width = fields.width.saturating_sub(inset);
+    let mut marked = None;
+    for row in 0..fields.height {
+        let with = if both { row == 1 } else { with_active };
+        let active = with == with_active;
+        let (label, input, ink) = if with {
+            (
+                format!("{glyph} With"),
+                &p.replace_input,
+                FieldInk {
+                    literal: EditSide::New.ink(t),
+                    highlights: &[],
+                },
+            )
+        } else {
+            let label = if p.kind == Kind::Search {
+                format!("{glyph} Find")
+            } else {
+                glyph.to_owned()
+            };
+            (
+                label,
+                &p.input,
+                FieldInk {
+                    literal: if replacing {
+                        EditSide::Old.ink(t)
+                    } else {
+                        Style::default().fg(t.text)
+                    },
+                    highlights: glue.query_highlights,
+                },
+            )
+        };
+        let field = project(t, &label, input.text(), input.cursor(), active, width, ink);
+        let x = fields.x.saturating_add(inset);
+        let y = fields.y.saturating_add(row);
+        if !with {
+            marked = field
+                .marked
+                .map(|(column, len)| (column.saturating_add(inset), len));
+        }
+        let mut line = field.line;
+        if inset > 0 {
+            line.spans.insert(0, Span::raw(" "));
+        }
+        if docked {
+            line.spans.push(Span::raw(" "));
+        }
+        frame.render_widget(
+            Paragraph::new(line),
+            Rect::new(fields.x, y, fields.width, 1),
+        );
+        if let Some(column) = field.cursor.filter(|column| *column < width) {
+            crate::place_cursor(frame, placed, (x.saturating_add(column), y));
+        }
+    }
+    let Some(area) = layout.rule.map(crate::from_cells) else {
+        return;
+    };
+    if let (true, Some((column, width)), Some(message)) =
+        (glue.query_diagnosed, marked, p.error.as_ref())
+    {
+        frame.render_widget(
+            Paragraph::new(super::diagnostic_line(t, column, width, message)),
+            area,
+        );
+    } else if !glue.status_row.is_empty() {
+        let status = strop_core::layout::printable_text(glue.status_row);
+        frame.render_widget(
+            Paragraph::new(status.into_owned()).style(Style::default().fg(t.muted)),
+            area,
+        );
+    } else if p.kind != Kind::Files
+        && p.input.text().is_empty()
+        && !p.rows.is_empty()
+        && !p.kind.schema().is_plain()
+    {
+        frame.render_widget(
+            Paragraph::new(p.kind.schema().hint()).style(Style::default().fg(t.muted)),
+            area,
+        );
+    } else {
+        rule(frame, area, t);
+    }
+}

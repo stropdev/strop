@@ -136,7 +136,7 @@ impl Editor {
             .find(|context| context.stamp.session == session)
             .map(|context| context.stamp)
     }
-    pub(super) fn open_search_hit(&mut self, payload: Payload) {
+    pub(super) fn open_search_hit(&mut self, payload: Payload, destination: OpenDestination) {
         let Payload::Grep {
             location,
             line,
@@ -171,9 +171,12 @@ impl Editor {
             match_len,
             text: line_text,
         };
-        self.push_jump();
         self.close_picker();
-        self.request_target(target, super::super::io::OpenIntent::SearchHit(hit));
+        self.request_target_in(
+            target,
+            super::super::io::OpenIntent::SearchHit(hit),
+            destination,
+        );
     }
 
     pub(super) fn new_search_context(

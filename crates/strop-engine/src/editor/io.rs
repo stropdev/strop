@@ -83,6 +83,14 @@ impl OpenIntent {
     }
 }
 
+/// Where a picker result lands, independent of its source coordinate system.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum OpenDestination {
+    Current,
+    Right,
+    Below,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct OpenKey {
     pub path: FileTarget,
@@ -90,6 +98,7 @@ pub struct OpenKey {
     pub revision: BufferRevision,
     pub focus: u64,
     pub intent: OpenIntent,
+    pub destination: OpenDestination,
 }
 
 pub struct Opened {

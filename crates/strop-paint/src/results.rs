@@ -31,38 +31,93 @@ pub fn first_row(picker: &Picker, height: usize) -> usize {
     if picker.kind == Kind::Search {
         picker.scroll_top
     } else {
-        // the window that ends on the selection: the list followed from its top
-        strop_kernel::viewport::follow(0, picker.selected, height, picker.rows.len())
+        // A click within a scrolled list must not move that row out from
+        // under the second press. Reclaim blank space on a taller resize.
+        let len = picker.rows.len();
+        let top = strop_kernel::viewport::clamp_top(picker.scroll_top, height, len);
+        strop_kernel::viewport::follow(top, picker.selected, height, len)
     }
+}
+
+/// One header per run of files, plus the hit and any replacement. The
+/// same run costs one header whether measured forwards or backwards.
+fn shape<'a>(
+    picker: &'a Picker,
+    row: usize,
+    replace: bool,
+    last_file: &mut Option<&'a std::path::Path>,
+) -> Option<(bool, usize)> {
+    let entry = picker.rows.get(row)?;
+    let item = picker.items.get(entry.item)?;
+    if let (Kind::Search, Payload::Grep { location, .. }) = (picker.kind, &item.payload) {
+        let path = location.path.as_path();
+        let header = last_file.replace(path) != Some(path);
+        Some((header, 1usize.saturating_add(usize::from(replace))))
+    } else {
+        Some((false, 1))
+    }
+}
+
+/// Number of display lines, bounded by the largest useful answer. Do not
+/// walk the catalog or allocate the line plan just to size a list.
+pub fn display_height(picker: &Picker, limit: usize) -> usize {
+    if picker.kind != Kind::Search || picker.rows.len() >= limit {
+        return picker.rows.len().min(limit);
+    }
+    let mut last_file = None;
+    let mut height = 0usize;
+    for row in 0..picker.rows.len() {
+        if let Some((header, body)) = shape(picker, row, picker.replacement_visible, &mut last_file)
+        {
+            height = height
+                .saturating_add(body)
+                .saturating_add(usize::from(header));
+            if height >= limit {
+                return limit;
+            }
+        }
+    }
+    height
+}
+
+/// How many logical rows ending at the selection fit. The first displayed
+/// hit always reopens its group, even when we start part way through it.
+pub fn visible_search_rows(picker: &Picker, height: usize) -> usize {
+    debug_assert_eq!(picker.kind, Kind::Search);
+    let mut last_file = None;
+    let mut remaining = height;
+    let mut count = 0usize;
+    for row in (0..=picker.selected).rev() {
+        let Some((header, body)) = shape(picker, row, picker.replacement_visible, &mut last_file)
+        else {
+            break;
+        };
+        let Some(rest) = remaining.checked_sub(body.saturating_add(usize::from(header))) else {
+            break;
+        };
+        remaining = rest;
+        count = count.saturating_add(1);
+    }
+    count.max(1)
 }
 
 /// The lines of a list `height` lines tall, top first.
 pub fn lines(picker: &Picker, replace: bool, height: usize) -> Vec<Line> {
-    let search = picker.kind == Kind::Search;
     let mut out = Vec::with_capacity(height);
     let mut last_file = None;
-    for (row, entry) in picker
-        .rows
-        .iter()
-        .enumerate()
-        .skip(first_row(picker, height))
-    {
+    for row in first_row(picker, height)..picker.rows.len() {
         if out.len() >= height {
             break;
         }
-        let Some(item) = picker.items.get(entry.item) else {
+        let Some((header, body)) = shape(picker, row, replace, &mut last_file) else {
             continue;
         };
-        let mut body: usize = 1;
-        if let (true, Payload::Grep { location, .. }) = (search, &item.payload) {
-            if last_file != Some(&location.path) {
-                last_file = Some(&location.path);
-                out.push(Line {
-                    row,
-                    part: Part::Header,
-                });
-            }
-            body = body.saturating_add(usize::from(replace));
+        // In a one-line viewport prefer the selected hit to its heading.
+        if header && height > 1 {
+            out.push(Line {
+                row,
+                part: Part::Header,
+            });
         }
         for n in 0..body {
             out.push(Line {
@@ -130,6 +185,9 @@ mod tests {
         picker.select(7);
         assert_eq!(row_at(&picker, false, 4, 0), Some(4));
         assert_eq!(row_at(&picker, false, 4, 3), Some(7));
+        picker.reveal_selected(4);
+        picker.select(4);
+        assert_eq!(row_at(&picker, false, 4, 0), Some(4));
         assert_eq!(row_at(&picker, false, 20, 9), Some(9));
         assert_eq!(row_at(&picker, false, 20, 10), None);
     }
@@ -173,6 +231,31 @@ mod tests {
         assert_eq!(row_at(&picker, true, 20, 4), Some(1));
         assert_eq!(lines(&picker, true, 3).len(), 3);
         assert_eq!(row_at(&picker, true, 20, 8), None);
+    }
+
+    #[test]
+    fn measured_and_visible_rows_follow_the_display_lines() {
+        let items = vec![hit("a.rs", 1), hit("a.rs", 2), hit("b.rs", 3)];
+        for replace in [false, true] {
+            let mut picker = ranked(Picker::search(items.clone(), false, replace));
+            let full = if replace { 8 } else { 5 };
+            for height in 1..=10 {
+                assert_eq!(display_height(&picker, height), full.min(height));
+                for selected in 0..3 {
+                    picker.select(selected);
+                    let visible = visible_search_rows(&picker, height);
+                    picker.reveal_selected(visible);
+                    let plan = lines(&picker, replace, height);
+                    assert!(
+                        plan.contains(&Line {
+                            row: selected,
+                            part: Part::Row(0)
+                        }),
+                        "{plan:?}"
+                    );
+                }
+            }
+        }
     }
 
     #[test]

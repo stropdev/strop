@@ -317,6 +317,33 @@ fn files_picker() {
     });
 }
 
+#[test]
+fn files_picker_orders_and_labels_open_files_at_every_design_width() {
+    for (columns, rows) in [(140, 40), (100, 30), (80, 24), (48, 18)] {
+        let root = workspace();
+        let mut editor = editor(&root, ThemeId::Copper);
+        editor.feed_text("A!<esc>");
+        assert!(editor.buf().is_dirty());
+        for name in ["src/render/mod.rs", "README.md"] {
+            editor.open_fixture(&root.path().join(name)).unwrap();
+        }
+        editor.open_picker(strop_picker::Listing::Files);
+        editor.wait_picker();
+        let grid = frame(&mut editor, &mut settle_picker(), (columns, rows));
+        let first: String = crate::row_symbols(&grid, 3).collect();
+        assert!(
+            first.contains("mod.rs") && first.contains("open · last"),
+            "{first}"
+        );
+        let second: String = crate::row_symbols(&grid, 4).collect();
+        assert!(
+            second.contains("statusline.rs") && second.contains("open ●"),
+            "{second}"
+        );
+        assert_golden(&format!("files-open-copper-{columns}x{rows}"), &grid);
+    }
+}
+
 /// 0106: one folder column per list; a name too wide for it stands alone.
 #[test]
 fn files_picker_columns() {

@@ -10,7 +10,7 @@ use std::path::Path;
 use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::Paragraph;
+use ratatui::widgets::{Paragraph, Wrap};
 use ratatui::Frame;
 
 use super::super::card::{band, row_marker};
@@ -24,9 +24,10 @@ mod search;
 #[cfg(test)]
 mod tests;
 
-use file::{file_name_column, file_row};
+use file::file_row;
 pub(in crate::picker) use search::file_count;
 use search::{file_header, search_rows};
+use strop_paint::rows::place::{file_name_column, PlaceRow};
 
 /// The main results list: one display line per logical row, plus a
 /// header line wherever a Search hit opens a new file group; replace
@@ -52,8 +53,13 @@ pub(super) fn render_results(
         ) {
             // 0051 R02: the empty field teaches the vocabulary, read
             // from the surface's schema (0109 decision 7)
-            lines.push(quiet(t, format!(" {}", schema.examples())));
-            lines.push(quiet(t, format!(" {}", schema.bare.describe())));
+            lines.push(quiet(t, schema.examples()));
+            lines.push(quiet(t, schema.bare.describe()));
+            let help = Paragraph::new(lines)
+                .style(Style::default().bg(t.surface))
+                .wrap(Wrap { trim: true });
+            frame.render_widget(help, area);
+            return;
         } else {
             lines.push(quiet(
                 t,
@@ -93,7 +99,7 @@ pub(super) fn render_results(
         lines.push(quiet(t, " edit query"));
     }
     let name_column = if picker.kind == strop_picker::Kind::Files {
-        file_name_column(picker, area.width)
+        file_name_column(picker)
     } else {
         0
     };
@@ -141,7 +147,18 @@ pub(super) fn render_results(
                     symbol_row(t, item, match_cols, area.width, active)
                 }
                 strop_picker::Kind::Files => {
-                    file_row(t, &item.text, match_cols, name_column, area.width, active)
+                    let open = picker.priors.open_file(item).map(|mut file| {
+                        file.last &= picker.input.text().is_empty();
+                        file
+                    });
+                    file_row(
+                        t,
+                        PlaceRow::file(&item.text, open),
+                        match_cols,
+                        name_column,
+                        area.width,
+                        active,
+                    )
                 }
                 strop_picker::Kind::Buffers => buffer_row(t, item, match_cols, area.width, active),
                 strop_picker::Kind::Diagnostics => {

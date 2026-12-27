@@ -1,4 +1,5 @@
 use super::*;
+use crate::editor::io::OpenDestination;
 
 #[test]
 fn external_header_keeps_the_originating_server() {
@@ -7,7 +8,7 @@ fn external_header_keeps_the_originating_server() {
     let mut e = cpp_editor();
     let context = arm_cpp(&mut e, 0, 7, "/proj");
     let target = insert_target(&mut e, "/usr/include/vector.hpp", "// vector\n");
-    e.finish_lsp_jump(target, at_origin(), context);
+    e.finish_lsp_jump(target, at_origin(), context, OpenDestination::Current);
     let carried = e
         .lsp_state
         .jump_contexts
@@ -38,7 +39,7 @@ fn extensionless_header_inherits_the_navigation_language() {
     let mut e = cpp_editor();
     let context = arm_cpp(&mut e, 0, 7, "/proj");
     let target = insert_target(&mut e, "/usr/include/vector", "// no extension\n");
-    e.finish_lsp_jump(target, at_origin(), context);
+    e.finish_lsp_jump(target, at_origin(), context, OpenDestination::Current);
     assert_eq!(
         e.lsp_state
             .jump_contexts
@@ -59,7 +60,7 @@ fn ambiguous_c_header_inherits_cpp_context() {
     let mut e = cpp_editor();
     let context = arm_cpp(&mut e, 0, 7, "/proj");
     let target = insert_target(&mut e, "/usr/include/legacy.h", "// c header\n");
-    e.finish_lsp_jump(target, at_origin(), context);
+    e.finish_lsp_jump(target, at_origin(), context, OpenDestination::Current);
     assert_eq!(
         e.lsp_state
             .jump_contexts
@@ -92,7 +93,7 @@ fn a_second_project_never_switches_an_existing_binding() {
     // jump from the /proj (server 7) document into the shared header
     e.switch_to(origin);
     let context = arm_cpp(&mut e, 0, 7, "/proj");
-    e.finish_lsp_jump(first, at_origin(), context);
+    e.finish_lsp_jump(first, at_origin(), context, OpenDestination::Current);
     assert_eq!(
         e.lsp_state.bindings.get(&first).map(|b| b.server),
         Some(ServerId::new(9)),
@@ -190,6 +191,18 @@ fn symbols_picker(e: &mut Editor, symbols: Vec<strop_lsp::protocol::ProtoSymbol>
     e.handle_lsp_event(LspEvent::Symbols { context, symbols });
     e.wait_analysis();
     e.wait_picker();
+}
+
+#[test]
+fn split_document_symbol_lands_only_in_the_new_view() {
+    let mut e = editor("// source\nfn alpha() {}\n");
+    symbols_picker(&mut e, vec![doc_symbol("alpha", "", "Function", 1)]);
+    e.feed(Key::Alt('v'));
+    assert_eq!(e.panes().len(), 2, "{}", e.message());
+    assert_eq!(e.head(), e.buf().line_start(1) + 3);
+    assert_eq!(e.panes()[0].sels.primary().head, 0);
+    e.feed(Key::CtrlO);
+    assert_eq!(e.head(), 0);
 }
 
 fn mixed_symbols() -> Vec<strop_lsp::protocol::ProtoSymbol> {
@@ -416,6 +429,7 @@ fn goto_completion_uses_target_encoding_and_records_original_jump() {
             column: ServerColumn::new(5),
         },
         context,
+        OpenDestination::Current,
     );
     assert_eq!(e.current(), target);
     assert_eq!(e.head(), 5);
@@ -433,16 +447,20 @@ fn navigation_changed_during_load_does_not_switch_or_consume_new_request() {
         .try_insert(Document::new(Buffer::from_text("target\n")))
         .unwrap();
     let before = (e.current(), e.head());
-    e.finish_lsp_jump(
-        target,
-        ServerPosition {
-            line: LineIndex::new(0),
-            column: ServerColumn::new(2),
-        },
-        old,
-    );
-    assert_eq!((e.current(), e.head()), before);
-    assert!(e.lsp_reply_fresh(&current));
+    for destination in [OpenDestination::Current, OpenDestination::Right] {
+        e.finish_lsp_jump(
+            target,
+            ServerPosition {
+                line: LineIndex::new(0),
+                column: ServerColumn::new(2),
+            },
+            old,
+            destination,
+        );
+        assert_eq!(e.panes().len(), 1);
+        assert_eq!((e.current(), e.head()), before);
+        assert!(e.lsp_reply_fresh(&current));
+    }
 }
 
 #[test]

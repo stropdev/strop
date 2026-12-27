@@ -1,6 +1,6 @@
 use crate::editor::Editor;
 use strop_core::Buffer;
-use strop_paint::geometry::{picker_split, PreparedPicker};
+use strop_paint::geometry::{PreparedPicker, Side};
 use strop_paint::{CellRect, ViewGeometry};
 use strop_picker::{Item, Kind, Payload};
 
@@ -33,136 +33,113 @@ fn picker(kind: Kind, labels: &[&str]) -> Editor {
     editor
 }
 
-fn split(editor: &mut Editor, columns: u16, rows: u16) -> (CellRect, CellRect) {
-    let prepared = prepare(editor, columns, rows);
-    (
-        prepared.results.expect("results"),
-        prepared.preview.expect("preview"),
-    )
-}
-
 #[test]
-fn short_labels_reclaim_list_width_but_long_paths_keep_their_budget() {
-    let mut editor = picker(Kind::Files, &["sample.rs"]);
-    let (short_list, short_preview) = split(&mut editor, 100, 30);
-    assert!(
-        short_preview.width > short_list.width,
-        "short list {short_list:?}, preview {short_preview:?}"
-    );
-    assert_eq!(short_list.width, 28);
-
-    editor.picker.as_mut().unwrap().picker.clear_items();
+fn streaming_rows_grow_to_the_cap_not_the_length_of_their_labels() {
+    let mut editor = picker(Kind::Files, &["sample.rs", "second.rs"]);
+    let before = prepare(&mut editor, 100, 30).layout;
+    assert_eq!(before.list, CellRect::new(0, 3, 100, 3));
+    assert_eq!(before.preview_body(), Some(CellRect::new(0, 7, 100, 22)));
+    editor.feed(strop_core::frontend_input::Key::Down);
+    assert_eq!(prepare(&mut editor, 100, 30).layout, before);
     append(
         &mut editor,
         ["very/long/disambiguating/path/to/a/file/with/a/meaningful/basename.rs".to_string()],
     );
-    let (long_list, long_preview) = split(&mut editor, 100, 30);
-    let (historical, _) = picker_split(CellRect::new(0, 0, 100, 30), Kind::Files, false).unwrap();
-    assert_eq!(long_list, historical);
-    assert!(long_preview.width > 24);
+    assert_eq!(prepare(&mut editor, 100, 30).layout.list.height, 4);
+    append(&mut editor, (0..40).map(|index| format!("{index}.rs")));
+    assert_eq!(prepare(&mut editor, 100, 30).layout.list.height, 11);
+    let wide = prepare(&mut editor, 140, 30).layout;
+    assert_eq!(wide.list, CellRect::new(0, 3, 77, 26));
+    assert_eq!(wide.preview.unwrap().1, Side::Right);
 }
 
 #[test]
-fn streaming_selection_and_repeated_resizes_keep_one_committed_policy() {
-    let mut editor = picker(Kind::Files, &["sample.rs", "second.rs"]);
-    let initial = split(&mut editor, 100, 30);
-    editor.feed(strop_core::frontend_input::Key::Down);
-    assert_eq!(editor.picker().unwrap().picker.selected, 1);
-    assert_eq!(split(&mut editor, 100, 30), initial);
-
-    append(
-        &mut editor,
-        ["other.rs".to_string(), "third.rs".to_string()],
-    );
-    assert_eq!(
-        split(&mut editor, 100, 30),
-        initial,
-        "short streaming batches do not oscillate the columns"
-    );
-
-    for columns in [120, 80, 100, 120, 100] {
-        let (list, preview) = split(&mut editor, columns, 30);
-        // card margin (2 or 0) + border + padding on each side
-        let chrome = if columns >= 100 { 8 } else { 4 };
-        assert_eq!(list.width + preview.width, columns - chrome);
-        assert_eq!(list.x + list.width, preview.x);
-        if columns == 100 {
-            assert_eq!((list, preview), initial);
+fn no_preview_kinds_dock_without_blank_rows() {
+    for kind in [
+        Kind::Branches,
+        Kind::Theme,
+        Kind::Actions,
+        Kind::Buffers,
+        Kind::TabSize,
+        Kind::Diagnostics,
+        Kind::RemoteHosts,
+    ] {
+        let mut editor = picker(kind, &["first", "second"]);
+        for width in [48, 100, 140] {
+            let dock = prepare(&mut editor, width, 30).layout;
+            assert_eq!(dock.head, CellRect::new(0, 26, width, 1), "{kind:?}");
+            assert_eq!(dock.list, CellRect::new(0, 27, width, 2), "{kind:?}");
+            assert_eq!(dock.preview, None);
+            assert_eq!(dock.preview_rule, None);
         }
     }
-
-    let stacked = prepare(&mut editor, 60, 30);
-    let list = stacked.results.unwrap();
-    let preview = stacked.preview.unwrap();
-    assert_eq!(preview.height, 8);
-    assert_eq!(preview.y, list.y + list.height);
-    assert!(prepare(&mut editor, 60, 10).preview.is_none());
-    assert!(prepare(&mut editor, 100, 5).results.is_none());
-    assert_eq!(split(&mut editor, 100, 30), initial);
 }
 
 #[test]
-fn measurement_stops_at_the_admitted_metadata_bound() {
-    let mut editor = picker(Kind::Files, &[]);
-    append(
-        &mut editor,
-        (0..256).map(|index| format!("short-{index}.rs")),
-    );
-    let bounded = split(&mut editor, 100, 30);
-    append(
-        &mut editor,
-        [
-            "a/pathological/late/path/that/is/outside/the/bounded/measurement/sample.rs"
-                .to_string(),
-        ],
-    );
-    assert_eq!(split(&mut editor, 100, 30), bounded);
+fn selection_survives_resize_and_scroll() {
+    let root = tempfile::tempdir().unwrap();
+    let path = root.path().join("source.txt");
+    std::fs::write(&path, "needle in a haystack\n".repeat(40)).unwrap();
+    let mut editor = Editor::new_in(Buffer::from_text(""), root.path().to_path_buf());
+    editor.open_fixture(&path).unwrap();
+    editor.open_search(false);
+    editor.paste_bracketed("needle");
+    editor.wait_picker();
+    for _ in 0..20 {
+        editor.feed(strop_core::frontend_input::Key::Down);
+    }
+    for replace in [false, true] {
+        if replace {
+            editor.feed(strop_core::frontend_input::Key::CtrlT);
+        }
+        for (width, height) in [
+            (140, 30),
+            (100, 30),
+            (80, 24),
+            (48, 10),
+            (129, 6),
+            (130, 6),
+            (1, 1),
+            (0, 0),
+            (140, 40),
+        ] {
+            let previous = editor.picker().unwrap().picker.scroll_top;
+            let layout = prepare(&mut editor, width, height).layout;
+            let p = &editor.picker().unwrap().picker;
+            assert_eq!(p.input.text(), "needle");
+            assert_eq!(p.selected, 20);
+            assert_eq!(p.replacement_visible, replace);
+            if layout.list.height == 0 {
+                assert_eq!(p.scroll_top, previous);
+            } else {
+                let lines =
+                    strop_paint::results::lines(p, replace, usize::from(layout.list.height));
+                assert!(
+                    lines
+                        .iter()
+                        .any(|line| line.row == 20
+                            && line.part == strop_paint::results::Part::Row(0)),
+                    "{layout:?} {lines:?}"
+                );
+            }
+        }
+    }
 }
 
 #[test]
-fn symbol_status_rows_share_the_bounded_allocation() {
-    let mut editor = picker(Kind::WorkspaceSymbols, &["dispatch  · :1"]);
-    let before = split(&mut editor, 100, 30).0;
-    editor
-        .picker
-        .as_mut()
-        .unwrap()
-        .picker
-        .set_pinned(vec![Item {
-            text: "workspace-with-a-long-name  path/to/project · indexing declarations".into(),
-            payload: Payload::ProjectStatus(std::path::PathBuf::from("/project")),
-            badge: None,
-            facts: Default::default(),
-        }]);
-    editor.picker_items_fixture(Vec::new());
-    let after = split(&mut editor, 100, 30).0;
-    assert!(
-        after.width > before.width,
-        "before {before:?}, after {after:?}"
-    );
-    assert_eq!(
-        after.width, 51,
-        "status text remains bounded by the list cap"
-    );
-}
-
-#[test]
-fn empty_error_and_replacement_states_preserve_usable_geometry() {
-    let mut empty = Editor::new(Buffer::from_text(""));
-    empty.open_picker(strop_picker::Listing::Files);
-    let initial = prepare(&mut empty, 100, 30);
-    assert!(initial.results.is_some());
-    assert!(initial.preview.is_some());
-    empty.picker.as_mut().unwrap().picker.streaming = false;
-    empty.picker.as_mut().unwrap().picker.error = Some("source failed".into());
-    assert_eq!(prepare(&mut empty, 100, 30).results, initial.results);
-
-    let mut search = picker(Kind::Search, &["sample.rs:1 · selected source identity"]);
-    let (list, preview) = split(&mut search, 100, 30);
-    assert!(preview.width > list.width);
-    search.picker.as_mut().unwrap().picker.toggle_replacement();
-    let replaced = prepare(&mut search, 100, 30);
-    assert_eq!(replaced.results.unwrap().width, list.width);
-    assert_eq!(replaced.preview.unwrap().x, preview.x);
-    assert_eq!(replaced.results.unwrap().height + 1, list.height);
+fn search_counts_file_headings_and_replacement_lines() {
+    let root = tempfile::tempdir().unwrap();
+    for (name, count) in [("one.txt", 2), ("two.txt", 1)] {
+        std::fs::write(root.path().join(name), "needle\n".repeat(count)).unwrap();
+    }
+    let mut editor = Editor::new_in(Buffer::from_text(""), root.path().to_path_buf());
+    editor.open_search(false);
+    editor.paste_bracketed("needle");
+    editor.wait_picker();
+    let find = prepare(&mut editor, 100, 30).layout;
+    assert_eq!(find.list, CellRect::new(0, 3, 100, 6));
+    editor.feed(strop_core::frontend_input::Key::CtrlT);
+    let replace = prepare(&mut editor, 100, 30).layout;
+    assert_eq!(replace.list, CellRect::new(0, 4, 100, 9));
+    assert_eq!(replace.preview_body(), Some(CellRect::new(0, 14, 100, 15)));
 }

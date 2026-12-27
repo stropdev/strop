@@ -184,7 +184,7 @@ mod tests {
         assert_eq!(e.picker.as_ref().unwrap().picker.items.len(), 3);
         e.feed(strop_core::frontend_input::Key::Tab);
         e.feed_text("bar");
-        e.accept_current_picker();
+        e.feed(strop_core::frontend_input::Key::Enter);
         // the unopened target loads through its owned job, then the
         // review presents — nothing has changed yet
         e.wait_io().unwrap();
@@ -256,7 +256,7 @@ mod tests {
         assert_eq!(e.picker.as_ref().unwrap().picker.items.len(), 2);
         e.feed(strop_core::frontend_input::Key::Tab);
         e.paste_bracketed("fetch_$1_\\1");
-        e.accept_current_picker();
+        e.feed(strop_core::frontend_input::Key::Enter);
         e.wait_io().unwrap();
         let proposal = e.buf().text().to_string();
         assert!(proposal.contains("+fetch_alpha_alpha()"), "{proposal}");
@@ -283,7 +283,7 @@ mod tests {
         assert_eq!(e.picker.as_ref().unwrap().picker.items.len(), 2);
         e.feed(strop_core::frontend_input::Key::Tab);
         e.paste_bracketed("fetch_$1");
-        e.accept_current_picker();
+        e.feed(strop_core::frontend_input::Key::Enter);
         e.wait_io().unwrap();
         e.review_apply_pub();
         assert_eq!(text_of(&e, a_doc), "fetch_alpha()\nfetch_beta()\n");
@@ -311,7 +311,7 @@ mod tests {
         e.open_search(true);
         e.wait_picker();
         e.feed_text("bar");
-        e.accept_current_picker();
+        e.feed(strop_core::frontend_input::Key::Enter);
         e.wait_io().unwrap();
         assert_eq!(e.buf().name.as_deref(), Some("review: replace"));
         let proposal = e.buf().text().to_string();
@@ -381,7 +381,7 @@ mod tests {
         // lands (a directory never reads as a file)
         std::fs::remove_file(&b).unwrap();
         std::fs::create_dir(&b).unwrap();
-        e.accept_current_picker();
+        e.feed(strop_core::frontend_input::Key::Enter);
         e.wait_io().unwrap();
         assert_eq!(e.buf().name.as_deref(), Some("review: replace"));
         let review = e.current();
@@ -408,7 +408,7 @@ mod tests {
         e.wait_picker();
         e.feed(strop_core::frontend_input::Key::Tab);
         e.feed_text("bar");
-        e.accept_current_picker();
+        e.feed(strop_core::frontend_input::Key::Enter);
         e.wait_io().unwrap();
         assert_eq!(e.buf().name.as_deref(), Some("review: replace"));
         // the source moves after the review was prepared
@@ -447,7 +447,7 @@ mod tests {
         e.wait_picker();
         e.feed(strop_core::frontend_input::Key::Tab);
         e.feed_text("bar");
-        e.accept_current_picker();
+        e.feed(strop_core::frontend_input::Key::Enter);
         e.wait_io().unwrap();
         assert_eq!(e.buf().name.as_deref(), Some("review: replace"));
         e.feed_text("q");
@@ -539,7 +539,7 @@ mod tests {
         assert_eq!(p.items.len(), 2, "the guard drops the broken line");
         e.feed(strop_core::frontend_input::Key::Tab);
         e.feed_text("blade");
-        e.accept_current_picker();
+        e.feed(strop_core::frontend_input::Key::Enter);
         e.wait_io().unwrap();
         assert_eq!(e.buf().name.as_deref(), Some("review: replace"));
         let proposal = e.buf().text().to_string();
@@ -577,7 +577,7 @@ mod tests {
         assert_eq!(e.picker.as_ref().unwrap().picker.items.len(), 2);
         e.feed(strop_core::frontend_input::Key::Tab);
         e.feed_text("again");
-        e.accept_current_picker();
+        e.feed(strop_core::frontend_input::Key::Enter);
         // Named refusal: the ambiguity diagnostic, the picker stays
         // open, nothing mutated.
         assert!(

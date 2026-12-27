@@ -291,7 +291,11 @@ impl Editor {
                     );
                     return;
                 }
-                self.jump_to_location(location, context);
+                self.jump_to_location(
+                    location,
+                    context,
+                    crate::editor::io::OpenDestination::Current,
+                );
             }
             LspEvent::Locations {
                 context,
@@ -309,7 +313,11 @@ impl Editor {
                     }
                     1 => {
                         if let Some(location) = items.into_iter().next() {
-                            self.jump_to_location(location, context);
+                            self.jump_to_location(
+                                location,
+                                context,
+                                crate::editor::io::OpenDestination::Current,
+                            );
                         }
                     }
                     count => {

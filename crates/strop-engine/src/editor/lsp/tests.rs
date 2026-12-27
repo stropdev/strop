@@ -669,7 +669,7 @@ mod warm_up {
             assert!(row.text.contains('·'), "{row:?}");
         }
         let jumps = editor.view().jumps.entries.len();
-        editor.accept_current_picker();
+        editor.feed(strop_core::frontend_input::Key::Enter);
         editor.wait_io().unwrap();
         assert_eq!(
             editor.directory().unwrap().location.path,

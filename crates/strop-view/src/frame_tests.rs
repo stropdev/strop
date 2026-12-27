@@ -285,7 +285,18 @@ fn respawn_never_renders_stale_rows() {
     );
     e.feed_text("b"); // respawn: items + rows both clear
     let frame = crate::frame_string(&mut e, 80, 20).unwrap();
-    assert!(frame.contains("replace"), "{frame}");
+    assert!(
+        frame.contains("Find alphab") && frame.contains("With"),
+        "{frame}"
+    );
+    assert!(frame.contains("preparing results…"), "{frame}");
+    assert!(
+        !frame.contains("No matches") && !frame.contains("alpha one"),
+        "{frame}"
+    );
+    e.wait_picker();
+    let settled = crate::frame_string(&mut e, 80, 20).unwrap();
+    assert!(settled.contains("No matches “alphab”"), "{settled}");
 }
 
 /// a bad filter must read as an error in the card, not a silent empty

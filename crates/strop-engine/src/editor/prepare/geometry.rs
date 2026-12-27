@@ -13,9 +13,7 @@ impl Editor {
     pub(super) fn prepare_picker(&self, geometry: ViewGeometry) -> Option<PreparedPicker> {
         let glue = self.picker.as_ref()?;
         Some(strop_paint::geometry::prepare_picker(
-            glue.id.0,
             &glue.picker,
-            self.view.prepared.picker.as_ref(),
             geometry,
         ))
     }

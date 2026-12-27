@@ -57,19 +57,23 @@ fn header<'a>(screen: &'a str, title: &str) -> Option<&'a str> {
         .filter(|s| s.trim_start().starts_with(title.trim_start()))
 }
 
-// Only the left-hand result list counts, not a name in the preview/query/backdrop.
+// Only the result list above the preview counts, not a name in the preview/query/backdrop.
 fn rows(screen: &str) -> impl Iterator<Item = (&str, usize, bool)> {
-    screen.lines().filter_map(|line| {
-        let list = line.split_once('│')?.0.trim();
-        let selected = list.starts_with('▌');
-        let mut words = list.trim_start_matches('▌').split_whitespace();
-        if words.next()? != "fn" {
-            return None;
-        }
-        let name = words.next()?;
-        let line = words.find_map(|w| w.strip_prefix(':')?.parse().ok())?;
-        Some((name, line, selected))
-    })
+    screen
+        .lines()
+        .skip(3)
+        .take_while(|line| !line.starts_with("─ "))
+        .filter_map(|line| {
+            let list = line.trim().trim_end_matches('▐').trim_end();
+            let selected = list.starts_with('▌');
+            let mut words = list.trim_start_matches('▌').split_whitespace();
+            if words.next()? != "fn" {
+                return None;
+            }
+            let name = words.next()?;
+            let line = words.find_map(|w| w.strip_prefix(':')?.parse().ok())?;
+            Some((name, line, selected))
+        })
 }
 
 // The terminal header includes an ellipsis while either the stream or ranking

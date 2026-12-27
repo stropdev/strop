@@ -1,49 +1,49 @@
- symbols                              unknown kind: fnc — did you mean kind:fn? 
-  ❯ kind:fnc gather▏                                                            
-    ^^^^^^^^ unknown kind: fnc — did you mean kind:fn?                          
-  ▌ struct  Modeline          :8  │ src/render/statusline.rs:8                  
-    impl    impl Modeline    :14  │   2  //!                                    
-    meth    gather           :15  │   3  //! Every width is a display cell, ne  
-                                  │   4                                         
-                                  │   5  use std::path::Path;                   
-                                  │   6                                         
-                                  │   7  /// Gather the row.                    
-                                  │▌  8  pub struct Modeline {                  
-                                  │   9      chip: String,                      
-                                  │  10      dirty: bool,                       
-                                  │  11      line: usize,                       
-                                  │  12  }                                      
-                                  │  13                                         
-                                  │  14  impl Modeline {                        
-                                  │  15      fn gather(path: &Path, line: usiz  
-                                  │  16          let chip = format!(" {} ", "N  
-                                  │  17          // the filename must survive   
-                                  │  18          Self { chip, dirty: path.exis  
-                                  │  19      }                                  
+ symbols                             unknown kind: fnc — did you mean kind:fn?  
+ ❯ kind:fnc gather▏                                                             
+   ^^^^^^^^ unknown kind: fnc — did you mean kind:fn?                           
+▌ struct  Modeline                                                          :8  
+  impl    impl Modeline                                                    :14  
+  meth    gather                                                           :15  
                                                                                 
- SYMBOLS    ↑↓ move   esc keys                                                  
+─ src/render/statusline.rs:8 ───────────────────────────────────────────────────
+   3  //! Every width is a display cell, never a character.                     
+   4                                                                            
+   5  use std::path::Path;                                                      
+   6                                                                            
+   7  /// Gather the row.                                                       
+▌  8  pub struct Modeline {                                                     
+   9      chip: String,                                                         
+  10      dirty: bool,                                                          
+  11      line: usize,                                                          
+  12  }                                                                         
+  13                                                                            
+  14  impl Modeline {                                                           
+  15      fn gather(path: &Path, line: usize) -> Self {                         
+  16          let chip = format!(" {} ", "NORMAL");                             
+  17          // the filename must survive truncation                           
+ SYMBOLS    ↑↓ move   ctrl-c close   esc keys                                   
 
-  0: 9:#efebe3/#2a2826+b 28:reset/#2a2826 43:#968f85/#2a2826
-  1: 2:reset/#2a2826 2:#efebe3/#2a2826 8:#ef9584/#2a2826+u 7:#efebe3/#2a2826 1:#e8985f/#2a2826 60:reset/#2a2826
-  2: 4:reset/#2a2826 50:#ef9584/#2a2826 26:reset/#2a2826
-  3: 2:reset/#2a2826 1:#e8985f/#35322f 9:#b5decc/#35322f 8:#efebe3/#35322f 10:reset/#35322f 2:#d0cabf/#35322f 1:reset/#35322f 1:reset/#2a2826 1:#625d57/#2a2826 1:reset/#2a2826 11:#d0cabf/#2a2826 13:#efebe3/#2a2826+b 3:#d0cabf/#2a2826 17:reset/#2a2826
-  4: 3:reset/#2a2826 9:#b5decc/#2a2826 13:#efebe3/#2a2826 4:reset/#2a2826 3:#d0cabf/#2a2826 2:reset/#2a2826 1:#625d57/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 3:#968f85/#2a2826+i 36:reset/#2a2826
-  5: 3:reset/#2a2826 15:#efebe3/#2a2826 11:reset/#2a2826 3:#d0cabf/#2a2826 2:reset/#2a2826 1:#625d57/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 37:#968f85/#2a2826+i 2:reset/#2a2826
-  6: 34:reset/#2a2826 1:#625d57/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 39:reset/#2a2826
-  7: 34:reset/#2a2826 1:#625d57/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 3:#a9c3cf/#2a2826 1:#efebe3/#2a2826 3:#b5decc/#2a2826 2:#d0cabf/#2a2826 4:#efebe3/#2a2826 2:#d0cabf/#2a2826 4:#b5decc/#2a2826 1:#d0cabf/#2a2826 19:reset/#2a2826
-  8: 34:reset/#2a2826 1:#625d57/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 39:reset/#2a2826
-  9: 34:reset/#2a2826 1:#625d57/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 19:#968f85/#2a2826+i 20:reset/#2a2826
- 10: 34:reset/#2a2826 1:#625d57/#2a2826 1:#e8985f/#35322f 5:#efebe3/#35322f+b 3:#a9c3cf/#35322f 1:#efebe3/#35322f 6:#a9c3cf/#35322f 1:#efebe3/#35322f 8:#efebe3/#35322f+b 1:#efebe3/#35322f 1:#d0cabf/#35322f 18:reset/#2a2826
- 11: 34:reset/#2a2826 1:#625d57/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 8:#efebe3/#2a2826 1:#d0cabf/#2a2826 1:#efebe3/#2a2826 6:#b5decc/#2a2826 1:#d0cabf/#2a2826 22:reset/#2a2826
- 12: 34:reset/#2a2826 1:#625d57/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 9:#efebe3/#2a2826 1:#d0cabf/#2a2826 1:#efebe3/#2a2826 4:#b5decc/#2a2826 1:#d0cabf/#2a2826 23:reset/#2a2826
- 13: 34:reset/#2a2826 1:#625d57/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 8:#efebe3/#2a2826 1:#d0cabf/#2a2826 1:#efebe3/#2a2826 5:#b5decc/#2a2826 1:#d0cabf/#2a2826 23:reset/#2a2826
- 14: 34:reset/#2a2826 1:#625d57/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 1:#d0cabf/#2a2826 38:reset/#2a2826
- 15: 34:reset/#2a2826 1:#625d57/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 39:reset/#2a2826
- 16: 34:reset/#2a2826 1:#625d57/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 4:#a9c3cf/#2a2826 1:#efebe3/#2a2826 8:#b5decc/#2a2826 1:#efebe3/#2a2826 1:#d0cabf/#2a2826 24:reset/#2a2826
- 17: 34:reset/#2a2826 1:#625d57/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 4:#efebe3/#2a2826 2:#a9c3cf/#2a2826 1:#efebe3/#2a2826 6:#efebe3/#2a2826+b 1:#d0cabf/#2a2826 4:#efebe3/#2a2826 1:#d0cabf/#2a2826 1:#efebe3/#2a2826 1:#d0cabf/#2a2826 4:#b5decc/#2a2826 1:#d0cabf/#2a2826 5:#efebe3/#2a2826 1:#d0cabf/#2a2826 1:#efebe3/#2a2826 4:#b5decc/#2a2826 2:reset/#2a2826
- 18: 34:reset/#2a2826 1:#625d57/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 8:#efebe3/#2a2826 3:#a9c3cf/#2a2826 6:#efebe3/#2a2826 1:#d0cabf/#2a2826 7:#efebe3/#2a2826 2:#d0cabf/#2a2826 6:#b9cf9b/#2a2826 1:#d0cabf/#2a2826 1:#efebe3/#2a2826 2:#b9cf9b/#2a2826 2:reset/#2a2826
- 19: 34:reset/#2a2826 1:#625d57/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 8:#efebe3/#2a2826 29:#968f85/#2a2826+i 2:reset/#2a2826
- 20: 34:reset/#2a2826 1:#625d57/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 13:#efebe3/#2a2826 1:#d0cabf/#2a2826 5:#efebe3/#2a2826 1:#d0cabf/#2a2826 6:#efebe3/#2a2826 1:#d0cabf/#2a2826 5:#efebe3/#2a2826 1:#d0cabf/#2a2826 4:#efebe3/#2a2826 2:reset/#2a2826
- 21: 34:reset/#2a2826 1:#625d57/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 4:#efebe3/#2a2826 1:#d0cabf/#2a2826 34:reset/#2a2826
- 22: 80:reset/#2a2826
- 23: 10:#1f130b/#b5decc+b 2:reset/#2a2826 2:#efebe3/#2a2826+b 1:reset/#2a2826 4:#968f85/#2a2826 3:reset/#2a2826 3:#efebe3/#2a2826+b 1:reset/#2a2826 4:#968f85/#2a2826 50:reset/#2a2826
+  0: 9:#efebe3/#2a2826+b 27:reset/#2a2826 44:#ef9584/#2a2826
+  1: 1:reset/#2a2826 2:#efebe3/#2a2826 8:#ef9584/#2a2826+u 7:#efebe3/#2a2826 1:#e8985f/#2a2826 61:reset/#2a2826
+  2: 3:reset/#2a2826 50:#ef9584/#2a2826 27:reset/#2a2826
+  3: 1:#e8985f/#35322f 9:#b5decc/#35322f 8:#efebe3/#35322f 58:reset/#35322f 2:#d0cabf/#35322f 1:reset/#35322f 1:reset/#2a2826
+  4: 1:reset/#2a2826 9:#b5decc/#2a2826 13:#efebe3/#2a2826 52:reset/#2a2826 3:#d0cabf/#2a2826 2:reset/#2a2826
+  5: 1:reset/#2a2826 15:#efebe3/#2a2826 59:reset/#2a2826 3:#d0cabf/#2a2826 2:reset/#2a2826
+  6: 80:reset/#2a2826
+  7: 2:#403d39/#2a2826 11:#d0cabf/#2a2826 13:#efebe3/#2a2826+b 3:#d0cabf/#2a2826 51:#403d39/#2a2826
+  8: 1:reset/#2a2826 5:#968f85/#2a2826 53:#968f85/#2a2826+i 21:reset/#2a2826
+  9: 1:reset/#2a2826 5:#968f85/#2a2826 74:reset/#2a2826
+ 10: 1:reset/#2a2826 5:#968f85/#2a2826 3:#a9c3cf/#2a2826 1:#efebe3/#2a2826 3:#b5decc/#2a2826 2:#d0cabf/#2a2826 4:#efebe3/#2a2826 2:#d0cabf/#2a2826 4:#b5decc/#2a2826 1:#d0cabf/#2a2826 54:reset/#2a2826
+ 11: 1:reset/#2a2826 5:#968f85/#2a2826 74:reset/#2a2826
+ 12: 1:reset/#2a2826 5:#968f85/#2a2826 19:#968f85/#2a2826+i 55:reset/#2a2826
+ 13: 1:#e8985f/#35322f 5:#efebe3/#35322f+b 3:#a9c3cf/#35322f 1:#efebe3/#35322f 6:#a9c3cf/#35322f 1:#efebe3/#35322f 8:#efebe3/#35322f+b 1:#efebe3/#35322f 1:#d0cabf/#35322f 53:reset/#2a2826
+ 14: 1:reset/#2a2826 5:#968f85/#2a2826 8:#efebe3/#2a2826 1:#d0cabf/#2a2826 1:#efebe3/#2a2826 6:#b5decc/#2a2826 1:#d0cabf/#2a2826 57:reset/#2a2826
+ 15: 1:reset/#2a2826 5:#968f85/#2a2826 9:#efebe3/#2a2826 1:#d0cabf/#2a2826 1:#efebe3/#2a2826 4:#b5decc/#2a2826 1:#d0cabf/#2a2826 58:reset/#2a2826
+ 16: 1:reset/#2a2826 5:#968f85/#2a2826 8:#efebe3/#2a2826 1:#d0cabf/#2a2826 1:#efebe3/#2a2826 5:#b5decc/#2a2826 1:#d0cabf/#2a2826 58:reset/#2a2826
+ 17: 1:reset/#2a2826 5:#968f85/#2a2826 1:#d0cabf/#2a2826 73:reset/#2a2826
+ 18: 1:reset/#2a2826 5:#968f85/#2a2826 74:reset/#2a2826
+ 19: 1:reset/#2a2826 5:#968f85/#2a2826 4:#a9c3cf/#2a2826 1:#efebe3/#2a2826 8:#b5decc/#2a2826 1:#efebe3/#2a2826 1:#d0cabf/#2a2826 59:reset/#2a2826
+ 20: 1:reset/#2a2826 5:#968f85/#2a2826 4:#efebe3/#2a2826 2:#a9c3cf/#2a2826 1:#efebe3/#2a2826 6:#efebe3/#2a2826+b 1:#d0cabf/#2a2826 4:#efebe3/#2a2826 1:#d0cabf/#2a2826 1:#efebe3/#2a2826 1:#d0cabf/#2a2826 4:#b5decc/#2a2826 1:#d0cabf/#2a2826 5:#efebe3/#2a2826 1:#d0cabf/#2a2826 1:#efebe3/#2a2826 5:#b5decc/#2a2826 1:#d0cabf/#2a2826 1:#efebe3/#2a2826 2:#d0cabf/#2a2826 1:#efebe3/#2a2826 4:#b5decc/#2a2826 1:#efebe3/#2a2826 1:#d0cabf/#2a2826 25:reset/#2a2826
+ 21: 1:reset/#2a2826 5:#968f85/#2a2826 8:#efebe3/#2a2826 3:#a9c3cf/#2a2826 6:#efebe3/#2a2826 1:#d0cabf/#2a2826 7:#efebe3/#2a2826 2:#d0cabf/#2a2826 6:#b9cf9b/#2a2826 1:#d0cabf/#2a2826 1:#efebe3/#2a2826 8:#b9cf9b/#2a2826 2:#d0cabf/#2a2826 29:reset/#2a2826
+ 22: 1:reset/#2a2826 5:#968f85/#2a2826 8:#efebe3/#2a2826 39:#968f85/#2a2826+i 27:reset/#2a2826
+ 23: 10:#1f130b/#b5decc+b 2:reset/#2a2826 2:#efebe3/#2a2826+b 1:reset/#2a2826 4:#968f85/#2a2826 3:reset/#2a2826 6:#efebe3/#2a2826+b 1:reset/#2a2826 5:#968f85/#2a2826 3:reset/#2a2826 3:#efebe3/#2a2826+b 1:reset/#2a2826 4:#968f85/#2a2826 35:reset/#2a2826

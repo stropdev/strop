@@ -1,7 +1,7 @@
 //! A picker that owns the frame clears every cell above the statusline,
 //! so the panes under it are not painted (RFC 2026-11-28 D8): what the
-//! frame shows above the statusline must not depend on them. A floating
-//! picker still shows the dimmed panes around its card.
+//! frame shows above the statusline must not depend on them. A docked
+//! picker still shows the dimmed panes above its title.
 
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer as Grid;
@@ -93,23 +93,32 @@ fn an_owning_picker_shows_nothing_of_the_panes_under_it() {
 }
 
 #[test]
-fn a_floating_picker_keeps_the_panes_around_its_card() {
+fn a_docked_picker_keeps_the_panes_above_its_title() {
     for kind in [Kind::Buffers, Kind::Theme] {
         let (_root, mut editor) = scene(false);
         let grid = frame(&mut editor, kind);
-        let card = crate::from_cells(strop_paint::geometry::picker_card(
-            crate::to_cells(grid.area),
-            kind,
-        ));
-        // the first row's line number, left of the card
-        let left: String = (0..card.x).map(|x| grid[(x, 0)].symbol()).collect();
-        assert!(left.contains('1'), "{kind:?}: {left:?}");
+        let prepared = editor.prepared_view().picker.unwrap();
+        let layout = prepared.layout;
+        assert!(layout.head.y > 0);
+        assert_eq!(layout.list.y, layout.head.y + 1);
+        assert!(layout.preview.is_none());
+        let bottom = prepared.theme_detail.unwrap_or(layout.list);
+        assert_eq!(bottom.y + bottom.height, SIZE.1 - 1);
+        let line = |y| {
+            (0..SIZE.0)
+                .map(|x| grid[(x, y)].symbol())
+                .collect::<String>()
+        };
+        assert!(line(0).contains('1'), "{kind:?}: {}", line(0));
+        let title = line(layout.head.y);
+        assert!(title.starts_with(&format!("─{}", kind.title())), "{title}");
+        assert!(title.contains('❯'), "{title}");
     }
 }
 
 #[test]
 fn picker_keys_only_on_the_bottom_row() {
-    for columns in [100, 80, 48] {
+    for columns in [140, 100, 80, 48] {
         let (_root, mut editor) = scene(false);
         editor.open_picker(Listing::Files);
         editor.wait_picker();
@@ -122,13 +131,20 @@ fn picker_keys_only_on_the_bottom_row() {
                     && bottom.contains(escape),
                 "{frame}"
             );
-            assert!(!bottom.contains("alt-v") && !bottom.contains("alt-s"));
+            if columns >= 100 {
+                assert!(
+                    bottom.contains("alt-v") && bottom.contains("alt-s"),
+                    "{frame}"
+                );
+            }
             assert!(
                 !frame
                     .lines()
                     .take(23)
                     .any(|line| line.contains("ctrl-space")
                         || line.contains("enter open")
+                        || line.contains("alt-v")
+                        || line.contains("alt-s")
                         || line.contains("esc close")
                         || line.contains("esc keys")),
                 "{frame}"

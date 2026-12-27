@@ -1,5 +1,5 @@
 //! Open-request admission, freshness checks, and publication into the editor.
-use super::{Editor, FileTarget, IoEvent, OpenIntent, OpenKey};
+use super::{Editor, FileTarget, IoEvent, OpenDestination, OpenIntent, OpenKey};
 use std::path::PathBuf;
 use strop_core::id::DocumentId;
 use strop_core::worker::{self, Completion, FailureKind, Outcome, Ticket};
@@ -10,6 +10,15 @@ impl Editor {
     }
 
     pub(crate) fn request_target(&mut self, target: FileTarget, intent: OpenIntent) {
+        self.request_target_in(target, intent, OpenDestination::Current);
+    }
+
+    pub(crate) fn request_target_in(
+        &mut self,
+        target: FileTarget,
+        intent: OpenIntent,
+        destination: OpenDestination,
+    ) {
         self.remember_directory_view();
         if target
             .resource_location()
@@ -35,7 +44,7 @@ impl Editor {
                     .into();
             return;
         }
-        let requires_file = intent.requires_file();
+        let requires_file = intent.requires_file() || destination != OpenDestination::Current;
         let browse = matches!(
             intent,
             OpenIntent::Browse | OpenIntent::DirectoryParent { .. }
@@ -75,7 +84,7 @@ impl Editor {
                 .into();
                 return;
             }
-            self.finish_open(id, intent);
+            self.finish_open(id, intent, destination);
             return;
         }
         let request = match self
@@ -94,6 +103,7 @@ impl Editor {
             revision: self.buf().revision(),
             focus: self.focus_epoch,
             intent,
+            destination,
         };
         if !matches!(key.intent, OpenIntent::CollectionSource { .. }) {
             self.io.navigation = Some(request);
@@ -123,6 +133,7 @@ impl Editor {
             target: path,
             browse,
             requires_file,
+            allow_new: destination == OpenDestination::Current,
             client: self.remote_client(),
             reveal: match &ticket.key.intent {
                 OpenIntent::DirectoryParent { child } => Some(child.clone()),
@@ -213,7 +224,21 @@ impl Editor {
                 || (self.directory().is_some() && !self.buf().is_dirty()))
     }
 
-    fn finish_open(&mut self, document: DocumentId, intent: OpenIntent) {
+    /// Only after admission and coordinate checks. Copy before pushing so
+    /// the source pane keeps its own unmodified jumplist.
+    pub(crate) fn begin_jump_in(&mut self, destination: OpenDestination) {
+        if destination != OpenDestination::Current {
+            self.split_view(destination == OpenDestination::Right, self.current());
+        }
+        self.push_jump();
+    }
+
+    fn finish_open(
+        &mut self,
+        document: DocumentId,
+        intent: OpenIntent,
+        destination: OpenDestination,
+    ) {
         self.resolve_indent_for(document);
         match intent {
             OpenIntent::SearchHit(hit) => {
@@ -226,6 +251,7 @@ impl Editor {
                     );
                     return;
                 };
+                self.begin_jump_in(destination);
                 self.jump_land(document, range.start.get());
                 self.discover_git();
                 self.lsp_attach_document(self.current());
@@ -341,12 +367,12 @@ impl Editor {
                     self.message = stale();
                     return;
                 }
-                self.push_jump();
+                self.begin_jump_in(destination);
                 self.jump_land(document, offset.get());
                 self.lsp_attach_document(document);
             }
             OpenIntent::LspLocation { context, position } => {
-                self.finish_lsp_jump(document, position, context)
+                self.finish_lsp_jump(document, position, context, destination)
             }
             OpenIntent::Split { vertical } => self.split_document(vertical, document),
             OpenIntent::Tab => super::super::tabs::open_document(self, document),
@@ -354,6 +380,11 @@ impl Editor {
             // build counts down and assembles when its sources land.
             OpenIntent::CollectionSource { owner } => self.collection_source_ready(owner),
             intent => {
+                if destination != OpenDestination::Current
+                    || matches!(intent, OpenIntent::Grep { .. })
+                {
+                    self.begin_jump_in(destination);
+                }
                 if matches!(intent, OpenIntent::AtLine { .. } | OpenIntent::Grep { .. }) {
                     self.switch_to_target(document);
                 } else {
@@ -520,7 +551,7 @@ impl Editor {
                         self.message = format!("open {}: identity space exhausted", key.path);
                         return;
                     };
-                    if takes_focus {
+                    if takes_focus && key.destination == OpenDestination::Current {
                         self.drop_stale_scratch(id);
                     }
                     self.generation += 1;
@@ -532,7 +563,7 @@ impl Editor {
                     key.intent,
                     OpenIntent::Switch { .. } | OpenIntent::Split { .. } | OpenIntent::Tab
                 );
-                self.finish_open(id, key.intent);
+                self.finish_open(id, key.intent, key.destination);
                 if self.current() == id
                     && matches!(&key.path, FileTarget::Local(_))
                     && user_open

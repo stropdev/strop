@@ -161,7 +161,7 @@ impl Pass {
                 Some(0)
             } else if request.query.is_empty() {
                 Some(if self.reached {
-                    request.priors.standing(&item.text)
+                    request.priors.standing(item)
                 } else {
                     0
                 })
@@ -183,7 +183,7 @@ impl Pass {
                 if request.paths {
                     terms
                         .score_path(&item.text, matcher, matched)
-                        .map(|score| score + request.priors.bonus(&item.text))
+                        .map(|score| score + request.priors.bonus(item))
                 } else {
                     terms.score_text(&item.text, matcher, matched)
                 }

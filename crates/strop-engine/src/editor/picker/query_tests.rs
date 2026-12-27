@@ -101,6 +101,14 @@ fn relative_spelling_keeps_the_dirty_live_preview() {
     editor.feed_text("iunsaved <esc>");
     editor.open_picker(strop_picker::Listing::Files);
     editor.wait_picker();
+    let picker = &editor.picker.as_ref().unwrap().picker;
+    assert!(
+        picker
+            .priors
+            .open_file(picker.current().unwrap())
+            .unwrap()
+            .dirty
+    );
     let (_, _, preview) = editor.picker_preview().unwrap();
     assert!(matches!(preview, PreviewSource::Buffer(document) if document == source));
     assert_eq!(
