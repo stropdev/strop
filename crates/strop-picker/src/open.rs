@@ -20,6 +20,7 @@ pub(super) struct Open {
     rows: HashMap<DocumentId, OpenRow>,
     inventory: HashMap<PathBuf, bool>,
     matched: usize,
+    pub(super) after_close: Option<usize>,
 }
 
 impl Picker {
@@ -28,6 +29,23 @@ impl Picker {
             return None;
         };
         self.open.rows.get(&id)
+    }
+
+    /// Hold the logical row through a rebuilt catalog, including partial
+    /// rankings where that row does not exist yet. User movement takes over.
+    pub fn set_close_index(&mut self, index: Option<usize>) {
+        self.open.after_close = index;
+    }
+
+    pub fn default_non_file(&self) -> bool {
+        self.kind == crate::Kind::Files
+            && self.input.text().is_empty()
+            && !self.selection_moved
+            && self.open.after_close.is_none()
+            && self
+                .current()
+                .and_then(|item| self.open_row(item))
+                .is_some_and(|row| row.detail.is_some())
     }
 
     pub fn extra_open(&self) -> usize {

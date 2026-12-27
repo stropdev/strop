@@ -82,6 +82,67 @@ fn live_terminal_matches_only_its_name_and_cannot_be_closed_from_files() {
 }
 
 #[test]
+fn an_empty_files_query_does_not_accept_a_terminal_before_the_walk_delivers() {
+    let (_root, mut e) = project(&["next.txt"]);
+    let scratch = e.current();
+    e.terminal_fixture(&[("sample", Default::default())], Phase::Running);
+    e.switch_to(scratch);
+    let ticket = own_files_stream(&mut e);
+    settle_ranking(&mut e);
+    e.feed(Key::Enter);
+    assert!(e.picker_open());
+    assert_eq!(e.current(), scratch);
+    e.handle_picker_event(PickerEvent {
+        ticket,
+        msg: PickerMsg::Items(vec![file("next.txt")].into()),
+    });
+    settle_ranking(&mut e);
+    e.wait_io().unwrap();
+    assert_eq!(e.buf().path, Some(e.cwd.join("next.txt")));
+}
+
+#[test]
+fn no_file_does_not_mean_accept_the_terminal_instead() {
+    let (_root, mut e) = project(&[]);
+    let scratch = e.current();
+    let sh = e.terminal_fixture(&[("sample", Default::default())], Phase::Running);
+    e.switch_to(scratch);
+    e.open_picker(Listing::Files);
+    e.wait_picker();
+    e.feed(Key::Enter);
+    assert!(e.picker_open());
+    assert_eq!(e.current(), scratch);
+    assert!(e.message().contains("no file"));
+    e.feed_text("sh<cr>");
+    e.wait_picker();
+    assert_eq!(e.current(), sh);
+}
+
+#[test]
+fn close_keeps_the_middle_index_and_cannot_follow_a_pending_query() {
+    for list in [Listing::Files, Listing::Buffers] {
+        let (_root, mut e) = project(&["a.rs", "b.rs", "c.rs", "d.rs"]);
+        for name in ["a.rs", "b.rs", "c.rs", "d.rs"] {
+            e.open_fixture(&e.cwd.join(name)).unwrap();
+        }
+        e.open_picker(list);
+        e.wait_picker();
+        e.feed(Key::Down);
+        assert_eq!(selected(&e), "b.rs");
+        e.feed(Key::CtrlX);
+        e.wait_picker();
+        assert_eq!(e.picker().unwrap().picker.selected, 1);
+        assert_eq!(selected(&e), "a.rs");
+        let left = e.docs.len();
+        e.feed_text("c.rs");
+        e.feed(Key::CtrlX);
+        e.wait_picker();
+        assert_eq!(selected(&e), "c.rs");
+        assert_eq!(e.docs.len(), left);
+    }
+}
+
+#[test]
 fn no_open_match_moves_the_same_query_to_files_without_opening_it() {
     let (_root, mut e) = project(&["a.rs", "b.rs"]);
     let first = e.open_fixture(&e.cwd.join("a.rs")).unwrap();

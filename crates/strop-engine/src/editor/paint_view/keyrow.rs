@@ -313,6 +313,8 @@ fn picker(editor: &Editor) -> Option<KeyRow> {
             ],
         ));
     }
+    let open_row = matches!(p.kind, Kind::Files | Kind::Buffers)
+        && p.current().and_then(|item| p.open_row(item)).is_some();
     let can_open = glue.can_accept_row();
     let (enter, accepts) = match p.kind {
         Kind::RemoteAddress => (
@@ -371,10 +373,8 @@ fn picker(editor: &Editor) -> Option<KeyRow> {
                 chord("ctrl-d", "^d", "toggle file", 3),
             ]);
         }
-    } else if matches!(p.kind, Kind::Files | Kind::Buffers)
-        && p.current().and_then(|item| p.open_row(item)).is_some()
-    {
-        hints.push(chord("ctrl-x", "^x", "close", 1));
+    } else if open_row && ready && glue.rank_pending.is_none() {
+        hints.push(chord("ctrl-x", "^x", "close", 0));
     } else if p.rows.len() > 1 {
         hints.push(hint("↑↓", "move", 2));
     }
@@ -411,7 +411,11 @@ fn picker(editor: &Editor) -> Option<KeyRow> {
     {
         hints.push(chord("ctrl-space", "^space", "filters", 4));
     }
-    hints.push(chord("ctrl-c", "^c", "close", 0));
+    hints.push(if open_row {
+        chord("ctrl-c", "^c", "cancel", 2)
+    } else {
+        chord("ctrl-c", "^c", "close", 0)
+    });
     hints.push(hint("esc", if normal { "close" } else { "keys" }, 0));
     Some(keys(chip(editor), hints))
 }

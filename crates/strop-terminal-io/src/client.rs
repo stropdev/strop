@@ -47,8 +47,8 @@ pub(crate) struct Client {
     acknowledged: u64,
     geometry_revision: u64,
     effects: Vec<Effect>,
-    /// A resize flipped the VT; the next poll publishes the reflowed frame.
-    resized: bool,
+    /// A newly created or resized VT owes a frame even if a child is silent.
+    frame_due: bool,
 }
 
 /// Emulator settings owned by the embedder rather than the PTY.
@@ -87,7 +87,7 @@ impl Client {
             acknowledged: 0,
             geometry_revision: geometry.revision,
             effects: Vec::new(),
-            resized: false,
+            frame_due: true,
         })
     }
 
@@ -168,7 +168,7 @@ impl Client {
             mark: self.pty.queued(),
         });
         self.geometry_revision = geometry.revision;
-        self.resized = true;
+        self.frame_due = true;
         self.retire();
         Ok(sequence)
     }
@@ -224,7 +224,7 @@ impl Client {
         if self.token.is_cancelled() && self.phase != Phase::Closing {
             self.stop()?;
         }
-        let mut changed = std::mem::take(&mut self.resized);
+        let mut changed = std::mem::take(&mut self.frame_due);
         let mut dirty = changed;
         // Retained input gets its chance on every turn.
         self.pty.flush()?;

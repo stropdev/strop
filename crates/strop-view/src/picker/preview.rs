@@ -46,10 +46,12 @@ pub(super) fn render_preview(
             t,
             rope,
             spans,
-            // An open row already has the bar. Its position labels the
-            // header, but it is not a search hit or jump destination.
-            focus_line.filter(|_| open.is_none()),
-            phase.is_some(),
+            focus_line,
+            match open {
+                Some((_, row)) if row.phase.is_some() => Source::Terminal,
+                Some(_) => Source::Open,
+                None => Source::Place,
+            },
             window.clone(),
             width,
             *tab,
@@ -112,6 +114,13 @@ pub(super) fn render_preview(
 
 use strop_paint::geometry::{number_gutter, preview_source_lines, NUMBER_GAP};
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Source {
+    Terminal,
+    Open,
+    Place,
+}
+
 #[expect(
     clippy::too_many_arguments,
     reason = "highlights one window of a preview from its resolved parts; a parameter struct would only rename them"
@@ -121,7 +130,7 @@ fn highlight_lines_owned(
     rope: &ropey::Rope,
     spans: &[strop_syntax::Span],
     focus_line: Option<usize>,
-    terminal: bool,
+    source: Source,
     window: std::ops::Range<usize>,
     width: usize,
     tab: usize,
@@ -139,6 +148,7 @@ fn highlight_lines_owned(
         .unwrap_or(0)
         .saturating_add(1);
     let numbered = digits.saturating_add(2);
+    let terminal = source == Source::Terminal;
     let gutter = if terminal {
         width.saturating_sub(1).min(2)
     } else if width > full {
@@ -158,7 +168,7 @@ fn highlight_lines_owned(
         }
         let text = text.byte_slice(..end);
         let first_span = spans.partition_point(|span| span.end <= start);
-        let focused = focus_line == Some(line.saturating_add(1));
+        let focused = !terminal && focus_line == Some(line.saturating_add(1));
         let row_bg = if focused { t.raised } else { t.surface };
         let mut spans_out = Vec::new();
         let number_style = Style::default().fg(if focused { t.text } else { t.muted });
@@ -168,8 +178,12 @@ fn highlight_lines_owned(
             number_style
         };
         if gutter > 0 {
-            // the focused line wears the one selected-row idiom (rule 5)
-            spans_out.push(super::super::card::row_marker(focused, t));
+            // A remembered position is not a hit: the bar stays in the list.
+            if focused && source == Source::Open {
+                spans_out.push(Span::raw(" "));
+            } else {
+                spans_out.push(super::super::card::row_marker(focused, t));
+            }
         }
         if terminal {
             if gutter == 2 {
@@ -290,6 +304,8 @@ mod tests {
                     "{lines:?}"
                 );
                 assert!(lines.iter().all(|line| !line.contains('▌')));
+                assert_eq!(grid[(7, pane.y)].bg, tokens().raised);
+                assert_eq!(grid[(7, pane.y + 1)].bg, tokens().surface);
             }
             // the header is the workspace-relative path, never the root
             assert!(lines[0].contains(" source.txt"), "{lines:?}");
@@ -428,7 +444,7 @@ mod tests {
                 &rope,
                 &[],
                 Some(1),
-                false,
+                Source::Place,
                 window,
                 width,
                 4,

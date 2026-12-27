@@ -1,0 +1,14 @@
+settle
+keys :terminal sh<cr>
+settle
+keys <c-\><c-n>:enew<cr>
+settle
+keys iwork in progress<esc>:e docs/search.md<cr>
+settle
+keys 30GA!<esc>:e crates/strop-git/src/status.rs<cr>
+settle
+keys 60G:e crates/strop-view/src/statusline.rs<cr>
+settle
+keys 95G:e crates/strop-engine/src/editor/picker/open.rs<cr>
+settle
+keys 40G

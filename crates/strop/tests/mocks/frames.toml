@@ -354,7 +354,10 @@ exact_rows = [0, 1, 2, 29]
 mask = []
 differences = [8]
 matched = false
-# open seven buffers, `Space b`
+file = "README.md"
+setup = "open-setup.strop"
+script = "open-1.strop"
+terminal_capture = ["open-1.strop"]
 
 [open-2]
 mock = "docs/rfcs/2026-12-25-flow-by-flow-round-two/open-2.svg"
@@ -367,7 +370,10 @@ exact_rows = [0, 1, 2, 29]
 mask = []
 differences = [7, 8]
 matched = false
-# `Space f`
+file = "README.md"
+setup = "open-setup.strop"
+script = "open-2.strop"
+terminal_capture = ["open-2.strop"]
 
 [open-3]
 mock = "docs/rfcs/2026-12-25-flow-by-flow-round-two/open-3.svg"
@@ -380,7 +386,10 @@ exact_rows = [0, 1, 2, 29]
 mask = []
 differences = [7, 8]
 matched = false
-# `Space f`, `sh`
+file = "README.md"
+setup = "open-setup.strop"
+script = "open-3.strop"
+terminal_capture = ["open-3.strop"]
 
 [open-4]
 mock = "docs/rfcs/2026-12-25-flow-by-flow-round-two/open-4.svg"
@@ -393,7 +402,10 @@ exact_rows = [0, 1, 2, 28, 29]
 mask = []
 differences = [8]
 matched = false
-# `Space b`, move to `README.md`, `Ctrl-X`
+file = "README.md"
+setup = "open-setup.strop"
+script = "open-4.strop"
+terminal_capture = ["open-4.strop"]
 
 [open-5]
 mock = "docs/rfcs/2026-12-25-flow-by-flow-round-two/open-5.svg"
@@ -406,7 +418,10 @@ exact_rows = [0, 1, 2, 28, 29]
 mask = []
 differences = [8]
 matched = false
-# `Space b`, move to `search.md`, `Ctrl-X`
+file = "README.md"
+setup = "open-setup.strop"
+script = "open-5.strop"
+terminal_capture = ["open-5.strop"]
 
 [open-6]
 mock = "docs/rfcs/2026-12-25-flow-by-flow-round-two/open-6.svg"
@@ -419,7 +434,10 @@ exact_rows = [0, 1, 2, 3, 29]
 mask = []
 differences = []
 matched = false
-# `Space b`, `edito`
+file = "README.md"
+setup = "open-setup.strop"
+script = "open-6.strop"
+terminal_capture = ["open-6.strop"]
 
 [open-7]
 mock = "docs/rfcs/2026-12-25-flow-by-flow-round-two/open-7.svg"
@@ -432,7 +450,10 @@ exact_rows = [0, 1, 2, 23]
 mask = []
 differences = []
 matched = false
-# `resize 80 24`, `Space b`
+file = "README.md"
+setup = "open-setup.strop"
+script = "open-1.strop"
+terminal_capture = ["open-1.strop"]
 
 [jumps-1]
 mock = "docs/rfcs/2026-12-25-flow-by-flow-round-two/jumps-1.svg"

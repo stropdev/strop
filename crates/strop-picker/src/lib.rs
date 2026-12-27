@@ -501,7 +501,9 @@ impl Picker {
             self.selected = locate(selected, self.selected);
             self.scroll_top = locate(top, self.scroll_top);
         } else {
-            self.selected = if self.input.text().is_empty() {
+            self.selected = if let Some(index) = self.open.after_close {
+                index.min(last)
+            } else if self.input.text().is_empty() {
                 self.resting_row.min(last)
             } else {
                 0

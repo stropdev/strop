@@ -5,19 +5,33 @@ use crate::editor::{ex, feedback::Notice, Document};
 use strop_core::Buffer;
 use strop_paint::{EchoKind, KeyHint};
 
+pub(super) fn report(editor: &mut Editor, kind: EchoKind, text: String) {
+    editor.say(Notice {
+        kind,
+        text,
+        hints: Vec::new(),
+        right: None,
+        second: None,
+    });
+}
+
 pub(super) fn selected(editor: &mut Editor) {
     let Some(glue) = &editor.picker else { return };
     let picker = &glue.picker;
-    if picker.error.is_some() || glue.query_diagnosed() {
+    if glue.rank_pending.is_some() || picker.error.is_some() || glue.query_diagnosed() {
         return;
     }
     let Some(item) = picker.current() else { return };
     let Payload::Buffer(id) = item.payload else {
-        editor.message = "that file is not open".into();
+        report(editor, EchoKind::Warning, "that file is not open".into());
         return;
     };
     let Some(doc) = editor.docs.get(id) else {
-        editor.message = "buffer already closed — reopen the list".into();
+        report(
+            editor,
+            EchoKind::Warning,
+            "buffer already closed — reopen the list".into(),
+        );
         return;
     };
     let name = &item.text;
@@ -58,7 +72,11 @@ pub(super) fn selected(editor: &mut Editor) {
     // continuing interaction, so give the window a buffer to return to.
     if editor.docs.len() == 1 {
         if editor.filesystem.unconfirmed() > 0 {
-            editor.message = format!("{name} stays open — file changes are still unconfirmed");
+            report(
+                editor,
+                EchoKind::Warning,
+                format!("{name} stays open — file changes are still unconfirmed"),
+            );
             return;
         }
         if editor
@@ -66,7 +84,11 @@ pub(super) fn selected(editor: &mut Editor) {
             .try_insert(Document::scratch(Buffer::from_text("")))
             .is_err()
         {
-            editor.message = "document identity space exhausted".into();
+            report(
+                editor,
+                EchoKind::Failed,
+                "document identity space exhausted".into(),
+            );
             return;
         }
     }
@@ -91,7 +113,7 @@ pub(super) fn selected(editor: &mut Editor) {
     editor.set_picker(next);
     editor.picker_input_changed();
     if let Some(glue) = &mut editor.picker {
-        glue.picker.select(index);
-        editor.message = format!("closed {name}");
+        glue.picker.set_close_index(Some(index));
+        report(editor, EchoKind::Message, format!("closed {name}"));
     }
 }

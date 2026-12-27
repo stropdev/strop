@@ -474,13 +474,22 @@ impl Editor {
             }
         }
         let replacing = glue.replacing();
+        let no_file = glue.picker.default_non_file();
         if glue.rank_pending.is_some()
-            || ((replacing || glue.picker.current().is_none()) && glue.picker.streaming)
+            || ((replacing || no_file || glue.picker.current().is_none()) && glue.picker.streaming)
         {
             glue.deferred = Some(Deferred::Open(destination));
             return;
         }
         glue.deferred = None;
+        if no_file {
+            close::report(
+                self,
+                strop_paint::EchoKind::Info,
+                "no file to open — select a buffer or type its name".into(),
+            );
+            return;
+        }
         if replacing {
             self.prepare_search_review();
             return;

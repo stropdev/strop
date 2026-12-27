@@ -36,7 +36,7 @@ Status: adopted on 2026-12-09 with the foundation plan ([RFC](../rfcs/2026-12-09
 | [unsaved.md](unsaved.md) | Leaving, switching and comparing recovery drafts | #1045 |
 | [notices.md](notices.md) | Message text, hints and retained feedback | #501 |
 | [list-layout.md](list-layout.md) | List, prompt and preview geometry | #1039, #1043 |
-| [file-rows.md](file-rows.md) | File order and open-file marks | #1039 |
+| [file-rows.md](file-rows.md) | Files/Buffers shared source, order, marks and close | #1039, #1054 |
 | [list-actions.md](list-actions.md) | Opening in splits and leaving a list | #1039 |
 | [search-continuation.md](search-continuation.md) | Project search in the file; walking search hits, references and diagnostics | #1040, #1066 |
 | [review-rows.md](review-rows.md) | Replacement review rows and hunk navigation | #1041 |

@@ -10,7 +10,10 @@ fn both_lists_show_live_places_at_every_design_width() {
         e.feed_text("14G");
         e.terminal_fixture_at(
             strop_workspace::ResourceLocation::local("/work/strop".into()),
-            &[("$ cargo test", Default::default()), ("running 3 tests", Default::default())],
+            &[
+                ("$ cargo test", Default::default()),
+                ("running 3 tests", Default::default()),
+            ],
             Phase::Running,
         );
         e.open_fixture(&root.path().join("docs/remote.md")).unwrap();
@@ -22,7 +25,11 @@ fn both_lists_show_live_places_at_every_design_width() {
             let grid = frame(&mut e, &mut settle_picker(), (w, h));
             assert_golden(&format!("open-{name}-copper-{w}x{h}"), &grid);
             if w == 100 {
-                let (action, script) = if list == Listing::Files { ("terminal", "sh") } else { ("refused", "<c-x>") };
+                let (action, script) = if list == Listing::Files {
+                    ("terminal", "sh")
+                } else {
+                    ("refused", "<c-x>")
+                };
                 e.feed_text(script);
                 e.wait_picker();
                 let grid = frame(&mut e, &mut settle_picker(), (w, h));

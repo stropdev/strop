@@ -128,26 +128,32 @@ impl Editor {
             0
         };
         rows.extend(others);
+        picker.priors = self.open_priors(files, root, rows.iter().map(|r| r.0));
+        picker.set_open_rows(
+            rows.into_iter()
+                .map(|(_, item, row, path)| (item, row, path)),
+        );
+    }
+
+    fn open_priors(
+        &self,
+        files: bool,
+        root: &ResourceLocation,
+        open: impl Iterator<Item = DocumentId>,
+    ) -> strop_picker::rank::Priors {
         let history = if files && !root.filesystem.is_remote() {
             self.picker_ranking.recent.ranked()
         } else {
             vec![]
         };
         let history = history.into_iter().filter_map(|path| {
-            Some(
-                self.cwd
-                    .join(path)
-                    .strip_prefix(&root.path)
-                    .ok()?
-                    .to_path_buf(),
-            )
+            self.cwd
+                .join(path)
+                .strip_prefix(&root.path)
+                .ok()
+                .map(PathBuf::from)
         });
-        picker.priors =
-            strop_picker::rank::Priors::new(Some(current), rows.iter().map(|r| r.0), history);
-        picker.set_open_rows(
-            rows.into_iter()
-                .map(|(_, item, row, path)| (item, row, path)),
-        );
+        strop_picker::rank::Priors::new(Some(self.current()), open, history)
     }
 
     pub(super) fn buffer_landing(&self, id: DocumentId) -> usize {
@@ -162,31 +168,60 @@ impl Editor {
             .map_or(0, |r| r.offset.min(self.doc(id).buf().len_bytes()))
     }
 
+    /// `space S` (0063 §2): every declaration in the opened scope —
+    /// syntax-fallback tier now, language servers merge in as they
+    /// warm up. The canonical query AST drives admission; ranking is
+    /// local per keystroke.
     pub(crate) fn open_workspace_symbols(&mut self) {
         self.open_picker(Listing::WorkspaceSymbols);
     }
 
-    /// Older records newest-first, the current position marked, then newer records.
+    /// The jumplist as a menu: older records newest-first, the current
+    /// position marked, then newer records; dead documents are filtered.
     pub fn open_jumps_picker(&mut self) {
-        let jumps = &self.view().jumps;
-        let selected = jumps.position.unwrap_or(jumps.entries.len());
-        let mut items = Vec::new();
-        for entry in jumps.entries[..selected].iter().rev() {
-            items.extend(jump_row(self, entry, "  "));
-        }
-        if let Some(entry) = jumps.entries.get(selected) {
-            items.extend(jump_row(self, entry, "  "));
-        }
-        items.extend(jump_row(self, &self.jump_record(), "> "));
-        for entry in &jumps.entries[selected.saturating_add(1).min(jumps.entries.len())..] {
-            items.extend(jump_row(self, entry, "  "));
-        }
+        let items = jump_items(self);
         self.set_picker(PickerGlue::diagnostics(Picker::new(
             Kind::Jumps,
             items,
             false,
         )));
     }
+}
+
+/// Older entries appear newest-first, followed by the selected stored entry,
+/// the synthetic live row and newer entries nearest-first.
+fn jump_items(editor: &Editor) -> Vec<Item> {
+    let jumps = &editor.view().jumps;
+    let selected = jumps.position.unwrap_or(jumps.entries.len());
+    let mut items = Vec::new();
+    for entry in jumps.entries[..selected].iter().rev() {
+        items.extend(jump_row(editor, entry, "  "));
+    }
+    if let Some(entry) = jumps.entries.get(selected) {
+        items.extend(jump_row(editor, entry, "  "));
+    }
+    items.extend(jump_row(editor, &editor.jump_record(), "> "));
+    for entry in &jumps.entries[selected.saturating_add(1).min(jumps.entries.len())..] {
+        items.extend(jump_row(editor, entry, "  "));
+    }
+    items
+}
+
+/// A jump's native path, not the label chosen for display.
+fn document_path(
+    document: &super::super::Document,
+    cwd: &std::path::Path,
+) -> Option<std::sync::Arc<str>> {
+    if let Some(remote) = document.remote_metadata() {
+        return Some(remote.file.to_string().into());
+    }
+    document.buf().path.as_ref().map(|path| {
+        path.strip_prefix(cwd)
+            .unwrap_or(path)
+            .display()
+            .to_string()
+            .into()
+    })
 }
 
 fn terminal_phase_label(phase: &strop_terminal::model::Phase) -> String {
@@ -230,8 +265,7 @@ fn jump_row(
             offset: record.offset,
         },
         facts: ItemFacts {
-            path: (doc.remote_metadata().is_some() || doc.buf().path.is_some())
-                .then(|| name.as_ref().into()),
+            path: document_path(doc, &editor.cwd),
             subject: Some(subject),
             ..ItemFacts::default()
         },

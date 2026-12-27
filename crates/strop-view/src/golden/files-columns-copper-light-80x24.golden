@@ -4,11 +4,11 @@
   Makefile                                                                      
   main.rs                       src/                                           ▐
 ▌ mod.rs                        src/render/                                     
+  statusline.rs                 src/render/                                     
   render.rs                     crates/strop-engine/src/editor/changes/review/  
   remote.md                     docs/                                           
   0081-product-coherence-and-workspace-experience-handoff.md                    
   collection-blocks-vellum-200x50.golden                                        
-  a-file-name-that-is-longer-than-the-whole-row-of-the-list-and-is-cut.md       
 ─ src/render/mod.rs ────────────────────────────────────────────────────────────
    1  //! Rendering root.                                                       
    2  pub mod statusline;                                                       
@@ -29,11 +29,11 @@
   3: 2:reset/#efebe1 8:#1d2320/#efebe1 70:reset/#efebe1
   4: 2:reset/#efebe1 7:#1d2320/#efebe1 23:reset/#efebe1 4:#424943/#efebe1 43:reset/#efebe1 1:#817d74/#efebe1
   5: 1:#9a4a1e/#e2ddd1 1:reset/#e2ddd1 6:#1d2320/#e2ddd1 24:reset/#e2ddd1 11:#424943/#e2ddd1 36:reset/#e2ddd1 1:reset/#efebe1
-  6: 2:reset/#efebe1 9:#1d2320/#efebe1 21:reset/#efebe1 46:#424943/#efebe1 2:reset/#efebe1
-  7: 2:reset/#efebe1 9:#1d2320/#efebe1 21:reset/#efebe1 5:#424943/#efebe1 43:reset/#efebe1
-  8: 2:reset/#efebe1 58:#1d2320/#efebe1 20:reset/#efebe1
-  9: 2:reset/#efebe1 38:#1d2320/#efebe1 40:reset/#efebe1
- 10: 2:reset/#efebe1 71:#1d2320/#efebe1 7:reset/#efebe1
+  6: 2:reset/#efebe1 13:#1d2320/#efebe1 17:reset/#efebe1 11:#424943/#efebe1 37:reset/#efebe1
+  7: 2:reset/#efebe1 9:#1d2320/#efebe1 21:reset/#efebe1 46:#424943/#efebe1 2:reset/#efebe1
+  8: 2:reset/#efebe1 9:#1d2320/#efebe1 21:reset/#efebe1 5:#424943/#efebe1 43:reset/#efebe1
+  9: 2:reset/#efebe1 58:#1d2320/#efebe1 20:reset/#efebe1
+ 10: 2:reset/#efebe1 38:#1d2320/#efebe1 40:reset/#efebe1
  11: 2:#d9d5ca/#efebe1 11:#424943/#efebe1 6:#1d2320/#efebe1+b 1:#424943/#efebe1 60:#d9d5ca/#efebe1
  12: 1:reset/#efebe1 5:#4e5448/#efebe1 19:#1d2320/#efebe1 55:reset/#efebe1
  13: 1:reset/#efebe1 5:#4e5448/#efebe1 19:#1d2320/#efebe1 55:reset/#efebe1

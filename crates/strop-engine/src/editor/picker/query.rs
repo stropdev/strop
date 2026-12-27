@@ -257,6 +257,7 @@ impl Editor {
         if let Some(glue) = self.picker.as_mut() {
             glue.suggestions = None;
             glue.deferred = None;
+            glue.picker.set_close_index(None);
             if kind == Kind::Search && glue.picker.field == strop_picker::Field::Replace {
                 self.search_intent_changed();
                 return;

@@ -39,6 +39,33 @@ fn shows(update: &Update, text: &str) -> bool {
 }
 
 #[test]
+fn a_child_waiting_for_its_first_input_publishes_a_running_frame() {
+    let (mut session, woken) = start("read line");
+    let deadline = Instant::now() + Duration::from_secs(10);
+    loop {
+        let left = deadline
+            .checked_duration_since(Instant::now())
+            .expect("no running frame");
+        woken
+            .recv_timeout(left)
+            .expect("no publication for silent child");
+        let Some(update) = session.take_update() else {
+            continue;
+        };
+        if update.phase == strop_terminal::model::Phase::Starting {
+            continue;
+        }
+        assert_eq!(update.phase, strop_terminal::model::Phase::Running);
+        assert_eq!(update.acknowledged_input, 0);
+        let frame = update.frame.expect("the initial blank grid");
+        assert_eq!((frame.geometry.columns, frame.geometry.rows), (80, 24));
+        assert!(frame.projection.to_string().trim().is_empty());
+        session.stop();
+        break;
+    }
+}
+
+#[test]
 fn appearance_publication_does_not_consume_the_child_input_sequence() {
     let (session, woken) = start(
         "stty -echo; printf READY; read line; printf RECEIVED; read line; printf SECOND; read line",

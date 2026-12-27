@@ -51,13 +51,15 @@ impl Editor {
 
     pub(crate) fn say(&mut self, notice: Notice) {
         self.message.clone_from(&notice.text);
-        self.feedback.notice = Some(notice);
+        self.feedback.notice = Some((self.picker.as_ref().map(|glue| glue.id), notice));
     }
 
     pub(super) fn current_notice(&self) -> Option<&Notice> {
         self.feedback
             .notice
             .as_ref()
+            .filter(|(owner, _)| *owner == self.picker.as_ref().map(|glue| glue.id))
+            .map(|(_, notice)| notice)
             .filter(|notice| !self.message.is_empty() && self.message == notice.text)
     }
 

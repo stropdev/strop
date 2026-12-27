@@ -21,13 +21,10 @@ const EXPLAIN: &[KeyHint] = &[KeyHint {
 /// Files and Buffers can report the outcome of closing a row. A picker
 /// never inherits the document's feedback, diagnostics or I/O status.
 pub fn echo_view(editor: &Editor) -> Option<EchoView<'_>> {
-    if let Some(glue) = editor.picker() {
-        if !matches!(glue.picker.kind, strop_picker::Kind::Files | strop_picker::Kind::Buffers)
-            || editor.message().is_empty()
-        {
-            return None;
-        }
-    } else if editor.terminal_input_active() {
+    if editor.picker().is_some() {
+        return editor.current_notice().map(|notice| notice.view());
+    }
+    if editor.terminal_input_active() {
         return None;
     }
     if !editor.message().is_empty() {

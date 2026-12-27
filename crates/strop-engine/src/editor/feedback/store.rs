@@ -12,8 +12,8 @@ pub(crate) struct FeedbackStore {
     /// `:messages`: every summary this store presented, and the echo row's
     /// ephemeral messages.
     pub(crate) log: super::messages::MessageLog,
-    /// Presentation belongs only to the exact text the command left.
-    pub(crate) notice: Option<super::Notice>,
+    /// Presentation belongs only to the same surface and exact command text.
+    pub(crate) notice: Option<(Option<crate::effect::PickerId>, super::Notice)>,
 }
 
 impl FeedbackStore {
