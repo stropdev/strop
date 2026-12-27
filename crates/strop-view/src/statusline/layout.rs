@@ -52,7 +52,24 @@ const PARTS: usize = 16;
 
 impl Part {
     const fn slot(self) -> usize {
-        self as usize
+        match self {
+            Part::Chip => 0,
+            Part::Rec => 1,
+            Part::Git => 2,
+            Part::Namespace => 3,
+            Part::Dir => 4,
+            Part::Name => 5,
+            Part::Scope => 6,
+            Part::Spec => 7,
+            Part::TerminalFolder => 8,
+            Part::Attention => 9,
+            Part::Visual => 10,
+            Part::Failure => 11,
+            Part::Diag => 12,
+            Part::Indent => 13,
+            Part::Search => 14,
+            Part::Position => 15,
+        }
     }
 }
 

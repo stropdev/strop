@@ -229,13 +229,22 @@ fn picker(editor: &Editor) -> Option<KeyRow> {
     let ready = p.error.is_none() && !glue.query_diagnosed() && !glue.partial_coverage;
     let included = p.rows.len() > p.excluded_count();
     let mut hints = Vec::new();
-    let enter = match p.kind {
-        Kind::RemoteAddress => "connect",
-        Kind::RemoteHosts => "choose",
-        Kind::Theme | Kind::TabSize => "apply",
-        Kind::Branches => "switch",
-        Kind::Actions => "run",
-        Kind::Search if replacing => "review",
+    let can_open = p.error.is_none()
+        && !glue.query_diagnosed()
+        && (selected || p.streaming || glue.rank_pending.is_some());
+    let (enter, accepts) = match p.kind {
+        Kind::RemoteAddress => (
+            "connect",
+            p.error.is_none() && !p.input.text().trim().is_empty(),
+        ),
+        Kind::RemoteHosts => ("choose", can_open),
+        Kind::Theme | Kind::TabSize => ("apply", can_open),
+        Kind::Branches => ("switch", can_open),
+        Kind::Actions => ("run", can_open),
+        Kind::Search if replacing => (
+            "review",
+            ready && !read_only && included && glue.has_replace_target(),
+        ),
         Kind::Files
         | Kind::Buffers
         | Kind::Symbols
@@ -243,16 +252,7 @@ fn picker(editor: &Editor) -> Option<KeyRow> {
         | Kind::Jumps
         | Kind::Diagnostics
         | Kind::Locations
-        | Kind::Search => "open",
-    };
-    let accepts = match p.kind {
-        Kind::RemoteAddress => p.error.is_none() && !p.input.text().trim().is_empty(),
-        Kind::Search if replacing => ready && !read_only && included && glue.has_replace_target(),
-        _ => {
-            p.error.is_none()
-                && !glue.query_diagnosed()
-                && (selected || p.streaming || glue.rank_pending.is_some())
-        }
+        | Kind::Search => ("open", can_open),
     };
     if accepts {
         hints.push(hint("enter", enter, 0));
