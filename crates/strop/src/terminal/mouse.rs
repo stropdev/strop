@@ -4,7 +4,7 @@
 //! the bytes are read, so the engine never reads a clock and a recorded
 //! session replays exactly.
 use std::time::{Duration, Instant};
-use strop_core::frontend_input::{Modifiers, MouseButton, MouseEvent, MouseKind, Wheel};
+use strop_server::input::{Modifiers, MouseButton, MouseEvent, MouseKind, Wheel};
 
 /// Button and drag reports, SGR coordinates.
 pub(super) const CAPTURE: &str = "\x1b[?1002h\x1b[?1006h";

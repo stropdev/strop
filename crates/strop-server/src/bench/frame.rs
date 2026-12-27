@@ -9,24 +9,18 @@
 //! file's unchanged frame, a typed character with its frame, and the
 //! commit log's unchanged frame.
 
-use std::io::{self, Write};
-use std::mem::Discriminant;
+use std::io;
 use std::path::Path;
 use std::time::Duration;
 
-use crossterm::cursor::SetCursorStyle;
-use ratatui::backend::CrosstermBackend;
-use ratatui::layout::Rect;
-use ratatui::{Terminal, TerminalOptions, Viewport};
 use strop_core::frontend_input::Key;
 use strop_core::Buffer;
 
-use super::{gen_source, Drive, Fixture, Op, SETTLE};
+use super::{gen_source, Drive, Fixture, Op, Presenter, SETTLE};
 use crate::editor::events::Request;
 use crate::editor::io::OpenIntent;
 use crate::editor::{Editor, Surface};
-use crate::terminal::present;
-use strop_server::Delivery;
+use crate::Delivery;
 
 const COLUMNS: u16 = 160;
 const ROWS: u16 = 50;
@@ -70,28 +64,14 @@ pub(super) fn best_round(mut round: impl FnMut() -> io::Result<Op>) -> io::Resul
     Ok(best)
 }
 
-/// The terminal's bytes, dropped.
-struct Sink;
-
-impl Write for Sink {
-    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-        Ok(bytes.len())
-    }
-
-    fn flush(&mut self) -> io::Result<()> {
-        Ok(())
-    }
-}
-
 /// One view: the engine's loop for settling, and the measured frames on
 /// a terminal that lives as long as the view.
-struct Live {
+struct Live<P> {
     drive: Drive,
-    terminal: Terminal<CrosstermBackend<io::BufWriter<Sink>>>,
-    sent: Option<Discriminant<SetCursorStyle>>,
+    presenter: P,
 }
 
-impl Live {
+impl<P: Presenter> Live<P> {
     fn open(root: &Path, file: &str) -> io::Result<Self> {
         let mut editor = Editor::new_in(Buffer::from_text(""), root.to_path_buf());
         editor.set_state_dir(None);
@@ -101,16 +81,9 @@ impl Live {
             .request_open(root.join(file), OpenIntent::Switch { readonly: false });
         drive.settle(SETTLE)?;
         drive.wait_until(SETTLE, |editor| editor.git().is_some())?;
-        let terminal = Terminal::with_options(
-            CrosstermBackend::new(present::output(Sink)),
-            TerminalOptions {
-                viewport: Viewport::Fixed(Rect::new(0, 0, COLUMNS, ROWS)),
-            },
-        )?;
         Ok(Self {
             drive,
-            terminal,
-            sent: None,
+            presenter: P::new(COLUMNS, ROWS)?,
         })
     }
 
@@ -129,14 +102,8 @@ impl Live {
     }
 
     fn frame(&mut self) -> io::Result<()> {
-        let session = &mut self.drive.session;
-        present::present(
-            &mut self.terminal,
-            SetCursorStyle::SteadyBlock,
-            &mut self.sent,
-            self.drive.host.take_repaint(),
-            |frame| session.draw(frame, false),
-        )
+        self.presenter
+            .present(&mut self.drive.session, self.drive.host.take_repaint())
     }
 
     /// The unchanged frame, after two to fill both of ratatui's buffers.
@@ -206,7 +173,7 @@ fn repository(fixture: &Fixture) -> io::Result<()> {
 }
 
 /// A scenario that measured some other screen would report a lie.
-fn shows(live: &Live, name: &str, shown: impl Fn(&Editor) -> bool) -> io::Result<()> {
+fn shows<P>(live: &Live<P>, name: &str, shown: impl Fn(&Editor) -> bool) -> io::Result<()> {
     if shown(live.drive.editor()) {
         Ok(())
     } else {
@@ -228,13 +195,13 @@ fn shows(live: &Live, name: &str, shown: impl Fn(&Editor) -> bool) -> io::Result
     }
 }
 
-pub(super) fn run() -> io::Result<()> {
+pub(super) fn run<P: Presenter>() -> io::Result<()> {
     let fixture = Fixture::new("frame")?;
     repository(&fixture)?;
     let root = fixture.dir.clone();
     let mut ops = Vec::new();
 
-    let mut live = Live::open(&root, "src/main.rs")?;
+    let mut live = Live::<P>::open(&root, "src/main.rs")?;
     live.keys(":5000\r")?;
     ops.push(live.steady("file")?);
     live.keys("O")?;
@@ -298,7 +265,7 @@ pub(super) fn run() -> io::Result<()> {
         }),
     ];
     for (name, file, keys, shown) in views {
-        let mut live = Live::open(&root, file)?;
+        let mut live = Live::<P>::open(&root, file)?;
         live.keys(keys)?;
         shows(&live, name, shown)?;
         ops.push(live.steady(name)?);

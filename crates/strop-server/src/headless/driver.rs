@@ -210,7 +210,7 @@ impl Driver {
 
 /// Executes the complete script. Quitting with any unconsumed directive other
 /// than `settle` is an error, not a successfully completed partial script.
-pub fn run_script(
+pub(crate) fn run_script(
     mut editor: Editor,
     script: &str,
     cols: u16,

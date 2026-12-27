@@ -23,7 +23,7 @@ use super::find::within;
 use super::{gen_source, Op};
 use crate::editor::events::Request;
 use crate::editor::Editor;
-use strop_server::Delivery;
+use crate::Delivery;
 
 const LAST_LINE: Duration = Duration::from_secs(1);
 const PATHOLOGICAL: Duration = Duration::from_millis(50);
@@ -56,7 +56,7 @@ pub(super) fn run() -> io::Result<()> {
     let mut text = gen_source(LINES);
     text.push_str("needle_zzz BadValueError\n");
     let megabytes = text.len() as f64 / 1e6;
-    let mut e = strop_editor::editor_in_process_cwd(Buffer::from_text(&text));
+    let mut e = crate::startup::editor_in_process_cwd(Buffer::from_text(&text));
     drop(text);
     let mut literal = Op::new("/needle");
     let mut regex = Op::new("/[A-Z]\\w\\+Error");
@@ -83,7 +83,7 @@ pub(super) fn run() -> io::Result<()> {
 }
 
 pub(super) fn pathological() -> io::Result<()> {
-    let mut e = strop_editor::editor_in_process_cwd(Buffer::from_text(&"a".repeat(1 << 20)));
+    let mut e = crate::startup::editor_in_process_cwd(Buffer::from_text(&"a".repeat(1 << 20)));
     let mut op = Op::new("/\\(a*\\)*b");
     for _ in 0..5 {
         e.feed_text("gg/");

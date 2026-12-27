@@ -113,3 +113,4 @@ All taken by the maintainer on 2026-12-09 (RFC, "Decisions").
 - **D-083** (2026-12-27) Keep the short [card label and group](key-cards.md) on each binding beside the full help text. Use weight rather than colour for keys so the accent still marks position. (#1044, #65)
 - **D-084** (2026-12-27) [`:e file` keeps a changed buffer open](unsaved.md), like Files, so switching preserves text and undo history. Only `:e` without a path asks to reload. (#1045)
 - **D-085** (2026-12-27) Opening a reference or diagnostic keeps the displayed order for the [bracket walk](search-continuation.md). Only a successful landing takes ownership; only Search can change the search register. (#1066)
+- **D-086** (2026-12-27) [Startup](session.md) and benchmark scenarios belong to `strop-server`; the terminal keeps the physical presenter. Prepare before raw mode and connect the event lanes afterwards, so the presentation needs no engine dependency. (#1033)

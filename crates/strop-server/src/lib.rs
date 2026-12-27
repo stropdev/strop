@@ -4,6 +4,7 @@
 //! (docs/specs/session.md).
 #![deny(unreachable_pub)]
 
+pub mod bench;
 pub mod config;
 mod frame_capture;
 mod frames;
@@ -11,43 +12,35 @@ pub mod git;
 mod headless;
 pub mod host;
 mod lane;
+pub mod recording;
 mod replay;
 mod session;
+mod startup;
 #[cfg(feature = "terminal")]
 pub mod terminal;
 mod ui_stdio;
 
 pub use frame_capture::{extend_covered_cells, paint};
 pub use frames::{draw, frame_string};
-pub use headless::run_script;
 pub use replay::{run_full, write_script};
 pub use session::{Delivery, FrameDue, Idle, Session, Step, Turn, WaitError};
+pub use startup::{location, run_script, serve, serve_session, Startup, TerminalStartup};
+pub use strop_engine::keymap::compat_report;
 pub use ui_stdio::{
-    attach, list, negotiate, probe, serve, serve_session, stop, AlreadyRunning, Bound, Listed,
-    Probe, SessionDir, StopOutcome, Transport,
+    attach, list, negotiate, probe, stop, AlreadyRunning, Bound, Listed, Probe, SessionDir,
+    StopOutcome, Transport,
 };
 
-/// Seed the tape and record the start step: what a live driver does once
-/// the editor is configured, before it hands the editor to a session.
-pub fn start(
-    editor: &mut editor::Editor,
-    message: Option<String>,
-    open: Option<editor::trace::drive::StartupOpen>,
-) -> std::io::Result<()> {
-    editor.trace_state();
-    if let Some(message) = message {
-        editor.set_message(message);
-    }
-    if editor.tape().observes() {
-        editor
-            .tape()
-            .seed(&editor::trace::seed::Seed::capture(editor)?)?;
-    }
-    let tick = editor.tape().sample_tick();
-    editor.recorded_action(
-        editor::trace::drive::Action::Start { open, watch: true },
-        tick,
-    )
-}
-
 use strop_engine::{editor, session as engine_session};
+
+/// The requests and reader handles a terminal needs, not worker completions.
+pub mod input {
+    pub use strop_core::frontend_input::{
+        Input, KeyCode, KeyEvent, KeyKind, KeyState, MediaKey, ModifierKey, Modifiers, MouseButton,
+        MouseEvent, MouseKind, Wheel,
+    };
+    pub use strop_engine::editor::{
+        events::{Request, RequestSender, StdinSink},
+        interrupt::{is_interrupt, Interrupt},
+    };
+}

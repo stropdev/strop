@@ -1,9 +1,9 @@
 use super::*;
-use crate::editor::events::Request;
 use strop_core::{
     frontend_input::{notation, Input},
     Buffer,
 };
+use strop_engine::editor::{events::Request, Editor};
 
 #[test]
 fn a_single_turn_flushes_release_yank_and_capture_in_order() {
@@ -45,7 +45,7 @@ impl Write for Sink {
 /// step's own part is the next test.
 #[test]
 fn a_tape_failure_ends_the_loop_with_that_error() {
-    let editor = crate::editor::test_support::remote::io_editor("abc\n");
+    let editor = strop_engine::editor::test_support::remote::io_editor("abc\n");
     editor.tape().finish().unwrap();
     let (mut session, _input) = Session::live(editor);
     // a fixed viewport: the test has no terminal to ask for a size
@@ -69,7 +69,7 @@ fn a_tape_failure_ends_the_loop_with_that_error() {
 /// the frame it opened is closed on the terminal.
 #[test]
 fn a_tape_failure_in_the_frame_step_is_the_error_of_the_paint() {
-    let editor = crate::editor::test_support::remote::io_editor("abc\n");
+    let editor = strop_engine::editor::test_support::remote::io_editor("abc\n");
     editor.tape().finish().unwrap();
     let (mut session, _input) = Session::live(editor);
     let sink = Sink::default();

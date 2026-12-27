@@ -187,6 +187,12 @@ impl Session {
         &mut self.editor
     }
 
+    /// The focused document's title, safe for both the terminal and the bridge.
+    pub fn window_title(&self) -> strop_bridge::Title {
+        let (name, dirty) = strop_engine::editor::paint_view::window_title(&self.editor);
+        strop_bridge::Title::new(&name, dirty)
+    }
+
     /// Where the standard input stream goes, when the editor reads it.
     pub fn stdin_sink(&self) -> Option<StdinSink> {
         self.editor

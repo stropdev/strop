@@ -8,7 +8,7 @@
 
 pub(crate) mod directives;
 mod driver;
-pub use driver::run_script;
+pub(crate) use driver::run_script;
 
 #[cfg(test)]
 mod diff_surface_tests {

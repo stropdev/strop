@@ -8,7 +8,7 @@ use std::{
     path::{Path, PathBuf},
     process::{Command, Stdio},
 };
-use strop_server::{Bound, Listed, Probe, SessionDir, StopOutcome};
+use strop_server::{config::ThemeId, Bound, Listed, Probe, SessionDir, Startup, StopOutcome};
 
 fn directory() -> io::Result<SessionDir> {
     let runtime = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from);
@@ -20,7 +20,7 @@ fn directory() -> io::Result<SessionDir> {
 pub(crate) fn run(
     command: SessionCommand,
     terminal_capture: bool,
-    theme_flag: Option<strop_core::theme::ThemeId>,
+    theme_flag: Option<ThemeId>,
     bridge_log: Option<&Path>,
 ) -> Result<(), Box<dyn Error>> {
     let dir = directory()?;
@@ -40,13 +40,17 @@ pub(crate) fn run(
                 "strop: session {name:?} listening on {}",
                 bound.socket().display()
             );
-            let (mut editor, open, message) =
-                crate::prepared_editor(&path, readonly, false, terminal_capture, theme_flag, true)?;
-            strop_server::start(&mut editor, message, open)?;
-            strop_server::serve_session(editor, bound, bridge_log.map(Path::to_path_buf))?;
+            let startup = Startup {
+                path,
+                readonly,
+                stdin: false,
+                terminal_capture,
+                theme: theme_flag,
+            };
+            strop_server::serve_session(startup, bound, bridge_log.map(Path::to_path_buf))?;
         }
         SessionCommand::Attach { name, path } => {
-            let start = || spawn_server(&name, path.as_ref().and_then(|p| p.path.local_path()));
+            let start = || spawn_server(&name, path.as_ref().and_then(|p| p.local_path()));
             strop_server::attach(
                 &dir,
                 &name,

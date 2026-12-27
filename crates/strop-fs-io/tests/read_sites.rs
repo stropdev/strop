@@ -26,13 +26,10 @@ const EXCEPTIONS: &[(&str, &str)] = &[
     ("strop/src/update.rs", "binary input"),
     ("strop/src/terminal/reader.rs", "binary input"),
     // Developer tooling and golden files
-    ("strop/src/bin/strop-dev/bench.rs", "developer tool"),
-    ("strop/src/bin/strop-dev/bench/felt.rs", "developer tool"),
-    ("strop/src/bin/strop-dev/bench/status.rs", "developer tool"),
-    (
-        "strop/src/bin/strop-dev/bench/open_file.rs",
-        "developer tool",
-    ),
+    ("strop-server/src/bench.rs", "developer tool"),
+    ("strop-server/src/bench/felt.rs", "developer tool"),
+    ("strop-server/src/bench/status.rs", "developer tool"),
+    ("strop-server/src/bench/open_file.rs", "developer tool"),
     ("strop-view/src/golden.rs", "test oracle"),
 ];
 

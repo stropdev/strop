@@ -72,7 +72,7 @@ struct Loop {
 /// (or `strop session stop`), keep running while none is attached, then settle accepted
 /// writes and tell the attached client `Bye(Quit)`. `log_base` names the wire logs, one per
 /// connection (`BASE.1`, `BASE.2`, ...).
-pub fn serve_session(
+pub(crate) fn serve_session(
     mut editor: Editor,
     bound: Bound,
     log_base: Option<PathBuf>,

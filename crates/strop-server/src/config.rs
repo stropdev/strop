@@ -1,6 +1,7 @@
 //! Load the user's config at startup. The engine receives the settings,
 //! not access to the environment or the file.
 
+pub use strop_core::theme::{Rgb, ThemeId};
 use strop_engine::config::Config;
 
 /// Load the user config; errors are returned as a message for the
