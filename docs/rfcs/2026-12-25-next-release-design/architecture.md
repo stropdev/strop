@@ -100,6 +100,8 @@ pub fn apply(outputs: HostOutputs, frontend: &mut impl Frontend) -> io::Result<b
 
 **Proof.** Slice 1: a compile-fail note in the pull request (add a field locally, show the one error), the PTY journeys, and the frame-time benchmark (`strop-dev bench`) before and after. Slice 2: `gate-levels.py` passes with `strop-editor` in the list.
 
+**As built.** D-058 covers host outputs. D-086 puts startup and the benchmark driver in `strop-server`; the physical benchmark sink stays in `strop-dev/screen.rs` and implements `bench::Presenter`. `gate-levels.py` checks both presentations. The terminal prepares before raw mode and connects afterwards ([session spec](../../specs/session.md)).
+
 **Risk.** Slice 1 low. Slice 2 medium, because it follows #500. **Recommendation:** slice 1 in the first week; slice 2 right after #500 pull request 1; if that one slips, slice 2 slips with it.
 
 ## #532 Service model and I/O crates
