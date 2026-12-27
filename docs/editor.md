@@ -96,6 +96,16 @@ more panes. `LSP!` appears only when a language server failed. `Spaces:N` appear
 differs from your default. A line under a search field appears when a
 toggle is on, or when the search is not in the project directory.
 
+On an empty scratch buffer at launch, a borderless welcome screen replaces
+the blank pane (with no tildes) and lists the starting keys — `space f`,
+`space /`, `space e`, `space g g` (with a working-tree summary when known),
+`space ?`, `:w` save and `:q` quit. When a previous place is available, a
+`Last here` row shows it and `Enter` opens it; with none, `Enter` does
+nothing. In idle Normal mode, `Ctrl-C` and `Ctrl-Q` remain unbound and show
+a hint pointing to `:q` (`:q quits`), and `Ctrl-S` shows a hint pointing to
+`:w` (`:w saves`). `Ctrl-C` while a key, count or operator is pending still
+cancels silently.
+
 Messages appear on a row above the status line, and only while there is
 one to show: first the answer to your last key, then any message still
 waiting for you (`✗` failure, `▲` warning, `●` info) with the key that

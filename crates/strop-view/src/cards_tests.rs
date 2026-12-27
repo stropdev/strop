@@ -162,9 +162,19 @@ fn the_cards_paint_from_values_without_an_editor() {
     );
     assert!(!text.contains('─'), "a signature alone has no rule");
 
-    let text = paint(|frame| crate::render_welcome(true, &t, frame));
-    assert!(text.contains("Nothing to configure"), "{text}");
-    assert!(paint(|frame| crate::render_welcome(false, &t, frame))
-        .trim()
-        .is_empty());
+    let welcome = strop_paint::WelcomeView {
+        version: "0.83.0",
+        git_summary: None,
+        last_here: None,
+    };
+    let text = paint(|frame| crate::welcome::render(Some(&welcome), &t, frame, frame.area()));
+    assert!(
+        text.contains("Nothing to configure") && text.contains(":q"),
+        "{text}"
+    );
+    assert!(
+        paint(|frame| crate::welcome::render(None, &t, frame, frame.area()))
+            .trim()
+            .is_empty()
+    );
 }

@@ -134,7 +134,7 @@ impl Editor {
                 self.completion_close(CancelReason::Dismissed);
                 KeyDisposition::Dismissed
             }
-            Key::CtrlL => KeyDisposition::PassThrough,
+            Key::CtrlL | Key::CtrlQ | Key::CtrlS => KeyDisposition::PassThrough,
             Key::Esc => {
                 self.completion_close(CancelReason::Dismissed);
                 KeyDisposition::DismissAndForward

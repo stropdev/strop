@@ -279,6 +279,9 @@ impl Editor {
     /// one frame the recompute takes.
     pub(crate) fn invalidate_git_view(&mut self) {
         self.cancel_hunk_owner();
+        if self.git.is_none() {
+            self.git_work.summary = None;
+        }
         if let Ok(view) = self.scheduler.ids.allocate() {
             self.git_view = view;
         }

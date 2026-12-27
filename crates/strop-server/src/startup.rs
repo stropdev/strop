@@ -96,6 +96,9 @@ impl Startup {
                 }
             }
             editor.load_recent_files();
+            if !self.stdin && self.path.is_none() {
+                editor.populate_welcome_last_here();
+            }
         }
         apply_initial_line(editor, self.path.and_then(|location| location.line));
         Ok(initial)

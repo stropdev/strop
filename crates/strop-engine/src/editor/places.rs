@@ -15,6 +15,14 @@ use strop_core::{
 #[cfg(test)]
 mod tests;
 
+/// The previous place offered on the welcome screen (`Enter` opens it).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct LastHere {
+    pub(crate) path: std::path::PathBuf,
+    pub(crate) line: usize,
+    pub(crate) more_buffers: usize,
+}
+
 #[derive(Default)]
 pub(crate) struct Places {
     /// `Space u` browser state (editor/undo.rs); None when closed.
@@ -31,6 +39,8 @@ pub(crate) struct Places {
     /// g;/g, walk: (index, history depth it was taken at) — a new
     /// commit invalidates the walk.
     pub(crate) change_idx: Option<(usize, usize)>,
+    /// Optional previous place offered on the first-launch welcome screen (#451).
+    pub(crate) last_here: Option<LastHere>,
 }
 
 pub(super) const SEEN_CAP: usize = 64;

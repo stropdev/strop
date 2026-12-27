@@ -9,9 +9,6 @@
 #![deny(unreachable_pub)]
 
 use ratatui::layout::Rect;
-use ratatui::style::{Modifier, Style};
-use ratatui::text::{Line, Span};
-use ratatui::widgets::Paragraph;
 use ratatui::Frame;
 
 #[cfg(test)]
@@ -79,6 +76,7 @@ mod terminal;
 mod terminal_tests;
 #[cfg(test)]
 mod theme_tests;
+mod welcome;
 #[cfg(test)]
 mod welcome_tests;
 mod which_key;
@@ -161,9 +159,9 @@ pub(crate) fn render(
         // the full-area numbers were wrong in splits (0031 R6)
         buffer::render_panes(view, &t, scratch, frame, area, &mut cursor);
         tabline::render(&view.tab_line, &t, frame, area);
-        // The welcome card is part of the pane layer: every card, the echo
+        // The welcome screen is part of the pane layer: every card, the echo
         // row and the statusline paint over it, never the reverse.
-        render_welcome(view.cards.welcome, &t, frame);
+        welcome::render(view.cards.welcome.as_ref(), &t, frame, pane_area);
         echo::render(view.echo.as_ref(), view.caret, &t, frame, area);
     }
     cmdline::render(view.cmdline.as_ref(), &t, frame, area, &mut cursor);
@@ -315,75 +313,4 @@ fn place_buffer_cursor(
     let at = view.caret?;
     place_cursor(frame, cursor, at);
     Some(at)
-}
-
-/// First-launch card: brand + the keys that matter. Only on an
-/// empty scratch buffer — once you're editing, it never intrudes.
-fn render_welcome(shown: bool, t: &Tokens, frame: &mut Frame) {
-    if !shown {
-        return;
-    }
-    let area = frame.area();
-    let keys = [
-        ("space", "everything"),
-        ("space ?", "keybindings"),
-        (":w", "save"),
-    ];
-    let keys_row: usize = keys
-        .iter()
-        .map(|(key, desc)| {
-            strop_paint::clip::width(key) + 2 + 1 + strop_paint::clip::width(desc) + 3
-        })
-        .sum();
-    let tagline = "Vim's keys. Nothing to configure.";
-    // Only keys that do what the card says (0091 B10).
-    let note = "space f finds a file · space / searches the project";
-    let content = keys_row
-        .max(strop_paint::clip::width(note))
-        .max(strop_paint::clip::width(tagline))
-        + 4;
-    // The card is alone on an empty screen: it takes the width its lines
-    // need (clipping the first thing a user reads helps nobody) and
-    // falls back to the 60 % rule only on terminals too narrow for that.
-    let fits = u16::try_from(content)
-        .ok()
-        .filter(|content| content + 4 <= area.width);
-    let (w, h) = (
-        fits.unwrap_or_else(|| card::card_width(content, area.width)),
-        9u16,
-    );
-    if area.width < w + 4 || area.height < h + 4 {
-        return;
-    }
-    let rect = Rect {
-        x: (area.width - w) / 2,
-        y: (area.height - h) / 3,
-        width: w,
-        height: h,
-    };
-    let inner = card::Card::new("").render(frame, rect, t);
-    let mut chips = Vec::new();
-    for (index, (key, desc)) in keys.iter().enumerate() {
-        if index > 0 {
-            chips.push(Span::raw("   "));
-        }
-        chips.push(card::keycap(key, t));
-        chips.push(Span::styled(
-            format!(" {desc}"),
-            Style::default().fg(t.muted),
-        ));
-    }
-    let lines = vec![
-        Line::from(""),
-        Line::from(Span::styled(
-            "strop",
-            Style::default().fg(t.text).add_modifier(Modifier::BOLD),
-        )),
-        Line::from(Span::styled(tagline, Style::default().fg(t.secondary))),
-        Line::from(""),
-        Line::from(chips),
-        Line::from(""),
-        Line::from(Span::styled(note, Style::default().fg(t.muted))),
-    ];
-    frame.render_widget(Paragraph::new(lines), inner);
 }

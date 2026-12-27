@@ -44,6 +44,7 @@ scenarios! {
     mouse_picker_click,
     mouse_tab_click,
     mouse_wheel,
+    newcomer_exits,
     notice,
     open_close,
     open_fallthrough,

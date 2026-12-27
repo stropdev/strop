@@ -169,7 +169,7 @@ impl Editor {
                 }
             }
             Key::CtrlW | Key::CtrlT | Key::CtrlA => {}
-            Key::CtrlF | Key::CtrlB | Key::CtrlV | Key::CtrlCaret => {}
+            Key::CtrlF | Key::CtrlB | Key::CtrlV | Key::CtrlCaret | Key::CtrlQ | Key::CtrlS => {}
             Key::PageUp | Key::PageDown => {}
             Key::CtrlY | Key::CtrlE => {}
             Key::Up | Key::CtrlP => glue.picker.move_by(-1),

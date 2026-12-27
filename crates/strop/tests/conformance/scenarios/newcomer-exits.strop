@@ -1,0 +1,29 @@
+# Welcome screen lists :w and :q; idle Normal Ctrl-C, Ctrl-Q and Ctrl-S show hints.
+#! exits
+resize 100 30
+frame
+#! expect-frame "Vim's keys. Nothing to configure."
+#! expect-frame ":w"
+#! expect-frame ":q"
+keys <c-c>
+frame
+#! expect-frame "Ctrl-C does not quit"
+#! expect-frame ":q quits"
+keys <c-q>
+frame
+#! expect-frame "Ctrl-Q does not quit"
+#! expect-frame ":q quits"
+keys <c-s>
+frame
+#! expect-frame "Ctrl-S does not save"
+#! expect-frame ":w saves"
+resize 60 20
+frame
+#! expect-frame ":q"
+#! expect-frame "Ctrl-S does not save"
+#! expect-frame ":w saves"
+keys d<c-c>
+frame
+#! expect-frame "Vim's keys. Nothing to configure."
+#! expect ":q"
+keys :q<cr>

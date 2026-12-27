@@ -298,6 +298,49 @@ impl Editor {
         self.diags.insert(document, diagnostics);
     }
 
+    /// Whether the first-launch welcome screen covers the active scratch pane.
+    pub(crate) fn welcome_shown(&self) -> bool {
+        matches!(self.cur().source, DocumentSource::Scratch)
+            && self.buf().path.is_none()
+            && self.buf().len_bytes() == 0
+            && !self.picker_open()
+    }
+
+    /// Supply the "Last here" destination shown on the welcome screen.
+    pub fn set_last_here(&mut self, path: PathBuf, line: usize, more_buffers: usize) {
+        self.places.last_here = Some(places::LastHere {
+            path,
+            line,
+            more_buffers,
+        });
+    }
+
+    /// Clear any "Last here" destination shown on the welcome screen.
+    pub fn clear_last_here(&mut self) {
+        self.places.last_here = None;
+    }
+
+    /// Populate "Last here" from the project's most recently visited file when
+    /// starting on the welcome screen without an active session.
+    pub fn populate_welcome_last_here(&mut self) {
+        if !self.welcome_shown() || self.places.last_here.is_some() {
+            return;
+        }
+        if let Some(path) = self.recent_files().latest().map(PathBuf::from) {
+            self.places.last_here = Some(places::LastHere {
+                path,
+                line: 1,
+                more_buffers: 0,
+            });
+        }
+    }
+
+    /// Fixture hook (tests only): plant the welcome screen's git status summary.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn fixture_set_welcome_git_summary(&mut self, summary: Option<String>) {
+        self.git_work.summary = summary;
+    }
+
     /// Fixture hook (tests only): plant the working-tree hunk set
     /// without a git worker round-trip.
     #[cfg(any(test, feature = "test-support"))]
