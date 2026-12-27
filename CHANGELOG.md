@@ -2,6 +2,12 @@
 
 Earlier releases cite designs by number; find the original decision and its delivery issue in the [RFC registry](https://github.com/stropdev/strop/blob/main/docs/rfcs/README.md).
 
+## Unreleased
+
+### Fixed
+
+- **Git hunks** ([#1058](https://github.com/stropdev/strop/issues/1058)). Preview, stage, discard and unstage work on the first press after a save. If the gutter is still computing the diff, the command waits for its result without blocking input. Pressing another key cancels the waiting command.
+
 ## 0.83.0 — 2026-12-26
 
 ### Added
