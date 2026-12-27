@@ -14,7 +14,7 @@ const EXCEPTIONS: &[(&str, &str)] = &[
     ("strop-lsp-io/src/client/wire.rs", "lsp context lines"),
     ("strop-lsp/src/languages.rs", "private state"),
     // Private state: configuration, session, trust, recent files
-    ("strop-engine/src/config.rs", "private state"),
+    ("strop-server/src/config.rs", "private state"),
     ("strop-engine/src/session/persistence.rs", "private state"),
     (
         "strop-remote/src/exec/mod.rs",

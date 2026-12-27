@@ -106,7 +106,7 @@ A store never follows a link at the final name (`O_NOFOLLOW`, `strop-fs/src/loca
 | Git: worktree and object reads | `strop-git/src/revision.rs:43`, `status.rs:377`, `graph.rs:102` | Git's own view; the result is a diff or a status, never a document's text. In the Git I/O crate |
 | Search: grep and the symbol scan | `strop-picker-io/src/grep/disk.rs`, `src/symbols.rs` | the walk reads many files through the searcher; a hit is a row, and opening it goes through the port. In the search I/O crate |
 | Language-server context lines | `strop-lsp-io/src/client/wire.rs:201` | bounded by file count and size; the result is a label |
-| Private state: configuration, session, trust, recent files, recovery drafts, language settings | `config.rs:318`, `session/persistence.rs:13`, `editor/recovery/store.rs`, `strop-lsp/src/languages.rs:293` | not a user's file content; `Job::Persist` and startup values (#500) |
+| Private state: configuration, session, trust, recent files, recovery drafts, language settings | `strop-server/src/config.rs`, `session/persistence.rs:13`, `editor/recovery/store.rs`, `strop-lsp/src/languages.rs:293` | not a user's file content; `Job::Persist` and startup values (#500) |
 | The binary's own inputs: a tape, a script, an update archive | `crates/strop/src/main.rs:45,131`, `replay.rs:18,176`, `update.rs` | read before or outside a session |
 
 Writers have no exception: Git discard goes through the store (#456), and the second writer in `strop-core` is deleted (#493).
@@ -115,7 +115,7 @@ Writers have no exception: Git discard goes through the store (#456), and the se
 
 | ID | Statement | Held by |
 |---|---|---|
-| `FS-1` | No code outside the port and the exceptions above opens a user's file for reading | `test`: `strop-fs/tests/read_sites.rs::only_the_port_and_its_listed_exceptions_open_a_file_for_reading` (the allowlist; an entry that no longer reads fails too) |
+| `FS-1` | No code outside the port and the exceptions above opens a user's file for reading | `test`: `strop-fs-io/tests/read_sites.rs::only_the_port_and_its_listed_exceptions_open_a_file_for_reading` (the allowlist; an entry that no longer reads fails too) |
 | `FS-2` | The observation returned by a read is of the descriptor the text came from, and the file did not change during the read | `test`: `strop-fs/src/read.rs::replacing_the_path_after_the_open_reads_the_file_that_was_opened`, `::writing_to_the_file_during_the_read_is_busy` |
 | `FS-3` | A read returns the file byte for byte, or nothing: text that is not UTF-8, a broken link and a cancelled read return no rope | `test`: `editor/io/local_tests.rs::a_file_larger_than_one_read_opens_byte_for_byte`, `::a_file_that_is_not_utf8_is_refused_and_the_buffer_kept`, `::a_broken_symlink_is_a_typed_failure_not_a_new_file`, `::a_cancelled_read_stops_without_a_rope` |
 | `FS-4` | A read over its limit is refused, also when the file grows while it is read | `test`: `strop-fs/src/read.rs::a_file_over_the_limit_is_refused`, `::a_file_that_grows_past_the_limit_while_it_is_read_is_still_refused` |

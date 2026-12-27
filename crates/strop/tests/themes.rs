@@ -86,6 +86,18 @@ fn cell(frame: &Value, column: usize, row: usize) -> &Value {
 const SOURCE: &str = "buffer \"theme sample\\n\"\nresize 90 24\nsettle 5000\nframe\n";
 
 #[test]
+fn config_prints_the_user_file_and_its_theme_to_stdout() {
+    let dir = tempfile::tempdir().unwrap();
+    configure(dir.path(), "copper-light");
+    let stdout = successful(command(dir.path()).arg("config").output().unwrap());
+    let path = dir.path().join("config/strop/config.toml");
+    assert!(stdout.starts_with(&format!("strop config ({}):\n", path.display())));
+    let theme = stdout.lines().find(|line| line.starts_with("  theme "));
+    let row = theme.expect("the theme row");
+    assert_eq!(row.split_whitespace().nth(2), Some("copper-light"), "{row}");
+}
+
+#[test]
 fn a_fresh_editor_uses_copper_and_can_switch_to_light() {
     let dir = tempfile::tempdir().unwrap();
     let script = format!("{SOURCE}keys :theme copper-light<cr>\nframe\n");

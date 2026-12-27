@@ -4,6 +4,7 @@
 //! (docs/specs/session.md).
 #![deny(unreachable_pub)]
 
+pub mod config;
 mod frame_capture;
 mod frames;
 pub mod git;

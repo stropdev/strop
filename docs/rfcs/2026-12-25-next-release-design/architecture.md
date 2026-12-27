@@ -18,7 +18,7 @@ Checked on the branch this RFC was written on (main plus the round-two RFC), 202
 | Engine depends on I/O crates | `strop-core-io`, `strop-git-io`, `strop-lsp-io`, `strop-fs-io`, `strop-trace-io`; `strop-picker-io` optional | `crates/strop-engine/Cargo.toml` |
 | Engine baseline entries | TAU-A001 19, G001 6, C001 2, O001 1, T002 2 | `tauten-baseline.json` |
 | `async_pending` | the ticket table, `remote_work_pending()`, the resolution queue | `crates/strop-engine/src/editor/events.rs:282` |
-| `Command::new` in engine production code | one | `crates/strop-engine/src/config.rs:443` |
+| `Command::new` in engine production code | none | the one in `crates/strop-engine/src/config.rs` was test-only (see #500 as built) |
 | `unreachable_pub` not enabled | `strop-engine`, `strop-core-io`, `strop-picker-io`, the `strop` binary crate | their `lib.rs` / `main.rs` |
 | Git port (#532) | written, pull request #1024 open, checks green on 2026-12-21, needs a rebase | `services/532-git` |
 | `presentation` list | `["strop-gui"]` | `Cargo.toml`, `[workspace.metadata.strop.gate]` |
@@ -145,6 +145,8 @@ The six pull requests of [state.md](../../specs/state.md):
 | 4 | Clipboard, the shell process, native open | medium | after #1062 |
 | 5 | The local namespace and the watcher subscription, behind the file port | medium | with or after #532 files |
 | 6 | The channel's thread side; the engine's baseline entries go; the engine joins the `clean` list | **endangers the release**: it is the last step and depends on all of the above and on #532 | last; slips if any earlier slice slipped |
+
+**As built (D-076, pull request 1).** The server loads the user file. The only `Command::new` in `config.rs` re-ran a test to capture stdout, not a production command. The engine now tests the formatted report directly; the CLI prints it.
 
 **Proof per slice.** The engine's baseline entries for the moved sites are removed in the same pull request (never by raising the baseline); engine tests, the Neovim comparison (`crates/strop/tests/differential/`), goldens and tapes unchanged.
 
