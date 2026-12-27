@@ -181,6 +181,7 @@ fn echo_row_wraps() {
     });
 }
 
+mod jumps;
 mod open;
 mod unsaved;
 

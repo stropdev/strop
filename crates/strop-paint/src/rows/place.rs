@@ -1,4 +1,4 @@
-//! Files and Buffers share the same cells. Split only the visible path,
+//! Files, Buffers and Jumps measure places in cells. Split only the visible path,
 //! never the native target. A terminal or draft matches its name alone.
 use crate::clip::width;
 use strop_picker::{Kind, OpenRow, Picker};
@@ -105,6 +105,53 @@ impl<'a> PlaceRow<'a> {
             folder_room,
             line,
             marks,
+        }
+    }
+}
+
+/// Jump columns start after the marker and its space. Distances share a
+/// column even when the longest one is scrolled off the screen. The trail
+/// itself is bounded (100 entries). The folder yields after the excerpt.
+#[derive(Clone, Copy, Debug)]
+pub struct JumpColumns {
+    pub name: usize,
+    pub folder: usize,
+    pub excerpt: Option<usize>,
+}
+
+impl JumpColumns {
+    pub fn measure(picker: &Picker, cells: u16) -> Self {
+        let mut lead = 7;
+        let mut place = 20;
+        let mut folder = 0;
+        for row in picker
+            .rows
+            .iter()
+            .filter_map(|row| picker.jump_row(row.item))
+        {
+            lead = lead.max(width(&row.lead));
+            let digits = row
+                .line
+                .checked_ilog10()
+                .and_then(|n| usize::try_from(n).ok())
+                .unwrap_or(0);
+            // The colon and the units digit add two to the log.
+            place = place.max(width(&row.name).saturating_add(digits).saturating_add(2));
+            folder = folder.max(width(&row.folder));
+        }
+        let name = 2usize.saturating_add(lead).saturating_add(GAP);
+        let folder_start = name.saturating_add(place.min(30)).saturating_add(GAP);
+        let text = if folder == 0 {
+            folder_start
+        } else {
+            folder_start
+                .saturating_add(folder.min(38))
+                .saturating_add(GAP)
+        };
+        Self {
+            name,
+            folder: folder_start,
+            excerpt: (text.saturating_add(10) <= usize::from(cells)).then_some(text),
         }
     }
 }

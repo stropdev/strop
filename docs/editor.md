@@ -594,7 +594,13 @@ Each pane has its own jump list of 100 entries; a split starts with a copy.
 `Ctrl-O` and `Ctrl-I` go back and forward through it, and put the cursor,
 the scroll position and any extra cursors back as they were. Jumping
 somewhere new from the middle of the list does not throw away the newer
-entries. `Space u` opens the undo history as a tree: Enter goes to that
+entries. The message above the modeline tells you where you landed and how
+many places remain. `Space j` or `:jumps` opens the list, newest first.
+`here` is your current place. `2 back` is where `2 Ctrl-O` would take you;
+`2 ahead` means `2 Ctrl-I`. Enter opens the selected place. A closed file
+is reopened if it is still available.
+
+`Space u` opens the undo history as a tree: Enter goes to that
 state of the text, `q` closes.
 
 Files on SSH hosts, terminals and buffers with no file are not reopened

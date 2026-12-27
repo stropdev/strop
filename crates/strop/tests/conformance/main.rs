@@ -32,6 +32,8 @@ scenarios! {
     hunk_first,
     hunk_rail,
     hunk_scrollbar,
+    jump_count,
+    jump_trail,
     key_cards,
     list_exit,
     mouse_capture_off,

@@ -15,6 +15,7 @@ mod save;
 mod session;
 #[cfg(test)]
 mod store_tests;
+pub use super::jumps::JumpRequest;
 use super::{Document, Editor};
 use crate::files::FileTarget;
 use std::collections::HashMap;
@@ -60,6 +61,7 @@ pub enum OpenIntent {
         column: strop_picker::SymbolColumn,
     },
     SearchHit(super::picker::ReplacementHit),
+    Jump(JumpRequest),
     LspLocation {
         context: strop_lsp::ReplyContext,
         position: strop_lsp::ServerPosition,
@@ -77,6 +79,7 @@ impl OpenIntent {
             Self::AtLine { .. }
                 | Self::Grep { .. }
                 | Self::SearchHit(_)
+                | Self::Jump(_)
                 | Self::LspLocation { .. }
                 | Self::Symbol { .. }
         )

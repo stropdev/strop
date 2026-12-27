@@ -98,6 +98,9 @@ impl Editor {
                 .into();
                 return;
             }
+            if matches!(&intent, OpenIntent::Jump(jump) if !jump.fresh(self, &path)) {
+                return;
+            }
             self.finish_open(id, intent, destination, visit);
             return;
         }
@@ -121,7 +124,7 @@ impl Editor {
         };
         let allow_new = destination == OpenDestination::Current
             && visit.is_none()
-            && !matches!(key.intent, OpenIntent::SearchHit(_));
+            && !matches!(key.intent, OpenIntent::SearchHit(_) | OpenIntent::Jump(_));
         if !matches!(key.intent, OpenIntent::CollectionSource { .. }) {
             self.io.navigation = Some(Navigation { request, visit });
         }
@@ -238,9 +241,13 @@ impl Editor {
         !self.docs.is_empty()
             && self.current() == key.origin
             && self.focus_epoch == key.focus
-            && (self.buf().readonly
-                || self.buf().revision() == key.revision
-                || (self.directory().is_some() && !self.buf().is_dirty()))
+            && if let OpenIntent::Jump(jump) = &key.intent {
+                self.buf().revision() == key.revision && jump.fresh(self, &key.path)
+            } else {
+                self.buf().readonly
+                    || self.buf().revision() == key.revision
+                    || (self.directory().is_some() && !self.buf().is_dirty())
+            }
     }
 
     /// Only after admission and coordinate checks. Copy before pushing so
@@ -260,7 +267,11 @@ impl Editor {
         visit: Option<Visit>,
     ) {
         self.resolve_indent_for(document);
+        if !matches!(intent, OpenIntent::Jump(_)) {
+            self.rebind_file_jumps(document);
+        }
         match intent {
+            OpenIntent::Jump(jump) => jump.finish(self, document, destination),
             OpenIntent::SearchHit(hit) => {
                 let Some(at) = visit
                     .as_ref()
@@ -499,6 +510,12 @@ impl Editor {
                     self.finish_refresh(key.origin, opened.document);
                     return;
                 }
+                if matches!(key.intent, OpenIntent::Jump(_))
+                    && (opened.canonical != key.path || !opened.document.matches_target(&key.path))
+                {
+                    self.message = "jump target changed — reopen the list".into();
+                    return;
+                }
                 if !self.cur().matches_target(&opened.canonical) {
                     opened.document.set_return_point(self.jump_record());
                 }
@@ -590,7 +607,10 @@ impl Editor {
                         self.message = format!("open {}: identity space exhausted", key.path);
                         return;
                     };
-                    if takes_focus && key.destination == OpenDestination::Current {
+                    if takes_focus
+                        && key.destination == OpenDestination::Current
+                        && !matches!(key.intent, OpenIntent::Jump(_))
+                    {
                         self.drop_stale_scratch(id);
                     }
                     self.generation += 1;

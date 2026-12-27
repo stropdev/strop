@@ -69,6 +69,20 @@ impl Editor {
         self.request_target(target, OpenIntent::Refresh);
         true
     }
+    /// A pending jump is a traversal from a particular place, not a request
+    /// to switch files after the user has moved on to another command.
+    pub(in crate::editor) fn cancel_jump_open(&mut self) {
+        if self
+            .io
+            .navigation
+            .as_ref()
+            .and_then(|nav| self.io.open.get(&nav.request))
+            .is_some_and(|key| matches!(key.intent, OpenIntent::Jump(_)))
+        {
+            self.cancel_open(CancelReason::Superseded);
+        }
+    }
+
     /// Revoke before signalling; queued success can no longer own navigation.
     pub(crate) fn cancel_open(&mut self, reason: CancelReason) -> bool {
         let Some(super::Navigation { request, .. }) = self.io.navigation.take() else {

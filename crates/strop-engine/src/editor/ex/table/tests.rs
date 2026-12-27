@@ -41,6 +41,8 @@ fn overlapping_abbreviations_name_vims_command() {
         ("co", "copy"),
         ("cc", "cc"),
         ("cn", "cnext"),
+        ("j", "join"),
+        ("ju", "jumps"),
         ("m", "move"),
         ("ma", "mark"),
         ("marks", "marks"),
@@ -116,6 +118,7 @@ fn a_listed_key_does_what_its_command_does() {
         );
         // a start where the command has something to do
         let setup = match command.name() {
+            "jumps" => "G",
             "undo" => "x",
             "redo" => "xu",
             "close" | "only" => "<c-w>v",

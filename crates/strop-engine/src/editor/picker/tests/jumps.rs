@@ -1,87 +1,168 @@
-//! The jumplist as a menu (0047 §2).
+//! The jumplist as a menu (0047 §2, #1055).
 
 use super::super::*;
-use strop_core::Buffer;
+use strop_core::{frontend_input::Key, Buffer};
+
+fn rows(picker: &Picker) -> Vec<(&str, usize)> {
+    picker
+        .rows
+        .iter()
+        .map(|rank| {
+            let row = picker.jump_row(rank.item).unwrap();
+            (row.lead.as_str(), row.line)
+        })
+        .collect()
+}
 
 #[test]
 fn jumps_picker_walks_history_and_ctrl_o_returns() {
-    // Older entries are newest-first, the current position is marked,
-    // and accepting an entry records the spot so ctrl-o returns.
     let mut e = Editor::new(Buffer::from_text("one\ntwo\nthree\nfour\n"));
-    e.feed_text("G"); // jump to line 4
-    e.feed_text("gg"); // jump back to line 1
+    e.feed_text("Ggg");
+    let history = e.view().jumps.clone();
     e.open_jumps_picker();
     e.wait_picker();
-    let glue = e.picker.as_ref().unwrap();
-    let texts: Vec<&str> = glue.picker.items.iter().map(|i| i.text.as_str()).collect();
-    assert_eq!(texts.len(), 3, "two jumps + the current row: {texts:?}");
-    assert!(
-        texts[0].contains(":4") && texts[0].contains("four"),
-        "newest past entry first: {texts:?}"
-    );
-    assert!(
-        texts[2].starts_with("> "),
-        "the current row is marked: {texts:?}"
-    );
-    e.feed(strop_core::frontend_input::Key::Enter);
-    assert!(!e.picker_open(), "accept closes the picker");
-    assert_eq!(e.buf().line_of(e.head()), 3, "landed on the accepted entry");
-    e.feed(strop_core::frontend_input::Key::CtrlO);
+    let picker = &e.picker.as_ref().unwrap().picker;
+    assert_eq!(rows(picker), [("here", 1), ("1 back", 4)]);
+    assert_eq!(picker.selected, 1);
+    assert_eq!(e.view().jumps, history, "opening does not snapshot");
+    e.feed(Key::Enter);
+    assert!(!e.picker_open());
+    assert_eq!(e.buf().line_of(e.head()), 3);
+    e.feed(Key::CtrlO);
+    assert_eq!(e.head(), 0, "Ctrl-O returns to the picker origin");
+}
+
+fn witness() -> Editor {
+    let mut e = Editor::new(Buffer::from_text("one\nword two\nword three\nword four\n"));
+    e.feed_text("/word<cr>nn");
+    for _ in 0..3 {
+        e.feed(Key::CtrlO);
+    }
+    e.feed(Key::Tab);
+    e
+}
+
+#[test]
+fn search_repeat_three_back_one_ahead_lists_here_once() {
+    let mut e = witness();
+    e.feed_text(" j");
+    e.wait_picker();
+    let picker = &e.picker.as_ref().unwrap().picker;
     assert_eq!(
-        e.buf().line_of(e.head()),
-        0,
-        "ctrl-o returns to where the picker was opened"
+        rows(picker),
+        [("2 ahead", 4), ("1 ahead", 3), ("here", 2), ("1 back", 1)]
     );
+    assert_eq!(picker.selected, 3);
+    e.feed(Key::CtrlC);
+    e.feed_text("l");
+    e.open_jumps_picker();
+    e.wait_picker();
+    let picker = &e.picker.as_ref().unwrap().picker;
+    assert_eq!(rows(picker).len(), 4, "moving inside a step adds no jump");
+    assert!(matches!(
+        picker.items[2].payload,
+        Payload::Jump { offset: 5, .. }
+    ));
 }
 
 #[test]
-fn jumps_picker_projects_older_selected_live_and_newer_rows() {
+fn place_1_generated_walks_have_one_live_place_and_no_duplicates() {
+    let mut e = Editor::new(Buffer::from_text(&"a word here\n".repeat(40)));
+    let mut seed = 1701u64;
+    for _ in 0..512 {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        match seed % 8 {
+            0 | 1 => e.feed(Key::CtrlO),
+            2 => e.feed(Key::Tab),
+            3 => e.feed_text("j"),
+            4 => e.feed_text("l"),
+            _ => e.feed_text(&format!("{}G", 1 + (seed >> 8) % 40)),
+        }
+        let picker = e.jump_picker();
+        let mut places = std::collections::HashSet::new();
+        let mut here = Vec::new();
+        for (i, item) in picker.items.iter().enumerate() {
+            let Payload::Jump { document, offset } = item.payload else {
+                panic!("not a jump")
+            };
+            assert!(
+                places.insert((document, offset)),
+                "duplicate place at seed {seed}"
+            );
+            if picker.jump_row(i).unwrap().lead == "here" {
+                here.push((document, offset));
+            }
+        }
+        assert_eq!(here, [(e.current(), e.head())], "seed {seed}");
+    }
+}
+
+#[test]
+fn place_2_enter_matches_each_displayed_distance_in_both_directions() {
+    for (index, key, count) in [(0, Key::Tab, 2), (1, Key::Tab, 1), (3, Key::CtrlO, 1)] {
+        let mut walk = witness();
+        for _ in 0..count {
+            walk.feed(key);
+        }
+        let mut e = witness();
+        e.open_jumps_picker();
+        e.wait_picker();
+        e.picker.as_mut().unwrap().picker.select(index);
+        e.feed(Key::Enter);
+        assert_eq!((e.current(), e.head()), (walk.current(), walk.head()));
+    }
+}
+
+#[test]
+fn moving_onto_an_older_origin_hides_the_duplicate_without_renumbering_steps() {
     let mut e = Editor::new(Buffer::from_text("one\ntwo\nthree\nfour\n"));
-    e.feed_text("G3Ggg");
-    e.feed(strop_core::frontend_input::Key::CtrlO);
-    e.feed_text("j");
+    e.feed_text("2G3G4G");
+    e.feed(Key::CtrlO);
+    e.feed_text("k");
     e.open_jumps_picker();
     e.wait_picker();
-    let glue = e.picker.as_ref().unwrap();
-    let texts: Vec<&str> = glue
-        .picker
-        .items
-        .iter()
-        .map(|item| item.text.as_str())
-        .collect();
-    assert_eq!(texts.len(), 4, "older + selected + live + newer: {texts:?}");
-    assert!(texts[0].contains(":4"));
-    assert!(!texts[1].starts_with("> ") && texts[1].contains(":3"));
-    assert!(texts[2].starts_with("> ") && texts[2].contains(":4"));
-    assert!(!texts[3].starts_with("> ") && texts[3].contains(":1"));
+    let picker = &e.picker.as_ref().unwrap().picker;
+    assert_eq!(rows(picker), [("1 ahead", 4), ("here", 2), ("2 back", 1)]);
+    assert_eq!(picker.selected, 1);
+    e.feed(Key::CtrlC);
+    e.feed(Key::CtrlO);
+    assert_eq!(e.buf().line_of(e.head()), 1);
+    e.feed(Key::CtrlO);
+    assert_eq!(e.head(), 0);
 }
 
 #[test]
-fn jumps_picker_filters_dead_documents() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("other.txt");
-    std::fs::write(&path, "x\n").unwrap();
-    let mut e = Editor::new(Buffer::from_text("one\ntwo\n"));
-    e.open_fixture(&path).unwrap();
-    e.feed_text("G"); // a jump inside other.txt
-    let dead = e.current();
-    e.close_buffer(true);
-    assert!(e.docs.get(dead).is_none(), "the document is gone");
+fn two_stored_offsets_on_a_joined_line_still_take_separate_steps() {
+    let mut e = Editor::new(Buffer::from_text("one\ntwo\nthree\n"));
+    e.feed_text("G2Ggg");
+    e.feed(Key::CtrlO);
+    e.feed_text("J0");
     e.open_jumps_picker();
     e.wait_picker();
-    let glue = e.picker.as_ref().unwrap();
-    assert!(
-        glue.picker
-            .items
-            .iter()
-            .all(|i| !i.text.contains("other.txt")),
-        "dead-document entries are absent: {:?}",
-        glue.picker
-            .items
-            .iter()
-            .map(|i| i.text.as_str())
-            .collect::<Vec<_>>()
-    );
+    let picker = &e.picker.as_ref().unwrap().picker;
+    assert_eq!(rows(picker), [("1 ahead", 1), ("here", 2), ("1 back", 2)]);
+    let here = e.head();
+    e.feed(Key::Enter);
+    assert!(e.head() > here);
+}
+
+#[test]
+fn preview_of_first_back_obeys_the_same_cap_as_the_snapshot() {
+    let mut e = Editor::new(Buffer::from_text(&"word\n".repeat(101)));
+    for line in 2..=101 {
+        e.feed_text(&format!("{line}G"));
+    }
+    e.open_jumps_picker();
+    e.wait_picker();
+    let picker = &e.picker.as_ref().unwrap().picker;
+    assert_eq!(rows(picker).len(), 100);
+    assert_eq!(rows(picker).last(), Some(&("99 back", 2)));
+    e.feed(Key::CtrlC);
+    e.feed_text("99");
+    e.feed(Key::CtrlO);
+    assert_eq!(e.buf().line_of(e.head()), 1);
 }
 
 #[test]
@@ -111,6 +192,15 @@ fn jumps_picker_speaks_the_query_language() {
             .map(|row| picker.items[row.item].text.as_str())
             .collect()
     }
+    let picker = &e.picker.as_ref().unwrap().picker;
+    let current = &picker.rows[0];
+    let row = picker.jump_row(current.item).unwrap();
+    assert_eq!(
+        (&*row.name, &*row.folder, row.line),
+        ("widget.rs", "tests/", 1)
+    );
+    assert_eq!(row.excerpt, "fn helper() {}");
+    assert_eq!(picker.items[current.item].facts().text, row.excerpt);
     let whole = texts(&e);
     assert!(
         whole.iter().any(|row| row.contains("lib.rs"))
@@ -230,10 +320,8 @@ fn jumps_preview_tracks_selection_and_rejects_a_closed_document() {
         },
     ]);
     e.wait_picker();
-    // Opening Jumps lists the window's first position, then the live row,
-    // before the two fixture rows: two Downs reach the first fixture row.
-    e.feed(strop_core::frontend_input::Key::Down);
-    e.feed(strop_core::frontend_input::Key::Down);
+    // The initial origin and the live cursor are one place.
+    e.feed(Key::Down);
 
     for focus in [1, last_line] {
         let preview = e.picker_preview().unwrap();

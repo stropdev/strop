@@ -19,6 +19,7 @@ use super::super::style::Tokens;
 use strop_paint::clip;
 
 mod file;
+mod jump;
 mod location;
 mod search;
 #[cfg(test)]
@@ -104,6 +105,8 @@ pub(super) fn render_results(
     } else {
         0
     };
+    let jumps = (picker.kind == strop_picker::Kind::Jumps)
+        .then(|| strop_paint::rows::place::JumpColumns::measure(picker, area.width));
     // the lines of the list come from `strop_paint::results`, which a click
     // on the list reads too
     for slot in strop_paint::results::lines(picker, height) {
@@ -196,8 +199,14 @@ pub(super) fn render_results(
                         generic_row(t, item, match_cols, area.width, active)
                     }
                 },
-                strop_picker::Kind::Jumps
-                | strop_picker::Kind::Search
+                strop_picker::Kind::Jumps => {
+                    let Some((place, slots)) = picker.jump_row(row.item).zip(jumps) else {
+                        debug_assert!(false, "jump without its place");
+                        continue;
+                    };
+                    jump::jump_row(t, place, match_cols, slots, area.width, active)
+                }
+                strop_picker::Kind::Search
                 | strop_picker::Kind::RemoteHosts
                 | strop_picker::Kind::RemoteAddress
                 | strop_picker::Kind::Actions
@@ -559,7 +568,7 @@ fn diagnostic_row(
     finish(t, spans, width, active)
 }
 
-// ---- generic rows (jumps, remote, locations) -------------------------
+// ---- generic rows ----------------------------------------------------
 
 fn generic_row(
     t: &Tokens,
@@ -609,20 +618,7 @@ fn locator_prefix_chars(item: &strop_picker::Item) -> usize {
             .count()
             .saturating_add(1)
             .saturating_add(digits(*line)),
-        // jumplist rows carry a 2-char marker before "{name}:{line}"
-        Payload::Jump { .. } => item
-            .text
-            .find(':')
-            .map(|i| {
-                let after = i.saturating_add(1);
-                item.text[..after].chars().count().saturating_add(
-                    item.text[after..]
-                        .chars()
-                        .take_while(|c| c.is_ascii_digit())
-                        .count(),
-                )
-            })
-            .unwrap_or(0),
+        Payload::Jump { .. } => 0,
         // remote hits render "{endpoint}{path}:{line}"
         Payload::Remote {
             endpoint,

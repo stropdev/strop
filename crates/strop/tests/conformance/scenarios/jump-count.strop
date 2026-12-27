@@ -1,0 +1,26 @@
+# PLACE-2: choose the same row by count and by :jumps from the same place.
+#! file trail.txt "one\ntwo\nthree\nfour\nfive\nsix\n"
+#! open trail.txt
+#! expect "4:1"
+#! expect "NORMAL"
+resize 100 24
+keys 3G4G5G6G2<c-o>
+settle
+frame
+#! expect-frame "2 back · trail.txt:4"
+#! expect-frame "4:1"
+keys 2<c-i>
+settle
+frame
+#! expect-frame "6:1"
+keys :jumps<cr>
+settle
+frame
+#! expect-frame "▌ 1 back   trail.txt:5"
+keys <down>
+settle
+frame
+#! expect-frame "▌ 2 back   trail.txt:4"
+keys <cr>
+settle
+frame

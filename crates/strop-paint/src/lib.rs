@@ -309,6 +309,8 @@ pub enum EchoKind {
     Failed,
     /// A command's response.
     Message,
+    /// Position in this pane's jump list.
+    Trail,
     Warning,
     Info,
     /// I/O activity.
