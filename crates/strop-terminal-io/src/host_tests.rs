@@ -6,8 +6,6 @@ use std::time::{Duration, Instant};
 use strop_core::{frontend_input::Input, theme::ThemeId};
 use strop_terminal::model::{Geometry, Palette, SessionId, Update};
 
-const PATIENCE: Duration = Duration::from_secs(30);
-
 fn start(command: &str) -> (Box<dyn Session>, mpsc::Receiver<SessionId>) {
     let host = LocalHost;
     let directory = std::env::temp_dir();
@@ -33,18 +31,6 @@ fn start(command: &str) -> (Box<dyn Session>, mpsc::Receiver<SessionId>) {
     (session, woken)
 }
 
-fn next(session: &dyn Session, woken: &mpsc::Receiver<SessionId>, phase: &str) -> Update {
-    let deadline = Instant::now() + PATIENCE;
-    loop {
-        if let Some(update) = session.take_update() {
-            return update;
-        }
-        woken
-            .recv_timeout(deadline.saturating_duration_since(Instant::now()))
-            .unwrap_or_else(|_| panic!("{phase}: no terminal wake"));
-    }
-}
-
 fn shows(update: &Update, text: &str) -> bool {
     update
         .frame
@@ -57,15 +43,26 @@ fn appearance_publication_does_not_consume_the_child_input_sequence() {
     let (session, woken) = start(
         "stty -echo; printf READY; read line; printf RECEIVED; read line; printf SECOND; read line",
     );
-    while !shows(
-        &next(&*session, &woken, "the child's first output"),
-        "READY",
-    ) {}
+    // Neither empty wakes nor a stream of updates without the expected frame
+    // may renew the session's deadline (e.g. a client reporting false progress).
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let next = |phase: &str| loop {
+        let left = deadline
+            .checked_duration_since(Instant::now())
+            .unwrap_or_else(|| panic!("{phase}: terminal made no progress"));
+        if let Some(update) = session.take_update() {
+            return update;
+        }
+        woken
+            .recv_timeout(left)
+            .unwrap_or_else(|_| panic!("{phase}: no terminal wake"));
+    };
+    while !shows(&next("the child's first output"), "READY") {}
     for theme in [ThemeId::CopperLight, ThemeId::Carbide, ThemeId::Alder] {
         session.set_theme(theme).unwrap();
         let selected = Palette::for_theme(theme);
         loop {
-            let update = next(&*session, &woken, theme.name());
+            let update = next(theme.name());
             assert_eq!(update.acknowledged_input, 0);
             if update
                 .frame
@@ -80,7 +77,7 @@ fn appearance_publication_does_not_consume_the_child_input_sequence() {
     let mut received = false;
     let mut acknowledged = false;
     while !received || !acknowledged {
-        let update = next(&*session, &woken, "input acknowledgement and child reply");
+        let update = next("input acknowledgement and child reply");
         received |= shows(&update, "RECEIVED");
         acknowledged |= update.acknowledged_input == 1;
         assert!(update.acknowledged_input <= 1);
@@ -89,7 +86,7 @@ fn appearance_publication_does_not_consume_the_child_input_sequence() {
     // waiting for a child that is idle. An ordered resize does use a local
     // sequence, but must not shift subsequent worker-input acknowledgments.
     session.focus(false).unwrap();
-    assert_eq!(next(&*session, &woken, "no-op focus").acknowledged_input, 1);
+    assert_eq!(next("no-op focus").acknowledged_input, 1);
     assert!(!session.pending());
     session
         .resize(Geometry {
@@ -98,11 +95,11 @@ fn appearance_publication_does_not_consume_the_child_input_sequence() {
             revision: 2,
         })
         .unwrap();
-    while next(&*session, &woken, "ordered resize").acknowledged_input < 2 {}
+    while next("ordered resize").acknowledged_input < 2 {}
     session.set_theme(ThemeId::Alder).unwrap();
     let ink = Palette::for_theme(ThemeId::Alder);
     loop {
-        let update = next(&*session, &woken, "appearance after resize");
+        let update = next("appearance after resize");
         assert_eq!(update.acknowledged_input, 2);
         if update
             .frame
@@ -116,7 +113,7 @@ fn appearance_publication_does_not_consume_the_child_input_sequence() {
     let mut received = false;
     let mut acknowledged = false;
     while !received || !acknowledged {
-        let update = next(&*session, &woken, "second input after resize");
+        let update = next("second input after resize");
         received |= shows(&update, "SECOND");
         acknowledged |= update.acknowledged_input == 3;
         assert!(update.acknowledged_input <= 3);
