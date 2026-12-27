@@ -13,6 +13,11 @@ mkdir -p "$HOME" "$W/bin" "$W/repo/.github/scripts" "$W/repo/tests" "$W/export/$
 cd "$W/repo"
 cp "$ROOT"/.github/scripts/release-local.sh "$ROOT"/.github/scripts/release-catalog.py \
     "$ROOT"/.github/scripts/changelog-notes.py .github/scripts/
+cat > .github/scripts/binary-report.py <<'PY'
+import sys
+assert sys.argv[1] == 'size' and len(sys.argv) == 3
+print('fixture size by crate')
+PY
 # The real evidence reader has separate offline fixtures. Check that both
 # entrypoints honor its refusal before starting even the first Compose gate.
 cat > .github/scripts/check_mutations.py <<'PY'
@@ -62,12 +67,12 @@ case "$last" in
     release)
         git rev-parse HEAD >> "$W/builds"
         cp strop "$W/export/$PKG/strop"
+        cp strop "$STROP_DIST/strop.unstripped"
         cd "$STROP_DIST"
         tar -czf "$PKG.tar.gz" -C "$W/export" "$PKG"
         sha256sum "$PKG.tar.gz" > "$PKG.tar.gz.sha256" ;;
     measure)
-        echo fixture > "$STROP_DIST/size-by-crate.txt"
-        echo fixture > "$STROP_DIST/native-build-times.txt" ;;
+        echo 'package must not run the cold measure build' >&2; exit 1 ;;
     *strop-dev*)
         # compose run -v WORK:/out --entrypoint sh bench -c 'install ... /out/strop-dev'
         while [ "$1" != -v ]; do shift; done
@@ -109,6 +114,15 @@ case "$op" in
     *) exit 1 ;;
 esac
 GH
+cat > "$W/bin/cargo-tauten" <<'TAUTEN'
+#!/bin/sh
+set -eu
+if [ "$1 $2 $3" = "tauten proofs --check-record" ]; then
+    [ "${FIXTURE_PROOFS_FRESH:-}" = 1 ] && exit 0
+    exit 1
+fi
+exit 1
+TAUTEN
 chmod +x "$W/bin/"*
 git init -q
 git config user.name 'Release Fixture'
@@ -130,6 +144,22 @@ for command in qualify package; do
     if grep -q 'fixture compose:' "$W/refusal"; then exit 1; fi
     [ ! -e "dist/$TAG/$A" ]
 done
+# Missing or stale ship-level proofs/claims.json runs Compose proofs; fresh ship-level skips it.
+release qualify > "$W/qualify-missing" 2>&1
+grep -q 'fixture compose: proofs' "$W/qualify-missing"
+mkdir -p proofs
+printf '{"level":"check","claims":[{"id":"a"}]}\n' > proofs/claims.json
+git add proofs/claims.json && git commit -qm A-check
+FIXTURE_PROOFS_FRESH=1 release qualify > "$W/qualify-nonship" 2>&1
+grep -q 'fixture compose: proofs' "$W/qualify-nonship"
+printf '{"level":"ship","claims":[{"id":"a"}]}\n' > proofs/claims.json
+git add proofs/claims.json && git commit -qm A-ship
+FIXTURE_PROOFS_FRESH=0 release qualify > "$W/qualify-stale" 2>&1
+grep -q 'fixture compose: proofs' "$W/qualify-stale"
+FIXTURE_PROOFS_FRESH=1 release qualify > "$W/qualify-fresh" 2>&1
+grep -q 'committed ship-level claims.json is fresh' "$W/qualify-fresh"
+if grep -q 'fixture compose: proofs' "$W/qualify-fresh"; then exit 1; fi
+git reset -q --hard "$A"
 # A failure in the packaged binary's own tests stops packaging, and promotes nothing.
 FIXTURE_PACKAGED=fail refuse package 'the packaged binary fails its tests'
 grep -q "acceptance differs" "$W/refusal"

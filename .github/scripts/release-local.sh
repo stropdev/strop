@@ -13,7 +13,7 @@ set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 cd "$ROOT"
 
-COMMAND=${1:?"usage: release-local.sh qualify|package|draft|gui|publish|verify VERSION"}
+COMMAND=${1:?"usage: release-local.sh qualify|package|measure|draft|gui|publish|verify VERSION"}
 VERSION=${2#v}
 TAG="v$VERSION"
 TARGET="x86_64-unknown-linux-musl"
@@ -28,7 +28,7 @@ case "$VERSION" in
     ''|*[!0-9.]*|*.*.*.*|*..*) echo "invalid release version: $VERSION" >&2; exit 2 ;;
 esac
 case "$COMMAND" in
-    qualify|package|draft|gui|publish|verify) ;;
+    qualify|package|measure|draft|gui|publish|verify) ;;
     *) echo "unknown release command: $COMMAND" >&2; exit 2 ;;
 esac
 
@@ -87,6 +87,23 @@ tagged_bundle() {
     fi
 }
 
+qualify_proofs() {
+    if [ -f proofs/claims.json ] && command -v cargo-tauten >/dev/null 2>&1 \
+        && python3 - <<'PY'
+import json, sys
+with open("proofs/claims.json", "rb") as stream:
+    data = json.load(stream)
+sys.exit(0 if data.get("level") == "ship" and data.get("claims") else 1)
+PY
+    then
+        if cargo-tauten tauten proofs --check-record; then
+            echo "proofs: committed ship-level claims.json is fresh; skipping redundant local mutant run"
+            return 0
+        fi
+    fi
+    docker compose run --build --rm proofs
+}
+
 qualify() {
     clean_source
     conclusion=$(gh run list --repo "$REPO" --workflow ci.yml --commit "$COMMIT" \
@@ -101,7 +118,7 @@ qualify() {
     sh tests/release-candidate.sh
     sh tests/install.sh
     docker compose run --build --rm test
-    docker compose run --build --rm proofs
+    qualify_proofs
     clean_source
 }
 
@@ -122,11 +139,11 @@ package)
     STROP_DIST="$DIST" docker compose run --build --rm \
         -e "VERSION=$VERSION" -e "TARGET=$TARGET" release
     (cd "$DIST" && sha256sum -c "$ARCHIVE.sha256")
-    # Advisory measurements kept beside the tarball (#462): size by crate and
-    # cold native build times, plus the unstripped binary they came from.
-    # They are not part of the bundle id and nothing publishes them.
-    STROP_DIST="$DIST" docker compose run --build --rm measure
-    test -s "$DIST/size-by-crate.txt" && test -s "$DIST/native-build-times.txt"
+    # Advisory size report kept beside the tarball (#462, #1141): computed
+    # directly from release's unstripped binary without a second cold build.
+    # Cold native build times remain available on demand via `measure`.
+    python3 -B .github/scripts/binary-report.py size "$DIST/strop.unstripped" > "$DIST/size-by-crate.txt"
+    test -s "$DIST/size-by-crate.txt"
 
     WORK=$(mktemp -d "${TMPDIR:-/tmp}/strop-release-$VERSION.XXXXXX")
     trap 'rm -rf "$WORK"' EXIT HUP INT TERM
@@ -211,6 +228,11 @@ package)
     id=$(bundle_id "$DIST")
     mv -T "$DIST" "$CANDIDATE/$id"
     echo "qualified local release directory: $CANDIDATE/$id"
+    ;;
+measure)
+    qualified_bundle
+    STROP_DIST="$DIST" docker compose run --build --rm measure
+    test -s "$DIST/size-by-crate.txt" && test -s "$DIST/native-build-times.txt"
     ;;
 draft)
     tagged_bundle

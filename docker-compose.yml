@@ -70,6 +70,7 @@ services:
         staging="$$(mktemp -d)" \
         && mkdir -p "$$staging/$$PKG" \
         && install -m755 target/release/strop "$$staging/$$PKG/strop" \
+        && install -m755 target/release/strop.unstripped /dist/strop.unstripped \
         && tar -czf "/dist/$$PKG.tar.gz" -C "$$staging" "$$PKG" \
         && cd /dist \
         && sha256sum "$$PKG.tar.gz" > "$$PKG.tar.gz.sha256" \
