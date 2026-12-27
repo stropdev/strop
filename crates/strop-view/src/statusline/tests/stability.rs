@@ -79,13 +79,8 @@ fn moving_across_a_digit_boundary_moves_no_other_cell() {
     let text: String = (0..120).map(|_| format!("{line}\n")).collect();
     let mut e = on_a_branch(&text, "/w/src/f.rs", "main");
     let field = |row: &[char]| {
-        let percent = row.iter().position(|ch| *ch == '%').unwrap();
         let colon = row.iter().rposition(|ch| *ch == ':').unwrap();
-        (
-            percent,
-            colon,
-            row[..percent - 3].iter().collect::<String>(),
-        )
+        (colon, row[..colon - 3].iter().collect::<String>())
     };
     e.feed_text("8j8l");
     let before = cells(&row(&e, 80, 4));
@@ -97,7 +92,7 @@ fn moving_across_a_digit_boundary_moves_no_other_cell() {
     assert!(column_ten.iter().collect::<String>().contains("10:10"));
     e.feed_text("G");
     let last = cells(&row(&e, 80, 4));
-    assert!(last.iter().collect::<String>().contains("100%"));
+    assert!(last.iter().collect::<String>().contains("120:"));
     for moved in [&line_ten, &column_ten, &last] {
         assert_eq!(field(moved), field(&before), "{moved:?}");
     }
@@ -157,7 +152,13 @@ fn groups_are_two_cells_apart_and_the_halves_never_closer() {
     for columns in [60u16, 70, 80, 96] {
         let shown = row(&e, columns, 4);
         assert!(shown.contains("  main*  "), "{columns}: {shown:?}");
-        assert!(shown.contains(".rs  d"), "{columns}: {shown:?}");
+        let (_, after_name) = shown.split_once(".rs").unwrap();
+        let (gap, after_key) = after_name.split_once('d').unwrap();
+        assert!(
+            gap.trim().is_empty() && gap.len() >= 2,
+            "{columns}: {shown:?}"
+        );
+        assert!(after_key.starts_with("  "), "{columns}: {shown:?}");
         assert!(!shown.contains(".rs d"), "{columns}: {shown:?}");
     }
 }
@@ -165,23 +166,26 @@ fn groups_are_two_cells_apart_and_the_halves_never_closer() {
 #[test]
 fn a_recording_macro_is_named_until_it_stops() {
     let mut e = editor("alpha\nbeta\n", Some("/w/f.rs"));
-    assert!(!row(&e, 80, 4).contains("REC"));
+    assert!(!row(&e, 80, 4).contains("rec"));
     e.feed_text("qa");
     let started = grid(&e, 80, 4);
     let shown = row(&e, 80, 4);
-    assert!(shown.contains("  NORMAL    REC @a  f.rs"), "{shown:?}");
+    assert!(
+        shown.starts_with("  NORMAL   f.rs") && shown.ends_with("  rec @a  1:1  "),
+        "{shown:?}"
+    );
     let at = cells(&shown)
         .iter()
         .collect::<String>()
-        .find("REC")
+        .find("rec")
         .unwrap() as u16;
     assert_eq!(started[(at, 3)].fg, tokens().error);
     e.feed_text("jd");
     assert!(
-        row(&e, 80, 4).contains("REC @a"),
+        row(&e, 80, 4).contains("rec @a"),
         "still recording mid-command"
     );
     e.feed(strop_core::frontend_input::Key::Esc);
     e.feed_text("q");
-    assert!(!row(&e, 80, 4).contains("REC"));
+    assert!(!row(&e, 80, 4).contains("rec"));
 }

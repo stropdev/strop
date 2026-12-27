@@ -10,6 +10,7 @@ pub mod geometry;
 pub mod git;
 pub mod help;
 pub mod hunks;
+pub mod keyrow;
 pub mod marks;
 pub mod notation;
 pub mod overlays;
@@ -22,6 +23,7 @@ pub mod source;
 pub mod surface;
 pub mod tabline;
 
+pub use keyrow::{BottomRow, KeyHint, KeyRow};
 pub use pane::{PaneBody, PanePaint, PaneTitle};
 pub use picker::{PickerView, PreviewBody, PreviewView, SuggestionsView, TabWidths};
 
@@ -115,9 +117,9 @@ pub enum MenuKind {
 pub struct View<'a> {
     /// The tab line: one entry per tab page, and the current one.
     pub tab_line: TabLine,
-    /// The modeline; `None` when there is no pane or the command line has
+    /// The modeline or the input owner’s keys; `None` when there is no pane or the command line has
     /// the row.
-    pub status: Option<StatusLine>,
+    pub bottom: Option<BottomRow>,
     /// The command line, while one is open; it has the bottom row.
     pub cmdline: Option<CmdlineView>,
     /// The live message row above the statusline.
@@ -166,7 +168,7 @@ pub struct TabEntry {
 pub struct StatusLine {
     /// Which surface owns the keys, as the chip names it.
     pub mode_chip: Chip,
-    /// `REC` while a terminal captures, `REC @a` while a macro records.
+    /// `REC` while a terminal captures, `rec @a` while a macro records.
     pub rec: String,
     /// Branch or historical commit identity.
     pub git_context: String,
@@ -189,20 +191,17 @@ pub struct StatusLine {
     pub scope: Option<(Vec<String>, usize)>,
     /// The grammar footer (pending operator, live preview spec, walker state).
     pub spec: String,
-    /// Terminal keycap hints, whole chords only.
-    pub hints: Vec<(String, &'static str)>,
-    /// Terminal attention badges (`exited`, `failed`).
-    pub attention: Vec<&'static str>,
-    pub services: Option<ServiceBadge>,
+    /// Number of lines in the active Visual selection.
+    pub visual_lines: Option<usize>,
+    /// Inspection mode on a terminal buffer.
+    pub terminal: Option<Box<TerminalStatus>>,
+    pub failed_servers: usize,
     pub errors: usize,
     pub warnings: usize,
-    /// The position belongs to the active source buffer, not a picker or virtual surface.
-    pub source_position: bool,
     pub line: usize,
     pub col: usize,
     /// The last line's number: the line field's width.
     pub lines: usize,
-    pub percent: Option<usize>,
     /// Current and total matches.
     pub search: Option<(usize, usize)>,
     /// `Spaces:2`, only when it differs from the configured default.
@@ -226,18 +225,11 @@ pub enum ChipTone {
     Visual,
 }
 
-/// Why a service shows its badge.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ServicePhase {
-    Failed,
-    Refused,
-}
-
-/// The language-service badge: a failed or refused service, with its text.
+/// The launch context and any final phase while reading terminal output.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ServiceBadge {
-    pub text: String,
-    pub phase: ServicePhase,
+pub struct TerminalStatus {
+    pub folder: String,
+    pub phase: Option<&'static str>,
 }
 
 /// The open command line (`: / ? |`), which owns the bottom row.
@@ -343,6 +335,8 @@ pub struct BlameView {
 /// What `render` branches on before it paints any surface.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Focus {
+    /// The position belongs to the active source buffer, not a picker or virtual surface.
+    pub source_position: bool,
     /// The geometry the view was prepared for.
     pub geometry: ViewGeometry,
     pub theme: ThemeId,
@@ -447,7 +441,7 @@ impl CompletionView {
 pub const LABEL_CELLS: usize = 28;
 
 /// The insert completion chords, shared by the keymap's binding rows and
-/// the completion card's footer so both always agree.
+/// the completion key row so both always agree.
 pub mod chords {
     /// Accept the chosen candidate.
     pub const ACCEPT: &str = "ctrl-y";

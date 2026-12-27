@@ -37,7 +37,7 @@
 ~                                                                                                                                           
 ~                                                                                                                                           
  › 4 changes — y applies, q cancels                                                                                                         
-  NORMAL    changes in docs/ [RO]                                                                                                 12%  1:1  
+  REVIEW    enter apply   q cancel                                                                                                          
 
   0: 1:#4e5448/#f1ede4+b 5:#9a4a1e/#f1ede4 17:#1d2320/#f1ede4 116:#f1ede4/#f1ede4 1:reset/reset
   1: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 133:reset/#f7f4ed 1:reset/reset
@@ -78,4 +78,4 @@
  36: 1:#a39f96/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
  37: 1:#a39f96/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
  38: 3:#1d2320/#efebe1+b 32:#1d2320/#efebe1 105:reset/#efebe1
- 39: 10:#424943/#efebe1+b 2:reset/#efebe1 16:#1d2320/#efebe1 5:#60470c/#efebe1 96:reset/#efebe1 4:#4e5448/#efebe1 2:reset/#efebe1 5:#9a4a1e/#efebe1+b
+ 39: 10:#424943/#efebe1+b 2:reset/#efebe1 5:#1d2320/#efebe1+b 1:reset/#efebe1 5:#4e5448/#efebe1 3:reset/#efebe1 1:#1d2320/#efebe1+b 1:reset/#efebe1 6:#4e5448/#efebe1 106:reset/#efebe1

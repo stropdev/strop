@@ -37,7 +37,7 @@
 ~                                                                                                                                           
 ~                                                                                                                                           
 ~                                                                                                                                           
-  NORMAL    main  .git/COMMIT_EDITMSG ●                                                                                          10%   1:1  
+  NORMAL   .git/COMMIT_EDITMSG ●                                                                                                main   1:1  
 
   0: 1:#4e5448/#f1ede4+b 4:#ffffff/#9a4a1e+b 1:#9a4a1e/#f1ede4 72:#1d2320/#f1ede4+b 8:#60470c/#f1ede4+b 53:#f1ede4/#f1ede4 1:reset/reset
   1: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 133:reset/#f7f4ed 1:reset/reset
@@ -78,4 +78,4 @@
  36: 1:#a39f96/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
  37: 1:#a39f96/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
  38: 1:#a39f96/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
- 39: 10:#424943/#efebe1+b 2:reset/#efebe1 4:#4e5448/#efebe1 2:reset/#efebe1 5:#424943/#efebe1 14:#1d2320/#efebe1 2:#60470c/#efebe1 89:reset/#efebe1 4:#4e5448/#efebe1 2:reset/#efebe1 6:#9a4a1e/#efebe1+b
+ 39: 10:#424943/#efebe1+b 1:reset/#efebe1 5:#4e5448/#efebe1 14:#1d2320/#efebe1+b 2:#60470c/#efebe1 96:reset/#efebe1 4:#4e5448/#efebe1 2:reset/#efebe1 6:#9a4a1e/#efebe1+b

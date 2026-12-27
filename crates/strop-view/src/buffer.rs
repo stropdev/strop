@@ -115,11 +115,7 @@ pub(crate) fn render_panes(
             // text budget the pane computes — content, carets and the
             // terminal grid all live inside it.
             let text_rect = scrollbar::reserved(rect);
-            let position = view
-                .status
-                .as_ref()
-                .filter(|status| active && status.source_position)
-                .map(|_| t.filled_line_number());
+            let position = (active && view.focus.source_position).then(|| t.filled_line_number());
             render_pane(t, scratch, frame, text_rect, &pane_view, position);
             scrollbar::render(t, frame, rect, pane, &pane_view);
             if active {

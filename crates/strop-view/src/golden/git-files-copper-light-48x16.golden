@@ -13,7 +13,7 @@
 ~                                               
 ~                                               
 ~                                               
-  NORMAL    git files [RO]            71%  5:1  
+  NORMAL   git files [RO]                  5:1  
 
   0: 1:#a39f96/#f7f4ed 1:reset/#f7f4ed 7:#4e5448/#f7f4ed 10:#424943/#f7f4ed+b 4:#1d2320/#f7f4ed 24:#424943/#f7f4ed 1:reset/reset
   1: 2:reset/#f7f4ed 45:#1d2320/#f7f4ed+b 1:reset/reset
@@ -30,4 +30,4 @@
  12: 1:#a39f96/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
  13: 1:#a39f96/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
  14: 1:#a39f96/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
- 15: 10:#424943/#efebe1+b 2:reset/#efebe1 9:#1d2320/#efebe1 5:#60470c/#efebe1 11:reset/#efebe1 4:#4e5448/#efebe1 2:reset/#efebe1 5:#9a4a1e/#efebe1+b
+ 15: 10:#424943/#efebe1+b 1:reset/#efebe1 9:#1d2320/#efebe1+b 5:#60470c/#efebe1 18:reset/#efebe1 5:#9a4a1e/#efebe1+b

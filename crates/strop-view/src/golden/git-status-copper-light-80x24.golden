@@ -21,7 +21,7 @@
 │  18  18  line 18                                                              
 │  19     -line 19                                                              
 │      19 +line nineteen                                                        
-  NORMAL    main  git status [RO]                                    66%  18:1  
+  NORMAL   git status [RO]                                          main  18:1  
 
   0: 2:reset/#f7f4ed 6:#4e5448/#f7f4ed 4:#1d2320/#f7f4ed+b 67:reset/#f7f4ed 1:#817d74/#f7f4ed
   1: 79:reset/#f7f4ed 1:#817d74/#f7f4ed
@@ -46,4 +46,4 @@
  20: 1:#a39f96/#f7f4ed 9:#4e5448/#efebe1 1:#4e5448/#efebe1+b 7:#424943/#f7f4ed 61:reset/#f7f4ed 1:reset/reset
  21: 1:#a39f96/#f7f4ed 9:#722b23/#f4dfda 1:#722b23/#f4dfda+b 5:#1d2320/#f7f4ed 2:#1d2320/#f7f4ed+b 61:reset/#f7f4ed 1:reset/reset
  22: 1:#a39f96/#f7f4ed 9:#254a37/#e0ebdf 1:#254a37/#e0ebdf+b 5:#1d2320/#f7f4ed 8:#1d2320/#f7f4ed+b 55:reset/#f7f4ed 1:reset/reset
- 23: 10:#424943/#efebe1+b 2:reset/#efebe1 4:#4e5448/#efebe1 2:reset/#efebe1 10:#1d2320/#efebe1 5:#60470c/#efebe1 35:reset/#efebe1 4:#4e5448/#efebe1 2:reset/#efebe1 6:#9a4a1e/#efebe1+b
+ 23: 10:#424943/#efebe1+b 1:reset/#efebe1 10:#1d2320/#efebe1+b 5:#60470c/#efebe1 42:reset/#efebe1 4:#4e5448/#efebe1 2:reset/#efebe1 6:#9a4a1e/#efebe1+b

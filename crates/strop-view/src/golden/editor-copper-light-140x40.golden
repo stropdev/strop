@@ -37,7 +37,7 @@
 ~                                                                                                                                           
 ~                                                                                                                                           
 ~                                                                                                                                           
-  NORMAL    src/render/statusline.rs                                                                                             50%  10:1  
+  NORMAL   src/render/statusline.rs                                                                                                   10:1  
 
   0: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 51:#4e5448/#f7f4ed+i 82:reset/#f7f4ed 1:reset/reset
   1: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 3:#4e5448/#f7f4ed+i 130:reset/#f7f4ed 1:reset/reset
@@ -78,4 +78,4 @@
  36: 1:#a39f96/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
  37: 1:#a39f96/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
  38: 1:#a39f96/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
- 39: 10:#424943/#efebe1+b 2:reset/#efebe1 11:#424943/#efebe1 13:#1d2320/#efebe1 92:reset/#efebe1 4:#4e5448/#efebe1 2:reset/#efebe1 6:#9a4a1e/#efebe1+b
+ 39: 10:#424943/#efebe1+b 1:reset/#efebe1 11:#4e5448/#efebe1 13:#1d2320/#efebe1+b 99:reset/#efebe1 6:#9a4a1e/#efebe1+b

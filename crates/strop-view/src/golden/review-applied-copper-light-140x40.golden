@@ -37,7 +37,7 @@
   37           let chip = format!(" {} ", "NORMAL");                                                                                        
   38           // the filename must survive truncation                                                                                      
  › replace: wrote 2 file(s)                                                                                                                 
-  NORMAL    review: replace [RO]                                                                                                  2%   1:1  
+  REVIEW    u revert   q close                                                                                                              
 
   0: 1:#4e5448/#f1ede4+b 5:#9a4a1e/#f1ede4 36:#1d2320/#f1ede4 97:#f1ede4/#f1ede4 1:reset/reset
   1: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 46:#1d2320/#f7f4ed 87:reset/#f7f4ed 1:reset/reset
@@ -78,4 +78,4 @@
  36: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 46:#1d2320/#f7f4ed 87:reset/#f7f4ed 1:reset/reset
  37: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 48:#1d2320/#f7f4ed 85:reset/#f7f4ed 1:reset/reset
  38: 3:#1d2320/#efebe1+b 24:#1d2320/#efebe1 113:reset/#efebe1
- 39: 10:#424943/#efebe1+b 2:reset/#efebe1 15:#1d2320/#efebe1 5:#60470c/#efebe1 96:reset/#efebe1 4:#4e5448/#efebe1 2:reset/#efebe1 6:#9a4a1e/#efebe1+b
+ 39: 10:#424943/#efebe1+b 2:reset/#efebe1 1:#1d2320/#efebe1+b 1:reset/#efebe1 6:#4e5448/#efebe1 3:reset/#efebe1 1:#1d2320/#efebe1+b 1:reset/#efebe1 5:#4e5448/#efebe1 110:reset/#efebe1

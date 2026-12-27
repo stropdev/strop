@@ -37,7 +37,7 @@
                                                                                                                                             
                                                                                                                                             
                                                                                                                                             
-  NORMAL    docs/                                                                                            2 of 4 · filter md   50%  1:1  
+  FOLDER   docs/  enter open   - up   g. dotfiles                                                                        2 of 4 · filter md 
 
   0: 1:#9a4a1e/#f1ede4+b 5:#9a4a1e/#f1ede4 9:#1d2320/#f1ede4+b 27:#4e5448/#f1ede4 97:#f1ede4/#f1ede4 1:reset/reset
   1: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 9:#1d2320/#f7f4ed 27:#4e5448/#f7f4ed 97:reset/#f7f4ed 1:reset/reset
@@ -78,4 +78,4 @@
  36: 139:reset/#f7f4ed 1:reset/reset
  37: 139:reset/#f7f4ed 1:reset/reset
  38: 139:reset/#f7f4ed 1:reset/reset
- 39: 10:#424943/#efebe1+b 2:reset/#efebe1 5:#1d2320/#efebe1 92:reset/#efebe1 18:#4e5448/#efebe1 2:reset/#efebe1 4:#4e5448/#efebe1 2:reset/#efebe1 5:#9a4a1e/#efebe1+b
+ 39: 10:#424943/#efebe1+b 1:reset/#efebe1 5:#1d2320/#efebe1+b 2:reset/#efebe1 5:#1d2320/#efebe1+b 1:reset/#efebe1 4:#4e5448/#efebe1 3:reset/#efebe1 1:#1d2320/#efebe1+b 1:reset/#efebe1 2:#4e5448/#efebe1 3:reset/#efebe1 2:#1d2320/#efebe1+b 1:reset/#efebe1 8:#4e5448/#efebe1 72:reset/#efebe1 18:#4e5448/#efebe1 1:reset/#efebe1

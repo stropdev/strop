@@ -1,0 +1,22 @@
+# File identity, Visual extent, compact pending keys, then both picker field modes.
+#! file ledger.txt "one\ntwo\nthree\n"
+#! open ledger.txt
+#! expect "THEME"
+#! expect "esc close"
+resize 100 24
+settle
+keys Vjj
+frame
+keys <esc>
+frame
+keys 2d
+resize 48 16
+frame
+keys <esc>
+frame
+keys :theme<cr>
+resize 80 24
+settle
+frame
+keys <esc>
+frame

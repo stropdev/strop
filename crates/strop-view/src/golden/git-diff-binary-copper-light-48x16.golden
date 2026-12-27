@@ -13,7 +13,7 @@
 ~                                               
 ~                                               
 ~                                               
-  NORMAL    @c1b9c8…  logo.bin [RO]  100%  1:1  
+  NORMAL   logo.bin [RO]                   1:1  
 
   0: 9:#4e5448/#f1ede4 1:reset/#f1ede4 8:#1d2320/#f1ede4+b 29:#4e5448/#f1ede4 1:reset/reset
   1: 1:#a39f96/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
@@ -30,4 +30,4 @@
  12: 1:#a39f96/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
  13: 1:#a39f96/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
  14: 1:#a39f96/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
- 15: 10:#424943/#efebe1+b 2:reset/#efebe1 8:#4e5448/#efebe1 2:reset/#efebe1 8:#1d2320/#efebe1 5:#60470c/#efebe1 2:reset/#efebe1 4:#4e5448/#efebe1 2:reset/#efebe1 5:#9a4a1e/#efebe1+b
+ 15: 10:#424943/#efebe1+b 1:reset/#efebe1 8:#1d2320/#efebe1+b 5:#60470c/#efebe1 19:reset/#efebe1 5:#9a4a1e/#efebe1+b

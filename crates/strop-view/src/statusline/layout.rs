@@ -10,20 +10,20 @@
 
 use strop_paint::clip::width;
 
-use super::{chip, services, Modeline};
+use super::{chip, Modeline};
 
 /// Groups are two cells apart; so are the two halves at their closest.
 pub(super) const SEP: usize = 2;
-/// The pending keys' slot: typed keys grow to the right inside it.
-const SLOT: usize = 8;
+/// At compact widths only identity, safety and pending keys remain.
+const COMPACT: usize = 48;
+/// The first key stays still as its prefix grows (0098 M2).
+pub(super) const SLOT: usize = 8;
 /// Smallest fragment still worth its cells (a directory hint, a name).
 const MIN_GROUP: usize = 4;
 /// A spec shorter than this is noise, not information.
 const MIN_SPEC: usize = 3;
 /// A branch shortens to this before it leaves (`feature…`).
 const MIN_BRANCH: usize = 8;
-/// `100%`.
-const PERCENT: usize = 4;
 /// The breadcrumb's floor (`… › fit`), or its slot if smaller.
 const MIN_SCOPE: usize = 8;
 
@@ -38,42 +38,21 @@ pub(super) enum Part {
     Name,
     Scope,
     Spec,
-    SlotPad,
+    TerminalFolder,
     Attention,
-    Hints,
-    Services,
+    Visual,
+    Failure,
     Diag,
     Indent,
     Search,
-    Percent,
     Position,
 }
 
-const PARTS: usize = 17;
+const PARTS: usize = 16;
 
 impl Part {
-    /// The part's place in the per-part tables. A match, not a cast: a new
-    /// part is a compile error here until it has a place.
     const fn slot(self) -> usize {
-        match self {
-            Part::Chip => 0,
-            Part::Rec => 1,
-            Part::Git => 2,
-            Part::Namespace => 3,
-            Part::Dir => 4,
-            Part::Name => 5,
-            Part::Scope => 6,
-            Part::Spec => 7,
-            Part::SlotPad => 8,
-            Part::Attention => 9,
-            Part::Hints => 10,
-            Part::Services => 11,
-            Part::Diag => 12,
-            Part::Indent => 13,
-            Part::Search => 14,
-            Part::Percent => 15,
-            Part::Position => 16,
-        }
+        self as usize
     }
 }
 
@@ -93,58 +72,33 @@ fn put(sizes: &mut Sizes, part: Part, size: Size) {
 /// take on its turn. The first is the last to leave; the last shrinks
 /// first. The filename stops at two thirds on its first turn, so a huge
 /// name cannot starve the grammar footer, and takes the rest after it.
-/// The breadcrumb and the branch take turns the same way (0107 §4.3):
-/// half of what is free each, then the rest — where you are in the code
-/// outranks the branch name, and the directory leaves before either.
-const ORDER: [(Part, usize, usize); PARTS + 3] = [
+/// The breadcrumb gets its inner segment first, then the rest of its slot
+/// only after diagnostics, search and indentation have been served.
+const ORDER: [(Part, usize, usize); PARTS + 2] = [
     (Part::Chip, 1, 1),
     (Part::Position, 1, 1),
-    (Part::Services, 1, 1),
+    (Part::Failure, 1, 1),
     (Part::Name, 2, 3),
     (Part::Spec, 1, 1),
     (Part::Name, 1, 1),
     (Part::Namespace, 1, 1),
     (Part::Rec, 1, 1),
     (Part::Attention, 1, 1),
-    (Part::Hints, 1, 1),
+    (Part::TerminalFolder, 1, 1),
+    (Part::Visual, 1, 1),
+    (Part::Scope, 0, 1),
     (Part::Diag, 1, 1),
     (Part::Search, 1, 1),
     (Part::Indent, 1, 1),
-    (Part::Percent, 1, 1),
-    (Part::Scope, 1, 2),
-    (Part::Git, 1, 2),
     (Part::Scope, 1, 1),
     (Part::Git, 1, 1),
     (Part::Dir, 1, 1),
-    (Part::SlotPad, 1, 1),
 ];
 
 /// The row without these is not a row: it falls back to the bare
 /// `chip · position` layout.
 const fn essential(part: Part) -> bool {
-    matches!(part, Part::Chip | Part::Position | Part::Services)
-}
-
-/// A part that only makes sense beside another.
-const fn owner(part: Part) -> Option<Part> {
-    match part {
-        Part::Namespace | Part::Dir => Some(Part::Name),
-        Part::SlotPad => Some(Part::Spec),
-        Part::Chip
-        | Part::Rec
-        | Part::Git
-        | Part::Name
-        | Part::Scope
-        | Part::Spec
-        | Part::Attention
-        | Part::Hints
-        | Part::Services
-        | Part::Diag
-        | Part::Indent
-        | Part::Search
-        | Part::Percent
-        | Part::Position => None,
-    }
+    matches!(part, Part::Chip | Part::Position | Part::Failure)
 }
 
 /// What a part needs: the separator before it, the fewest cells worth
@@ -182,6 +136,7 @@ pub(super) type Sizes = [Size; PARTS];
 pub(super) struct Grants {
     cells: [Option<usize>; PARTS],
     spare: usize,
+    pub(super) identity_gap: usize,
 }
 
 impl Grants {
@@ -198,15 +153,10 @@ impl Grants {
 /// Share `cells` among the parts. `None` when even the essential parts
 /// do not fit.
 pub(super) fn allot(sizes: &Sizes, cells: usize) -> Option<Grants> {
-    allot_in(&ORDER, sizes, cells)
-}
-
-/// [`allot`] over a given table.
-fn allot_in(order: &[(Part, usize, usize)], sizes: &Sizes, cells: usize) -> Option<Grants> {
     let mut granted: [Option<usize>; PARTS] = [None; PARTS];
     let mut served = [false; PARTS];
     let mut spare = cells;
-    for &(part, share, of) in order {
+    for (part, share, of) in ORDER {
         let slot = part.slot();
         let size = sizes.get(slot).copied().unwrap_or_default();
         let again = served
@@ -229,7 +179,9 @@ fn allot_in(order: &[(Part, usize, usize)], sizes: &Sizes, cells: usize) -> Opti
         if size.natural == 0 {
             continue;
         }
-        if owner(part).is_some_and(|owner| granted.get(owner.slot()).copied().flatten().is_none()) {
+        if matches!(part, Part::Namespace | Part::Dir | Part::TerminalFolder)
+            && granted.get(Part::Name.slot()).copied().flatten().is_none()
+        {
             continue;
         }
         let Some(room) = spare
@@ -238,6 +190,10 @@ fn allot_in(order: &[(Part, usize, usize)], sizes: &Sizes, cells: usize) -> Opti
         else {
             if essential(part) {
                 return None;
+            }
+            // Do not resurrect a cheaper, lower-priority fact in the gap.
+            if matches!(part, Part::Diag | Part::Search | Part::Indent | Part::Git) {
+                break;
             }
             continue;
         };
@@ -250,25 +206,37 @@ fn allot_in(order: &[(Part, usize, usize)], sizes: &Sizes, cells: usize) -> Opti
     Some(Grants {
         cells: granted,
         spare,
+        identity_gap: identity_gap(cells),
     })
+}
+
+/// Keep a complete host and recording together even on a compact row.
+fn identity_gap(cells: usize) -> usize {
+    if cells <= COMPACT {
+        1
+    } else {
+        SEP
+    }
 }
 
 impl Modeline<'_> {
     /// The cells each part gets at this width; `None` when the row is
     /// too narrow for anything but [`Modeline::bare`].
     pub(super) fn fit(&self, cells: usize) -> Option<Grants> {
-        let mut sizes = self.sizes();
-        let grants = allot(&sizes, cells)?;
-        // Hints are whole chords (rule 10): the cells a cut chord would
-        // have taken go back to the parts below.
-        let Some(given) = grants.get(Part::Hints) else {
-            return Some(grants);
-        };
-        let whole = self.hints_cells(self.hints_shown(given));
-        if whole == given {
-            return Some(grants);
+        let mut sizes = self.sizes(identity_gap(cells));
+        if cells <= COMPACT {
+            for part in [
+                Part::Dir,
+                Part::Git,
+                Part::Scope,
+                Part::Indent,
+                Part::Search,
+                Part::Diag,
+                Part::Visual,
+            ] {
+                put(&mut sizes, part, Size::default());
+            }
         }
-        put(&mut sizes, Part::Hints, Size::fixed(SEP, whole));
         allot(&sizes, cells)
     }
 
@@ -280,7 +248,7 @@ impl Modeline<'_> {
     pub(super) fn bare(&self, cells: usize) -> (String, usize) {
         let safety = format!(
             "{}{}{}{}",
-            self.services.as_ref().map_or("", |_| "!"),
+            if self.failed_servers > 0 { "!" } else { "" },
             if self.dirty { "*" } else { "" },
             if self.readonly { "RO" } else { "" },
             self.multicursor.as_deref().unwrap_or("")
@@ -298,11 +266,11 @@ impl Modeline<'_> {
         (chip, chip_cells)
     }
 
-    fn sizes(&self) -> Sizes {
+    fn sizes(&self, identity_gap: usize) -> Sizes {
         let mut sizes = [Size::default(); PARTS];
         let mut set = |part: Part, size: Size| put(&mut sizes, part, size);
         set(Part::Chip, Size::fixed(0, chip::WIDTH));
-        set(Part::Rec, Size::fixed(SEP, width(&self.rec)));
+        set(Part::Rec, Size::fixed(identity_gap, width(&self.rec)));
         let branch = width(&self.git_context);
         if branch > 0 {
             let marks =
@@ -322,53 +290,60 @@ impl Modeline<'_> {
             set(
                 Part::Name,
                 Size::elastic(
-                    SEP,
+                    1,
                     name.min(MIN_GROUP).saturating_add(marks),
                     name.saturating_add(marks),
                 ),
             );
             let namespace = width(&self.namespace);
             if namespace > 0 {
-                // the namespace carries the cell that parts it from the path
+                // the namespace carries the gap that parts it from the path
                 set(
                     Part::Namespace,
                     Size::elastic(
                         0,
-                        namespace.min(MIN_GROUP).saturating_add(1),
-                        namespace.saturating_add(1),
+                        namespace.min(MIN_GROUP).saturating_add(identity_gap),
+                        namespace.saturating_add(identity_gap),
                     ),
                 );
             }
-            set(Part::Dir, Size::elastic(0, MIN_GROUP, width(&self.dir)));
+            // A shortened directory needs a cell for the ellipsis as
+            // well as a useful fragment. A whole `src/` still fits in four.
+            set(Part::Dir, Size::elastic(0, MIN_GROUP + 1, width(&self.dir)));
         }
         if let Some((_, slot)) = &self.scope {
             set(Part::Scope, Size::elastic(SEP, MIN_SCOPE.min(*slot), *slot));
         }
         let spec = width(&self.spec);
         set(Part::Spec, Size::elastic(SEP, MIN_SPEC, spec));
-        if spec > 0 {
+        if let Some(terminal) = &self.terminal {
             set(
-                Part::SlotPad,
-                Size::elastic(0, 0, SLOT.saturating_sub(spec)),
+                Part::TerminalFolder,
+                Size::fixed(1, width(&terminal.folder)),
+            );
+            if let Some(phase) = terminal.phase {
+                set(Part::Attention, Size::fixed(SEP, width(phase)));
+            }
+        }
+        if let Some(lines) = self.visual_lines {
+            set(
+                Part::Visual,
+                Size::fixed(
+                    SEP,
+                    digits(lines).saturating_add(if lines == 1 { 5 } else { 6 }),
+                ),
             );
         }
-        if !self.attention.is_empty() {
-            let badges = self
-                .attention
-                .iter()
-                .fold(0usize, |all, badge| all.saturating_add(width(badge)));
-            let gaps = SEP.saturating_mul(self.attention.len().saturating_sub(1));
+        if self.failed_servers > 0 {
+            let count = if self.failed_servers > 1 {
+                digits(self.failed_servers)
+            } else {
+                0
+            };
             set(
-                Part::Attention,
-                Size::fixed(SEP, badges.saturating_add(gaps)),
+                Part::Failure,
+                Size::fixed(SEP, 4usize.saturating_add(count)),
             );
-        }
-        set(
-            Part::Hints,
-            Size::elastic(SEP, self.hints_cells(1), self.hints_cells(self.hints.len())),
-        );
-        if let Some(badge) = &self.services {
-            set(Part::Services, Size::fixed(SEP, services::width(badge)));
         }
         if self.show_diag() {
             let errors = if self.errors > 0 {
@@ -393,9 +368,6 @@ impl Modeline<'_> {
                 Part::Search,
                 Size::fixed(SEP, digits(total).saturating_mul(2).saturating_add(1)),
             );
-        }
-        if self.percent.is_some() {
-            set(Part::Percent, Size::fixed(SEP, PERCENT));
         }
         set(
             Part::Position,
@@ -437,25 +409,6 @@ impl Modeline<'_> {
     pub(super) fn col_cells(&self) -> usize {
         digits(self.col).saturating_add(1).max(3)
     }
-
-    /// How many whole hints fit in `granted` cells (rule 10).
-    pub(super) fn hints_shown(&self, granted: usize) -> usize {
-        (0..=self.hints.len())
-            .rev()
-            .find(|shown| self.hints_cells(*shown) <= granted)
-            .unwrap_or(0)
-    }
-
-    /// The cells the first `shown` hints take, separators included.
-    fn hints_cells(&self, shown: usize) -> usize {
-        let hints: usize = self.hints.iter().take(shown).map(hint_width).sum();
-        hints.saturating_add(SEP.saturating_mul(shown.saturating_sub(1)))
-    }
-}
-
-/// A keycap (` key `), one cell, the description.
-fn hint_width((key, desc): &(String, &'static str)) -> usize {
-    width(key).saturating_add(3).saturating_add(width(desc))
 }
 
 pub(super) fn digits(value: usize) -> usize {
@@ -487,13 +440,11 @@ mod tests {
             (Part::Dir, Size::elastic(0, 4, 35)),
             (Part::Name, Size::elastic(SEP, 6, 26)),
             (Part::Spec, Size::elastic(SEP, 3, 30)),
-            (Part::SlotPad, Size::elastic(0, 0, 0)),
-            (Part::Hints, Size::elastic(SEP, 12, 40)),
-            (Part::Services, Size::fixed(SEP, 4)),
+            (Part::Visual, Size::fixed(SEP, 7)),
+            (Part::Failure, Size::fixed(SEP, 4)),
             (Part::Diag, Size::fixed(SEP, 5)),
             (Part::Indent, Size::fixed(SEP, 8)),
             (Part::Search, Size::fixed(SEP, 5)),
-            (Part::Percent, Size::fixed(SEP, 4)),
         ])
     }
 
@@ -590,11 +541,10 @@ mod tests {
         let order = [
             Part::Dir,
             Part::Git,
-            Part::Percent,
             Part::Indent,
             Part::Search,
             Part::Diag,
-            Part::Hints,
+            Part::Visual,
             Part::Rec,
             Part::Namespace,
             Part::Spec,
@@ -623,47 +573,8 @@ mod tests {
         assert!(name > spec, "the name still gets the larger share: {name}");
     }
 
-    /// The table before the breadcrumb (0098 §3.3): the branch in one
-    /// turn.
-    const ONE_TURN: [(Part, usize, usize); 17] = [
-        (Part::Chip, 1, 1),
-        (Part::Position, 1, 1),
-        (Part::Services, 1, 1),
-        (Part::Name, 2, 3),
-        (Part::Spec, 1, 1),
-        (Part::Name, 1, 1),
-        (Part::Namespace, 1, 1),
-        (Part::Rec, 1, 1),
-        (Part::Attention, 1, 1),
-        (Part::Hints, 1, 1),
-        (Part::Diag, 1, 1),
-        (Part::Search, 1, 1),
-        (Part::Indent, 1, 1),
-        (Part::Percent, 1, 1),
-        (Part::Git, 1, 1),
-        (Part::Dir, 1, 1),
-        (Part::SlotPad, 1, 1),
-    ];
-
-    /// With no breadcrumb on the row, the branch's two turns add up to
-    /// exactly its one turn of before: every part gets what it got.
-    #[test]
-    fn without_a_breadcrumb_every_part_gets_what_the_one_turn_table_gave() {
-        for branch in [(9, 25), (4, 4), (8, 60)] {
-            let mut sizes = full();
-            sizes[Part::Git as usize] = Size::elastic(SEP, branch.0, branch.1);
-            for cells in 1..=200 {
-                assert_eq!(
-                    allot(&sizes, cells),
-                    allot_in(&ONE_TURN, &sizes, cells),
-                    "{branch:?} at {cells}"
-                );
-            }
-        }
-    }
-
     /// A full row with a breadcrumb: its slot outranks the branch and
-    /// the directory, and nothing else (0107 §4.3).
+    /// the directory, with its inner part ahead of diagnostics.
     fn with_scope(slot: usize) -> Sizes {
         let mut sizes = full();
         sizes[Part::Scope as usize] = Size::elastic(SEP, MIN_SCOPE.min(slot), slot);
@@ -701,7 +612,14 @@ mod tests {
                 .find(|&cells| allot(&sizes, cells).is_none_or(|grants| grants.get(part).is_none()))
                 .unwrap()
         };
-        let order = [Part::Dir, Part::Git, Part::Scope, Part::Percent];
+        let order = [
+            Part::Dir,
+            Part::Git,
+            Part::Indent,
+            Part::Search,
+            Part::Diag,
+            Part::Scope,
+        ];
         for pair in order.windows(2) {
             assert!(
                 first_absent(pair[0]) > first_absent(pair[1]),
@@ -710,21 +628,25 @@ mod tests {
                 pair[1]
             );
         }
-        // the branch is at its floor before the breadcrumb loses a cell
+        // The outer scope gives way after the branch but before indent.
         let mut cut = false;
+        let mut inner_only = false;
         for cells in 0..400 {
             let Some(grants) = allot(&sizes, cells) else {
                 continue;
             };
             if grants.get(Part::Scope).is_some_and(|slot| slot < 27) {
                 cut = true;
+                inner_only |= grants.get(Part::Scope) == Some(MIN_SCOPE)
+                    && grants.get(Part::Indent).is_some();
                 assert!(
-                    grants.get(Part::Git).is_none_or(|branch| branch == 9),
+                    grants.get(Part::Git).is_none(),
                     "the branch is shortened while the slot is cut at {cells}"
                 );
             }
         }
         assert!(cut, "some width cuts the slot");
+        assert!(inner_only, "outer scope goes before indent");
     }
 
     #[test]

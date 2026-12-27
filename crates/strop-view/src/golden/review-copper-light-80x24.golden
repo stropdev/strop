@@ -21,7 +21,7 @@
   21   //!                                                                      
   22   //! Every width is a display cell, never a character.                    
  › replace: review of 2 file(s) — Enter applies and writes                      
-  NORMAL    review: replace [RO]                                      2%   1:1  
+  REVIEW    enter apply   q cancel                                              
 
   0: 1:#4e5448/#f1ede4+b 5:#9a4a1e/#f1ede4 28:#1d2320/#f1ede4 45:#f1ede4/#f1ede4 1:#817d74/#f7f4ed
   1: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 46:#1d2320/#f7f4ed 27:reset/#f7f4ed 1:#817d74/#f7f4ed
@@ -46,4 +46,4 @@
  20: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 4:#1d2320/#f7f4ed 69:reset/#f7f4ed 1:reset/reset
  21: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 54:#1d2320/#f7f4ed 19:reset/#f7f4ed 1:reset/reset
  22: 3:#1d2320/#efebe1+b 55:#1d2320/#efebe1 22:reset/#efebe1
- 23: 10:#424943/#efebe1+b 2:reset/#efebe1 15:#1d2320/#efebe1 5:#60470c/#efebe1 36:reset/#efebe1 4:#4e5448/#efebe1 2:reset/#efebe1 6:#9a4a1e/#efebe1+b
+ 23: 10:#424943/#efebe1+b 2:reset/#efebe1 5:#1d2320/#efebe1+b 1:reset/#efebe1 5:#4e5448/#efebe1 3:reset/#efebe1 1:#1d2320/#efebe1+b 1:reset/#efebe1 6:#4e5448/#efebe1 46:reset/#efebe1

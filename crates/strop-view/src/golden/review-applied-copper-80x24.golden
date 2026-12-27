@@ -21,7 +21,7 @@
   21   //!                                                                      
   22   //! Every width is a display cell, never a character.                    
  › replace: wrote 2 file(s)                                                     
-  NORMAL    review: replace [RO]                                      2%   1:1  
+  REVIEW    u revert   q close                                                  
 
   0: 1:#968f85/#262422+b 5:#e8985f/#262422 36:#efebe3/#262422 37:#262422/#262422 1:#807b75/#201e1c
   1: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 46:#efebe3/#201e1c 27:reset/#201e1c 1:#807b75/#201e1c
@@ -46,4 +46,4 @@
  20: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 4:#efebe3/#201e1c 69:reset/#201e1c 1:reset/reset
  21: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 54:#efebe3/#201e1c 19:reset/#201e1c 1:reset/reset
  22: 3:#efebe3/#2a2826+b 24:#efebe3/#2a2826 53:reset/#2a2826
- 23: 10:#d0cabf/#2a2826+b 2:reset/#2a2826 15:#efebe3/#2a2826 5:#eeb480/#2a2826 36:reset/#2a2826 4:#968f85/#2a2826 2:reset/#2a2826 6:#e8985f/#2a2826+b
+ 23: 10:#d0cabf/#2a2826+b 2:reset/#2a2826 1:#efebe3/#2a2826+b 1:reset/#2a2826 6:#968f85/#2a2826 3:reset/#2a2826 1:#efebe3/#2a2826+b 1:reset/#2a2826 5:#968f85/#2a2826 50:reset/#2a2826

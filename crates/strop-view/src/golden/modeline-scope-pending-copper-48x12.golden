@@ -9,7 +9,7 @@
 ●     w b e $  a motion: w b e $ G f t / …      
   1                                             
   11                                            
- PENDING    layout.rs  "a3d  ●1 ▲2   27%   8:1  
+ PENDING   layout.rs            "a3d       8:1  
 
   0: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 30:#efebe3/#201e1c 11:reset/#201e1c 1:#807b75/#201e1c
   1: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 28:#efebe3/#201e1c 13:reset/#201e1c 1:#807b75/#201e1c
@@ -22,4 +22,4 @@
   8: 1:#eeb480/#201e1c+b 2:#968f85/#201e1c 2:reset/#2a2826 9:#efebe3/#35322f+b 28:#efebe3/#2a2826 2:reset/#2a2826 3:reset/#201e1c 1:reset/reset
   9: 1:#968f85/#201e1c+b 2:#968f85/#201e1c 41:reset/#2a2826 3:reset/#201e1c 1:reset/reset
  10: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 41:reset/#201e1c 1:reset/reset
- 11: 10:#1f130b/#eeb480+b 2:reset/#2a2826 9:#efebe3/#2a2826 2:reset/#2a2826 4:#efebe3/#2a2826+b 2:reset/#2a2826 2:#ef9584/#2a2826 1:reset/#2a2826 2:#eeb480/#2a2826 2:reset/#2a2826 4:#968f85/#2a2826 2:reset/#2a2826 6:#e8985f/#2a2826+b
+ 11: 10:#1f130b/#eeb480+b 1:reset/#2a2826 9:#efebe3/#2a2826+b 12:reset/#2a2826 4:#efebe3/#2a2826+b 6:reset/#2a2826 6:#e8985f/#2a2826+b

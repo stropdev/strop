@@ -47,7 +47,7 @@
 ~                                                                                                                                                                                                       
 ~                                                                                                                                                                                                       
 ~                                                                                                                                                                                                       
-  NORMAL    main  git log [RO]                                                                                                                                                               10%   1:1  
+  NORMAL   git log [RO]                                                                                                                                                                     main   1:1  
 
   0: 1:#9a4a1e/#f1ede4 1:reset/#f1ede4 1:#3d5626/#f1ede4+b 3:#1d2320/#f1ede4 7:#424943/#f1ede4 2:#1d2320/#f1ede4 9:#424943/#f1ede4+b 4:#1d2320/#f1ede4+b 2:#424943/#f1ede4+b 152:#1d2320/#f1ede4 11:#4e5448/#f1ede4 2:#1d2320/#f1ede4 4:#4e5448/#f1ede4 1:reset/reset
   1: 2:reset/#f7f4ed 1:#3d5626/#f7f4ed+b 3:#1d2320/#f7f4ed 7:#424943/#f7f4ed 169:#1d2320/#f7f4ed 11:#4e5448/#f7f4ed 2:#1d2320/#f7f4ed 4:#4e5448/#f7f4ed 1:reset/reset
@@ -98,4 +98,4 @@
  46: 1:#a39f96/#f7f4ed 198:reset/#f7f4ed 1:reset/reset
  47: 1:#a39f96/#f7f4ed 198:reset/#f7f4ed 1:reset/reset
  48: 1:#a39f96/#f7f4ed 198:reset/#f7f4ed 1:reset/reset
- 49: 10:#424943/#efebe1+b 2:reset/#efebe1 4:#4e5448/#efebe1 2:reset/#efebe1 7:#1d2320/#efebe1 5:#60470c/#efebe1 158:reset/#efebe1 4:#4e5448/#efebe1 2:reset/#efebe1 6:#9a4a1e/#efebe1+b
+ 49: 10:#424943/#efebe1+b 1:reset/#efebe1 7:#1d2320/#efebe1+b 5:#60470c/#efebe1 165:reset/#efebe1 4:#4e5448/#efebe1 2:reset/#efebe1 6:#9a4a1e/#efebe1+b

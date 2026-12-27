@@ -545,7 +545,7 @@ fn the_focus_facts_place_the_layers_and_the_caret_without_an_editor() {
     );
     let view = View {
         tab_line: TabLine::default(),
-        status: None,
+        bottom: None,
         cmdline: None,
         echo: None,
         caret: Some((3, 2)),
@@ -553,6 +553,7 @@ fn the_focus_facts_place_the_layers_and_the_caret_without_an_editor() {
         which_key: None,
         completion: None,
         focus: Focus {
+            source_position: false,
             geometry: ViewGeometry {
                 columns: 20,
                 rows: 10,

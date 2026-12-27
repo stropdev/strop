@@ -106,3 +106,35 @@ fn a_floating_picker_keeps_the_panes_around_its_card() {
         assert!(left.contains('1'), "{kind:?}: {left:?}");
     }
 }
+
+#[test]
+fn picker_keys_only_on_the_bottom_row() {
+    for columns in [100, 80, 48] {
+        let (_root, mut editor) = scene(false);
+        editor.open_picker(Listing::Files);
+        editor.wait_picker();
+        for escape in ["esc keys", "esc close"] {
+            let frame = crate::frame_string(&mut editor, columns, 24).unwrap();
+            let bottom = frame.lines().last().unwrap();
+            assert!(
+                bottom.contains("FILES")
+                    && bottom.contains("enter open")
+                    && bottom.contains(escape),
+                "{frame}"
+            );
+            assert!(!bottom.contains("alt-v") && !bottom.contains("alt-s"));
+            assert!(
+                !frame
+                    .lines()
+                    .take(23)
+                    .any(|line| line.contains("ctrl-space")
+                        || line.contains("enter open")
+                        || line.contains("esc close")
+                        || line.contains("esc keys")),
+                "{frame}"
+            );
+            editor.feed(strop_core::frontend_input::Key::Esc);
+        }
+        assert!(!editor.picker_open());
+    }
+}

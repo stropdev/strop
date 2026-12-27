@@ -56,8 +56,6 @@ pub struct PickerView<'a> {
     pub suggestions: Option<SuggestionsView<'a>>,
     /// The layout preparation committed for this picker.
     pub prepared: Option<PreparedPicker>,
-    /// The search scope cannot be replaced in (a remote root).
-    pub read_only_search: bool,
     pub replacer: Option<Replacer>,
     pub cwd: &'a Path,
     pub tab_widths: TabWidths<'a>,

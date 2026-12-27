@@ -127,6 +127,15 @@ pub(crate) enum RegisterRead {
 }
 
 impl Editor {
+    /// `Ctrl-R "` in a picker uses the same single-line text as delivery,
+    /// without cloning the register just to decide whether to offer it.
+    pub(crate) fn can_paste_picker_yank(&self) -> bool {
+        self.repeat.registers.get(None).is_ok_and(|register| {
+            let text = field_text(register);
+            !text.is_empty() && !text.contains(['\r', '\n'])
+        })
+    }
+
     /// The register's current content. Total: an invalid name reads
     /// empty, and `+`/`*` read what this editor last wrote there (the
     /// live clipboard is asynchronous — see [`RegisterRead`]).

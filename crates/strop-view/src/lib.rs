@@ -159,7 +159,6 @@ pub(crate) fn render(
         render_welcome(view.cards.welcome, &t, frame);
         echo::render(view.echo.as_ref(), view.caret, &t, frame, area);
     }
-    statusline::render(view.status.as_ref(), &t, frame, area);
     cmdline::render(view.cmdline.as_ref(), &t, frame, area, &mut cursor);
     let caret = if view.cmdline.is_none() && !view.focus.terminal_input {
         place_buffer_cursor(view, frame, &mut cursor)
@@ -172,6 +171,8 @@ pub(crate) fn render(
     hover_card::render_hover_card(view.cards.hover.as_deref(), &t, frame);
     completion::render(view.completion.as_ref(), &t, frame, pane_area, caret);
     which_key::render_which_key(view.which_key.as_ref(), view.echo.as_ref(), &t, frame);
+    // The active key row is never part of a dimmed picker backdrop.
+    statusline::render(view.bottom.as_ref(), &t, frame, area);
     // Every widget can display external text (paths, LSP messages, shell output).
     // Enforce the printable-cell invariant at the final emission boundary too.
     for cell in &mut frame.buffer_mut().content {

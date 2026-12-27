@@ -170,7 +170,7 @@ fn suggestions_offer_only_declared_keys() {
 fn hints_come_from_the_schema() {
     let hint = schema::SYMBOLS.hint();
     assert!(hint.starts_with("kind:fn "), "{hint}");
-    assert!(hint.contains("ctrl-space"));
+    assert!(!hint.contains("ctrl-space"), "chords belong on the key row");
     assert!(!schema::BUFFERS.hint().contains("kind:"));
     assert_eq!(schema::PLAIN.hint(), "");
     for schema in SURFACES {

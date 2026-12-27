@@ -309,7 +309,7 @@ fn terminal_and_normal_present_distinct_states() {
     let buffer = terminal.backend().buffer().clone();
     let row = row_text(&buffer, statusline_y);
     assert!(row.contains("TERMINAL"), "{row}");
-    assert!(row.contains(" ctrl-\\ ctrl-n  NORMAL"), "{row}");
+    assert!(row.contains(" ctrl-\\ ctrl-n NORMAL"), "{row}");
     assert!(!row.contains("F2"), "{row}");
     let (x, _) = find_cell(&buffer, "TERMINAL").unwrap();
     assert_eq!(buffer[(x, statusline_y)].bg, crate::tokens().mode_terminal);

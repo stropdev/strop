@@ -1,6 +1,6 @@
 //! What each list accepts (0109 §3.2b): the one declaration per surface.
 //! The parser rejects a key the surface does not declare; the hint row,
-//! the footer, Ctrl-Space, the help and the docs are all read from here,
+//! the key row, Ctrl-Space, the help and the docs are all read from here,
 //! so nothing advertises a filter a list cannot apply.
 
 use crate::Kind;
@@ -155,8 +155,8 @@ impl Schema {
         examples.join(" ")
     }
 
-    /// The one-line reminder under a field: the everyday keys and where
-    /// the rest are. Empty for a plain list, which promises nothing.
+    /// The one-line reminder under a field: everyday keys only. The
+    /// input owner offers the filters chord on the bottom row.
     pub fn hint(&self) -> String {
         if self.is_plain() {
             return String::new();
@@ -173,7 +173,7 @@ impl Schema {
             .take(4)
             .map(|field| field.example())
             .collect();
-        format!("{} · ctrl-space lists all", everyday.join(" "))
+        everyday.join(" ")
     }
 }
 

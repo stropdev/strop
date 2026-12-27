@@ -21,7 +21,7 @@ $
                                                                                 
                                                                                 
                                                                                 
- TERMINAL   term:///work//1:sh                      ctrl-\ ctrl-n  NORMAL  1:1  
+ TERMINAL  sh in work  ctrl-\ ctrl-n NORMAL                                 1:1 
 
   0: 2:#625d57/#201e1c 13:#968f85/#201e1c 13:#968f85/#201e1c+b 52:#625d57/#201e1c
   1: 1:#968f85/#201e1c+b 5:#e8985f/#201e1c 1:#968f85/#625d57+i 50:#968f85/#201e1c+i 22:reset/#201e1c 1:#807b75/#201e1c
@@ -46,4 +46,4 @@ $
  20: 79:reset/#201e1c 1:reset/reset
  21: 79:reset/#201e1c 1:reset/reset
  22: 79:reset/#201e1c 1:reset/reset
- 23: 10:#1f130b/#8fc7c4+b 2:reset/#2a2826 18:#efebe3/#2a2826 21:reset/#2a2826 15:#efebe3/#35322f+b 7:#968f85/#2a2826 2:reset/#2a2826 5:#e8985f/#2a2826+b
+ 23: 10:#1f130b/#8fc7c4+b 1:reset/#2a2826 2:#efebe3/#2a2826+b 1:reset/#2a2826 7:#968f85/#2a2826 2:reset/#2a2826 13:#efebe3/#2a2826+b 1:reset/#2a2826 6:#968f85/#2a2826 33:reset/#2a2826 3:#e8985f/#2a2826+b 1:reset/#2a2826

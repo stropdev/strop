@@ -212,7 +212,35 @@ fn the_card_paints_from_a_value_without_an_editor() {
         .draw(|frame| render(Some(&menu), &t(), frame, frame.area(), Some((10, 2))))
         .unwrap();
     let text = crate::grid_text(terminal.backend().buffer(), 12);
-    for part in ["response", "request", "limited", "lsp", "next"] {
+    for part in ["response", "request", "limited", "lsp"] {
         assert!(text.contains(part), "{part:?} in\n{text}");
+    }
+}
+
+#[test]
+fn completion_keys_only_on_the_bottom_row() {
+    for columns in [100, 80, 48] {
+        let mut editor = fixture("response result\nre\n", "G$a<c-n>");
+        let frame = crate::frame_string(&mut editor, columns, 16).unwrap();
+        let bottom = frame.lines().last().unwrap();
+        let accept = if columns == 48 {
+            "^y accept"
+        } else {
+            "ctrl-y accept"
+        };
+        assert!(
+            bottom.contains("INSERT") && bottom.contains(accept),
+            "{frame}"
+        );
+        assert!(
+            !frame.lines().take(15).any(|line| line.contains("ctrl-y")
+                || line.contains("ctrl-e")
+                || line.contains("s-tab")),
+            "{frame}"
+        );
+        editor.feed(strop_core::frontend_input::Key::CtrlE);
+        assert!(editor.completion_menu().is_none());
+        let frame = crate::frame_string(&mut editor, columns, 16).unwrap();
+        assert!(!frame.contains(accept));
     }
 }

@@ -197,6 +197,8 @@ def last_frame(log, default_fg, default_bg):
     with log.open() as records:
         for line in records:
             f = json.loads(line).get("fields") or {}
+            if f.get("kind") == "opaque":
+                raise ValueError(f"capture stopped at private {f.get('scope')} content; last frame would be stale")
             v = f.get("value")
             if f.get("kind") == "check" and isinstance(v, dict) and "cells" in v:
                 frame = v
@@ -328,6 +330,9 @@ def capture_one(spec, script, roles):
         steps.write_text(f"resize {width} {height}\n" + (DATA / script).read_text())
         log = tmp / "frame.jsonl"
         args = [STROP, "headless", steps, f"--log={log}", "--log-content"]
+        # Only explicitly named synthetic terminal fixtures in the temporary HOME.
+        if script in spec.get("terminal_capture", []):
+            args.append("--log-terminal-content")
         if "file" in spec:
             args.append(spec["file"])
         subprocess.run(args, cwd=cwd, env=env, stdout=subprocess.DEVNULL, check=True, timeout=60)

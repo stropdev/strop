@@ -34,18 +34,18 @@ fn browse_edit_names_write_and_apply() {
     tui.send(b"-");
     tui.until(|screen| row(screen, "src/", true) && row(screen, "old.txt", false));
 
-    // Each Esc lands (NORMAL again) before the next key, so the two never
+    // Each Esc lands (the FOLDER keys again) before the next key, so the two never
     // read as one Alt chord.
     tui.send(b"Gccrenamed.txt\x1b");
     tui.until(|screen| {
-        screen.contains(" NORMAL ")
+        screen.contains(" FOLDER ")
             && screen
                 .lines()
                 .any(|row| row.contains("renamed.txt") && row.contains("was old.txt"))
     });
     tui.send(b"onew.txt\x1b");
     tui.until(|screen| {
-        screen.contains(" NORMAL ")
+        screen.contains(" FOLDER ")
             && screen
                 .lines()
                 .any(|row| row.contains("new.txt") && row.trim_end().ends_with(" new"))

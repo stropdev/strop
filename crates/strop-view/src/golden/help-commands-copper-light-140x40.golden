@@ -37,7 +37,7 @@
     ctrl-d                     list the completions                                                                                         
     ctrl-f                     edit this line in the command-line window                                                                    
     ctrl-l                     repaint the screen                                                                                           
-  NORMAL    help [RO]  Commands                                                                                                 64%  445:1  
+  NORMAL   help [RO]  Commands                                                                                                       445:1  
 
   0: 2:reset/#f7f4ed 2:#a39f96/#f7f4ed 8:#1d2320/#f7f4ed+b 127:#a39f96/#f7f4ed 1:reset/reset
   1: 139:reset/#f7f4ed 1:reset/reset
@@ -78,4 +78,4 @@
  36: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 6:#0d5c74/#f7f4ed+b 41:#1d2320/#f7f4ed 88:reset/#f7f4ed 1:reset/reset
  37: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 6:#0d5c74/#f7f4ed+b 62:#1d2320/#f7f4ed 67:reset/#f7f4ed 1:reset/reset
  38: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 6:#0d5c74/#f7f4ed+b 39:#1d2320/#f7f4ed 90:reset/#f7f4ed 1:reset/reset
- 39: 10:#424943/#efebe1+b 2:reset/#efebe1 4:#1d2320/#efebe1 5:#60470c/#efebe1 2:reset/#efebe1 8:#424943/#efebe1 96:reset/#efebe1 4:#4e5448/#efebe1 2:reset/#efebe1 7:#9a4a1e/#efebe1+b
+ 39: 10:#424943/#efebe1+b 1:reset/#efebe1 4:#1d2320/#efebe1+b 5:#60470c/#efebe1 2:reset/#efebe1 8:#424943/#efebe1 103:reset/#efebe1 7:#9a4a1e/#efebe1+b

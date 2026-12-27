@@ -9,7 +9,7 @@
 ~                                               
 ~                                               
 ~                                               
-  NORMAL    file_1.rs           1/1  100%  1:1  
+  NORMAL   file_1.rs                       1:1  
 
   0: 3:#1d2320/#f7f4ed 6:#9a4a1e/#f7f4ed+b 1:#1d2320/#f7f4ed 5:#4e5448/#efebe1 2:#60470c/#efebe1 27:#4e5448/#efebe1 1:#a39f96/#efebe1 3:reset/#efebe1
   1: 1:#4e5448/#f1ede4+b 4:#ffffff/#9a4a1e+b 1:#9a4a1e/#f1ede4 1:#1d2320/#e9be6c 40:#f1ede4/#f1ede4 1:reset/reset
@@ -22,4 +22,4 @@
   8: 1:#a39f96/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
   9: 1:#a39f96/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
  10: 1:#a39f96/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
- 11: 10:#424943/#efebe1+b 2:reset/#efebe1 9:#1d2320/#efebe1 11:reset/#efebe1 3:#4e5448/#efebe1 2:reset/#efebe1 4:#4e5448/#efebe1 2:reset/#efebe1 5:#9a4a1e/#efebe1+b
+ 11: 10:#424943/#efebe1+b 1:reset/#efebe1 9:#1d2320/#efebe1+b 23:reset/#efebe1 5:#9a4a1e/#efebe1+b

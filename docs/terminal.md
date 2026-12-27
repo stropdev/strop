@@ -33,7 +33,10 @@ cursor and marks stay on the same text. Up to 16 terminals can be open at
 once.
 
 A terminal buffer is named `term://{directory}//{N}:{program}` (`N` counts
-terminals from 1) in `Space b`, pane titles and the status line. Switching
+terminals from 1) in `Space b` and pane titles. The bottom row uses the
+program and its launch folder instead, for example `sh in tally`. In
+TERMINAL mode the escape chord takes priority over the name when space
+is short. In NORMAL mode the usual status line returns. Switching
 away and back (`Ctrl-^`, `Space b`, pane focus) restores the cursor and the
 scroll position and lands in NORMAL mode. A terminal whose program has
 exited stays readable, with its exit status; `:terminal` starts a new one.

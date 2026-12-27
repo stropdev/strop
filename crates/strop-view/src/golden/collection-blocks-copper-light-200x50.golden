@@ -47,7 +47,7 @@
 ~                                                                                                                                                                                                       
 ~                                                                                                                                                                                                       
 ~                                                                                                                                                                                                       
-  NORMAL    collection: search token                                                                                                                                                         71%  30:1  
+  NORMAL   collection: search token                                                                                                                                                               30:1  
 
   0: 6:reset/#f7f4ed 12:#1d2320/#f7f4ed+b 21:#424943/#f7f4ed 160:reset/#f7f4ed 1:reset/reset
   1: 199:reset/#f7f4ed 1:reset/reset
@@ -98,4 +98,4 @@
  46: 1:#a39f96/#f7f4ed 198:reset/#f7f4ed 1:reset/reset
  47: 1:#a39f96/#f7f4ed 198:reset/#f7f4ed 1:reset/reset
  48: 1:#a39f96/#f7f4ed 198:reset/#f7f4ed 1:reset/reset
- 49: 10:#424943/#efebe1+b 2:reset/#efebe1 24:#1d2320/#efebe1 152:reset/#efebe1 4:#4e5448/#efebe1 2:reset/#efebe1 6:#9a4a1e/#efebe1+b
+ 49: 10:#424943/#efebe1+b 1:reset/#efebe1 24:#1d2320/#efebe1+b 159:reset/#efebe1 6:#9a4a1e/#efebe1+b

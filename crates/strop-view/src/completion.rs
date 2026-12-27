@@ -1,10 +1,10 @@
 //! The completion card (0088 §2 mockup): a non-modal card inside the
 //! active pane, one row per candidate — kind in secondary, label in text
 //! with the matched prefix in bold, source as a 3-letter tag in muted
-//! — and whole-chord keycap hints in the footer (U16). Geometry
+//! — with key hints on the bottom row. Geometry
 //! depends on pane/caret cells, never on a candidate label's byte
 //! length or asynchronous arrival order.
-use super::card::{card_width, row_marker, Card, Hint};
+use super::card::{card_width, row_marker, Card};
 use super::style::Tokens;
 use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
@@ -23,48 +23,12 @@ const CHROME_W: usize = 4 + 2 + KIND_W + 1 + 2 + SOURCE_W;
 #[cfg(test)]
 mod tests;
 
-/// The footer: the keymap's completion chords with one-word verbs, so
-/// the whole chord always fits (U16); the long descriptions stay in `?`.
-fn hints() -> [Hint<'static>; 3] {
-    use strop_paint::chords::{ACCEPT, CYCLE, DISMISS};
-    [
-        Hint {
-            key: CYCLE,
-            desc: "next",
-        },
-        Hint {
-            key: ACCEPT,
-            desc: "accept",
-        },
-        Hint {
-            key: DISMISS,
-            desc: "dismiss",
-        },
-    ]
-}
-
-/// Cells the first two footer hints need (`cap + space + verb`, gaps,
-/// margins): the card is never narrower than that.
-fn footer_width() -> usize {
-    hints()
-        .iter()
-        .take(2)
-        .enumerate()
-        .map(|(index, hint)| {
-            (if index == 0 { 1usize } else { 2 })
-                .saturating_add(strop_paint::clip::width(hint.key))
-                .saturating_add(3)
-                .saturating_add(strop_paint::clip::width(hint.desc))
-        })
-        .fold(5usize, usize::saturating_add)
-}
-
 /// Width from the visible candidates (rule 9): marker, kind column,
 /// the widest label plus its detail, the source tag — capped by the
 /// card rule and the pane.
 fn menu_width(menu: &CompletionView, bounds: Rect) -> u16 {
     let widest = menu.widest.unwrap_or(16);
-    let content = CHROME_W.saturating_add(widest).max(footer_width());
+    let content = CHROME_W.saturating_add(widest);
     card_width(content, bounds.width).min(bounds.width)
 }
 
@@ -118,13 +82,9 @@ pub(super) fn render(
         height,
     );
     // the top-right note carries a live action status first, else why
-    // the list is partial; the footer is always the whole-chord keys
+    // the list is partial
     let note = menu.note;
-    let hints = hints();
-    let inner = Card::new("")
-        .note(note)
-        .hints(&hints)
-        .render(frame, card, t);
+    let inner = Card::new("").note(note).render(frame, card, t);
     // the card primitive pads one cell; candidate rows own the full inner
     // width so the selected band reaches both sides
     let inner = Rect {

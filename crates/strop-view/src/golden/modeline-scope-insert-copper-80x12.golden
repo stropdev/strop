@@ -9,7 +9,7 @@
    9          cells.min(sizes)                                                  
   10          let more = 1;                                                     
   11      }                                                                     
-  INSERT    feature/…  layout.rs ●  impl Modeline › fit              33%  10:22 
+  INSERT   layout.rs ●  impl Modeline › fit                               10:22 
 
   0: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 30:#efebe3/#201e1c 43:reset/#201e1c 1:#807b75/#201e1c
   1: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 28:#efebe3/#201e1c 45:reset/#201e1c 1:#807b75/#201e1c
@@ -22,4 +22,4 @@
   8: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 24:#efebe3/#201e1c 49:reset/#201e1c 1:reset/reset
   9: 1:#968f85/#262422+b 4:#1f130b/#e8985f+b 1:#e8985f/#262422 21:#efebe3/#262422 52:#262422/#262422 1:reset/reset
  10: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 5:#efebe3/#201e1c 68:reset/#201e1c 1:reset/reset
- 11: 10:#1f130b/#b5decc+b 2:reset/#2a2826 9:#968f85/#2a2826 2:reset/#2a2826 9:#efebe3/#2a2826 2:#eeb480/#2a2826 2:reset/#2a2826 16:#968f85/#2a2826 3:#d0cabf/#2a2826 13:reset/#2a2826 4:#968f85/#2a2826 2:reset/#2a2826 6:#e8985f/#2a2826+b
+ 11: 10:#1f130b/#b5decc+b 1:reset/#2a2826 9:#efebe3/#2a2826+b 2:#eeb480/#2a2826 2:reset/#2a2826 13:#968f85/#2a2826 3:#625d57/#2a2826 3:#d0cabf/#2a2826 31:reset/#2a2826 6:#e8985f/#2a2826+b

@@ -142,6 +142,7 @@ impl Editor {
         document.source = DocumentSource::Terminal(Box::new(TerminalDocument {
             session,
             launch: location.clone(),
+            program,
             frame: None,
         }));
         let Ok(id) = self.docs.try_insert(document) else {

@@ -9,7 +9,7 @@ use strop_paint::{Chip, ChipTone};
 use crate::style::Tokens;
 
 /// Every chip is exactly this many cells wide.
-pub(super) const WIDTH: usize = 10;
+pub(super) use strop_paint::keyrow::CHIP_CELLS as WIDTH;
 /// The longest label the chip holds whole.
 const LABEL: usize = WIDTH - 2;
 
@@ -49,7 +49,7 @@ mod tests {
         for label in [
             "NORMAL", "INSERT", "VISUAL", "V-LINE", "V-BLOCK", "PENDING", "TERMINAL", "FILES",
             "SEARCH", "SYMBOLS", "BUFFERS", "COMMAND", "PIPE", "DIAG", "JUMPS", "THEME", "LOCS",
-            "REMOTE", "PICKER", "BRANCHES", "",
+            "REMOTE", "TAB SIZE", "ACTIONS", "BRANCHES", "REVIEW", "UNDO", "FOLDER", "CONFIRM", "",
         ] {
             let chip = pad(label);
             assert_eq!(chip.chars().count(), WIDTH, "{label:?}");

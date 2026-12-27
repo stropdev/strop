@@ -20,8 +20,8 @@
                               │                                                 
                               │                                                 
                               │                                                 
-  enter  open   ↑↓  move   ctrl-r "  paste yank   esc  close                    
-  FILES     src/render/statusline.rs                                  5%   1:1  
+                                                                                
+  FILES     enter open   ↑↓ move   esc keys                                     
 
   0: 7:#efebe3/#2a2826+b 65:reset/#2a2826 8:#968f85/#2a2826
   1: 2:reset/#2a2826 5:#efebe3/#2a2826 1:#e8985f/#2a2826 72:reset/#2a2826
@@ -45,5 +45,5 @@
  19: 30:reset/#2a2826 1:#625d57/#2a2826 49:reset/#2a2826
  20: 30:reset/#2a2826 1:#625d57/#2a2826 49:reset/#2a2826
  21: 30:reset/#2a2826 1:#625d57/#2a2826 49:reset/#2a2826
- 22: 1:reset/#2a2826 7:#efebe3/#35322f+b 5:#968f85/#2a2826 2:reset/#2a2826 4:#efebe3/#35322f+b 5:#968f85/#2a2826 2:reset/#2a2826 10:#efebe3/#35322f+b 11:#968f85/#2a2826 2:reset/#2a2826 5:#efebe3/#35322f+b 6:#968f85/#2a2826 20:reset/#2a2826
- 23: 10:#1e1813/#62736a+b 2:reset/#232220 11:#6e6a64/#232220 13:#7c7975/#232220 32:reset/#232220 4:#54504a/#232220 2:reset/#232220 6:#795439/#232220+b
+ 22: 80:reset/#2a2826
+ 23: 10:#1f130b/#b5decc+b 2:reset/#2a2826 5:#efebe3/#2a2826+b 1:reset/#2a2826 4:#968f85/#2a2826 3:reset/#2a2826 2:#efebe3/#2a2826+b 1:reset/#2a2826 4:#968f85/#2a2826 3:reset/#2a2826 3:#efebe3/#2a2826+b 1:reset/#2a2826 4:#968f85/#2a2826 37:reset/#2a2826

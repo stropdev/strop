@@ -1,7 +1,7 @@
 //! The facts the frame boundary decides from: what owns the keys, where the
 //! panes are, and how the caret is drawn.
 
-use super::super::{Editor, InputOwner, Mode};
+use super::super::{DocumentSource, Editor, InputOwner, Mode};
 use strop_paint::{Focus, PaneLayout};
 
 /// Whether the host should treat the focused surface as text entry (an IME
@@ -23,6 +23,13 @@ pub fn text_input(editor: &Editor) -> bool {
 pub(super) fn focus(editor: &Editor) -> Focus {
     let prepared = editor.prepared_view();
     Focus {
+        source_position: !editor.panes().is_empty()
+            && !super::cmdline::is_open(editor)
+            && !editor.picker_open()
+            && matches!(
+                editor.cur().source,
+                DocumentSource::File | DocumentSource::Scratch | DocumentSource::Remote(_)
+            ),
         geometry: editor.view_epoch().geometry,
         theme: editor.theme(),
         terminal_input: editor.terminal_input_active(),

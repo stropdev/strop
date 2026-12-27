@@ -1,6 +1,6 @@
    symbols                                                                                                                              3   
     ❯ ▏                                                                                                                                     
-    kind:fn language:rust path:src/ glob:"**/*.rs" · ctrl-space lists all                                                                   
+    kind:fn language:rust path:src/ glob:"**/*.rs"                                                                                          
     ▌ struct  Modeline          :8  │ src/render/statusline.rs:8                                                                            
       impl    impl Modeline    :14  │   1  //! The modeline: one quiet row at the bottom edge.                                              
       meth    gather           :15  │   2  //!                                                                                              
@@ -36,8 +36,8 @@
                                     │                                                                                                       
                                     │                                                                                                       
                                     │                                                                                                       
-    enter  open   ↑↓  move   ctrl-r "  paste yank   esc  close   ctrl-space  filters                                                        
- SYMBOLS    src/render/statusline.rs                                                                                              5%   1:1  
+                                                                                                                                            
+ SYMBOLS    enter open   ↑↓ move   ctrl-space filters   esc keys                                                                            
 
   0: 2:reset/#201e1c 9:#efebe3/#2a2826+b 124:reset/#2a2826 3:#968f85/#2a2826 2:reset/#201e1c
   1: 2:reset/#201e1c 2:reset/#2a2826 2:#efebe3/#2a2826 1:#e8985f/#2a2826 131:reset/#2a2826 2:reset/#201e1c
@@ -77,5 +77,5 @@
  35: 2:reset/#201e1c 34:reset/#2a2826 1:#625d57/#2a2826 101:reset/#2a2826 2:reset/#201e1c
  36: 2:reset/#201e1c 34:reset/#2a2826 1:#625d57/#2a2826 101:reset/#2a2826 2:reset/#201e1c
  37: 2:reset/#201e1c 34:reset/#2a2826 1:#625d57/#2a2826 101:reset/#2a2826 2:reset/#201e1c
- 38: 2:reset/#201e1c 1:reset/#2a2826 7:#efebe3/#35322f+b 5:#968f85/#2a2826 2:reset/#2a2826 4:#efebe3/#35322f+b 5:#968f85/#2a2826 2:reset/#2a2826 10:#efebe3/#35322f+b 11:#968f85/#2a2826 2:reset/#2a2826 5:#efebe3/#35322f+b 6:#968f85/#2a2826 2:reset/#2a2826 12:#efebe3/#35322f+b 8:#968f85/#2a2826 54:reset/#2a2826 2:reset/#201e1c
- 39: 10:#1e1813/#62736a+b 2:reset/#232220 11:#6e6a64/#232220 13:#7c7975/#232220 92:reset/#232220 4:#54504a/#232220 2:reset/#232220 6:#795439/#232220+b
+ 38: 2:reset/#201e1c 136:reset/#2a2826 2:reset/#201e1c
+ 39: 10:#1f130b/#b5decc+b 2:reset/#2a2826 5:#efebe3/#2a2826+b 1:reset/#2a2826 4:#968f85/#2a2826 3:reset/#2a2826 2:#efebe3/#2a2826+b 1:reset/#2a2826 4:#968f85/#2a2826 3:reset/#2a2826 10:#efebe3/#2a2826+b 1:reset/#2a2826 7:#968f85/#2a2826 3:reset/#2a2826 3:#efebe3/#2a2826+b 1:reset/#2a2826 4:#968f85/#2a2826 76:reset/#2a2826

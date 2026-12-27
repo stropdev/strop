@@ -36,8 +36,8 @@
                                                                                    │                                                        
                                                                                    │                                                        
                                                                                    │                                                        
-    enter  open   ctrl-t  replace   ctrl-x  drop hit   ctrl-d  drop file   ctrl-o  collect   ctrl-space  filters   esc  close               
-  SEARCH    src/render/statusline.rs                                                                                              5%   1:1  
+                                                                                                                                            
+  SEARCH    enter open   ctrl-t replace   ctrl-x toggle hit   ctrl-d toggle file   ctrl-o collect   esc keys                                
 
   0: 2:reset/#201e1c 8:#efebe3/#2a2826+b 110:reset/#2a2826 18:#968f85/#2a2826 2:reset/#201e1c
   1: 2:reset/#201e1c 2:reset/#2a2826 15:#efebe3/#2a2826 1:#e8985f/#2a2826 118:reset/#2a2826 2:reset/#201e1c
@@ -77,5 +77,5 @@
  35: 2:reset/#201e1c 81:reset/#2a2826 1:#625d57/#2a2826 54:reset/#2a2826 2:reset/#201e1c
  36: 2:reset/#201e1c 81:reset/#2a2826 1:#625d57/#2a2826 54:reset/#2a2826 2:reset/#201e1c
  37: 2:reset/#201e1c 81:reset/#2a2826 1:#625d57/#2a2826 54:reset/#2a2826 2:reset/#201e1c
- 38: 2:reset/#201e1c 1:reset/#2a2826 7:#efebe3/#35322f+b 5:#968f85/#2a2826 2:reset/#2a2826 8:#efebe3/#35322f+b 8:#968f85/#2a2826 2:reset/#2a2826 8:#efebe3/#35322f+b 9:#968f85/#2a2826 2:reset/#2a2826 8:#efebe3/#35322f+b 10:#968f85/#2a2826 2:reset/#2a2826 8:#efebe3/#35322f+b 8:#968f85/#2a2826 2:reset/#2a2826 12:#efebe3/#35322f+b 8:#968f85/#2a2826 2:reset/#2a2826 5:#efebe3/#35322f+b 6:#968f85/#2a2826 13:reset/#2a2826 2:reset/#201e1c
- 39: 10:#1e1813/#62736a+b 2:reset/#232220 11:#6e6a64/#232220 13:#7c7975/#232220 92:reset/#232220 4:#54504a/#232220 2:reset/#232220 6:#795439/#232220+b
+ 38: 2:reset/#201e1c 136:reset/#2a2826 2:reset/#201e1c
+ 39: 10:#1f130b/#b5decc+b 2:reset/#2a2826 5:#efebe3/#2a2826+b 1:reset/#2a2826 4:#968f85/#2a2826 3:reset/#2a2826 6:#efebe3/#2a2826+b 1:reset/#2a2826 7:#968f85/#2a2826 3:reset/#2a2826 6:#efebe3/#2a2826+b 1:reset/#2a2826 10:#968f85/#2a2826 3:reset/#2a2826 6:#efebe3/#2a2826+b 1:reset/#2a2826 11:#968f85/#2a2826 3:reset/#2a2826 6:#efebe3/#2a2826+b 1:reset/#2a2826 7:#968f85/#2a2826 3:reset/#2a2826 3:#efebe3/#2a2826+b 1:reset/#2a2826 4:#968f85/#2a2826 32:reset/#2a2826
