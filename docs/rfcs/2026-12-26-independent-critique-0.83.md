@@ -10,7 +10,7 @@ issue: https://github.com/stropdev/strop/issues/1094
 milestone: null
 supersedes: []
 superseded_by: []
-blocked_on: ['maintainer: the byte budget of #1099; the draft RFC for #1106']
+blocked_on: ['maintainer: the byte budget of #1099']
 ---
 
 # RFC: Triage of an independent critique of 0.83.0
@@ -55,8 +55,8 @@ Nothing here changes the kernel. Each adopted point names its checks in its issu
 | 9 | A painted grid limits the window (no smooth scrolling, no proportional text, no accessibility tree) | **No action** | True, and chosen: grid first (#371 Q3), cells as the output contract (decision 5), #402 dropped by the maintainer, native widgets after "GUI 3" (2026-12-20) |
 | 10 | `m` for surround and `gm` for marks break Vim's keys | **Decided: reversed** | The choice of 2026-11-29 went against the RFC's first recommendation, and 0.82.0 has since removed `mm`, `mi` and `ma`. On 2026-12-27 the maintainer decided: marks back on `m`, surround on `ys` `yss` `cs` `ds` and Visual `S`, `gm` removed. [Amendment](2026-11-29-pending-key-cards-and-surround.md#5-amendment-of-2026-12-27-marks-return-to-m-surround-is-ys-cs-ds); [#1102](https://github.com/stropdev/strop/issues/1102), then #347 |
 | 11 | Keys changed in 0.80 and 0.82; settle them before wider distribution | **Defer** | strop has one user and breaking changes are allowed (2026-12-20). #1102 and #347 move these keys once more, back to back; the rest is the 1.0 decision (F18) |
-| 12 | Twenty compiled-in grammars and no way to add one | **Decided: yes** to a small set under a size budget; the remedy is **rejected** | The gap is real. Loading a grammar library at run time is not possible in a static musl executable. On 2026-12-27 the maintainer approved Dockerfile and Makefile. SQL, C#, HCL and Nix are measured and listed, not approved: SQL and C# were cut by #465. [#1105](https://github.com/stropdev/strop/issues/1105) |
-| 13 | No external formatter | **Decided: yes**, after "Foundation 4", by an RFC | True: formatting is the language server's only. The critique missed that `languages.toml` already names commands per language, with `:trust` for a project's. Draft: [format with an external command](2026-12-27-external-formatter.md); [#1106](https://github.com/stropdev/strop/issues/1106). Found on the way: a formatting request has no deadline ([#1109](https://github.com/stropdev/strop/issues/1109)) |
+| 12 | Twenty compiled-in grammars and no way to add one | **Decided: yes** to a small set under a size budget; the remedy is **rejected** | The gap is real. Loading a grammar library at run time is not possible in a static musl executable. On 2026-12-27 the maintainer approved Dockerfile and Makefile. SQL, C#, HCL and Nix are not added: the maintainer does not use them. [#1105](https://github.com/stropdev/strop/issues/1105) |
+| 13 | No external formatter | **Decided: yes**, after "Foundation 4", by an RFC | True: formatting is the language server's only. The critique missed that `languages.toml` already names commands per language, with `:trust` for a project's. Accepted: [format with an external command](2026-12-27-external-formatter.md); [#1106](https://github.com/stropdev/strop/issues/1106). Found on the way: a formatting request has no deadline ([#1109](https://github.com/stropdev/strop/issues/1109)) |
 | 14 | No key remapping | **Decided: later** | #80 stays in "Later" (2026-12-27); a recommendation is recorded there for when it is taken up |
 | 15 | The window is tied to WSL; add SSH, a local child, containers, ARM64 and macOS | **Covered** in part; **decided** for the rest | SSH is #421; a local child on Linux is #396. On 2026-12-27 the maintainer said yes to a launch by any command ([#1107](https://github.com/stropdev/strop/issues/1107)) and no to macOS and to ARM64 (no machine for either) |
 | 16 | The tape's version rises with every visual change | **Reject** (adopted in the first pass, then withdrawn) | The rule is as described, the cause mostly is not: of the 50 raises, four changed painted cells only (versions 42, 45, 48 and 51) and a fifth (41) palettes and the theme picker's rows. The first pass proposed a second version number for painted cells ([#1096](https://github.com/stropdev/strop/issues/1096)). Withdrawn: see *Second pass* |
@@ -80,7 +80,7 @@ Not checked here: the count of Neovim comparison cases, the total line count, th
 ### The designs that were adopted
 
 - **Frames in flight** and **a terminal client**: [amendments to the bridge RFC](2026-12-08-painted-grid-bridge.md#amendments-of-2026-12-26).
-- **An external formatter**: [its own draft RFC](2026-12-27-external-formatter.md), because no RFC governs formatting.
+- **An external formatter**: [its own RFC](2026-12-27-external-formatter.md), because no RFC governs formatting.
 - **The `m` key**: [section 5 of the pending-key cards and surround RFC](2026-11-29-pending-key-cards-and-surround.md#5-amendment-of-2026-12-27-marks-return-to-m-surround-is-ys-cs-ds).
 - **Grammars** and **the window's launch command** need no RFC: each is one issue (#1105, #1107).
 
@@ -131,3 +131,4 @@ The ordered queue across milestones is the summary comment on [#458](https://git
   - "The rest" of the first pass's proposals was confirmed with that message.
   - The order of "Foundation 4" and #423, and the acceptance of this record and its amendments: the maintainer answered "sure" to one message that asked about both and named neither in the reply. The coordinating agent reads that as yes, and this record follows it.
 - 2026-12-27, changed after those answers, so **not yet seen by the maintainer**: the byte budget in *Frames in flight* (#1099, #1098); the withdrawal of the tape amendment (#1096, closed); the draft RFC for the formatter; #1109.
+- 2026-12-27, later the same day: the maintainer accepted the formatter RFC (#1106) and the size budget of #1105 (300 KiB a grammar, 1 MiB for the tier), and does not use the other candidate grammars, so #1105 is Dockerfile and Makefile only and measures no others. The byte budget of #1099 is still to be confirmed.

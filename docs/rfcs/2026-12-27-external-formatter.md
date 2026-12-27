@@ -1,7 +1,7 @@
 ---
 rfc: 2026-12-27-external-formatter
 title: Format with an external command named in languages.toml
-status: draft
+status: accepted
 implementation: not-started
 authors: [Fable]
 created: 2026-12-27
@@ -10,14 +10,14 @@ issue: https://github.com/stropdev/strop/issues/1106
 milestone: null
 supersedes: []
 superseded_by: []
-blocked_on: ['maintainer: acceptance of this text', '"Foundation 4": the engine starts no process of its own (#500)']
+blocked_on: ['"Foundation 4": the engine starts no process of its own (#500)']
 ---
 
 # RFC: Format with an external command named in languages.toml
 
 ## Problem and observable outcome
 
-Tracking issue: [#1106](https://github.com/stropdev/strop/issues/1106). On 2026-12-27 the maintainer agreed to the feature, after "Foundation 4", by an RFC. **This text is that RFC as a draft; the maintainer has not read it.**
+Tracking issue: [#1106](https://github.com/stropdev/strop/issues/1106). On 2026-12-27 the maintainer agreed to the feature, after "Foundation 4", by an RFC, and then accepted this design.
 
 Today `:format`, and `:w` with `auto_format = true`, format through the language server and nothing else (`docs/editor.md`, "auto_format"). A language whose server does not format, or formats differently from the project's tool, cannot be formatted from strop: Python with `ruff` or `black`, shell with `shfmt`, SQL, Markdown and JSON with `prettier`. The user leaves the editor, runs the tool and reloads.
 
@@ -87,4 +87,5 @@ Nothing here belongs to the kernel. The formatter's result reaches the editor as
 ## Decision log and as-built notes
 
 - 2026-12-27: the maintainer agreed to the feature, to its place after "Foundation 4", and to deciding the design by an RFC. The answer was relayed by the coordinating agent.
-- 2026-12-27: drafted. The design starts from Gemini's follow-up answer to the critique of 0.83.0 ([record](2026-12-26-independent-critique-0.83.md)); what was changed and why is under *Alternatives*. Awaiting the maintainer's acceptance.
+- 2026-12-27: drafted. The design starts from Gemini's follow-up answer to the critique of 0.83.0 ([record](2026-12-26-independent-critique-0.83.md)); what was changed and why is under *Alternatives*.
+- 2026-12-27: the maintainer accepted the design.
