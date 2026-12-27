@@ -171,6 +171,7 @@ pub struct PreparedPicker {
 fn list_mode(picker: &Picker) -> ListMode {
     match picker.kind {
         Kind::Diagnostics if picker.current().is_some() => ListMode::BelowOrDock,
+        Kind::RemoteHosts => ListMode::BelowOrDock,
         Kind::Files
         | Kind::Buffers
         | Kind::Search
@@ -185,7 +186,6 @@ fn list_mode(picker: &Picker) -> ListMode {
             }
         }
         Kind::Diagnostics
-        | Kind::RemoteHosts
         | Kind::RemoteAddress
         | Kind::Actions
         | Kind::TabSize
@@ -388,6 +388,22 @@ mod tests {
                 "{name}"
             );
         }
+        let remote = list_layout(
+            ListSpec {
+                rows: 2,
+                head_rows: 2,
+                mode: ListMode::BelowOrDock,
+            },
+            area(100, 29),
+        );
+        assert_eq!(remote.head, CellRect::new(0, 0, 100, 2));
+        assert_eq!(remote.rule, Some(CellRect::new(0, 2, 100, 1)));
+        assert_eq!(remote.list, CellRect::new(0, 3, 100, 3));
+        assert_eq!(remote.preview_rule, Some(CellRect::new(0, 6, 100, 1)));
+        assert_eq!(
+            remote.preview,
+            Some((CellRect::new(0, 7, 100, 22), Side::Below))
+        );
     }
 
     #[test]

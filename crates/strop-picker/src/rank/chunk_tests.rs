@@ -99,6 +99,7 @@ fn request(items: Catalog, query: String, random: &mut Seeded) -> FilterRequest 
         _ => crate::query::CaseMode::Smart,
     };
     FilterRequest {
+        pinned_head: random.below(2).min(items.len()),
         pinned_tail: random.below(3).min(items.len()),
         catalog: items,
         query,
@@ -206,6 +207,7 @@ fn a_catalog_that_grows_between_keys_stays_equivalent() {
             catalog: items.clone(),
             query: typed.clone(),
             upstream_filtered: false,
+            pinned_head: 0,
             pinned_tail: 0,
             mode: MatchMode::default(),
             filter: None,
@@ -225,6 +227,7 @@ fn a_cancelled_pass_lists_nothing_and_the_next_pass_is_whole() {
         catalog: items,
         query: "core".into(),
         upstream_filtered: false,
+        pinned_head: 0,
         pinned_tail: 0,
         mode: MatchMode::default(),
         filter: None,
@@ -261,6 +264,7 @@ fn the_linux_tree_ranks_the_same_in_chunks() {
             catalog: items.clone(),
             query: query.into(),
             upstream_filtered: false,
+            pinned_head: 0,
             pinned_tail: 0,
             mode: MatchMode::default(),
             filter: None,

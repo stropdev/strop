@@ -112,13 +112,13 @@ fn pinned_tail_survives_filtering_below_real_matches() {
         Item {
             badge: None,
             text: "prtdv-pw-846".into(),
-            payload: Payload::RemoteConnect,
+            payload: Payload::RemoteConnect(None),
             facts: Default::default(),
         },
         Item {
             badge: None,
             text: "Add a host\u{2026}".into(),
-            payload: Payload::RemoteConnect,
+            payload: Payload::RemoteConnect(None),
             facts: Default::default(),
         },
     ];
@@ -136,13 +136,13 @@ fn pinned_tail_survives_filtering_below_real_matches() {
             Item {
                 badge: None,
                 text: "prtdv-pw-846".into(),
-                payload: Payload::RemoteConnect,
+                payload: Payload::RemoteConnect(None),
                 facts: Default::default(),
             },
             Item {
                 badge: None,
                 text: "Add a host\u{2026}".into(),
-                payload: Payload::RemoteConnect,
+                payload: Payload::RemoteConnect(None),
                 facts: Default::default(),
             },
         ],
@@ -159,6 +159,59 @@ fn pinned_tail_survives_filtering_below_real_matches() {
         "prtdv-pw-846",
         "a real match ranks above the pinned row"
     );
+}
+
+#[test]
+fn pinned_head_ranks_first_above_matches_and_tail() {
+    let mut p = Picker::new(
+        Kind::RemoteHosts,
+        vec![
+            Item {
+                badge: None,
+                text: "ssh://build.example-dev/".into(),
+                payload: Payload::RemoteConnect(None),
+                facts: Default::default(),
+            },
+            Item {
+                badge: None,
+                text: "Add a host\u{2026}".into(),
+                payload: Payload::RemoteConnect(None),
+                facts: Default::default(),
+            },
+        ],
+        false,
+    );
+    p.pinned_tail = 1;
+    p.paste("build.example");
+    let target = strop_workspace::RemoteLocation::parse("ssh://build.example/").unwrap();
+    p.set_pinned_head(Some(Item {
+        badge: None,
+        text: "Connect to ssh://build.example".into(),
+        payload: Payload::RemoteConnect(Some(target)),
+        facts: Default::default(),
+    }));
+    rerank(&mut p);
+    let texts: Vec<&str> = p
+        .rows
+        .iter()
+        .map(|row| p.items[row.item].text.as_str())
+        .collect();
+    assert_eq!(
+        texts,
+        [
+            "Connect to ssh://build.example",
+            "ssh://build.example-dev/",
+            "Add a host\u{2026}"
+        ]
+    );
+    p.set_pinned_head(None);
+    rerank(&mut p);
+    let texts: Vec<&str> = p
+        .rows
+        .iter()
+        .map(|row| p.items[row.item].text.as_str())
+        .collect();
+    assert_eq!(texts, ["ssh://build.example-dev/", "Add a host\u{2026}"]);
 }
 
 #[test]

@@ -55,13 +55,7 @@ fn streaming_rows_grow_to_the_cap_not_the_length_of_their_labels() {
 
 #[test]
 fn no_preview_kinds_dock_without_blank_rows() {
-    for kind in [
-        Kind::Branches,
-        Kind::Theme,
-        Kind::Actions,
-        Kind::TabSize,
-        Kind::RemoteHosts,
-    ] {
+    for kind in [Kind::Branches, Kind::Theme, Kind::Actions, Kind::TabSize] {
         let mut editor = picker(kind, &["first", "second"]);
         for width in [48, 100, 140] {
             let dock = prepare(&mut editor, width, 30).layout;
@@ -70,6 +64,31 @@ fn no_preview_kinds_dock_without_blank_rows() {
             assert_eq!(dock.preview, None);
             assert_eq!(dock.preview_rule, None);
         }
+    }
+}
+
+#[test]
+fn remote_hosts_uses_below_or_dock() {
+    let mut editor = picker(
+        Kind::RemoteHosts,
+        &["Connect to ssh://build.example", "Add a host…"],
+    );
+    for width in [48, 100, 140] {
+        let full = prepare(&mut editor, width, 30).layout;
+        assert!(!full.docked);
+        assert_eq!(full.head, CellRect::new(0, 0, width, 2));
+        assert_eq!(full.rule, Some(CellRect::new(0, 2, width, 1)));
+        assert_eq!(full.list, CellRect::new(0, 3, width, 3));
+        assert_eq!(full.preview_rule, Some(CellRect::new(0, 6, width, 1)));
+        assert_eq!(
+            full.preview,
+            Some((CellRect::new(0, 7, width, 22), Side::Below))
+        );
+        let dock = prepare(&mut editor, width, 10).layout;
+        assert!(dock.docked);
+        assert_eq!(dock.head, CellRect::new(0, 6, width, 1));
+        assert_eq!(dock.list, CellRect::new(0, 7, width, 2));
+        assert_eq!((dock.preview_rule, dock.preview), (None, None));
     }
 }
 

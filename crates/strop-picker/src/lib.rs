@@ -82,8 +82,9 @@ pub enum Payload {
     WorkspaceRoot(strop_workspace::ResourceLocation),
     /// Explicitly chosen SSH directory, never an analogous local path.
     RemoteDirectory(strop_workspace::RemoteFile),
-    /// Switch the same modal picker to its new-address field.
-    RemoteConnect,
+    /// Connect directly to a parsed destination (`Some`), or switch the
+    /// same modal picker to its new-address field (`None`, `Add a host…`).
+    RemoteConnect(Option<strop_workspace::RemoteLocation>),
     /// Index into the editor's captured `Space a` list (its typed owners
     /// never cross the picker).
     Action(usize),
@@ -187,7 +188,7 @@ impl Kind {
             Kind::Search => " search ",
             Kind::Locations => " locations ",
             Kind::Diagnostics => " diagnostics ",
-            Kind::RemoteHosts => " remote destinations ",
+            Kind::RemoteHosts => " remote host ",
             Kind::Jumps => " jumps ",
             Kind::TabSize => " tab size ",
             Kind::Theme => " theme ",
@@ -295,6 +296,9 @@ pub struct Picker {
     /// the streamed results remain valid and accepting stays possible
     /// (0051 §3: named boundaries, not blocked operations).
     pub warning: Option<String>,
+    /// Leading catalog items that filtering never hides and always rank
+    /// first (e.g., RemoteHosts' synthetic `Connect to ssh://<target>` row).
+    pub pinned_head: usize,
     /// Trailing catalog items that filtering never hides (pinned_tail).
     pub pinned_tail: usize,
     /// The pinned tail's owned rows (0063 §2 project statuses): every
@@ -335,6 +339,7 @@ impl Picker {
             streaming,
             error: None,
             warning: None,
+            pinned_head: 0,
             pinned_tail: 0,
             pinned: Vec::new(),
             rank_query: None,
@@ -476,6 +481,7 @@ impl Picker {
                 .clone()
                 .unwrap_or_else(|| self.input.text().to_string()),
             upstream_filtered: self.kind == Kind::Search,
+            pinned_head: self.pinned_head,
             pinned_tail: self.pinned_tail,
             mode: self.rank_mode.clone(),
             filter: self.filter.clone(),
@@ -554,6 +560,7 @@ impl Picker {
     fn clear_catalog(&mut self) {
         let pinned_from = self.items.len().saturating_sub(self.pinned.len());
         self.items = self.items.split_off(pinned_from);
+        self.pinned_head = 0;
         self.jumps.clear();
         self.clear_results();
     }
@@ -617,6 +624,24 @@ impl Picker {
         self.pinned_tail = items.len();
         self.pinned = items;
         self.items.append(self.pinned.clone());
+    }
+
+    /// Replace or clear the single pinned head item (e.g., RemoteHosts'
+    /// synthetic `Connect to ssh://<target>` row). Installed rows are
+    /// invalidated synchronously; the caller schedules the next ranking.
+    pub fn set_pinned_head(&mut self, item: Option<Item>) {
+        if self.pinned_head > 0 {
+            for _ in 0..self.pinned_head {
+                self.items.pop_front();
+            }
+            self.pinned_head = 0;
+            self.clear_results();
+        }
+        if let Some(item) = item {
+            self.items.push_front(item);
+            self.pinned_head = 1;
+            self.clear_results();
+        }
     }
 
     pub fn move_by(&mut self, delta: i32) {

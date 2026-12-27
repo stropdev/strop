@@ -1,31 +1,36 @@
 //! The existing modal picker chooses a destination; entering its address is a
 //! second picker field, not another input machine. Enumeration never connects.
-use super::{Editor, RemoteEvent};
+use super::{Editor, HostDiscoverySummary, RemoteEvent};
 use crate::editor::{
     io::{IoEvent, OpenIntent},
     picker::{PickerGlue, PickerId},
 };
 use crate::files::FileTarget;
-use strop_core::worker::{CancelReason, Completion, FailureKind, Outcome, Ticket};
+use std::path::PathBuf;
+use strop_core::worker::{CancelReason, CancelToken, Completion, FailureKind, Outcome, Ticket};
 use strop_picker::{Catalog, Item, Kind, Payload, Picker};
-use strop_workspace::{RemoteEndpoint, RemoteFile, RemoteLocation};
+use strop_remote::{RejectedHost, RemoteClient};
+use strop_workspace::{Filesystem, RemoteEndpoint, RemoteFile, RemoteLocation, ResourceLocation};
 
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct RemoteChoices {
     items: Catalog,
+    rejected_count: usize,
+    rejected: Vec<RejectedHost>,
     notes: Vec<String>,
 }
 
 impl Editor {
     pub(crate) fn open_remote_picker(&mut self) {
         let workspace_root = self.directory_context();
-        let mut picker = Picker::new(
-            Kind::RemoteHosts,
-            vec![workspace_root_item(workspace_root.clone()), new_host_item()],
-            true,
-        );
-        // Keep project/environment actions visible under filtering.
-        picker.pinned_tail = 2;
+        let mut initial = Vec::new();
+        if workspace_root.filesystem != Filesystem::Local {
+            initial.push(workspace_root_item(workspace_root.clone()));
+        }
+        initial.push(new_host_item());
+        let mut picker = Picker::new(Kind::RemoteHosts, initial, true);
+        // Keep `Add a host…` visible under filtering.
+        picker.pinned_tail = 1;
         self.set_picker(PickerGlue::diagnostics(picker));
         let Some(picker) = self.picker.as_ref().map(|glue| glue.id) else {
             return;
@@ -72,69 +77,7 @@ impl Editor {
                     IoEvent::Remote(RemoteEvent::Choices(Completion { ticket, outcome })),
                 );
             },
-            move |token| {
-                let mut notes = Vec::new();
-                let recent = match state_dir {
-                    Some(root) => match crate::session::remotes::load(&root) {
-                        Ok(recent) => recent,
-                        Err(error) => {
-                            notes.push(format!("remote history: {error}"));
-                            Vec::new()
-                        }
-                    },
-                    None => Vec::new(),
-                };
-                let sources = strop_remote::HostSources::discover(home.as_deref());
-                let enumeration = strop_remote::enumerate_hosts(&sources, &[]);
-                if token.is_cancelled() {
-                    return Outcome::Cancelled(CancelReason::OwnerClosed);
-                }
-                notes.extend(enumeration.notes().iter().cloned());
-                let mut items = Vec::new();
-                let mut seen = std::collections::HashSet::new();
-                for directory in recent {
-                    seen.insert(directory.endpoint().clone());
-                    items.push(destination_item(directory, "recent"));
-                }
-                for endpoint in client.connections() {
-                    if seen.insert(endpoint.clone()) {
-                        match RemoteFile::from_path(endpoint, "/".into()) {
-                            Ok(directory) => items.push(destination_item(directory, "connected")),
-                            Err(error) => notes.push(error.to_string()),
-                        }
-                    }
-                }
-                for candidate in enumeration.candidates() {
-                    let endpoint =
-                        match RemoteEndpoint::parse(&format!("ssh://{}", candidate.token())) {
-                            Ok(endpoint) => endpoint,
-                            Err(error) => {
-                                notes.push(error.to_string());
-                                continue;
-                            }
-                        };
-                    if seen.insert(endpoint.clone()) {
-                        match RemoteFile::from_path(endpoint, "/".into()) {
-                            Ok(directory) => {
-                                items.push(destination_item(directory, "SSH config/known hosts"))
-                            }
-                            Err(error) => notes.push(error.to_string()),
-                        }
-                    }
-                }
-                if items.is_empty() {
-                    notes.push(
-                        "no SSH destinations; choose Add a host… and enter host, user@host:port, or ssh://user@host:port/path"
-                            .into(),
-                    );
-                }
-                items.push(workspace_root_item(workspace_root));
-                items.push(new_host_item());
-                Outcome::Success(RemoteChoices {
-                    items: items.into(),
-                    notes,
-                })
-            },
+            move |token| build_remote_choices(state_dir, home, client, workspace_root, token),
         );
         self.scheduler.handles.insert(request, handle);
     }
@@ -155,16 +98,31 @@ impl Editor {
         glue.picker.streaming = false;
         match completion.outcome {
             Outcome::Success(choices) => {
+                self.remote.discovery = HostDiscoverySummary {
+                    rejected_count: choices.rejected_count,
+                    rejected: choices.rejected,
+                    notes: choices.notes,
+                };
                 glue.picker.items = choices.items;
+                glue.picker.pinned_head = 0;
+                glue.picker.pinned_tail = 1;
+                glue.picker.error = None;
                 glue.picker.clear_results();
-                if !choices.notes.is_empty() {
-                    glue.picker.error = Some(choices.notes.join("; "));
-                }
+                sync_remote_connect_row_in(&mut glue.picker);
             }
             Outcome::Failed { failure, .. } => glue.picker.error = Some(failure.message),
             Outcome::Cancelled(_) => return,
         }
         self.request_picker_ranking();
+    }
+
+    /// Keep the synthetic `Connect to ssh://<target>` first row in sync with
+    /// the typed query: absent when empty, absent when unparseable, and absent
+    /// when it already matches a configured host row.
+    pub(crate) fn sync_remote_connect_row(&mut self) {
+        if let Some(glue) = self.picker.as_mut() {
+            sync_remote_connect_row_in(&mut glue.picker);
+        }
     }
 
     pub(crate) fn revoke_remote_chooser(&mut self, picker: PickerId) {
@@ -226,7 +184,182 @@ impl Editor {
     }
 }
 
-fn workspace_root_item(root: strop_workspace::ResourceLocation) -> Item {
+fn sync_remote_connect_row_in(picker: &mut Picker) {
+    if picker.kind != Kind::RemoteHosts {
+        return;
+    }
+    let desired = parse_typed_destination(picker.input.text()).and_then(
+        |(location, display, has_explicit_path)| {
+            let duplicate = matches_configured_host(
+                &picker.items,
+                picker.pinned_head,
+                has_explicit_path,
+                &location,
+            );
+            (!duplicate).then(|| connect_typed_item(location, display))
+        },
+    );
+    let unchanged = match (
+        (picker.pinned_head > 0)
+            .then(|| picker.items.get(0))
+            .flatten(),
+        desired.as_ref(),
+    ) {
+        (None, None) => true,
+        (
+            Some(Item {
+                text: current_text,
+                payload: Payload::RemoteConnect(Some(current_loc)),
+                ..
+            }),
+            Some(Item {
+                text: next_text,
+                payload: Payload::RemoteConnect(Some(next_loc)),
+                ..
+            }),
+        ) => current_text == next_text && current_loc == next_loc,
+        _ => false,
+    };
+    if !unchanged {
+        picker.set_pinned_head(desired);
+    }
+}
+
+fn build_remote_choices(
+    state_dir: Option<PathBuf>,
+    home: Option<PathBuf>,
+    client: RemoteClient,
+    workspace_root: ResourceLocation,
+    token: CancelToken,
+) -> Outcome<RemoteChoices> {
+    let mut notes = Vec::new();
+    let recent = match state_dir {
+        Some(root) => match crate::session::remotes::load(&root) {
+            Ok(recent) => recent,
+            Err(error) => {
+                notes.push(format!("remote history: {error}"));
+                Vec::new()
+            }
+        },
+        None => Vec::new(),
+    };
+    let sources = strop_remote::HostSources::discover(home.as_deref());
+    let enumeration = strop_remote::enumerate_hosts(&sources, &[]);
+    if token.is_cancelled() {
+        return Outcome::Cancelled(CancelReason::OwnerClosed);
+    }
+    notes.extend(enumeration.notes().iter().cloned());
+    let mut rejected = enumeration.rejected().to_vec();
+    let mut rejected_count = enumeration.rejected_count();
+    let mut items = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for directory in recent {
+        seen.insert(directory.endpoint().clone());
+        items.push(destination_item(directory, "recent"));
+    }
+    for endpoint in client.connections() {
+        if seen.insert(endpoint.clone()) {
+            match RemoteFile::from_path(endpoint, "/".into()) {
+                Ok(directory) => items.push(destination_item(directory, "connected")),
+                Err(error) => notes.push(error.to_string()),
+            }
+        }
+    }
+    for candidate in enumeration.candidates() {
+        let endpoint = match candidate.validate() {
+            Ok(endpoint) => endpoint,
+            Err(reason) => {
+                rejected_count = rejected_count.saturating_add(1);
+                rejected.push(RejectedHost {
+                    entry: candidate.token(),
+                    source: None,
+                    reason,
+                });
+                continue;
+            }
+        };
+        if seen.insert(endpoint.clone()) {
+            match RemoteFile::from_path(endpoint, "/".into()) {
+                Ok(directory) => items.push(destination_item(directory, "SSH config/known hosts")),
+                Err(error) => notes.push(error.to_string()),
+            }
+        }
+    }
+    if workspace_root.filesystem != Filesystem::Local {
+        items.push(workspace_root_item(workspace_root));
+    }
+    items.push(new_host_item());
+    Outcome::Success(RemoteChoices {
+        items: items.into(),
+        rejected_count,
+        rejected,
+        notes,
+    })
+}
+
+/// Parse text typed into the remote host picker as an endpoint (`host`,
+/// `user@host:port`, `ssh://host`) or full `ssh://` location with path.
+fn parse_typed_destination(text: &str) -> Option<(RemoteLocation, String, bool)> {
+    let text = text.trim();
+    if text.is_empty() {
+        return None;
+    }
+    let spelling = if text.starts_with("ssh://") {
+        text.to_string()
+    } else {
+        format!("ssh://{text}")
+    };
+    if let Ok(endpoint) = RemoteEndpoint::parse(&spelling) {
+        if endpoint.host().starts_with('.') {
+            return None;
+        }
+        let display = endpoint.to_string();
+        let file = RemoteFile::from_path(endpoint, "/".into()).ok()?;
+        return Some((file.into(), display, false));
+    }
+    let location = RemoteLocation::parse(&spelling).ok()?;
+    if location.endpoint().host().starts_with('.') {
+        return None;
+    }
+    let display = location.to_string();
+    Some((location, display, true))
+}
+
+fn matches_configured_host(
+    items: &Catalog,
+    skip: usize,
+    has_explicit_path: bool,
+    location: &RemoteLocation,
+) -> bool {
+    let endpoint = location.endpoint();
+    items.iter().skip(skip).any(|item| match &item.payload {
+        Payload::RemoteDirectory(dir) => {
+            if has_explicit_path {
+                RemoteLocation::from(dir.clone()) == *location
+            } else {
+                dir.endpoint() == endpoint
+                    || (endpoint.user().is_none()
+                        && endpoint.port().is_none()
+                        && dir.endpoint().host() == endpoint.host())
+            }
+        }
+        Payload::File(_)
+        | Payload::Buffer(_)
+        | Payload::Grep { .. }
+        | Payload::Symbol { .. }
+        | Payload::Remote { .. }
+        | Payload::WorkspaceRoot(_)
+        | Payload::RemoteConnect(_)
+        | Payload::Action(_)
+        | Payload::Jump { .. }
+        | Payload::IndentChoice(_)
+        | Payload::ThemeChoice(_)
+        | Payload::ProjectStatus(_)
+        | Payload::Branch(_) => false,
+    })
+}
+
+fn workspace_root_item(root: ResourceLocation) -> Item {
     Item {
         badge: None,
         text: format!("Select project root here · {}", root.label()),
@@ -238,7 +371,15 @@ fn new_host_item() -> Item {
     Item {
         badge: None,
         text: "Add a host…".into(),
-        payload: Payload::RemoteConnect,
+        payload: Payload::RemoteConnect(None),
+        facts: Default::default(),
+    }
+}
+fn connect_typed_item(location: RemoteLocation, display: String) -> Item {
+    Item {
+        badge: None,
+        text: format!("Connect to {display}"),
+        payload: Payload::RemoteConnect(Some(location)),
         facts: Default::default(),
     }
 }

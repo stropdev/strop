@@ -290,3 +290,78 @@ fn discover_lists_standard_locations_and_survives_no_home() {
     assert_eq!(no_home.config, vec![PathBuf::from("/etc/ssh/ssh_config")]);
     assert!(no_home.include_base.is_none());
 }
+
+#[test]
+fn systemd_ssh_proxy_patterns_match_and_rejected_hosts_are_separated() {
+    let (dir, sources) = ssh_fixture(
+        "systemd-proxy",
+        concat!(
+            "Include conf.d/*.conf\n",
+            "Host *\n",
+            "  User fallback-ignored\n",
+            "Host *.example !blocked\n",
+            "Match host secret.example\n",
+            "  User secret\n",
+            "  Port 9999\n",
+            "Host -flag\n",
+            "Host devbox\n",
+            "  User alice\n",
+            "  Port 2222\n",
+            "Host staging\n",
+        ),
+    );
+    let conf_d = dir.join(".ssh/conf.d");
+    std::fs::create_dir_all(&conf_d).unwrap();
+    std::fs::write(
+        conf_d.join("20-systemd-ssh-proxy.conf"),
+        concat!(
+            "Host .host machine/.host\n",
+            "  ProxyCommand /usr/lib/systemd/systemd-ssh-proxy unix/run/ssh-unix-local/socket %p\n",
+            "Host unix/* unix%* vsock/* vsock%* machine/*\n",
+            "  User root\n",
+        ),
+    )
+    .unwrap();
+
+    let enumeration = enumerate_hosts(&sources, &[]);
+    assert_eq!(
+        enumeration.complete(""),
+        ["alice@devbox:2222", "staging"],
+        "only literal admissible hosts survive; User root/secret from wildcard/Match blocks must not leak"
+    );
+    assert_eq!(enumeration.rejected_count(), 3);
+    let rejected_entries: Vec<&str> = enumeration
+        .rejected()
+        .iter()
+        .map(|item| item.entry.as_str())
+        .collect();
+    assert_eq!(rejected_entries, [".host", "machine/.host", "-flag"]);
+    assert!(
+        enumeration
+            .rejected()
+            .iter()
+            .all(|item| item.source.is_some() && !item.reason.is_empty()),
+        "each rejection records its source file and reason: {:?}",
+        enumeration.rejected()
+    );
+    let results = enumeration.results();
+    assert_eq!(results.iter().filter(|r| r.is_ok()).count(), 2);
+    assert_eq!(results.iter().filter(|r| r.is_err()).count(), 3);
+    for candidate in enumeration.candidates() {
+        assert!(
+            RemoteEndpoint::parse(&format!("ssh://{}", candidate.token())).is_ok(),
+            "every admitted candidate must parse as a RemoteEndpoint: {}",
+            candidate.token()
+        );
+    }
+}
+
+#[test]
+fn admissible_rejects_path_shaped_and_leading_dot_tokens() {
+    for bad in ["machine/.host", ".host", "-oProxyCommand=x", "bad=host"] {
+        let candidate = HostCandidate::new(bad.into(), None, None, CandidateOrigin::Config);
+        assert!(!candidate.admissible(), "{bad} must be rejected");
+    }
+    let good = HostCandidate::new("build.example".into(), None, None, CandidateOrigin::Config);
+    assert!(good.admissible());
+}

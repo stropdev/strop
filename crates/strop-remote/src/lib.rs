@@ -19,7 +19,9 @@ pub use client::{
     ConnectionLease, PermissionBitsError, RemoteClient, RemoteDirectorySnapshot, RemoteEntry,
     RemoteEntryKind, RemotePermissions, RemoteResource, RemoteSnapshot,
 };
-pub use hosts::{enumerate_hosts, CandidateOrigin, HostCandidate, HostEnumeration, HostSources};
+pub use hosts::{
+    enumerate_hosts, CandidateOrigin, HostCandidate, HostEnumeration, HostSources, RejectedHost,
+};
 pub use pool::MAX_TEXT;
 pub use transport::{
     Expect, Mutation, RemoteAttrs, RemoteError, RemoteFailureKind, RemoteStage, Stamp,

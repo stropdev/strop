@@ -190,7 +190,7 @@ pub(super) fn render_results(
                     | strop_picker::Payload::Remote { .. }
                     | strop_picker::Payload::WorkspaceRoot(_)
                     | strop_picker::Payload::RemoteDirectory(_)
-                    | strop_picker::Payload::RemoteConnect
+                    | strop_picker::Payload::RemoteConnect(_)
                     | strop_picker::Payload::Action(_)
                     | strop_picker::Payload::Jump { .. }
                     | strop_picker::Payload::IndentChoice(_)
@@ -207,8 +207,10 @@ pub(super) fn render_results(
                     jump::jump_row(t, place, match_cols, slots, area.width, active)
                 }
                 strop_picker::Kind::Actions => action_row(t, item, match_cols, area.width, active),
+                strop_picker::Kind::RemoteHosts => {
+                    remote_row(t, item, match_cols, area.width, active)
+                }
                 strop_picker::Kind::Search
-                | strop_picker::Kind::RemoteHosts
                 | strop_picker::Kind::RemoteAddress
                 | strop_picker::Kind::TabSize
                 | strop_picker::Kind::Branches => {
@@ -408,7 +410,7 @@ fn symbol_fields(item: &strop_picker::Item) -> (String, String, String) {
         | strop_picker::Payload::Remote { .. }
         | strop_picker::Payload::WorkspaceRoot(_)
         | strop_picker::Payload::RemoteDirectory(_)
-        | strop_picker::Payload::RemoteConnect
+        | strop_picker::Payload::RemoteConnect(_)
         | strop_picker::Payload::Action(_)
         | strop_picker::Payload::Jump { .. }
         | strop_picker::Payload::IndentChoice(_)
@@ -527,7 +529,7 @@ fn diagnostic_row(
         | strop_picker::Payload::Symbol { .. }
         | strop_picker::Payload::WorkspaceRoot(_)
         | strop_picker::Payload::RemoteDirectory(_)
-        | strop_picker::Payload::RemoteConnect
+        | strop_picker::Payload::RemoteConnect(_)
         | strop_picker::Payload::Action(_)
         | strop_picker::Payload::Jump { .. }
         | strop_picker::Payload::IndentChoice(_)
@@ -566,6 +568,51 @@ fn diagnostic_row(
     spans.extend(place.spans(Role::Row, t));
     spans.push(plain(number, Style::default().fg(t.secondary)));
     finish(t, spans, width, active)
+}
+
+// ---- remote host rows ------------------------------------------------
+
+fn remote_row(
+    t: &Tokens,
+    item: &strop_picker::Item,
+    match_cols: &[u32],
+    width: u16,
+    active: bool,
+) -> Line<'static> {
+    match &item.payload {
+        strop_picker::Payload::RemoteConnect(Some(_)) => {
+            let base = Style::default().fg(t.text);
+            let mut spans = vec![row_marker(active, t), plain(" ", Style::default())];
+            if let Some(target) = item.text.strip_prefix("Connect to ") {
+                spans.push(plain("Connect to ", base));
+                spans.push(plain(target, base.add_modifier(Modifier::BOLD)));
+            } else {
+                spans.push(plain(item.text.as_str(), base.add_modifier(Modifier::BOLD)));
+            }
+            finish(t, spans, width, active)
+        }
+        strop_picker::Payload::RemoteConnect(None) => {
+            let spans = vec![
+                row_marker(active, t),
+                plain(" ", Style::default()),
+                plain(item.text.as_str(), Style::default().fg(t.text)),
+            ];
+            finish(t, spans, width, active)
+        }
+        strop_picker::Payload::File(_)
+        | strop_picker::Payload::Buffer(_)
+        | strop_picker::Payload::Grep { .. }
+        | strop_picker::Payload::Symbol { .. }
+        | strop_picker::Payload::Remote { .. }
+        | strop_picker::Payload::WorkspaceRoot(_)
+        | strop_picker::Payload::RemoteDirectory(_)
+        | strop_picker::Payload::Action(_)
+        | strop_picker::Payload::Jump { .. }
+        | strop_picker::Payload::IndentChoice(_)
+        | strop_picker::Payload::ThemeChoice(_)
+        | strop_picker::Payload::ProjectStatus(_)
+        | strop_picker::Payload::Branch(_) => generic_row(t, item, match_cols, width, active),
+    }
 }
 
 // ---- generic rows ----------------------------------------------------
@@ -668,7 +715,7 @@ fn locator_prefix_chars(item: &strop_picker::Item) -> usize {
         | Payload::Symbol { .. }
         | Payload::WorkspaceRoot(_)
         | Payload::RemoteDirectory(_)
-        | Payload::RemoteConnect
+        | Payload::RemoteConnect(_)
         | Payload::Action(_)
         | Payload::IndentChoice(_)
         | Payload::ThemeChoice(_)

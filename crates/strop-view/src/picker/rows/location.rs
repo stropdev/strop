@@ -53,7 +53,7 @@ pub(super) fn location_row(
         | strop_picker::Payload::Symbol { .. }
         | strop_picker::Payload::WorkspaceRoot(_)
         | strop_picker::Payload::RemoteDirectory(_)
-        | strop_picker::Payload::RemoteConnect
+        | strop_picker::Payload::RemoteConnect(_)
         | strop_picker::Payload::Action(_)
         | strop_picker::Payload::Jump { .. }
         | strop_picker::Payload::IndentChoice(_)
