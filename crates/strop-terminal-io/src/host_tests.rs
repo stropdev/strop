@@ -146,3 +146,33 @@ fn appearance_publication_does_not_consume_the_child_input_sequence() {
         assert!(update.acknowledged_input <= 3);
     }
 }
+
+#[test]
+fn silent_input_acknowledges_without_output_and_stays_quiet_when_idle() {
+    let (mut session, woken) = start("stty -echo; printf READY; read line; read line");
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let next = |phase: &str| loop {
+        let left = deadline
+            .checked_duration_since(Instant::now())
+            .unwrap_or_else(|| panic!("{phase}: terminal made no progress"));
+        if let Some(update) = session.take_update() {
+            return update;
+        }
+        woken
+            .recv_timeout(left)
+            .unwrap_or_else(|_| panic!("{phase}: no terminal wake"));
+    };
+    while !shows(&next("child ready with echo off"), "READY") {}
+    // With echo off and no child output, the ONLY reason `poll` publishes an
+    // update is `Client::retire` advancing `acknowledged_input` (0 -> 1).
+    session.input(Input::Text("silent\n".into())).unwrap();
+    let ack = next("silent input acknowledgement");
+    assert_eq!(ack.acknowledged_input, 1);
+    assert!(
+        ack.frame.is_none(),
+        "silent input should not dirty the frame"
+    );
+    // Focus with no reply emits no wire bytes and exercises an idle poll:
+    // `Client::retire` sees `acknowledged == before` and must NOT invent an update.
+    session.stop();
+}

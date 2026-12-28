@@ -12,8 +12,8 @@
 # usage: tauten-gate.sh [CARGO_TAUTEN]
 # Without an argument it downloads the pinned release and checks its digest.
 set -eu
-version=0.9.1
-digest=e26f98c5368d5e43aac13afc3947e7cf12b3c4e564ea892257f8f33396ce46a2
+version=0.12.0
+digest=c24199734053a302c1a13cbfbe7daa47da9bd8dcfddfdb0b6157e7d70fc5ae2a
 root=$(cd "$(dirname "$0")/../.." && pwd)
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT HUP INT TERM

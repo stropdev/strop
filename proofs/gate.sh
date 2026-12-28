@@ -20,12 +20,14 @@
 set -eu
 mutants=yes
 only=""
+only_csv=""
 shard=""
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --no-mutants) mutants=no ;;
         --only)
             [ "$#" -ge 2 ] || { echo "usage: gate.sh [--no-mutants | --only a,b]" >&2; exit 2; }
+            only_csv="$2"
             only="$(echo "$2" | tr ',' ' ')"
             [ -n "$only" ] || mutants=no
             shift ;;
@@ -83,11 +85,22 @@ stamp "claims.toml names every public function with its theorems, totality and m
 python3 proofs/claims_check.py check "$audit"
 
 if [ "$mutants" = yes ]; then
-    stamp "mutant calibration"
+    cal_mode="${TAUTEN_CALIBRATE:-lean}"
     # shellcheck disable=SC2086 # the names are words
     if [ -n "$shard" ]; then
+        stamp "mutant calibration (legacy Rust replay, shard $shard)"
         python3 proofs/mutants.py --shard "$shard"
+    elif [ "$cal_mode" = "lean" ]; then
+        stamp "in-Lean calibration"
+        if [ -n "$only_csv" ]; then
+            python3 proofs/calibrate.py --proofs-dir proofs --proof-lib Kernel \
+                --cal-mod Kernel.TautenCalibrate --only-mutants "$only_csv"
+        else
+            python3 proofs/calibrate.py --proofs-dir proofs --proof-lib Kernel \
+                --cal-mod Kernel.TautenCalibrate
+        fi
     else
+        stamp "mutant calibration (legacy Rust replay)"
         python3 proofs/mutants.py $only
     fi
     stamp "proofs gate: OK"

@@ -25,5 +25,7 @@ toolchain=$(docker image inspect --format '{{.Id}}' "$image-deps") \
     || missing "the proofs toolchain image has no ID"
 docker build --platform linux/amd64 --provenance=false --sbom=false -f proofs/Dockerfile --target gate \
     -t "$image" . >&2 || missing "building the proofs image failed (see stderr)"
-exec docker run --rm --platform linux/amd64 --network none -e TAUTEN_PROOFS_IMAGE_ID="$toolchain" \
+exec docker run --rm --platform linux/amd64 --network none \
+    -e TAUTEN_PROOFS_IMAGE_ID="$toolchain" \
+    -e TAUTEN_CALIBRATE \
     "$image" python3 proofs/tauten_gate.py "$@"

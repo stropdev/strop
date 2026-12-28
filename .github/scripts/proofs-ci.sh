@@ -31,7 +31,7 @@ case "${1:-}" in
     *) echo "usage: proofs-ci.sh [--mutants|--image]" >&2; exit 2 ;;
 esac
 exec docker run --rm --platform linux/amd64 --network none \
-    -v "$root:/src:ro" -e GATE_ARGS="$gate_args" -e PROOF_MUTANT_JOBS -e PROOF_MUTANT_DEADLINE \
+    -v "$root:/src:ro" -e GATE_ARGS="$gate_args" -e TAUTEN_CALIBRATE -e PROOF_MUTANT_JOBS -e PROOF_MUTANT_DEADLINE \
     "$image" sh -c '
         set -eu
         cd /work

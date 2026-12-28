@@ -3,7 +3,7 @@
 # `aeneas` is the pinned release unpacked at /opt/aeneas (proofs/Dockerfile);
 # lake-manifest.json pins mathlib and the rest of the dependency graph.
 name = "strop-proofs"
-defaultTargets = ["Extracted", "Kernel", "Audit"]
+defaultTargets = ["Extracted", "Kernel", "Kernel.TautenCalibrate", "Audit"]
 
 [[require]]
 name = "aeneas"

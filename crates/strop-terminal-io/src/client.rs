@@ -45,6 +45,7 @@ pub(crate) struct Client {
     retained_input: usize,
     sequence: u64,
     acknowledged: u64,
+    published_acknowledged: u64,
     geometry_revision: u64,
     effects: Vec<Effect>,
     /// A newly created or resized VT owes a frame even if a child is silent.
@@ -85,6 +86,7 @@ impl Client {
             retained_input: 0,
             sequence: 0,
             acknowledged: 0,
+            published_acknowledged: 0,
             geometry_revision: geometry.revision,
             effects: Vec::new(),
             frame_due: true,
@@ -298,6 +300,7 @@ impl Client {
         } else {
             None
         };
+        self.published_acknowledged = self.acknowledged;
         Ok(Some(Update {
             session: self.session,
             phase: self.phase.clone(),
@@ -309,11 +312,10 @@ impl Client {
     }
 
     /// Acknowledge every entry the master has fully taken. Marks rise
-    /// with the sequence, so delivery retires a prefix. `true` when the
-    /// acknowledgment advanced.
+    /// with the sequence, so delivery retires a prefix. `true` while an
+    /// advanced acknowledgment has not yet been published by [`poll`].
     fn retire(&mut self) -> bool {
         let delivered = self.pty.delivered();
-        let before = self.acknowledged;
         while let Some(pending) = self.pending.front() {
             if pending.mark > delivered {
                 break;
@@ -322,7 +324,7 @@ impl Client {
             self.acknowledged = pending.sequence;
             self.pending.pop_front();
         }
-        self.acknowledged != before
+        self.acknowledged != self.published_acknowledged
     }
 
     fn emission(&mut self, emission: Emission) -> Result<(), Error> {

@@ -83,6 +83,7 @@ jobs:
           sudo docker image prune --all --force
       - name: The proofs gate, mutant shard ${{ matrix.shard }} of 6
         env:
+          TAUTEN_CALIBRATE: "rust"
           PROOF_MUTANT_JOBS: "2"
           PROOF_MUTANT_DEADLINE: "7200"
         run: |

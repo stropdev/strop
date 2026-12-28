@@ -68,18 +68,33 @@ def tools_report() -> None:
 def theorem_lines(output: str) -> None:
     # Lake replays the audit's messages beside its own: each theorem is
     # reported once, failing if any of its lines names a non-standard axiom.
-    audited: dict[str, bool] = {}
+    audited: dict[str, tuple[bool, set[str]]] = {}
     for match in AXIOMS.finditer(output):
         axioms = {a.strip() for a in match.group("axioms").split(",") if a.strip()}
         name = match.group("name")
-        audited[name] = audited.get(name, True) and axioms <= ALLOWED
-    for name, ok in audited.items():
-        emit(theorem=name, status="ok" if ok else "fail")
+        prev_ok, prev_axioms = audited.get(name, (True, set()))
+        audited[name] = (prev_ok and axioms <= ALLOWED, prev_axioms | axioms)
+    for name, (ok, axioms) in audited.items():
+        emit(theorem=name, status="ok" if ok else "fail", axioms=sorted(axioms))
     for theorem, function in sorted(set(TOTAL.findall(output))):
         emit(total=theorem, function=function)
 
 
 def mutant_lines(output: str) -> None:
+    # In-Lean calibration (`proofs/calibrate.py`) emits TAUTEN-PROOFS mutant
+    # lines directly with `"calibration": "in-lean"`. Forward them when present.
+    forwarded = False
+    for line in output.splitlines():
+        if line.startswith("TAUTEN-PROOFS "):
+            try:
+                payload = json.loads(line[len("TAUTEN-PROOFS "):])
+            except json.JSONDecodeError:
+                continue
+            if "mutant" in payload:
+                print(line, flush=True)
+                forwarded = True
+    if forwarded:
+        return
     claims_broken: dict[str, list[str]] = {}
     for match in BROKEN_BY.finditer(output):
         for mutant in match.group("mutants").split(", "):
