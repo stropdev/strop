@@ -9,12 +9,6 @@ publish = false
 # even require fetching GPUI's sources. The portable wire crate is shared.
 [workspace]
 
-# Layer order, earliest first: a crate may use crates in its own or an earlier
-# layer, never a later one. The same list as the main workspace
-# (this crate is checked in its own run).
-[workspace.metadata.tauten]
-layers = ["kernel", "foundation", "io", "services", "search", "engine", "view", "server", "presentation"]
-
 [dependencies]
 strop-bridge = { path = "../strop-bridge" }
 gpui = { git = "https://github.com/zed-industries/zed", rev = "278361180c07efbbe137a99321888c3c5a014aa4", default-features = false, features = ["profiler"] }
@@ -34,10 +28,8 @@ embed-resource = "3"
 [dev-dependencies]
 serde_json = "1"
 
-# The edge profile's errors (`cargo tauten profile edge`): no `unwrap` on input,
-# no ignored result, no stub. The `windows-gui` job's Clippy run enforces them (this
-# crate cannot be compiled where tauten runs); `.github/scripts/gui-lints.py` keeps
-# this list equal to the profile's deny list.
+# Strict lints enforced by the `windows-gui` job's Clippy run (scheduled for
+# retirement in #1171).
 [lints.rust]
 unfulfilled_lint_expectations = "deny"
 unused_must_use = "deny"
@@ -63,21 +55,3 @@ undocumented_unsafe_blocks = "deny"
 unimplemented = "deny"
 unwrap_in_result = "deny"
 unwrap_used = "deny"
-
-# Tier and layer checked by `cargo tauten check` (the `tauten` CI job, #472).
-[package.metadata.tauten]
-tier = "edge"
-layer = "presentation"
-# Mutation testing (tauten-mutants.json): the logic modules that do not need
-# a window. Run on the Windows runner (`mutants.yml`, nightly).
-mutants = "ratchet"
-mutant-paths = [
-  "src/session.rs",
-  "src/grid.rs",
-  "src/keys.rs",
-  "src/clipboard/rules.rs",
-  "src/metrics.rs",
-  "src/fallback.rs",
-  "src/palette.rs",
-  "src/mouse/pointer.rs",
-]

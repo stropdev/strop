@@ -1,13 +1,14 @@
 #!/bin/sh
 # Regenerate proofs/Extracted/ from crates/strop-kernel inside the pinned
-# proofs image and copy the result out as host-owned files. Commit the result;
-# the gate refuses any drift between the crate and the committed translation.
+# tauten-lean image and copy the result out as host-owned files. Commit the
+# result; the gate refuses any drift between the crate and the translation.
 set -eu
 cd "$(dirname "$0")/.."
-docker compose --profile proofs build proofs
+image=$(sh .github/scripts/proofs-ci.sh --image)
 fresh="$(mktemp)"
 trap 'rm -f "$fresh"' EXIT
-docker compose --profile proofs run --rm -T --no-deps proofs \
+docker run --rm --platform linux/amd64 --network none \
+    -v "$PWD:/src:ro" -w /src "$image" \
     sh -c 'sh proofs/extract.sh crates/strop-kernel /tmp/fresh >&2 && tar -C /tmp/fresh -cf - .' > "$fresh"
 rm -rf proofs/Extracted
 mkdir -p proofs/Extracted

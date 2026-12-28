@@ -19,8 +19,3 @@ ropey.workspace = true
 serde = { version = "1", features = ["derive"] }
 unicode-segmentation = "1"
 unicode-width = "0.2"
-
-# Tier and layer checked by `cargo tauten check`.
-[package.metadata.tauten]
-tier = "core"
-layer = "search"

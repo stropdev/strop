@@ -81,25 +81,20 @@ line in the [decision log](docs/specs/decisions.md). An RFC says why; a spec say
 - After landing a feature that pushed a file past the ceiling, the
   follow-up split is part of the same change — not someday.
 
-- **Layers and the tauten baseline are checked.** Every crate declares a tauten
-  tier and layer in `[package.metadata.tauten]`; the workspace `Cargo.toml`
-  lists the layer order (`kernel` first, `presentation` last). A crate may
-  depend on crates in its own or an earlier layer only. `tauten-baseline.json`
-  holds every error-level tauten finding on `main`, and it only shrinks: a new
-  ambient-authority, thread, global, panic or arithmetic site fails the
-  `tauten` CI job (`.github/scripts/tauten-gate.sh`). Fix the site rather than
-  growing the baseline. Removing sites needs no baseline edit in the same
-  pull request; the baseline is tightened on `main`, with
-  `.github/scripts/tauten-baseline.sh` (a bare `cargo tauten baseline` without Zig
-  silently drops strop-terminal-io's entries). A new crate declares its tier and
-  layer in the same change.
+- **Effect budgets, persisted schemas, and gate levels are checked.** `tauten.toml`
+  declares every crate's compiler-checked effect budget (`effects = [...]`),
+  protocol checks (`deny_extern_c_unwind = true`), and persisted root ADTs, and
+  `tauten-persisted.lock` locks the transitive serialized schema across all 35
+  persisted roots. `.github/scripts/tauten-gate.sh` runs `cargo-tauten check`
+  inside `ghcr.io/tauten-dev/tauten-cli:v2.0.3` with zero baseline debt: fix any
+  new finding at the source rather than widening a budget. When a persisted type
+  intentionally changes (with a semantic/protocol version bump), refresh the lock
+  with `cargo-tauten persisted --record` in `tauten-cli:v2.0.3`.
 - **Gate levels.** `[workspace.metadata.strop.gate]` in the root `Cargo.toml`
-  lists the crates that are *clean*: no baseline entry in a blocking tauten
-  family (structure, authority, concurrency, globals, output, unsafe, stubs,
-  exceptions, errors, panics, wildcards). A clean crate can't leave the list,
-  and crates join in the listed order. A pull request that touches a clean
-  crate keeps it clean; check with `cargo tauten check --package <crate>
-  --no-baseline`. When a crate gets there, add it to `clean`.
+  declares the crate join order, presentation/edge dependency boundaries, and
+  checked tier structure enforced by `.github/scripts/gate-levels.py`. A new
+  crate declares its `tauten.toml` component budget and its gate entry in the
+  same change.
 
 ## Verification ([verified foundation](docs/rfcs/2026-11-09-verified-foundation.md))
 
@@ -112,35 +107,20 @@ tests, Loom, real sshd/Docker journeys, the Neovim differential harness.
 
 - **Code moves inward to gain guarantees.** Proving something means moving
   the decision into `strop-kernel` (moved, not copied; production calls it),
-  stating the theorem, adding it to `proofs/Audit.lean`'s claims and a
-  mutant to `proofs/mutants.py` that must break it. A property stated over a
-  model of the code is broken by a *paired* mutant that patches the Rust and
-  the model together; a bridge breaking does not calibrate it. The audit
-  refuses a public kernel function no claim's statement mentions, and the
-  calibration refuses a claim no mutant breaks ([0108 D4](docs/rfcs/2026-11-17-lean-and-correct.md)).
+  stating the theorem, and registering it in `proofs/Audit.lean` (`claims`,
+  `publicFunctions`, and `auditTotality`). `proofs/Audit.lean` checks three
+  things in a single Lean session: every public kernel function is named by a
+  claim, every claim uses only Lean's three standard axioms, and
+  `TautenMachine.Calibrate` (prebuilt in `tauten-lean:v2.0.3`) perturbs every
+  extracted kernel definition in Lean and verifies each claim's proof fails
+  against its perturbation ([0108 D4](docs/rfcs/2026-11-17-lean-and-correct.md),
+  `#1186`).
 - **Kernel shape:** plain safe Rust, no dependencies, no closures or iterator
   adaptors in proved code, explicit loops over slices. After changing it run
-  `sh proofs/refresh.sh` and commit `proofs/Extracted/` — the gate refuses
-  drift between the crate and the committed translation.
-- **Mutation testing** (RFC 2026-12-09 V2): `cargo-mutants` is run per crate by
-  `.github/scripts/mutants.py` on hosted runners (never as part of local qualification),
-  judged against `tauten-mutants.json` by the policy a crate
-  opts into with `mutants = "strict" | "ratchet"` in `[package.metadata.tauten]`. A
-  `strict` (kernel) crate lists a survivor only with a reason; a `ratchet` crate's list
-  only shrinks. A survivor becomes a test at the lowest layer that sees it; the list is
-  for mutants no test can tell apart. This is the interim shape of `cargo tauten mutants`
-  (tauten-dev/tauten#126); #522 swaps the runner. `.github/workflows/mutants.yml` runs
-  `--changed` (in-diff, changed crates) on pull requests. Nightly, four Linux groups each
-  run four shards. The `verdict` job checks the union against every whole-crate selection,
-  judges stale entries too and publishes `linux-mutation-evidence` for 14 days. Dispatch
-  `gh workflow run mutants.yml --ref main -f packages='strop-core strop-kernel'` to
-  refresh whole crates. A `files` filter is diagnostic only and never produces evidence.
-  `release-local.sh qualify` and `package` check hosted outcomes before Compose;
-  `.github/scripts/check_mutations.py` rejudges the newest matching whole crate from
-  `main` at HEAD or an ancestor. Keep the runner settings in `mutation_evidence.py`
-  current and register non-Cargo fixture inputs in `mutation_inputs.py`. When tests
-  kill survivors, shrink the list and recheck the saved results. Never start a local
-  mutation run to qualify a release. The Lean proof calibrations still run locally.
+  `sh proofs/refresh.sh` and commit `proofs/Extracted/` — `cargo-tauten proofs`
+  (`sh .github/scripts/proofs-ci.sh` or `docker compose run --rm proofs` inside
+  `ghcr.io/tauten-dev/tauten-lean:v2.0.3` with `--network none`) refuses drift
+  between the crate and the committed translation.
 - **The survival rule:** an artefact stays only if it is a machine-checked
   proof about shipped code, a test of behaviour a user can see, or a
   counterexample finder with a recorded catch. No evidence inventories,
@@ -175,13 +155,12 @@ exactly that: partial. The authoritative procedure is the [local Linux release R
 and `.github/scripts/release-local.sh`.
 
 1. **Local qualification**: a clean committed Linux/WSL checkout whose GitHub
-   `ci` run is green (test, ssh-pythonfree) passes the recorded mutation check,
+   `ci` run is green (`tauten`, `test`, `ssh-pythonfree`, `proofs`) passes
    the Compose `test` and `proofs` gates, the release fixtures, a
-   changed-feature smoke and the static artifact checks. `proofs` there runs
-   every stage including the mutant calibration; in hosted CI a change that
-   touches `crates/strop-kernel` or `proofs/` runs it without the mutants
-   (the `proofs` job, tauten's public toolchain image), and the whole gate
-   runs nightly (`nightly.yml`). The supported
+   changed-feature smoke and the static artifact checks. `proofs` runs
+   `cargo-tauten proofs` inside `ghcr.io/tauten-dev/tauten-lean:v2.0.3`
+   (extraction drift check, Lean 4 build, axiom/totality/coverage audit, and
+   single-session `Tauten.Calibrate`) both locally and in hosted CI. The supported
    release artifact is `x86_64-unknown-linux-musl`; the one other artifact is the
    Windows window (gate 2). Every other platform is out of scope. Never claim an
    unrun lane passed.

@@ -3,9 +3,9 @@ name: ci
 # The blocking gates (plans/0086 §8). Every job here must be green on the
 # commit a release is cut from: `.github/scripts/release-local.sh qualify`
 # refuses a commit whose ci run is not successful. The Lean `proofs` job runs
-# only when a change touches the kernel or its proofs (extract, drift, build
-# and axiom audit; tauten's public toolchain image, #507); the mutant
-# calibration runs nightly (nightly.yml) and in local qualification.
+# when a change touches the kernel or its proofs (extract, drift, build, axiom
+# audit, and single-session in-Lean calibration in tauten's v2 toolchain image,
+# #507, #1186); nightly.yml also runs it unconditionally.
 on:
   push:
     branches: [main]
@@ -160,10 +160,10 @@ jobs:
       - run: cargo clippy --release --locked --all-targets -- -D warnings
       - run: cargo test --release --locked
 
-  # The tauten gate (#472, #475): layers, and every error-level finding held
-  # by tauten-baseline.json, which can only shrink. Pinned cargo-tauten
-  # release, digest checked by the script; the Clippy pass needs the Rust
-  # release cargo-tauten is built for and Zig for strop-terminal-io.
+  # The tauten 2.0 gate (#472, #475, #1186): compiler-backed effect/capability
+  # budgets (`tauten.toml`), transitive persisted ADT shape lock
+  # (`tauten-persisted.lock`), and FFI/protocol checks inside
+  # `ghcr.io/tauten-dev/tauten-cli:v2.0.3`, with zero baseline debt.
   tauten:
     runs-on: ubuntu-latest
     steps:
@@ -176,8 +176,6 @@ jobs:
         run: python3 .github/scripts/engine-ratchets.py --self-test && python3 .github/scripts/engine-ratchets.py
       - name: Mock reader and comparison tests
         run: python3 .github/scripts/test_mock_compare.py
-      - name: Mutation runner, input and evidence fixtures
-        run: python3 -B -m unittest discover -s .github/scripts -p 'test_mut*.py'
       - name: Rust 1.98.0 with Clippy, and Zig
         run: |
           rustup toolchain install 1.98.0 --profile minimal --component clippy --component rustfmt
@@ -185,11 +183,26 @@ jobs:
           sh .github/scripts/install-zig.sh "$RUNNER_TEMP/zig"
           echo "ZIG=$RUNNER_TEMP/zig/zig" >> "$GITHUB_ENV"
       - uses: Swatinem/rust-cache@v2
-      - name: cargo tauten check (workspace) and the structure check (strop-gui)
-        run: .github/scripts/tauten-gate.sh
-      # The former `lint` lane, here so the dependencies are built once for
-      # both Clippy passes: only the workspace crates are checked again. Both
-      # invocations stay (plain Clippy with -D warnings, and tauten's own).
+      - uses: actions/cache@v6
+        with:
+          path: ~/ci-cache/tauten
+          key: tauten-v2-${{ hashFiles('Cargo.lock', '.github/scripts/tauten-gate.sh') }}
+          restore-keys: tauten-v2-
+      - name: cargo-tauten check (tauten v2.0.3)
+        env:
+          STROP_TAUTEN_CACHE_DIR: ${{ runner.home }}/ci-cache/tauten
+        run: |
+          docker pull "$(sh .github/scripts/tauten-gate.sh --image)"
+          .github/scripts/tauten-gate.sh
+      - name: Trim tauten cache
+        if: always()
+        run: |
+          if [ -d ~/ci-cache/tauten ]; then
+            sudo chown -R "$USER" ~/ci-cache/tauten
+            find ~/ci-cache/tauten -type d -name incremental -prune -exec rm -rf {} +
+          fi
+      # The former `lint` lane, here so the workspace is linted alongside the
+      # static gates.
       - name: fmt, the session gate, and Clippy -D warnings
         run: |
           cargo fmt --check
@@ -197,17 +210,16 @@ jobs:
           python3 .github/scripts/edit-gate.py
           cargo clippy --locked --workspace --all-targets -- -D warnings
 
-  # The kernel proofs gate (#507, decision 11): the pinned public toolchain
-  # image of tauten (about 4.4 GB to pull, 20 GB unpacked), then proofs/gate.sh
-  # without the mutants: the translation must equal the committed
-  # proofs/Extracted/, every theorem must build and keep Lean's three standard
-  # axioms, and proofs/claims.toml must name every public kernel function.
-  # Skipped, not failed, for a change that touches neither.
+  # The kernel proofs gate (#507, #1186): `ghcr.io/tauten-dev/tauten-lean:v2.0.3`
+  # running `cargo-tauten proofs` (`proofs/gate.sh`) offline: extraction drift
+  # check against `proofs/Extracted/`, Lean 4 build, axiom/totality/coverage
+  # audit, and single-session in-Lean calibration (`Tauten.Calibrate`).
+  # Skipped, not failed, for a PR that touches neither kernel nor proofs.
   proofs:
     needs: changes
     if: needs.changes.outputs.proofs == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - name: Free disk space for the image
@@ -224,11 +236,11 @@ jobs:
           docker pull "$(sh .github/scripts/proofs-ci.sh --image)"
           echo "image pull: $(( $(date +%s) - start )) s" | tee -a "$GITHUB_STEP_SUMMARY"
           df -h /
-      - name: Proofs gate without the mutants
+      - name: Full proofs gate (extract, drift, build, axiom audit, in-Lean calibration)
         run: |
           start=$(date +%s)
           sh .github/scripts/proofs-ci.sh
-          echo "gate without mutants: $(( $(date +%s) - start )) s" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "proofs gate: $(( $(date +%s) - start )) s" | tee -a "$GITHUB_STEP_SUMMARY"
 
   # Supply chain (#473): advisories, yanked crates, licences, bans and
   # sources, per deny.toml. Fetches the advisory database, so a new advisory

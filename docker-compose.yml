@@ -1,7 +1,6 @@
 # strop build/test/release services (plans/0002 §4, plans/0086 §8).
 #   docker compose run --build --rm test            # fmt + clippy -D warnings + cargo test + Loom
-#   docker compose run --build --rm proofs          # Lean proofs over the kernel translation
-#   docker compose run --build --rm mutants         # interim mutation lane (#527), tauten's dev image
+#   docker compose run --rm proofs                  # Lean proofs + in-Lean calibration over the kernel
 #   docker compose run --build --rm ssh-pythonfree  # editing over real sshd, no Python on the host
 #   docker compose run --build --rm -e VERSION=x.y.z release   # tarball → ./dist/
 #   docker compose run --build --rm bench           # perf scenarios (measurement, not a gate)
@@ -97,69 +96,18 @@ services:
     volumes:
       - ${STROP_DIST:-./dist}:/dist
 
-  # Build the exact Tauten tool image, then add strop's native build and test
-  # dependencies. Terminal crates use the same checked Zig archive as CI.
-  mutants-tools:
-    build:
-      context: https://github.com/tauten-dev/tauten.git#v0.9.1:docker
-    image: strop-mutants-tools:tauten-0.9.1
-
-  # Interim mutation lane (#527, RFC 2026-12-09 V2): cargo-mutants 27.1.0.
-  # Replaced by `cargo tauten mutants` (tauten-dev/tauten#126,
-  # strop#522): the runner and tauten-mutants.json are in that command's shape.
-  # The checkout is mounted read-only; cargo-mutants works in copies, one
-  # target directory per job. Extra arguments reach the runner:
-  #   docker compose run --build --rm mutants -p strop-kernel --shard 1/4
-  mutants:
-    build:
-      context: .
-      additional_contexts:
-        tools: service:mutants-tools
-      dockerfile_inline: |
-        FROM tools
-        RUN apt-get update && apt-get install -y --no-install-recommends curl xz-utils ripgrep pkg-config && rm -rf /var/lib/apt/lists/*
-        COPY .github/scripts/install-zig.sh /tmp/install-zig.sh
-        RUN sh /tmp/install-zig.sh /opt/strop-zig && rm /tmp/install-zig.sh
-        ENV ZIG=/opt/strop-zig/zig
-    init: true
-    cpus: ${MUTANTS_CPUS:-4}
-    mem_limit: ${MUTANTS_MEMORY:-12g}
-    # Mutants deliberately abort at the address-space cap. Dumping those
-    # processes can fill the scratch filesystem and hide viable mutants
-    # behind compiler failures. Keep assertions, not symbols or core files.
-    ulimits:
-      core: 0
-    environment:
-      CARGO_PROFILE_TEST_DEBUG: '0'
-      CARGO_PROFILE_DEV_DEBUG: '0'
-      PYTHONUNBUFFERED: '1'
-    working_dir: /work/strop
-    entrypoint:
-      - python3
-      - .github/scripts/mutants.py
-      - --out
-      - /tmp/mutants
-      - --jobs
-      - ${MUTANTS_JOBS:-4}
+  # plans/0086, #1186: the Lean gate over the Charon/Aeneas translation of
+  # crates/strop-kernel — regenerate proofs/Extracted and refuse drift,
+  # lake build, axiom/totality/coverage audit, and single-session in-Lean
+  # calibration inside tauten's pinned proofs image (linux/amd64, offline).
+  proofs:
+    image: ghcr.io/tauten-dev/tauten-lean:v2.0.3
+    platform: linux/amd64
+    network_mode: none
+    working_dir: /src
     volumes:
       - type: bind
         source: .
-        target: /work/strop
+        target: /src
         read_only: true
-      - mutants-registry:/usr/local/cargo/registry
-    tmpfs:
-      - /tmp:size=8g,exec
-
-  # plans/0086: the Lean gate over the Charon/Aeneas translation of
-  # crates/strop-kernel — regenerate proofs/Extracted and refuse drift,
-  # lake build, axiom audit, calibration mutants. Pinned toolchain shared
-  # with gripsack's proofs image (linux/amd64 only).
-  proofs:
-    platform: linux/amd64
-    build:
-      context: .
-      dockerfile: proofs/Dockerfile
-      target: gate
-
-volumes:
-  mutants-registry:
+    command: ["cargo-tauten", "proofs"]

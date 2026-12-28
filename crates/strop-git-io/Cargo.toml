@@ -21,10 +21,3 @@ strop-workspace = { path = "../strop-workspace" }
 tempfile = "3"
 serde_json = "1"
 strop-remote = { path = "../strop-remote", features = ["test-support"] }
-
-# Tier and layer checked by `cargo tauten check` (the `tauten` CI job, #472).
-[package.metadata.tauten]
-tier = "edge"
-layer = "server"
-mutants = "ratchet"
-mutant-test-gib = 4

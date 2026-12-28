@@ -1,0 +1,172 @@
+# tauten 2.0 (v2.0.3) workspace configuration (#1186).
+# Compiler-backed MIR/HIR effect budgets, FFI/protocol checks, module-cycle
+# thresholds, and transitive persisted ADT schema locking (TAU-P001).
+#
+# 13 pure crates are locked to `effects = []` by the Lean-proved fixed-point
+# effect engine. Tighten remaining budgets as Phase 2 (#1187) and Carbon
+# refactorings narrow host/IO boundaries.
+
+# Pure / effect-free crates (`effects = []`).
+[components.strop_kernel]
+match = ["strop_kernel"]
+effects = []
+
+[components.strop_rope_edit]
+match = ["strop_rope_edit"]
+effects = []
+
+[components.strop_bridge]
+match = ["strop_bridge"]
+effects = []
+
+[components.strop_core]
+match = ["strop_core"]
+effects = []
+
+[components.strop_fs]
+match = ["strop_fs"]
+effects = []
+
+[components.strop_git]
+match = ["strop_git"]
+effects = []
+
+[components.strop_grammar]
+match = ["strop_grammar"]
+effects = []
+
+[components.strop_paint]
+match = ["strop_paint"]
+effects = []
+
+[components.strop_syntax]
+match = ["strop_syntax"]
+effects = []
+
+[components.strop_terminal]
+match = ["strop_terminal"]
+effects = []
+
+[components.strop_trace]
+match = ["strop_trace"]
+effects = []
+
+[components.strop_view]
+match = ["strop_view"]
+effects = []
+
+[components.strop_workspace]
+match = ["strop_workspace"]
+effects = []
+
+# Service model crates with narrow remaining budgets.
+[components.strop_picker]
+match = ["strop_picker"]
+effects = ["unsafe"]
+
+[components.strop_lsp]
+match = ["strop_lsp"]
+effects = ["fs.read", "fs.write", "env", "process"]
+
+# Host / IO, engine, server, and presentation crates.
+[components.strop_core_io]
+match = ["strop_core_io"]
+effects = ["fs.read", "fs.write", "clock", "process", "unsafe", "ffi"]
+
+[components.strop_fs_io]
+match = ["strop_fs_io"]
+effects = ["fs.read", "fs.write", "clock", "env", "unsafe", "ffi"]
+
+[components.strop_git_io]
+match = ["strop_git_io"]
+effects = ["fs.read", "fs.write", "clock", "process"]
+
+[components.strop_lsp_io]
+match = ["strop_lsp_io"]
+effects = ["fs.read", "clock", "process", "unsafe"]
+
+[components.strop_picker_io]
+match = ["strop_picker_io"]
+effects = ["fs.read", "fs.write", "clock", "process"]
+
+[components.strop_remote]
+match = ["strop_remote"]
+effects = ["fs.read", "fs.write", "clock", "env", "process", "unsafe", "ffi"]
+
+[components.strop_terminal_io]
+match = ["strop_terminal_io"]
+effects = ["fs.read", "fs.write", "clock", "env", "process", "unsafe", "ffi"]
+
+[components.strop_trace_io]
+match = ["strop_trace_io"]
+effects = ["fs.read", "fs.write", "clock", "unsafe"]
+
+[components.strop_engine]
+match = ["strop_engine"]
+effects = ["fs.read", "fs.write", "clock", "env", "process", "unsafe"]
+
+[components.strop_server]
+match = ["strop_server"]
+effects = ["fs.read", "fs.write", "clock", "env", "process"]
+
+[components.strop_editor]
+match = ["strop_editor"]
+effects = ["fs.read", "fs.write", "clock", "env", "process"]
+
+[components.strop]
+match = ["strop"]
+effects = ["fs.read", "fs.write", "clock", "env", "process", "unsafe"]
+
+[components.strop_dev]
+match = ["strop_dev"]
+effects = ["fs.read", "fs.write", "clock", "env", "process", "unsafe"]
+
+[protocol]
+# 30 pre-existing detached JoinHandle drop(s) detected (TAU-A020).
+# Flip to `true` in #1187 once handles are joined or supervised.
+deny_join_handle_drop = false
+deny_extern_c_unwind = true
+
+[modules]
+cycle_warn_lines = 10000
+cycle_warn_share = 0.50
+
+[persisted]
+lock_file = "tauten-persisted.lock"
+types = [
+  "strop_engine::session::Session",
+  "strop_engine::session::HistoryState",
+  "strop_engine::session::JumpListState",
+  "strop_engine::session::JumpState",
+  "strop_engine::session::BufferState",
+  "strop_engine::session::trust::Stored",
+  "strop_engine::session::recent::Stored",
+  "strop_engine::editor::picker::recent::RecentFiles",
+  "strop_engine::editor::picker::recent::Entry",
+  "strop_engine::session::remotes::Stored",
+  "strop_engine::editor::recovery::store::PublishedRecord",
+  "strop_engine::editor::recovery::store::Published",
+  "strop_engine::editor::recovery::store::StoredCohort",
+  "strop_engine::editor::events::types::Event",
+  "strop_engine::editor::events::types::Request",
+  "strop_engine::editor::events::types::Notice",
+  "strop_engine::editor::events::types::Completion",
+  "strop_core::frontend_input::Key",
+  "strop_core::frontend_input::KeyCode",
+  "strop_core::frontend_input::MediaKey",
+  "strop_core::frontend_input::ModifierKey",
+  "strop_core::frontend_input::Modifiers",
+  "strop_core::frontend_input::KeyKind",
+  "strop_core::frontend_input::KeyState",
+  "strop_core::frontend_input::KeyEvent",
+  "strop_core::frontend_input::MouseButton",
+  "strop_core::frontend_input::Wheel",
+  "strop_core::frontend_input::MouseKind",
+  "strop_core::frontend_input::MouseEvent",
+  "strop_core::frontend_input::Input",
+  "strop_engine::editor::trace::drive::Action",
+  "strop_engine::editor::trace::drive::StartupOpen",
+  "strop_engine::editor::trace::seed::Seed",
+  "strop_engine::editor::trace::seed::DocSeed",
+  "strop_bridge::Run",
+]

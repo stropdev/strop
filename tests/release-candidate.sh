@@ -18,14 +18,6 @@ import sys
 assert sys.argv[1] == 'size' and len(sys.argv) == 3
 print('fixture size by crate')
 PY
-# The real evidence reader has separate offline fixtures. Check that both
-# entrypoints honor its refusal before starting even the first Compose gate.
-cat > .github/scripts/check_mutations.py <<'PY'
-import os
-if os.environ.get('FIXTURE_EVIDENCE') == 'missing':
-    raise SystemExit('fixture missing mutation evidence')
-print('fixture mutation evidence passed')
-PY
 # The tiny repository has no other suites (and must not recursively run this one).
 for suite in release-catalog binary-report release-candidate install; do
     printf 'echo "fixture gate: %s"\n' "$suite" > "tests/$suite.sh"
@@ -114,15 +106,6 @@ case "$op" in
     *) exit 1 ;;
 esac
 GH
-cat > "$W/bin/cargo-tauten" <<'TAUTEN'
-#!/bin/sh
-set -eu
-if [ "$1 $2 $3" = "tauten proofs --check-record" ]; then
-    [ "${FIXTURE_PROOFS_FRESH:-}" = 1 ] && exit 0
-    exit 1
-fi
-exit 1
-TAUTEN
 chmod +x "$W/bin/"*
 git init -q
 git config user.name 'Release Fixture'
@@ -138,33 +121,10 @@ refuse() {
     fi
 }
 
-for command in qualify package; do
-    FIXTURE_EVIDENCE=missing refuse "$command" 'no recorded mutation results'
-    grep -q 'fixture missing mutation evidence' "$W/refusal"
-    if grep -q 'fixture compose:' "$W/refusal"; then exit 1; fi
-    [ ! -e "dist/$TAG/$A" ]
-done
-# Missing or stale ship-level proofs/claims.json runs Compose proofs; fresh ship-level skips it.
-release qualify > "$W/qualify-missing" 2>&1
-grep -q 'fixture compose: proofs' "$W/qualify-missing"
-mkdir -p proofs
-printf '{"level":"check","claims":[{"id":"a"}]}\n' > proofs/claims.json
-git add proofs/claims.json && git commit -qm A-check
-FIXTURE_PROOFS_FRESH=1 release qualify > "$W/qualify-nonship" 2>&1
-grep -q 'fixture compose: proofs' "$W/qualify-nonship"
-printf '{"level":"ship","claims":[{"id":"a"}]}\n' > proofs/claims.json
-git add proofs/claims.json && git commit -qm A-ship
-FIXTURE_PROOFS_FRESH=0 release qualify > "$W/qualify-stale" 2>&1
-grep -q 'fixture compose: proofs' "$W/qualify-stale"
-FIXTURE_PROOFS_FRESH=1 release qualify > "$W/qualify-fresh" 2>&1
-grep -q 'committed ship/full-level claims.json is fresh' "$W/qualify-fresh"
-if grep -q 'fixture compose: proofs' "$W/qualify-fresh"; then exit 1; fi
-printf '{"level":"full","claims":[{"id":"a"}]}\n' > proofs/claims.json
-git add proofs/claims.json && git commit -qm A-full
-FIXTURE_PROOFS_FRESH=1 release qualify > "$W/qualify-full" 2>&1
-grep -q 'committed ship/full-level claims.json is fresh' "$W/qualify-full"
-if grep -q 'fixture compose: proofs' "$W/qualify-full"; then exit 1; fi
-git reset -q --hard "$A"
+# Qualification runs both Compose test and Compose proofs gates.
+release qualify > "$W/qualify-ok" 2>&1
+grep -q 'fixture compose: test' "$W/qualify-ok"
+grep -q 'fixture compose: proofs' "$W/qualify-ok"
 # A failure in the packaged binary's own tests stops packaging, and promotes nothing.
 FIXTURE_PACKAGED=fail refuse package 'the packaged binary fails its tests'
 grep -q "acceptance differs" "$W/refusal"

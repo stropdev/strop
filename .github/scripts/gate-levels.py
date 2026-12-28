@@ -1,36 +1,20 @@
 #!/usr/bin/env python3
-"""Gate levels (#521): which crates have reached `clean`, as data CI reads.
+"""Gate levels (#521): workspace dependency tier and presentation boundaries.
 
 `[workspace.metadata.strop.gate]` in the root Cargo.toml holds:
   order        the join order: crates become clean in this order
-  clean        crates with no baseline entry in a blocking rule family
+  clean        crates that have joined the clean list (cannot fall back)
   presentation crates that may depend on no workspace crate except `edge_deps`
   edge_deps    the workspace crates a presentation crate may use
-
-It fails when
-  - a clean crate has an entry in tauten-baseline.json for a blocking family
-    (so regenerating the baseline with --allow-increase can't hide a new site),
-  - `clean` is not in join order, or names a crate missing from `order`,
-  - a crate that is clean on the base commit is no longer listed (--base),
-  - a presentation crate depends on a workspace crate outside `edge_deps`,
-  - a workspace crate is missing from `tiers`, or depends (per `cargo
-    metadata`, normal and build dependencies) on a crate of the same or a
-    higher tier,
-  - a crate in `closed` depends on a workspace crate outside its list.
+  tiers        dependency tier numbers (a crate may depend only on lower tiers)
+  closed       explicit dependency allow-lists for data-only crates
 """
 import argparse
 import json
-import re
 import subprocess
 import sys
 import tomllib
 from pathlib import Path
-
-# Decision 12 of the foundation RFC: structure, authority, concurrency,
-# globals, output, unsafe, stubs, exceptions, errors, panics, wildcards.
-# Arithmetic and indexing (N001, N002, P003) and docs (D001) are ratcheted
-# by the baseline but don't block a crate from being clean.
-BLOCKING = re.compile(r"^TAU-(?:[TACGOUSXE]\d{3}|P001|P002|M001)$")
 
 
 def gate_table(manifest_text: str) -> dict:
@@ -94,14 +78,6 @@ def main() -> int:
     ranked = [c for c in clean if c in order]
     if ranked != sorted(ranked, key=order.index):
         errors.append(f"clean is not in join order: {clean}")
-
-    baseline = json.loads((root / "tauten-baseline.json").read_text())["entries"]
-    for entry in baseline:
-        if entry["crate"] in clean and BLOCKING.match(entry["id"]):
-            errors.append(
-                f"{entry['crate']} is clean but the baseline holds {entry['id']} "
-                f"x{entry.get('count', 1)} in {entry['file']}: {entry['message']}"
-            )
 
     if args.base:
         try:

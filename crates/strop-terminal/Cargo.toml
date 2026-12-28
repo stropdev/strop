@@ -18,10 +18,3 @@ imbl = { version = "7", features = ["serde"] }
 
 [dev-dependencies]
 tempfile = "3"
-
-# Tier and layer checked by `cargo tauten check` (the `tauten` CI job, #472).
-[package.metadata.tauten]
-tier = "core"
-layer = "services"
-mutants = "ratchet"
-mutant-test-gib = 4

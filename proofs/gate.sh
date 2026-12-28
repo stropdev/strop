@@ -1,51 +1,25 @@
-#!/bin/sh
-# The `proofs` gate (plans/0086 §7), run at container start in the image
-# proofs/Dockerfile builds: regenerate the translation and refuse drift
-# against the committed proofs/Extracted/, build the proofs, audit every
-# theorem's axioms, then calibrate with mutants that must fail.
+#!/usr/bin/env bash
+# End-to-end proof gate for strop-kernel (tauten 2.0, #1186):
+#   1. Verify [package.metadata.charon] start_from covers every `pub mod` in strop-kernel.
+#   2. Re-extract strop-kernel via Charon + Aeneas and refuse drift against proofs/Extracted/
+#      (or update proofs/Extracted/ when invoked with `--update`).
+#   3. Run `lake build` on Extracted, Kernel, and Audit
+#      (axiom audit, totality & coverage check, and single-session Tauten.Calibrate).
 #
-#   sh proofs/gate.sh                # every stage
-#   sh proofs/gate.sh --no-mutants   # all but the calibration: what a pull request
-#                                    # runs in CI (.github/scripts/proofs-ci.sh);
-#                                    # the mutants run nightly and in release
-#                                    # qualification
-#   sh proofs/gate.sh --only a,b     # every stage, but only the mutants named
-#                                    # (`cargo tauten proofs --level ship`, which
-#                                    # reuses the kills of claims that did not change)
-#   sh proofs/gate.sh --shard i/N    # every stage, but only the i-th of N round-robin
-#                                    # slices of the mutants (nightly CI matrix); every
-#                                    # shard still checks that the union covers each claim.
-#                                    # PROOF_MUTANT_DEADLINE=<seconds> fails, naming them,
-#                                    # any mutant not started by then
-set -eu
-mutants=yes
-only=""
-only_csv=""
-shard=""
-while [ "$#" -gt 0 ]; do
-    case "$1" in
-        --no-mutants) mutants=no ;;
-        --only)
-            [ "$#" -ge 2 ] || { echo "usage: gate.sh [--no-mutants | --only a,b]" >&2; exit 2; }
-            only_csv="$2"
-            only="$(echo "$2" | tr ',' ' ')"
-            [ -n "$only" ] || mutants=no
-            shift ;;
-        --shard)
-            [ "$#" -ge 2 ] || { echo "usage: gate.sh [--no-mutants | --only a,b | --shard i/N]" >&2; exit 2; }
-            shard="$2"
-            shift ;;
-        *) echo "usage: gate.sh [--no-mutants | --only a,b | --shard i/N]" >&2; exit 2 ;;
-    esac
-    shift
-done
-cd "$(dirname "$0")/.."
+# Run inside `ghcr.io/tauten-dev/tauten-lean:v2.0.3` (directly or via `cargo tauten proofs`):
+#   proofs/gate.sh [--update]
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+UPDATE="${1:-}"
+
 started="$(date +%s)"
 stamp() { echo "[$(( $(date +%s) - started ))s] $*"; }
 
+cd "$REPO_DIR"
+
 stamp "every kernel module is translated"
-# Charon starts from [package.metadata.charon] start_from (0087 P4): a
-# module missing from it would ship unproved without any error.
 python3 - <<'PY'
 import re, tomllib
 with open("crates/strop-kernel/src/lib.rs") as handle:
@@ -55,55 +29,42 @@ with open("crates/strop-kernel/Cargo.toml", "rb") as handle:
 expected = {f"strop_kernel::{module}" for module in declared}
 missing, stale = sorted(expected - set(listed)), sorted(set(listed) - expected)
 if missing or stale:
-    raise SystemExit(f"FAIL: Charon start_from must name every `pub mod` in strop-kernel's "
-                     f"lib.rs; missing {missing}, not a module {stale}")
+    raise SystemExit(
+        f"FAIL: Charon start_from must name every `pub mod` in strop-kernel's "
+        f"lib.rs; missing {missing}, not a module {stale}"
+    )
 print(f"start_from covers {sorted(expected)}")
 PY
 
+TMP_DIR="$(mktemp -d /tmp/strop-proof-gate.XXXXXX)"
+trap 'rm -rf "$TMP_DIR"' EXIT
+
 stamp "extract: charon $(charon version) / aeneas $(aeneas -version)"
-rm -rf /tmp/gate-extract
-sh proofs/extract.sh crates/strop-kernel /tmp/gate-extract
+sh proofs/extract.sh crates/strop-kernel "$TMP_DIR/extracted"
 
-stamp "drift check against proofs/Extracted"
-if ! diff -ru proofs/Extracted /tmp/gate-extract; then
-    echo "FAIL: proofs/Extracted differs from a fresh translation of crates/strop-kernel;" >&2
-    echo "      run 'sh proofs/refresh.sh' and commit the result" >&2
-    exit 1
-fi
-
-stamp "lake build"
-cd proofs
-lake build
-stamp "axiom audit"
-audit="$(mktemp)"
-trap 'rm -f "$audit"' EXIT
-lake env lean Audit.lean >"$audit" || { cat "$audit"; exit 1; }
-cat "$audit"
-cd ..
-
-stamp "claims.toml names every public function with its theorems, totality and mutants"
-python3 proofs/claims_check.py check "$audit"
-
-if [ "$mutants" = yes ]; then
-    cal_mode="${TAUTEN_CALIBRATE:-lean}"
-    # shellcheck disable=SC2086 # the names are words
-    if [ -n "$shard" ]; then
-        stamp "mutant calibration (legacy Rust replay, shard $shard)"
-        python3 proofs/mutants.py --shard "$shard"
-    elif [ "$cal_mode" = "lean" ]; then
-        stamp "in-Lean calibration"
-        if [ -n "$only_csv" ]; then
-            python3 proofs/calibrate.py --proofs-dir proofs --proof-lib Kernel \
-                --cal-mod Kernel.TautenCalibrate --only-mutants "$only_csv"
-        else
-            python3 proofs/calibrate.py --proofs-dir proofs --proof-lib Kernel \
-                --cal-mod Kernel.TautenCalibrate
-        fi
-    else
-        stamp "mutant calibration (legacy Rust replay)"
-        python3 proofs/mutants.py $only
-    fi
-    stamp "proofs gate: OK"
+if [[ "$UPDATE" == "--update" ]]; then
+    rm -rf proofs/Extracted
+    cp -a "$TMP_DIR/extracted" proofs/Extracted
+    stamp "updated proofs/Extracted"
 else
-    stamp "proofs gate: OK without the mutant calibration"
+    stamp "drift check against proofs/Extracted"
+    if ! diff -ru proofs/Extracted "$TMP_DIR/extracted"; then
+        echo "FAIL: proofs/Extracted differs from a fresh translation of crates/strop-kernel;" >&2
+        echo "      run 'proofs/gate.sh --update' (or 'cargo tauten proofs --update') and commit" >&2
+        exit 1
+    fi
 fi
+
+stamp "lake build (Extracted, Kernel, Audit + single-session Tauten.Calibrate)"
+cp -a "$SCRIPT_DIR" "$TMP_DIR/proofs"
+rm -rf "$TMP_DIR/proofs/.lake"
+if [[ -d /work/proofs/.lake/packages ]]; then
+    mkdir -p "$TMP_DIR/proofs/.lake"
+    ln -s /work/proofs/.lake/packages "$TMP_DIR/proofs/.lake/packages"
+fi
+
+(
+    cd "$TMP_DIR/proofs"
+    lake build
+)
+stamp "proofs/gate.sh: PASSED"

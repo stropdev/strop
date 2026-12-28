@@ -35,7 +35,9 @@ rm -rf "$work/crates/strop-kernel/target"
 cd "$work/crates/strop-kernel"
 # --preset=aeneas is the option set Aeneas's own test-suite drives Charon
 # with; the rest of the configuration is [package.metadata.charon].
-charon cargo --preset=aeneas --dest-file "$work/strop_kernel.llbc" -- --lib
+# CARGO_NET_OFFLINE=true stops `cargo miri setup` from retrying index.crates.io
+# for ~3.5 minutes when running inside a `--network none` container.
+CARGO_NET_OFFLINE=true charon cargo --preset=aeneas --dest-file "$work/strop_kernel.llbc" -- --lib
 
 rm -rf "$dest"
 mkdir -p "$dest"

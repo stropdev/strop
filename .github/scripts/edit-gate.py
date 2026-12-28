@@ -29,12 +29,18 @@ ALLOWED = {
 }
 CORE = "crates/strop-core/"
 # `strop-rope-edit` holds the only calls of `Rope::insert` and `Rope::remove`
-# (the tauten ban reaches every core-tier crate, not this edge crate). Its two
-# callers: the rewrite of a document's rope and the replay onto a scratch rope.
+# for document ropes; `strop-terminal/src/projection.rs` builds a side rope for
+# terminal projection. Its two callers: the rewrite of a document's rope and
+# the replay onto a scratch rope.
 ROPE_EDIT = re.compile(r"\bstrop_rope_edit\b")
 ROPE_EDIT_CALLERS = {
     "crates/strop-core/src/buffer/mutation.rs",
     "crates/strop-core/src/history/validate.rs",
+}
+DIRECT_ROPE_MUT = re.compile(r"\bRope::(?:insert|remove)\b")
+ROPE_MUT_ALLOWED = {
+    "crates/strop-rope-edit/src/lib.rs",
+    "crates/strop-terminal/src/projection.rs",
 }
 
 
@@ -60,6 +66,19 @@ def main() -> int:
         ):
             for number, line in enumerate(path.read_text().splitlines(), 1):
                 if ROPE_EDIT.search(line):
+                    found.append(f"{rel}:{number}: {line.strip()}")
+        if (
+            "target" not in path.parts
+            and not is_test(path)
+            and rel not in ROPE_MUT_ALLOWED
+        ):
+            in_tests = False
+            for number, line in enumerate(path.read_text().splitlines(), 1):
+                if "#[cfg(test)]" in line:
+                    in_tests = True
+                if in_tests or line.lstrip().startswith("//"):
+                    continue
+                if DIRECT_ROPE_MUT.search(line):
                     found.append(f"{rel}:{number}: {line.strip()}")
         if rel.startswith(CORE) or "target" in path.parts or is_test(path):
             continue

@@ -1,23 +1,17 @@
 import Lean
 import Kernel
+import TautenMachine.Calibrate
 
 /-!
-# Axiom and claim audit (plans/0086 §2.7, plans/0108 D4)
+# Axiom, totality, coverage, and in-Lean calibration audit
 
 Every theorem under `Strop.Kernel` is audited: its transitive axioms must be a
-subset of Lean's standard three. Anything else — `sorryAx`, a project axiom,
-an Aeneas `axiom` standing in for an unmodelled external — fails the build.
-The headline claims must also exist, so a deleted or renamed theorem cannot
-pass silently, and every public kernel function the translation contains must
-appear in the statement of some claim, so a new `pub fn` cannot ship unproved.
-The `AXIOMS` lines this prints are the generated claim list; the `CLAIM_DEPS`
-lines name every kernel theorem each claim rests on, which the mutant
-calibration (`proofs/mutants.py`) reads to decide which claims a mutant breaks.
-Every public function is also classified (#282): `TOTAL <theorem> <function>`
-when a theorem states it never fails on any input, `CONDITIONAL <function>`
-with the hypothesis and the production site that establishes it otherwise.
+subset of Lean's standard three. Every headline claim must exist, every public
+kernel function the translation contains must appear in the statement of some
+claim and be proved total, and every public kernel function is calibrated in
+a single Lean session via `Tauten.Calibrate.runCalibration` (`tauten v2.0.3`).
 -/
-open Lean Elab Command Meta
+open Lean Elab Command Meta Tauten.Calibrate
 
 /-- Lean's standard axioms. -/
 def allowedAxioms : List Name := [``propext, ``Classical.choice, ``Quot.sound]
@@ -235,7 +229,8 @@ def returnsResult : Expr → Bool
 /-- Classify every public function as total (a theorem of `totalOver`'s
 shape names it) or conditional (listed in `conditional`), and refuse a
 function that is neither, or listed although total. -/
-def auditTotality (sorted : Array Name) (functions : Array Name) : CommandElabM Unit := do
+def auditTotality (sorted : Array Name) (functions : Array Name) :
+    CommandElabM (NameMap Name × NameSet) := do
   let env ← getEnv
   let mut total : NameMap Name := {}
   for decl in sorted do
@@ -243,11 +238,13 @@ def auditTotality (sorted : Array Name) (functions : Array Name) : CommandElabM 
     if let some fn ← liftTermElabM (totalOver info.type) then
       unless total.contains fn do total := total.insert fn decl
   let mut unlisted := #[]
+  let mut constants : NameSet := {}
   for fn in functions do
     -- a public constant (`WIDTHS`) is a value, not a program: it cannot fail
     let some fnInfo := env.find? fn | continue
     unless returnsResult fnInfo.type do
       logInfo m!"CONSTANT {fn}"
+      constants := constants.insert fn
       continue
     match total.find? fn, conditional.find? (·.1 == fn) with
     | some thm, none => logInfo m!"TOTAL {thm} {fn}"
@@ -260,6 +257,7 @@ def auditTotality (sorted : Array Name) (functions : Array Name) : CommandElabM 
       throwError "totality audit: `conditional` lists {fn}, which is not a public kernel function"
   unless unlisted.isEmpty do
     throwError "totality audit: public kernel functions with no total theorem and not listed in `conditional`: {unlisted.toList}"
+  return (total, constants)
 
 -- `name` is a reserved token once the Aeneas library is imported (its attribute
 -- syntax), so declarations are called `decl` here.
@@ -292,19 +290,28 @@ def auditAxioms : CommandElabM Unit := do
   let unclaimed := functions.filter (!stated.contains ·)
   unless unclaimed.isEmpty do
     throwError "claim audit: public kernel functions in no claim's statement: {unclaimed.toList}"
-  auditTotality sorted functions
-  -- the function each claim states and where it lives, for proofs/claims.toml
-  -- (`proofs/claims_check.py` compares both against it)
+  let (totals, constants) ← auditTotality sorted functions
+  let mut specs : Array ClaimSpec := #[]
   for fn in functions do
-    let doc := (← liftIO (findDocString? env fn)).getD ""
-    let file := ((doc.splitOn "Source: '").getD 1 "").takeWhile (· != '\'')
-    logInfo m!"FUNCTION {fn} {file}"
-  for (claim, used) in statedBy do
-    let fns := functions.filter used.contains
-    logInfo m!"CLAIM_FUNCTIONS {claim}: {String.intercalate " " (fns.toList.map toString)}"
+    if constants.contains fn then continue
+    let mut thms : Array Name := #[]
+    for (claim, used) in statedBy do
+      if used.contains fn && !thms.contains claim then
+        thms := thms.push claim
+    let tot? := totals.find? fn
+    if let some tot := tot? then
+      if !thms.contains tot then
+        thms := thms.push tot
+    specs := specs.push {
+      fn := fn
+      theorems := thms.toList
+      total := tot?
+      mutants := [fn.toString]
+    }
   let equations := sorted.filter fun decl => match decl with
     | .str _ part => part.startsWith "eq_"
     | _ => false
   logInfo m!"AXIOM_AUDIT ok: {sorted.size} theorems ({equations.size} equation lemmas), {claims.length} claims, {functions.size} public functions claimed, axioms ⊆ {allowedAxioms}"
+  runCalibration `Extracted `Kernel specs.toList
 
 run_cmd auditAxioms

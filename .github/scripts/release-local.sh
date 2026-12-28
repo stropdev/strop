@@ -1,8 +1,8 @@
 #!/bin/sh
 # Local Linux/WSL release entrypoint (plans/0079, plans/0086 §8).
 # qualify: every blocking gate on the exact clean source, including the
-# GitHub ci run for HEAD, recorded whole-crate mutation evidence before Compose,
-# and the local Lean proofs gate. Neither qualify nor package runs cargo-mutants.
+# GitHub ci run for HEAD (tauten v2, test, ssh-pythonfree, proofs) and the
+# local Compose test and Lean proofs gates.
 # package: builds into a fresh directory and gives it its qualified name
 # only after the extracted bytes pass the gates. Promotion never rebuilds.
 # gui: attaches the Windows window's zip and checksum (#382) to the release.
@@ -88,20 +88,7 @@ tagged_bundle() {
 }
 
 qualify_proofs() {
-    if [ -f proofs/claims.json ] && command -v cargo-tauten >/dev/null 2>&1 \
-        && python3 - <<'PY'
-import json, sys
-with open("proofs/claims.json", "rb") as stream:
-    data = json.load(stream)
-sys.exit(0 if data.get("level") in ("ship", "full") and data.get("claims") else 1)
-PY
-    then
-        if cargo-tauten tauten proofs --check-record; then
-            echo "proofs: committed ship/full-level claims.json is fresh; skipping redundant local mutant run"
-            return 0
-        fi
-    fi
-    docker compose run --build --rm proofs
+    docker compose run --rm proofs
 }
 
 qualify() {
@@ -112,7 +99,6 @@ qualify() {
         echo "ci for $COMMIT is '$conclusion', not success — push and wait for green" >&2
         exit 1
     fi
-    python3 -B .github/scripts/check_mutations.py
     sh tests/release-catalog.sh
     sh tests/binary-report.sh
     sh tests/release-candidate.sh

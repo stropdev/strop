@@ -227,28 +227,30 @@ fn check(operation: &'static str, code: i32) -> Result<(), Error> {
 // Native callbacks run synchronously on that owner's thread and never re-enter
 // the VT engine. Pointer bytes are copied only during their documented lifetime.
 unsafe extern "C" fn event(userdata: *mut c_void, kind: u32, bytes: *const u8, len: usize) {
-    // SAFETY: constructor-provided stable pointer, valid until native free returns.
-    let state = unsafe { &*(userdata as *const RefCell<Events>) };
-    let mut state = state.borrow_mut();
-    match kind {
-        0 => {
-            if len > MAX_INPUT_BYTES.saturating_sub(state.reply.len())
-                || (len != 0 && bytes.is_null())
-            {
-                state.overflow = true;
-                return;
+    let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        // SAFETY: constructor-provided stable pointer, valid until native free returns.
+        let state = unsafe { &*(userdata as *const RefCell<Events>) };
+        let mut state = state.borrow_mut();
+        match kind {
+            0 => {
+                if len > MAX_INPUT_BYTES.saturating_sub(state.reply.len())
+                    || (len != 0 && bytes.is_null())
+                {
+                    state.overflow = true;
+                    return;
+                }
+                if len != 0 {
+                    // SAFETY: callback contract supplies len initialized bytes for this call.
+                    state
+                        .reply
+                        .extend_from_slice(unsafe { std::slice::from_raw_parts(bytes, len) });
+                }
             }
-            if len != 0 {
-                // SAFETY: callback contract supplies len initialized bytes for this call.
-                state
-                    .reply
-                    .extend_from_slice(unsafe { std::slice::from_raw_parts(bytes, len) });
-            }
+            1 => state.title = true,
+            2 => state.directory = true,
+            3 => state.bell = true,
+            4 => state.clipboard_denied = true,
+            _ => state.overflow = true,
         }
-        1 => state.title = true,
-        2 => state.directory = true,
-        3 => state.bell = true,
-        4 => state.clipboard_denied = true,
-        _ => state.overflow = true,
-    }
+    }));
 }

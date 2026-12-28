@@ -22,8 +22,3 @@ tempfile = "3"
 ropey.workspace = true
 strop-core = { path = "../strop-core", features = ["test-support"] }
 strop-trace-io = { path = "../strop-trace-io", features = ["test-support"] }
-
-# Tier and layer checked by `cargo tauten check` (the `tauten` CI job, #472).
-[package.metadata.tauten]
-tier = "edge"
-layer = "io"
