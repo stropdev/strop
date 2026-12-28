@@ -1,0 +1,3 @@
+# Append-only decision log: let parallel branches merge cleanly without
+# tail-conflict serialization (#1142).
+docs/specs/decisions.md merge=union

@@ -131,7 +131,8 @@ tests, Loom, real sshd/Docker journeys, the Neovim differential harness.
   (`tests/terminal_editor/conformance.rs`, a PTY and `vt100`) must paint the same cells,
   cursor and host effects. A new editor behaviour that a frontend shows gets a scenario;
   a known difference is a `#! gap DRIVER ISSUE WHY` line, never a skipped test: the test
-  fails once the gap closes. List each file in both `scenarios!` macros.
+  fails once the gap closes. Scenarios in `scenarios/*.strop` are auto-discovered at build
+  time by `crates/strop/build.rs` for both drivers (#1142).
 - **Models** (`models/`, TLA+ checked by TLC in a pinned image). A model stays
   only with a mutant configuration per property (a plausible bug TLC must reject,
   `models/mutants/*.cfg`), validation of real wire logs against it
@@ -202,7 +203,7 @@ The release is done when all four checks pass, and not one moment before.
   gate passed; never commit build artifacts.
 - Release: tags `v*`; local BuildKit qualification and manual GitHub publication
   follow the [release RFC](docs/rfcs/2026-11-03-local-linux-release.md) and `.github/scripts/release-local.sh`. Never rebuild while
-  publishing a qualified artifact. A version bump is two moves, both in the
+  publishing a qualified artifact. Do not edit `CHANGELOG.md` in feature PRs (#1142); assemble the release section once at release cut (verified by `.github/scripts/changelog-notes.py`). A version bump is two moves, both in the
   tagged commit: the workspace `Cargo.toml` version + `cargo check` to sync
   `Cargo.lock` (the release gate runs `--locked` — a stale lock fails the
   tag's builds). Member crates inherit the version and are `publish = false`;
