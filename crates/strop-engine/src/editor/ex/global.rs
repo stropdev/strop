@@ -210,7 +210,10 @@ fn compound_begin(editor: &mut Editor) -> (DocumentId, bool) {
     let document = editor.current();
     let deferring = editor.analysis.resolution.enabled;
     if editor.cmdline.ex.compound == 0 {
-        editor.cmdline.ex.compound_step = Some(editor.open_step(document));
+        let step = editor.open_step(document);
+        if let Some(previous) = editor.cmdline.ex.compound_step.replace(step) {
+            editor.close_step(previous);
+        }
         editor.analysis.resolution.enabled = false;
     }
     editor.cmdline.ex.compound += 1;

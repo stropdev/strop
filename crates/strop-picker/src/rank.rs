@@ -138,6 +138,7 @@ pub struct RankingWorker<K> {
     requests: mpsc::Sender<Message<K>>,
     latest: Arc<AtomicU64>,
     closed: Arc<AtomicBool>,
+    _thread: std::thread::JoinHandle<()>,
 }
 impl<K: Send + 'static> RankingWorker<K> {
     pub fn start(emit: impl Fn(RankingEvent<K>) -> bool + Send + 'static) -> io::Result<Self> {
@@ -146,7 +147,7 @@ impl<K: Send + 'static> RankingWorker<K> {
         let closed = Arc::new(AtomicBool::new(false));
         let current = latest.clone();
         let stopping = closed.clone();
-        std::thread::Builder::new()
+        let thread = std::thread::Builder::new()
             .name("picker-rank".into())
             .spawn(move || {
                 // Keep the current catalog owned here between requests: dropping the
@@ -215,6 +216,7 @@ impl<K: Send + 'static> RankingWorker<K> {
             requests,
             latest,
             closed,
+            _thread: thread,
         })
     }
     /// Revoke the current CPU pass without enqueueing another catalog snapshot.
@@ -231,11 +233,33 @@ impl<K: Send + 'static> RankingWorker<K> {
         if let Err(mpsc::SendError(Message::Retire(picker))) =
             self.requests.send(Message::Retire(Box::new(picker)))
         {
-            std::thread::Builder::new()
+            let handle = std::thread::Builder::new()
                 .name("picker-reclaim".into())
                 .spawn(move || drop(picker))?;
+            reap_and_track_reclaim(handle);
         }
         Ok(())
+    }
+}
+
+fn reap_and_track_reclaim(handle: std::thread::JoinHandle<()>) {
+    use std::sync::{Mutex, OnceLock};
+    static RECLAIM: OnceLock<Mutex<Vec<std::thread::JoinHandle<()>>>> = OnceLock::new();
+    let pool = RECLAIM.get_or_init(|| Mutex::new(Vec::new()));
+    {
+        let mut guard = pool.lock().unwrap_or_else(|e| e.into_inner());
+        guard.push(handle);
+    }
+    loop {
+        let next = {
+            let mut guard = pool.lock().unwrap_or_else(|e| e.into_inner());
+            guard
+                .iter()
+                .position(std::thread::JoinHandle::is_finished)
+                .map(|pos| guard.swap_remove(pos))
+        };
+        let Some(thread) = next else { break };
+        let _ = thread.join();
     }
 }
 impl<K> Drop for RankingWorker<K> {

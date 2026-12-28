@@ -97,9 +97,19 @@ pub(super) enum Ranked {
 
 pub(super) struct Pool {
     helpers: Vec<mpsc::Sender<Arc<Shared>>>,
+    threads: Vec<std::thread::JoinHandle<()>>,
     /// Chunk buffers and the actor's scratch, kept between passes.
     spare: Vec<Chunk>,
     scratch: Scratch,
+}
+
+impl Drop for Pool {
+    fn drop(&mut self) {
+        self.helpers.clear();
+        for thread in self.threads.drain(..) {
+            let _ = thread.join();
+        }
+    }
 }
 
 impl Pool {
@@ -115,6 +125,7 @@ impl Pool {
 
     pub(super) fn with_helpers(count: usize) -> Self {
         let mut helpers = Vec::with_capacity(count);
+        let mut threads = Vec::with_capacity(count);
         for _ in 0..count {
             let (send, receive) = mpsc::channel::<Arc<Shared>>();
             let started = std::thread::Builder::new()
@@ -124,12 +135,17 @@ impl Pool {
                         shared.work();
                     }
                 });
-            if started.is_ok() {
-                helpers.push(send);
+            match started {
+                Ok(thread) => {
+                    helpers.push(send);
+                    threads.push(thread);
+                }
+                Err(_error) => {}
             }
         }
         Self {
             helpers,
+            threads,
             spare: Vec::new(),
             scratch: Scratch::default(),
         }

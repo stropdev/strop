@@ -92,6 +92,7 @@ impl Wire {
                 .await;
         });
         let completion_registry = Arc::new(super::completion::Registry::default());
+        let tasks = Arc::new(super::TaskSupervisor::new());
         let queue = queue::start(queue::WireEnv {
             id,
             name: "in-memory".into(),
@@ -108,6 +109,7 @@ impl Wire {
             closed: Arc::new(std::sync::atomic::AtomicBool::new(false)),
             outbound: outbound.clone(),
             completion: completion_registry.clone(),
+            tasks: tasks.clone(),
         })
         .expect("wire worker");
         let completion = Arc::new(super::completion::CompletionClient::new(
@@ -123,6 +125,7 @@ impl Wire {
                 },
                 outbound,
                 queue: queue.control(),
+                tasks: tasks.clone(),
             },
         ));
         let client = Client {
@@ -138,9 +141,13 @@ impl Wire {
             caps: caps.clone(),
             quitting: Arc::new(std::sync::atomic::AtomicBool::new(false)),
             thread: Arc::new(std::sync::Mutex::new(None)),
-            stop: Arc::new(ServiceStop(parking_lot::Mutex::new(None))),
+            stop: Arc::new(ServiceStop {
+                signal: parking_lot::Mutex::new(None),
+                tasks: tasks.clone(),
+            }),
             queue,
             completion,
+            tasks,
         };
         let (reader, writer) = tokio::io::split(peer_io);
         (

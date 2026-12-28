@@ -174,21 +174,6 @@ fn initial_editor(
     })
 }
 
-/// The host's monotonic clock, for the work that paces itself by elapsed time.
-struct SystemClock(std::time::Instant);
-
-impl SystemClock {
-    fn start() -> Self {
-        Self(std::time::Instant::now())
-    }
-}
-
-impl strop_core::clock::Clock for SystemClock {
-    fn monotonic(&self) -> std::time::Duration {
-        self.0.elapsed()
-    }
-}
-
 /// Where session state lives, resolved once at live startup. Replay receives
 /// this value in the seed; trust access does not imply automatic session
 /// restoration or persistence.
@@ -205,20 +190,26 @@ fn state_root() -> Option<std::path::PathBuf> {
 /// environment, so the server does.
 pub(crate) fn editor_in_process_cwd(buffer: Buffer) -> editor::Editor {
     let cwd = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
+    let state_dir = state_root();
+    let caps = strop_core_io::cap::mint_host_caps(state_dir.as_deref(), Some(&cwd));
+    let _fs_caps =
+        strop_fs_io::cap::FsCaps::new(caps.state_dir.clone(), caps.workspace_dir.clone());
     let mut editor = editor::Editor::new_in(buffer, cwd);
     editor.set_picker_io(std::sync::Arc::new(strop_picker_io::LocalPickerIo));
-    editor.set_clock(std::sync::Arc::new(SystemClock::start()));
+    editor.set_clock(std::sync::Arc::new(strop_core_io::cap::SystemClock::new(
+        caps.monotonic_clock,
+    )));
     editor.set_host_env(strop_engine::effect::HostEnv {
         home: std::env::var_os("HOME").map(std::path::PathBuf::from),
         path: std::env::var_os("PATH"),
         data_home: std::env::var_os("XDG_DATA_HOME").map(PathBuf::from),
     });
     // Git's libgit2 and `git` process live in the I/O crate; the engine only knows the port.
-    crate::git::install(&mut editor);
+    crate::git::install_with_caps(&mut editor, caps.wall_clock, caps.git_subprocess);
     // The terminal's PTYs and emulator live in the I/O crate, wired in by the
     // server; the engine only knows the port (#532).
     #[cfg(feature = "terminal")]
-    crate::terminal::install(&mut editor);
+    crate::terminal::install_with_caps(&mut editor, caps.monotonic_clock);
     editor
 }
 

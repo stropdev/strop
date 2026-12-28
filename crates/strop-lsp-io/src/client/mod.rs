@@ -53,12 +53,50 @@ pub struct Client {
     queue: queue::WireTx,
     completion: std::sync::Arc<completion::CompletionClient>,
     stop: std::sync::Arc<ServiceStop>,
+    tasks: std::sync::Arc<TaskSupervisor>,
 }
 
-struct ServiceStop(parking_lot::Mutex<Option<tokio::sync::oneshot::Sender<()>>>);
+/// Structured supervisor for LSP async tasks: prunes completed tasks on
+/// spawn and aborts in-flight tasks on client shutdown/drop (TAU-A020).
+pub(super) struct TaskSupervisor(parking_lot::Mutex<tokio::task::JoinSet<()>>);
+
+impl TaskSupervisor {
+    pub(super) fn new() -> Self {
+        Self(parking_lot::Mutex::new(tokio::task::JoinSet::new()))
+    }
+
+    pub(super) fn spawn<F>(&self, handle: &tokio::runtime::Handle, fut: F)
+    where
+        F: std::future::Future<Output = ()> + Send + 'static,
+    {
+        let mut tasks = self.0.lock();
+        while tasks.try_join_next().is_some() {}
+        tasks.spawn_on(fut, handle);
+    }
+
+    pub(super) fn abort_all(&self) {
+        self.0.lock().abort_all();
+    }
+}
+
+struct ServiceStop {
+    signal: parking_lot::Mutex<Option<tokio::sync::oneshot::Sender<()>>>,
+    tasks: std::sync::Arc<TaskSupervisor>,
+}
 impl ServiceStop {
+    fn new(
+        signal: tokio::sync::oneshot::Sender<()>,
+        tasks: std::sync::Arc<TaskSupervisor>,
+    ) -> Self {
+        Self {
+            signal: parking_lot::Mutex::new(Some(signal)),
+            tasks,
+        }
+    }
+
     fn halt(&self) {
-        if let Some(signal) = self.0.lock().take() {
+        self.tasks.abort_all();
+        if let Some(signal) = self.signal.lock().take() {
             // a closed receiver means the service has already stopped
             strop_core::shutdown::send_once_or_shutdown(|()| signal.send(()), ());
         }
@@ -99,7 +137,7 @@ impl Client {
         }
         let sock = self.socket.clone();
         let stop = self.stop.clone();
-        self.handle.spawn(async move {
+        self.tasks.spawn(&self.handle, async move {
             let _ = tokio::time::timeout(
                 std::time::Duration::from_secs(2),
                 sock.request::<async_lsp::lsp_types::request::Shutdown>(()),
@@ -114,14 +152,18 @@ impl Client {
     /// Join once after shutdown. A timeout stops the mainloop; the client
     /// thread then closes the server's stdin, waits its grace and kills it.
     pub fn wait(self, timeout: std::time::Duration) {
-        let handle = self.thread.lock().ok().and_then(|mut t| t.take());
+        let handle = match self.thread.lock() {
+            Ok(mut slot) => slot.take(),
+            Err(_) => None,
+        };
         let Some(handle) = handle else { return };
         let (tx, rx) = std::sync::mpsc::channel();
-        std::thread::spawn(move || {
+        let waiter = std::thread::spawn(move || {
             // a panic is recorded as a trace `Panic` event at the join
             strop_core_io::shutdown::join_reporting("lsp-client", handle).ok();
             strop_core::shutdown::send_or_shutdown(&tx, ());
         });
+        strop_core_io::shutdown::supervise("lsp-client-wait", waiter);
         if rx.recv_timeout(timeout).is_err() {
             self.stop.halt();
         }

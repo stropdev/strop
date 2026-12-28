@@ -120,8 +120,11 @@ pub fn spawn_effect<T: Send + 'static>(
             worker.token.clear_cancel_resource();
             worker.complete(outcome);
         });
-    if let Err(error) = started {
-        shared.complete(Outcome::failed(FailureKind::ThreadStart, error.to_string()));
+    match started {
+        Ok(thread) => crate::shutdown::supervise(name, thread),
+        Err(error) => {
+            shared.complete(Outcome::failed(FailureKind::ThreadStart, error.to_string()));
+        }
     }
     handle
 }

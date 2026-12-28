@@ -340,6 +340,7 @@ pub(crate) struct WireEnv {
     pub(crate) closed: Arc<AtomicBool>,
     pub(crate) outbound: Arc<super::outbound::Outbound>,
     pub(crate) completion: Arc<super::completion::Registry>,
+    pub(crate) tasks: Arc<super::TaskSupervisor>,
 }
 
 impl WireEnv {
@@ -509,7 +510,10 @@ pub(crate) fn start(env: WireEnv) -> Option<WireTx> {
     let spawned = std::thread::Builder::new()
         .name("strop-lsp-wire".into())
         .spawn(move || worker(env, worker_shared));
-    spawned.ok().map(|_| WireTx { shared, outbound })
+    spawned.ok().map(|thread| {
+        strop_core_io::shutdown::supervise("strop-lsp-wire", thread);
+        WireTx { shared, outbound }
+    })
 }
 
 fn worker(env: WireEnv, shared: SharedArc) {
@@ -614,11 +618,10 @@ fn frame(env: &WireEnv, shared: &Shared, retired: &mut Vec<Rope>, job: WireJob) 
             // Same ordered-lane rule as requests: earlier frames
             // are on the wire before the query leaves.
             let launch = std::panic::AssertUnwindSafe(|| {
-                env.handle.spawn(super::symbols::workspace_symbols(
-                    env.clone(),
-                    generation,
-                    query,
-                ));
+                env.tasks.spawn(
+                    &env.handle,
+                    super::symbols::workspace_symbols(env.clone(), generation, query),
+                );
             });
             // a panic from racing runtime teardown is recorded, not dropped
             let _ = strop_core_io::shutdown::catch_reporting("lsp-workspace-symbols", launch);

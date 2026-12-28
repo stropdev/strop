@@ -103,7 +103,7 @@ impl Bound {
         notify: Notifier,
         log_base: Option<PathBuf>,
         stopping: Arc<AtomicBool>,
-    ) -> io::Result<()> {
+    ) -> io::Result<AcceptThreads> {
         let bridge = self.bridge.try_clone()?;
         let control = self.control.try_clone()?;
         let (n, flag, base) = (
@@ -111,13 +111,25 @@ impl Bound {
             stopping.clone(),
             notify.clone(),
         );
-        super::super::seam::Builder::new()
+        let bridge_thread = super::super::seam::Builder::new()
             .name("strop-session-accept".into())
             .spawn(move || accept_bridge(&bridge, &base, &n, log_base.as_deref(), &flag))?;
-        super::super::seam::Builder::new()
+        let control_stopping = stopping.clone();
+        let control_thread = match super::super::seam::Builder::new()
             .name("strop-session-control".into())
-            .spawn(move || accept_control(&control, &notify, &stopping))
-            .map(drop)
+            .spawn(move || accept_control(&control, &notify, &control_stopping))
+        {
+            Ok(thread) => thread,
+            Err(error) => {
+                self.close(&stopping);
+                let _ = bridge_thread.join();
+                return Err(error);
+            }
+        };
+        Ok(AcceptThreads {
+            bridge: Some(bridge_thread),
+            control: Some(control_thread),
+        })
     }
 
     /// Stop accepting: a connection of its own wakes each blocked `accept`, which sees
@@ -129,6 +141,27 @@ impl Bound {
             drop(remove(path));
         }
     }
+}
+
+/// Owned handles for the session server's bridge and control acceptor threads.
+pub(super) struct AcceptThreads {
+    bridge: Option<super::super::seam::JoinHandle<()>>,
+    control: Option<super::super::seam::JoinHandle<()>>,
+}
+
+impl AcceptThreads {
+    pub(super) fn join(mut self) {
+        if let Some(bridge) = self.bridge.take() {
+            let _ = bridge.join();
+        }
+        if let Some(control) = self.control.take() {
+            let _ = control.join();
+        }
+    }
+}
+
+impl Drop for AcceptThreads {
+    fn drop(&mut self) {}
 }
 
 fn is_dead(error: &io::Error) -> bool {

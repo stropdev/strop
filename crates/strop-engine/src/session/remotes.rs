@@ -11,6 +11,7 @@ pub(crate) const RETAINED: usize = 32;
 /// the first that carries one; version 0 is the bare list it replaced.
 const FORMAT: u32 = 1;
 
+#[tauten::persisted]
 #[derive(Serialize, Deserialize)]
 struct Stored {
     version: u32,

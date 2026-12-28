@@ -9,6 +9,7 @@ use strop_core::frontend_input::{Input, Key};
 use crate::editor::ShellResult;
 
 /// What a presentation may send.
+#[tauten::persisted]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum Request {
     /// A key, text, a paste or the mouse. Physical facts are kept until the
@@ -36,6 +37,7 @@ pub enum Request {
 }
 
 /// What a presentation can tell the user through the editor.
+#[tauten::persisted]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Notice {
     /// The copy did not fit the bridge's message limit; the register kept it.
@@ -71,6 +73,7 @@ impl Request {
 
 /// Everything a worker, a timer or a watcher delivers. Only the engine
 /// (and, after #479, the server) constructs one.
+#[tauten::persisted]
 #[derive(Serialize, Deserialize)]
 pub enum Completion {
     TerminalUpdate(strop_terminal::model::SessionId),
@@ -118,6 +121,7 @@ impl Completion {
 }
 
 /// One entry of the lane, and one entry of the tape.
+#[tauten::persisted]
 #[derive(Serialize, Deserialize)]
 pub enum Event {
     Request(Request),

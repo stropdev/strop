@@ -9,3 +9,10 @@ use strop_engine::editor::Editor;
 pub fn install(editor: &mut Editor) {
     editor.set_terminal_host(std::sync::Arc::new(strop_terminal_io::LocalHost));
 }
+
+/// Install the terminal host backed by a startup-minted clock capability (#1187, TAU-S050).
+pub fn install_with_caps(editor: &mut Editor, clock: tauten::cap::MonotonicClock) {
+    editor.set_terminal_host(std::sync::Arc::new(strop_terminal_io::CappedHost::new(
+        clock,
+    )));
+}

@@ -11,6 +11,7 @@ use crate::editor::events::Event;
 use crate::editor::Editor;
 use strop_trace::replay::Tick;
 
+#[tauten::persisted]
 #[derive(Serialize, Deserialize)]
 pub struct StartupOpen {
     pub target: crate::files::FileTarget,
@@ -21,6 +22,7 @@ pub struct StartupOpen {
 /// typed `Event` (terminal input, paste, resize, GUI close, and every
 /// completed worker/service result), so the live handler and the replayed
 /// handler are one function.
+#[tauten::persisted]
 #[derive(Serialize, Deserialize)]
 pub enum Action {
     /// The explicit start-services step after the seed, with an optional owned

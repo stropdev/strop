@@ -67,6 +67,7 @@ mod menu;
 #[path = "picker/mod.rs"]
 mod picker;
 mod recovery_card;
+pub mod refined;
 mod statusline;
 pub(crate) mod style;
 mod tabline;

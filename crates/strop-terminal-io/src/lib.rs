@@ -26,6 +26,33 @@ mod host_tests;
 #[derive(Debug, Clone, Copy, Default)]
 pub struct LocalHost;
 
+/// Starts sessions on this machine's PTYs using a startup-minted
+/// [`tauten::cap::MonotonicClock`] capability (#1187, TAU-S050).
+#[derive(Debug, Clone, Copy)]
+pub struct CappedHost {
+    clock: tauten::cap::MonotonicClock,
+}
+
+impl CappedHost {
+    pub const fn new(clock: tauten::cap::MonotonicClock) -> Self {
+        Self { clock }
+    }
+
+    pub const fn clock(&self) -> tauten::cap::MonotonicClock {
+        self.clock
+    }
+}
+
+impl Host for CappedHost {
+    fn shell(&self, directory: PathBuf, command: Option<OsString>) -> Launch {
+        LocalHost.shell(directory, command)
+    }
+
+    fn start(&self, request: Start) -> Result<Box<dyn Session>, Error> {
+        LocalHost.start(request)
+    }
+}
+
 impl Host for LocalHost {
     fn shell(&self, directory: PathBuf, command: Option<OsString>) -> Launch {
         let program = std::env::var_os("SHELL")

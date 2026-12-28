@@ -15,6 +15,7 @@ strop-fs = { path = "../strop-fs" }
 strop-workspace = { path = "../strop-workspace" }
 serde = { version = "1", features = ["derive", "rc"] }
 ropey.workspace = true
+tauten.workspace = true
 sha2 = "0.10"
 getrandom = "0.4"
 rustix = { version = "1", features = ["fs", "process"] }

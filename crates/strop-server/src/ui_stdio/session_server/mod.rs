@@ -85,7 +85,7 @@ pub(crate) fn serve_session(
     let (tx, events) = mpsc::channel();
     let stopping = Arc::new(AtomicBool::new(false));
     let notify = Notifier::new(tx);
-    bound.serve(notify.clone(), log_base, stopping.clone())?;
+    let accept_threads = bound.serve(notify.clone(), log_base, stopping.clone())?;
     let mut server = Loop {
         session,
         requests,
@@ -104,6 +104,7 @@ pub(crate) fn serve_session(
     let result = server.run();
     // The session no longer takes clients: a new one is refused, not queued.
     bound.close(&stopping);
+    accept_threads.join();
     let Loop {
         session,
         clipboard,

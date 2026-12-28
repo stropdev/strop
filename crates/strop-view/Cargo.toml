@@ -19,6 +19,8 @@ strop-terminal = { path = "../strop-terminal" }
 strop-workspace = { path = "../strop-workspace" }
 ratatui = "0.29"
 ropey.workspace = true
+serde = { version = "1", features = ["derive"] }
+tauten.workspace = true
 unicode-segmentation = "1"
 
 [dev-dependencies]

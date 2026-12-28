@@ -6,6 +6,7 @@ pub mod notation;
 
 /// Normalized editor keys for admitted semantic input. Physical frontend input
 /// retains its modifiers until the engine selects its owner.
+#[tauten::persisted]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Key {
     Char(char),
@@ -66,6 +67,7 @@ pub enum Key {
     Alt(char),
 }
 
+#[tauten::persisted]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum KeyCode {
     Char(char),
@@ -97,6 +99,7 @@ pub enum KeyCode {
     Modifier(ModifierKey),
 }
 
+#[tauten::persisted]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum MediaKey {
     Play,
@@ -114,6 +117,7 @@ pub enum MediaKey {
     MuteVolume,
 }
 
+#[tauten::persisted]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ModifierKey {
     LeftShift,
@@ -132,6 +136,7 @@ pub enum ModifierKey {
     IsoLevel5Shift,
 }
 
+#[tauten::persisted]
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Modifiers {
     pub shift: bool,
@@ -142,6 +147,7 @@ pub struct Modifiers {
     pub meta: bool,
 }
 
+#[tauten::persisted]
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum KeyKind {
     #[default]
@@ -150,6 +156,7 @@ pub enum KeyKind {
     Release,
 }
 
+#[tauten::persisted]
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct KeyState {
     pub keypad: bool,
@@ -157,6 +164,7 @@ pub struct KeyState {
     pub num_lock: bool,
 }
 
+#[tauten::persisted]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct KeyEvent {
     pub code: KeyCode,
@@ -291,6 +299,7 @@ impl Key {
 }
 
 /// A mouse button (mouse RFC).
+#[tauten::persisted]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum MouseButton {
     Left,
@@ -300,6 +309,7 @@ pub enum MouseButton {
 
 /// A wheel turn: `Up` shows earlier lines, `Down` later ones; `Left` and
 /// `Right` scroll sideways.
+#[tauten::persisted]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Wheel {
     Up,
@@ -309,6 +319,7 @@ pub enum Wheel {
 }
 
 /// What the pointer did.
+#[tauten::persisted]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum MouseKind {
     Press(MouseButton),
@@ -322,6 +333,7 @@ pub enum MouseKind {
 /// are zero-based screen cells; `clicks` (1, 2 or 3) counts presses of the
 /// same button on the same cell in quick succession, so the engine never
 /// reads a clock and a recorded session replays exactly.
+#[tauten::persisted]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MouseEvent {
     pub kind: MouseKind,
@@ -331,6 +343,7 @@ pub struct MouseEvent {
     pub clicks: u8,
 }
 
+#[tauten::persisted]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Input {
     Key(KeyEvent),

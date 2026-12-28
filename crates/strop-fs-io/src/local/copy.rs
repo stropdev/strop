@@ -181,12 +181,12 @@ pub(super) fn copy(
             if let Some(owned) = publication {
                 publication = witness(&stage.file, owned.content).ok();
             }
+            let retained =
+                ResourceLocation::local(destination_parent.path.join(&stage.name)).label();
+            stage.retain();
             return Ok(uncertain(
                 operation,
-                format!(
-                    "{error}; private bookkeeping retained at {}",
-                    ResourceLocation::local(destination_parent.path.join(&stage.name)).label()
-                ),
+                format!("{error}; private bookkeeping retained at {retained}"),
                 publication,
             ));
         }

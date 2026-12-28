@@ -5,7 +5,7 @@ use parking_lot::Mutex;
 use std::sync::Arc;
 use tokio::io::AsyncReadExt;
 use tokio::process::ChildStderr;
-use tokio::task::JoinHandle;
+use tokio::task::JoinSet;
 
 /// Enough for ssh's verbose failure output, small enough to be harmless.
 const RETENTION: usize = 64 * 1024;
@@ -59,8 +59,9 @@ pub(super) type SharedTail = Arc<Mutex<StderrTail>>;
 /// Drain the child's stderr concurrently with the session. The task
 /// completes at EOF — when ssh and its local descendants are gone — and
 /// everything before that lands in the shared tail.
-pub(super) fn spawn_drain(pipe: ChildStderr, log: SharedTail) -> JoinHandle<()> {
-    tokio::task::spawn(async move {
+pub(super) fn spawn_drain(pipe: ChildStderr, log: SharedTail) -> JoinSet<()> {
+    let mut set = JoinSet::new();
+    set.spawn(async move {
         let mut pipe = pipe;
         let mut chunk = [0u8; 4096];
         loop {
@@ -72,7 +73,8 @@ pub(super) fn spawn_drain(pipe: ChildStderr, log: SharedTail) -> JoinHandle<()> 
                 Err(_) => return,
             }
         }
-    })
+    });
+    set
 }
 
 #[cfg(test)]

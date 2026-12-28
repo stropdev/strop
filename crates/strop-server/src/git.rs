@@ -14,3 +14,14 @@ pub fn service() -> std::sync::Arc<dyn strop_git::port::Git> {
 pub fn install(editor: &mut Editor) {
     editor.set_git_service(service());
 }
+
+/// Install Git backed by startup-minted narrow capabilities (#1187, TAU-S050).
+pub fn install_with_caps(
+    editor: &mut Editor,
+    wall_clock: tauten::cap::WallClock,
+    subprocess: tauten::cap::Subprocess,
+) {
+    editor.set_git_service(std::sync::Arc::new(strop_git_io::CappedGit::new(
+        wall_clock, subprocess,
+    )));
+}

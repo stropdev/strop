@@ -7,6 +7,7 @@ use strop_workspace::operation::{FsFailure, FsFailureKind};
 use strop_workspace::ObjectId;
 
 pub(crate) use crate::context::nonce;
+#[tauten::must_finish]
 pub(crate) struct Stage<'a> {
     pub parent: &'a Parent,
     pub directory: File,
@@ -93,6 +94,22 @@ impl<'a> Stage<'a> {
             directory_identity,
             file_identity,
         })
+    }
+
+    /// Explicitly retain the private staging directory on disk after an
+    /// uncertain publication outcome so its bookkeeping is never silently dropped.
+    pub(crate) fn retain(self) {
+        let Self {
+            parent: _,
+            directory,
+            file,
+            name,
+            directory_identity: _,
+            file_identity: _,
+        } = self;
+        drop(file);
+        drop(directory);
+        drop(name);
     }
 
     pub(crate) fn cleanup(self) -> Result<(), FsFailure> {

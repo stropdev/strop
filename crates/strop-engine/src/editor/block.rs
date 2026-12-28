@@ -317,6 +317,8 @@ impl Editor {
                 home: None,
             });
             self.enter_insert_from("<c-v>c", step);
+        } else if let Some(step) = step {
+            self.close_step(step);
         }
     }
 

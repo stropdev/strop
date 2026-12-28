@@ -27,7 +27,7 @@ pub(super) fn spawn(sender: RequestSender, interrupt: Interrupt) -> io::Result<(
     use signal_hook::consts::{SIGHUP, SIGTERM, SIGWINCH};
     let mut signals = signal_hook::iterator::Signals::new([SIGWINCH, SIGTERM, SIGHUP])?;
     let signalled = sender.clone();
-    std::thread::spawn(move || {
+    let signals_thread = std::thread::spawn(move || {
         let mut terminating = false;
         for signal in signals.forever() {
             let event = if signal == SIGWINCH {
@@ -52,14 +52,16 @@ pub(super) fn spawn(sender: RequestSender, interrupt: Interrupt) -> io::Result<(
             }
         }
     });
-    std::thread::spawn(move || read_keys(tty, sender, interrupt));
+    supervise_terminal_thread(signals_thread);
+    let keys_thread = std::thread::spawn(move || read_keys(tty, sender, interrupt));
+    supervise_terminal_thread(keys_thread);
     Ok(())
 }
 
 /// `strop -`: forward stdin as text chunks, then its end. Chunks split
 /// only at character boundaries; invalid bytes become U+FFFD.
 pub(super) fn spawn_stdin(sender: StdinSink) {
-    std::thread::spawn(move || {
+    let stdin_thread = std::thread::spawn(move || {
         let mut stdin = io::stdin().lock();
         let mut bytes = [0u8; READ_BYTES];
         let mut pending = Vec::new();
@@ -83,6 +85,28 @@ pub(super) fn spawn_stdin(sender: StdinSink) {
             }
         }
     });
+    supervise_terminal_thread(stdin_thread);
+}
+
+fn supervise_terminal_thread(handle: std::thread::JoinHandle<()>) {
+    use std::sync::{Mutex, OnceLock};
+    static THREADS: OnceLock<Mutex<Vec<std::thread::JoinHandle<()>>>> = OnceLock::new();
+    let tracked = THREADS.get_or_init(|| Mutex::new(Vec::new()));
+    {
+        let mut guard = tracked.lock().unwrap_or_else(|e| e.into_inner());
+        guard.push(handle);
+    }
+    loop {
+        let next = {
+            let mut guard = tracked.lock().unwrap_or_else(|e| e.into_inner());
+            guard
+                .iter()
+                .position(std::thread::JoinHandle::is_finished)
+                .map(|pos| guard.swap_remove(pos))
+        };
+        let Some(thread) = next else { break };
+        let _ = thread.join();
+    }
 }
 
 /// The decodable prefix of `pending`, holding back a character cut by

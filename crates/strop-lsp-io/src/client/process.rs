@@ -162,7 +162,8 @@ pub(super) async fn run(
         return;
     };
     let tail = Arc::new(Mutex::new(Vec::new()));
-    let collector = tokio::spawn(collect_tail(stderr, tail.clone()));
+    let mut collector = tokio::task::JoinSet::new();
+    collector.spawn(collect_tail(stderr, tail.clone()));
     let label = format!("{}@{}", launch.name, launch.label_workspace);
     strop_trace_io::record_with(strop_trace::EventKind::JobStarted, || {
         let mut event = serde_json::json!({"service":"lsp","server":label,"pid":child.id()});
@@ -202,7 +203,11 @@ pub(super) async fn run(
         })
     });
     let status = settle(&mut child).await;
-    if tokio::time::timeout(STDERR_DRAIN, collector).await.is_err() {
+    if tokio::time::timeout(STDERR_DRAIN, collector.join_next())
+        .await
+        .is_err()
+    {
+        collector.abort_all();
         strop_trace_io::record_with(
             strop_trace::EventKind::Error,
             || serde_json::json!({"source":"lsp_stderr","server":label,"message":"stderr still open after exit"}),

@@ -65,8 +65,8 @@ impl HeldSteps {
     pub(crate) fn hold(&mut self, step: crate::editor::transact::Step) {
         self.0.push(step);
     }
-    pub(crate) fn drain(&mut self) -> Vec<crate::editor::transact::Step> {
-        std::mem::take(&mut self.0)
+    pub(crate) fn pop(&mut self) -> Option<crate::editor::transact::Step> {
+        self.0.pop()
     }
 }
 

@@ -6,6 +6,7 @@
 #[cfg(not(target_os = "linux"))]
 compile_error!("strop-fs supports Linux only; the release target is x86_64-unknown-linux-musl");
 pub mod batch;
+pub mod cap;
 mod context;
 mod environment;
 mod listing;

@@ -373,3 +373,165 @@ fn a_snapshot_takes_the_open_step_first_or_gives_up_history() {
     step(&mut h, 8, &["cc"]);
     assert_eq!(h.snapshot(10, 20).depth(), 2);
 }
+
+#[test]
+fn history_conforms_to_tauten_machine_model() {
+    // Evaluation of tauten::machine::{Machine, WorldDriver} + #[derive(tauten::Conform)] (#1187).
+    use tauten::machine::{verify_driver_conformance, Machine, WorldDriver};
+
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    struct HistoryModelState {
+        depth: usize,
+        cursor: usize,
+    }
+
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    enum HistoryEvent {
+        Commit(String),
+        Undo,
+        Redo,
+    }
+
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    enum HistoryCmd {
+        Committed,
+        Undone(bool),
+        Redone(bool),
+    }
+
+    #[derive(tauten::Conform)]
+    struct HistoryMachine;
+
+    impl Machine for HistoryMachine {
+        type State = HistoryModelState;
+        type Event = HistoryEvent;
+        type Command = HistoryCmd;
+
+        fn invariant(state: &Self::State) -> bool {
+            state.cursor <= state.depth
+        }
+
+        fn step(state: &Self::State, event: Self::Event) -> (Self::State, Vec<Self::Command>) {
+            match event {
+                HistoryEvent::Commit(_) => (
+                    HistoryModelState {
+                        depth: state.cursor + 1,
+                        cursor: state.cursor + 1,
+                    },
+                    vec![HistoryCmd::Committed],
+                ),
+                HistoryEvent::Undo => {
+                    if state.cursor > 0 {
+                        (
+                            HistoryModelState {
+                                depth: state.depth,
+                                cursor: state.cursor - 1,
+                            },
+                            vec![HistoryCmd::Undone(true)],
+                        )
+                    } else {
+                        (state.clone(), vec![HistoryCmd::Undone(false)])
+                    }
+                }
+                HistoryEvent::Redo => {
+                    if state.cursor < state.depth {
+                        (
+                            HistoryModelState {
+                                depth: state.depth,
+                                cursor: state.cursor + 1,
+                            },
+                            vec![HistoryCmd::Redone(true)],
+                        )
+                    } else {
+                        (state.clone(), vec![HistoryCmd::Redone(false)])
+                    }
+                }
+            }
+        }
+    }
+
+    struct HistoryDriver {
+        history: History,
+        depth: usize,
+        cursor: usize,
+        world_log: Vec<HistoryCmd>,
+    }
+
+    impl WorldDriver<HistoryMachine> for HistoryDriver {
+        fn state(&self) -> HistoryModelState {
+            HistoryModelState {
+                depth: self.depth,
+                cursor: self.cursor,
+            }
+        }
+
+        fn handle(&mut self, event: HistoryEvent) -> Result<(), String> {
+            match event {
+                HistoryEvent::Commit(text) => {
+                    let s = self.history.open_step();
+                    self.history.record(
+                        edit(0, &text, EditKind::Delete),
+                        edit(0, &text, EditKind::Insert),
+                    );
+                    let closed = self.history.close_step(s, None);
+                    if !matches!(closed, Closed::Committed(_)) {
+                        return Err(format!("expected Committed, got {closed:?}"));
+                    }
+                    self.cursor += 1;
+                    self.depth = self.cursor;
+                    self.world_log.push(HistoryCmd::Committed);
+                }
+                HistoryEvent::Undo => {
+                    let moved = self.history.undo_ops().is_some();
+                    if moved {
+                        self.cursor -= 1;
+                    }
+                    self.world_log.push(HistoryCmd::Undone(moved));
+                }
+                HistoryEvent::Redo => {
+                    let moved = self.history.redo_ops().is_some();
+                    if moved {
+                        self.cursor += 1;
+                    }
+                    self.world_log.push(HistoryCmd::Redone(moved));
+                }
+            }
+            Ok(())
+        }
+
+        fn drain_world_log(&mut self) -> Vec<HistoryCmd> {
+            std::mem::take(&mut self.world_log)
+        }
+    }
+
+    let initial = HistoryModelState {
+        depth: 0,
+        cursor: 0,
+    };
+    let mut driver = HistoryDriver {
+        history: History::default(),
+        depth: 0,
+        cursor: 0,
+        world_log: Vec::new(),
+    };
+    let events = [
+        HistoryEvent::Undo,
+        HistoryEvent::Commit("a".into()),
+        HistoryEvent::Commit("b".into()),
+        HistoryEvent::Undo,
+        HistoryEvent::Redo,
+        HistoryEvent::Redo,
+        HistoryEvent::Undo,
+        HistoryEvent::Commit("c".into()),
+        HistoryEvent::Redo,
+    ];
+    let final_state = verify_driver_conformance::<HistoryMachine, _>(initial, &mut driver, &events)
+        .expect("History driver conforms to HistoryMachine");
+    assert_eq!(
+        final_state,
+        HistoryModelState {
+            depth: 2,
+            cursor: 2
+        }
+    );
+}

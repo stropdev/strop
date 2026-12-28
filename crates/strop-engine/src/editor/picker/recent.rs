@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 /// Entries one project keeps. Past it the weakest entry is forgotten.
 pub(crate) const RETAINED: usize = 512;
 
+#[tauten::persisted]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 struct Entry {
     /// Workspace-relative, `/`-separated: the finder's own row text.
@@ -20,6 +21,7 @@ struct Entry {
     last: u64,
 }
 
+#[tauten::persisted]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RecentFiles {
     clock: u64,

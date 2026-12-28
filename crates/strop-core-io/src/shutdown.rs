@@ -1,6 +1,7 @@
 //! Joining worker threads (#482): a worker that panicked is recorded as a trace `Panic`
 //! event and returned to the caller, never discarded.
 
+use std::sync::{Mutex, OnceLock};
 use std::thread::JoinHandle;
 
 /// A worker thread that ended in a panic.
@@ -13,6 +14,36 @@ pub struct WorkerPanic {
 impl std::fmt::Display for WorkerPanic {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "worker `{}` panicked: {}", self.worker, self.message)
+    }
+}
+
+type TrackedThreads = Mutex<Vec<(&'static str, JoinHandle<()>)>>;
+
+fn tracked_threads() -> &'static TrackedThreads {
+    static TRACKED: OnceLock<TrackedThreads> = OnceLock::new();
+    TRACKED.get_or_init(|| Mutex::new(Vec::new()))
+}
+
+fn pop_finished_thread() -> Option<(&'static str, JoinHandle<()>)> {
+    let mut guard = tracked_threads().lock().unwrap_or_else(|e| e.into_inner());
+    let pos = guard.iter().position(|(_, h)| h.is_finished())?;
+    Some(guard.swap_remove(pos))
+}
+
+/// Track a background worker thread so finished handles are joined through
+/// [`join_reporting`] instead of silently detached (#1187, TAU-A020).
+pub fn supervise(worker: &'static str, handle: JoinHandle<()>) {
+    {
+        let mut guard = tracked_threads().lock().unwrap_or_else(|e| e.into_inner());
+        guard.push((worker, handle));
+    }
+    reap_finished();
+}
+
+/// Reap any supervised threads that have already exited, reporting panics.
+pub fn reap_finished() {
+    while let Some((name, handle)) = pop_finished_thread() {
+        let _ = join_reporting(name, handle);
     }
 }
 

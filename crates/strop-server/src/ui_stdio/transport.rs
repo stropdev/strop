@@ -99,9 +99,17 @@ impl AckSlot {
     }
 }
 
+struct OwnedThread {
+    _handle: seam::JoinHandle<()>,
+}
+impl Drop for OwnedThread {
+    fn drop(&mut self) {}
+}
+
 pub(super) struct Reader {
     ack: AckSlot,
     error: mpsc::Receiver<io::Error>,
+    _thread: OwnedThread,
 }
 impl Reader {
     pub(crate) fn start(
@@ -123,7 +131,7 @@ impl Reader {
         let (errors, error) = mpsc::channel();
         let ack = AckSlot::new();
         let published = ack.clone();
-        seam::Builder::new()
+        let thread = seam::Builder::new()
             .name("strop-bridge-input".into())
             .spawn(move || {
                 let result = read_loop(stream, &log, &input, &clip, open, |seq| {
@@ -136,7 +144,11 @@ impl Reader {
                 // backpressure here, never the editor; after quit no join on stdin.
                 input.send_blocking(Request::Quit).unwrap_or_default();
             })?;
-        Ok(Self { ack, error })
+        Ok(Self {
+            ack,
+            error,
+            _thread: OwnedThread { _handle: thread },
+        })
     }
     pub(crate) fn take_ack(&self) -> Option<u64> {
         self.ack.take()
@@ -253,6 +265,7 @@ pub(super) struct Writer {
     tx: handoff::Sender<Batch>,
     pending: Batch,
     done: mpsc::Receiver<io::Result<()>>,
+    _thread: OwnedThread,
 }
 impl Writer {
     pub(crate) fn start(log: WireLog) -> io::Result<Self> {
@@ -270,7 +283,7 @@ impl Writer {
         let (tx, rx) = handoff::slot::<Batch>();
         let (result, done) = mpsc::channel();
         let owner = seam::current();
-        seam::Builder::new()
+        let thread = seam::Builder::new()
             .name("strop-bridge-output".into())
             .spawn(move || {
                 let run = || -> io::Result<()> {
@@ -292,6 +305,7 @@ impl Writer {
             tx,
             pending: Vec::new(),
             done,
+            _thread: OwnedThread { _handle: thread },
         })
     }
     pub(crate) fn queue(&mut self, message: &Server) -> io::Result<()> {

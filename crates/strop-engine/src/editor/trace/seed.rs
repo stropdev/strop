@@ -103,6 +103,7 @@ const SEMANTIC_VERSION: u32 = 78;
 
 /// One seeded document: its buffer plus whether it came from a file.
 /// Surfaces (diff/log/output) are job-owned content, never startup state.
+#[tauten::persisted]
 #[derive(Serialize, Deserialize)]
 struct DocSeed {
     buffer: BufferSeed,
@@ -111,6 +112,7 @@ struct DocSeed {
     last_view: Option<crate::editor::JumpRecord>,
 }
 
+#[tauten::persisted]
 #[derive(Serialize, Deserialize)]
 pub struct Seed {
     semantic_version: u32,

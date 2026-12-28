@@ -202,6 +202,25 @@ pub fn start(path: &Path, options: TraceOptions) -> Result<TraceSession, TraceEr
     })
 }
 
+/// Unix timestamp in seconds sampled from a startup-minted [`tauten::cap::WallClock`].
+pub fn wall_timestamp_secs(clock: &tauten::cap::WallClock) -> u64 {
+    clock
+        .now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+}
+
+/// Start a trace session using a startup-minted [`tauten::cap::MonotonicClock`]
+/// capability (#1187, TAU-S050).
+pub fn start_with_clock(
+    path: &Path,
+    options: TraceOptions,
+    clock: tauten::cap::MonotonicClock,
+) -> Result<TraceSession, TraceError> {
+    let _started = clock.now();
+    start(path, options)
+}
+
 #[inline]
 pub fn enabled() -> bool {
     ENABLED.load(Ordering::Relaxed)

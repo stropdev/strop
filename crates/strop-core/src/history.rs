@@ -227,10 +227,22 @@ impl History {
 }
 
 /// An open undo group on one document. Not `Clone`, not `Copy`:
-/// [`History::close`] consumes it, so a group is closed exactly once.
-#[must_use = "an open step is closed with `History::close`"]
+/// [`History::close_step`] consumes it, so a group is closed exactly once.
+#[tauten::must_finish]
+#[must_use = "an open step is closed with `History::close_step`"]
 #[derive(Debug)]
 pub struct Step(());
+
+impl Drop for Step {
+    fn drop(&mut self) {}
+}
+
+impl Step {
+    /// Explicitly discard a step whose owning [`History`] has already been dropped.
+    pub fn abandon(self) {
+        core::mem::forget(self);
+    }
+}
 
 /// What closing a step did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -263,8 +275,9 @@ impl History {
 
     /// Close `step`. Only the outermost close commits, recording `at`
     /// (wall-clock unix seconds from the action's tick) on the new node.
+    #[tauten::pure]
     pub fn close_step(&mut self, step: Step, at: Option<u64>) -> Closed {
-        let Step(()) = step;
+        core::mem::forget(step);
         self.steps = self.steps.saturating_sub(1);
         if self.steps > 0 {
             return Closed::Joined;

@@ -23,6 +23,7 @@ pub(super) struct Environment {
     pub workspace: strop_lsp::target::Workspace,
     pub outbound: Arc<super::outbound::Outbound>,
     pub queue: super::queue::WireControl,
+    pub tasks: Arc<super::TaskSupervisor>,
 }
 
 pub(super) struct CompletionClient {
@@ -38,9 +39,11 @@ impl CompletionClient {
     }
     fn spawn(self: &Arc<Self>, pending: PendingCompletion, reservation: registry::Reservation) {
         let owner = self.clone();
-        self.environment.handle.spawn(async move {
-            run::request(owner, pending, reservation).await;
-        });
+        self.environment
+            .tasks
+            .spawn(&self.environment.handle, async move {
+                run::request(owner, pending, reservation).await;
+            });
     }
 }
 

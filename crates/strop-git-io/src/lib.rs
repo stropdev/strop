@@ -17,7 +17,7 @@ mod local;
 mod local_tests;
 mod repo;
 
-pub use local::LocalGit;
+pub use local::{CappedGit, LocalGit};
 pub use repo::Repo;
 
 #[cfg(test)]

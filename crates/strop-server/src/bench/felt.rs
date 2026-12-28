@@ -48,6 +48,7 @@ fn binary() -> io::Result<PathBuf> {
 struct Peer {
     child: Child,
     messages: mpsc::Receiver<io::Result<Option<Server>>>,
+    reader: Option<thread::JoinHandle<()>>,
     last_bytes: usize,
 }
 
@@ -70,7 +71,7 @@ impl Peer {
                 .ok_or_else(|| io::Error::other("no stdout"))?,
         );
         let (tx, messages) = mpsc::channel();
-        thread::spawn(move || loop {
+        let reader = thread::spawn(move || loop {
             let message = codec::receive::<Server>(&mut stream);
             let last = !matches!(message, Ok(Some(_)));
             if tx.send(message).is_err() || last {
@@ -80,6 +81,7 @@ impl Peer {
         Ok(Self {
             child,
             messages,
+            reader: Some(reader),
             last_bytes: 0,
         })
     }
@@ -147,6 +149,9 @@ impl Drop for Peer {
     fn drop(&mut self) {
         self.child.kill().ok();
         self.child.wait().ok();
+        if let Some(reader) = self.reader.take() {
+            let _ = reader.join();
+        }
     }
 }
 
@@ -301,6 +306,8 @@ fn paste_growth() -> io::Result<u64> {
         peak = peak.max(peer.peak_resident().unwrap_or(peak));
     }
     peak = peak.max(peer.peak_resident().unwrap_or(peak));
+    drop(peer);
+    let _ = producer.join();
     Ok(peak.saturating_sub(idle))
 }
 

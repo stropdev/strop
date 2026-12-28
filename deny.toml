@@ -45,5 +45,8 @@ deny = [
 unknown-registry = "deny"
 unknown-git = "deny"
 # Lean is kept (#465); its grammar has no crates.io release. Pinned by rev
-# in crates/strop-syntax/Cargo.toml.
-allow-git = ["https://github.com/Julian/tree-sitter-lean"]
+# in crates/strop-syntax/Cargo.toml. tauten v2.0.3 runtime primitives (#1187).
+allow-git = [
+    "https://github.com/Julian/tree-sitter-lean",
+    "https://github.com/tauten-dev/tauten",
+]

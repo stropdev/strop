@@ -125,4 +125,25 @@ mod tests {
         manual.set(130);
         assert_eq!(watch.elapsed(), Duration::from_millis(30));
     }
+
+    #[test]
+    fn shared_manual_clock_drives_stopwatch_with_interior_mutability() {
+        // Evaluation of tauten::durable::SharedManualClock (#1187).
+        struct SharedClock(std::sync::Arc<tauten::durable::SharedManualClock>);
+        impl Clock for SharedClock {
+            fn monotonic(&self) -> Duration {
+                self.0
+                    .now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap_or(Duration::ZERO)
+            }
+        }
+        let shared = std::sync::Arc::new(tauten::durable::SharedManualClock::at_secs(0));
+        let handle = Handle::default();
+        handle.set(std::sync::Arc::new(SharedClock(shared.clone())));
+        let watch = handle.stopwatch();
+        assert_eq!(watch.elapsed(), Duration::ZERO);
+        shared.advance(Duration::from_millis(42));
+        assert_eq!(watch.elapsed(), Duration::from_millis(42));
+    }
 }

@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 /// the first that carries one; a file without it is version 0, same shape.
 const FORMAT: u32 = 1;
 
+#[tauten::persisted]
 #[derive(Serialize, Deserialize)]
 struct Stored<'a> {
     #[serde(default)]

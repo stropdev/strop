@@ -124,10 +124,25 @@ match = ["strop_dev"]
 effects = ["fs.read", "fs.write", "clock", "env", "process", "unsafe", "ffi"]
 
 [protocol]
-# 30 pre-existing detached JoinHandle drop(s) detected (TAU-A020).
-# Flip to `true` in #1187 once handles are joined or supervised.
-deny_join_handle_drop = false
+deny_join_handle_drop = true
 deny_extern_c_unwind = true
+# Mirrored alongside `#[tauten::must_finish]` in source until tauten-dev/tauten#236 lands.
+must_finish = [
+  "strop_core::history::Step",
+  "strop_engine::editor::transact::Step",
+  "strop_fs_io::stage::Stage",
+]
+
+[startup]
+enabled = true
+strict_ambient = false
+deny_test_mocks_in_prod = true
+# Mirrored alongside `#[tauten::startup]` in source until tauten-dev/tauten#236 lands.
+entry = [
+  "strop::main",
+  "strop_dev::main",
+  "strop_core_io::cap::mint_host_caps",
+]
 
 [modules]
 cycle_warn_lines = 10000

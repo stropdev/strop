@@ -64,6 +64,14 @@ pub(crate) struct LocalPty {
     written: u64,
     /// Typeahead is held until the child's first output byte.
     held: bool,
+    _reader: std::thread::JoinHandle<()>,
+    _waiter: std::thread::JoinHandle<()>,
+}
+
+impl Drop for LocalPty {
+    fn drop(&mut self) {
+        self.terminate();
+    }
 }
 
 fn io_error(operation: &'static str, error: io::Error) -> Error {
@@ -111,12 +119,12 @@ impl LocalPty {
         let read_wake = wake
             .try_clone()
             .map_err(|error| io_error("retain pty wake", error))?;
-        std::thread::Builder::new()
+        let reader_thread = std::thread::Builder::new()
             .name("strop-pty-read".into())
             .spawn(move || read_output(reader, output_tx, read_wake))
             .map_err(|error| io_error("spawn pty reader", error))?;
         let running = pty.into_running();
-        std::thread::Builder::new()
+        let waiter_thread = match std::thread::Builder::new()
             .name("strop-pty-wait".into())
             .spawn(move || {
                 let (code, signal) = match running.wait() {
@@ -131,8 +139,13 @@ impl LocalPty {
                 };
                 strop_core::shutdown::send_or_shutdown(&exit_tx, Phase::Exited { code, signal });
                 nudge(&wake);
-            })
-            .map_err(|error| io_error("spawn pty waiter", error))?;
+            }) {
+            Ok(thread) => thread,
+            Err(error) => {
+                strop_core_io::shutdown::supervise("strop-pty-read", reader_thread);
+                return Err(io_error("spawn pty waiter", error));
+            }
+        };
         Ok(Self {
             master,
             revoke: Some(revoke),
@@ -142,6 +155,8 @@ impl LocalPty {
             queued: 0,
             written: 0,
             held: hold,
+            _reader: reader_thread,
+            _waiter: waiter_thread,
         })
     }
 

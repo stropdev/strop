@@ -86,12 +86,13 @@ impl Watchdog {
         }
         if self.thread.is_none() {
             let shared = self.shared.clone();
-            self.thread = Some(
-                std::thread::Builder::new()
-                    .name("strop-preview-watchdog".into())
-                    .spawn(move || run_watchdog(shared))
-                    .map_err(|error| Failure::new(FailureKind::ThreadStart, error.to_string()))?,
-            );
+            let handle = std::thread::Builder::new()
+                .name("strop-preview-watchdog".into())
+                .spawn(move || run_watchdog(shared))
+                .map_err(|error| Failure::new(FailureKind::ThreadStart, error.to_string()))?;
+            if let Some(previous) = self.thread.replace(handle) {
+                let _ = previous.join();
+            }
         }
         let mut state = self.shared.state.lock();
         if state.stalled {

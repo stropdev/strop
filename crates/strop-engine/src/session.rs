@@ -69,6 +69,7 @@ fn io(path: &Path, source: std::io::Error) -> SessionError {
 /// first that carries one; a file without it is version 0, the same shape.
 pub(crate) const FORMAT: u32 = 1;
 
+#[tauten::persisted]
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct Session {
     #[serde(default)]
@@ -83,18 +84,21 @@ pub struct Session {
     captured: Vec<ropey::Rope>,
 }
 
+#[tauten::persisted]
 #[derive(Debug, Default, Serialize, Deserialize)]
 struct HistoryState {
     ex: Vec<String>,
     search: Vec<String>,
 }
 
+#[tauten::persisted]
 #[derive(Debug, Default, Serialize, Deserialize)]
 struct JumpListState {
     entries: Vec<JumpState>,
     position: Option<usize>,
 }
 
+#[tauten::persisted]
 #[derive(Debug, Serialize, Deserialize)]
 struct JumpState {
     #[serde(with = "strop_core::path_serde")]
@@ -106,6 +110,7 @@ struct JumpState {
     extras: Vec<strop_core::selection::Selection>,
 }
 
+#[tauten::persisted]
 #[derive(Debug, Serialize, Deserialize)]
 struct BufferState {
     #[serde(with = "strop_core::path_serde")]

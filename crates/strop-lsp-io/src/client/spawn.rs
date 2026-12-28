@@ -246,6 +246,7 @@ impl Client {
         // table, socket and runtime as the handle. Starting it before
         // the runtime thread means a failure below leaks no thread, no
         // wire worker and no server process.
+        let tasks = Arc::new(super::TaskSupervisor::new());
         let env = WireEnv {
             id,
             name: name.clone(),
@@ -260,6 +261,7 @@ impl Client {
             closed: closed.clone(),
             outbound: outbound.clone(),
             completion: completion_registry.clone(),
+            tasks: tasks.clone(),
         };
         let queue = queue::start(env)
             .ok_or_else(|| SpawnError::Startup("cannot start the LSP wire worker".into()))?;
@@ -274,6 +276,7 @@ impl Client {
                 workspace: workspace.clone(),
                 outbound,
                 queue: queue.control(),
+                tasks: tasks.clone(),
             },
         ));
         let (stop_signal, stopping) = tokio::sync::oneshot::channel();
@@ -305,9 +308,8 @@ impl Client {
             quitting,
             queue,
             completion,
-            stop: Arc::new(super::ServiceStop(parking_lot::Mutex::new(Some(
-                stop_signal,
-            )))),
+            stop: Arc::new(super::ServiceStop::new(stop_signal, tasks.clone())),
+            tasks,
         };
         let params = InitializeParams {
             #[allow(deprecated)] // root_uri is what every server still honors
@@ -353,7 +355,7 @@ impl Client {
             ..Default::default()
         };
         let initializing = client.clone();
-        client.handle.spawn(async move {
+        client.tasks.spawn(&client.handle, async move {
             let init = tokio::time::timeout(
                 std::time::Duration::from_secs(10),
                 initializing

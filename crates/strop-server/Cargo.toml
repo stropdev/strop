@@ -21,6 +21,8 @@ strop-view = { path = "../strop-view" }
 strop-trace = { path = "../strop-trace" }
 strop-trace-io = { path = "../strop-trace-io" }
 strop-core = { path = "../strop-core" }
+strop-core-io = { path = "../strop-core-io" }
+strop-fs-io = { path = "../strop-fs-io" }
 strop-git = { path = "../strop-git" }
 strop-git-io = { path = "../strop-git-io" }
 strop-workspace = { path = "../strop-workspace" }
@@ -31,6 +33,7 @@ strop-terminal-io = { path = "../strop-terminal-io", optional = true }
 ratatui = "0.29"
 serde_json = "1"
 toml = "0.8"
+tauten.workspace = true
 
 # Loom campaigns over the `--ui-stdio` reader, writer and clipboard ticket
 # (ui_stdio/seam.rs, #516): `RUSTFLAGS="--cfg strop_loom" cargo test -p

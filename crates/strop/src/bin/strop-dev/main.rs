@@ -14,6 +14,7 @@ static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 const USAGE: &str = "usage: strop-dev bench [SCENARIO|all] | theme-roles NAME";
 
+#[tauten::startup]
 fn main() -> ExitCode {
     let mut arguments = std::env::args().skip(1);
     let result = match (

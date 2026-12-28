@@ -5,6 +5,7 @@ pub mod clipboard;
 pub mod codec;
 pub mod frames;
 pub mod input;
+pub mod refined;
 pub mod wirelog;
 use input::Input;
 use serde::{Deserialize, Serialize};
@@ -274,6 +275,7 @@ pub enum CursorShape {
 }
 
 /// Same positional representation as the recorded cell observation.
+#[tauten::persisted]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Run(
     pub u16,

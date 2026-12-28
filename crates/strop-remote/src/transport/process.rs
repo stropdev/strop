@@ -17,7 +17,7 @@ use strop_core::worker::CancelToken;
 use strop_core_io::process::OwnedProcess;
 use tokio::process::{ChildStderr, ChildStdin, ChildStdout};
 use tokio::runtime::Runtime;
-use tokio::task::JoinHandle;
+use tokio::task::JoinSet;
 
 /// Bound on the final stderr drain once the child is dead or dying.
 const STDERR_DRAIN: Duration = Duration::from_secs(1);
@@ -31,7 +31,7 @@ pub(crate) struct Physical {
     pub(crate) child: OwnedProcess,
     pub(crate) codec: Sftp<ChildStdin, ChildStdout>,
     log: stderr::SharedTail,
-    pub(crate) drain: Option<JoinHandle<()>>,
+    pub(crate) drain: Option<JoinSet<()>>,
 }
 
 impl Physical {
@@ -130,23 +130,28 @@ impl Physical {
         // The drain task completes at EOF — when ssh and its local
         // descendants are gone — so a killed group needs only the bounded
         // grace; an already-finished handle returns immediately.
-        if let Some(drain) = self.drain.take() {
-            self.runtime
-                .block_on(async { tokio::time::timeout(STDERR_DRAIN, drain).await })
-                .map_err(|error| {
-                    RemoteError::bare(
-                        RemoteStage::Teardown,
-                        RemoteFailureKind::Deadline,
-                        error.to_string(),
-                    )
-                })?
-                .map_err(|error| {
-                    RemoteError::bare(
+        if let Some(mut drain) = self.drain.take() {
+            let outcome = self
+                .runtime
+                .block_on(async { tokio::time::timeout(STDERR_DRAIN, drain.join_next()).await });
+            match outcome {
+                Ok(Some(Ok(()))) | Ok(None) => {}
+                Ok(Some(Err(error))) => {
+                    return Err(RemoteError::bare(
                         RemoteStage::Teardown,
                         RemoteFailureKind::Io,
                         error.to_string(),
-                    )
-                })?;
+                    ));
+                }
+                Err(error) => {
+                    drain.abort_all();
+                    return Err(RemoteError::bare(
+                        RemoteStage::Teardown,
+                        RemoteFailureKind::Deadline,
+                        error.to_string(),
+                    ));
+                }
+            }
         }
         Ok(())
     }
@@ -158,7 +163,7 @@ impl Physical {
 fn convert(
     child: &mut OwnedProcess,
     log: stderr::SharedTail,
-) -> Result<(ChildStdin, ChildStdout, JoinHandle<()>), Fault> {
+) -> Result<(ChildStdin, ChildStdout, JoinSet<()>), Fault> {
     let missing = |what: &str| {
         Fault::new(
             RemoteStage::Connect,
@@ -176,12 +181,12 @@ fn convert(
     let stderr_pipe = child.take_stderr().ok_or_else(|| missing("ssh stderr"))?;
     let stderr_pipe =
         ChildStderr::from_std(stderr_pipe).map_err(|error| rejected("ssh stderr", error))?;
-    let drain = stderr::spawn_drain(stderr_pipe, log);
     let stdin_pipe = child.take_stdin().ok_or_else(|| missing("ssh stdin"))?;
     let stdin = ChildStdin::from_std(stdin_pipe).map_err(|error| rejected("ssh stdin", error))?;
     let stdout_pipe = child.take_stdout().ok_or_else(|| missing("ssh stdout"))?;
     let stdout =
         ChildStdout::from_std(stdout_pipe).map_err(|error| rejected("ssh stdout", error))?;
+    let drain = stderr::spawn_drain(stderr_pipe, log);
     Ok((stdin, stdout, drain))
 }
 
@@ -192,7 +197,7 @@ fn diagnose(
     runtime: Runtime,
     mut child: OwnedProcess,
     log: stderr::SharedTail,
-    drain: Option<JoinHandle<()>>,
+    drain: Option<JoinSet<()>>,
     fault: Fault,
     remote: &str,
 ) -> RemoteError {
@@ -207,10 +212,15 @@ fn diagnose(
         // OwnedProcess::drop still terminates and reaps.
         None
     };
-    if let Some(drain) = drain {
+    if let Some(mut drain) = drain {
         // EOF follows death; this only decides how much trailing
         // stderr is worth one more bounded second.
-        let _ = runtime.block_on(async { tokio::time::timeout(STDERR_DRAIN, drain).await });
+        if runtime
+            .block_on(async { tokio::time::timeout(STDERR_DRAIN, drain.join_next()).await })
+            .is_err()
+        {
+            drain.abort_all();
+        }
     }
     drop(child);
     drop(runtime);

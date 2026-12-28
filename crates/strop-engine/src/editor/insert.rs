@@ -57,7 +57,9 @@ impl Editor {
         let document = self.current();
         let step = step.unwrap_or_else(|| self.open_step(document));
         if self.insert_session.insert_keys.step.is_none() {
-            self.insert_session.insert_keys.step = Some(step);
+            if let Some(previous) = self.insert_session.insert_keys.step.replace(step) {
+                self.close_step(previous);
+            }
         } else {
             self.close_step(step);
         }

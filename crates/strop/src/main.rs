@@ -8,6 +8,7 @@
 #[global_allocator]
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
+#[tauten::startup]
 fn main() -> std::process::ExitCode {
     strop_editor::run()
 }

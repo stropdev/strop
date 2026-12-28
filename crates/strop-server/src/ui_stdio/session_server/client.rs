@@ -206,13 +206,21 @@ fn forward(
     mut output: impl Write,
 ) -> io::Result<()> {
     let mut up = stream.try_clone()?;
-    thread::Builder::new()
+    let up_thread = thread::Builder::new()
         .name("strop-session-attach-up".into())
         .spawn(move || {
             drop(copy(&mut input, &mut up));
             drop(up.shutdown(Shutdown::Write));
         })?;
+    let _up_guard = UpThread { _handle: up_thread };
     copy(&mut &stream, &mut output)
+}
+
+struct UpThread {
+    _handle: thread::JoinHandle<()>,
+}
+impl Drop for UpThread {
+    fn drop(&mut self) {}
 }
 
 /// Bytes through, flushed as they come: a protocol is not a line.

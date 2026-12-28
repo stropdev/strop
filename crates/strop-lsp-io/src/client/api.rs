@@ -243,8 +243,9 @@ pub(crate) fn launch(env: &WireEnv, request: PendingRequest) {
     let rename_to = request.input.rename_to.clone();
     let rename_files = request.input.rename_files.clone();
     let handle = env.handle.clone();
+    let tasks = env.tasks.clone();
     let env = env.clone();
-    handle.spawn(async move {
+    tasks.spawn(&handle, async move {
         if !sync::owns(&env, &stamp, &path) {
             return note(
                 &env,

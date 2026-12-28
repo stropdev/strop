@@ -8,7 +8,7 @@ pub(super) use loom::{
         atomic::{AtomicBool, AtomicU64, Ordering},
         Arc, Condvar, Mutex, MutexGuard,
     },
-    thread::{current, Builder, Thread},
+    thread::{current, Builder, JoinHandle, Thread},
 };
 #[cfg(not(strop_loom))]
 pub(super) use std::{
@@ -16,7 +16,7 @@ pub(super) use std::{
         atomic::{AtomicBool, AtomicU64, Ordering},
         Arc, Condvar, Mutex, MutexGuard,
     },
-    thread::{current, Builder, Thread},
+    thread::{current, Builder, JoinHandle, Thread},
 };
 
 /// Loom has no timed park: a campaign parks until it is unparked, so a lost

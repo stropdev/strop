@@ -14,6 +14,7 @@ pub mod layout;
 pub mod mutguard;
 pub mod path_serde;
 mod range;
+pub mod refined;
 pub mod searchguard;
 pub mod selection;
 pub mod shutdown;

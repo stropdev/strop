@@ -354,10 +354,13 @@ impl<X: Send + 'static> Scheduler<X> {
                 prepared.run(move |token| port.run(job, &token));
                 watchdog::physical_complete(&shared, id.get());
             });
-        if let Err(error) = spawn {
-            watchdog::physical_complete(&self.watchdog.shared, id.get());
-            let outcome = Outcome::failed(FailureKind::ThreadStart, error.to_string());
-            watchdog::publish(&terminal, &*self.emit, id, outcome);
+        match spawn {
+            Ok(thread) => strop_core_io::shutdown::supervise("strop-job", thread),
+            Err(error) => {
+                watchdog::physical_complete(&self.watchdog.shared, id.get());
+                let outcome = Outcome::failed(FailureKind::ThreadStart, error.to_string());
+                watchdog::publish(&terminal, &*self.emit, id, outcome);
+            }
         }
         self.handles.insert(id, handle);
     }

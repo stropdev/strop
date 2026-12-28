@@ -13,11 +13,14 @@ pub fn spawn<T: Send + 'static>(
     let prepared = prepare(emit);
     let handle = prepared.cancel_handle();
     let finisher = prepared.finisher();
-    if let Err(error) = std::thread::Builder::new()
+    match std::thread::Builder::new()
         .name(name.into())
         .spawn(move || prepared.run(work))
     {
-        finisher.finish(Outcome::failed(FailureKind::ThreadStart, error.to_string()));
+        Ok(thread) => crate::shutdown::supervise(name, thread),
+        Err(error) => {
+            finisher.finish(Outcome::failed(FailureKind::ThreadStart, error.to_string()));
+        }
     }
     handle
 }

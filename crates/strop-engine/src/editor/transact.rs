@@ -14,6 +14,7 @@ pub(crate) use super::filesystem::draft::EditIntent;
 
 /// An open undo group on one document. Not `Clone`: closing consumes it,
 /// so a group is closed exactly once (`docs/specs/history.md`).
+#[tauten::must_finish]
 #[must_use = "an open step is closed with `Editor::close_step`"]
 #[derive(Debug)]
 pub(crate) struct Step {
@@ -508,6 +509,7 @@ impl super::Editor {
         } = step;
         let at = u64::try_from(self.tape.now().unix_seconds).ok();
         let Some(doc) = self.docs.get_mut(document) else {
+            core.abandon();
             return Closed::Empty;
         };
         let depth = doc.buf().history().depth();

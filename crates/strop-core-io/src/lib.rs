@@ -4,6 +4,7 @@
 
 #![deny(unreachable_pub)]
 
+pub mod cap;
 mod effect;
 pub mod process;
 pub mod shutdown;

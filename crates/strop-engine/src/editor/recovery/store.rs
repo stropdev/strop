@@ -42,6 +42,7 @@ pub(crate) enum RecordSource {
 }
 
 /// What a publication left durable, per record.
+#[tauten::persisted]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PublishedRecord {
     pub document: DocumentId,
@@ -49,6 +50,7 @@ pub struct PublishedRecord {
     pub captured: bool,
 }
 
+#[tauten::persisted]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Published {
     pub cohort: u64,
@@ -61,6 +63,7 @@ pub struct Published {
 }
 
 /// A checkpoint read back from the store: header plus the durable bytes.
+#[tauten::persisted]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StoredCohort {
     pub header: CohortHeader,

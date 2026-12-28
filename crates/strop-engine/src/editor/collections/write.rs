@@ -429,12 +429,11 @@ impl Editor {
     /// The view's undo group closed: so do the groups it opened in its
     /// sources, and one `u` there undoes what one `u` here would.
     pub(crate) fn collection_commit_sources(&mut self, document: DocumentId) {
-        let held = self
+        while let Some(step) = self
             .collections
             .get_mut(&document)
-            .map(|collection| collection.held.drain())
-            .unwrap_or_default();
-        for step in held {
+            .and_then(|collection| collection.held.pop())
+        {
             self.close_step(step);
         }
         let at = u64::try_from(self.tape.now().unix_seconds).ok();
