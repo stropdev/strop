@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 864.0 549.0" width="864.0" height="549.0" role="img" aria-labelledby="t">
+<title id="t">Editable folder buffer — v2</title>
+<rect width="864.0" height="549.0" rx="8" fill="#201e1c"/>
+<g font-family='ui-monospace, "Cascadia Mono", "JetBrains Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace' font-size="14.0" fill="#efebe3" xml:space="preserve">
+<rect x="12.00" y="64.50" width="8.40" height="17.50" fill="#262422"/>
+<rect x="20.40" y="64.50" width="33.60" height="17.50" fill="#e8985f"/>
+<rect x="54.00" y="64.50" width="16.80" height="17.50" fill="#262422"/>
+<rect x="70.80" y="64.50" width="8.40" height="17.50" fill="#e8985f"/>
+<rect x="79.20" y="64.50" width="772.80" height="17.50" fill="#262422"/>
+<rect x="12.00" y="502.00" width="840.00" height="17.50" fill="#2a2826"/>
+<rect x="12.00" y="519.50" width="840.00" height="17.50" fill="#2a2826"/>
+<text x="28.80" y="25.30" textLength="33.60" lengthAdjust="spacingAndGlyphs" font-weight="bold">src/</text>
+<text x="79.20" y="25.30" textLength="58.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">6 items</text>
+<text x="12.00" y="42.80" textLength="840.00" lengthAdjust="spacingAndGlyphs" fill="#3d3a35">────────────────────────────────────────────────────────────────────────────────────────────────────</text>
+<text x="45.60" y="60.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#968f85">1</text>
+<text x="70.80" y="60.30" textLength="75.60" lengthAdjust="spacingAndGlyphs">ledger.rs</text>
+<text x="289.20" y="60.30" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#968f85">976 B</text>
+<text x="45.60" y="77.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#1f130b" font-weight="bold">2</text>
+<text x="70.80" y="77.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#1f130b" font-weight="bold">m</text>
+<text x="79.20" y="77.80" textLength="58.80" lengthAdjust="spacingAndGlyphs" font-weight="bold">oney.rs</text>
+<text x="356.40" y="77.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#a4d3bd" font-style="italic">new</text>
+<text x="45.60" y="95.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#968f85">3</text>
+<text x="70.80" y="95.30" textLength="50.40" lengthAdjust="spacingAndGlyphs">lib.rs</text>
+<text x="297.60" y="95.30" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#968f85">47 B</text>
+<text x="45.60" y="112.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#968f85">4</text>
+<text x="70.80" y="112.80" textLength="58.80" lengthAdjust="spacingAndGlyphs">main.rs</text>
+<text x="289.20" y="112.80" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#968f85">649 B</text>
+<text x="45.60" y="130.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#968f85">5</text>
+<text x="70.80" y="130.30" textLength="75.60" lengthAdjust="spacingAndGlyphs">totals.rs</text>
+<text x="289.20" y="130.30" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#968f85">1.4 K</text>
+<text x="356.40" y="130.30" textLength="100.80" lengthAdjust="spacingAndGlyphs" fill="#eeb480" font-style="italic">was parse.rs</text>
+<text x="45.60" y="147.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#968f85">6</text>
+<text x="70.80" y="147.80" textLength="75.60" lengthAdjust="spacingAndGlyphs">report.rs</text>
+<text x="289.20" y="147.80" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#968f85">878 B</text>
+<text x="20.40" y="515.30" textLength="302.40" lengthAdjust="spacingAndGlyphs" fill="#eeb480">› 2 pending changes: 1 new, 1 rename</text>
+<text x="574.80" y="515.30" textLength="142.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">:w review &amp; apply</text>
+<text x="742.80" y="515.30" textLength="92.40" lengthAdjust="spacingAndGlyphs" fill="#968f85">:e! discard</text>
+<text x="28.80" y="532.80" textLength="50.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf" font-weight="bold">FOLDER</text>
+<text x="112.80" y="532.80" textLength="42.00" lengthAdjust="spacingAndGlyphs" font-weight="bold">enter</text>
+<text x="163.20" y="532.80" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#968f85">open</text>
+<text x="222.00" y="532.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" font-weight="bold">-</text>
+<text x="238.80" y="532.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">up</text>
+<text x="280.80" y="532.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" font-weight="bold">o</text>
+<text x="297.60" y="532.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#968f85">new</text>
+<text x="348.00" y="532.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" font-weight="bold">cw</text>
+<text x="373.20" y="532.80" textLength="50.40" lengthAdjust="spacingAndGlyphs" fill="#968f85">rename</text>
+<text x="448.80" y="532.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" font-weight="bold">dd</text>
+<text x="474.00" y="532.80" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#968f85">trash</text>
+<text x="541.20" y="532.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" font-weight="bold">g.</text>
+<text x="566.40" y="532.80" textLength="67.20" lengthAdjust="spacingAndGlyphs" fill="#968f85">dotfiles</text>
+</g></svg>

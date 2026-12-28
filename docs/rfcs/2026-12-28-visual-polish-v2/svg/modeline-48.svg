@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 427.2 111.5" width="427.2" height="111.5" role="img" aria-labelledby="t">
+<title id="t">Modeline at 48 cols — v2</title>
+<rect width="427.2" height="111.5" rx="8" fill="#201e1c"/>
+<g font-family='ui-monospace, "Cascadia Mono", "JetBrains Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace' font-size="14.0" fill="#efebe3" xml:space="preserve">
+<rect x="12.00" y="12.00" width="403.20" height="17.50" fill="#2a2826"/>
+<rect x="12.00" y="47.00" width="84.00" height="17.50" fill="#eeb480"/>
+<rect x="96.00" y="47.00" width="319.20" height="17.50" fill="#2a2826"/>
+<rect x="12.00" y="82.00" width="84.00" height="17.50" fill="#b5decc"/>
+<rect x="96.00" y="82.00" width="319.20" height="17.50" fill="#2a2826"/>
+<text x="28.80" y="25.30" textLength="50.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf" font-weight="bold">NORMAL</text>
+<text x="104.40" y="25.30" textLength="75.60" lengthAdjust="spacingAndGlyphs" font-weight="bold">ledger.rs</text>
+<text x="196.80" y="25.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#968f85">… ›</text>
+<text x="230.40" y="25.30" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">push</text>
+<text x="364.80" y="25.30" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#e8985f" font-weight="bold">18:14</text>
+<text x="20.40" y="60.30" textLength="58.80" lengthAdjust="spacingAndGlyphs" fill="#1f130b" font-weight="bold">PENDING</text>
+<text x="104.40" y="60.30" textLength="75.60" lengthAdjust="spacingAndGlyphs" font-weight="bold">ledger.rs</text>
+<text x="331.20" y="60.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" font-weight="bold">di</text>
+<text x="364.80" y="60.30" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#e8985f" font-weight="bold">18:14</text>
+<text x="28.80" y="95.30" textLength="50.40" lengthAdjust="spacingAndGlyphs" fill="#1f130b" font-weight="bold">INSERT</text>
+<text x="104.40" y="95.30" textLength="75.60" lengthAdjust="spacingAndGlyphs" font-weight="bold">ledger.rs</text>
+<text x="188.40" y="95.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#eeb480">●</text>
+<text x="331.20" y="95.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#ef9584">●1</text>
+<text x="364.80" y="95.30" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#e8985f" font-weight="bold">18:27</text>
+</g></svg>

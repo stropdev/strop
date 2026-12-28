@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 864.0 549.0" width="864.0" height="549.0" role="img" aria-labelledby="t">
+<title id="t">Real-buffer [Shell Output] (:!cargo test) — v2</title>
+<rect width="864.0" height="549.0" rx="8" fill="#201e1c"/>
+<g font-family='ui-monospace, "Cascadia Mono", "JetBrains Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace' font-size="14.0" fill="#efebe3" xml:space="preserve">
+<rect x="12.00" y="362.00" width="8.40" height="17.50" fill="#262422"/>
+<rect x="20.40" y="362.00" width="33.60" height="17.50" fill="#e8985f"/>
+<rect x="54.00" y="362.00" width="562.80" height="17.50" fill="#262422"/>
+<rect x="616.80" y="362.00" width="8.40" height="17.50" fill="#e8985f"/>
+<rect x="625.20" y="362.00" width="226.80" height="17.50" fill="#262422"/>
+<rect x="12.00" y="519.50" width="84.00" height="17.50" fill="#8fc7c4"/>
+<rect x="96.00" y="519.50" width="756.00" height="17.50" fill="#2a2826"/>
+<text x="12.00" y="25.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#767068">─ 1</text>
+<text x="45.60" y="25.30" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#968f85">src/</text>
+<text x="79.20" y="25.30" textLength="75.60" lengthAdjust="spacingAndGlyphs" fill="#968f85" font-weight="bold">ledger.rs</text>
+<text x="163.20" y="25.30" textLength="688.80" lengthAdjust="spacingAndGlyphs" fill="#767068">──────────────────────────────────────────────────────────────────────────────────</text>
+<text x="45.60" y="42.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#767068">1</text>
+<text x="70.80" y="42.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">use</text>
+<text x="104.40" y="42.80" textLength="25.20" lengthAdjust="spacingAndGlyphs">std</text>
+<text x="129.60" y="42.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">::</text>
+<text x="146.40" y="42.80" textLength="92.40" lengthAdjust="spacingAndGlyphs">collections</text>
+<text x="238.80" y="42.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">::</text>
+<text x="255.60" y="42.80" textLength="67.20" lengthAdjust="spacingAndGlyphs" fill="#b5decc">BTreeMap</text>
+<text x="322.80" y="42.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">;</text>
+<text x="45.60" y="60.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#767068">2</text>
+<text x="45.60" y="77.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#767068">3</text>
+<text x="70.80" y="77.80" textLength="487.20" lengthAdjust="spacingAndGlyphs" fill="#968f85" font-style="italic">/// One dated line of the ledger. Amounts are whole cents.</text>
+<text x="45.60" y="95.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#767068">4</text>
+<text x="70.80" y="95.30" textLength="319.20" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">#[derive(Debug, Clone, PartialEq, Eq)]</text>
+<text x="45.60" y="112.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#767068">5</text>
+<text x="70.80" y="112.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">pub</text>
+<text x="104.40" y="112.80" textLength="50.40" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">struct</text>
+<text x="163.20" y="112.80" textLength="42.00" lengthAdjust="spacingAndGlyphs" font-weight="bold">Entry</text>
+<text x="213.60" y="112.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">{</text>
+<text x="45.60" y="130.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#767068">6</text>
+<text x="104.40" y="130.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">pub</text>
+<text x="138.00" y="130.30" textLength="33.60" lengthAdjust="spacingAndGlyphs">date</text>
+<text x="171.60" y="130.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">:</text>
+<text x="188.40" y="130.30" textLength="50.40" lengthAdjust="spacingAndGlyphs" fill="#b5decc">String</text>
+<text x="238.80" y="130.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">,</text>
+<text x="45.60" y="147.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#767068">7</text>
+<text x="104.40" y="147.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">pub</text>
+<text x="138.00" y="147.80" textLength="58.80" lengthAdjust="spacingAndGlyphs">account</text>
+<text x="196.80" y="147.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">:</text>
+<text x="213.60" y="147.80" textLength="50.40" lengthAdjust="spacingAndGlyphs" fill="#b5decc">String</text>
+<text x="264.00" y="147.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">,</text>
+<text x="45.60" y="165.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#767068">8</text>
+<text x="104.40" y="165.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">pub</text>
+<text x="138.00" y="165.30" textLength="42.00" lengthAdjust="spacingAndGlyphs">cents</text>
+<text x="180.00" y="165.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">:</text>
+<text x="196.80" y="165.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#b5decc">i64</text>
+<text x="222.00" y="165.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">,</text>
+<text x="45.60" y="182.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#767068">9</text>
+<text x="70.80" y="182.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">}</text>
+<text x="37.20" y="200.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#767068">10</text>
+<text x="37.20" y="217.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#767068">11</text>
+<text x="70.80" y="217.80" textLength="210.00" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">#[derive(Debug, Default)]</text>
+<text x="37.20" y="235.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#767068">12</text>
+<text x="70.80" y="235.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">pub</text>
+<text x="104.40" y="235.30" textLength="50.40" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">struct</text>
+<text x="163.20" y="235.30" textLength="50.40" lengthAdjust="spacingAndGlyphs" font-weight="bold">Ledger</text>
+<text x="222.00" y="235.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">{</text>
+<text x="37.20" y="252.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#767068">13</text>
+<text x="104.40" y="252.80" textLength="58.80" lengthAdjust="spacingAndGlyphs">entries</text>
+<text x="163.20" y="252.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">:</text>
+<text x="180.00" y="252.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#b5decc">Vec</text>
+<text x="205.20" y="252.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">&lt;</text>
+<text x="213.60" y="252.80" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#b5decc">Entry</text>
+<text x="255.60" y="252.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">&gt;,</text>
+<text x="28.80" y="270.30" textLength="8.40" lengthAdjust="spacingAndGlyphs">2</text>
+<text x="45.60" y="270.30" textLength="117.60" lengthAdjust="spacingAndGlyphs" font-weight="bold">[Shell Output]</text>
+<text x="171.60" y="270.30" textLength="151.20" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">cargo test --quiet</text>
+<text x="331.20" y="270.30" textLength="327.60" lengthAdjust="spacingAndGlyphs" fill="#968f85">───────────────────────────────────────</text>
+<text x="675.60" y="270.30" textLength="134.40" lengthAdjust="spacingAndGlyphs" fill="#ef9584" font-weight="bold">exit 101 · 0.42s</text>
+<text x="818.40" y="270.30" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#968f85">────</text>
+<text x="45.60" y="287.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#968f85">1</text>
+<text x="70.80" y="287.80" textLength="126.00" lengthAdjust="spacingAndGlyphs" fill="#968f85">running 6 tests</text>
+<text x="45.60" y="305.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#968f85">2</text>
+<text x="70.80" y="305.30" textLength="50.40" lengthAdjust="spacingAndGlyphs" fill="#ef9584">.....F</text>
+<text x="45.60" y="322.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#968f85">3</text>
+<text x="70.80" y="322.80" textLength="75.60" lengthAdjust="spacingAndGlyphs" font-weight="bold">failures:</text>
+<text x="45.60" y="340.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#968f85">4</text>
+<text x="45.60" y="357.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#968f85">5</text>
+<text x="70.80" y="357.80" textLength="504.00" lengthAdjust="spacingAndGlyphs" font-weight="bold">---- report::tests::total_cents_sums_every_entry stdout ----</text>
+<text x="45.60" y="375.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#1f130b" font-weight="bold">6</text>
+<text x="70.80" y="375.30" textLength="537.60" lengthAdjust="spacingAndGlyphs">thread 'report::tests::total_cents_sums_every_entry' panicked at</text>
+<text x="616.80" y="375.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#1f130b" font-weight="bold">s</text>
+<rect x="616.80" y="377.50" width="8.40" height="1.25" fill="#1f130b" opacity="0.85"/>
+<text x="625.20" y="375.30" textLength="142.80" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf" font-weight="bold">rc/ledger.rs:31:9</text>
+<rect x="625.20" y="377.50" width="142.80" height="1.25" fill="#a9c3cf" opacity="0.85"/>
+<text x="768.00" y="375.30" textLength="8.40" lengthAdjust="spacingAndGlyphs">:</text>
+<text x="45.60" y="392.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#968f85">7</text>
+<text x="87.60" y="392.80" textLength="268.80" lengthAdjust="spacingAndGlyphs" fill="#ef9584">assertion `left == right` failed</text>
+<text x="45.60" y="410.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#968f85">8</text>
+<text x="104.40" y="410.30" textLength="100.80" lengthAdjust="spacingAndGlyphs" fill="#f0a08c">left: 298400</text>
+<text x="45.60" y="427.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#968f85">9</text>
+<text x="96.00" y="427.80" textLength="109.20" lengthAdjust="spacingAndGlyphs" fill="#a4d3bd">right: 303900</text>
+<text x="37.20" y="445.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">10</text>
+<text x="70.80" y="445.30" textLength="646.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace</text>
+<text x="37.20" y="462.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">11</text>
+<text x="37.20" y="480.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">12</text>
+<text x="70.80" y="480.30" textLength="579.60" lengthAdjust="spacingAndGlyphs" fill="#ef9584" font-weight="bold">test result: FAILED. 5 passed; 1 failed; 0 ignored; finished in 0.42s</text>
+<text x="28.80" y="532.80" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#1f130b" font-weight="bold">SHELL</text>
+<text x="112.80" y="532.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" font-weight="bold">gf</text>
+<text x="138.00" y="532.80" textLength="142.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">jump to file:line</text>
+<text x="306.00" y="532.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" font-weight="bold">R</text>
+<text x="322.80" y="532.80" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#968f85">rerun</text>
+<text x="390.00" y="532.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" font-weight="bold">/</text>
+<text x="406.80" y="532.80" textLength="50.40" lengthAdjust="spacingAndGlyphs" fill="#968f85">search</text>
+<text x="482.40" y="532.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" font-weight="bold">q</text>
+<text x="499.20" y="532.80" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#968f85">close</text>
+<text x="566.40" y="532.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" font-weight="bold">^z</text>
+<text x="591.60" y="532.80" textLength="58.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">suspend</text>
+<text x="810.00" y="532.80" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#e8985f">6:66</text>
+<rect x="12.00" y="257.00" width="4.20" height="17.50" fill="#e8985f"/>
+</g></svg>

@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 864.0 549.0" width="864.0" height="549.0" role="img" aria-labelledby="t">
+<title id="t">Unix text filter (:'&lt;,'&gt;!sort) — v2</title>
+<rect width="864.0" height="549.0" rx="8" fill="#201e1c"/>
+<g font-family='ui-monospace, "Cascadia Mono", "JetBrains Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace' font-size="14.0" fill="#efebe3" xml:space="preserve">
+<rect x="12.00" y="64.50" width="840.00" height="17.50" fill="#43332a"/>
+<rect x="12.00" y="82.00" width="840.00" height="17.50" fill="#43332a"/>
+<rect x="12.00" y="99.50" width="840.00" height="17.50" fill="#43332a"/>
+<rect x="12.00" y="117.00" width="840.00" height="17.50" fill="#43332a"/>
+<rect x="12.00" y="134.50" width="840.00" height="17.50" fill="#43332a"/>
+<rect x="12.00" y="152.00" width="8.40" height="17.50" fill="#43332a"/>
+<rect x="20.40" y="152.00" width="33.60" height="17.50" fill="#e8985f"/>
+<rect x="54.00" y="152.00" width="798.00" height="17.50" fill="#43332a"/>
+<rect x="12.00" y="502.00" width="840.00" height="17.50" fill="#2a2826"/>
+<rect x="12.00" y="519.50" width="84.00" height="17.50" fill="#eeb480"/>
+<rect x="96.00" y="519.50" width="756.00" height="17.50" fill="#2a2826"/>
+<text x="45.60" y="25.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#968f85">1</text>
+<text x="70.80" y="25.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">use</text>
+<text x="104.40" y="25.30" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">crate</text>
+<text x="146.40" y="25.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">::</text>
+<text x="163.20" y="25.30" textLength="50.40" lengthAdjust="spacingAndGlyphs">ledger</text>
+<text x="213.60" y="25.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">::</text>
+<text x="230.40" y="25.30" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#b5decc">Entry</text>
+<text x="272.40" y="25.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">;</text>
+<text x="45.60" y="42.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#968f85">2</text>
+<text x="45.60" y="60.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#968f85">3</text>
+<text x="70.80" y="60.30" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">const</text>
+<text x="121.20" y="60.30" textLength="67.20" lengthAdjust="spacingAndGlyphs" fill="#b5decc">ACCOUNTS</text>
+<text x="188.40" y="60.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">:</text>
+<text x="205.20" y="60.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">&amp;[&amp;</text>
+<text x="230.40" y="60.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#b5decc">str</text>
+<text x="255.60" y="60.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">]</text>
+<text x="272.40" y="60.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">=</text>
+<text x="289.20" y="60.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">&amp;[</text>
+<text x="45.60" y="77.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">4</text>
+<text x="104.40" y="77.80" textLength="92.40" lengthAdjust="spacingAndGlyphs" fill="#b9cf9b">"utilities"</text>
+<text x="196.80" y="77.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">,</text>
+<text x="45.60" y="95.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">5</text>
+<text x="104.40" y="95.30" textLength="92.40" lengthAdjust="spacingAndGlyphs" fill="#b9cf9b">"groceries"</text>
+<text x="196.80" y="95.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">,</text>
+<text x="45.60" y="112.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">6</text>
+<text x="104.40" y="112.80" textLength="50.40" lengthAdjust="spacingAndGlyphs" fill="#b9cf9b">"rent"</text>
+<text x="154.80" y="112.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">,</text>
+<text x="45.60" y="130.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">7</text>
+<text x="104.40" y="130.30" textLength="75.60" lengthAdjust="spacingAndGlyphs" fill="#b9cf9b">"transit"</text>
+<text x="180.00" y="130.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">,</text>
+<text x="45.60" y="147.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">8</text>
+<text x="104.40" y="147.80" textLength="92.40" lengthAdjust="spacingAndGlyphs" fill="#b9cf9b">"groceries"</text>
+<text x="196.80" y="147.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">,</text>
+<text x="45.60" y="165.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#1f130b" font-weight="bold">9</text>
+<text x="104.40" y="165.30" textLength="58.80" lengthAdjust="spacingAndGlyphs" fill="#b9cf9b">"books"</text>
+<text x="163.20" y="165.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">,</text>
+<text x="37.20" y="182.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">10</text>
+<text x="70.80" y="182.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">];</text>
+<text x="37.20" y="200.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">11</text>
+<text x="37.20" y="217.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">12</text>
+<text x="70.80" y="217.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">pub</text>
+<text x="104.40" y="217.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">fn</text>
+<text x="129.60" y="217.80" textLength="134.40" lengthAdjust="spacingAndGlyphs" font-weight="bold">default_accounts</text>
+<text x="264.00" y="217.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">()</text>
+<text x="289.20" y="217.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">-&gt;</text>
+<text x="314.40" y="217.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">&amp;</text>
+<text x="322.80" y="217.80" textLength="50.40" lengthAdjust="spacingAndGlyphs">static</text>
+<text x="381.60" y="217.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">[&amp;</text>
+<text x="398.40" y="217.80" textLength="50.40" lengthAdjust="spacingAndGlyphs">static</text>
+<text x="457.20" y="217.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#b5decc">str</text>
+<text x="482.40" y="217.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">]</text>
+<text x="499.20" y="217.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">{</text>
+<text x="37.20" y="235.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">13</text>
+<text x="104.40" y="235.30" textLength="67.20" lengthAdjust="spacingAndGlyphs" fill="#b5decc">ACCOUNTS</text>
+<text x="37.20" y="252.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">14</text>
+<text x="70.80" y="252.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">}</text>
+<text x="28.80" y="515.30" textLength="697.20" lengthAdjust="spacingAndGlyphs" fill="#968f85">› pipe lines 4..9 (6 lines) through Unix command — applies as 1 undo step on exit 0</text>
+<text x="28.80" y="532.80" textLength="50.40" lengthAdjust="spacingAndGlyphs" fill="#1f130b" font-weight="bold">FILTER</text>
+<text x="112.80" y="532.80" textLength="58.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">:'&lt;,'&gt;!</text>
+<text x="171.60" y="532.80" textLength="58.80" lengthAdjust="spacingAndGlyphs" font-weight="bold">sort -u</text>
+<text x="650.40" y="532.80" textLength="75.60" lengthAdjust="spacingAndGlyphs" fill="#968f85">enter run</text>
+<text x="751.20" y="532.80" textLength="84.00" lengthAdjust="spacingAndGlyphs" fill="#968f85">esc cancel</text>
+<rect x="12.00" y="64.50" width="2.94" height="17.50" fill="#e8985f"/>
+<rect x="12.00" y="82.00" width="2.94" height="17.50" fill="#e8985f"/>
+<rect x="12.00" y="99.50" width="2.94" height="17.50" fill="#e8985f"/>
+<rect x="12.00" y="117.00" width="2.94" height="17.50" fill="#e8985f"/>
+<rect x="12.00" y="134.50" width="2.94" height="17.50" fill="#e8985f"/>
+<rect x="12.00" y="152.00" width="2.94" height="17.50" fill="#e8985f"/>
+<rect x="230.40" y="521.00" width="2.00" height="14.50" fill="#e8985f"/>
+</g></svg>
