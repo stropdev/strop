@@ -1,55 +1,6 @@
 {
   "format_version": 1,
   "shapes": {
-    "strop_bridge::Run": {
-      "sha256": "ec9c988c15e28843100ee3b4824095d262d41d840b90c442232cf4458091d606",
-      "covered_adts": {
-        "strop_bridge::Run": {
-          "kind": "struct",
-          "variants": [
-            {
-              "name": "Run",
-              "fields": [
-                {
-                  "name": "0",
-                  "ty": "u16"
-                },
-                {
-                  "name": "1",
-                  "ty": "std::string::String",
-                  "adt_paths": [
-                    "std::string::String"
-                  ]
-                },
-                {
-                  "name": "2",
-                  "ty": "u32"
-                },
-                {
-                  "name": "3",
-                  "ty": "u32"
-                },
-                {
-                  "name": "4",
-                  "ty": "u32"
-                },
-                {
-                  "name": "5",
-                  "ty": "u16"
-                },
-                {
-                  "name": "6",
-                  "ty": "bool"
-                }
-              ]
-            }
-          ]
-        }
-      },
-      "unfollowed_external": [
-        "std::string::String"
-      ]
-    },
     "strop_core::frontend_input::Input": {
       "sha256": "16797294650e7da9fe1bdcefd29af5ec14a6c4a70573f5b9c1ea9ee146335163",
       "covered_adts": {
@@ -21219,7 +21170,7 @@
       ]
     },
     "strop_engine::editor::trace::drive::Action": {
-      "sha256": "407a3bdd98e69638449a24a8eff68ca758a9011deec2e2270a4dbf80aa67b55b",
+      "sha256": "42471c180703024699bdf134c6111bc89693bf032d0f05aff40e10ca5a53d164",
       "covered_adts": {
         "strop_core::frontend_input::Input": {
           "kind": "enum",
@@ -27934,7 +27885,7 @@
               ]
             },
             {
-              "name": "Frame",
+              "name": "Viewport",
               "fields": [
                 {
                   "name": "columns",

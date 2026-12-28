@@ -93,6 +93,7 @@ fn execute(
             path,
             readonly,
             stdin,
+            frames,
         } => {
             let script = std::fs::read_to_string(script)?;
             let startup = Startup {
@@ -101,7 +102,15 @@ fn execute(
                 stdin,
                 theme: theme_flag,
             };
-            strop_server::run_script(startup, &script, 100, 30, &mut io::stdout().lock())?;
+            let mut frames_file = frames.map(std::fs::File::create).transpose()?;
+            strop_server::run_script(
+                startup,
+                &script,
+                100,
+                30,
+                &mut io::stdout().lock(),
+                frames_file.as_mut().map(|f| f as &mut dyn io::Write),
+            )?;
         }
         cli::Command::Edit {
             path,

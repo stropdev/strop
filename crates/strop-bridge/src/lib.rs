@@ -274,8 +274,7 @@ pub enum CursorShape {
     Underline,
 }
 
-/// Same positional representation as the recorded cell observation.
-#[tauten::persisted]
+/// Wire cell run: count, glyph, fg, bg, underline colour, style bits, skip.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Run(
     pub u16,

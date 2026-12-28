@@ -134,9 +134,16 @@ mod script_tests {
         let e =
             crate::editor::Editor::new_in(strop_core::Buffer::from_text("x\n"), "/recorded".into());
         let mut out = Vec::new();
-        let error =
-            crate::headless::run_script(e, "keys :q!<cr>\nframe\nstate\n", 60, 10, &mut out, None)
-                .unwrap_err();
+        let error = crate::headless::run_script(
+            e,
+            "keys :q!<cr>\nframe\nstate\n",
+            60,
+            10,
+            &mut out,
+            None,
+            None,
+        )
+        .unwrap_err();
         assert!(error
             .to_string()
             .contains("editor quit with unconsumed directive"));
@@ -147,7 +154,8 @@ mod script_tests {
         let e =
             crate::editor::Editor::new_in(strop_core::Buffer::from_text("x\n"), "/recorded".into());
         let mut out = Vec::new();
-        crate::headless::run_script(e, "keys :q!<cr>\nsettle\n", 60, 10, &mut out, None).unwrap();
+        crate::headless::run_script(e, "keys :q!<cr>\nsettle\n", 60, 10, &mut out, None, None)
+            .unwrap();
     }
 
     #[test]

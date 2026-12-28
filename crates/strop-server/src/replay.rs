@@ -161,31 +161,12 @@ pub fn run_full(path: &Path, out: &mut dyn Write) -> io::Result<()> {
     writeln!(out, "{}", crate::editor::state_json(&editor))
 }
 
-/// The replay driver: every recorded action runs through the engine's shared
-/// body, and each recorded frame through the same frame step a live session
-/// paints with, which checks the recorded cells.
+/// The replay driver: every recorded action (including `Action::Viewport`)
+/// runs purely through the engine reducer with zero painting or host I/O (#1173).
 pub(crate) fn replay_nodes(
     nodes: Vec<strop_trace::replay::Node>,
 ) -> io::Result<crate::editor::Editor> {
-    use crate::editor::trace::drive::Replayed;
     let mut editor = crate::editor::Editor::replaying(nodes)?;
-    let mut painter = strop_view::Painter::new();
-    while let Some(step) = editor.replay_step()? {
-        if let Replayed::Frame {
-            columns,
-            rows,
-            paint: true,
-        } = step
-        {
-            let mut terminal =
-                ratatui::Terminal::new(ratatui::backend::TestBackend::new(columns, rows))?;
-            crate::frame_capture::paint(&mut terminal, |frame| {
-                crate::frame_capture::observe_frame(&mut editor, &mut painter, frame, false)
-            })?;
-        }
-        if matches!(step, Replayed::Frame { .. }) {
-            editor.frame_replayed()?;
-        }
-    }
+    while editor.replay_step()? {}
     Ok(editor)
 }

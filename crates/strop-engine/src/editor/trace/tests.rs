@@ -13,7 +13,7 @@ use crate::editor::picker::PickerEvent;
 use crate::editor::shell::ProcessOutput;
 use crate::editor::Editor;
 
-use super::drive::{self, Action};
+use super::drive::Action;
 use super::seed::Seed;
 
 fn fixture() -> Editor {
@@ -66,15 +66,10 @@ fn complete(editor: &mut Editor, command: &str, text: &str) -> Event {
     .into()
 }
 
-/// Replay a recorded stream; the engine has no painter, so a frame in it
-/// is a test mistake (frames are the server's, and tested there).
+/// Replay a recorded stream purely through the engine reducer (#1173).
 pub(crate) fn replay_nodes(nodes: Vec<strop_trace::replay::Node>) -> io::Result<Editor> {
     let mut editor = Editor::replaying(nodes)?;
-    while let Some(step) = editor.replay_step()? {
-        if matches!(step, drive::Replayed::Frame { .. }) {
-            return Err(io::Error::other("the engine tests record no frames"));
-        }
-    }
+    while editor.replay_step()? {}
     Ok(editor)
 }
 

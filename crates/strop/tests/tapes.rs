@@ -654,3 +654,56 @@ fn a_changed_recording_fails_the_replay() {
     let run = strop(work.path(), &["replay", "changed.jsonl"]);
     assert!(!run.status.success());
 }
+
+/// TAPE-6 (#1173): golden replay tapes contain zero painted cell grids (`cells`)
+/// and zero `Action::Frame` nodes; mutating diagnostic `render` telemetry
+/// (palette/chrome `cell_hash`) leaves every golden tape valid under `strop replay`.
+#[test]
+fn view_only_change_preserves_tape_replay() {
+    let work = tempfile::tempdir().unwrap();
+    for name in names("jsonl") {
+        let tape = fs::read_to_string(directory().join(format!("{name}.jsonl"))).unwrap();
+        let want = fs::read_to_string(directory().join(format!("{name}.out"))).unwrap();
+        let mut mutated = String::with_capacity(tape.len());
+        let mut saw_render = false;
+        for line in tape.lines() {
+            let mut record: serde_json::Value = serde_json::from_str(line).unwrap();
+            if record["event"] == "replay" {
+                let kind = record["fields"]["kind"].as_str().unwrap_or_default();
+                if kind == "check" {
+                    assert!(
+                        record["fields"]["value"].get("cells").is_none(),
+                        "{name}.jsonl recorded painted cells in a replay Check"
+                    );
+                }
+                if kind == "action" {
+                    assert!(
+                        record["fields"]["value"].get("Frame").is_none(),
+                        "{name}.jsonl recorded legacy Action::Frame"
+                    );
+                }
+            } else if record["event"] == "render" {
+                saw_render = true;
+                // Simulate a palette colour or strop-view chrome cell change.
+                if let Some(fields) = record["fields"].as_object_mut() {
+                    fields.insert("cell_hash".into(), serde_json::json!("deadbeefcafebabe"));
+                }
+            }
+            mutated.push_str(&serde_json::to_string(&record).unwrap());
+            mutated.push('\n');
+        }
+        assert!(
+            saw_render,
+            "{name}.jsonl should exercise at least one rendered frame"
+        );
+        let path = work.path().join(format!("{name}-mutated.jsonl"));
+        fs::write(&path, mutated).unwrap();
+        let run = strop(work.path(), &["replay", path.to_str().unwrap()]);
+        assert!(
+            run.status.success(),
+            "{name}: view-only render change broke replay: {}",
+            String::from_utf8_lossy(&run.stderr)
+        );
+        assert_eq!(String::from_utf8(run.stdout).unwrap(), want, "{name}");
+    }
+}

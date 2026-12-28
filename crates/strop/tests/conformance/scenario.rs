@@ -428,9 +428,9 @@ impl Scenario {
         if let Some(open) = &self.open {
             command.arg(open);
         }
-        let mut flag = std::ffi::OsString::from("--log=");
+        let mut flag = std::ffi::OsString::from("--frames=");
         flag.push(&log);
-        command.arg(flag).arg("--log-content");
+        command.arg(flag);
         let output = command.output().map_err(|e| e.to_string())?;
         let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
         if !output.status.success() {
@@ -455,11 +455,8 @@ impl Scenario {
         let mut cells = Vec::new();
         let mut cursor = None;
         for line in fs::read_to_string(&log).unwrap_or_default().lines() {
-            let event: Value = serde_json::from_str(line).unwrap();
-            if let Some(value) = event
-                .pointer("/fields/value")
-                .filter(|v| v.get("cells").is_some())
-            {
+            let value: Value = serde_json::from_str(line).unwrap();
+            if value.get("cells").is_some() {
                 cells = serde_json::from_value(value["cells"].clone()).unwrap();
                 cursor = serde_json::from_value(value["cursor"].clone()).unwrap();
             }

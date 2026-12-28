@@ -45,21 +45,17 @@ fn capture(root: &Path, script: &str, flag: Option<&str>) -> (String, Vec<Value>
         "steps.keys",
         "--log=trace.jsonl",
         "--log-content",
+        "--frames=frames.jsonl",
     ]);
     if let Some(theme) = flag {
         command.args(["--theme", theme]);
     }
     let output = successful(command.output().unwrap());
-    let frames = std::fs::read_to_string(root.join("trace.jsonl"))
+    let frames = std::fs::read_to_string(root.join("frames.jsonl"))
         .unwrap()
         .lines()
         .map(|line| serde_json::from_str::<Value>(line).unwrap())
-        .filter(|record| record["event"] == "replay" && record["fields"]["kind"] == "check")
-        .filter_map(|record| {
-            record["fields"]["value"]["cells"]
-                .as_array()
-                .map(|_| record["fields"]["value"].clone())
-        })
+        .filter(|record| record["cells"].is_array())
         .collect::<Vec<_>>();
     (output, frames)
 }

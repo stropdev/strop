@@ -115,9 +115,18 @@ pub fn run_script(
     cols: u16,
     rows: u16,
     out: &mut dyn Write,
+    frames_out: Option<&mut dyn Write>,
 ) -> io::Result<()> {
     let initial = startup.prepare(Driver::Headless)?;
-    headless::run_script(initial.editor, script, cols, rows, out, initial.open)
+    headless::run_script(
+        initial.editor,
+        script,
+        cols,
+        rows,
+        out,
+        initial.open,
+        frames_out,
+    )
 }
 
 fn initial_editor(

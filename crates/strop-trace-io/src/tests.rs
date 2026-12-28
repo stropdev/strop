@@ -800,10 +800,17 @@ mod tape_divergence {
         // fields that agree are skipped, whatever their position in the list
         assert_eq!(
             check_error(
-                json!({"documents": 1, "cursor": 1}),
-                json!({"documents": 1, "cursor": 2})
+                json!({"documents": 1, "theme": "copper"}),
+                json!({"documents": 1, "theme": "alder"})
             ),
-            "replay frame cursor diverged"
+            "replay editor theme diverged"
+        );
+        assert_eq!(
+            check_error(
+                json!({"documents": 1, "picker_items": 1}),
+                json!({"documents": 1, "picker_items": 2})
+            ),
+            "replay picker state diverged"
         );
         assert_eq!(
             check_error(json!({"unlisted": 1}), json!({"unlisted": 2})),

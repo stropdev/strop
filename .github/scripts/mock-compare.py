@@ -196,7 +196,11 @@ def last_frame(log, default_fg, default_bg):
     frame = None
     with log.open() as records:
         for line in records:
-            f = json.loads(line).get("fields") or {}
+            record = json.loads(line)
+            if isinstance(record, dict) and "cells" in record and "columns" in record:
+                frame = record
+                continue
+            f = record.get("fields") or {}
             if f.get("kind") == "opaque":
                 raise ValueError(f"capture stopped at private {f.get('scope')} content; last frame would be stale")
             v = f.get("value")
@@ -338,12 +342,12 @@ def capture_one(spec, script, roles):
         width, height = spec["size"]
         setup = (DATA / spec["setup"]).read_text() if "setup" in spec else ""
         steps.write_text(f"resize {width} {height}\n" + setup + (DATA / script).read_text())
-        log = tmp / "frame.jsonl"
-        args = [STROP, "headless", steps, f"--log={log}", "--log-content"]
+        frames_path = tmp / "frames.jsonl"
+        args = [STROP, "headless", steps, f"--frames={frames_path}"]
         if "file" in spec:
             args.append(spec["file"])
         subprocess.run(args, cwd=cwd, env=env, stdout=subprocess.DEVNULL, check=True, timeout=60)
-        grid = last_frame(log, roles["text"], roles["base"])
+        grid = last_frame(frames_path, roles["text"], roles["base"])
         if [grid.cols, grid.rows] != spec["size"]:
             raise ValueError(f"{script}: unexpected size {grid.cols}x{grid.rows}")
         return grid

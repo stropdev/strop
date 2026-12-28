@@ -177,5 +177,4 @@ types = [
   "strop_engine::editor::trace::drive::StartupOpen",
   "strop_engine::editor::trace::seed::Seed",
   "strop_engine::editor::trace::seed::DocSeed",
-  "strop_bridge::Run",
 ]

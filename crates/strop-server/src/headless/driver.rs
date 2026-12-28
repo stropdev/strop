@@ -75,7 +75,7 @@ impl WaitTarget {
     fn pending(self, editor: &Editor) -> bool {
         match self {
             Self::Delay => true,
-            Self::Jobs => editor.async_pending(),
+            Self::Jobs => editor.async_pending() || editor.completion_worker_busy(),
             Self::Analysis => editor.analysis_owed(),
             Self::Picker => editor.picker_settling(),
             Self::Input => editor.resolution().pending(),
@@ -100,16 +100,19 @@ impl Driver {
         }
         Ok(())
     }
-    fn draw(&mut self) -> io::Result<()> {
+    fn draw(&mut self) -> io::Result<Option<(u16, u16)>> {
+        let mut cursor = None;
         if !self.seen.quit && self.session.editor().has_documents() {
             if std::mem::take(&mut self.seen.repaint) {
                 self.terminal.clear()?;
             }
-            crate::frame_capture::paint(&mut self.terminal, |frame| {
+            let (_, drawn_cursor) = crate::frame_capture::paint(&mut self.terminal, |frame| {
                 self.session.draw(frame, true)
             })?;
+            cursor = drawn_cursor;
         }
-        self.session.editor().tape().healthy()
+        self.session.editor().tape().healthy()?;
+        Ok(cursor)
     }
     fn input(&mut self, event: impl Into<Event>) -> io::Result<()> {
         let event = event.into();
@@ -129,7 +132,7 @@ impl Driver {
             self.wait(jobs_budget(), WaitTarget::Jobs, false)?;
             self.await_completion_worker()?;
             self.drain()?;
-            self.draw()?;
+            let _ = self.draw()?;
             if !self.session.editor().async_pending()
                 && !self.session.editor().completion_worker_busy()
             {
@@ -168,7 +171,7 @@ impl Driver {
         loop {
             self.drain()?;
             if draw {
-                self.draw()?;
+                let _ = self.draw()?;
             }
             if target != WaitTarget::Delay && !target.pending(self.session.editor()) {
                 return Ok(());
@@ -217,6 +220,7 @@ pub(crate) fn run_script(
     rows: u16,
     out: &mut dyn Write,
     open: Option<crate::editor::trace::drive::StartupOpen>,
+    mut frames_out: Option<&mut dyn Write>,
 ) -> io::Result<()> {
     let mut steps = script
         .lines()
@@ -335,8 +339,21 @@ pub(crate) fn run_script(
                 // A frame is what a person would see: the picker has ranked what it was given.
                 driver.wait(jobs_budget(), WaitTarget::Picker, true)?;
                 driver.drain()?;
-                driver.draw()?;
+                let cursor = driver.draw()?;
                 let buffer = driver.terminal.backend().buffer();
+                if let Some(frames_out) = frames_out.as_deref_mut() {
+                    let cells = crate::frame_capture::frame_observation(buffer, buffer.area);
+                    serde_json::to_writer(
+                        &mut *frames_out,
+                        &serde_json::json!({
+                            "columns": buffer.area.width,
+                            "rows": buffer.area.height,
+                            "cursor": cursor,
+                            "cells": cells,
+                        }),
+                    )?;
+                    writeln!(frames_out)?;
+                }
                 writeln!(
                     out,
                     "─── frame {}×{}",

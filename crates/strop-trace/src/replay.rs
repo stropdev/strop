@@ -523,6 +523,7 @@ impl Tape {
                         ("mru", "replay buffer order diverged"),
                         ("active", "replay active pane diverged"),
                         ("mode", "replay editor mode diverged"),
+                        ("theme", "replay editor theme diverged"),
                         ("quit", "replay quit state diverged"),
                         ("message", "replay status message diverged"),
                         ("headless", "replay logical state diverged"),
@@ -530,10 +531,6 @@ impl Tape {
                         ("hunks", "replay hunk state diverged"),
                         ("staged_hunks", "replay staged hunks diverged"),
                         ("picker_items", "replay picker state diverged"),
-                        ("columns", "replay frame columns diverged"),
-                        ("rows", "replay frame rows diverged"),
-                        ("cursor", "replay frame cursor diverged"),
-                        ("cells", "replay private frame cells diverged"),
                     ]
                     .into_iter()
                     .find(|(field, _)| expected.get(field) != value.get(field))

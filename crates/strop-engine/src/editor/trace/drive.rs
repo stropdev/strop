@@ -36,9 +36,9 @@ pub enum Action {
     /// One external delivery, recorded at handler entry — before stale
     /// filters or acceptance decisions, so rejected results replay too.
     Event(Event),
-    /// One rendered frame: the dimensions are inputs, the canonical cell
-    /// observation is checked by the server's frame step.
-    Frame { columns: u16, rows: u16 },
+    /// Viewport geometry for view preparation: records dimensions and runs
+    /// `prepare_view` with semantic state checks only (no painted cells, #1173).
+    Viewport { columns: u16, rows: u16 },
     /// Deliberate shutdown: session persistence is requested here and its
     /// terminal publication must land as an Event before the tape's `End`.
     Finish,
@@ -99,12 +99,11 @@ impl Editor {
                     }
                 }
             }
-            Action::Frame { .. } => {
-                // A frame needs a painter, which the engine does not have:
-                // the server's frame step records and checks it.
-                return Err(io::Error::other(
-                    "a frame is applied by the server's frame step",
-                ));
+            Action::Viewport { columns, rows } => {
+                if u32::from(columns) * u32::from(rows) > 1_000_000 {
+                    return Err(io::Error::other("invalid viewport dimensions"));
+                }
+                self.prepare_view(strop_paint::ViewGeometry { columns, rows });
             }
             Action::Finish => {
                 self.finish_background_work();
@@ -142,6 +141,7 @@ impl Editor {
             "active": self.active_pane,
             "tabs": self.tabs,
             "mode": self.mode.chip(),
+            "theme": self.theme().name(),
             "quit": self.should_quit,
             "message": self.message,
             "headless": crate::editor::state_json(self),
@@ -151,19 +151,6 @@ impl Editor {
             "picker_items": self.picker.as_ref().map(|glue| &glue.picker.items),
         })
     }
-}
-
-/// What one replayed action was.
-pub enum Replayed {
-    /// The action ran through the shared body.
-    Applied,
-    /// A recorded frame. The server paints it, checks the recorded cells
-    /// when `paint` is set, and calls [`Editor::frame_replayed`].
-    Frame {
-        columns: u16,
-        rows: u16,
-        paint: bool,
-    },
 }
 
 impl Editor {
@@ -178,29 +165,13 @@ impl Editor {
         seed.into_editor(tape)
     }
 
-    /// Consume the next recorded action; `None` after the last one.
-    pub fn replay_step(&mut self) -> io::Result<Option<Replayed>> {
+    /// Consume the next recorded action; `false` after the last one.
+    pub fn replay_step(&mut self) -> io::Result<bool> {
         let Some(action) = self.tape.next::<Action>()? else {
             self.tape.healthy()?;
-            return Ok(None);
+            return Ok(false);
         };
-        if let Action::Frame { columns, rows } = action {
-            if u32::from(columns) * u32::from(rows) > 1_000_000 {
-                return Err(io::Error::other("invalid frame dimensions"));
-            }
-            return Ok(Some(Replayed::Frame {
-                columns,
-                rows,
-                paint: !self.should_quit && !self.docs.is_empty(),
-            }));
-        }
         self.apply_recorded(action)?;
-        Ok(Some(Replayed::Applied))
-    }
-
-    /// The rest of a replayed frame, after the server painted and checked it.
-    pub fn frame_replayed(&mut self) -> io::Result<()> {
-        self.log_echo_message();
-        self.tape.healthy()
+        Ok(true)
     }
 }

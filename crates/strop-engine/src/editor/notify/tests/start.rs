@@ -126,7 +126,7 @@ fn live_start_before_lane_attachment_and_cd_replay_without_a_watcher() {
     assert!(replay_nodes(changed).is_err());
     let mut replay = Editor::replaying(nodes).unwrap();
     let mut roots = Vec::new();
-    while replay.replay_step().unwrap().is_some() {
+    while replay.replay_step().unwrap() {
         assert!(replay.notify.actor.is_none());
         if let Some(id) = replay.notify.starting {
             assert!(replay.scheduler.table.is_open(id));

@@ -100,7 +100,8 @@ use crate::editor::{Document, Editor, Pane};
 // Version 59: project-search landings arm n and the hit walk (#1040).
 // Version 60: inline With, hunk review and a retained replacement result (#1041).
 // Version 79: drop embedded terminal / Mode::Terminal / Opaque nodes (#1172).
-const SEMANTIC_VERSION: u32 = 79;
+// Version 80: decouple replay tapes from painted cell grids; Action::Viewport + semantic checks only (#1173).
+const SEMANTIC_VERSION: u32 = 80;
 
 /// One seeded document: its buffer plus whether it came from a file.
 /// Surfaces (diff/log/output) are job-owned content, never startup state.

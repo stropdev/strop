@@ -1,7 +1,8 @@
-//! The server's frame step (SESS "A frame", TAPE-11): record the `Frame`
-//! action, paint with `strop-view`, check the canonical cells against the
-//! tape. One function does it for the terminal, `--ui-stdio`, headless and
-//! replay, so presentation code never sits between the record and the check.
+//! The server's frame step (SESS "A frame", TAPE-11, #1173): record
+//! `Action::Viewport` before `prepare_view` (which emits a semantic
+//! witness check with zero painted cells), then paint with `strop-view`.
+//! One function does it for the terminal, `--ui-stdio` and headless, so
+//! presentation code never sits between viewport preparation and painting.
 use crate::editor::Editor;
 use ratatui::backend::Backend;
 use ratatui::CompletedFrame;
@@ -165,12 +166,11 @@ fn wire_style(modifiers: ratatui::style::Modifier) -> cell::Style {
     }
 }
 
-/// The frame step (AR01): record the frame action when `live` asks and the
-/// tape is live, paint through the readonly query, and check the cells
-/// against the tape. Recording order is load-bearing for native-free
-/// replay: the Frame action precedes the work requests preparation admits,
-/// matching replay's consumption order. Returns where the caret goes; a
-/// tape failure is an error of the step.
+/// The frame step (AR01, #1173): when `live` asks and the tape is live,
+/// record `Action::Viewport` and run `prepare_view` + semantic check before
+/// painting through the readonly query. Painted cells are never recorded in
+/// the tape. Returns where the caret goes; a tape failure is an error.
+#[cfg(test)]
 pub(crate) fn observe_frame(
     editor: &mut Editor,
     painter: &mut strop_view::Painter,
@@ -201,18 +201,20 @@ pub(crate) fn observe_frame_facts(
     let started = enabled().then(Instant::now);
     let area = frame.area();
     if live && !editor.tape().is_replay() {
-        // Preparation can admit hunk/preview work: its action comes first.
-        let action = crate::editor::trace::drive::Action::Frame {
+        // Preparation can admit hunk/preview work: Action::Viewport runs
+        // prepare_view and records the semantic witness check (no cells).
+        let action = crate::editor::trace::drive::Action::Viewport {
             columns: area.width,
             rows: area.height,
         };
-        editor.tape().action(editor.tape().sample_tick(), &action)?;
+        editor.recorded_action(action, editor.tape().sample_tick())?;
+    } else {
+        // The frame's one `View`: prepared for this geometry, built once, painted.
+        editor.prepare_view(strop_paint::ViewGeometry {
+            columns: area.width,
+            rows: area.height,
+        });
     }
-    // The frame's one `View`: prepared for this geometry, built once, painted.
-    editor.prepare_view(strop_paint::ViewGeometry {
-        columns: area.width,
-        rows: area.height,
-    });
     let cursor = {
         let view = strop_engine::editor::paint_view::view(editor);
         *facts = FrameFacts {
@@ -242,12 +244,6 @@ pub(crate) fn observe_frame_facts(
                 "cell_hash":cell_hash,"active_pane":editor.active_pane(),
             }),
         );
-    }
-    if editor.tape().observes() {
-        let cells = frame_observation(grid, area);
-        editor.tape().check(&json!({
-            "columns":area.width,"rows":area.height,"cursor":cursor,"cells":cells,
-        }))?;
     }
     Ok(cursor)
 }
@@ -305,33 +301,41 @@ mod tests {
         assert!(facts.text_input, "insert mode takes text");
     }
 
-    /// TAPE-11: the frame step is the only way to paint for a recording, and
-    /// it puts the action before the paint and the cells after it.
+    /// TAPE-11 (#1173): the frame step records `Action::Viewport` before
+    /// `prepare_view` and emits a semantic witness check with zero painted cells.
     #[test]
     fn a_painted_frame_is_recorded_before_and_checked_after() {
         let nodes = recorded_frame();
         let action = nodes
             .iter()
             .position(
-                |node| matches!(node, Node::Action { value, .. } if value.get("Frame").is_some()),
+                |node| matches!(node, Node::Action { value, .. } if value.get("Viewport").is_some()),
             )
-            .expect("the frame action is recorded");
+            .expect("the viewport action is recorded");
         let check = nodes
             .iter()
-            .position(|node| matches!(node, Node::Check { value } if value.get("cells").is_some()))
-            .expect("the cells are checked");
+            .position(
+                |node| matches!(node, Node::Check { value } if value.get("documents").is_some()),
+            )
+            .expect("the semantic witness is checked");
         assert!(action < check, "action {action}, check {check}");
+        assert!(
+            nodes
+                .iter()
+                .all(|node| !matches!(node, Node::Check { value } if value.get("cells").is_some())),
+            "painted cells must not enter the replay tape"
+        );
     }
 
     #[test]
-    fn a_recorded_frame_replays_and_changed_cells_do_not() {
+    fn a_recorded_frame_replays_and_diverged_semantic_check_does_not() {
         let nodes = recorded_frame();
         crate::replay::replay_nodes(nodes.clone()).unwrap();
         let mut changed = nodes;
         for node in &mut changed {
             if let Node::Check { value } = node {
-                if let Some(cells) = value.get_mut("cells") {
-                    *cells = serde_json::json!([]);
+                if let Some(mode) = value.get_mut("mode") {
+                    *mode = serde_json::json!("TAMPERED");
                 }
             }
         }

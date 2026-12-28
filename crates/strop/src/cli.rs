@@ -23,6 +23,8 @@ pub(super) enum Command {
         readonly: bool,
         /// `-`: the initial buffer is stdin, read whole.
         stdin: bool,
+        /// `--frames=FILE`: write one JSON cell-grid line per `frame` directive (#1173).
+        frames: Option<PathBuf>,
     },
     Replay {
         trace: PathBuf,
@@ -96,6 +98,7 @@ fn parse_with_log(args: Vec<OsString>, log: Option<OsString>) -> Result<Options,
     let mut headless = false;
     let mut ui_stdio = false;
     let mut bridge_log = None;
+    let mut frames_path = None;
     let mut script = None;
     let mut replay = None;
     let mut operand = None;
@@ -116,6 +119,13 @@ fn parse_with_log(args: Vec<OsString>, log: Option<OsString>) -> Result<Options,
                     return Err("--bridge-log= requires a nonempty path".into());
                 }
                 bridge_log = Some(OsStr::from_bytes(path).into());
+                continue;
+            }
+            if let Some(path) = argument.as_bytes().strip_prefix(b"--frames=") {
+                if path.is_empty() {
+                    return Err("--frames= requires a nonempty path".into());
+                }
+                frames_path = Some(OsStr::from_bytes(path).into());
                 continue;
             }
             let text = argument.to_string_lossy();
@@ -288,6 +298,9 @@ fn parse_with_log(args: Vec<OsString>, log: Option<OsString>) -> Result<Options,
             "replay/export take exactly one trace and record no log; unset STROP_LOG".into(),
         );
     }
+    if frames_path.is_some() && !headless {
+        return Err("--frames= is only valid with headless".into());
+    }
     let command = match (command, replay, headless) {
         (Some(command), None, false) => command,
         (None, Some(trace), false) => Command::Replay { trace },
@@ -296,6 +309,7 @@ fn parse_with_log(args: Vec<OsString>, log: Option<OsString>) -> Result<Options,
             path: operand,
             readonly,
             stdin,
+            frames: frames_path,
         },
         (None, None, false) => Command::Edit {
             ui_stdio,
