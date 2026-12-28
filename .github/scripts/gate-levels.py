@@ -95,7 +95,6 @@ def main() -> int:
     for member in tomllib.loads((root / "Cargo.toml").read_text())["workspace"]["members"]:
         name = tomllib.loads((root / member / "Cargo.toml").read_text())["package"]["name"]
         members[name] = root / member
-    members.setdefault("strop-gui", root / "crates/strop-gui")
     allowed = set(gate.get("edge_deps", []))
     for crate in gate.get("presentation", []):
         extra = sorted(workspace_deps(root, members[crate]) - allowed)

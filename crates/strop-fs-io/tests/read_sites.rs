@@ -72,8 +72,8 @@ fn readers() -> Vec<String> {
     };
     for member in members.flatten() {
         let name = member.file_name().to_string_lossy().into_owned();
-        // the port itself, and the separate window workspace
-        if name == "strop-fs" || name == "strop-fs-io" || name == "strop-gui" {
+        // the port itself
+        if name == "strop-fs" || name == "strop-fs-io" {
             continue;
         }
         let mut files = Vec::new();

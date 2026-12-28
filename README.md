@@ -47,8 +47,7 @@ Already installed? `strop update` updates it in place. It downloads with your sy
 
 strop runs on Linux and WSL, x86_64. The older crates.io, Homebrew, Linux
 aarch64 and macOS releases can still be downloaded but get no new versions.
-On Windows, run strop in a terminal inside WSL. The [native window](docs/gui.md)
-is a source-only preview in 0.84.0.
+On Windows, run strop in a terminal inside WSL.
 
 Building from source needs Zig 0.16.0 for the embedded terminal.
 `cargo build -p strop-editor --no-default-features` leaves the terminal out and needs no Zig;
@@ -101,10 +100,8 @@ More); `]]` and `[[` move between them, `Enter` on a name opens it, and
 - **Terminals**: `Space t` opens a shell in a split below; `Ctrl-\ Ctrl-N`
   leaves it, and its output is a buffer you can search and yank from →
   **[docs/terminal.md](docs/terminal.md)**
-- **Your terminal and the Windows window**: true colour is required, the
-  kitty keyboard protocol is optional, and the Windows window's
-  `gui.toml` → **[docs/your-terminal.md](docs/your-terminal.md)**,
-  **[docs/gui.md](docs/gui.md)**
+- **Your terminal**: true colour is required and the kitty keyboard
+  protocol is optional → **[docs/your-terminal.md](docs/your-terminal.md)**
 - **Scripts and bug reports**: run strop from a script of keys with no
   screen, and record a session to attach to a bug report →
   **[docs/scripting.md](docs/scripting.md)**

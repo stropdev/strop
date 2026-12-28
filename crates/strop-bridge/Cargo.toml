@@ -15,4 +15,4 @@ mutant-frame-seq-stuck = []
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-tauten = { git = "https://github.com/tauten-dev/tauten", tag = "v2.0.3", features = ["serde"] }
+tauten.workspace = true

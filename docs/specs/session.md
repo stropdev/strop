@@ -11,7 +11,7 @@ A **session** is one running editor, and it is the only thing a presentation hol
 | engine | `strop-engine`: `Engine`, `Request`, `Notice`, `HostOutputs`, `View` | `AppEvent` (`editor/events.rs:37-75`); `HostOutputs` (`editor/frontend.rs`; clipboard reads and the deadline still separate); 69 `Editor` methods read during paint |
 | view | `strop-view`: `paint(&View, &mut Cells) -> Painted` | `crates/strop/src/render/`, called through `frame_capture::draw` (`render/frame_capture.rs:86`) |
 | server | `strop-server`: `Startup`, `Session`, `RequestSender`, `serve`, the drivers for headless, replay and bench | `startup.rs` prepares the editor and installs the ports; the terminal, `serve`, headless and the benchmark drive `Session` (#479). **today:** `draw` paints into a surface the caller owns and the tape's frame step is still `frame_capture` (#480); `Action`, `recorded_action` and `apply_recorded` are still in the engine |
-| presentation | the terminal program and `strop-gui`: depend on `strop-server` and `strop-bridge` only | `strop-editor` owns the CLI, terminal input and physical presenter, including the benchmark's sink; `strop-gui` uses only the bridge |
+| presentation | the terminal program (`strop-editor`): depends on `strop-server` and `strop-bridge` only | `strop-editor` owns the CLI, terminal input and physical presenter, including the benchmark's sink |
 
 ## Interface
 
@@ -133,7 +133,7 @@ While detached, the loop keeps running turns, so completions, language servers a
 
 **Drivers.** Headless turns script directives into requests and implements `settle` as "run turns until `Engine::pending()` is false". Replay starts a session whose scheduler has no ports and feeds it the recorded actions. The benchmark drives turns without a tape. None of them has its own event channel or its own shutdown order.
 
-**Dependencies.** The only workspace dependencies allowed for production and build code in `strop-editor` and `strop-gui` are `strop-server` and `strop-bridge`. `strop-gui` uses `strop-bridge` only. Tests may drive the engine directly.
+**Dependencies.** The only workspace dependencies allowed for production and build code in `strop-editor` are `strop-server` and `strop-bridge`. Tests may drive the engine directly.
 
 ## Invariants
 
