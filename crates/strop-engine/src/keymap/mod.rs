@@ -189,10 +189,6 @@ pub(crate) const SECTIONS: &[Section] = &[
         title: "Pickers",
     },
     Section {
-        id: "terminal",
-        title: "Terminal",
-    },
-    Section {
         id: "cmdline",
         title: "Command line",
     },
@@ -204,7 +200,7 @@ pub(crate) const SECTIONS: &[Section] = &[
 pub(crate) const CARD_GROUPS: &[(&str, &[&str])] = &[
     ("Find", &["f", "b", "/", "R", "e", "s", "S", "j"]),
     ("Code", &["a", "k", "d", "m", "u", "|"]),
-    ("Open", &["g", "t", "o", "w", "?"]),
+    ("Open", &["g", "o", "w", "?"]),
     (
         "Go to",
         &["d", "D", "y", "I", "ri", "rr", "s", "g", ";", ","],
@@ -222,7 +218,6 @@ pub(crate) const CARD_GROUPS: &[(&str, &[&str])] = &[
     ("List", &[]),
     ("Command", &[]),
     ("Folder", &[]),
-    ("Terminal", &[]),
     ("Match", &[]),
 ];
 

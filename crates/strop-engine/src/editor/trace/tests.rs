@@ -49,8 +49,8 @@ fn keys(editor: &mut Editor, text: &str) {
 
 fn complete(editor: &mut Editor, command: &str, text: &str) -> Event {
     let ticket = editor
-        .terminals
-        .shell_requests
+        .shell
+        .requests
         .values()
         .find(|intent| intent.command == command)
         .unwrap()
@@ -106,7 +106,7 @@ fn recorded_reordered_shell_outputs_keep_both_but_only_newest_focus() {
         .text()
         .lines()
         .any(|line| line == "A\n")));
-    assert!(replayed.terminals.shell_requests.is_empty());
+    assert!(replayed.shell.requests.is_empty());
 }
 
 /// A duplicated wire delivery is applied once, and undo after replay

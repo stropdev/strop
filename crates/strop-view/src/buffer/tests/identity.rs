@@ -304,20 +304,6 @@ fn single_pane_has_no_title_rule_and_no_active_bar() {
         "one pane has no title rule: {top:?}"
     );
     assert!(top.contains("fn main() {}"), "row 0 is content: {top:?}");
-
-    editor.terminal_fixture_at(
-        strop_workspace::ResourceLocation::local("/work".into()),
-        &[("$ echo hi", strop_terminal::model::Style::default())],
-        strop_terminal::model::Phase::Running,
-    );
-    editor.feed_text("i");
-    let grid = draw(&mut editor, 80, 12);
-    let top = row_symbols(&grid, 0, 0, 80).join("");
-    assert!(!top.contains('▌'), "one terminal pane has no bar: {top:?}");
-    assert!(
-        !top.contains("term://"),
-        "one terminal pane has no title rule: {top:?}"
-    );
 }
 
 #[test]
@@ -398,68 +384,6 @@ fn two_and_three_panes_mark_only_the_active_title_and_omit_inactive_carets() {
             }
         }
     }
-}
-
-#[test]
-fn terminal_pane_in_a_split_carries_the_active_bar() {
-    let root = tempfile::tempdir().unwrap();
-    let path = root.path().join("sample.rs");
-    std::fs::write(&path, "fn main() {}\n").unwrap();
-    let mut editor = Editor::new_in(
-        crate::editor::test_support::open_buffer(&path).unwrap(),
-        root.path().to_path_buf(),
-    );
-    let t = crate::style::Tokens::new(editor.theme());
-    let accent = t
-        .here(crate::style::AccentRole::ActivePaneBar)
-        .fg
-        .expect("accent ink");
-
-    editor.split_document(false, editor.current());
-    editor.terminal_fixture_at(
-        strop_workspace::ResourceLocation::local("/work".into()),
-        &[("$ echo hi", strop_terminal::model::Style::default())],
-        strop_terminal::model::Phase::Running,
-    );
-
-    // Active terminal pane in NORMAL mode, then TERMINAL input mode.
-    for input_mode in [false, true] {
-        if input_mode {
-            editor.feed_text("i");
-            assert!(editor.terminal_input_active());
-        }
-        let grid = draw(&mut editor, 80, 20);
-        let rects: Vec<_> = editor
-            .prepared_view()
-            .panes
-            .iter()
-            .map(|pane| pane.rect)
-            .collect();
-        assert_eq!(rects.len(), 2);
-        assert_eq!(grid[(rects[0].x, rects[0].y - 1)].symbol(), "─");
-        assert_eq!(grid[(rects[0].x, rects[0].y - 1)].fg, t.faint);
-        assert_eq!(grid[(rects[1].x, rects[1].y - 1)].symbol(), "▌");
-        assert_eq!(grid[(rects[1].x, rects[1].y - 1)].fg, accent);
-        assert_eq!(
-            grid[(rects[0].x + 6, rects[0].y)].bg,
-            t.base,
-            "inactive file pane draws no block cursor"
-        );
-    }
-
-    // Switching focus back to the file pane moves the bar to pane 1.
-    editor.focus_pane(0);
-    let grid = draw(&mut editor, 80, 20);
-    let rects: Vec<_> = editor
-        .prepared_view()
-        .panes
-        .iter()
-        .map(|pane| pane.rect)
-        .collect();
-    assert_eq!(grid[(rects[0].x, rects[0].y - 1)].symbol(), "▌");
-    assert_eq!(grid[(rects[0].x, rects[0].y - 1)].fg, accent);
-    assert_eq!(grid[(rects[1].x, rects[1].y - 1)].symbol(), "─");
-    assert_eq!(grid[(rects[1].x, rects[1].y - 1)].fg, t.faint);
 }
 
 #[test]

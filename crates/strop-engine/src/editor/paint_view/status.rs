@@ -9,15 +9,7 @@ use super::super::{Editor, LspPhase, Mode, Surface};
 
 pub(super) fn status_line(editor: &Editor) -> StatusLine {
     let buf = editor.buf();
-    let terminal_label = terminal_label(editor);
-    let terminal = terminal_label.is_some();
-    let (dir, name, terminal_folder) = match terminal_label {
-        Some((program, folder)) => (String::new(), program, Some(folder)),
-        None => {
-            let (dir, name) = file_display(editor);
-            (dir, name, None)
-        }
-    };
+    let (dir, name) = file_display(editor);
     let visual_lines = matches!(
         editor.mode(),
         Mode::Visual | Mode::VisualLine | Mode::VisualBlock
@@ -30,9 +22,7 @@ pub(super) fn status_line(editor: &Editor) -> StatusLine {
     let cursors = editor.sels().count();
     let commit = historical_commit(editor);
     let namespace = editor
-        .terminal_launch_location(editor.current())
-        .and_then(|l| l.filesystem.endpoint())
-        .or_else(|| editor.remote_endpoint())
+        .remote_endpoint()
         .map(|endpoint| format!("ssh:{}", endpoint.host()))
         .unwrap_or_default();
     let git_context = match commit {
@@ -49,14 +39,13 @@ pub(super) fn status_line(editor: &Editor) -> StatusLine {
     // readout (`27 items`, `3 of 9 · filter rs`).
     let indent = if let Some(summary) = editor.directory_summary() {
         summary
-    } else if terminal || (indent.width == config.tab_size && indent.style == config.indent_style) {
+    } else if indent.width == config.tab_size && indent.style == config.indent_style {
         String::new()
     } else {
         indent.label()
     };
     let rec = match editor.recording() {
         Some(register) => format!("rec @{register}"),
-        None if terminal && editor.terminal_capture_enabled() => "REC".to_owned(),
         None => String::new(),
     };
     StatusLine {
@@ -64,14 +53,13 @@ pub(super) fn status_line(editor: &Editor) -> StatusLine {
         rec: printable(rec),
         git_context: printable(git_context),
         namespace: printable(namespace),
-        worktree_dirty: !terminal
-            && commit.is_none()
+        worktree_dirty: commit.is_none()
             && (!editor.hunks().is_empty() || editor.hunks_untracked()),
-        staged_mark: !terminal && commit.is_none() && !editor.staged_hunks().is_empty(),
+        staged_mark: commit.is_none() && !editor.staged_hunks().is_empty(),
         dir: printable(dir),
         name: printable(name),
         dirty: buf.is_dirty() || editor.collection_unsaved(editor.current()),
-        readonly: buf.readonly && !terminal,
+        readonly: buf.readonly,
         multicursor: (cursors > 1).then(|| format!("{cursors}×")),
         scope: help_section(editor).or_else(|| {
             editor.scope_path().map(|path| {
@@ -81,15 +69,6 @@ pub(super) fn status_line(editor: &Editor) -> StatusLine {
         }),
         spec: printable(spec(editor)),
         visual_lines,
-        terminal: terminal_folder.map(|folder| {
-            Box::new(strop_paint::TerminalStatus {
-                folder,
-                phase: editor
-                    .terminal_phase(editor.current())
-                    .filter(|phase| !phase.live())
-                    .map(phase_label),
-            })
-        }),
         // Refusals remain in feedback and `:explain`, not on every frame.
         failed_servers: editor
             .lsp_statuses()
@@ -100,7 +79,7 @@ pub(super) fn status_line(editor: &Editor) -> StatusLine {
         line: buf.line_of(editor.head()).saturating_add(1),
         col: buf.col_of(editor.head()).saturating_add(1),
         lines: buf.last_content_line().saturating_add(1),
-        search: (!terminal).then(|| editor.search_position()).flatten(),
+        search: editor.search_position(),
         indent,
     }
 }
@@ -130,10 +109,6 @@ pub fn chip(editor: &Editor) -> Chip {
             _ => "SEARCH",
         };
         (label, ChipTone::Insert)
-    } else if editor.terminal_input_active() {
-        // TERMINAL is its own mode (0090 §4); NORMAL on a terminal buffer is
-        // plain NORMAL.
-        ("TERMINAL", ChipTone::Terminal)
     } else if editor.cmdline().is_open()
         || !editor.walker().prefix_display().is_empty()
         || !editor.walker().state.empty()
@@ -174,13 +149,6 @@ fn picker_label(kind: strop_picker::Kind) -> &'static str {
 /// preview (or its query error) beats the free pending line, which beats the
 /// walker's structural state. Messages are not grammar state.
 pub(super) fn spec(editor: &Editor) -> String {
-    if editor.terminal_phase(editor.current()).is_some() {
-        return if editor.cmdline().is_open() {
-            editor.cmdline().text().to_owned()
-        } else {
-            String::new()
-        };
-    }
     let preview = match editor.preview() {
         Ok(Some((_, spec))) => Some(spec),
         Ok(None) => None,
@@ -197,42 +165,6 @@ pub(super) fn spec(editor: &Editor) -> String {
                 .then(|| editor.walker().display())
         })
         .unwrap_or_default()
-}
-
-/// The address is still the buffer identity. The row names the launch,
-/// never a title or working directory reported by an untrusted child.
-pub(super) fn terminal_label(editor: &Editor) -> Option<(String, String)> {
-    editor
-        .terminal_document(editor.current())
-        .map(terminal_parts)
-}
-
-pub(crate) fn terminal_parts(terminal: &crate::editor::TerminalDocument) -> (String, String) {
-    let command = terminal.program.split_whitespace().next().unwrap_or("sh");
-    let name = std::path::Path::new(command)
-        .file_name()
-        .and_then(|name| name.to_str())
-        .unwrap_or(command);
-    let folder = terminal
-        .launch
-        .path
-        .file_name()
-        .unwrap_or_else(|| terminal.launch.path.as_os_str());
-    (
-        printable(name.to_owned()),
-        printable(format!("in {}", folder.to_string_lossy())),
-    )
-}
-
-fn phase_label(phase: &strop_terminal::model::Phase) -> &'static str {
-    use strop_terminal::model::Phase;
-    match phase {
-        Phase::Starting => "starting",
-        Phase::Running => "running",
-        Phase::Closing => "closing",
-        Phase::Exited { .. } => "exited",
-        Phase::Failed(_) => "failed",
-    }
 }
 
 /// In help the breadcrumb slot names the section the cursor is in (0112 §5,

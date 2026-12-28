@@ -9,7 +9,6 @@
 use super::*;
 use std::ffi::OsStr;
 use std::io::{BufRead as _, Write as _};
-use std::sync::mpsc;
 use strop_remote::exec::ExecHost;
 use strop_remote::{Expect, RemoteClient};
 use strop_workspace::RemoteFile;
@@ -17,7 +16,6 @@ use strop_workspace::RemoteFile;
 const WARMUP: usize = 3;
 const PATTERN: &str = "RemoteEndpoint";
 const BLAMED: &str = "crates/strop-remote/src/ssh.rs";
-const STALL: Duration = Duration::from_secs(30);
 
 struct Row {
     name: &'static str,
@@ -94,72 +92,6 @@ fn finite(host: &ExecHost, argv: &[&str], cwd: &Path) -> f64 {
     assert!(output.status.success(), "{output:?}");
     assert!(!output.stdout.is_empty());
     ms(started)
-}
-
-/// Pump a blocking reader onto a channel so every wait is bounded.
-fn pump(mut reader: impl std::io::Read + Send + 'static) -> mpsc::Receiver<Vec<u8>> {
-    let (sender, receiver) = mpsc::channel();
-    std::thread::spawn(move || {
-        let mut buffer = [0_u8; 4096];
-        while let Ok(count) = reader.read(&mut buffer) {
-            if count == 0 || sender.send(buffer[..count].to_vec()).is_err() {
-                break;
-            }
-        }
-    });
-    receiver
-}
-
-/// Accumulate output until `seen` holds; a stall names what arrived.
-fn wait_for(receiver: &mpsc::Receiver<Vec<u8>>, seen: impl Fn(&[u8]) -> bool) {
-    let mut output = Vec::new();
-    while !seen(&output) {
-        match receiver.recv_timeout(STALL) {
-            Ok(bytes) => output.extend(bytes),
-            Err(_) => panic!(
-                "terminal output stalled after {:?}",
-                String::from_utf8_lossy(&output)
-            ),
-        }
-    }
-}
-
-/// One local PTY pair (controller, peer) at 80x24.
-fn local_pty() -> (std::fs::File, std::fs::File) {
-    use std::os::fd::FromRawFd as _;
-    let (mut controller, mut peer) = (-1, -1);
-    let size = libc::winsize {
-        ws_row: 24,
-        ws_col: 80,
-        ws_xpixel: 0,
-        ws_ypixel: 0,
-    };
-    // SAFETY: openpty writes two fresh descriptors into the out
-    // pointers; name and termios are optional (null) and the winsize is
-    // a live local. std has no PTY API.
-    let status = unsafe {
-        libc::openpty(
-            &mut controller,
-            &mut peer,
-            std::ptr::null_mut(),
-            std::ptr::null(),
-            &size,
-        )
-    };
-    assert_eq!(status, 0, "openpty: {}", std::io::Error::last_os_error());
-    // SAFETY: the descriptor was just returned by openpty and is owned by
-    // nothing else; the File takes sole ownership.
-    let controller = unsafe { std::fs::File::from_raw_fd(controller) };
-    // SAFETY: the descriptor was just returned by openpty and is owned by
-    // nothing else; the File takes sole ownership.
-    let peer = unsafe { std::fs::File::from_raw_fd(peer) };
-    (controller, peer)
-}
-
-fn contains(haystack: &[u8], needle: &[u8]) -> bool {
-    haystack
-        .windows(needle.len())
-        .any(|window| window == needle)
 }
 
 #[test]
@@ -285,43 +217,9 @@ fn remote_latency_over_real_sshd() {
         }
     }
 
-    // `:terminal` is `ssh -tt` on a local PTY: one keystroke until its
-    // echo returns. The line is cancelled outside the timer before it
-    // can wrap.
-    let mut echo = Row {
-        name: ":terminal keystroke echo",
-        samples: Vec::new(),
-    };
-    let (local, peer) = local_pty();
-    let mut shell = host
-        .terminal(&os(&["env", "PS1=$ ", "/bin/sh"]), Some(&ws))
-        .stdin(Stdio::from(peer.try_clone().unwrap()))
-        .stdout(Stdio::from(peer.try_clone().unwrap()))
-        .stderr(Stdio::from(peer))
-        .spawn()
-        .unwrap();
-    let mut shell_in = local.try_clone().unwrap();
-    let shell_out = pump(local);
-    wait_for(&shell_out, |seen| contains(seen, b"$ "));
-    shell_in.write_all(b"echo READY\n").unwrap();
-    wait_for(&shell_out, |seen| contains(seen, b"\nREADY"));
-    for index in 0..(WARMUP + samples) {
-        let started = Instant::now();
-        shell_in.write_all(b"x").unwrap();
-        wait_for(&shell_out, |seen| seen.contains(&b'x'));
-        if index >= WARMUP {
-            echo.samples.push(ms(started));
-        }
-        if index % 16 == 15 || index + 1 == WARMUP + samples {
-            shell_in.write_all(b"\x03").unwrap();
-            wait_for(&shell_out, |seen| contains(seen, b"$ "));
-        }
-    }
-    shell_in.write_all(b"exit 0\n").unwrap();
-    assert!(shell.wait().unwrap().success());
     client.disconnect_all().unwrap();
 
-    let rows = [open, save, search, log, blame, echo, connect];
+    let rows = [open, save, search, log, blame, connect];
     let mut table = String::from("| Operation | p50 / p95 ms | N |\n|---|---|---|\n");
     for row in &rows {
         table.push_str(&format!(

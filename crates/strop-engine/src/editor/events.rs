@@ -83,10 +83,9 @@ impl Editor {
                 self.after_event(true);
             }
             Request::Focus(focused) => {
-                self.terminal_focus_changed(focused);
                 if focused {
-                    // git may have run in another window meanwhile
-                    self.refresh_status_buffers();
+                    // git or external tools may have run while suspended or in another window
+                    self.notify_rescan();
                 }
                 self.after_event(false);
             }
@@ -155,7 +154,6 @@ impl Editor {
             Completion::CompletionWake | Completion::ResumeInput
         );
         match completion {
-            Completion::TerminalUpdate(session) => self.handle_terminal_update(session),
             Completion::Notify => self.handle_notify(),
             Completion::CompletionWake => self.handle_completion(),
             Completion::Lsp(event) => {
@@ -173,7 +171,6 @@ impl Editor {
                 self.completion_language_changed();
             }
             Completion::Shell(r) => self.handle_shell_result(r),
-            Completion::Terminal(done) => self.handle_terminal_job(*done),
             Completion::Stdin(chunk) => self.handle_stdin(chunk),
             Completion::Io(event) => self.handle_io(event),
             Completion::RemoteCompletion(event) => self.handle_remote_completion(*event),
@@ -272,7 +269,6 @@ impl Editor {
         self.finishing = true;
         self.lsp_state.attach.enabled = false;
         self.lsp_stop_initializing();
-        self.stop_all_terminals();
         self.stop_remote_work();
         self.close_picker();
         // The watcher thread stops with the session.

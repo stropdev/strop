@@ -57,11 +57,6 @@ impl Editor {
                 .remote_endpoint()
                 .is_some_and(|current| current == endpoint),
             FeedbackOwner::RemoteControls => self.remote_endpoint().is_some(),
-            FeedbackOwner::Terminal {
-                session,
-                incarnation,
-                phase,
-            } => self.terminal_owner_matches(*session, *incarnation, *phase, document),
         }
     }
 
@@ -101,7 +96,6 @@ impl Editor {
                     _ => false,
                 }
             }
-            TypedAction::Terminal(action) => self.terminal_action_valid(action),
         }
     }
 
@@ -175,7 +169,6 @@ impl Editor {
             TypedAction::RetryRemote { operation, .. } => {
                 self.request_remote_control(operation);
             }
-            TypedAction::Terminal(action) => self.invoke_terminal_action(action),
         }
     }
 
@@ -200,8 +193,6 @@ impl Editor {
         match kind {
             FeedbackKind::Save => "save",
             FeedbackKind::Connection => "connection",
-            FeedbackKind::TerminalProcess => "terminal process",
-            FeedbackKind::TerminalHostControl => "terminal host control",
         }
     }
 }

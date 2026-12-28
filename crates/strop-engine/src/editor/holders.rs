@@ -139,7 +139,7 @@ pub(super) fn remap(
         lsp_state: _,
         picker_ranking: _,
         analysis: _,
-        terminals: _,
+        shell: _,
         cwd: _,
         workspaces: _,
         changes: _,

@@ -446,7 +446,6 @@ pub(super) const TABS: &[TabSpec] = &[
     TabSpec {
         title: "More",
         parts: &[
-            Source::Section("terminal"),
             Source::Rows("Remote", REMOTE),
             Source::Rows("Indentation", INDENTATION),
             Source::Rows("On screen", ON_SCREEN),

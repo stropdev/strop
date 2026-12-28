@@ -223,18 +223,17 @@ pub(crate) fn observe_frame_facts(
     };
     let grid = frame.buffer_mut();
     if let Some(started) = started {
-        let cell_hash =
-            (!editor.tape().content_omitted() && !editor.private_terminal_view()).then(|| {
-                let mut hash = std::collections::hash_map::DefaultHasher::new();
-                for cell in &grid.content {
-                    cell.symbol().hash(&mut hash);
-                    cell.fg.hash(&mut hash);
-                    cell.bg.hash(&mut hash);
-                    wire_style(cell.modifier).encode().hash(&mut hash);
-                    cell.skip.hash(&mut hash);
-                }
-                format!("{:016x}", hash.finish())
-            });
+        let cell_hash = {
+            let mut hash = std::collections::hash_map::DefaultHasher::new();
+            for cell in &grid.content {
+                cell.symbol().hash(&mut hash);
+                cell.fg.hash(&mut hash);
+                cell.bg.hash(&mut hash);
+                wire_style(cell.modifier).encode().hash(&mut hash);
+                cell.skip.hash(&mut hash);
+            }
+            Some(format!("{:016x}", hash.finish()))
+        };
         record(
             EventKind::Render,
             &json!({

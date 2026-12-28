@@ -70,7 +70,6 @@ impl Editor {
             pane.forget(closed);
         }
         self.retain_file_jumps(closed);
-        self.forget_terminal_document(closed);
         debug_assert!(
             !self.collections.values().any(|collection| collection
                 .excerpts
@@ -111,32 +110,6 @@ impl Editor {
         intent: CloseIntent,
     ) -> bool {
         self.remember_directory_view();
-        // `:q` on a running terminal hides it (Neovim: the job keeps
-        // running, `Space b` returns to it); `:bd!` is the kill (0090 §4).
-        // Only the last buffer refuses, and `:q!` there stops and quits.
-        if self
-            .terminal_phase(self.current())
-            .is_some_and(strop_terminal::model::Phase::live)
-        {
-            if let Some(next) = self
-                .mru
-                .iter()
-                .copied()
-                .find(|id| *id != self.current() && self.docs.get(*id).is_some())
-            {
-                self.switch_to(next);
-                self.mode = super::super::Mode::Normal;
-                self.message = "terminal hidden and still running; Space b returns to it".into();
-                return true;
-            }
-            if force {
-                self.stop_all_terminals();
-                self.should_quit = true;
-                return true;
-            }
-            self.message = "terminal is running — :q! stops it and quits, :bd! kills it".into();
-            return false;
-        }
         if !force && self.docs.len() == 1 && self.filesystem.unconfirmed() > 0 {
             self.message =
                 "some file changes are still unconfirmed; wait for the check, or :q! to force"
@@ -179,7 +152,6 @@ impl Editor {
             }
             self.switch_to(next);
             self.clamp_cursor();
-            self.restore_terminal_view(next);
             // a closing surface hands the cursor and view back to the
             // document it opened from — by id, no index math (0011 §1)
             if let Some(ret) = released

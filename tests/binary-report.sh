@@ -44,7 +44,7 @@ html = """const UNIT_DATA = [
   {"i": 0, "name": "libgit2-sys", "version": "0.1", "mode": "todo", "target": " build-script (libgit2-sys)", "start": 0.0, "duration": 1.5},
   {"i": 1, "name": "libgit2-sys", "version": "0.1", "mode": "run-custom-build", "target": "", "start": 1.5, "duration": 40.0},
   {"i": 2, "name": "libgit2-sys", "version": "0.1", "mode": "todo", "target": " libgit2-sys", "start": 41.5, "duration": 2.0},
-  {"i": 3, "name": "strop-terminal", "version": "0.1", "mode": "run-custom-build", "target": "", "start": 0.0, "duration": 90.0}
+  {"i": 3, "name": "strop-syntax", "version": "0.1", "mode": "run-custom-build", "target": "", "start": 0.0, "duration": 90.0}
 ];
 const CONCURRENCY_DATA = [];"""
 times = report.times_report(html)

@@ -208,11 +208,6 @@ impl super::Editor {
     /// deliberately browsed Directory, a terminal's launch location or an
     /// unbound remote resource scopes to its own exact location.
     pub(crate) fn current_workspace_root(&self) -> ResourceLocation {
-        if let Some(launch) = self.terminal_launch_location(self.current()) {
-            return self
-                .workspace_root_for(launch)
-                .unwrap_or_else(|| launch.clone());
-        }
         let context = self.directory_context();
         if let Some(root) = self.workspace_root_for(&context) {
             return root;

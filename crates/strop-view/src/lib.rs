@@ -73,9 +73,6 @@ pub(crate) mod style;
 mod tabline;
 #[cfg(test)]
 mod tabline_tests;
-mod terminal;
-#[cfg(test)]
-mod terminal_tests;
 #[cfg(test)]
 mod theme_tests;
 mod undo;
@@ -165,7 +162,7 @@ pub(crate) fn render(
         // pane geometry (heights feed the vertical viewport, widths the
         // horizontal origin) is decided per pane inside render_panes —
         // the full-area numbers were wrong in splits (0031 R6)
-        buffer::render_panes(view, &t, scratch, frame, area, &mut cursor);
+        buffer::render_panes(view, &t, scratch, frame, area);
         tabline::render(&view.tab_line, &t, frame, area);
         // The welcome screen is part of the pane layer: every card, the echo
         // row and the statusline paint over it, never the reverse.
@@ -173,7 +170,7 @@ pub(crate) fn render(
         echo::render(view.echo.as_ref(), view.caret, &t, frame, area);
     }
     cmdline::render(view.cmdline.as_ref(), &t, frame, area, &mut cursor);
-    let caret = if view.cmdline.is_none() && !view.focus.terminal_input && view.undo.is_none() {
+    let caret = if view.cmdline.is_none() && view.undo.is_none() {
         place_buffer_cursor(view, frame, &mut cursor)
     } else {
         None
@@ -257,7 +254,7 @@ impl Painter {
     pub fn paint_panes(&mut self, view: &View<'_>, frame: &mut Frame) {
         let area = frame.area();
         let t = Tokens::new(view.focus.theme);
-        buffer::render_panes(view, &t, &mut self.scratch, frame, area, &mut None);
+        buffer::render_panes(view, &t, &mut self.scratch, frame, area);
     }
 }
 

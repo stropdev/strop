@@ -57,25 +57,21 @@ fn every_editing_row_declares_each_or_one() {
     }
 }
 
-/// 0090 §4 / 0003 §5.7: the terminal section opens with how to open a
-/// terminal and names the one escape chord and the re-entry keys, all
-/// live in `?` — the way in and out can never be undiscoverable.
+/// #1172: embedded terminal rows are gone; `ctrl-z` suspend is live.
 #[test]
-fn terminal_section_opens_with_space_t_and_names_the_one_escape() {
-    let terminal: Vec<&Binding> = BINDINGS
-        .iter()
-        .filter(|b| b.sections.contains(&"terminal"))
-        .collect();
-    assert_eq!(terminal.first().map(|b| b.keys), Some("space t"));
-    for keys in ["space t", "ctrl-\\ ctrl-n", "i I a A"] {
-        assert!(
-            terminal.iter().any(|b| b.live && b.keys == keys),
-            "terminal row {keys:?} has no live row in the terminal section"
-        );
-    }
-    assert!(terminal
-        .iter()
-        .all(|b| !b.keys.contains("ctrl-4") && !b.keys.contains("f2")));
+fn suspend_is_live_and_embedded_terminal_section_is_removed() {
+    assert!(
+        BINDINGS.iter().all(|b| !b.sections.contains(&"terminal")),
+        "embedded terminal section should be removed"
+    );
+    assert!(
+        BINDINGS.iter().all(|b| b.keys != "space t"),
+        "space t terminal split should be removed"
+    );
+    assert!(
+        BINDINGS.iter().any(|b| b.live && b.keys == "ctrl-z"),
+        "ctrl-z suspend should be live in BINDINGS"
+    );
 }
 
 /// The notation expands: leaders glue, alternatives fan out, a

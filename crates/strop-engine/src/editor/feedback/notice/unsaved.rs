@@ -90,8 +90,7 @@ fn keep_current(doc: &Document) -> KeyHint {
         }
         DocumentSource::Surface(_)
         | DocumentSource::Output { .. }
-        | DocumentSource::Help { .. }
-        | DocumentSource::Terminal(_) => hint(":ls!", "buffers"),
+        | DocumentSource::Help { .. } => hint(":ls!", "buffers"),
     }
 }
 

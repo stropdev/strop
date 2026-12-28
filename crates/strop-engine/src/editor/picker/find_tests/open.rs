@@ -1,6 +1,5 @@
 use super::*;
 use strop_picker::Listing;
-use strop_terminal::model::Phase;
 
 #[test]
 fn ignored_open_files_survive_the_walk_and_join_by_native_path_only_once() {
@@ -54,68 +53,6 @@ fn ctrl_x_closes_the_current_buffer_but_never_a_disk_row_or_a_different_owner() 
     assert!(!e.should_quit);
     assert!(e.docs.get(first).is_none());
     assert_eq!(rows(&e), ["[scratch]"]);
-}
-
-#[test]
-fn live_terminal_matches_only_its_name_and_cannot_be_closed_from_files() {
-    let (_root, mut e) = project(&["shell.rs", "note.txt"]);
-    let file = e.open_fixture(&e.cwd.join("note.txt")).unwrap();
-    let terminal = e.terminal_fixture(&[("sample", Default::default())], Phase::Running);
-    e.switch_to(file);
-    e.open_picker(Listing::Files);
-    e.wait_picker();
-    assert_eq!(
-        selected(&e),
-        "shell.rs",
-        "no previous file: prefer an inventory file"
-    );
-    e.feed_text("sh");
-    e.wait_picker();
-    assert_eq!(selected(&e), "sh");
-    e.feed(Key::CtrlX);
-    assert!(e.message().contains("sh is running"));
-    assert!(e.terminal_document(terminal).is_some());
-    e.feed(Key::CtrlU);
-    e.feed_text("running");
-    e.wait_picker();
-    assert!(rows(&e).is_empty());
-}
-
-#[test]
-fn an_empty_files_query_does_not_accept_a_terminal_before_the_walk_delivers() {
-    let (_root, mut e) = project(&["next.txt"]);
-    let scratch = e.current();
-    e.terminal_fixture(&[("sample", Default::default())], Phase::Running);
-    e.switch_to(scratch);
-    let ticket = own_files_stream(&mut e);
-    settle_ranking(&mut e);
-    e.feed(Key::Enter);
-    assert!(e.picker_open());
-    assert_eq!(e.current(), scratch);
-    e.handle_picker_event(PickerEvent {
-        ticket,
-        msg: PickerMsg::Items(vec![file("next.txt")].into()),
-    });
-    settle_ranking(&mut e);
-    e.wait_io().unwrap();
-    assert_eq!(e.buf().path, Some(e.cwd.join("next.txt")));
-}
-
-#[test]
-fn no_file_does_not_mean_accept_the_terminal_instead() {
-    let (_root, mut e) = project(&[]);
-    let scratch = e.current();
-    let sh = e.terminal_fixture(&[("sample", Default::default())], Phase::Running);
-    e.switch_to(scratch);
-    e.open_picker(Listing::Files);
-    e.wait_picker();
-    e.feed(Key::Enter);
-    assert!(e.picker_open());
-    assert_eq!(e.current(), scratch);
-    assert!(e.message().contains("no file"));
-    e.feed_text("sh<cr>");
-    e.wait_picker();
-    assert_eq!(e.current(), sh);
 }
 
 #[test]

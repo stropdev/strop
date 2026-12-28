@@ -43,21 +43,6 @@ fn next_returns_each_recorded_action_then_none_at_the_end() {
 }
 
 #[test]
-fn an_omitted_private_boundary_refuses_even_the_preceding_actions() {
-    let tape = Tape::replay(vec![
-        Node::Action {
-            tick: Tick::default(),
-            value: json!("before"),
-        },
-        Node::Opaque {
-            scope: "terminal".into(),
-        },
-        Node::End,
-    ]);
-    refused(tape.next::<Value>(), "private content was omitted");
-}
-
-#[test]
 fn consecutive_actions_can_share_a_millisecond() {
     let tick = Tick {
         monotonic_ms: 42,
@@ -198,7 +183,6 @@ fn values_are_compared_as_recorded_not_as_nothing() {
 struct Probe {
     captures: Cell<bool>,
     nodes: RefCell<Vec<Node>>,
-    stops: Cell<u32>,
     host: Tick,
 }
 
@@ -207,7 +191,6 @@ impl Probe {
         Rc::new(Self {
             captures: Cell::new(captures),
             nodes: RefCell::new(Vec::new()),
-            stops: Cell::new(0),
             host: Tick {
                 monotonic_ms: 50,
                 unix_seconds: 1_000,
@@ -225,10 +208,6 @@ impl TapeSink for Probe {
     }
     fn record_node(&self, node: &Node) {
         self.nodes.borrow_mut().push(node.clone());
-    }
-    fn stop_content_capture(&self) {
-        self.stops.set(self.stops.get() + 1);
-        self.captures.set(false);
     }
     fn mark_incomplete(&self, _message: &'static str) {}
     fn host_tick(&self) -> Tick {
@@ -345,64 +324,6 @@ fn emit_records_content_only_while_the_sink_captures() {
     let tape = Tape::with_sink(probe.clone());
     tape.finish().unwrap();
     assert_eq!(probe.count(|n| matches!(n, Node::End)), 1);
-}
-
-#[test]
-fn emit_records_the_opaque_marker_even_when_capture_is_off() {
-    let probe = Probe::new(false);
-    let tape = Tape::with_sink(probe.clone());
-    tape.omit_content("private").unwrap();
-    assert_eq!(probe.count(|n| matches!(n, Node::Opaque { .. })), 1);
-}
-
-#[test]
-fn omit_content_marks_once_stops_capture_and_blocks_later_content() {
-    let probe = Probe::new(true);
-    let tape = Tape::with_sink(probe.clone());
-    assert!(!tape.content_omitted());
-    tape.omit_content("private").unwrap();
-    tape.omit_content("private").unwrap();
-    assert!(tape.content_omitted());
-    assert_eq!(probe.count(|n| matches!(n, Node::Opaque { .. })), 1);
-    assert_eq!(probe.stops.get(), 1, "capture stops once");
-    // content after the boundary is withheld, the End still lands
-    probe.captures.set(true);
-    assert!(!tape.observes());
-    tape.seed(&json!(1)).unwrap();
-    assert_eq!(probe.count(|n| matches!(n, Node::Seed { .. })), 0);
-    tape.finish().unwrap();
-    assert_eq!(probe.count(|n| matches!(n, Node::End)), 1);
-}
-
-#[test]
-fn omit_content_is_refused_in_replay_and_after_a_fault() {
-    let replaying = Tape::replay(vec![]);
-    refused(
-        replaying.omit_content("private"),
-        "unrecorded private boundary",
-    );
-    let tape = Tape::new();
-    tape.set_tick(Tick {
-        monotonic_ms: 5,
-        unix_seconds: 0,
-    })
-    .unwrap();
-    assert!(tape.set_tick(Tick::default()).is_err());
-    assert!(tape.omit_content("private").is_err());
-    assert!(!tape.content_omitted());
-}
-
-#[cfg(feature = "test-support")]
-#[test]
-fn a_fixture_tape_records_its_own_nodes_and_never_stops_a_sink() {
-    let tape = Tape::fixture(|_, _| Ok(json!(null)));
-    tape.omit_content("private").unwrap();
-    assert!(matches!(
-        tape.fixture_nodes().as_slice(),
-        [Node::Opaque { .. }]
-    ));
-    assert!(!tape.observes(), "opaque beats the fixture");
-    assert!(Tape::fixture(|_, _| Ok(json!(null))).observes());
 }
 
 #[test]

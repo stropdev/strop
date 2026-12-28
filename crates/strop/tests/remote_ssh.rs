@@ -14,8 +14,6 @@ mod filesystem;
 mod git;
 #[path = "remote_ssh/search.rs"]
 mod search;
-#[path = "remote_ssh/terminal.rs"]
-mod terminal;
 #[path = "remote_ssh/writes.rs"]
 mod writes;
 

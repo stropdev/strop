@@ -171,6 +171,11 @@ impl Editor {
         self.should_quit = true;
     }
 
+    /// Request a TUI suspend (`Ctrl-Z`, `:suspend`, `:stop`).
+    pub fn request_suspend(&mut self) {
+        self.shell.suspend_requested = true;
+    }
+
     /// What the engine asks of its host now: the one-shot outputs are taken
     /// (a repaint request coalesces until taken), the state outputs are read.
     pub fn host_outputs(&mut self) -> frontend::HostOutputs {
@@ -179,26 +184,13 @@ impl Editor {
             repaint: std::mem::take(&mut self.needs_repaint),
             cursor_style: self.cursor_style(),
             mouse_capture: self.mouse_capture(),
+            suspend: std::mem::take(&mut self.shell.suspend_requested),
             quit: self.should_quit,
         }
     }
 
     pub(crate) fn cursor_style(&self) -> frontend::CursorStyle {
         use frontend::{CursorShape, CursorStyle};
-        use strop_terminal::model::CursorShape as Embedded;
-        if self.input_owner() == InputOwner::Terminal {
-            if let Some(frame) = self.terminal_frame(self.current()) {
-                let cursor = frame.cursor;
-                return CursorStyle {
-                    shape: match cursor.shape {
-                        Embedded::Bar => CursorShape::Bar,
-                        Embedded::Underline => CursorShape::Underline,
-                        Embedded::Block | Embedded::HollowBlock => CursorShape::Block,
-                    },
-                    blinking: cursor.blinking && cursor.shape != Embedded::HollowBlock,
-                };
-            }
-        }
         let shape = if self.input_normal() {
             CursorShape::Block
         } else if self.picker_open()

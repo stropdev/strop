@@ -111,43 +111,6 @@ impl Thumb {
     }
 }
 
-/// One terminal pane: viewport position only (0064 §1) over the
-/// projection's bounded history — no Git overlay, no illusion of
-/// infinity, nothing when the history fits.
-pub(super) fn terminal(
-    terminal: Option<&std::sync::Arc<strop_terminal::model::Frame>>,
-    t: &Tokens,
-    output: &mut ratatui::Frame,
-    rect: Rect,
-) {
-    let track_h = usize::from(rect.height);
-    if rect.width == 0 || track_h == 0 {
-        return;
-    }
-    let Some(frame) = terminal else {
-        return;
-    };
-    let total = frame.rows.len();
-    let rows = usize::from(reserved(rect).height);
-    if total <= rows {
-        return;
-    }
-    let thumb = Thumb {
-        track_h,
-        visible: rows,
-        scrollable: total - rows,
-    };
-    let span = thumb.span(frame.history_rows);
-    thumb.paint(
-        output,
-        rect.x + rect.width - 1,
-        rect.y,
-        &span,
-        t.scrollbar_thumb(),
-        rgb(frame.palette.background),
-    );
-}
-
 /// Fractional, monotonic line→row mapping: stable under resize, and
 /// wrapped and unwrapped layouts agree because it maps the document's
 /// own line space, not rendered rows.
@@ -157,10 +120,6 @@ fn line_to_row(line: usize, total: usize, track_h: usize) -> usize {
         return 0;
     }
     ((line as f64 / total.max(1) as f64) * (track_h - 1) as f64).round() as usize
-}
-
-fn rgb(value: strop_terminal::model::Rgb) -> Color {
-    Color::Rgb(value.red, value.green, value.blue)
 }
 
 #[cfg(test)]
@@ -206,7 +165,6 @@ mod value_tests {
                 cursor: 0,
                 view_top: 0,
                 hscroll: DisplayColumn::new(0),
-                terminal_input: false,
                 overlays: true,
                 bounds: strop_paint::prepared::WindowBounds::Complete,
             },
@@ -218,8 +176,6 @@ mod value_tests {
             lines,
             signs: Some(signs),
             marks: &strop_paint::marks::NoMarks,
-            terminal: None,
-            terminal_input: false,
             overlays: over.clone(),
         };
         let view = PaneView {
@@ -229,7 +185,6 @@ mod value_tests {
             view_top: 0,
             hscroll: DisplayColumn::new(0),
             overlays: true,
-            terminal: None,
             marks: &strop_paint::marks::NoMarks,
             now: 0,
             over: &over,

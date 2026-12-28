@@ -60,8 +60,6 @@ pub(super) fn paint_content(
     }
     // the text column's first cell in the row
     let x0 = out.at();
-    // a terminal buffer's cells carry their own styles
-    let terminal = view.terminal;
     let mut syn_idx = style
         .syn_spans
         .partition_point(|span| span.end <= start + checkpoint.byte.get());
@@ -87,11 +85,6 @@ pub(super) fn paint_content(
         let mut cell = Style::default().fg(style.row_fg.unwrap_or(t.text));
         if let Some(bg) = style.row_bg {
             cell = cell.bg(bg);
-        }
-        if let Some((frame, terminal)) =
-            terminal.and_then(|frame| Some((frame, frame.cell_at_byte(pos)?)))
-        {
-            cell = cell.patch(crate::terminal::style(terminal.style, &frame.palette));
         }
         while syn_idx < style.syn_spans.len() && style.syn_spans[syn_idx].end <= pos {
             syn_idx += 1;
@@ -203,11 +196,9 @@ pub(super) fn paint_content(
                 cell = cell.bg(t.flash);
             }
             // Resolve contrast only once the last overlay has chosen the plane.
-            // A terminal application owns its colours. The base plane is already
-            // checked in the palette tests; avoid WCAG arithmetic on ordinary text.
-            if terminal.is_none() {
-                cell = t.readable_source(cell);
-            }
+            // The base plane is already checked in the palette tests; avoid
+            // WCAG arithmetic on ordinary text.
+            cell = t.readable_source(cell);
         }
         if !visible.complete || is_tab(&grapheme) {
             // the layout owns tab width: glyph and caret can't disagree

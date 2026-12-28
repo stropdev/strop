@@ -16,7 +16,6 @@
 
 use strop_trace::ContentPolicy;
 
-use super::trace::drive::Action;
 use super::{DocumentSource, Editor};
 
 /// The host-effect families whose records cross a capture or
@@ -76,9 +75,6 @@ impl EffectTarget {
 pub(crate) struct EffectPolicy {
     /// `--log-content`: full diagnostic/forensic content capture.
     pub content: ContentPolicy,
-    /// `--log-terminal-content` (0055): terminal output stays private
-    /// without this second opt-in.
-    pub terminal_capture: bool,
     /// `:recover consent remote` (AR04): remote drafts may persist.
     pub remote_consent: bool,
 }
@@ -142,10 +138,6 @@ pub(crate) fn persistence_admitted(policy: &EffectPolicy, target: EffectTarget) 
 pub(crate) fn target_of(source: &DocumentSource) -> EffectTarget {
     match source {
         DocumentSource::Remote(_) => EffectTarget::Ssh,
-        DocumentSource::Terminal(terminal) => match &terminal.launch.filesystem {
-            strop_workspace::Filesystem::Local => EffectTarget::Local,
-            strop_workspace::Filesystem::Remote(_) => EffectTarget::Ssh,
-        },
         _ => EffectTarget::Local,
     }
 }
@@ -161,17 +153,8 @@ impl Editor {
             } else {
                 ContentPolicy::Metadata
             },
-            terminal_capture: self.terminals.capture,
             remote_consent: self.recovery.consent_remote,
         }
-    }
-
-    /// Tape admission of one driver action: the forensic stream exists
-    /// only under the full-content opt-in; inside it the 0055 terminal
-    /// classification remains the one private boundary. Reuses the
-    /// terminal classifier; does not replace it.
-    pub(crate) fn tape_action_private(&self, action: &Action) -> bool {
-        self.private_terminal_action(action)
     }
 }
 
@@ -185,7 +168,6 @@ mod tests {
     fn policy(content: ContentPolicy) -> EffectPolicy {
         EffectPolicy {
             content,
-            terminal_capture: false,
             remote_consent: false,
         }
     }
@@ -240,7 +222,6 @@ mod tests {
     fn default_policy_withholds_everything() {
         let policy = EffectPolicy::default();
         assert_eq!(policy.content, ContentPolicy::Metadata);
-        assert!(!policy.terminal_capture);
         assert!(!policy.remote_consent);
         for family in FAMILIES {
             for target in TARGETS {
@@ -253,39 +234,5 @@ mod tests {
         }
         assert!(persistence_admitted(&policy, EffectTarget::Local));
         assert!(!persistence_admitted(&policy, EffectTarget::Ssh));
-    }
-
-    #[test]
-    fn terminal_target_comes_from_its_launch_namespace() {
-        let mut editor = Editor::new_in(strop_core::Buffer::from_text("origin"), "/host".into());
-        let document = editor.terminal_fixture_at(
-            strop_workspace::ResourceLocation::remote(
-                strop_workspace::RemoteEndpoint::parse("ssh://fixture").unwrap(),
-                "/srv".into(),
-            ),
-            &[("safe", strop_terminal::model::Style::default())],
-            strop_terminal::model::Phase::Running,
-        );
-        assert_eq!(target_of(&editor.doc(document).source), EffectTarget::Ssh);
-    }
-
-    /// 0057 VF15: the terminal capture opt-in is a SECOND grant — the
-    /// content opt-in alone never admits terminal content (0055's
-    /// boundary reuses this classifier rather than duplicating it).
-    #[test]
-    fn terminal_capture_needs_its_own_opt_in() {
-        let content_only = EffectPolicy {
-            content: ContentPolicy::Full,
-            terminal_capture: false,
-            remote_consent: false,
-        };
-        assert!(!content_only.terminal_capture);
-        // The observation family's reason names the second opt-in.
-        let class = classify(
-            &content_only,
-            EffectFamily::Observation,
-            EffectTarget::Local,
-        );
-        assert!(class.reason.contains("terminal capture opt-in"));
     }
 }

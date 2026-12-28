@@ -72,7 +72,6 @@ fn key_row(editor: &Editor) -> Option<KeyRow> {
                 hint("q", "stop", 0),
             ],
         )),
-        InputOwner::Terminal => Some(terminal(editor)),
         InputOwner::UndoBrowser
             if editor
                 .places
@@ -222,46 +221,6 @@ fn folder(editor: &Editor) -> Option<KeyRow> {
         }
     }
     Some(row)
-}
-
-fn terminal(editor: &Editor) -> KeyRow {
-    let hints = if editor.terminal_prefix_hint().is_some() {
-        vec![
-            KeyHint {
-                short: Some(("ctrl-n", "editor")),
-                ..hint("ctrl-n", "back to the editor keys", 0)
-            },
-            hint("any other key", "sends to child", 1),
-        ]
-    } else {
-        vec![KeyHint {
-            short: Some(("ctrl-\\ ctrl-n", "editor")),
-            ..hint("ctrl-\\ ctrl-n", "back to the editor keys", 0)
-        }]
-    };
-    let mut row = keys(chip(editor), hints);
-    row.context = status::terminal_label(editor);
-    row.recording = editor.terminal_capture_enabled();
-    row.right = match editor
-        .terminal_launch_location(editor.current())
-        .and_then(|l| l.filesystem.endpoint())
-    {
-        Some(endpoint) => Some(printable_text(format!("ssh:{}", endpoint.host())).into_owned()),
-        None => editor
-            .git()
-            .and_then(|git| git.head_branch.as_ref())
-            .map(|branch| printable_text(branch.as_str()).into_owned()),
-    };
-    let (line, col) = editor
-        .terminal_frame(editor.current())
-        .map_or((1, 1), |frame| {
-            (
-                usize::from(frame.cursor.row).saturating_add(1),
-                usize::from(frame.cursor.column).saturating_add(1),
-            )
-        });
-    row.position = Some(format!("{line}:{col}"));
-    row
 }
 
 fn picker(editor: &Editor) -> Option<KeyRow> {
@@ -756,96 +715,6 @@ mod tests {
         e.feed_text("kq");
         assert!(matches!(bottom_row(&e), Some(BottomRow::Status(_))));
         e.fixture_set_hover_card(Some("docs".into())).unwrap();
-        assert!(matches!(bottom_row(&e), Some(BottomRow::Status(_))));
-    }
-
-    #[test]
-    fn terminal_key_row_advertises_escape_chord_and_ignores_program_title() {
-        use strop_core::frontend_input::{Input, KeyCode, KeyEvent, Modifiers};
-        use strop_git::{GitContext, RepoTarget};
-        use strop_terminal::model::{Phase, Style};
-
-        let mut e = Editor::new_in(Buffer::from_text("origin\n"), "/w".into());
-        e.fixture_set_git(Some(GitContext {
-            repo: RepoTarget::Local {
-                workdir: "/w".into(),
-            },
-            head_sha: None,
-            head_branch: Some("main".into()),
-        }));
-        let doc = e.terminal_fixture_at(
-            strop_workspace::ResourceLocation::local("/w/tally".into()),
-            &[("$ ", Style::default())],
-            Phase::Running,
-        );
-        // Normal mode on a terminal buffer uses the ordinary modeline, never the key row.
-        let Some(BottomRow::Status(status)) = bottom_row(&e) else {
-            panic!("expected Normal status row on terminal buffer");
-        };
-        assert_eq!(status.mode_chip.label, "NORMAL");
-        assert_eq!(status.name, "sh");
-        assert_eq!(
-            status.terminal.as_deref().map(|t| t.folder.as_str()),
-            Some("in tally")
-        );
-
-        // Entering TERMINAL mode switches the bottom row to the shared KeyRow.
-        e.feed_text("i");
-        assert_eq!(e.input_owner(), InputOwner::Terminal);
-        e.terminal_fixture_title(doc, "spoofed-child-title");
-        assert_eq!(e.terminal_title(doc), Some("spoofed-child-title"));
-        let Some(BottomRow::Keys(row)) = bottom_row(&e) else {
-            panic!("expected TERMINAL key row");
-        };
-        assert_eq!(row.chip.label, "TERMINAL");
-        assert_eq!(row.chip.tone, ChipTone::Terminal);
-        assert_eq!(row.context, Some(("sh".into(), "in tally".into())));
-        assert_eq!(row.right.as_deref(), Some("main"));
-        assert_eq!(row.position.as_deref(), Some("1:1"));
-        assert_eq!(
-            row.hints,
-            vec![KeyHint {
-                keys: "ctrl-\\ ctrl-n",
-                label: "back to the editor keys".into(),
-                short: Some(("ctrl-\\ ctrl-n", "editor")),
-                rank: 0,
-            }]
-        );
-
-        // While Ctrl-\ pends, the row offers Ctrl-N at rank 0 and fallthrough at rank 1.
-        let ctrl = |editor: &mut Editor, ch: char| {
-            let code = KeyCode::Char(ch);
-            editor.handle_app_event(crate::editor::events::Request::Input(Input::Key(
-                KeyEvent {
-                    code,
-                    modifiers: Modifiers {
-                        control: true,
-                        ..Default::default()
-                    },
-                    ..KeyEvent::press(code)
-                },
-            )));
-        };
-        ctrl(&mut e, '\\');
-        let Some(BottomRow::Keys(pending)) = bottom_row(&e) else {
-            panic!("expected pending TERMINAL key row");
-        };
-        assert_eq!(
-            pending.hints,
-            vec![
-                KeyHint {
-                    keys: "ctrl-n",
-                    label: "back to the editor keys".into(),
-                    short: Some(("ctrl-n", "editor")),
-                    rank: 0,
-                },
-                hint("any other key", "sends to child", 1),
-            ]
-        );
-
-        // Completing Ctrl-N returns to Normal mode and the ordinary modeline.
-        ctrl(&mut e, 'n');
-        assert_eq!(e.input_owner(), InputOwner::Document);
         assert!(matches!(bottom_row(&e), Some(BottomRow::Status(_))));
     }
 }

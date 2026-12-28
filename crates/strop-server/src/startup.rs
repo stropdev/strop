@@ -15,7 +15,6 @@ pub struct Startup {
     pub path: Option<FileLocation>,
     pub readonly: bool,
     pub stdin: bool,
-    pub terminal_capture: bool,
     pub theme: Option<ThemeId>,
 }
 
@@ -71,12 +70,6 @@ impl Startup {
             driver == Driver::Headless && self.stdin,
         )?;
         let editor = &mut initial.editor;
-        editor.set_terminal_capture(self.terminal_capture);
-        if driver != Driver::Terminal {
-            editor
-                .set_terminal_keyboard(strop_terminal::model::SUPPORTED_KEYBOARD_FLAGS)
-                .map_err(io::Error::other)?;
-        }
         let (configuration, error) = config::load();
         editor.set_theme(self.theme.unwrap_or(configuration.theme));
         editor.set_config(configuration);
@@ -206,10 +199,6 @@ pub(crate) fn editor_in_process_cwd(buffer: Buffer) -> editor::Editor {
     });
     // Git's libgit2 and `git` process live in the I/O crate; the engine only knows the port.
     crate::git::install_with_caps(&mut editor, caps.wall_clock, caps.git_subprocess);
-    // The terminal's PTYs and emulator live in the I/O crate, wired in by the
-    // server; the engine only knows the port (#532).
-    #[cfg(feature = "terminal")]
-    crate::terminal::install_with_caps(&mut editor, caps.monotonic_clock);
     editor
 }
 

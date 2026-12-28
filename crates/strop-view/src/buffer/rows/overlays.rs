@@ -93,7 +93,6 @@ mod value_tests {
             view_top: 0,
             hscroll: DisplayColumn::new(0),
             overlays: true,
-            terminal: None,
             marks,
             now: 0,
             over,

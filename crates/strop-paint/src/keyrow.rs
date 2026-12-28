@@ -310,11 +310,11 @@ mod tests {
     }
 
     #[test]
-    fn terminal_key_row_drops_context_before_keys_at_narrow_widths() {
+    fn context_key_row_drops_context_before_keys_at_narrow_widths() {
         let row = KeyRow {
             chip: Chip {
-                label: "TERMINAL",
-                tone: ChipTone::Terminal,
+                label: "INSERT",
+                tone: ChipTone::Insert,
             },
             context: Some(("sh".into(), "in tally".into())),
             hints: vec![KeyHint {

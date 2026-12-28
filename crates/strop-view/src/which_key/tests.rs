@@ -210,7 +210,7 @@ fn descriptions_never_clip_mid_grapheme() {
 
 #[test]
 fn overflow_reads_an_exact_count_in_the_key_column() {
-    for (prefix, count) in [(" ", 8), ("g", 30)] {
+    for (prefix, count) in [(" ", 7), ("g", 30)] {
         let mut e = Editor::new(Buffer::from_text("x\n"));
         e.feed_text(prefix);
         let grid = card_grid(&mut e, 48, 30);

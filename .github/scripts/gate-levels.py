@@ -79,22 +79,24 @@ def main() -> int:
     if ranked != sorted(ranked, key=order.index):
         errors.append(f"clean is not in join order: {clean}")
 
+    members = {}
+    for member in tomllib.loads((root / "Cargo.toml").read_text())["workspace"]["members"]:
+        name = tomllib.loads((root / member / "Cargo.toml").read_text())["package"]["name"]
+        members[name] = root / member
+
     if args.base:
         try:
             base_text = subprocess.run(
                 ["git", "-C", str(root), "show", f"{args.base}:Cargo.toml"],
                 check=True, capture_output=True, text=True,
             ).stdout
-            dropped = sorted(set(gate_table(base_text).get("clean", [])) - set(clean))
+            # Retired workspace crates no longer exist; only surviving crates cannot fall back.
+            dropped = sorted((set(gate_table(base_text).get("clean", [])) & set(members)) - set(clean))
             if dropped:
                 errors.append(f"crates left the clean list (a level can't fall back): {dropped}")
         except subprocess.CalledProcessError:
             print(f"note: no Cargo.toml at {args.base}; clean-list comparison skipped", file=sys.stderr)
 
-    members = {}
-    for member in tomllib.loads((root / "Cargo.toml").read_text())["workspace"]["members"]:
-        name = tomllib.loads((root / member / "Cargo.toml").read_text())["package"]["name"]
-        members[name] = root / member
     allowed = set(gate.get("edge_deps", []))
     for crate in gate.get("presentation", []):
         extra = sorted(workspace_deps(root, members[crate]) - allowed)

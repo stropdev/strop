@@ -29,8 +29,6 @@ pub enum InputOwner {
     RecoveryOffer,
     /// The undo-tree browser.
     UndoBrowser,
-    /// Physical input belongs to an embedded child, before grammar normalization.
-    Terminal,
     /// The document itself: mode dispatch (insert/visual/normal).
     Document,
 }
@@ -59,9 +57,6 @@ impl Editor {
         }
         if self.recovery.offer.is_some() {
             return InputOwner::RecoveryOffer;
-        }
-        if self.terminal_input_active() {
-            return InputOwner::Terminal;
         }
         if self.hover_card.is_some() {
             return InputOwner::HoverCard;
@@ -130,10 +125,6 @@ impl Editor {
                     self.feed_document(key);
                 }
             }
-            InputOwner::Terminal => {
-                self.message =
-                    "terminal input needs physical events; use keys or input in scripts".into();
-            }
         }
     }
 
@@ -152,16 +143,6 @@ impl Editor {
 
     /// The mode machine: insert/visual/normal dispatch.
     pub(crate) fn feed_document(&mut self, key: Key) {
-        // Terminal-input entry is a bare-key interception: a walker
-        // mid-sequence (mark absorber, register, operator) keeps its
-        // grammar — `ma` sets a mark, it never opens the PTY (0065 W2).
-        if self.mode == Mode::Normal
-            && self.walker.idle()
-            && matches!(key, Key::Char('i' | 'I' | 'a' | 'A'))
-            && self.enter_terminal_input()
-        {
-            return;
-        }
         match self.mode {
             Mode::Insert => self.feed_insert(key),
             Mode::Visual | Mode::VisualLine | Mode::VisualBlock => self.feed_visual(key),

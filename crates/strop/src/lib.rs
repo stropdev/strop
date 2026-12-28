@@ -45,12 +45,10 @@ fn launch() -> Result<(), Box<dyn Error>> {
         &arguments,
         options.trace_path.as_deref(),
         options.content,
-        options.terminal_capture,
         matches!(options.command, cli::Command::Headless { .. }),
         || {
             execute(
                 options.command,
-                options.terminal_capture,
                 options.theme,
                 options.bridge_log.as_deref(),
             )
@@ -60,7 +58,6 @@ fn launch() -> Result<(), Box<dyn Error>> {
 
 fn execute(
     command: cli::Command,
-    terminal_capture: bool,
     theme_flag: Option<ThemeId>,
     bridge_log: Option<&std::path::Path>,
 ) -> Result<(), Box<dyn Error>> {
@@ -78,7 +75,7 @@ fn execute(
         }
         cli::Command::Update { check_only } => update::update(check_only)?,
         cli::Command::Session(command) => {
-            session_command::run(command, terminal_capture, theme_flag, bridge_log)?;
+            session_command::run(command, theme_flag, bridge_log)?;
         }
         cli::Command::Replay { trace } => {
             // `strop replay --script LOG | head` closes the pipe early;
@@ -102,7 +99,6 @@ fn execute(
                 path,
                 readonly,
                 stdin,
-                terminal_capture,
                 theme: theme_flag,
             };
             strop_server::run_script(startup, &script, 100, 30, &mut io::stdout().lock())?;
@@ -126,7 +122,6 @@ fn execute(
                 path,
                 readonly,
                 stdin,
-                terminal_capture,
                 theme: theme_flag,
             };
             match bridge {
@@ -239,10 +234,6 @@ fn print_help() {
             (
                 "    --log-content",
                 "include file text in the recording (sensitive)",
-            ),
-            (
-                "    --log-terminal-content",
-                "also terminal keys and output",
             ),
             ("-h, --help", "print help"),
             ("-V, --version", "print version"),

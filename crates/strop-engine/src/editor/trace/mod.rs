@@ -22,14 +22,7 @@ thread_local! { static INPUT_DEPTH: Cell<usize> = const { Cell::new(0) }; }
 pub(crate) struct InputScope;
 impl InputScope {
     pub(crate) fn enter(editor: &Editor, key: Key) -> Option<Self> {
-        if !enabled()
-            || editor.tape.content_omitted()
-            || editor.private_terminal_prompt()
-            || editor
-                .panes
-                .get(editor.active_pane)
-                .is_some_and(|pane| editor.private_terminal_document(pane.doc))
-        {
+        if !enabled() {
             return None;
         }
         let depth = INPUT_DEPTH.with(|value| {
@@ -64,8 +57,8 @@ impl InputScope {
     }
 }
 /// A mouse report from the frontend, on the tape like a key (mouse RFC §1).
-pub(crate) fn record_mouse(editor: &Editor, event: strop_core::frontend_input::MouseEvent) {
-    if !enabled() || editor.tape.content_omitted() {
+pub(crate) fn record_mouse(_editor: &Editor, event: strop_core::frontend_input::MouseEvent) {
+    if !enabled() {
         return;
     }
     #[derive(Serialize)]
@@ -137,6 +130,7 @@ pub(crate) fn replay_token(key: Key) -> String {
         Key::CtrlL => "<c-l>".into(),
         Key::CtrlQ => "<c-q>".into(),
         Key::CtrlS => "<c-s>".into(),
+        Key::CtrlZ => "<c-z>".into(),
         Key::Alt(letter) => format!("<m-{letter}>"),
     }
 }

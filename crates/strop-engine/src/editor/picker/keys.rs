@@ -134,7 +134,7 @@ impl Editor {
             Key::CtrlX if matches!(glue.picker.kind, Kind::Files | Kind::Buffers) => {
                 super::close::selected(self);
             }
-            Key::CtrlD | Key::CtrlX => {}
+            Key::CtrlD | Key::CtrlX | Key::CtrlZ => {}
             Key::Backspace => {
                 if glue.picker.input_normal() {
                     // vim: BS in normal mode is h — a pure motion, so

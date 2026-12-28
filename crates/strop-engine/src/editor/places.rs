@@ -87,7 +87,6 @@ impl Pane {
     /// A new explicit destination has no saved selection to inherit.
     pub(crate) fn bind(&mut self, id: DocumentId, target: Option<&Document>) {
         self.doc = id;
-        self.terminal_input = false;
         self.desired_column = None;
         // The live view replaces this entry when it leaves again.
         let own = self

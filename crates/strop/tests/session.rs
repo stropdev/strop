@@ -266,31 +266,6 @@ fn a_vanished_window_detaches_and_the_session_goes_on() {
     second.shows("kept");
 }
 
-/// A terminal started in the session keeps running with no window, and what it printed is on
-/// the screen of the next one. Needs the embedded terminal: without it nothing reads the FIFO.
-#[cfg(feature = "terminal")]
-#[test]
-fn a_running_terminal_keeps_running_while_detached() {
-    let env = Env::new();
-    let fifo = env.path().join("go");
-    assert!(Command::new("mkfifo")
-        .arg(&fifo)
-        .status()
-        .unwrap()
-        .success());
-    let _serve = Serve::start(&env, "build", &[]);
-    let mut first = Window::attach(&env, "build", DETACH);
-    first.chars(":terminal sh -c 'read x < go; echo BUILD_FINISHED_OK'");
-    first.key(KeyCode::Enter);
-    first.shows("terminal");
-    first.send(Client::Detach);
-    assert_eq!(first.next_bye().kind, ByeKind::Detached);
-    // the build finishes while nobody is attached
-    release(&fifo);
-    let mut second = Window::attach(&env, "build", DETACH);
-    second.shows("BUILD_FINISHED_OK");
-}
-
 /// A second attach takes over: the first gets `Bye(Detached, "attached elsewhere")` and
 /// exits, a refused connection displaces no one, and what the first typed is still there.
 #[test]
@@ -463,31 +438,6 @@ fn the_socket_directory_is_mode_0700() {
     for path in [env.path().join("run/strop"), env.sockets()] {
         let mode = fs::metadata(&path).unwrap().permissions().mode();
         assert_eq!(mode & 0o777, 0o700, "{}", path.display());
-    }
-}
-
-/// Writes a line into the FIFO the terminal's command waits on. Opening a FIFO for writing
-/// blocks until it has a reader, so this opens it non-blocking and retries until a deadline:
-/// a terminal that never started fails the test instead of hanging it.
-#[cfg(feature = "terminal")]
-fn release(fifo: &Path) {
-    use std::{io::Write, os::unix::fs::OpenOptionsExt};
-    let deadline = Instant::now() + Duration::from_secs(20);
-    loop {
-        match fs::OpenOptions::new()
-            .write(true)
-            .custom_flags(libc::O_NONBLOCK)
-            .open(fifo)
-        {
-            Ok(mut writer) => {
-                writer.write_all(b"go\n").unwrap();
-                return;
-            }
-            Err(e) if e.raw_os_error() == Some(libc::ENXIO) && Instant::now() < deadline => {
-                thread::sleep(Duration::from_millis(20));
-            }
-            Err(e) => panic!("the terminal never read {}: {e}", fifo.display()),
-        }
     }
 }
 

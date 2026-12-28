@@ -14,7 +14,7 @@ mod tests;
 
 pub use model::{
     FeedbackId, FeedbackLifecycle, FeedbackOwner, FeedbackRecord, FeedbackReference,
-    FeedbackSeverity, TerminalFeedbackPhase,
+    FeedbackSeverity,
 };
 
 pub(crate) use model::{FeedbackEvent, FeedbackKind, SaveRetry, TypedAction};

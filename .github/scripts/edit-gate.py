@@ -29,8 +29,7 @@ ALLOWED = {
 }
 CORE = "crates/strop-core/"
 # `strop-rope-edit` holds the only calls of `Rope::insert` and `Rope::remove`
-# for document ropes; `strop-terminal/src/projection.rs` builds a side rope for
-# terminal projection. Its two callers: the rewrite of a document's rope and
+# in the workspace. Its two callers: the rewrite of a document's rope and
 # the replay onto a scratch rope.
 ROPE_EDIT = re.compile(r"\bstrop_rope_edit\b")
 ROPE_EDIT_CALLERS = {
@@ -40,7 +39,6 @@ ROPE_EDIT_CALLERS = {
 DIRECT_ROPE_MUT = re.compile(r"\bRope::(?:insert|remove)\b")
 ROPE_MUT_ALLOWED = {
     "crates/strop-rope-edit/src/lib.rs",
-    "crates/strop-terminal/src/projection.rs",
 }
 
 

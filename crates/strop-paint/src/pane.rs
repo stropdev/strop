@@ -1,8 +1,5 @@
-//! One prepared pane as the paint model sees it: its title rule and, for a
-//! live terminal, its frame. The text surface behind a pane is still read
-//! from the engine until the rows move over.
-
-use std::sync::Arc;
+//! One prepared pane as the paint model sees it: its title rule and
+//! text surface.
 
 use strop_core::id::DocumentId;
 use strop_git::conflict::{at_line, Conflict};
@@ -14,13 +11,10 @@ use crate::CellRect;
 pub struct PaneTitle<'a> {
     /// The document's label, workspace-relative where it can be.
     pub name: std::borrow::Cow<'a, str>,
-    /// A terminal's `term://` identity: one name, clipped from its end.
-    pub terminal: bool,
     /// The authority and directory survive clipping (an outside or remote
-    /// resource, or a terminal).
+    /// resource).
     pub retain_authority: bool,
     pub dirty: bool,
-    /// Read-only, except a terminal, which is read-only by nature.
     pub readonly: bool,
     /// The tab width the rule's cells are laid out with.
     pub tab: usize,
@@ -128,18 +122,12 @@ pub struct PanePaint<'a> {
     /// The changed lines of the pane's document, when its hunks are live:
     /// only the current document's are, another pane shows the thumb alone.
     pub signs: Option<&'a dyn crate::hunks::SignLines>,
-    /// The document the pane's rows paint from; `None` for a terminal pane
-    /// or a vanished document.
+    /// The document the pane's rows paint from; `None` for a vanished document.
     pub body: Option<PaneBody<'a>>,
     /// What the pane paints over its rows (only the driven pane has any).
     pub overlays: crate::overlays::Overlays<'a>,
     /// Diagnostics and Git signs, line by line.
     pub marks: &'a dyn crate::marks::LineMarks,
-    /// The document's published terminal frame, if it is a terminal: a
-    /// terminal pane paints it whole, a text pane takes cell styles from it.
-    pub terminal: Option<&'a Arc<strop_terminal::model::Frame>>,
-    /// The pane paints the live terminal instead of text.
-    pub terminal_input: bool,
 }
 
 impl std::fmt::Debug for PanePaint<'_> {

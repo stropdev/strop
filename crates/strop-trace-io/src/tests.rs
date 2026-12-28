@@ -774,26 +774,6 @@ mod fixture_tests {
     }
 }
 
-#[test]
-fn a_content_stop_ends_content_capture_but_not_recording() {
-    let _session = SESSION.lock();
-    let directory = tempfile::tempdir().unwrap();
-    let path = directory.path().join("stop.jsonl");
-    let session = start(
-        &path,
-        TraceOptions {
-            content: ContentPolicy::Full,
-            ..TraceOptions::default()
-        },
-    )
-    .unwrap();
-    assert!(capture_content());
-    stop_content_capture();
-    assert!(!capture_content());
-    assert!(enabled());
-    session.finish().unwrap();
-}
-
 mod tape_divergence {
     use super::*;
     use replay::{Node, Tape};
@@ -960,51 +940,6 @@ mod tape_divergence {
             let tape = fixture();
             assert!(tape.check(&Unserializable).is_err());
         }
-
-        #[test]
-        fn omitting_content_on_a_fixture_leaves_a_live_capture_alone() {
-            let _session = SESSION.lock();
-            let directory = tempfile::tempdir().unwrap();
-            let session = start(
-                &directory.path().join("omit.jsonl"),
-                TraceOptions {
-                    content: ContentPolicy::Full,
-                    ..TraceOptions::default()
-                },
-            )
-            .unwrap();
-            assert!(capture_content());
-            let tape = fixture();
-            tape.omit_content("scope").unwrap();
-            assert!(tape.content_omitted());
-            assert!(capture_content());
-            session.finish().unwrap();
-        }
-    }
-
-    #[test]
-    fn omitting_content_marks_the_tape_once_and_stops_a_live_capture() {
-        let _session = SESSION.lock();
-        let directory = tempfile::tempdir().unwrap();
-        let path = directory.path().join("omit.jsonl");
-        let session = start(
-            &path,
-            TraceOptions {
-                content: ContentPolicy::Full,
-                ..TraceOptions::default()
-            },
-        )
-        .unwrap();
-        let tape = Tape::with_sink(crate::global_sink());
-        tape.omit_content("scope").unwrap();
-        tape.omit_content("scope").unwrap();
-        assert!(tape.content_omitted());
-        assert!(!capture_content());
-        session.finish().unwrap();
-        let text = std::fs::read_to_string(&path).unwrap();
-        assert_eq!(text.matches("\"opaque\"").count(), 1, "{text}");
-        let replayed = Tape::replay(Vec::new());
-        assert!(replayed.omit_content("scope").is_err());
     }
 }
 

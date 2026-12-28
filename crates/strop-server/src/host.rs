@@ -10,6 +10,9 @@ pub trait Frontend {
     fn repaint_all(&mut self);
     fn cursor_style(&mut self, style: CursorStyle) -> io::Result<()>;
     fn mouse_capture(&mut self, on: bool) -> io::Result<()>;
+    fn suspend(&mut self) -> io::Result<()> {
+        Ok(())
+    }
 }
 
 /// Apply one step before taking the next, including the step that quits.
@@ -20,6 +23,7 @@ pub fn apply(outputs: HostOutputs, frontend: &mut impl Frontend) -> io::Result<b
         repaint,
         cursor_style,
         mouse_capture,
+        suspend,
         quit,
     } = outputs;
     // Preserve the terminal's write order. Cursor changes are staged for paint.
@@ -31,6 +35,9 @@ pub fn apply(outputs: HostOutputs, frontend: &mut impl Frontend) -> io::Result<b
         frontend.repaint_all();
     }
     frontend.cursor_style(cursor_style)?;
+    if suspend {
+        frontend.suspend()?;
+    }
     Ok(quit)
 }
 

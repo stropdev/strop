@@ -18,6 +18,17 @@ use super::{Document, Editor};
 #[cfg(test)]
 pub(crate) use jobs::ProcessOutput;
 pub use jobs::{ShellIntent, ShellKey, ShellResult};
+use std::collections::HashMap;
+
+/// In-flight shell jobs (`:!cmd`, `:[range]!cmd`, `:r !cmd`) and which
+/// display job may still switch the active view on completion.
+#[derive(Default)]
+pub(crate) struct ShellState {
+    pub(crate) focus: Option<strop_core::worker::WorkerId>,
+    pub(crate) requests: HashMap<strop_core::worker::WorkerId, ShellIntent>,
+    /// `Ctrl-Z` / `:suspend` / `:stop` requests a TUI process suspend (`SIGTSTP`).
+    pub(crate) suspend_requested: bool,
+}
 
 /// The shell jobs' way onto the scheduler's channel.
 #[derive(Clone)]
@@ -94,7 +105,7 @@ impl Editor {
                 "command_bytes":cmd.len(),"cwd":self.cwd.to_string_lossy(),
             }),
         });
-        self.terminals.shell_focus = Some(request);
+        self.shell.focus = Some(request);
         self.message = format!("sh: {cmd} …");
         self.launch_shell(intent, None, issued);
     }
@@ -256,7 +267,7 @@ impl Editor {
         };
         // the tape records the whole intent, as it did before tickets
         let recorded = intent.clone();
-        self.terminals.shell_requests.insert(request, intent);
+        self.shell.requests.insert(request, intent);
         let tx = self.shell_tx.clone();
         let job = crate::effect::EngineJob::spawning(operation, &recorded, move |failure| {
             if let Some(failure) = failure {
@@ -292,7 +303,7 @@ impl Editor {
     /// calls this at `feed_inner` entry; the `:!`/`|` dispatch that
     /// wants the switch registers afterwards and re-arms it).
     pub(crate) fn revoke_shell_focus(&mut self) {
-        self.terminals.shell_focus = None;
+        self.shell.focus = None;
     }
 
     /// A closed document invalidates its pipe owners (a reused arena
@@ -301,21 +312,21 @@ impl Editor {
     /// buffers are editor-owned. Main calls this from the document
     /// close path before removal.
     pub(crate) fn shell_document_closed(&mut self, document: strop_core::id::DocumentId) {
-        if let Some(focus) = self.terminals.shell_focus {
+        if let Some(focus) = self.shell.focus {
             let origin_lost = self
-                .terminals
-                .shell_requests
+                .shell
+                .requests
                 .get(&focus)
                 .is_some_and(|intent| {
                     matches!(&intent.ticket.key, ShellKey::Display { origin, .. } if *origin == document)
                 });
             if origin_lost {
-                self.terminals.shell_focus = None;
+                self.shell.focus = None;
             }
         }
         let stale: Vec<_> = self
-            .terminals
-            .shell_requests
+            .shell
+            .requests
             .values()
             .filter(|intent| {
                 matches!(&intent.ticket.key, ShellKey::Pipe { document: d, .. } if *d == document)
@@ -323,7 +334,7 @@ impl Editor {
             .map(|intent| intent.ticket.request)
             .collect();
         for request in stale {
-            self.terminals.shell_requests.remove(&request);
+            self.shell.requests.remove(&request);
             self.scheduler.cancel(request, CancelReason::OwnerClosed);
         }
     }
@@ -339,15 +350,15 @@ impl Editor {
             return;
         }
         if !self
-            .terminals
-            .shell_requests
+            .shell
+            .requests
             .get(&request)
             .is_some_and(|intent| intent.ticket == result.ticket)
         {
             trace::services::rejected("shell", "request already settled or cancelled");
             return;
         }
-        let Some(intent) = self.terminals.shell_requests.remove(&request) else {
+        let Some(intent) = self.shell.requests.remove(&request) else {
             return;
         };
         if self.docs.is_empty() {
@@ -359,14 +370,14 @@ impl Editor {
                 revision,
                 focus,
             } => {
-                let may_focus = self.terminals.shell_focus == Some(focus)
+                let may_focus = self.shell.focus == Some(focus)
                     && self.current() == origin
                     && self
                         .docs
                         .get(origin)
                         .is_some_and(|d| d.buf().revision() == revision);
-                if self.terminals.shell_focus == Some(focus) {
-                    self.terminals.shell_focus = None;
+                if self.shell.focus == Some(focus) {
+                    self.shell.focus = None;
                 }
                 let (output, status) = match result.outcome {
                     Outcome::Success(output) => (output, "completed (exit 0)".to_string()),

@@ -66,6 +66,7 @@ mod panes;
 pub(crate) mod picker;
 mod places;
 pub mod prepare;
+mod presentation;
 mod privacy;
 pub mod recovery;
 mod registers;
@@ -77,9 +78,6 @@ mod snippet;
 mod structural_indent;
 pub(crate) mod symbols;
 pub mod tabs;
-pub(crate) mod terminal;
-pub use terminal::TerminalDocument;
-mod presentation;
 mod theme;
 pub mod transact;
 mod undo;
@@ -211,7 +209,7 @@ pub struct Editor {
     pub(crate) retained_search: Option<PickerGlue>,
     pub(crate) picker_ranking: picker::ranking::State,
     pub(crate) analysis: analysis::AnalysisState,
-    pub(crate) terminals: terminal::State,
+    pub(crate) shell: shell::ShellState,
     pub(crate) cwd: PathBuf,
     /// Selected project contexts, keyed by exact filesystem namespace and root.
     pub(crate) workspaces: workspaces::WorkspaceRegistry,
@@ -370,7 +368,7 @@ impl Editor {
             notify: notify::NotifyState::default(),
             picker_ranking: picker::ranking::State::default(),
             analysis: analysis::AnalysisState::new(engine_sender.clone()),
-            terminals: terminal::State::new(engine_sender.clone()),
+            shell: shell::ShellState::default(),
             scheduler,
             focus_epoch: 0,
             finishing: false,

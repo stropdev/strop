@@ -31,9 +31,6 @@ pub(super) fn render_title_rule(
 ) {
     let name = title.name.as_ref();
     let w = usize::from(rect.width);
-    // A terminal buffer is read-only by nature, not by flag: `[RO]` would
-    // say nothing (0090 §4); the model already left the flag off.
-    let is_terminal = title.terminal;
     let readonly = title.readonly;
     // `▌ N ` (active) or `─ N ` (inactive) + name + flags + ` ──`: the flags
     // and the rule are reserved before the name clips, so focus, dirty and
@@ -52,29 +49,18 @@ pub(super) fn render_title_rule(
     let retain_authority = title.retain_authority;
     // The title is the pane's heading (0088 §2 "File names"): authority
     // muted, directory secondary, name bold. An inactive pane is all
-    // muted, the name still bold; a terminal's `term://` identity is one
-    // name, clipped from its end.
-    let label = if is_terminal {
-        crate::file_name::Label::local(name)
-    } else {
-        crate::file_name::Label::parse(name)
-    };
+    // muted, the name still bold.
+    let label = crate::file_name::Label::parse(name);
     // the trailing ` ──` is reserved only while the whole name fits; a
     // tight pane spends every cell on identity instead
     let closes = fixed + label.width() + 3 <= w;
     let budget = w.saturating_sub(fixed + if closes { 3 } else { 0 });
-    let label = if is_terminal {
-        crate::file_name::Label::local(strop_paint::clip::clip_end(&label.path, budget))
-    } else if retain_authority {
+    let label = if retain_authority {
         label.clipped(budget)
     } else {
         crate::file_name::Label::local(strop_paint::clip::path_suffix(&label.path, budget))
     };
-    let (dir, leaf) = if is_terminal {
-        ("", label.path.as_ref())
-    } else {
-        crate::file_name::split(&label.path)
-    };
+    let (dir, leaf) = crate::file_name::split(&label.path);
     let border = Style::default().fg(if active { t.muted } else { t.faint });
     let ink = Style::default().fg(if active { t.text } else { t.muted });
     let (dir_ink, leaf_ink) = if active {
@@ -252,7 +238,6 @@ mod value_tests {
     fn title(name: &str, dirty: bool) -> PaneTitle<'_> {
         PaneTitle {
             name: name.into(),
-            terminal: false,
             retain_authority: false,
             dirty,
             readonly: false,
@@ -319,47 +304,6 @@ mod value_tests {
         let grid = terminal.backend().buffer();
         assert_eq!(grid[(0, 0)].fg, t.faint);
         assert_eq!(grid[(29, 0)].fg, t.faint);
-    }
-
-    #[test]
-    fn terminal_title_rule_carries_the_active_bar_when_focused() {
-        let term = PaneTitle {
-            name: "term:///work//1:sh".into(),
-            terminal: true,
-            retain_authority: true,
-            dirty: false,
-            readonly: false,
-            tab: 4,
-        };
-        let t = tokens();
-        let accent = t.here(AccentRole::ActivePaneBar).fg.unwrap();
-        for active in [true, false] {
-            let mut terminal = Terminal::new(TestBackend::new(36, 4)).unwrap();
-            let mut scratch = Scratch::default();
-            terminal
-                .draw(|frame| {
-                    render_title_rule(
-                        &t,
-                        &mut scratch,
-                        frame,
-                        Rect::new(0, 1, 36, 3),
-                        1,
-                        &term,
-                        active,
-                    );
-                })
-                .unwrap();
-            let line = row(&terminal, 0, 36);
-            let grid = terminal.backend().buffer();
-            if active {
-                assert!(line.starts_with("▌ 2 term:///work//1:sh"), "{line:?}");
-                assert_eq!(grid[(0, 0)].fg, accent);
-            } else {
-                assert!(line.starts_with("─ 2 term:///work//1:sh"), "{line:?}");
-                assert_eq!(grid[(0, 0)].fg, t.faint);
-            }
-            assert!(!line.contains("[RO]"), "{line:?}");
-        }
     }
 
     #[test]

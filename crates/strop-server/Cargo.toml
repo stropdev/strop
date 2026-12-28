@@ -6,13 +6,6 @@ edition.workspace = true
 license.workspace = true
 publish = false
 
-[features]
-# The embedded terminal's I/O crate (PTY, emulator), wired into the editor by
-# `terminal::install` (#532). Off, the build needs no Zig and the editor's
-# terminal commands answer "built without terminal support".
-default = ["terminal"]
-terminal = ["dep:strop-terminal-io"]
-
 [dependencies]
 strop-bridge = { path = "../strop-bridge" }
 strop-engine = { path = "../strop-engine", default-features = false }
@@ -28,8 +21,6 @@ strop-git-io = { path = "../strop-git-io" }
 strop-workspace = { path = "../strop-workspace" }
 strop-picker = { path = "../strop-picker" }
 strop-picker-io = { path = "../strop-picker-io" }
-strop-terminal = { path = "../strop-terminal" }
-strop-terminal-io = { path = "../strop-terminal-io", optional = true }
 ratatui = "0.29"
 serde_json = "1"
 toml = "0.8"

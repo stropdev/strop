@@ -19,7 +19,6 @@ pub(crate) fn chip(chip: &Chip, t: &Tokens) -> (String, Style) {
     let style = match chip.tone {
         ChipTone::Normal => Style::default().fg(t.secondary),
         ChipTone::Insert => filled(t.mode_insert),
-        ChipTone::Terminal => filled(t.mode_terminal),
         ChipTone::Pending => filled(t.mode_pending),
         ChipTone::Visual => filled(t.mode_visual),
     };

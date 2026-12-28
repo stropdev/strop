@@ -150,9 +150,6 @@ pub(crate) fn ex_view(editor: &mut Editor, call: &ExCall<'_>) -> ExResult {
 pub(crate) fn ex_set(editor: &mut Editor, call: &ExCall<'_>) -> ExResult {
     match call.arg {
         "noro" | "noreadonly" => {
-            if editor.terminal_document(editor.current()).is_some() {
-                return Err("terminal buffer is read-only — i enters TERMINAL mode".into());
-            }
             if editor
                 .directory()
                 .is_some_and(|source| source.draft.as_ref().is_none_or(|draft| !draft.editable()))

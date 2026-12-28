@@ -437,29 +437,6 @@ fn the_first_file_replaces_the_scratch_in_a_parked_pane() {
     assert!(well_formed(&e));
 }
 
-/// A terminal whose job ends while parked: on return it is not in
-/// TERMINAL input.
-#[test]
-fn a_terminal_that_ends_while_parked_comes_back_in_normal() {
-    let dir = tempfile::tempdir().unwrap();
-    let mut e = Editor::new_in(Buffer::from_text("origin"), dir.path().to_owned());
-    let terminal = e.terminal_fixture(
-        &[("$", strop_terminal::model::Style::default())],
-        strop_terminal::model::Phase::Running,
-    );
-    assert!(e.enter_terminal_input());
-    let other = e
-        .docs
-        .try_insert(Document::scratch(Buffer::from_text("other")))
-        .unwrap();
-    open(&mut e, Pane::fresh(other, Default::default()));
-    e.terminal_fixture_exit(terminal, 0);
-    assert!(e.tabs.panes().all(|pane| !pane.terminal_input));
-    go(&mut e, 0);
-    assert_eq!(e.current(), terminal);
-    assert!(!e.terminal_input_active());
-}
-
 /// A loaned file shown only in a parked tab page is shown: closing the
 /// collection that loaned it keeps it open.
 #[test]

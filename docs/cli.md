@@ -46,7 +46,6 @@ Scripts, recordings and replay are described in
 | `--theme NAME` | colour theme for this run (see [Themes](editor.md#themes)) |
 | `--log[=PATH]` | record this session to a file, for a bug report (`STROP_LOG=PATH` works too; without PATH the file is `strop-log.jsonl`) |
 | `--log-content` | include file text in the recording (sensitive) |
-| `--log-terminal-content` | also what you type and see in terminals |
 | `-h`, `--help` / `-V`, `--version` | help and version |
 
 `--log=PATH` uses the exact filename, including non-UTF-8 bytes.

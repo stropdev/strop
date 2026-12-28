@@ -109,18 +109,13 @@ fn help_buffer_lists_every_section_and_searches() {
         missing.is_empty(),
         "dispatchable Ex commands missing from generated help: {missing:?}"
     );
-    // 0090 §4: the terminal section opens with how to open one and
-    // names the one escape chord — discoverable from `?` alone.
-    for row in ["space t", ":terminal", "ctrl-\\ ctrl-n", ":bd!"] {
-        assert!(text.contains(row), "help lost the {row} terminal row");
-    }
     assert!(
-        !text.contains("ctrl-4"),
-        "help still lists the deleted Ctrl-4 chord"
+        text.contains("ctrl-z") && text.contains(":sus[pend]"),
+        "help should advertise ctrl-z / :suspend"
     );
     assert!(
-        !text.contains("terminal-refresh"),
-        "help still lists :terminal-refresh"
+        !text.contains("space t") && !text.contains(":terminal"),
+        "help still lists removed embedded terminal entries"
     );
     assert!(
         text.contains(":explain") && text.contains("LSP readiness/failures"),

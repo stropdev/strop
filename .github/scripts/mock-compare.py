@@ -340,9 +340,6 @@ def capture_one(spec, script, roles):
         steps.write_text(f"resize {width} {height}\n" + setup + (DATA / script).read_text())
         log = tmp / "frame.jsonl"
         args = [STROP, "headless", steps, f"--log={log}", "--log-content"]
-        # Only explicitly named synthetic terminal fixtures in the temporary HOME.
-        if script in spec.get("terminal_capture", []):
-            args.append("--log-terminal-content")
         if "file" in spec:
             args.append(spec["file"])
         subprocess.run(args, cwd=cwd, env=env, stdout=subprocess.DEVNULL, check=True, timeout=60)

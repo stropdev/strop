@@ -377,7 +377,6 @@ pub(super) fn replace_buffer(original: Editor, text: &str) -> io::Result<Editor>
         original.cwd().to_owned(),
     );
     editor.inherit_worker_roots(&original);
-    editor.set_terminal_host(original.terminal_host());
     editor.set_git_service(original.git_service());
     if let Some(io) = original.picker_io() {
         editor.set_picker_io(io);
@@ -386,9 +385,5 @@ pub(super) fn replace_buffer(original: Editor, text: &str) -> io::Result<Editor>
     editor.set_theme(original.theme());
     editor.set_state_dir(original.state_dir().map(std::path::PathBuf::from));
     editor.set_message(original.message().to_owned());
-    editor.set_terminal_capture(original.terminal_capture_enabled());
-    editor
-        .set_terminal_keyboard(original.terminal_keyboard_flags())
-        .map_err(io::Error::other)?;
     Ok(editor)
 }

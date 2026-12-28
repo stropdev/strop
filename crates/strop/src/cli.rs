@@ -75,7 +75,6 @@ pub(super) struct Options {
     pub(super) command: Command,
     pub(super) trace_path: Option<PathBuf>,
     pub(super) content: ContentPolicy,
-    pub(super) terminal_capture: bool,
     /// `--bridge-log=FILE`: the wire log of `--ui-stdio` (docs/specs/bridge.md).
     pub(super) bridge_log: Option<PathBuf>,
     /// `--theme NAME`: session-start palette override over the
@@ -91,7 +90,6 @@ fn parse_with_log(args: Vec<OsString>, log: Option<OsString>) -> Result<Options,
     let mut args = args.into_iter().peekable();
     let mut trace_path = log.filter(|p| !p.is_empty()).map(PathBuf::from);
     let mut content = ContentPolicy::Metadata;
-    let mut terminal_capture = false;
     let mut readonly = false;
     let mut initial_line = None;
     let mut theme = None;
@@ -171,11 +169,6 @@ fn parse_with_log(args: Vec<OsString>, log: Option<OsString>) -> Result<Options,
                 }
                 "--log-content" => {
                     content = ContentPolicy::Full;
-                    continue;
-                }
-                "--log-terminal-content" => {
-                    content = ContentPolicy::Full;
-                    terminal_capture = true;
                     continue;
                 }
                 "config"
@@ -280,12 +273,7 @@ fn parse_with_log(args: Vec<OsString>, log: Option<OsString>) -> Result<Options,
         (None, None) => None,
     };
     if content == ContentPolicy::Full && trace_path.is_none() {
-        return Err(if terminal_capture {
-            "--log-terminal-content requires --log or STROP_LOG"
-        } else {
-            "--log-content requires --log or STROP_LOG"
-        }
-        .into());
+        return Err("--log-content requires --log or STROP_LOG".into());
     }
     if (command.is_some() || replay.is_some()) && (operand.is_some() || stdin) {
         return Err("this command does not take an editor file or stdin operand".into());
@@ -321,7 +309,6 @@ fn parse_with_log(args: Vec<OsString>, log: Option<OsString>) -> Result<Options,
         command,
         trace_path,
         content,
-        terminal_capture,
         bridge_log,
         theme,
     })
@@ -422,11 +409,6 @@ mod tests {
         }
         let empty = parse_with_log(Vec::new(), Some(OsString::new())).unwrap();
         assert_eq!(empty.trace_path, None);
-        assert!(parse(&["--log-terminal-content"]).is_err());
-        let opts = parse(&["--log", "--log-terminal-content"]).unwrap();
-        assert_eq!(opts.trace_path, Some("strop-log.jsonl".into()));
-        assert_eq!(opts.content, ContentPolicy::Full);
-        assert!(opts.terminal_capture);
     }
 
     #[test]

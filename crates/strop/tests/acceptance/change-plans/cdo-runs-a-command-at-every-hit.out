@@ -19,4 +19,4 @@
 ~                                                           
  › :cdo s/colour/color/ — ran on 2 lines in 1 file          
   NORMAL   collection: search colour ●                 4:5  
-─── state {"active_pane":0,"active_tab":0,"cmdline":"","col":5,"cursor":45,"dirty":false,"dirty_buffers":0,"extra_cursors":[],"layout":1,"line":4,"message":"collection: wrote 1 file(s)","mode":"NORMAL","panes":1,"picker":false,"picker_input":null,"picker_items":null,"picker_streaming":null,"register":"","registers":{"-":"","0":"","1":"","2":"","a":"","b":""},"selections":[{"anchor":45,"head":45}],"tabs":[1],"terminal":null}
+─── state {"active_pane":0,"active_tab":0,"cmdline":"","col":5,"cursor":45,"dirty":false,"dirty_buffers":0,"extra_cursors":[],"layout":1,"line":4,"message":"collection: wrote 1 file(s)","mode":"NORMAL","panes":1,"picker":false,"picker_input":null,"picker_items":null,"picker_streaming":null,"register":"","registers":{"-":"","0":"","1":"","2":"","a":"","b":""},"selections":[{"anchor":45,"head":45}],"tabs":[1]}

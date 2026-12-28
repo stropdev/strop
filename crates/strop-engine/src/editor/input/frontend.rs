@@ -6,14 +6,6 @@ use strop_core::frontend_input::{Input, Key, KeyCode, KeyEvent, KeyKind, KeyStat
 impl Editor {
     pub(crate) fn handle_frontend_input(&mut self, input: Input) {
         self.cmdline.ex.interrupt.take_key(&input);
-        if matches!(&input, Input::Key(key) if key.kind != KeyKind::Press) {
-            self.terminals.keyboard = strop_terminal::model::SUPPORTED_KEYBOARD_FLAGS;
-        }
-        // the pointer is the editor's: reports reach no terminal program (#361)
-        if self.terminal_owns_input() && !matches!(input, Input::Mouse(_)) {
-            self.feed_terminal(input);
-            return;
-        }
         match input {
             Input::Key(key) => {
                 let chord = self.picker_alt_chord(&key);
@@ -135,6 +127,8 @@ fn base_key(key: KeyEvent, shift: bool, control: bool) -> Option<Key> {
         KeyCode::Char('\x11') => Key::CtrlQ,
         KeyCode::Char('s') if control => Key::CtrlS,
         KeyCode::Char('\x13') => Key::CtrlS,
+        KeyCode::Char('z') if control => Key::CtrlZ,
+        KeyCode::Char('\x1a') => Key::CtrlZ,
         // Any other Ctrl + letter means nothing here. It must not fall
         // through as the bare letter (Ctrl-K typing `k`, Ctrl-G moving).
         KeyCode::Char(ch) if control && ch.is_ascii_lowercase() => return None,
@@ -201,6 +195,7 @@ mod tests {
             CtrlT,
             CtrlQ,
             CtrlS,
+            CtrlZ,
         ];
         for key in keys {
             assert_eq!(editor_key(key.event(), None), [Some(key), None], "{key:?}");

@@ -22,7 +22,7 @@ fn pending_state(editor: &Editor) -> serde_json::Value {
             json!({"kind":"search","backward":backward})
         }
     };
-    json!({"text":(capture_content() && !editor.private_terminal_prompt()).then(||prompt.text()),"cursor_byte":prompt.cursor(),
+    json!({"text":capture_content().then(||prompt.text()),"cursor_byte":prompt.cursor(),
         "context":context,"pane_index":origin.pane_index,
         "origin":origin.pane,"revision":origin.revision})
 }
@@ -56,7 +56,7 @@ impl Editor {
                     #[serde(skip_serializing_if = "std::ops::Not::not")]
                     text_truncated: bool,
                 }
-                let excerpt = (capture_content() && !self.private_terminal_document(id))
+                let excerpt = capture_content()
                     .then(|| document.buf().text_excerpt())
                     .map_or((None, false), |(text, truncated)| (Some(text), truncated));
                 record(
@@ -94,12 +94,11 @@ impl Editor {
                     "whole_word":search.query.whole_word(),
                     "project":search.query.is_project()})),
                 "cursor":cursor,"documents":documents,"panes":self.panes,"layout":self.tabs.layout,"active_pane":self.active_pane,"tabs":self.tabs,
-                "view_rows":self.view_rows,"message":(!self.tape.content_omitted()).then_some(self.message.as_str()),"should_quit":self.should_quit,
+                "view_rows":self.view_rows,"message":Some(self.message.as_str()),"should_quit":self.should_quit,
                 "picker":self.picker.as_ref().map(|glue|json!({"id":glue.id.0.get(),
-                    "request":glue.active.as_ref().map(|ticket|ticket.request.get()),"query":(!self.tape.content_omitted()).then_some(glue.picker.input.text()),
+                    "request":glue.active.as_ref().map(|ticket|ticket.request.get()),"query":Some(glue.picker.input.text()),
                     "items":glue.picker.items.len(),"streaming":glue.picker.streaming})),
                 "config":self.config,
-                "terminal":self.panes.get(self.active_pane).and_then(|pane| self.terminal_status(pane.doc)),
                 "completion":self.completion_snapshot(capture_content()),
             }),
         );

@@ -1,9 +1,9 @@
-//! The prepared panes as paint values: title rules and terminal frames.
+//! The prepared panes as paint values: title rules and text bodies.
 
 use strop_paint::rows::directory::DirectoryRows;
 use strop_paint::{FolderHead, PaneBody, PanePaint, PaneTitle};
 
-use crate::editor::{DocumentSource, Editor};
+use crate::editor::Editor;
 
 pub(super) fn panes(editor: &Editor) -> Vec<PanePaint<'_>> {
     let prepared = editor.prepared_view();
@@ -15,10 +15,6 @@ pub(super) fn panes(editor: &Editor) -> Vec<PanePaint<'_>> {
         .enumerate()
         .map(|(index, window)| {
             let document = editor.document(window.doc);
-            let terminal_input = editor
-                .panes()
-                .get(index)
-                .is_some_and(|pane| editor.terminal_view_input(pane));
             PanePaint {
                 rect: window.rect,
                 window: *window,
@@ -27,19 +23,13 @@ pub(super) fn panes(editor: &Editor) -> Vec<PanePaint<'_>> {
                 has_document: document.is_some(),
                 lines: document.map_or(0, |document| document.buf().len_lines()),
                 signs: (window.doc == editor.current()).then_some(signs),
-                body: if terminal_input {
-                    None
-                } else {
-                    pane_body(editor, window.doc)
-                },
+                body: pane_body(editor, window.doc),
                 overlays: super::overlays::overlays(editor, index == prepared.active_pane, window),
                 marks: editor,
                 title: document
                     .filter(|_| titled)
                     .map(|document| title(editor, document)),
                 folder_head: document.and_then(|document| folder_head(editor, document)),
-                terminal: editor.terminal_frame(window.doc),
-                terminal_input,
             }
         })
         .collect()
@@ -52,7 +42,6 @@ fn title<'a>(editor: &'a Editor, document: &'a crate::editor::Document) -> PaneT
         .as_deref()
         .and_then(|path| editor.workspace_root_path(&strop_workspace::Filesystem::Local, path))
         .unwrap_or(editor.cwd());
-    let terminal = matches!(document.source, DocumentSource::Terminal(_));
     let outside_workspace = document
         .buf()
         .path
@@ -60,10 +49,9 @@ fn title<'a>(editor: &'a Editor, document: &'a crate::editor::Document) -> PaneT
         .is_some_and(|path| path.is_absolute() && path.strip_prefix(root).is_err());
     PaneTitle {
         name: document.label(root),
-        terminal,
-        retain_authority: outside_workspace || document.remote_metadata().is_some() || terminal,
+        retain_authority: outside_workspace || document.remote_metadata().is_some(),
         dirty: document.buf().is_dirty(),
-        readonly: document.buf().readonly && !terminal,
+        readonly: document.buf().readonly,
         tab: document.indent.tab,
     }
 }

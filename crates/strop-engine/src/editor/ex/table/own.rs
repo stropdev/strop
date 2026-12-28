@@ -37,26 +37,6 @@ const RECOVER_WORDS: &[(&str, &str)] = &[
 
 pub(super) const ROWS: &[ExCommand] = &[
     c(
-        &[name("terminal", 2)],
-        ":ter[minal] [cmd]",
-        "an interactive shell in the selected namespace",
-        |e, c| {
-            e.launch_terminal(c.arg, false);
-            Ok(())
-        },
-    )
-    .arg(Arg::Shell),
-    c(
-        &[name("terminal-local", 14)],
-        ":terminal-local [cmd]",
-        "a local shell, even from an SSH context",
-        |e, c| {
-            e.launch_terminal(c.arg, true);
-            Ok(())
-        },
-    )
-    .arg(Arg::Shell),
-    c(
         &[name("theme", 5)],
         ":theme [name]",
         "choose a built-in interface palette",

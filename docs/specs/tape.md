@@ -22,7 +22,6 @@ pub enum Node {
     Request { operation, arguments },             // a launched effect
     Call { operation, arguments, result },        // a synchronous call and its answer
     Check { value },                              // an observation both runs must reproduce exactly
-    Opaque { scope },                             // private content was left out: not replayable from here
     End,                                          // the recording was ended on purpose
 }
 pub struct Tick { pub monotonic_ms: u64, pub unix_seconds: i64 }
@@ -37,7 +36,7 @@ pub enum Action {
 
 // the two versions
 pub const SCHEMA_VERSION: u32 = 3;                // the shape of a log row; strop-trace
-const SEMANTIC_VERSION: u32 = 78;                 // what the recorded steps mean; stored in the seed
+const SEMANTIC_VERSION: u32 = 79;                 // what the recorded steps mean; stored in the seed
 ```
 
 ## Rules
@@ -87,7 +86,7 @@ Raising it regenerates the golden tapes in the same pull request. The types in t
 - State that no check covers. A worker's private cache, for example, is not compared.
 - Anything about content that was not recorded.
 
-**What is left out.** `--log` alone records kinds, keys, commands, paths and messages, and no file text; it can be turned into a script and can't be replayed. `--log-content` adds file text, pastes, language-server replies and cells, and can be replayed. Nothing typed into or shown by a terminal is recorded unless `--log-terminal-content` is given: from the moment a terminal opens, the tape holds an `Opaque` node and can't be replayed. `strop export` keeps only the kind and order of events.
+**What is left out.** `--log` alone records kinds, keys, commands, paths and messages, and no file text; it can be turned into a script and can't be replayed. `--log-content` adds file text, pastes, language-server replies and cells, and can be replayed. `strop export` keeps only the kind and order of events.
 
 **Limits.** A recording stops at 512 MiB or 100,000 events, and one event is at most 256 KiB (`strop-trace/src/event.rs:19-21`). The editor keeps running, the log is marked incomplete, and replay refuses it. strop never overwrites an existing log.
 
@@ -116,7 +115,6 @@ Raising it regenerates the golden tapes in the same pull request. The types in t
 | Another semantic version | "unsupported editor semantics version N; expected M; re-record with this version" (`editor/trace/seed.rs:78-81`) |
 | Another schema, a gap in the sequence, no end marker | "unsupported schema or incomplete trace sequence" (`crates/strop/src/replay.rs:32-40`) |
 | A request, call or check differs | the replay stops at that node; every later operation on the tape fails too |
-| An `Opaque` node | the replay stops: private content was left out |
 | The tape fails while recording an event | `io::Error` from `Session::turn`; the driver stops and shuts down |
 | The tape fails while recording or checking a frame | `io::Error` from `Session::draw`, handled the same way |
 

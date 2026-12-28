@@ -30,10 +30,10 @@
 ─ space ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
   Find                                           Code                                           Open                                        
   f  file                                        a  actions here                                g  git …                                    
-  b  open buffer                                 k  hover docs                                  t  terminal below                           
-  /  text in project                             d  diagnostics                                 o  remote host                              
-  R  find and replace                            m  selections …                                w  window …                                 
-  e  this folder                                 u  undo tree                                   ?  every key                                
+  b  open buffer                                 k  hover docs                                  o  remote host                              
+  /  text in project                             d  diagnostics                                 w  window …                                 
+  R  find and replace                            m  selections …                                ?  every key                                
+  e  this folder                                 u  undo tree                                                                               
   s  symbol in file                              |  pipe to shell                                                                           
   S  symbol in project                                                                                                                      
   j  jump list                                                                                                                              
@@ -71,10 +71,10 @@
  29: 1:#403d39/#2a2826 1:reset/#2a2826 5:#efebe3/#2a2826+b 1:reset/#2a2826 132:#403d39/#2a2826
  30: 2:reset/#2a2826 4:#968f85/#2a2826 43:reset/#2a2826 4:#968f85/#2a2826 43:reset/#2a2826 4:#968f85/#2a2826 40:reset/#2a2826
  31: 2:reset/#2a2826 1:#efebe3/#2a2826+b 2:reset/#2a2826 4:#efebe3/#2a2826 40:reset/#2a2826 1:#efebe3/#2a2826+b 2:reset/#2a2826 12:#efebe3/#2a2826 32:reset/#2a2826 1:#efebe3/#2a2826+b 2:reset/#2a2826 5:#efebe3/#2a2826 36:reset/#2a2826
- 32: 2:reset/#2a2826 1:#efebe3/#2a2826+b 2:reset/#2a2826 11:#efebe3/#2a2826 33:reset/#2a2826 1:#efebe3/#2a2826+b 2:reset/#2a2826 10:#efebe3/#2a2826 34:reset/#2a2826 1:#efebe3/#2a2826+b 2:reset/#2a2826 14:#efebe3/#2a2826 27:reset/#2a2826
- 33: 2:reset/#2a2826 1:#efebe3/#2a2826+b 2:reset/#2a2826 15:#efebe3/#2a2826 29:reset/#2a2826 1:#efebe3/#2a2826+b 2:reset/#2a2826 11:#efebe3/#2a2826 33:reset/#2a2826 1:#efebe3/#2a2826+b 2:reset/#2a2826 11:#efebe3/#2a2826 30:reset/#2a2826
- 34: 2:reset/#2a2826 1:#efebe3/#2a2826+b 2:reset/#2a2826 16:#efebe3/#2a2826 28:reset/#2a2826 1:#efebe3/#2a2826+b 2:reset/#2a2826 12:#efebe3/#2a2826 32:reset/#2a2826 1:#efebe3/#2a2826+b 2:reset/#2a2826 8:#efebe3/#2a2826 33:reset/#2a2826
- 35: 2:reset/#2a2826 1:#efebe3/#2a2826+b 2:reset/#2a2826 11:#efebe3/#2a2826 33:reset/#2a2826 1:#efebe3/#2a2826+b 2:reset/#2a2826 9:#efebe3/#2a2826 35:reset/#2a2826 1:#efebe3/#2a2826+b 2:reset/#2a2826 9:#efebe3/#2a2826 32:reset/#2a2826
+ 32: 2:reset/#2a2826 1:#efebe3/#2a2826+b 2:reset/#2a2826 11:#efebe3/#2a2826 33:reset/#2a2826 1:#efebe3/#2a2826+b 2:reset/#2a2826 10:#efebe3/#2a2826 34:reset/#2a2826 1:#efebe3/#2a2826+b 2:reset/#2a2826 11:#efebe3/#2a2826 30:reset/#2a2826
+ 33: 2:reset/#2a2826 1:#efebe3/#2a2826+b 2:reset/#2a2826 15:#efebe3/#2a2826 29:reset/#2a2826 1:#efebe3/#2a2826+b 2:reset/#2a2826 11:#efebe3/#2a2826 33:reset/#2a2826 1:#efebe3/#2a2826+b 2:reset/#2a2826 8:#efebe3/#2a2826 33:reset/#2a2826
+ 34: 2:reset/#2a2826 1:#efebe3/#2a2826+b 2:reset/#2a2826 16:#efebe3/#2a2826 28:reset/#2a2826 1:#efebe3/#2a2826+b 2:reset/#2a2826 12:#efebe3/#2a2826 32:reset/#2a2826 1:#efebe3/#2a2826+b 2:reset/#2a2826 9:#efebe3/#2a2826 32:reset/#2a2826
+ 35: 2:reset/#2a2826 1:#efebe3/#2a2826+b 2:reset/#2a2826 11:#efebe3/#2a2826 33:reset/#2a2826 1:#efebe3/#2a2826+b 2:reset/#2a2826 9:#efebe3/#2a2826 79:reset/#2a2826
  36: 2:reset/#2a2826 1:#efebe3/#2a2826+b 2:reset/#2a2826 14:#efebe3/#2a2826 30:reset/#2a2826 1:#efebe3/#2a2826+b 2:reset/#2a2826 13:#efebe3/#2a2826 75:reset/#2a2826
  37: 2:reset/#2a2826 1:#efebe3/#2a2826+b 2:reset/#2a2826 17:#efebe3/#2a2826 118:reset/#2a2826
  38: 2:reset/#2a2826 1:#efebe3/#2a2826+b 2:reset/#2a2826 9:#efebe3/#2a2826 126:reset/#2a2826

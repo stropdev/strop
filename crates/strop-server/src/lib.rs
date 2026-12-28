@@ -16,8 +16,6 @@ pub mod recording;
 mod replay;
 mod session;
 mod startup;
-#[cfg(feature = "terminal")]
-pub mod terminal;
 mod ui_stdio;
 
 pub use frame_capture::{extend_covered_cells, paint};

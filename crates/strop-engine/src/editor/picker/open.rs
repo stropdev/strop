@@ -61,19 +61,7 @@ impl Editor {
                 .filter(|l| file && l.filesystem == root.filesystem)
                 .and_then(|l| l.path.strip_prefix(&root.path).ok())
                 .map(PathBuf::from);
-            let (text, detail, phase) = if let Some(terminal) = self.terminal_document(id) {
-                let (name, folder) = super::super::paint_view::terminal_parts(terminal);
-                let phase = self
-                    .terminal_phase(id)
-                    .map(terminal_phase_label)
-                    .unwrap_or_else(|| "unknown".into());
-                let detail = if terminal.launch.filesystem.is_remote() {
-                    format!("terminal in {}", terminal.launch.label())
-                } else {
-                    format!("terminal {folder}")
-                };
-                (name, Some(detail), Some(phase))
-            } else if file {
+            let (text, detail, phase) = if file {
                 let path = relative
                     .as_deref()
                     .map(strop_picker::display_path)
@@ -178,24 +166,5 @@ impl Editor {
 
     pub fn open_jumps_picker(&mut self) {
         self.set_picker(PickerGlue::diagnostics(self.jump_picker()));
-    }
-}
-
-fn terminal_phase_label(phase: &strop_terminal::model::Phase) -> String {
-    use strop_terminal::model::Phase;
-    match phase {
-        Phase::Starting => "starting".into(),
-        Phase::Running => "running".into(),
-        Phase::Closing => "closing".into(),
-        Phase::Exited {
-            code: Some(code),
-            signal: None,
-        } => format!("exited {code}"),
-        Phase::Exited {
-            code: None,
-            signal: Some(signal),
-        } => format!("killed {signal}"),
-        Phase::Exited { .. } => "exited".into(),
-        Phase::Failed(_) => "failed".into(),
     }
 }

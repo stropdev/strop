@@ -60,7 +60,6 @@ pub struct Observation {
     /// The current buffer has unsaved changes; how many buffers do.
     pub dirty: bool,
     pub dirty_buffers: usize,
-    pub terminal: Option<Value>,
     pub completion: Value,
 }
 
@@ -84,9 +83,7 @@ impl Observation {
             },
             // an open command line is its own state (the differential
             // harness compares it with Neovim's `mode()`)
-            mode: if editor.terminal_input_active() {
-                "TERMINAL"
-            } else if editor.cmdline.is_open() {
+            mode: if editor.cmdline.is_open() {
                 "COMMAND"
             } else {
                 editor.mode.chip()
@@ -119,7 +116,6 @@ impl Observation {
                 .iter()
                 .filter(|(_, doc)| doc.buf().is_dirty())
                 .count(),
-            terminal: editor.terminal_status(editor.current()),
             completion: editor.completion_snapshot(true),
         }
     }

@@ -1,0 +1,30 @@
+# Real-buffer shell commands and filters (#1172): `:!cmd`, `:r !cmd`,
+# `V!cmd`, and the helpful pointer when `:term` is typed.
+#! file notes.txt "banana\napple\ncherry\n"
+#! open notes.txt
+#! expect "APPLE"
+#! expect "BANANA"
+#! expect "CHERRY"
+#! expect "inserted-from-shell"
+resize 100 30
+keys :term<cr>
+settle
+frame
+#! expect-frame "embedded terminal removed"
+keys :!printf 'hello-shell-output\n'<cr>
+settle
+frame
+#! expect-frame "hello-shell-output"
+keys q
+settle
+frame
+keys ggVG!tr a-z A-Z | sort<cr>
+settle
+frame
+#! expect-frame "APPLE"
+#! expect-frame "BANANA"
+#! expect-frame "CHERRY"
+keys G:r !printf 'inserted-from-shell\n'<cr>
+settle
+frame
+#! expect-frame "inserted-from-shell"

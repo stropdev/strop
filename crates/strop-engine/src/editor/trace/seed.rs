@@ -99,7 +99,8 @@ use crate::editor::{Document, Editor, Pane};
 // Version 58: message rows clear inherited styles and fit whole action hints (#501).
 // Version 59: project-search landings arm n and the hit walk (#1040).
 // Version 60: inline With, hunk review and a retained replacement result (#1041).
-const SEMANTIC_VERSION: u32 = 78;
+// Version 79: drop embedded terminal / Mode::Terminal / Opaque nodes (#1172).
+const SEMANTIC_VERSION: u32 = 79;
 
 /// One seeded document: its buffer plus whether it came from a file.
 /// Surfaces (diff/log/output) are job-owned content, never startup state.
@@ -126,8 +127,6 @@ pub struct Seed {
     #[serde(with = "strop_core::path_serde::option")]
     state_dir: Option<PathBuf>,
     session_policy: crate::session::SessionPolicy,
-    terminal_capture: bool,
-    terminal_keyboard: u8,
     config: crate::config::Config,
     /// Effective session choice, including the CLI override. Older
     /// captures fall back to their recorded configuration.
@@ -193,8 +192,6 @@ impl Seed {
             cwd: editor.cwd.clone(),
             state_dir: editor.state_dir.clone(),
             session_policy: editor.session_policy,
-            terminal_capture: editor.terminal_capture_enabled(),
-            terminal_keyboard: editor.terminal_keyboard_flags(),
             config: editor.config.clone(),
             theme: Some(editor.view.presentation.theme),
             git: editor.git.clone(),
@@ -332,10 +329,6 @@ impl Seed {
         editor.tabs = self.tabs;
         editor.state_dir = self.state_dir;
         editor.session_policy = self.session_policy;
-        editor.set_terminal_capture(self.terminal_capture);
-        editor
-            .set_terminal_keyboard(self.terminal_keyboard)
-            .map_err(io::Error::other)?;
         editor.config = self.config;
         editor.view.presentation.theme = self.theme.unwrap_or(editor.config.theme);
         editor.git = self.git;

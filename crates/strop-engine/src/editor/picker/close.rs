@@ -35,17 +35,9 @@ pub(super) fn selected(editor: &mut Editor) {
         return;
     };
     let name = &item.text;
-    let running = editor
-        .terminal_phase(id)
-        .is_some_and(strop_terminal::model::Phase::live);
     let dirty = doc.buf().is_dirty() && !editor.collections.contains_key(&id);
-    if running || dirty {
-        let reason = if running {
-            "is running"
-        } else {
-            "has unsaved changes"
-        };
-        let action = if running || doc.buf().readonly {
+    if dirty {
+        let action = if doc.buf().readonly {
             "open it"
         } else if doc.directory_metadata_ref().is_some() {
             "open it, then :w to review"
@@ -56,7 +48,7 @@ pub(super) fn selected(editor: &mut Editor) {
         };
         editor.say(Notice {
             kind: EchoKind::Warning,
-            text: format!("{name} {reason}, so it stays open"),
+            text: format!("{name} has unsaved changes, so it stays open"),
             hints: vec![KeyHint {
                 keys: "enter",
                 label: action.into(),

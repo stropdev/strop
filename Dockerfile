@@ -15,11 +15,9 @@
 # release) copy them out of the cached target directory explicitly.
 
 FROM rust:alpine@sha256:1716b3aa042d735f4566d14dc54e8037de9d69556e2d5dd58131d93a613d173d AS toolchain
-RUN apk add --no-cache build-base git ripgrep neovim less curl ca-certificates xz \
+RUN apk add --no-cache build-base mold git ripgrep neovim less curl ca-certificates xz \
     && rustup component add clippy rustfmt
-COPY .github/scripts/install-zig.sh /tmp/install-zig.sh
-RUN sh /tmp/install-zig.sh /opt/strop-zig && rm /tmp/install-zig.sh
-ENV ZIG=/opt/strop-zig/zig CARGO_TARGET_DIR=/cache/target
+ENV CARGO_TARGET_DIR=/cache/target
 WORKDIR /app
 
 # The toolchain plus the sshd the SSH suites provision, and python3 for the
@@ -38,52 +36,64 @@ FROM toolchain AS builder
 COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates
 COPY docs ./docs
-# Every checkout on this machine shares the cargo target caches below, and
-# cargo decides freshness by mtime: an older checkout would reuse crates a
-# newer one compiled. Each cargo RUN touches the workspace sources first, in
-# the same RUN as the cache mount, so workspace crates always rebuild against
-# this tree (registry dependencies stay cached).
 
 # The gate: fmt, clippy -D warnings, the workspace tests (including the real
 # sshd suites and the Neovim differential) and the Loom campaign, as the lanes
 # of .github/scripts/gate.sh. LANES picks them: all four by default (local
 # qualification); CI builds this stage once per lane, in parallel jobs (#492).
-FROM builder AS test
+# Deriving from `ci-env` keeps `apk add` cached across source edits, and
+# dropping the blind `touch` lets Cargo recompile only dirty crates in the
+# stage-scoped BuildKit target cache (#1174).
+FROM ci-env AS test
 ARG LOOM_TESTS=19
 ARG LANES="lint unit differential loom"
-RUN apk add --no-cache openssh-client openssh-server openssh-sftp-server python3
+ARG CACHE_NS=default
 COPY .github/scripts/gate.sh /usr/local/bin/strop-gate
 COPY .github/scripts/session-gate.py .github/scripts/edit-gate.py .github/scripts/
+COPY Cargo.toml Cargo.lock ./
+COPY crates ./crates
+COPY docs ./docs
 RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
-    --mount=type=cache,target=/cache/target,id=strop-test,sharing=locked \
+    --mount=type=cache,target=/usr/local/cargo/git,sharing=locked \
+    --mount=type=cache,target=/cache/target,id=strop-test-v2-${CACHE_NS},sharing=locked \
     --mount=type=tmpfs,target=/tmp/strop-differential \
-    find crates docs -type f -exec touch {} + \
-    && LOOM_TESTS=$LOOM_TESTS strop-gate $LANES
+    RUSTFLAGS="-C link-arg=-fuse-ld=mold" \
+    CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 \
+    LOOM_TESTS=$LOOM_TESTS strop-gate $LANES
 
 # Remote editing over plain SSH on a host with no Python interpreter:
 # OpenSSH, rg and git on the Rust builder, never python3. The exec journeys
 # run against a real listening sshd; the editor journeys drive the real
 # binary — open, edit, save, the changed-on-disk refusal, save-as, search,
 # Git and a terminal with Ctrl-C — over OpenSSH.
-FROM builder AS ssh-pythonfree
-RUN apk add --no-cache openssh-client openssh-server openssh-sftp-server
+FROM ci-env-pythonfree AS ssh-pythonfree
+ARG CACHE_NS=default
+COPY Cargo.toml Cargo.lock ./
+COPY crates ./crates
+COPY docs ./docs
 RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
-    --mount=type=cache,target=/cache/target,id=strop-ssh,sharing=locked \
-    find crates docs -type f -exec touch {} + \
-    && ! command -v python && ! command -v python2 && ! command -v python3 \
-    && STROP_REQUIRE_SSH_TESTS=1 cargo test --locked --no-fail-fast -p strop-editor \
+    --mount=type=cache,target=/usr/local/cargo/git,sharing=locked \
+    --mount=type=cache,target=/cache/target,id=strop-ssh-v2-${CACHE_NS},sharing=locked \
+    ! command -v python && ! command -v python2 && ! command -v python3 \
+    && RUSTFLAGS="-C link-arg=-fuse-ld=mold" \
+       CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 \
+       STROP_REQUIRE_SSH_TESTS=1 cargo test --locked --no-fail-fast -p strop-editor \
         --test ssh_exec --test remote_ssh -- --test-threads=1
 
 # Remote latency measurement (plan 0090 §7), not a gate: open, save,
 # search, Git and terminal echo over plain ssh exec + SFTP on one
 # multiplexed master, over a loopback sshd, in release. DELAY_MS adds
 # netem delay each way on loopback (needs NET_ADMIN).
-FROM builder AS ssh-bench
-RUN apk add --no-cache openssh-client openssh-server openssh-sftp-server iproute2-tc
+FROM ci-env-pythonfree AS ssh-bench
+ARG CACHE_NS=default
+RUN apk add --no-cache iproute2-tc
+COPY Cargo.toml Cargo.lock ./
+COPY crates ./crates
+COPY docs ./docs
 RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
-    --mount=type=cache,target=/cache/target,id=strop-ssh-bench,sharing=locked \
-    find crates docs -type f -exec touch {} + \
-    && cargo test --release --locked -p strop-editor --test ssh_exec --no-run --message-format=json \
+    --mount=type=cache,target=/usr/local/cargo/git,sharing=locked \
+    --mount=type=cache,target=/cache/target,id=strop-ssh-bench-v2-${CACHE_NS},sharing=locked \
+    cargo test --release --locked -p strop-editor --test ssh_exec --no-run --message-format=json \
         | sed -n 's/.*"executable":"\([^"]*ssh_exec[^"]*\)".*/\1/p' > /tmp/bench-exe \
     && install -D -m755 "$(cat /tmp/bench-exe)" /app/bench/ssh_exec
 ENV STROP_REQUIRE_SSH_TESTS=1 STROP_SSH_EXEC_BENCH=1
@@ -92,10 +102,11 @@ CMD ["sh", "-c", "if [ -n \"$DELAY_MS\" ]; then tc qdisc add dev lo root netem d
 # Stripped static release binary. The gate: no NEEDED shared libraries and a
 # static ELF (readelf NEEDED is the truth; `ldd` lies on static-pie musl).
 FROM builder AS release
+ARG CACHE_NS=default
 RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
-    --mount=type=cache,target=/cache/target,id=strop-release,sharing=locked \
-    find crates docs -type f -exec touch {} + \
-    && cargo build --release --locked -p strop-editor \
+    --mount=type=cache,target=/usr/local/cargo/git,sharing=locked \
+    --mount=type=cache,target=/cache/target,id=strop-release-v2-${CACHE_NS},sharing=locked \
+    cargo build --release --locked -p strop-editor \
     && install -D -m755 /cache/target/release/strop /app/target/release/strop \
     && install -D -m755 /cache/target/release/strop-dev /app/target/release/strop-dev \
     && install -D -m755 /cache/target/release/strop /app/target/release/strop.unstripped \
@@ -111,8 +122,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
 FROM release AS measure
 RUN apk add --no-cache python3
 COPY .github/scripts/binary-report.py /usr/local/bin/binary-report.py
-RUN find crates docs -type f -exec touch {} + \
-    && CARGO_TARGET_DIR=/cold-target cargo build --release --locked -p strop-editor --timings \
+RUN CARGO_TARGET_DIR=/cold-target cargo build --release --locked -p strop-editor --timings \
     && cp /cold-target/cargo-timings/cargo-timing.html /app/cargo-timing.html \
     && rm -rf /cold-target
 

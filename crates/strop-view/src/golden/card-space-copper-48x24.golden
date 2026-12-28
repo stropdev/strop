@@ -20,7 +20,7 @@
   s  symbol in file                             
   S  symbol in project                          
   j  jump list                                  
-  +11 more                                      
+  +10 more                                      
  PENDING   statusline.rs        space      1:1  
 
   0: 1:#968f85/#262422+b 4:#1f130b/#e8985f+b 1:#e8985f/#262422 41:#968f85/#262422+i 1:reset/reset

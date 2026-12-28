@@ -26,10 +26,6 @@ const STROP_ONLY_SECTIONS: &[(&str, &str)] = &[
     ("Git", "needs a repository and git buffers; Neovim has none"),
     ("Folder", "the folder buffer is strop's own"),
     ("Pickers", "pickers are strop's own"),
-    (
-        "Terminal",
-        "terminals run a real child process; the comparison is of text",
-    ),
     ("Command line: strop", "commands Neovim does not have"),
 ];
 
@@ -48,6 +44,9 @@ const UNCOVERED: &[(&str, &str)] = &[
     (":wq", QUITS),
     (":wqa", QUITS),
     (":qa", QUITS),
+    (":st", SUSPENDS),
+    (":sus", SUSPENDS),
+    ("<c-z>", SUSPENDS),
     (":h", "strop's help is its own buffer; Neovim's is a help window of another text"),
     (":ls", PAGER),
     (":marks", PAGER),
@@ -75,6 +74,7 @@ const ONE_BUFFER: &str =
     "the harness ends with `:w` into the fixture, so a case must end in the fixture's buffer; \
      a new, unnamed buffer or tab page has no file name to write";
 const QUITS: &str = "quitting leaves nothing to observe";
+const SUSPENDS: &str = "suspending stops the process via SIGTSTP; verified under a real PTY in tests/suspend_resume.rs";
 const PAGER: &str = "Neovim waits at a hit-enter prompt and the next keys land in it";
 const STROP_ONLY: &str = "a key with no Neovim counterpart (git, diagnostics, collections, multi-cursor): acceptance corpus (#487)";
 

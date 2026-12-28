@@ -169,14 +169,13 @@ Deliberate differences or Search patterns; any other difference is a bug.
 - `✓ space e` — this file's folder, cursor on the file
 - `✓ space f` — file finder
 - `✓ space o` — open remote destination
-- `✓ space t` — terminal in a split below (TERMINAL mode)
 - `✓ space b` — buffers (MRU)
 - `✓ space /` — Search the project (or return to it)
 - `✓ space R` — Search with replacement
 - `✓ space ?` — help buffer
 - `✓ space d` — diagnostics picker
 - `✓ space k` — hover docs
-- `✓ space a` — actions here (fixes and code; in a folder: search, terminal, copy path)
+- `✓ space a` — actions here (fixes and code; in a folder: search, copy path)
 - `✓ space s` — document symbols picker
 - `✓ space S` — workspace symbols picker
 - `✓ space j` — jumplist picker
@@ -197,6 +196,7 @@ Deliberate differences or Search patterns; any other difference is a bug.
 - `✓ g tab` — the tab page used before this one
 - `✓ ctrl-w T` — window: move this pane to a new tab page
 - `✓ ctrl-l` — redraw: full repaint when the terminal desyncs
+- `✓ ctrl-z` — suspend strop to the parent shell (fg resumes)
 
 ## Git
 
@@ -247,15 +247,6 @@ Deliberate differences or Search patterns; any other difference is a bug.
 - `✓ enter` — Search: open the hit and set / to its sole positive term; in With: open the review
 - `✓ ctrl-o` — Search: collect included matches
 
-## Terminal
-
-- `✓ space t` — terminal in a split below (TERMINAL mode)
-- `✓ :terminal [cmd] :term` — new shell (or cmd) in this pane; space t opens one in a split below
-- `✓ ctrl-\ ctrl-n` — TERMINAL → NORMAL: a live buffer that follows output while the cursor is on the last line; k stops, G resumes
-- `✓ i I a A` — NORMAL → TERMINAL at the child's cursor; every key goes to the child, Esc and ctrl-w included
-- `✓ :q :bd!` — :q hides a running terminal (space b returns), :bd! stops it; :qa refuses while terminals run, :qa! stops them
-- `✓ :r !cmd` — insert a command's output below the cursor
-
 ## Command line
 
 - `✓ :` — the command line (from Visual it opens with '<,'>)
@@ -284,6 +275,7 @@ Deliberate differences or Search patterns; any other difference is a bug.
 - `✓ q: q/ q?` — the command-line window: the : (or / ?) history as a buffer, the line being typed last
 - `✓ enter` — in the command-line window: run the cursor's line (Insert too)
 - `✓ ctrl-c :q` — in the command-line window: close it
+- `✓ :r !cmd` — insert a command's output below the cursor
 
 ## Pending key cards
 
@@ -312,7 +304,6 @@ In Normal mode, press the prefix, then a key in its group. `Space ?` gives the f
 ### `Space` — Open
 
 - `g` — git …
-- `t` — terminal below
 - `o` — remote host
 - `w` — window …
 - `?` — every key
@@ -430,10 +421,11 @@ In Normal mode, press the prefix, then a key in its group. `Space ?` gives the f
 - `✓ :sp[lit] [file]` — split below
 - `✓ :vs[plit] [file]` — split to the right
 - `✓ :cd [dir|-]` — change the project root (- goes back)
-- `✓ :pw[d]` — show the project root (Files, Search, terminals)
+- `✓ :pw[d]` — show the project root (Files, Search)
 - `✓ :se[t] {ro|noro|mouse=a|mouse=}` — make this buffer readonly or writable; turn the mouse on or off
 - `✓ :h[elp] [topic]` — the help buffer (this text; / searches it)
 - `✓ :mes[sages]` — the last 50 echo-row messages
+- `✓ :sus[pend] / :st[op]` — suspend strop to the parent shell (fg resumes) (also :stop)
 
 ## Command line: tab pages
 
@@ -449,8 +441,6 @@ In Normal mode, press the prefix, then a key in its group. `Space ?` gives the f
 
 ## Command line: strop
 
-- `✓ :ter[minal] [cmd]` — an interactive shell in the selected namespace
-- `✓ :terminal-local [cmd]` — a local shell, even from an SSH context
 - `✓ :theme [name]` — choose a built-in interface palette
 - `✓ :filter [text]` — narrow the folder to matching names; alone it clears
 - `✓ :remote [root|home|connect|disconnect|clear|list]` — choose a remote destination, or manage connections

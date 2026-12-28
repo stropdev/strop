@@ -148,13 +148,16 @@ fn tab_split_zooms_a_pane_and_q_returns_to_the_split() {
     tui.send(b":vs\r");
     tui.until(|screen| screen.contains("\u{258c} 2 notes.txt"));
     tui.send(b":tab split\r");
-    let zoomed = tui.until(|screen| screen.starts_with(" 1 notes.txt +1  2 notes.txt "));
+    let zoomed = tui.until(|screen| {
+        screen.starts_with(" 1 notes.txt +1  2 notes.txt ") && screen.contains("NORMAL")
+    });
     assert!(
         !zoomed.contains("\u{258c} 2 notes.txt"),
         "one pane: {zoomed}"
     );
     tui.send(b":q\r");
-    let split = tui.until(|screen| screen.contains("\u{258c} 2 notes.txt"));
+    let split =
+        tui.until(|screen| screen.contains("\u{258c} 2 notes.txt") && screen.contains("NORMAL"));
     assert!(!split.starts_with(" 1 notes.txt"), "no tab line: {split}");
     tui.send(b":qa\r");
     tui.expect_clean_exit("the editor did not exit cleanly");

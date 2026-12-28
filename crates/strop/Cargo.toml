@@ -7,10 +7,6 @@ license.workspace = true
 publish = false
 
 [features]
-# The embedded terminal, on in every released binary. Off, the build needs no
-# Zig and the terminal commands answer "built without terminal support".
-default = ["terminal"]
-terminal = ["strop-server/terminal"]
 # Test-only: a bridge whose frame machine has one transition broken, for the
 # trace validator's "it must bite" test (models/validate_trace.py, #515).
 mutant-early-flight = ["strop-bridge/mutant-early-flight"]
@@ -18,7 +14,7 @@ mutant-frame-seq-stuck = ["strop-bridge/mutant-frame-seq-stuck"]
 
 [dependencies]
 strop-bridge = { path = "../strop-bridge" }
-strop-server = { path = "../strop-server", default-features = false }
+strop-server = { path = "../strop-server" }
 crossterm = "0.28"
 signal-hook = "0.3"
 ratatui = "0.29"

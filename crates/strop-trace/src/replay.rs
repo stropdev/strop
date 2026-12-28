@@ -48,10 +48,6 @@ pub enum Node {
     Check {
         value: Value,
     },
-    /// Deliberately omitted private data makes this capture non-replayable.
-    Opaque {
-        scope: String,
-    },
     End,
 }
 
@@ -85,8 +81,6 @@ pub trait TapeSink {
     fn captures_content(&self) -> bool;
     /// Record one node (chunked by the recorder when it exceeds a record).
     fn record_node(&self, node: &Node);
-    /// A declared private boundary ends content collection, not diagnostics.
-    fn stop_content_capture(&self);
     /// End the capture visibly: a value beyond the assembled bound, a writer failure.
     fn mark_incomplete(&self, message: &'static str);
     /// The host clock: milliseconds since the capture began, and wall-clock seconds.
@@ -98,7 +92,6 @@ pub struct Tape {
     fault: Cell<Option<&'static str>>,
     tick: Cell<Tick>,
     finished: Cell<bool>,
-    opaque: Cell<bool>,
     sink: Option<Rc<dyn TapeSink>>,
     #[cfg(feature = "test-support")]
     fixture: Option<Fixture>,
@@ -128,7 +121,6 @@ impl Tape {
             fault: Cell::new(None),
             tick: Cell::new(Tick::default()),
             finished: Cell::new(false),
-            opaque: Cell::new(false),
             sink: None,
             #[cfg(feature = "test-support")]
             fixture: None,
@@ -151,10 +143,8 @@ impl Tape {
 
     /// A replay tape over recorded nodes. It never consults the host.
     pub fn replay(nodes: Vec<Node>) -> Self {
-        let opaque = nodes.iter().any(|node| matches!(node, Node::Opaque { .. }));
         Self {
             mode: RefCell::new(Mode::Replay(nodes.into())),
-            fault: Cell::new(opaque.then_some("replay unavailable: private content was omitted")),
             ..Self::live()
         }
     }
@@ -199,30 +189,6 @@ impl Tape {
     /// Expensive state construction is lazy when neither recording nor replaying.
     pub fn observes(&self) -> bool {
         self.is_replay() || self.captures()
-    }
-
-    pub fn content_omitted(&self) -> bool {
-        self.opaque.get()
-    }
-
-    /// Classify a private boundary before action/value serialization. Live
-    /// execution continues, but missing history can never pass forensic replay.
-    pub fn omit_content(&self, scope: &'static str) -> io::Result<()> {
-        self.healthy()?;
-        if self.is_replay() {
-            return self.fail("replay entered an unrecorded private boundary");
-        }
-        if !self.opaque.replace(true) {
-            self.emit(&Node::Opaque {
-                scope: scope.into(),
-            });
-            if !self.has_fixture() {
-                if let Some(sink) = &self.sink {
-                    sink.stop_content_capture();
-                }
-            }
-        }
-        Ok(())
     }
 
     /// Only the live adapter samples the host clock. Fixtures and replay use
@@ -281,9 +247,6 @@ impl Tape {
     }
 
     fn captures(&self) -> bool {
-        if self.opaque.get() {
-            return false;
-        }
         if self.has_fixture() {
             return true;
         }
@@ -293,16 +256,13 @@ impl Tape {
     }
 
     fn emit(&self, node: &Node) {
-        if self.opaque.get() && !matches!(node, Node::Opaque { .. } | Node::End) {
-            return;
-        }
         #[cfg(feature = "test-support")]
         if let Some(fixture) = &self.fixture {
             fixture.nodes.borrow_mut().push(node.clone());
             return;
         }
         if let Some(sink) = &self.sink {
-            if sink.captures_content() || matches!(node, Node::Opaque { .. }) {
+            if sink.captures_content() {
                 sink.record_node(node);
             }
         }
@@ -364,7 +324,6 @@ impl Tape {
             | Node::Request { .. }
             | Node::Call { .. }
             | Node::Check { .. }
-            | Node::Opaque { .. }
             | Node::End => self.fail("replay must start with seed"),
         }
     }
@@ -402,11 +361,9 @@ impl Tape {
                 }
                 Ok(None)
             }
-            Node::Seed { .. }
-            | Node::Request { .. }
-            | Node::Call { .. }
-            | Node::Check { .. }
-            | Node::Opaque { .. } => self.fail("unconsumed replay observation"),
+            Node::Seed { .. } | Node::Request { .. } | Node::Call { .. } | Node::Check { .. } => {
+                self.fail("unconsumed replay observation")
+            }
         }
     }
 
@@ -442,7 +399,6 @@ impl Tape {
                 | Node::Request { .. }
                 | Node::Call { .. }
                 | Node::Check { .. }
-                | Node::Opaque { .. }
                 | Node::End => self.fail("request identity or arguments diverged"),
             }
         } else {
@@ -502,7 +458,6 @@ impl Tape {
                 | Node::Request { .. }
                 | Node::Call { .. }
                 | Node::Check { .. }
-                | Node::Opaque { .. }
                 | Node::End => self.fail("synchronous service call diverged"),
             }
         } else {
@@ -613,7 +568,6 @@ impl Tape {
                             ("picker_streaming", "replay picker stream diverged"),
                             ("register", "replay register state diverged"),
                             ("dirty", "replay dirty state diverged"),
-                            ("terminal", "replay terminal state diverged"),
                             ("should_quit", "replay logical quit diverged"),
                             ("documents", "replay logical documents diverged"),
                         ]
@@ -628,7 +582,6 @@ impl Tape {
                 | Node::Action { .. }
                 | Node::Request { .. }
                 | Node::Call { .. }
-                | Node::Opaque { .. }
                 | Node::End => self.fail("editor state diverged"),
             }
         } else {

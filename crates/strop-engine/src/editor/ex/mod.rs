@@ -293,6 +293,9 @@ fn unknown_command(rest: &str) -> String {
         .split(|c: char| !(c.is_ascii_alphabetic() || c == '-'))
         .next()
         .unwrap_or("");
+    if matches!(word, "term" | "terminal" | "terminal-local") {
+        return "embedded terminal removed; use Ctrl-Z to suspend, :!cmd for output buffers, or strop ctl from another pane".into();
+    }
     match table::closest_command(word) {
         Some(suggestion) => format!("not an editor command: {rest} — did you mean :{suggestion}?"),
         None => format!("not an editor command: {rest}"),

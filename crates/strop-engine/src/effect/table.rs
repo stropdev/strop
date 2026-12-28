@@ -75,6 +75,7 @@ impl TicketTable {
 
     /// Make the open ticket `id` a service's: it stays open for the service's life but counts as
     /// pending only while `owed` says the service owes the reducer something.
+    #[cfg(test)]
     pub(crate) fn mark_service(&mut self, id: TicketId, owed: Owed) {
         if let Some(entry) = self.open.get_mut(&id) {
             entry.owed = Some(owed);

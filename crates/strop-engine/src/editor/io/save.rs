@@ -65,13 +65,6 @@ impl Editor {
         force: bool,
         close: bool,
     ) -> Result<Option<WorkerId>, String> {
-        if self
-            .docs
-            .get(document)
-            .is_some_and(|doc| matches!(doc.source, crate::editor::DocumentSource::Terminal(_)))
-        {
-            return Err("terminal buffers have no file write binding; yank text to an ordinary buffer to export it".into());
-        }
         let blocked = if let Some(target) = target.as_ref() {
             self.filesystem
                 .blocks(&strop_workspace::ResourceLocation::local(

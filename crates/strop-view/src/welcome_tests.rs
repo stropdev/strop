@@ -24,11 +24,14 @@ fn the_command_card_paints_over_the_welcome_card() {
     editor.feed_text(":te\t");
     let rows = rows_at(&mut editor, 140, 30);
     assert!(
-        rows.iter().any(|row| row.contains("terminal")),
-        "the ex completion lists :terminal\n{}",
+        rows.iter().any(|row| row.contains("theme")),
+        "the ex completion lists :theme\n{}",
         rows.join("\n")
     );
-    for row in rows.iter().filter(|row| row.contains("terminal")) {
+    for row in rows
+        .iter()
+        .filter(|row| row.contains("theme") || row.contains("tabedit") || row.contains("tabnext"))
+    {
         for welcome in [
             "╭",
             "╰",

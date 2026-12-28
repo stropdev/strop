@@ -47,7 +47,6 @@ fn overlapping_abbreviations_name_vims_command() {
         ("ma", "mark"),
         ("marks", "marks"),
         ("t", "t"),
-        ("te", "terminal"),
         ("b", "buffer"),
         ("bN", "bNext"),
         ("bp", "bprevious"),
@@ -134,6 +133,7 @@ fn a_listed_key_does_what_its_command_does() {
         let keys = key
             .replace("ctrl-r", "<c-r>")
             .replace("ctrl-w ", "<c-w>")
+            .replace("ctrl-z", "<c-z>")
             .replace("space ", " ");
         by_key.feed_text(&keys);
         let mut by_command = fresh();

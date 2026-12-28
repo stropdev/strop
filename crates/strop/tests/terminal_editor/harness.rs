@@ -120,7 +120,7 @@ impl Tui {
         if capture {
             command
                 .arg(format!("--log={}", trace.display()))
-                .arg("--log-terminal-content");
+                .arg("--log-content");
         }
         command.args(args);
         // SAFETY: pre_exec performs only async-signal-safe session/tty syscalls;

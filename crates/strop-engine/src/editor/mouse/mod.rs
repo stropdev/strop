@@ -107,9 +107,6 @@ fn scroll(editor: &mut Editor, wheel: Wheel, column: u16, row: u16) {
     let Some(index) = hit::pane_at(editor, column, row) else {
         return;
     };
-    if editor.panes[index].terminal_input {
-        return;
-    }
     match wheel {
         Wheel::Up => editor.scroll_pane(index, WHEEL_LINES, false),
         Wheel::Down => editor.scroll_pane(index, WHEEL_LINES, true),
@@ -129,10 +126,6 @@ fn visual(editor: &Editor) -> bool {
 /// the hit, resolved with the cursor rule of the mode left in.
 fn point(editor: &mut Editor, column: u16, row: u16) -> Option<hit::Hit> {
     let index = hit::pane_at(editor, column, row)?;
-    if editor.panes[index].terminal_input {
-        editor.focus_pane(index);
-        return None;
-    }
     let top = editor.view.prepared.panes.get(index)?.view_top;
     // resolve before anything moves: the frame on screen decides
     let past_end = editor.mode == Mode::Insert;
@@ -279,7 +272,7 @@ fn left_drag(editor: &mut Editor, column: u16, row: u16) {
     else {
         return;
     };
-    if budget.height == 0 || editor.panes[index].terminal_input {
+    if budget.height == 0 {
         return;
     }
     let bottom = budget.y + budget.height - 1;

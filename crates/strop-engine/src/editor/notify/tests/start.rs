@@ -18,9 +18,6 @@ impl strop_trace::TapeSink for Capture {
     fn record_node(&self, node: &Node) {
         self.0.borrow_mut().push(node.clone());
     }
-    fn stop_content_capture(&self) {
-        panic!("unexpected private boundary");
-    }
     fn mark_incomplete(&self, message: &'static str) {
         panic!("{message}");
     }

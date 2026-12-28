@@ -51,18 +51,6 @@ pub(super) const ROWS: &[Binding] = &[
         handler: Handler::Leaf(|e, _| e.open_remote_picker()),
     },
     Binding {
-        keys: "space t",
-        desc: "terminal in a split below (TERMINAL mode)",
-        group: "Open",
-        card: "terminal below",
-        labels: &[],
-        sections: &["leader", "terminal"],
-        live: true,
-        readonly: true,
-        id: "terminal-split",
-        handler: Handler::Leaf(|e, _| e.launch_terminal_split()),
-    },
-    Binding {
         keys: "space b",
         desc: "buffers (MRU)",
         group: "Find",
@@ -136,7 +124,7 @@ pub(super) const ROWS: &[Binding] = &[
     },
     Binding {
         keys: "space a",
-        desc: "actions here (fixes and code; in a folder: search, terminal, copy path)",
+        desc: "actions here (fixes and code; in a folder: search, copy path)",
         group: "Code",
         card: "actions here",
         labels: &[],

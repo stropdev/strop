@@ -181,7 +181,7 @@ impl Editor {
             Key::CtrlD => crate::editor::insert::keys::insert_shift(self, false),
             Key::CtrlO => crate::editor::insert::keys::insert_one_command(self),
             Key::CtrlL => self.needs_repaint = true, // desync recovery
-            Key::CtrlX | Key::CtrlA | Key::CtrlSpace => {}
+            Key::CtrlX | Key::CtrlA | Key::CtrlSpace | Key::CtrlZ => {}
             Key::Backspace if self.insert_session.insert_keys.replaced.is_some() => {
                 crate::editor::insert::keys::replace_backspace(self)
             }

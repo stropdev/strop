@@ -9,7 +9,7 @@ use strop_paint::{Focus, PaneLayout};
 /// in insert, or an insert-mode document.
 pub fn text_input(editor: &Editor) -> bool {
     match editor.input_owner() {
-        InputOwner::Cmdline | InputOwner::Terminal => true,
+        InputOwner::Cmdline => true,
         InputOwner::Picker => !editor.input_normal(),
         InputOwner::Document => editor.mode() == Mode::Insert,
         InputOwner::SubstituteConfirm
@@ -33,7 +33,6 @@ pub(super) fn focus(editor: &Editor) -> Focus {
             ),
         geometry: editor.view_epoch().geometry,
         theme: editor.theme(),
-        terminal_input: editor.terminal_input_active(),
         text_input: text_input(editor),
         active: prepared
             .pane(prepared.active_pane)

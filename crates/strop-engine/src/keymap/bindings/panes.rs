@@ -134,4 +134,16 @@ pub(super) const ROWS: &[Binding] = &[
         id: "redraw",
         handler: Handler::Leaf(|e, _| e.needs_repaint = true),
     },
+    Binding {
+        keys: "ctrl-z",
+        desc: "suspend strop to the parent shell (fg resumes)",
+        group: "Window",
+        card: "suspend",
+        labels: &[],
+        sections: &["panes"],
+        live: true,
+        readonly: true,
+        id: "suspend",
+        handler: Handler::Leaf(|e, _| e.request_suspend()),
+    },
 ];

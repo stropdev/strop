@@ -103,8 +103,8 @@ fn every_key_renders_in_help_and_every_row_is_bound() {
         );
     }
     for row in rows {
-        // how the line opens, ranges, and the window's own keys
-        if matches!(row.id, "cmdline-open" | "cmdline-ranges")
+        // how the line opens, ranges, shell-read form, and the window's own keys
+        if matches!(row.id, "cmdline-open" | "cmdline-ranges" | "read-command")
             || row.id.starts_with("cmdline-window-")
         {
             continue;

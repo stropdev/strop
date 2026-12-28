@@ -48,7 +48,7 @@
 ~                                                           
 ~                                                           
   NORMAL   collection: search needle_ ●                9:8  
-─── state {"active_pane":0,"active_tab":0,"cmdline":"","col":8,"cursor":93,"dirty":false,"dirty_buffers":0,"extra_cursors":[],"layout":1,"line":9,"message":"collection: wrote 1 file(s)","mode":"NORMAL","panes":1,"picker":false,"picker_input":null,"picker_items":null,"picker_streaming":null,"register":"needle_two","registers":{"-":"needle_two","0":"","1":"","2":"","a":"","b":""},"selections":[{"anchor":93,"head":93}],"tabs":[1],"terminal":null}
+─── state {"active_pane":0,"active_tab":0,"cmdline":"","col":8,"cursor":93,"dirty":false,"dirty_buffers":0,"extra_cursors":[],"layout":1,"line":9,"message":"collection: wrote 1 file(s)","mode":"NORMAL","panes":1,"picker":false,"picker_input":null,"picker_items":null,"picker_streaming":null,"register":"needle_two","registers":{"-":"needle_two","0":"","1":"","2":"","a":"","b":""},"selections":[{"anchor":93,"head":93}],"tabs":[1]}
 ─── frame 60×24
       search needle_ — 3 hits in 2 files                    
                                                             

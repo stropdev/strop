@@ -47,7 +47,7 @@ for lane in "$@"; do
             STROP_BIN="${CARGO_TARGET_DIR:-target}/debug/strop" python3 .github/scripts/mock-compare.py gate
             ;;
         loom)
-            export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-target}/loom" RUSTFLAGS="--cfg strop_loom"
+            export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-target}/loom" RUSTFLAGS="${RUSTFLAGS:+${RUSTFLAGS} }--cfg strop_loom"
             found=$(cargo test --locked -p strop-core -p strop-engine -p strop-lsp -p strop-lsp-io -p strop-server --features strop-engine/test-support loom -- --list \
                 | grep -c ': test$' || true)
             if [ "$found" -ne "$LOOM_TESTS" ]; then

@@ -6,8 +6,6 @@
 
 use std::fmt::Write;
 
-mod terminal;
-
 use super::lsp::attach::AttachDecision;
 use super::Editor;
 
@@ -72,7 +70,6 @@ impl Editor {
             };
             let _ = writeln!(text, "  disk      {detail}");
         }
-        self.explain_terminal(&mut text);
         match self.lsp_state.bindings.get(&self.current()) {
             Some(binding) => {
                 let _ = writeln!(
@@ -380,9 +377,6 @@ impl Editor {
     /// AR14): the typed terminal owner first, then the recorded reason
     /// — never a generic hint.
     fn readonly_explanation(&self) -> &'static str {
-        if self.terminal_document(self.current()).is_some() {
-            return "terminal session — the child program owns the output; i enters child input";
-        }
         match self.buf().readonly_reason {
             Some(strop_core::ReadonlyReason::Filesystem) => {
                 "filesystem permissions report not writable — :set noro to edit anyway, :w! to force a write"
@@ -505,24 +499,6 @@ mod tests {
         assert!(!text.contains(":remote edit grants"), "{text}");
     }
 
-    #[test]
-    fn explain_retains_remote_terminal_launch_identity() {
-        let endpoint = strop_workspace::RemoteEndpoint::parse("ssh://fixture.example").unwrap();
-        let launch = strop_workspace::ResourceLocation::remote(endpoint, "/srv/app".into());
-        let mut e = Editor::new(Buffer::from_text("origin\n"));
-        e.terminal_fixture_at(
-            launch,
-            &[("remote", strop_terminal::model::Style::default())],
-            strop_terminal::model::Phase::Running,
-        );
-        e.open_explain();
-        let text = e.buf().text().to_string();
-        assert!(text.contains("[terminal]"), "{text}");
-        assert!(text.contains("ssh://fixture.example/srv/app"), "{text}");
-        assert!(text.contains("shell cd/title cannot retarget"), "{text}");
-        assert!(text.contains("phase     running"), "{text}");
-    }
-
     /// AR08: the effects section follows the document's ssh target, and
     /// a connected host is listed.
     #[test]
@@ -584,28 +560,6 @@ mod tests {
         e.open_explain();
         let text = e.buf().text().to_string();
         assert!(text.contains("recovery checkpoint surface"), "{text}");
-    }
-
-    /// 0056 AR14: a terminal session names the child program as the
-    /// owner of its output — the typed terminal source, not the generic
-    /// output reason the document was built with.
-    #[test]
-    fn explain_names_terminal_readonly_source() {
-        let dir = tempfile::tempdir().unwrap();
-        let mut e = Editor::new_in(Buffer::from_text("origin"), dir.path().to_path_buf());
-        e.terminal_fixture(
-            &[("safe", strop_terminal::model::Style::default())],
-            strop_terminal::model::Phase::Exited {
-                code: Some(0),
-                signal: None,
-            },
-        );
-        e.open_explain();
-        let text = e.buf().text().to_string();
-        assert!(
-            text.contains("terminal session — the child program owns the output"),
-            "{text}"
-        );
     }
 
     /// 0056 AR08: the effects section renders the classifier's actual

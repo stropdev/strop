@@ -56,12 +56,7 @@ pub(crate) fn buffer_listing(editor: &Editor, all: bool) -> String {
             .filter(|(_, pane)| pane.doc == id)
             .max_by_key(|(index, _)| *index == editor.active_pane)
             .map(|(_, pane)| pane);
-        let state = match editor.terminal_phase(id) {
-            Some(phase) if phase.live() => 'R',
-            Some(_) => 'F',
-            None if document.buf().readonly => '=',
-            None => ' ',
-        };
+        let state = if document.buf().readonly { '=' } else { ' ' };
         let row = format!(
             "{:>3}{}{}{}{}{} \"{}\"",
             buffer_number(id),

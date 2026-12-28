@@ -214,12 +214,6 @@ impl Scenario {
                         .last_mut()
                         .expect("#! expect-frame must follow a frame")
                         .push(json_string(rest, name)),
-                    "expect-terminal" | "expect-no-terminal" => {
-                        let text = json_string(rest, name);
-                        if (word == "expect-terminal") == cfg!(feature = "terminal") {
-                            me.expect.push(text);
-                        }
-                    }
                     "reply" => me.reply = Some(json_string(rest, name)),
                     "clipboard" => me.clipboard = Some(json_string(rest, name)),
                     "exits" => me.exits = true,

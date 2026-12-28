@@ -647,43 +647,6 @@ fn an_open_without_the_capability_ends_the_connection() {
     }
 }
 
-/// #409: a drop while the embedded terminal owns input opens the file and types nothing into
-/// the terminal's child: all it receives, kept in a file, is the key typed before it.
-#[cfg(feature = "terminal")]
-#[test]
-fn a_drop_while_a_terminal_owns_input_never_reaches_the_terminal() {
-    let dir = tempfile::tempdir().unwrap();
-    fs::write(dir.path().join("dropped.txt"), "dropped body\n").unwrap();
-    let mut peer = Peer::new(dir.path(), &[]);
-    peer.send(Client::Hello(Hello::local(&[
-        strop_bridge::Capability::Open,
-    ])));
-    peer.chars(":terminal /bin/sh -c 'stty raw -echo; /bin/cat > typed.txt'");
-    peer.key(KeyCode::Enter);
-    peer.until(|rows| contains(rows, "terminal"));
-    // The child is up once it has made the file.
-    let typed = dir.path().join("typed.txt");
-    let deadline = Instant::now() + Duration::from_secs(10);
-    while !typed.exists() {
-        assert!(
-            Instant::now() < deadline,
-            "the terminal child never started"
-        );
-        thread::sleep(Duration::from_millis(20));
-    }
-    peer.send(open_path(dir.path(), "dropped.txt"));
-    peer.until(|rows| contains(rows, "dropped body"));
-    peer.chars(":qa!");
-    peer.key(KeyCode::Enter);
-    while !matches!(peer.recv(), Server::Bye(_)) {}
-    assert!(peer.child.wait().unwrap().success());
-    assert_eq!(
-        fs::read(&typed).unwrap(),
-        b"",
-        "the terminal received input"
-    );
-}
-
 /// #1014: `Close` is `:qa` as a request, as in the session server. With a modified buffer it is
 /// refused with the editor's message on the grid, the buffer survives and the session goes on.
 #[test]

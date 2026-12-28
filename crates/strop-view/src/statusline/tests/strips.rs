@@ -56,19 +56,6 @@ fn states() -> Vec<BottomRow> {
         .into_iter()
         .map(BottomRow::Status)
         .collect();
-    let mut e = editor("", None);
-    e.terminal_fixture_at(
-        strop_workspace::ResourceLocation::local("/w/tally".into()),
-        &[("ready", strop_terminal::model::Style::default())],
-        strop_terminal::model::Phase::Running,
-    );
-    e.feed_text("i");
-    let BottomRow::Keys(mut terminal) = bottom_row(&e).unwrap() else {
-        panic!("expected terminal")
-    };
-    terminal.right = Some("main*".into());
-    terminal.position = Some("8:3".into());
-    rows.push(BottomRow::Keys(terminal));
     let root = tempfile::tempdir().unwrap();
     for file in ["ledger.rs", "report.rs"] {
         std::fs::write(root.path().join(file), "").unwrap();
@@ -84,11 +71,11 @@ fn states() -> Vec<BottomRow> {
 /// Exact rows, including spacing and edge padding. The compact rule (#1038)
 /// beats the 48-column Normal sketch. Files offers the live split bindings (#1039).
 #[test]
-fn all_nine_states_at_the_three_design_widths() {
+fn all_eight_states_at_the_three_design_widths() {
     let rows = states();
     let t = tokens();
     for columns in [100, 80, 48] {
-        let mut terminal = Terminal::new(TestBackend::new(columns, 9)).unwrap();
+        let mut terminal = Terminal::new(TestBackend::new(columns, 8)).unwrap();
         terminal
             .draw(|frame| {
                 for (y, row) in rows.iter().enumerate() {
@@ -163,15 +150,6 @@ fn all_nine_states_at_the_three_design_widths() {
                     right("rec @q  ")
                 },
             ),
-            (
-                if compact {
-                    " TERMINAL   ctrl-\\ ctrl-n editor"
-                } else {
-                    " TERMINAL  sh in tally  ctrl-\\ ctrl-n back to the editor keys"
-                }
-                .into(),
-                "main*  8:3 ".into(),
-            ),
             (files.into(), String::new()),
         ];
         for (y, (left, right)) in expected.iter().enumerate() {
@@ -191,11 +169,10 @@ fn all_nine_states_at_the_three_design_widths() {
         assert_eq!(grid[(0, 2)].bg, t.mode_pending);
         assert_eq!(grid[(0, 3)].bg, t.mode_insert);
         assert_eq!(grid[(0, 4)].bg, t.mode_visual);
-        assert_eq!(grid[(0, 7)].bg, t.mode_terminal);
-        assert_eq!(grid[(0, 8)].bg, t.mode_insert);
-        assert_eq!(grid[(12, 8)].fg, t.text);
-        assert!(grid[(12, 8)].modifier.contains(Modifier::BOLD));
-        assert_eq!(grid[(18, 8)].fg, t.muted);
+        assert_eq!(grid[(0, 7)].bg, t.mode_insert);
+        assert_eq!(grid[(12, 7)].fg, t.text);
+        assert!(grid[(12, 7)].modifier.contains(Modifier::BOLD));
+        assert_eq!(grid[(18, 7)].fg, t.muted);
         if !compact {
             assert_eq!(grid[(11, 0)].fg, t.muted);
             assert_eq!(grid[(38, 0)].fg, t.faint);

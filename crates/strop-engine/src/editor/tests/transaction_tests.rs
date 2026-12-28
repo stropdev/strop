@@ -22,7 +22,7 @@ fn inject_pipe(e: &mut Editor, start: usize, end: usize, original: &str, output:
             end,
         },
     };
-    e.terminals.shell_requests.insert(
+    e.shell.requests.insert(
         request,
         ShellIntent {
             ticket: ticket.clone(),
@@ -70,7 +70,7 @@ fn delayed_pipe_rejects_offsets_inside_new_multibyte_text() {
                 end: 2,
             },
         };
-        editor.terminals.shell_requests.insert(
+        editor.shell.requests.insert(
             request,
             ShellIntent {
                 ticket: ticket.clone(),
@@ -130,7 +130,7 @@ fn gateway_refusal_leaves_the_document_untouched() {
                 end: 7,
             },
         };
-        editor.terminals.shell_requests.insert(
+        editor.shell.requests.insert(
             request,
             ShellIntent {
                 ticket: ticket.clone(),

@@ -243,12 +243,6 @@ pub fn capture_content() -> bool {
     enabled() && CONTENT.load(Ordering::Relaxed) && privacy::content_allowed()
 }
 
-/// A declared private boundary ends content collection, not diagnostic recording.
-/// The producer emits its opaque-scope marker before calling this.
-fn stop_content_capture() {
-    CONTENT.store(false, Ordering::Release);
-}
-
 /// Lazy producer: no payload construction or allocation when disabled.
 pub fn record_with<T: Serialize>(kind: EventKind, fields: impl FnOnce() -> T) {
     if enabled() {
@@ -425,9 +419,6 @@ impl strop_trace::TapeSink for GlobalSink {
     }
     fn record_node(&self, node: &strop_trace::replay::Node) {
         record(EventKind::Replay, node);
-    }
-    fn stop_content_capture(&self) {
-        stop_content_capture();
     }
     fn mark_incomplete(&self, message: &'static str) {
         mark_incomplete(message);

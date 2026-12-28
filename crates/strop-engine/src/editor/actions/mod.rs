@@ -19,7 +19,6 @@ use super::Editor;
 pub(crate) enum Entry {
     Conflict(conflict::Choice),
     Feedback(super::feedback::actions::FeedbackChoice),
-    Terminal(super::terminal::actions::TerminalAction),
     Review(ReviewAction),
     Replacement(super::changes::review::result::Choice),
     /// Something to do with the folder in view.
@@ -40,16 +39,14 @@ pub(crate) enum ReviewAction {
 #[derive(Clone, Copy)]
 pub(crate) enum FolderAction {
     Search,
-    Terminal,
     CopyPath,
 }
 
 impl FolderAction {
-    const ALL: [Self; 3] = [Self::Search, Self::Terminal, Self::CopyPath];
+    const ALL: [Self; 2] = [Self::Search, Self::CopyPath];
     fn title(self) -> &'static str {
         match self {
             Self::Search => "Search in this folder",
-            Self::Terminal => "Terminal in this folder",
             Self::CopyPath => "Copy path",
         }
     }
@@ -70,11 +67,7 @@ impl Entry {
     /// recovery, then the language server's fixes, then everything else.
     fn rank(&self) -> u8 {
         match self {
-            Self::Conflict(_)
-            | Self::Feedback(_)
-            | Self::Terminal(_)
-            | Self::Review(_)
-            | Self::Replacement(_) => 0,
+            Self::Conflict(_) | Self::Feedback(_) | Self::Review(_) | Self::Replacement(_) => 0,
             Self::Code(_) => 1,
             Self::Folder(_) => 2,
         }
@@ -171,26 +164,12 @@ impl Editor {
         self.deliver_code_actions(actions, strop_lsp::PositionEncoding::Utf16);
     }
 
-    /// Retained feedback and terminal controls for this view. A feedback
-    /// row that only repeats a live terminal control yields to it.
+    /// Retained feedback recoveries for this view.
     fn context_entries(&self) -> Vec<Entry> {
-        let terminal = self.terminal_context_actions();
-        let mut entries: Vec<Entry> = self
-            .feedback_choices(self.current())
+        self.feedback_choices(self.current())
             .into_iter()
-            .filter(|choice| {
-                terminal.is_empty()
-                    || !self.feedback.get(choice.id).is_some_and(|record| {
-                        matches!(
-                            record.actions.get(choice.action),
-                            Some(crate::editor::feedback::TypedAction::Terminal(_))
-                        )
-                    })
-            })
             .map(Entry::Feedback)
-            .collect();
-        entries.extend(terminal.into_iter().map(Entry::Terminal));
-        entries
+            .collect()
     }
 
     fn action_stamp(&self) -> Stamp {
@@ -209,7 +188,6 @@ impl Editor {
         match entry {
             Entry::Conflict(choice) => choice.title(),
             Entry::Feedback(choice) => choice.title.clone(),
-            Entry::Terminal(action) => self.terminal_action_title(action),
             Entry::Review(action) => action.title().into(),
             Entry::Replacement(action) => action.title().into(),
             Entry::Folder(action) => action.title().into(),
@@ -230,7 +208,6 @@ impl Editor {
                 let subject = match entry {
                     Entry::Conflict(choice) => choice.detail_range(&text),
                     Entry::Feedback(_)
-                    | Entry::Terminal(_)
                     | Entry::Review(_)
                     | Entry::Replacement(_)
                     | Entry::Folder(_)
@@ -339,7 +316,6 @@ impl Editor {
         }
         match owner.entries.swap_remove(index) {
             Entry::Feedback(choice) => self.invoke_feedback_action(choice.id, choice.action),
-            Entry::Terminal(action) => self.invoke_terminal_action(action),
             Entry::Conflict(_) | Entry::Review(_) | Entry::Replacement(_) if !fresh => {
                 self.message = "the view changed since actions were listed; reopen actions".into();
             }
@@ -362,7 +338,6 @@ impl Editor {
             FolderAction::Search => {
                 self.open_search_in(super::picker::SearchScope { root: location }, false)
             }
-            FolderAction::Terminal => self.launch_terminal_at(location, ""),
             FolderAction::CopyPath => {
                 let path = match location.local_path() {
                     Some(path) => Ok(path.display().to_string()),

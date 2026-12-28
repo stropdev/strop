@@ -163,7 +163,6 @@ fn clipped_row(
         view_top: 0,
         hscroll: strop_core::id::DisplayColumn::new(origin),
         overlays: true,
-        terminal: None,
         marks: e,
         now: e.tape().now().unix_seconds,
         over: &strop_paint::overlays::Overlays::default(),

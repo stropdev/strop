@@ -42,7 +42,6 @@ pub struct PreparedPane {
     pub cursor: usize,
     pub view_top: usize,
     pub hscroll: DisplayColumn,
-    pub terminal_input: bool,
     /// Preview/search/selection/flash overlays belong to the driven pane.
     pub overlays: bool,
     /// Declared bounds, refreshed on every preparation pass.

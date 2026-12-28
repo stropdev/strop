@@ -14,9 +14,9 @@ import re
 import subprocess
 import sys
 
-# Crates whose build scripts compile C or run Zig: the native steps whose
+# Crates whose build scripts compile C: the native steps whose
 # cold-build time is recorded.
-NATIVE = ("libgit2-sys", "strop-terminal-io", "strop-syntax")
+NATIVE = ("libgit2-sys", "strop-syntax")
 
 # Symbols of the tree-sitter runtime and the grammars' generated tables
 # (parse tables, lex functions, symbol names): C, so they carry no crate.

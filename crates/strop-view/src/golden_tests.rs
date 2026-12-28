@@ -186,7 +186,6 @@ mod jumps;
 mod open;
 mod remote;
 mod substitute;
-mod terminal;
 mod undo;
 mod unsaved;
 

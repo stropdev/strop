@@ -24,9 +24,6 @@ pub fn echo_view(editor: &Editor) -> Option<EchoView<'_>> {
     if editor.picker().is_some() {
         return editor.current_notice().map(|notice| notice.view());
     }
-    if editor.terminal_input_active() {
-        return None;
-    }
     if !editor.message().is_empty() {
         if let Some(notice) = editor.current_notice() {
             return Some(notice.view());

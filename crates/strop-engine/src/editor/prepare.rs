@@ -109,7 +109,6 @@ impl Editor {
                         cursor: pane.sels.primary().head,
                         view_top: pane.view_top,
                         hscroll: pane.hscroll,
-                        terminal_input: pane.terminal_input,
                         overlays: index == self.active_pane,
                         bounds: WindowBounds::Complete, // refreshed below
                     }
@@ -182,12 +181,11 @@ impl Editor {
         for (index, rect) in rects.iter().enumerate() {
             let pane_doc = self.panes[index].doc;
             let content = self.pane_content_rect(pane_doc, *rect);
-            let terminal_input = self.terminal_view_input(&self.panes[index]);
             // Every pane shares document revisions, but only the active
             // pane's cursor drives scrolling. Clamp inactive origins too:
             // a shared-document shrink must not leave a split pointing
             // past EOF until it happens to regain focus.
-            if !terminal_input && content.height != 0 {
+            if content.height != 0 {
                 if let Some(document) = self.docs.get(pane_doc) {
                     let content_rows = document.buf().last_content_line().saturating_add(1);
                     self.panes[index].view_top = strop_kernel::viewport::clamp_top(
@@ -203,12 +201,10 @@ impl Editor {
             let h = usize::from(content.height);
             if h == 0 {
                 self.view_rows = 0;
-            } else if terminal_input {
-                self.view_rows = h;
             } else {
                 self.scroll_to_cursor(h);
             }
-            if !terminal_input && h != 0 {
+            if h != 0 {
                 // 0064 §1: clamp against the same reserved budget paint
                 // draws into — the track column is never content.
                 let budget = usize::from(text_budget(content).width);
@@ -219,10 +215,6 @@ impl Editor {
                 } else {
                     settled = false;
                 }
-            }
-            if terminal_input && content.width != 0 && content.height != 0 {
-                let budget = text_budget(content);
-                self.prepare_terminal_geometry(pane_doc, budget.width, budget.height);
             }
         }
         settled
@@ -434,11 +426,6 @@ impl Editor {
             pane.sels.primary().head.hash(&mut stamp);
             pane.view_top.hash(&mut stamp);
             pane.hscroll.get().hash(&mut stamp);
-            usize::from(pane.terminal_input).hash(&mut stamp);
-            self.terminal_frame(pane.doc)
-                .map(|frame| frame.revision)
-                .unwrap_or(0)
-                .hash(&mut stamp);
         }
         self.picker
             .as_ref()

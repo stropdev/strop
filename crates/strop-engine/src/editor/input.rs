@@ -709,6 +709,7 @@ fn key_token(key: Key) -> String {
         Key::CtrlT => "ctrl-t".into(),
         Key::CtrlQ => "ctrl-q".into(),
         Key::CtrlS => "ctrl-s".into(),
+        Key::CtrlZ => "ctrl-z".into(),
         Key::Alt(letter) => format!("alt-{letter}"),
     }
 }

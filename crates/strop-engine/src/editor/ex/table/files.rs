@@ -161,7 +161,7 @@ pub(super) const ROWS: &[ExCommand] = &[
     c(
         &[name("pwd", 2)],
         ":pw[d]",
-        "show the project root (Files, Search, terminals)",
+        "show the project root (Files, Search)",
         |e, _| {
             e.message = e.cwd.display().to_string();
             Ok(())
@@ -193,4 +193,14 @@ pub(super) const ROWS: &[ExCommand] = &[
             Ok(())
         },
     ),
+    c(
+        &[name("suspend", 3), name("stop", 2)],
+        ":sus[pend] / :st[op]",
+        "suspend strop to the parent shell (fg resumes)",
+        |e, _| {
+            e.request_suspend();
+            Ok(())
+        },
+    )
+    .key("ctrl-z"),
 ];

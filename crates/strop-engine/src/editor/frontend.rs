@@ -15,6 +15,8 @@ pub struct HostOutputs {
     pub cursor_style: CursorStyle,
     /// Whether the host delivers mouse reports (`:set mouse`).
     pub mouse_capture: bool,
+    /// Suspend the TUI process to the parent shell (`SIGTSTP` / `SIGCONT`). Once.
+    pub suspend: bool,
     /// The editor is done: stop the loop and shut down.
     pub quit: bool,
 }

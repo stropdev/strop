@@ -32,6 +32,10 @@ pub(crate) struct LastVisual {
 
 impl Editor {
     pub(crate) fn feed_visual(&mut self, key: Key) {
+        if key == Key::CtrlZ {
+            self.request_suspend();
+            return;
+        }
         // gv's memory: the live visual range, refreshed per key — any
         // exit path (Esc, operator, yank) leaves the last range behind
         let p = self.sels().primary();

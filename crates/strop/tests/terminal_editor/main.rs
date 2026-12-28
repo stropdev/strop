@@ -11,8 +11,6 @@ mod mixed_work;
 mod mouse;
 mod perf;
 mod picker_split;
-#[cfg(feature = "terminal")]
-mod real_terminal;
 
 #[path = "../conformance/scenario.rs"]
 mod scenario;

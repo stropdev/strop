@@ -38,7 +38,6 @@ pub(super) enum Part {
     Name,
     Scope,
     Spec,
-    TerminalFolder,
     Attention,
     Visual,
     Failure,
@@ -48,7 +47,7 @@ pub(super) enum Part {
     Position,
 }
 
-const PARTS: usize = 16;
+const PARTS: usize = 15;
 
 impl Part {
     const fn slot(self) -> usize {
@@ -61,14 +60,13 @@ impl Part {
             Part::Name => 5,
             Part::Scope => 6,
             Part::Spec => 7,
-            Part::TerminalFolder => 8,
-            Part::Attention => 9,
-            Part::Visual => 10,
-            Part::Failure => 11,
-            Part::Diag => 12,
-            Part::Indent => 13,
-            Part::Search => 14,
-            Part::Position => 15,
+            Part::Attention => 8,
+            Part::Visual => 9,
+            Part::Failure => 10,
+            Part::Diag => 11,
+            Part::Indent => 12,
+            Part::Search => 13,
+            Part::Position => 14,
         }
     }
 }
@@ -101,7 +99,6 @@ const ORDER: [(Part, usize, usize); PARTS + 2] = [
     (Part::Namespace, 1, 1),
     (Part::Rec, 1, 1),
     (Part::Attention, 1, 1),
-    (Part::TerminalFolder, 1, 1),
     (Part::Visual, 1, 1),
     (Part::Scope, 0, 1),
     (Part::Diag, 1, 1),
@@ -196,7 +193,7 @@ pub(super) fn allot(sizes: &Sizes, cells: usize) -> Option<Grants> {
         if size.natural == 0 {
             continue;
         }
-        if matches!(part, Part::Namespace | Part::Dir | Part::TerminalFolder)
+        if matches!(part, Part::Namespace | Part::Dir)
             && granted.get(Part::Name.slot()).copied().flatten().is_none()
         {
             continue;
@@ -333,15 +330,6 @@ impl Modeline<'_> {
         }
         let spec = width(&self.spec);
         set(Part::Spec, Size::elastic(SEP, MIN_SPEC, spec));
-        if let Some(terminal) = &self.terminal {
-            set(
-                Part::TerminalFolder,
-                Size::fixed(1, width(&terminal.folder)),
-            );
-            if let Some(phase) = terminal.phase {
-                set(Part::Attention, Size::fixed(SEP, width(phase)));
-            }
-        }
         if let Some(lines) = self.visual_lines {
             set(
                 Part::Visual,

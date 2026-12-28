@@ -19,7 +19,6 @@ fn directory() -> io::Result<SessionDir> {
 /// it quits; the others only talk to a server.
 pub(crate) fn run(
     command: SessionCommand,
-    terminal_capture: bool,
     theme_flag: Option<ThemeId>,
     bridge_log: Option<&Path>,
 ) -> Result<(), Box<dyn Error>> {
@@ -44,7 +43,6 @@ pub(crate) fn run(
                 path,
                 readonly,
                 stdin: false,
-                terminal_capture,
                 theme: theme_flag,
             };
             strop_server::serve_session(startup, bound, bridge_log.map(Path::to_path_buf))?;

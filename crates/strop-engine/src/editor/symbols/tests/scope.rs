@@ -214,12 +214,6 @@ fn buffers_with_no_symbol_list_have_no_path() {
         "a collection opened"
     );
     assert_eq!(path(&e), None, "a collection");
-
-    // a terminal
-    e.feed_text(":terminal-local printf x\r");
-    turn(&mut e, Key::Esc);
-    assert!(e.terminal_document(e.current()).is_some());
-    assert_eq!(path(&e), None, "a terminal");
 }
 
 #[test]

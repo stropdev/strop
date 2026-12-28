@@ -405,20 +405,6 @@ fn a_mark_inside_a_deleted_word_collapses_to_its_start_and_is_not_removed() {
 }
 
 #[test]
-fn readonly_terminal_split() {
-    let mut e = Editor::new(Buffer::from_text("source\n"));
-    e.fixture_readonly(true);
-    let source = e.current();
-    e.feed_text(" t");
-    assert_eq!(e.panes.len(), 2);
-    assert_ne!(e.current(), source);
-    assert!(e.terminal_document(e.current()).is_some());
-    assert!(e.terminal_input_active());
-    assert!(e.doc(source).buf().readonly);
-    assert_eq!(e.doc(source).buf().text(), "source\n");
-}
-
-#[test]
 fn readonly_workspace_symbols() {
     let directory = tempfile::tempdir().unwrap();
     let mut e = Editor::new_in(

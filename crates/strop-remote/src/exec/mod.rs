@@ -172,12 +172,6 @@ impl ExecHost {
         self.command(argv, cwd).spawn().map_err(ExecError::Spawn)
     }
 
-    /// `argv` on a remote PTY (`ssh -tt`). Stdio is the caller's: run it
-    /// on a local PTY so window-size changes reach the remote one.
-    pub fn terminal(&self, argv: &[&OsStr], cwd: Option<&Path>) -> Command {
-        self.channel(true, argv, cwd)
-    }
-
     /// The SFTP subsystem as one channel on the master, all three pipes
     /// for the caller.
     pub(crate) fn sftp_command(&self) -> Command {

@@ -1,11 +1,9 @@
 use std::path::PathBuf;
 
 use strop_core::id::{BufferRevision, DocumentId};
-use strop_terminal::model::SessionId;
 use strop_workspace::RemoteEndpoint;
 
 use crate::editor::remote::RemoteControl;
-use crate::editor::terminal::actions::TerminalAction;
 
 /// Stable identity of one retained feedback record. Invocations capture this
 /// identity rather than a position in the bounded history.
@@ -65,13 +63,6 @@ impl FeedbackLifecycle {
 /// The resource whose recovery settles a record. Generational document IDs,
 /// and endpoint incarnations prevent a stale record
 /// from addressing a replacement resource.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum TerminalFeedbackPhase {
-    Live,
-    Exited,
-    Failed,
-}
-
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum FeedbackOwner {
     Save {
@@ -83,11 +74,6 @@ pub enum FeedbackOwner {
         incarnation: u64,
     },
     RemoteControls,
-    Terminal {
-        session: SessionId,
-        incarnation: u64,
-        phase: TerminalFeedbackPhase,
-    },
 }
 
 impl FeedbackOwner {
@@ -101,14 +87,6 @@ impl FeedbackOwner {
             ),
             Self::Remote { endpoint, .. } => endpoint.to_string(),
             Self::RemoteControls => "remote connections".into(),
-            Self::Terminal {
-                session,
-                incarnation,
-                phase,
-            } => format!(
-                "terminal #{} (incarnation {incarnation}, {phase:?})",
-                session.get()
-            ),
         }
     }
 }
@@ -117,8 +95,6 @@ impl FeedbackOwner {
 pub(crate) enum FeedbackKind {
     Save,
     Connection,
-    TerminalProcess,
-    TerminalHostControl,
 }
 
 /// A reference to evidence already owned by the save machinery. Receipts and
@@ -167,7 +143,6 @@ pub(crate) enum TypedAction {
         operation: RemoteControl,
         incarnation: u64,
     },
-    Terminal(TerminalAction),
 }
 
 impl TypedAction {
@@ -177,7 +152,6 @@ impl TypedAction {
             Self::RetrySave(_) => "Retry the failed save from the same buffer revision",
             Self::VerifySave { .. } => "Verify the unconfirmed save without rewriting",
             Self::RetryRemote { .. } => "Retry the remote connection",
-            Self::Terminal(action) => action.label(),
         }
     }
 }

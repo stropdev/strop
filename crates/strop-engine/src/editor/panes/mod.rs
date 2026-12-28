@@ -37,8 +37,6 @@ pub(super) enum CloseIntent {
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Pane {
     pub doc: strop_core::id::DocumentId,
-    /// Input-mode views mirror the live terminal; Normal views pin its text.
-    pub terminal_input: bool,
     pub sels: SelectionSet,
     pub view_top: usize,
     /// Horizontal display-cell origin (0031 R6): glyphs, overlays and
@@ -74,7 +72,6 @@ impl Pane {
     /// A pane on `doc` from its start, keeping the jump list it came from.
     pub(crate) fn fresh(doc: strop_core::id::DocumentId, jumps: super::jumps::JumpList) -> Self {
         Pane {
-            terminal_input: false,
             doc,
             sels: SelectionSet::default(),
             view_top: 0,
@@ -323,21 +320,6 @@ impl Editor {
                 self.say(warning);
                 return;
             }
-        }
-        // Running terminals block `:qa` with one notice, like Neovim's
-        // E947 (0090 §4); `:qa!` stops them and quits.
-        if self.terminals.live() {
-            if !force {
-                let running = self.terminals.live_count();
-                self.message = format!(
-                    "{running} terminal{} running — :qa! stops them",
-                    if running == 1 { "" } else { "s" }
-                );
-                return;
-            }
-            self.stop_all_terminals();
-            self.should_quit = true;
-            return;
         }
         let session_policy = self.session_policy;
         self.request_session_save();

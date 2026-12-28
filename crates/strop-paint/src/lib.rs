@@ -183,7 +183,7 @@ pub struct TabEntry {
 pub struct StatusLine {
     /// Which surface owns the keys, as the chip names it.
     pub mode_chip: Chip,
-    /// `REC` while a terminal captures, `rec @a` while a macro records.
+    /// `rec @a` while a macro records.
     pub rec: String,
     /// Branch or historical commit identity.
     pub git_context: String,
@@ -208,8 +208,6 @@ pub struct StatusLine {
     pub spec: String,
     /// Number of lines in the active Visual selection.
     pub visual_lines: Option<usize>,
-    /// Inspection mode on a terminal buffer.
-    pub terminal: Option<Box<TerminalStatus>>,
     pub failed_servers: usize,
     pub errors: usize,
     pub warnings: usize,
@@ -235,16 +233,8 @@ pub struct Chip {
 pub enum ChipTone {
     Normal,
     Insert,
-    Terminal,
     Pending,
     Visual,
-}
-
-/// The launch context and any final phase while reading terminal output.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TerminalStatus {
-    pub folder: String,
-    pub phase: Option<&'static str>,
 }
 
 /// The open command line (`: / ? |`), which owns the bottom row.
@@ -406,13 +396,11 @@ pub struct Focus {
     /// The geometry the view was prepared for.
     pub geometry: ViewGeometry,
     pub theme: ThemeId,
-    /// A terminal owns every pane row.
-    pub terminal_input: bool,
     /// The kind of picker that owns the frame, if one is open.
     pub picker: Option<strop_picker::Kind>,
     pub layout: PaneLayout,
     /// The window should route keys to a text field (an insert, the command
-    /// line, a terminal, a picker's query): a presentation shows its soft
+    /// line, a picker's query): a presentation shows its soft
     /// keyboard or input method from it, not from the mode.
     pub text_input: bool,
     /// The driven pane's document and the revision its window was prepared

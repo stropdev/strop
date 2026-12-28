@@ -179,4 +179,16 @@ pub(super) const ROWS: &[Binding] = &[
         "close window",
         "cmdline-window-close",
     ),
+    Binding {
+        keys: ":r !cmd",
+        desc: "insert a command's output below the cursor",
+        group: "Command",
+        card: "insert output",
+        labels: &[],
+        sections: &["cmdline"],
+        live: true,
+        readonly: false,
+        id: "read-command",
+        handler: Handler::Contextual,
+    },
 ];

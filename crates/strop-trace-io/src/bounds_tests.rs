@@ -178,7 +178,7 @@ fn the_reader_takes_a_line_of_exactly_the_limit_and_refuses_a_longer_one() {
 
 mod tape {
     use super::*;
-    use crate::replay::{Node, Tape, Tick};
+    use crate::replay::{Tape, Tick};
 
     fn tick(monotonic_ms: u64) -> Tick {
         Tick {
@@ -236,29 +236,6 @@ mod tape {
         .unwrap();
         let tape = Tape::with_sink(crate::global_sink());
         assert!(tape.observes());
-        assert!(!tape.content_omitted());
-        // a private boundary ends content observation
-        tape.omit_content("secret").unwrap();
-        assert!(tape.content_omitted());
-        assert!(!tape.observes());
-        // and is classified once: a second call is a no-op
-        tape.omit_content("secret").unwrap();
         session.finish().unwrap();
-        let text = std::fs::read_to_string(directory.path().join("observed.jsonl")).unwrap();
-        assert_eq!(text.matches("\"opaque\"").count(), 1, "{text}");
-    }
-
-    #[test]
-    fn a_replay_over_private_content_never_runs() {
-        let opaque = Tape::replay(vec![Node::Opaque {
-            scope: "terminal".into(),
-        }]);
-        let error = opaque.healthy().unwrap_err().to_string();
-        assert!(error.contains("private content was omitted"), "{error}");
-        assert!(Tape::replay(vec![Node::End]).healthy().is_ok());
-        // entering a private boundary while replaying is a replay fault
-        let replay = Tape::replay(vec![Node::End]);
-        assert!(replay.omit_content("secret").is_err());
-        assert!(!replay.content_omitted());
     }
 }

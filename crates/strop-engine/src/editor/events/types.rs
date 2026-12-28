@@ -76,8 +76,6 @@ impl Request {
 #[tauten::persisted]
 #[derive(Serialize, Deserialize)]
 pub enum Completion {
-    TerminalUpdate(strop_terminal::model::SessionId),
-    Terminal(Box<crate::editor::terminal::TerminalDone>),
     Lsp(strop_lsp::LspEvent),
     LspAttach(Box<crate::editor::lsp::attach::AttachRecord>),
     Shell(ShellResult),
@@ -144,8 +142,6 @@ pub(crate) enum EngineEvent {
     Recovery(Box<crate::editor::recovery::RecoveryDone>),
     Io(Box<crate::editor::io::IoEvent>),
     Shell(Box<ShellResult>),
-    Terminal(strop_terminal::model::SessionId),
-    TerminalJob(Box<crate::editor::terminal::TerminalDone>),
     LspAttach(Box<crate::editor::lsp::attach::AttachRecord>),
     /// A language server's own event, posted by its client.
     Lsp(strop_lsp::LspEvent),
@@ -190,11 +186,6 @@ impl EngineEvent {
         matches!(self, Self::Io(_))
     }
 
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn is_terminal(&self) -> bool {
-        matches!(self, Self::Terminal(_) | Self::TerminalJob(_))
-    }
-
     #[cfg(test)]
     pub(crate) fn is_shell(&self) -> bool {
         matches!(self, Self::Shell(_))
@@ -229,10 +220,6 @@ impl From<Delivery> for Completion {
             crate::effect::Delivery::Engine(EngineEvent::Recovery(done)) => Self::Recovery(done),
             crate::effect::Delivery::Engine(EngineEvent::Io(event)) => Self::Io(*event),
             crate::effect::Delivery::Engine(EngineEvent::Shell(result)) => Self::Shell(*result),
-            crate::effect::Delivery::Engine(EngineEvent::Terminal(session)) => {
-                Self::TerminalUpdate(session)
-            }
-            crate::effect::Delivery::Engine(EngineEvent::TerminalJob(done)) => Self::Terminal(done),
             crate::effect::Delivery::Engine(EngineEvent::LspAttach(record)) => {
                 Self::LspAttach(record)
             }

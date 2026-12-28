@@ -56,53 +56,6 @@ fn both_lists_preview_the_live_text_at_the_remembered_line() {
 }
 
 #[test]
-fn terminal_counts_as_extra_and_previews_its_phase_without_line_numbers() {
-    let root = tempfile::tempdir().unwrap();
-    let workspace = root.path().join("strop");
-    std::fs::create_dir(&workspace).unwrap();
-    let file = workspace.join("shell.rs");
-    std::fs::write(&file, "project source\n").unwrap();
-    let mut editor = Editor::new_in(Buffer::from_text(""), workspace);
-    editor.open_fixture(&file).unwrap();
-    editor.terminal_fixture(
-        &[("$ cargo test", Default::default())],
-        strop_terminal::model::Phase::Running,
-    );
-    editor.open_picker(Listing::Files);
-    editor.wait_picker();
-    let grid = frame_string(&mut editor, 100, 30).unwrap();
-    assert!(
-        grid.lines().next().unwrap().ends_with("1 + 1 open  "),
-        "{grid}"
-    );
-    editor.paste_bracketed("sh");
-    editor.wait_picker();
-    let grid = frame_string(&mut editor, 100, 30).unwrap();
-    let rows: Vec<_> = grid.lines().collect();
-    assert!(rows[0].ends_with("2 of 2  "), "{grid}");
-    assert!(
-        rows[3].starts_with("▌ sh ") && rows[3].contains("terminal in strop"),
-        "{grid}"
-    );
-    assert!(
-        rows[3].ends_with("open  ") && !rows[3].contains(':'),
-        "{grid}"
-    );
-    let rule = usize::from(
-        editor
-            .prepared_view()
-            .picker
-            .unwrap()
-            .layout
-            .preview_rule
-            .unwrap()
-            .y,
-    );
-    assert!(rows[rule].starts_with("─ sh · running ─"), "{grid}");
-    assert_eq!(rows[rule + 1].trim_end(), "  $ cargo test");
-}
-
-#[test]
 fn close_notices_overlay_the_preview_and_leave_the_query_and_keys_visible() {
     for dirty in [false, true] {
         let (_root, mut editor) = two_files(dirty);

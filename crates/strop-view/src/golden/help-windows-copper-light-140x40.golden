@@ -17,6 +17,7 @@
     g tab                      the tab page used before this one                                                                            
     ctrl-w T                   window: move this pane to a new tab page                                                                     
     ctrl-l                     redraw: full repaint when the terminal desyncs                                                               
+    ctrl-z                     suspend strop to the parent shell (fg resumes)                                                               
                                                                                                                                             
   ━ Git ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 
                                                                                                                                             
@@ -36,8 +37,7 @@
     S                          status: stage all (Visual s stages selected                                                                  
                                files)                                                                                                       
     =                          status: show / hide the file's diff                                                                          
-    X                          status: discard (y confirms)                                                                                 
-  NORMAL   help [RO]  Windows                                                                                                        215:1  
+  NORMAL   help [RO]  Windows                                                                                                        214:1  
 
   0: 2:reset/#f7f4ed 2:#a39f96/#f7f4ed 7:#1d2320/#f7f4ed+b 128:#a39f96/#f7f4ed 1:reset/reset
   1: 139:reset/#f7f4ed 1:reset/reset
@@ -58,24 +58,24 @@
  16: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 1:#1d2320/#f7f4ed 3:#064f6e/#f7f4ed+b 55:#1d2320/#f7f4ed 75:reset/#f7f4ed 1:reset/reset
  17: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 6:#0d5c74/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 59:#1d2320/#f7f4ed 68:reset/#f7f4ed 1:reset/reset
  18: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 6:#0d5c74/#f7f4ed+b 67:#1d2320/#f7f4ed 62:reset/#f7f4ed 1:reset/reset
- 19: 139:reset/#f7f4ed 1:reset/reset
- 20: 2:reset/#f7f4ed 2:#a39f96/#f7f4ed 3:#1d2320/#f7f4ed+b 132:#a39f96/#f7f4ed 1:reset/reset
- 21: 139:reset/#f7f4ed 1:reset/reset
- 22: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 5:#064f6e/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 24:#1d2320/#f7f4ed 104:reset/#f7f4ed 1:reset/reset
- 23: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 5:#064f6e/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 39:#1d2320/#f7f4ed 87:reset/#f7f4ed 1:reset/reset
- 24: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 5:#064f6e/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 50:#1d2320/#f7f4ed 76:reset/#f7f4ed 1:reset/reset
- 25: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 5:#064f6e/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 43:#1d2320/#f7f4ed 83:reset/#f7f4ed 1:reset/reset
- 26: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 5:#064f6e/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 21:#1d2320/#f7f4ed 105:reset/#f7f4ed 1:reset/reset
- 27: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 5:#064f6e/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 30:#1d2320/#f7f4ed 96:reset/#f7f4ed 1:reset/reset
- 28: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 5:#064f6e/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 37:#1d2320/#f7f4ed 89:reset/#f7f4ed 1:reset/reset
- 29: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 5:#064f6e/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 29:#1d2320/#f7f4ed 97:reset/#f7f4ed 1:reset/reset
- 30: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 5:#064f6e/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 31:#1d2320/#f7f4ed 95:reset/#f7f4ed 1:reset/reset
+ 19: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 6:#0d5c74/#f7f4ed+b 67:#1d2320/#f7f4ed 62:reset/#f7f4ed 1:reset/reset
+ 20: 139:reset/#f7f4ed 1:reset/reset
+ 21: 2:reset/#f7f4ed 2:#a39f96/#f7f4ed 3:#1d2320/#f7f4ed+b 132:#a39f96/#f7f4ed 1:reset/reset
+ 22: 139:reset/#f7f4ed 1:reset/reset
+ 23: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 5:#064f6e/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 24:#1d2320/#f7f4ed 104:reset/#f7f4ed 1:reset/reset
+ 24: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 5:#064f6e/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 39:#1d2320/#f7f4ed 87:reset/#f7f4ed 1:reset/reset
+ 25: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 5:#064f6e/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 50:#1d2320/#f7f4ed 76:reset/#f7f4ed 1:reset/reset
+ 26: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 5:#064f6e/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 43:#1d2320/#f7f4ed 83:reset/#f7f4ed 1:reset/reset
+ 27: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 5:#064f6e/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 21:#1d2320/#f7f4ed 105:reset/#f7f4ed 1:reset/reset
+ 28: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 5:#064f6e/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 30:#1d2320/#f7f4ed 96:reset/#f7f4ed 1:reset/reset
+ 29: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 5:#064f6e/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 37:#1d2320/#f7f4ed 89:reset/#f7f4ed 1:reset/reset
+ 30: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 5:#064f6e/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 29:#1d2320/#f7f4ed 97:reset/#f7f4ed 1:reset/reset
  31: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 5:#064f6e/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 31:#1d2320/#f7f4ed 95:reset/#f7f4ed 1:reset/reset
  32: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 5:#064f6e/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 31:#1d2320/#f7f4ed 95:reset/#f7f4ed 1:reset/reset
- 33: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 69:#1d2320/#f7f4ed 61:reset/#f7f4ed 1:reset/reset
- 34: 2:reset/#f7f4ed 39:#1d2320/#f7f4ed 98:reset/#f7f4ed 1:reset/reset
- 35: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 69:#1d2320/#f7f4ed 65:reset/#f7f4ed 1:reset/reset
- 36: 2:reset/#f7f4ed 35:#1d2320/#f7f4ed 102:reset/#f7f4ed 1:reset/reset
- 37: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 61:#1d2320/#f7f4ed 73:reset/#f7f4ed 1:reset/reset
- 38: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 54:#1d2320/#f7f4ed 80:reset/#f7f4ed 1:reset/reset
+ 33: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 5:#064f6e/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 31:#1d2320/#f7f4ed 95:reset/#f7f4ed 1:reset/reset
+ 34: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 69:#1d2320/#f7f4ed 61:reset/#f7f4ed 1:reset/reset
+ 35: 2:reset/#f7f4ed 39:#1d2320/#f7f4ed 98:reset/#f7f4ed 1:reset/reset
+ 36: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 69:#1d2320/#f7f4ed 65:reset/#f7f4ed 1:reset/reset
+ 37: 2:reset/#f7f4ed 35:#1d2320/#f7f4ed 102:reset/#f7f4ed 1:reset/reset
+ 38: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 61:#1d2320/#f7f4ed 73:reset/#f7f4ed 1:reset/reset
  39: 10:#424943/#efebe1+b 1:reset/#efebe1 4:#1d2320/#efebe1+b 5:#60470c/#efebe1 2:reset/#efebe1 7:#424943/#efebe1 104:reset/#efebe1 7:#9a4a1e/#efebe1+b

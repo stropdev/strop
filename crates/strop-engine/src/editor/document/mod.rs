@@ -67,23 +67,12 @@ pub struct Document {
 
 impl Document {
     /// What the document is called: a workspace-relative path, a remote
-    /// file's URI, a terminal's or a scratch's name. Borrowed where the
+    /// file's URI, or a scratch's name. Borrowed where the
     /// document already holds the text, so a frame naming it allocates
     /// nothing.
     pub(crate) fn label(&self, cwd: &std::path::Path) -> std::borrow::Cow<'_, str> {
         use std::borrow::Cow;
-        if let DocumentSource::Terminal(terminal) = &self.source {
-            // `term://{cwd}//{N}:{program}` — the buffer carries its own
-            // Neovim-style name; the launch identity is immutable.
-            match &self.buf.name {
-                Some(name) => Cow::Borrowed(name),
-                None => Cow::Owned(super::terminal::terminal_name(
-                    terminal.session,
-                    &terminal.launch,
-                    "sh",
-                )),
-            }
-        } else if let Some(remote) = self.remote_metadata() {
+        if let Some(remote) = self.remote_metadata() {
             Cow::Owned(remote.file.to_string())
         } else if let Some(path) = &self.buf.path {
             path.strip_prefix(cwd).unwrap_or(path).to_string_lossy()
@@ -270,8 +259,7 @@ impl Document {
             DocumentSource::File | DocumentSource::Scratch => self.buf.path.as_deref(),
             DocumentSource::Directory(_)
             | DocumentSource::Output { .. }
-            | DocumentSource::Help { .. }
-            | DocumentSource::Terminal(_) => None,
+            | DocumentSource::Help { .. } => None,
         }
     }
 
@@ -501,7 +489,6 @@ impl Editor {
         if switching {
             self.close_hunk_card();
             self.remember_directory_view();
-            self.remember_terminal_view();
         }
         self.cancel_cmdline();
         self.cancel_open(strop_core::worker::CancelReason::Superseded);
@@ -515,7 +502,6 @@ impl Editor {
                 pane.bind(id, doc);
             }
             self.clamp_cursor();
-            self.restore_terminal_view(id);
             self.note_file_visit(id);
         }
         self.touch_mru(id);
@@ -605,21 +591,8 @@ impl Editor {
         self.view().view_top
     }
 
-    /// `:bd` / `:bd!`: delete the document, not just a pane. A running
-    /// terminal refuses without `!`; with it the child is stopped and the
-    /// buffer goes (Neovim's E89 and `:bd!`, 0090 §4).
+    /// `:bd` / `:bd!`: delete the document, not just a pane.
     pub(crate) fn delete_buffer(&mut self, force: bool) {
-        let document = self.current();
-        if self
-            .terminal_phase(document)
-            .is_some_and(strop_terminal::model::Phase::live)
-        {
-            if !force {
-                self.message = "terminal is running — :bd! stops it".into();
-                return;
-            }
-            self.kill_terminal_document(document);
-        }
         self.close_buffer(force);
     }
 

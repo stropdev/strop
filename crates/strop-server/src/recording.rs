@@ -9,7 +9,6 @@ pub fn run<E: Display + From<TraceError>>(
     arguments: &[OsString],
     trace_path: Option<&Path>,
     content: ContentPolicy,
-    terminal_capture: bool,
     headless: bool,
     execute: impl FnOnce() -> Result<(), E>,
 ) -> Result<(), E> {
@@ -47,7 +46,6 @@ pub fn run<E: Display + From<TraceError>>(
             "platform":std::env::consts::OS,"architecture":std::env::consts::ARCH,
             "term":std::env::var("TERM").ok(), "colorterm":std::env::var("COLORTERM").ok(),
             "full_content":strop_trace_io::capture_content(),
-            "terminal_content":terminal_capture,
             "headless":headless,
         })
     });

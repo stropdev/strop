@@ -24,7 +24,7 @@
 use super::{Completion, Event, Request};
 #[cfg(strop_loom)]
 use loom::sync::{Arc, Condvar, Mutex, MutexGuard};
-use std::collections::{HashSet, VecDeque};
+use std::collections::VecDeque;
 use std::sync::mpsc::SendError;
 #[cfg(not(strop_loom))]
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
@@ -132,14 +132,12 @@ fn classify(event: &Event) -> (Class, &'static str, usize) {
             Request::Open { .. } => semantic("open"),
         },
         Event::Completion(completion) => match completion {
-            Completion::TerminalUpdate(_) => (Class::Hint, "terminal wake", 0),
             Completion::ResumeInput => (Class::Hint, "resume input", 0),
             Completion::Lsp(_) => semantic("lsp"),
             Completion::Notify => (Class::Hint, "notify wake", 0),
             Completion::CompletionWake => (Class::Hint, "completion wake", 0),
             Completion::LspAttach(_) => semantic("lsp attach"),
             Completion::Shell(_) => semantic("shell"),
-            Completion::Terminal(_) => semantic("terminal"),
             Completion::Io(_) => semantic("io"),
             Completion::RemoteCompletion(_) => semantic("remote completion"),
             Completion::Git(_) => semantic("git"),
@@ -160,15 +158,13 @@ fn classify(event: &Event) -> (Class, &'static str, usize) {
 struct State {
     semantic: VecDeque<Event>,
     paste_bytes: usize,
-    terminal_wakes: VecDeque<strop_terminal::model::SessionId>,
-    terminal_wake_set: HashSet<strop_terminal::model::SessionId>,
     resize: Option<(u16, u16)>,
     focus: Option<bool>,
     resume_input: bool,
     notify: bool,
     completion: bool,
     /// Lane alternation: under sustained load of both classes, pops
-    /// alternate so neither input nor terminal output starves.
+    /// alternate so neither input nor hints starve.
     semantic_turn: bool,
     senders: usize,
     receiver_live: bool,
@@ -177,8 +173,7 @@ struct State {
 
 impl State {
     fn has_hint(&self) -> bool {
-        !self.terminal_wakes.is_empty()
-            || self.resize.is_some()
+        self.resize.is_some()
             || self.focus.is_some()
             || self.resume_input
             || self.notify
@@ -186,10 +181,6 @@ impl State {
     }
 
     fn pop_hint(&mut self) -> Option<Event> {
-        if let Some(session) = self.terminal_wakes.pop_front() {
-            self.terminal_wake_set.remove(&session);
-            return Some(Completion::TerminalUpdate(session).into());
-        }
         if let Some((columns, rows)) = self.resize.take() {
             return Some(Request::Resize { columns, rows }.into());
         }
@@ -284,11 +275,6 @@ fn has_room(state: &State, bytes: usize) -> bool {
 /// Insert an admitted event, applying its class's coalescing policy.
 fn insert(state: &mut State, event: Event) {
     match event {
-        Event::Completion(Completion::TerminalUpdate(session)) => {
-            if state.terminal_wake_set.insert(session) {
-                state.terminal_wakes.push_back(session);
-            }
-        }
         Event::Request(Request::Resize { columns, rows }) => state.resize = Some((columns, rows)),
         Event::Request(Request::Focus(focused)) => state.focus = Some(focused),
         Event::Completion(Completion::ResumeInput) => state.resume_input = true,
@@ -560,7 +546,6 @@ pub const TURN_BUDGET: std::time::Duration = std::time::Duration::from_millis(2)
 #[cfg(all(test, strop_loom))]
 mod loom_tests {
     use super::*;
-    use strop_terminal::model::SessionId;
 
     #[test]
     fn loom_semantic_never_lost_hints_coalesce() {
@@ -577,8 +562,7 @@ mod loom_tests {
                         rows: 3,
                     })
                     .expect("hint");
-                    tx.send(Completion::TerminalUpdate(SessionId::new(1)))
-                        .expect("hint");
+                    tx.send(Completion::Notify).expect("hint");
                     tx.send(Request::Resize {
                         columns: 5,
                         rows: 5,
@@ -597,7 +581,7 @@ mod loom_tests {
                 loop {
                     match rx.try_recv() {
                         Ok(Event::Request(Request::Resize { .. })) => resizes += 1,
-                        Ok(Event::Completion(Completion::TerminalUpdate(_))) => wakes += 1,
+                        Ok(Event::Completion(Completion::Notify)) => wakes += 1,
                         Ok(_) => semantic += 1,
                         Err(TryRecvError::Empty) => loom::thread::yield_now(),
                         Err(TryRecvError::Disconnected) => break,
@@ -612,7 +596,7 @@ mod loom_tests {
                     (1..=2).contains(&resizes),
                     "latest-wins coalescing: {resizes}"
                 );
-                assert_eq!(wakes, 1, "per-session wake dedup");
+                assert_eq!(wakes, 1, "notify wake delivered");
             });
         }
     }

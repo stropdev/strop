@@ -100,22 +100,6 @@ impl FeedbackStore {
         self.prune_resolved();
     }
 
-    pub(crate) fn resolve_terminal(
-        &mut self,
-        session: strop_terminal::model::SessionId,
-        kind: super::model::FeedbackKind,
-    ) {
-        for record in self.records.iter_mut().filter(|record| {
-            record.unresolved()
-                && record.kind == kind
-                && matches!(record.owner(), FeedbackOwner::Terminal { session: current, .. }
-                    if *current == session)
-        }) {
-            record.resolve();
-        }
-        self.prune_resolved();
-    }
-
     pub(crate) fn unresolved(&self) -> impl Iterator<Item = &FeedbackRecord> {
         self.records.iter().filter(|record| record.unresolved())
     }

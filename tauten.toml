@@ -45,10 +45,6 @@ effects = ["fs.read", "fs.write", "process", "unsafe", "ffi"]
 match = ["strop_syntax"]
 effects = []
 
-[components.strop_terminal]
-match = ["strop_terminal"]
-effects = []
-
 [components.strop_trace]
 match = ["strop_trace"]
 effects = []
@@ -93,10 +89,6 @@ effects = ["fs.read", "fs.write", "clock", "process", "unsafe", "ffi"]
 
 [components.strop_remote]
 match = ["strop_remote"]
-effects = ["fs.read", "fs.write", "clock", "env", "process", "unsafe", "ffi"]
-
-[components.strop_terminal_io]
-match = ["strop_terminal_io"]
 effects = ["fs.read", "fs.write", "clock", "env", "process", "unsafe", "ffi"]
 
 [components.strop_trace_io]

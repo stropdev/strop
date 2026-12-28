@@ -31,9 +31,6 @@ pub enum DocumentSource {
         page: Box<crate::editor::help::HelpPage>,
         return_to: Option<JumpRecord>,
     },
-    /// A namespace-bound PTY session with a retained immutable inspection projection.
-    /// `launch` is the admitted identity, never shell-reported cwd or title metadata.
-    Terminal(Box<crate::editor::TerminalDocument>),
 }
 
 #[derive(Debug, Clone)]

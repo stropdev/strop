@@ -43,8 +43,8 @@ fn prefixes_come_before_fuzzy_matches_and_aliases_fold() {
     let mut e = editor();
     e.feed_text(":mess");
     assert_eq!(menu(&e), ["messages"]);
-    e.feed_text("<esc>:tloc");
-    assert_eq!(menu(&e)[0], "terminal-local", "fuzzy finds it");
+    e.feed_text("<esc>:tsiz");
+    assert_eq!(menu(&e)[0], "tab-size", "fuzzy finds it");
     e.feed_text("<esc>:bu");
     let rows = menu(&e);
     // `buffers` is `:ls`'s other name: one row for the command
@@ -90,7 +90,7 @@ fn matched_letters_are_marked_for_prefix_and_fuzzy_rows() {
     assert_eq!(row.text(), "write");
     assert!(row.matched(0) && row.matched(1) && !row.matched(2));
     assert_eq!(row.abbrev(), "w");
-    e.feed_text("<esc>:tloc");
+    e.feed_text("<esc>:tsiz");
     let row = &e.cmdline_menu().unwrap().rows()[0];
     let marked: String = row
         .label()
@@ -99,5 +99,5 @@ fn matched_letters_are_marked_for_prefix_and_fuzzy_rows() {
         .filter(|(at, _)| row.matched(*at))
         .map(|(_, c)| c)
         .collect();
-    assert_eq!(marked, "tloc");
+    assert_eq!(marked, "tsiz");
 }

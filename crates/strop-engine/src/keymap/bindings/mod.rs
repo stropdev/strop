@@ -13,7 +13,6 @@ mod moving;
 mod panes;
 mod pickers;
 mod search;
-mod terminal;
 mod visual;
 
 const TOTAL: usize = moving::ROWS.len()
@@ -26,7 +25,6 @@ const TOTAL: usize = moving::ROWS.len()
     + git::ROWS.len()
     + folder::ROWS.len()
     + pickers::ROWS.len()
-    + terminal::ROWS.len()
     + cmdline::ROWS.len();
 
 const PLACEHOLDER: Binding = Binding {
@@ -71,6 +69,5 @@ pub static BINDINGS: &[Binding] = &concat(&[
     git::ROWS,
     folder::ROWS,
     pickers::ROWS,
-    terminal::ROWS,
     cmdline::ROWS,
 ]);

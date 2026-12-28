@@ -55,9 +55,6 @@ impl Editor {
     /// land here alike.
     pub(crate) fn apply_theme(&mut self, id: ThemeId) {
         self.view.presentation.theme = id;
-        self.message = match self.set_terminal_themes(id) {
-            Ok(()) => format!("theme: {} palette", id.name()),
-            Err(error) => format!("theme: {}; terminal refresh failed: {error}", id.name()),
-        };
+        self.message = format!("theme: {} palette", id.name());
     }
 }

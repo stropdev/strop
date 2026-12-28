@@ -11,6 +11,7 @@ use std::io::{self, Write};
 use std::time::Instant;
 use strop_server::{
     host::{self, CursorShape, CursorStyle, Frontend, HostOutputs},
+    input::Request,
     Session, Step, TerminalStartup, Turn,
 };
 mod decode;
@@ -36,24 +37,53 @@ pub(crate) fn best_effort<T, E>(result: Result<T, E>) {
 const PUSH_TITLE: &str = "\x1b[22;2t";
 const POP_TITLE: &str = "\x1b[23;2t";
 
-fn restore_terminal() {
-    if RESTORED.swap(true, std::sync::atomic::Ordering::SeqCst) {
-        return;
-    }
-    best_effort(disable_raw_mode());
-    let mut stdout = io::stdout();
+fn leave_terminal(output: &mut impl Write) {
     // withdrawn whether or not it was asked for: a report after exit
     // would land in the shell as text
-    best_effort(stdout.write_all(mouse::RELEASE.as_bytes()));
-    // give the terminal its own title back (the stack entry `run` pushed)
-    best_effort(stdout.write_all(POP_TITLE.as_bytes()));
+    best_effort(output.write_all(mouse::RELEASE.as_bytes()));
+    // give the terminal its own title back (the stack entry `enter_terminal` pushed)
+    best_effort(output.write_all(POP_TITLE.as_bytes()));
     best_effort(crossterm::execute!(
-        stdout,
+        output,
         PopKeyboardEnhancementFlags,
         DisableBracketedPaste,
         DisableFocusChange,
         LeaveAlternateScreen
     ));
+    best_effort(output.flush());
+    best_effort(disable_raw_mode());
+}
+
+fn enter_terminal(output: &mut impl Write) -> io::Result<()> {
+    enable_raw_mode()?;
+    crossterm::execute!(
+        output,
+        EnterAlternateScreen,
+        EnableBracketedPaste,
+        EnableFocusChange
+    )?;
+    // Preserve disambiguated keys, release/repeat facts and the terminal's
+    // layout-correct shifted scalar. Without alternate keys, kitty sends
+    // Shift+semicolon as `59;2u`, which cannot represent the resulting `:`.
+    best_effort(crossterm::execute!(
+        output,
+        PushKeyboardEnhancementFlags(
+            KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES
+                | KeyboardEnhancementFlags::REPORT_EVENT_TYPES
+                | KeyboardEnhancementFlags::REPORT_ALTERNATE_KEYS
+                | KeyboardEnhancementFlags::REPORT_ALL_KEYS_AS_ESCAPE_CODES
+        )
+    ));
+    best_effort(output.write_all(PUSH_TITLE.as_bytes()));
+    output.flush()
+}
+
+fn restore_terminal() {
+    if RESTORED.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return;
+    }
+    let mut stdout = io::stdout();
+    leave_terminal(&mut stdout);
 }
 
 struct TerminalLease;
@@ -69,30 +99,9 @@ pub(crate) fn run(startup: TerminalStartup) -> io::Result<()> {
         restore_terminal();
         previous_hook(info);
     }));
-    enable_raw_mode()?;
-    let _lease = TerminalLease;
     let mut output = present::output(io::stdout());
-    crossterm::execute!(
-        output,
-        EnterAlternateScreen,
-        EnableBracketedPaste,
-        EnableFocusChange
-    )?;
-    // Preserve disambiguated keys, release/repeat facts and the terminal's
-    // layout-correct shifted scalar. Without alternate keys, kitty sends
-    // Shift+semicolon as `59;2u`, which cannot represent the resulting `:`.
-    // The engine decides which events belong to editor grammar and which
-    // belong to a child terminal.
-    best_effort(crossterm::execute!(
-        output,
-        PushKeyboardEnhancementFlags(
-            KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES
-                | KeyboardEnhancementFlags::REPORT_EVENT_TYPES
-                | KeyboardEnhancementFlags::REPORT_ALTERNATE_KEYS
-                | KeyboardEnhancementFlags::REPORT_ALL_KEYS_AS_ESCAPE_CODES
-        )
-    ));
-    best_effort(output.write_all(PUSH_TITLE.as_bytes()));
+    enter_terminal(&mut output)?;
+    let _lease = TerminalLease;
     let mut effects = TerminalEffects::default();
     let (mut session, requests) = startup.connect();
     effects.apply(&mut output, session.host_outputs())?;
@@ -119,6 +128,12 @@ fn drive<W: Write>(
         if effects.quit || step == Step::InputClosed {
             break;
         }
+        if std::mem::take(&mut effects.suspend) {
+            suspend_and_resume(session, terminal, effects)?;
+            if effects.quit {
+                break;
+            }
+        }
         if let Some(frame) = session.frame_due(Instant::now()) {
             effects.paint(session, terminal)?;
             session.painted(frame, Instant::now());
@@ -140,9 +155,38 @@ fn drive<W: Write>(
     Ok(())
 }
 
+/// Suspend the TUI process on `Ctrl-Z` / `:suspend` (`SIGTSTP`), restoring
+/// outer terminal modes first, and re-enter full TUI state plus a full repaint
+/// and resize/focus refresh when resumed (`SIGCONT`, #1172).
+fn suspend_and_resume<W: Write>(
+    session: &mut Session,
+    terminal: &mut ratatui::Terminal<ratatui::backend::CrosstermBackend<W>>,
+    effects: &mut TerminalEffects,
+) -> io::Result<()> {
+    leave_terminal(terminal.backend_mut());
+    // Default SIGTSTP stops the process until the parent shell sends SIGCONT.
+    best_effort(signal_hook::low_level::emulate_default_handler(
+        signal_hook::consts::SIGTSTP,
+    ));
+    enter_terminal(terminal.backend_mut())?;
+    effects.captured = false;
+    effects.sent_shape = None;
+    effects.sent_title = None;
+    effects.repaint = true;
+    if let Ok((columns, rows)) = crossterm::terminal::size() {
+        let host = session.apply_event(Request::Resize { columns, rows })?;
+        effects.apply(terminal.backend_mut(), host)?;
+    }
+    let host = session.apply_event(Request::Focus(true))?;
+    effects.apply(terminal.backend_mut(), host)?;
+    effects.repaint = true;
+    Ok(())
+}
+
 #[derive(Default)]
 struct TerminalEffects {
     quit: bool,
+    suspend: bool,
     captured: bool,
     cursor: Option<CursorStyle>,
     repaint: bool,
@@ -239,6 +283,11 @@ impl<W: Write> Frontend for TerminalFrontend<'_, W> {
 
     fn cursor_style(&mut self, style: CursorStyle) -> io::Result<()> {
         self.effects.cursor = Some(style);
+        Ok(())
+    }
+
+    fn suspend(&mut self) -> io::Result<()> {
+        self.effects.suspend = true;
         Ok(())
     }
 }

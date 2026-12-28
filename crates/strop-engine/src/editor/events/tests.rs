@@ -4,11 +4,6 @@
 //! liveness at shutdown.
 use super::*;
 use strop_core::frontend_input::{Input, Key};
-use strop_terminal::model::SessionId;
-
-fn session(n: u64) -> SessionId {
-    SessionId::new(n)
-}
 
 fn key(c: char) -> Request {
     Request::key(Key::Char(c))
@@ -22,16 +17,6 @@ fn drain(rx: &EventReceiver) -> Vec<Event> {
     events
 }
 
-fn wakes(events: &[Event]) -> Vec<SessionId> {
-    events
-        .iter()
-        .filter_map(|event| match event {
-            Event::Completion(Completion::TerminalUpdate(session)) => Some(*session),
-            _ => None,
-        })
-        .collect()
-}
-
 fn pastes(events: &[Event]) -> Vec<&str> {
     events
         .iter()
@@ -40,21 +25,6 @@ fn pastes(events: &[Event]) -> Vec<&str> {
             _ => None,
         })
         .collect()
-}
-
-#[test]
-fn terminal_wakes_coalesce_per_session_without_losing_sessions() {
-    let (tx, rx) = channel();
-    for _ in 0..1000 {
-        tx.send(Completion::TerminalUpdate(session(1))).unwrap();
-    }
-    tx.send(Completion::TerminalUpdate(session(2))).unwrap();
-    tx.send(Completion::TerminalUpdate(session(1))).unwrap();
-    // A flood for one session retains one wake; FIFO of first arrival.
-    let events = drain(&rx);
-    assert_eq!(wakes(&events), vec![session(1), session(2)]);
-    assert_eq!(events.len(), 2);
-    assert!(tx.take_refusals().is_empty());
 }
 
 #[test]
@@ -99,13 +69,13 @@ fn semantic_events_are_never_coalesced_or_reordered() {
 }
 
 #[test]
-fn sustained_output_flood_stays_bounded_and_input_is_never_lost() {
-    // The AR06 fairness case: unbounded VT output (wake hints) churning
-    // alongside paste traffic. Hints coalesce; every paste survives in
-    // order; no send is refused.
+fn sustained_hint_flood_stays_bounded_and_input_is_never_lost() {
+    // The AR06 fairness case: unbounded wake hints churning alongside
+    // paste traffic. Hints coalesce; every paste survives in order; no
+    // send is refused.
     let (tx, rx) = channel();
     for i in 0..500 {
-        tx.send(Completion::TerminalUpdate(session(7))).unwrap();
+        tx.send(Completion::Notify).unwrap();
         tx.send(Request::Input(strop_core::frontend_input::Input::Paste(
             format!("paste-{i}"),
         )))
@@ -113,24 +83,31 @@ fn sustained_output_flood_stays_bounded_and_input_is_never_lost() {
     }
     assert!(tx.take_refusals().is_empty());
     let events = drain(&rx);
-    assert_eq!(
-        wakes(&events),
-        vec![session(7)],
-        "a sustained output flood retains one wake"
-    );
+    let notifies = events
+        .iter()
+        .filter(|event| matches!(event, Event::Completion(Completion::Notify)))
+        .count();
+    assert_eq!(notifies, 1, "a sustained hint flood retains one wake");
     let expected: Vec<String> = (0..500).map(|i| format!("paste-{i}")).collect();
     assert_eq!(
         pastes(&events),
         expected.iter().map(String::as_str).collect::<Vec<_>>(),
-        "every paste survives a sustained output flood, in order"
+        "every paste survives a sustained hint flood, in order"
     );
 }
 
 #[test]
 fn lanes_alternate_so_neither_class_starves() {
     let (tx, rx) = channel();
-    for i in 0..5u64 {
-        tx.send(Completion::TerminalUpdate(session(i + 1))).unwrap();
+    tx.send(Request::Resize {
+        columns: 80,
+        rows: 24,
+    })
+    .unwrap();
+    tx.send(Request::Focus(true)).unwrap();
+    tx.send(Completion::Notify).unwrap();
+    tx.send(Completion::CompletionWake).unwrap();
+    for i in 0..4u64 {
         tx.send(Request::Input(strop_core::frontend_input::Input::Paste(
             format!("p{i}"),
         )))
@@ -140,11 +117,17 @@ fn lanes_alternate_so_neither_class_starves() {
     // Strict alternation while both lanes are pending.
     let hints: Vec<bool> = events
         .iter()
-        .map(|event| matches!(event, Event::Completion(Completion::TerminalUpdate(_))))
+        .map(|event| {
+            matches!(
+                event,
+                Event::Request(Request::Resize { .. } | Request::Focus(_))
+                    | Event::Completion(Completion::Notify | Completion::CompletionWake)
+            )
+        })
         .collect();
     assert_eq!(
         hints,
-        vec![true, false, true, false, true, false, true, false, true, false]
+        vec![true, false, true, false, true, false, true, false]
     );
 }
 

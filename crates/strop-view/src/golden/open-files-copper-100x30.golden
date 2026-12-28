@@ -1,9 +1,8 @@
- files                                                                                  4 + 1 open  
+ files                                                                                           4  
  ❯ ▏                                                                                                
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ▌ remote.md      docs/                                            :3                 open · last ●  
   statusline.rs  src/render/                                     :14                          open  
-  sh             terminal in strop                                                            open  
   mod.rs         src/render/                                                                        
   README.md                                                       :1                          open  
                                                                                                     
@@ -27,23 +26,24 @@
                                                                                                     
                                                                                                     
                                                                                                     
+                                                                                                    
   FILES     enter open   alt-v right   alt-s below   ^x close   ^c cancel   esc keys                
 
-  0: 7:#efebe3/#2a2826+b 80:reset/#2a2826 13:#968f85/#2a2826
+  0: 7:#efebe3/#2a2826+b 89:reset/#2a2826 4:#968f85/#2a2826
   1: 1:reset/#2a2826 2:#efebe3/#2a2826 1:#e8985f/#2a2826 96:reset/#2a2826
   2: 100:#403d39/#2a2826
   3: 1:#e8985f/#35322f 1:reset/#35322f 9:#efebe3/#35322f 6:reset/#35322f 5:#d0cabf/#35322f 44:reset/#35322f 2:#d0cabf/#35322f 17:reset/#35322f 13:#d0cabf/#35322f 1:reset/#35322f 1:reset/#2a2826
   4: 2:reset/#2a2826 13:#efebe3/#2a2826 2:reset/#2a2826 11:#d0cabf/#2a2826 37:reset/#2a2826 3:#d0cabf/#2a2826 26:reset/#2a2826 4:#d0cabf/#2a2826 2:reset/#2a2826
-  5: 2:reset/#2a2826 2:#efebe3/#2a2826 13:reset/#2a2826 17:#d0cabf/#2a2826 60:reset/#2a2826 4:#d0cabf/#2a2826 2:reset/#2a2826
-  6: 2:reset/#2a2826 6:#efebe3/#2a2826 9:reset/#2a2826 11:#d0cabf/#2a2826 72:reset/#2a2826
-  7: 2:reset/#2a2826 9:#efebe3/#2a2826 55:reset/#2a2826 2:#d0cabf/#2a2826 26:reset/#2a2826 4:#d0cabf/#2a2826 2:reset/#2a2826
-  8: 100:reset/#2a2826
-  9: 2:#403d39/#2a2826 5:#d0cabf/#2a2826 9:#efebe3/#2a2826+b 3:#d0cabf/#2a2826 81:#403d39/#2a2826
- 10: 1:reset/#2a2826 5:#968f85/#2a2826 8:#efebe3/#2a2826+b 86:reset/#2a2826
- 11: 1:reset/#2a2826 5:#968f85/#2a2826 94:reset/#2a2826
- 12: 1:reset/#35322f 5:#efebe3/#35322f+b 38:#efebe3/#35322f 56:reset/#2a2826
- 13: 1:reset/#2a2826 5:#968f85/#2a2826 94:reset/#2a2826
- 14: 1:reset/#2a2826 5:#968f85/#2a2826 34:#efebe3/#2a2826 60:reset/#2a2826
+  5: 2:reset/#2a2826 6:#efebe3/#2a2826 9:reset/#2a2826 11:#d0cabf/#2a2826 72:reset/#2a2826
+  6: 2:reset/#2a2826 9:#efebe3/#2a2826 55:reset/#2a2826 2:#d0cabf/#2a2826 26:reset/#2a2826 4:#d0cabf/#2a2826 2:reset/#2a2826
+  7: 100:reset/#2a2826
+  8: 2:#403d39/#2a2826 5:#d0cabf/#2a2826 9:#efebe3/#2a2826+b 3:#d0cabf/#2a2826 81:#403d39/#2a2826
+  9: 1:reset/#2a2826 5:#968f85/#2a2826 8:#efebe3/#2a2826+b 86:reset/#2a2826
+ 10: 1:reset/#2a2826 5:#968f85/#2a2826 94:reset/#2a2826
+ 11: 1:reset/#35322f 5:#efebe3/#35322f+b 38:#efebe3/#35322f 56:reset/#2a2826
+ 12: 1:reset/#2a2826 5:#968f85/#2a2826 94:reset/#2a2826
+ 13: 1:reset/#2a2826 5:#968f85/#2a2826 34:#efebe3/#2a2826 60:reset/#2a2826
+ 14: 100:reset/#2a2826
  15: 100:reset/#2a2826
  16: 100:reset/#2a2826
  17: 100:reset/#2a2826

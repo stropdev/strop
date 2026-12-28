@@ -134,14 +134,6 @@ impl<'s> Modeline<'s> {
                 clip_end(&self.name, self.name_cells(cells)),
                 file_name::name_style(file_name::Role::Heading, t),
             );
-            if let Some(terminal) = self
-                .terminal
-                .as_ref()
-                .filter(|_| grants.get(Part::TerminalFolder).is_some())
-            {
-                row.pad(1);
-                row.push(terminal.folder.as_str(), muted);
-            }
             if self.dirty {
                 row.push(" ●", warning);
             }
@@ -174,15 +166,6 @@ impl<'s> Modeline<'s> {
             row.pad(pad);
         } else {
             row.pad(grants.spare());
-        }
-        if let Some(phase) = self
-            .terminal
-            .as_ref()
-            .and_then(|terminal| terminal.phase)
-            .filter(|_| grants.get(Part::Attention).is_some())
-        {
-            row.group();
-            row.push(phase, warning);
         }
         let secondary = Style::default().fg(t.secondary);
         if let Some(lines) = self

@@ -56,9 +56,9 @@ fn space_a_on_a_source_file_offers_no_filesystem_rows() {
     assert_eq!(titles(&editor), ["Import Thing", "Inline variable"]);
 }
 
-/// 0102: a folder offers three rows; changing files is editing names.
+/// 0102 + #1172: a folder offers search and copy path; changing files is editing names.
 #[test]
-fn a_folder_offers_search_terminal_and_copy_path() {
+fn a_folder_offers_search_and_copy_path() {
     let (dir, mut editor) = file_editor();
     editor
         .browse_directory(&dir.path().display().to_string())
@@ -66,15 +66,8 @@ fn a_folder_offers_search_terminal_and_copy_path() {
     editor.wait_io().unwrap();
     assert!(editor.directory().is_some());
     editor.feed_text(" a");
-    assert_eq!(
-        titles(&editor),
-        [
-            "Search in this folder",
-            "Terminal in this folder",
-            "Copy path"
-        ]
-    );
-    editor.accept_action(2);
+    assert_eq!(titles(&editor), ["Search in this folder", "Copy path"]);
+    editor.accept_action(1);
     assert_eq!(editor.message(), "path copied");
 }
 

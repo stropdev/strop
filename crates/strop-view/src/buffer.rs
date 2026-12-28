@@ -57,9 +57,6 @@ pub(crate) struct PaneView<'a> {
     pub(crate) view_top: usize,
     pub(crate) hscroll: DisplayColumn,
     pub(crate) overlays: bool,
-    /// The document's terminal frame, whose cell styles a terminal buffer's
-    /// text takes.
-    pub(crate) terminal: Option<&'a std::sync::Arc<strop_terminal::model::Frame>>,
     /// Diagnostics and Git signs, line by line.
     pub(crate) marks: &'a dyn strop_paint::marks::LineMarks,
     /// The frame's time in unix seconds.
@@ -77,7 +74,6 @@ pub(crate) fn render_panes(
     scratch: &mut Scratch,
     frame: &mut Frame,
     area: Rect,
-    cursor: &mut Option<(u16, u16)>,
 ) {
     let n = view.panes.len();
     if n == 0 {
@@ -102,11 +98,6 @@ pub(crate) fn render_panes(
         let h = usize::from(rect.height);
         let window = &pane.window;
         let Some(body) = pane.body.as_ref() else {
-            if pane.terminal_input && w != 0 && h != 0 && pane.has_document {
-                let text_rect = scrollbar::reserved(rect);
-                super::terminal::render(pane.terminal, t, frame, text_rect, active, cursor);
-                scrollbar::terminal(pane.terminal, t, frame, rect);
-            }
             continue;
         };
         let pane_view = PaneView {
@@ -116,7 +107,6 @@ pub(crate) fn render_panes(
             view_top: window.view_top,
             hscroll: window.hscroll,
             overlays: active,
-            terminal: pane.terminal,
             marks: pane.marks,
             now: view.now,
             over: &pane.overlays,

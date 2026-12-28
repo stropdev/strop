@@ -185,19 +185,4 @@ mod script_tests {
             .iter()
             .any(|item| item.text.contains("injected-destination")));
     }
-
-    #[test]
-    fn buffer_directive_preserves_terminal_composition_settings() {
-        let mut e =
-            crate::editor::Editor::new_in(strop_core::Buffer::from_text("x\n"), "/recorded".into());
-        e.set_terminal_capture(true);
-        e.set_terminal_keyboard(strop_terminal::model::SUPPORTED_KEYBOARD_FLAGS)
-            .unwrap();
-        let e = super::driver::replace_buffer(e, "replacement\n").unwrap();
-        assert!(e.terminal_capture_enabled());
-        assert_eq!(
-            e.terminal_keyboard_flags(),
-            strop_terminal::model::SUPPORTED_KEYBOARD_FLAGS
-        );
-    }
 }

@@ -33,5 +33,6 @@ exec docker run --rm \
     -e DIFF_SWEEP_FULL \
     -e CARGO_TERM_COLOR=never \
     -e CARGO_PROFILE_DEV_DEBUG=0 -e CARGO_PROFILE_TEST_DEBUG=0 \
+    -e RUSTFLAGS="-C link-arg=-fuse-ld=mold" \
     -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' \
     "$image" sh -c "$cmd"

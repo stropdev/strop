@@ -22,12 +22,10 @@ jobs:
       - name: TLC on the model and its mutants
         run: docker build -f models/Dockerfile --target check --build-arg TLC_WORKERS=4 models
       - run: docker build -f models/Dockerfile --target tlc -t strop-tlc models
-      - name: Rust 1.98.0 and Zig
+      - name: Rust 1.98.0
         run: |
           rustup toolchain install 1.98.0 --profile minimal
           rustup default 1.98.0
-          sh .github/scripts/install-zig.sh "$RUNNER_TEMP/zig"
-          echo "ZIG=$RUNNER_TEMP/zig/zig" >> "$GITHUB_ENV"
       - uses: Swatinem/rust-cache@v2
       - name: Wire-log trace validation, with the mutant servers it must reject
         run: models/trace-check.sh strop-tlc
