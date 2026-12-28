@@ -563,14 +563,6 @@
       "crate": "strop-editor",
       "file": "crates/strop/src/terminal/decode.rs",
       "function": "functional",
-      "mutation": "delete match arm 57446 in functional",
-      "count": 1,
-      "kind": "debt"
-    },
-    {
-      "crate": "strop-editor",
-      "file": "crates/strop/src/terminal/decode.rs",
-      "function": "functional",
       "mutation": "delete match arm 57447 in functional",
       "count": 1,
       "kind": "debt"
