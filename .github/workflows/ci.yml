@@ -189,11 +189,9 @@ jobs:
           key: tauten-v2-${{ hashFiles('Cargo.lock', '.github/scripts/tauten-gate.sh') }}
           restore-keys: tauten-v2-
       - name: cargo-tauten check (tauten v2.0.3)
-        env:
-          STROP_TAUTEN_CACHE_DIR: ${{ runner.home }}/ci-cache/tauten
         run: |
           docker pull "$(sh .github/scripts/tauten-gate.sh --image)"
-          .github/scripts/tauten-gate.sh
+          STROP_TAUTEN_CACHE_DIR="$HOME/ci-cache/tauten" .github/scripts/tauten-gate.sh
       - name: Trim tauten cache
         if: always()
         run: |
