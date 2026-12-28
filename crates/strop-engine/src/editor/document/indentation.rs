@@ -1,6 +1,6 @@
 //! Bounded indentation evidence and per-property provenance.
 
-use strop_kernel::indent::{self, Lead, Tally, Verdict, WIDTHS};
+use strop_core::indent::{self, Lead, Tally, Verdict, WIDTHS};
 
 /// Where one indent fact (style or width) came from (0051 R08).
 /// Provenance is recorded separately for style and width — a manual
@@ -93,7 +93,7 @@ pub struct IndentOverride {
 }
 
 /// What the last detection pass found (indent detection RFC): the counts
-/// of the sample and the verdict `strop_kernel::indent::verdict` read from
+/// of the sample and the verdict `strop_core::indent::verdict` read from
 /// them. `:explain` prints the counts, so a verdict is never a bare claim.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Detection {

@@ -6,9 +6,6 @@ import Kernel.EditMap
 import Kernel.EditSpan
 import Kernel.Excerpt
 import Kernel.Generation
-import Kernel.Indent
-import Kernel.IndentResolve
-import Kernel.IndentVerdict
 import Kernel.Intervals
 import Kernel.Layout
 import Kernel.Lines
@@ -18,5 +15,4 @@ import Kernel.Selections.Innermost
 import Kernel.Selections.Merge
 import Kernel.Selections.Offsets
 import Kernel.Selections.Piece
-import Kernel.Tabline
 import Kernel.Viewport

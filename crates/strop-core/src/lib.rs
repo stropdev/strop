@@ -9,6 +9,7 @@ pub mod diagnostics;
 pub mod frontend_input;
 pub mod history;
 pub mod id;
+pub mod indent;
 pub mod languages;
 pub mod layout;
 pub mod mutguard;

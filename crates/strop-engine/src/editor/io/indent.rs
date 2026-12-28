@@ -1,12 +1,12 @@
 //! Indent resolution for opened documents (indent detection RFC): the
 //! sources a document's indent can come from, strongest first, resolved
-//! per property by `strop_kernel::indent::resolve`.
+//! per property by `strop_core::indent::resolve`.
 
 use super::Editor;
 use crate::config::IndentStyle;
 use crate::editor::document::{Indent, IndentSource};
 use strop_core::id::DocumentId;
-use strop_kernel::indent::{self, Say, Style, Verdict};
+use strop_core::indent::{self, Say, Style, Verdict};
 use strop_syntax::indent_defaults::{IndentDefault, RowStyle};
 
 /// What each index of the `sources` slice is, and the fallback after them.
@@ -65,7 +65,7 @@ impl Editor {
             }
         );
         let manual = Say {
-            style: doc.indent_override.style.map(IndentStyle::kernel),
+            style: doc.indent_override.style.map(IndentStyle::core_style),
             width: doc.indent_override.width.map(columns),
             tab: doc.indent_override.width.map(columns),
         };
@@ -100,7 +100,7 @@ impl Editor {
         };
         let resolved = indent::resolve(
             &[manual, detected, language],
-            self.config.indent_style.kernel(),
+            self.config.indent_style.core_style(),
             columns(self.config.tab_size),
         );
         let Some(doc) = self.docs.get_mut(document) else {

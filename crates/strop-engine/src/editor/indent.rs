@@ -22,11 +22,11 @@ impl Editor {
 
     /// Shift one line's indentation by `amount` columns, as Vim's
     /// `shift_line` does: measure the leading blanks with the tab width
-    /// (`strop_kernel::indent::reach`), add or remove the columns, and write
+    /// (`strop_core::indent::reach`), add or remove the columns, and write
     /// the indentation back in the document's style (`layout`). An empty
     /// line gets no indent.
     pub(crate) fn shift_line(&mut self, line: usize, right: bool, amount: usize) {
-        use strop_kernel::indent::{layout, reach};
+        use strop_core::indent::{layout, reach};
         let start = self.buf().line_start(line);
         let end = self.buf().line_end(line);
         if right && end == start {
@@ -48,7 +48,7 @@ impl Editor {
         } else {
             reached.saturating_sub(columns(amount))
         };
-        let lead = layout(target, tab, indent.style.kernel());
+        let lead = layout(target, tab, indent.style.core_style());
         let mut replacement = "\t".repeat(lead.tabs as usize);
         replacement.push_str(&" ".repeat(lead.spaces as usize));
         if replacement.as_bytes() != blanks.as_slice() {

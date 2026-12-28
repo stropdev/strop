@@ -1940,7 +1940,7 @@
       }
     },
     "strop_engine::editor::events::types::Completion": {
-      "sha256": "40ca7008033e6a5272cd2ac7507f3c5e09a163c5ddfaf5db42a3ee2da51f62e3",
+      "sha256": "7689a4f79bcda986b26c5f4c18cb2f80d1f0d95276f2bd2cc9ca55db7927ff5b",
       "covered_adts": {
         "strop_core::id::BufferRevision": {
           "kind": "struct",
@@ -2052,6 +2052,67 @@
             {
               "name": "WorkspaceKind",
               "fields": []
+            }
+          ]
+        },
+        "strop_core::indent::Tally": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Tally",
+              "fields": [
+                {
+                  "name": "tab_led",
+                  "ty": "u32"
+                },
+                {
+                  "name": "space_led",
+                  "ty": "u32"
+                },
+                {
+                  "name": "wide",
+                  "ty": "u32"
+                },
+                {
+                  "name": "steps",
+                  "ty": "[u32; 4]"
+                },
+                {
+                  "name": "off",
+                  "ty": "[u32; 4]"
+                }
+              ]
+            }
+          ]
+        },
+        "strop_core::indent::Verdict": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Unknown",
+              "fields": []
+            },
+            {
+              "name": "Tabs",
+              "fields": []
+            },
+            {
+              "name": "Spaces",
+              "fields": [
+                {
+                  "name": "width",
+                  "ty": "u32"
+                }
+              ]
+            },
+            {
+              "name": "SpacesAndTabs",
+              "fields": [
+                {
+                  "name": "width",
+                  "ty": "u32"
+                }
+              ]
             }
           ]
         },
@@ -2927,16 +2988,16 @@
               "fields": [
                 {
                   "name": "tally",
-                  "ty": "strop_kernel::indent::Tally",
+                  "ty": "strop_core::indent::Tally",
                   "adt_paths": [
-                    "strop_kernel::indent::Tally"
+                    "strop_core::indent::Tally"
                   ]
                 },
                 {
                   "name": "verdict",
-                  "ty": "strop_kernel::indent::Verdict",
+                  "ty": "strop_core::indent::Verdict",
                   "adt_paths": [
-                    "strop_kernel::indent::Verdict"
+                    "strop_core::indent::Verdict"
                   ]
                 }
               ]
@@ -8455,67 +8516,6 @@
             }
           ]
         },
-        "strop_kernel::indent::Tally": {
-          "kind": "struct",
-          "variants": [
-            {
-              "name": "Tally",
-              "fields": [
-                {
-                  "name": "tab_led",
-                  "ty": "u32"
-                },
-                {
-                  "name": "space_led",
-                  "ty": "u32"
-                },
-                {
-                  "name": "wide",
-                  "ty": "u32"
-                },
-                {
-                  "name": "steps",
-                  "ty": "[u32; 4]"
-                },
-                {
-                  "name": "off",
-                  "ty": "[u32; 4]"
-                }
-              ]
-            }
-          ]
-        },
-        "strop_kernel::indent::Verdict": {
-          "kind": "enum",
-          "variants": [
-            {
-              "name": "Unknown",
-              "fields": []
-            },
-            {
-              "name": "Tabs",
-              "fields": []
-            },
-            {
-              "name": "Spaces",
-              "fields": [
-                {
-                  "name": "width",
-                  "ty": "u32"
-                }
-              ]
-            },
-            {
-              "name": "SpacesAndTabs",
-              "fields": [
-                {
-                  "name": "width",
-                  "ty": "u32"
-                }
-              ]
-            }
-          ]
-        },
         "strop_kernel::lines::Region": {
           "kind": "struct",
           "variants": [
@@ -10619,7 +10619,7 @@
       ]
     },
     "strop_engine::editor::events::types::Event": {
-      "sha256": "c8564c9192aaa01d73f99bad49e56b39b45984607bcecb69683da2382bef97f4",
+      "sha256": "4d5b74849b6b7d521c6a57ab2da922382b44d7f78864aac5b5a97cf40faa35bf",
       "covered_adts": {
         "strop_core::frontend_input::Input": {
           "kind": "enum",
@@ -11279,6 +11279,67 @@
             {
               "name": "WorkspaceKind",
               "fields": []
+            }
+          ]
+        },
+        "strop_core::indent::Tally": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Tally",
+              "fields": [
+                {
+                  "name": "tab_led",
+                  "ty": "u32"
+                },
+                {
+                  "name": "space_led",
+                  "ty": "u32"
+                },
+                {
+                  "name": "wide",
+                  "ty": "u32"
+                },
+                {
+                  "name": "steps",
+                  "ty": "[u32; 4]"
+                },
+                {
+                  "name": "off",
+                  "ty": "[u32; 4]"
+                }
+              ]
+            }
+          ]
+        },
+        "strop_core::indent::Verdict": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Unknown",
+              "fields": []
+            },
+            {
+              "name": "Tabs",
+              "fields": []
+            },
+            {
+              "name": "Spaces",
+              "fields": [
+                {
+                  "name": "width",
+                  "ty": "u32"
+                }
+              ]
+            },
+            {
+              "name": "SpacesAndTabs",
+              "fields": [
+                {
+                  "name": "width",
+                  "ty": "u32"
+                }
+              ]
             }
           ]
         },
@@ -12154,16 +12215,16 @@
               "fields": [
                 {
                   "name": "tally",
-                  "ty": "strop_kernel::indent::Tally",
+                  "ty": "strop_core::indent::Tally",
                   "adt_paths": [
-                    "strop_kernel::indent::Tally"
+                    "strop_core::indent::Tally"
                   ]
                 },
                 {
                   "name": "verdict",
-                  "ty": "strop_kernel::indent::Verdict",
+                  "ty": "strop_core::indent::Verdict",
                   "adt_paths": [
-                    "strop_kernel::indent::Verdict"
+                    "strop_core::indent::Verdict"
                   ]
                 }
               ]
@@ -17795,67 +17856,6 @@
             }
           ]
         },
-        "strop_kernel::indent::Tally": {
-          "kind": "struct",
-          "variants": [
-            {
-              "name": "Tally",
-              "fields": [
-                {
-                  "name": "tab_led",
-                  "ty": "u32"
-                },
-                {
-                  "name": "space_led",
-                  "ty": "u32"
-                },
-                {
-                  "name": "wide",
-                  "ty": "u32"
-                },
-                {
-                  "name": "steps",
-                  "ty": "[u32; 4]"
-                },
-                {
-                  "name": "off",
-                  "ty": "[u32; 4]"
-                }
-              ]
-            }
-          ]
-        },
-        "strop_kernel::indent::Verdict": {
-          "kind": "enum",
-          "variants": [
-            {
-              "name": "Unknown",
-              "fields": []
-            },
-            {
-              "name": "Tabs",
-              "fields": []
-            },
-            {
-              "name": "Spaces",
-              "fields": [
-                {
-                  "name": "width",
-                  "ty": "u32"
-                }
-              ]
-            },
-            {
-              "name": "SpacesAndTabs",
-              "fields": [
-                {
-                  "name": "width",
-                  "ty": "u32"
-                }
-              ]
-            }
-          ]
-        },
         "strop_kernel::lines::Region": {
           "kind": "struct",
           "variants": [
@@ -21219,7 +21219,7 @@
       ]
     },
     "strop_engine::editor::trace::drive::Action": {
-      "sha256": "3146f5364c951b35bf930c7a50c93ed20f25fa0607cdceffc3f0f55394c64882",
+      "sha256": "407a3bdd98e69638449a24a8eff68ca758a9011deec2e2270a4dbf80aa67b55b",
       "covered_adts": {
         "strop_core::frontend_input::Input": {
           "kind": "enum",
@@ -21879,6 +21879,67 @@
             {
               "name": "WorkspaceKind",
               "fields": []
+            }
+          ]
+        },
+        "strop_core::indent::Tally": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Tally",
+              "fields": [
+                {
+                  "name": "tab_led",
+                  "ty": "u32"
+                },
+                {
+                  "name": "space_led",
+                  "ty": "u32"
+                },
+                {
+                  "name": "wide",
+                  "ty": "u32"
+                },
+                {
+                  "name": "steps",
+                  "ty": "[u32; 4]"
+                },
+                {
+                  "name": "off",
+                  "ty": "[u32; 4]"
+                }
+              ]
+            }
+          ]
+        },
+        "strop_core::indent::Verdict": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Unknown",
+              "fields": []
+            },
+            {
+              "name": "Tabs",
+              "fields": []
+            },
+            {
+              "name": "Spaces",
+              "fields": [
+                {
+                  "name": "width",
+                  "ty": "u32"
+                }
+              ]
+            },
+            {
+              "name": "SpacesAndTabs",
+              "fields": [
+                {
+                  "name": "width",
+                  "ty": "u32"
+                }
+              ]
             }
           ]
         },
@@ -22754,16 +22815,16 @@
               "fields": [
                 {
                   "name": "tally",
-                  "ty": "strop_kernel::indent::Tally",
+                  "ty": "strop_core::indent::Tally",
                   "adt_paths": [
-                    "strop_kernel::indent::Tally"
+                    "strop_core::indent::Tally"
                   ]
                 },
                 {
                   "name": "verdict",
-                  "ty": "strop_kernel::indent::Verdict",
+                  "ty": "strop_core::indent::Verdict",
                   "adt_paths": [
-                    "strop_kernel::indent::Verdict"
+                    "strop_core::indent::Verdict"
                   ]
                 }
               ]
@@ -28467,67 +28528,6 @@
             {
               "name": "Other",
               "fields": []
-            }
-          ]
-        },
-        "strop_kernel::indent::Tally": {
-          "kind": "struct",
-          "variants": [
-            {
-              "name": "Tally",
-              "fields": [
-                {
-                  "name": "tab_led",
-                  "ty": "u32"
-                },
-                {
-                  "name": "space_led",
-                  "ty": "u32"
-                },
-                {
-                  "name": "wide",
-                  "ty": "u32"
-                },
-                {
-                  "name": "steps",
-                  "ty": "[u32; 4]"
-                },
-                {
-                  "name": "off",
-                  "ty": "[u32; 4]"
-                }
-              ]
-            }
-          ]
-        },
-        "strop_kernel::indent::Verdict": {
-          "kind": "enum",
-          "variants": [
-            {
-              "name": "Unknown",
-              "fields": []
-            },
-            {
-              "name": "Tabs",
-              "fields": []
-            },
-            {
-              "name": "Spaces",
-              "fields": [
-                {
-                  "name": "width",
-                  "ty": "u32"
-                }
-              ]
-            },
-            {
-              "name": "SpacesAndTabs",
-              "fields": [
-                {
-                  "name": "width",
-                  "ty": "u32"
-                }
-              ]
             }
           ]
         },

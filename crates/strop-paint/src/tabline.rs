@@ -7,7 +7,7 @@
 //! the mouse (`tab_at`) reads the same runs, so a click and a drawn label
 //! cannot disagree (mouse RFC, #360).
 
-use strop_kernel::tabline::{self as kernel, Fit, Label};
+use crate::tabline_fit::{self as fit_algo, Fit, Label};
 
 use crate::clip::{clip_end, width};
 use crate::TabLine;
@@ -72,13 +72,13 @@ pub fn tabs(line: &TabLine) -> Vec<Tab> {
         .collect()
 }
 
-/// Rule 6 (the proved `strop_kernel::tabline::fit`): every label whole;
+/// Rule 6 (`crate::tabline_fit::fit`): every label whole;
 /// else names cut, 24 cells down to 6; else the others short and the
 /// current name cut the same way; else a run of short labels around the
 /// current one, `‹` `›` where tab pages go on.
 pub fn fit(tabs: &[Tab], current: usize, columns: usize) -> Fit {
     let labels: Vec<Label> = tabs.iter().map(Tab::label).collect();
-    kernel::fit(&labels, current, columns)
+    fit_algo::fit(&labels, current, columns)
 }
 
 /// What a run of cells on the row is.
@@ -122,7 +122,7 @@ pub fn runs(tabs: &[Tab], current: usize, columns: usize) -> Vec<Run> {
         let here = index == current;
         let at = Some(index);
         let mut plain = format!(" {}", tab.number);
-        if kernel::named(fit, index, current) {
+        if fit_algo::named(fit, index, current) {
             plain.push(' ');
             push(plain, Part::Plain, here, at);
             push(

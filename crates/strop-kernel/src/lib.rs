@@ -20,13 +20,11 @@ pub mod coverage;
 pub mod editmap;
 pub mod excerpt;
 pub mod generation;
-pub mod indent;
 pub mod intervals;
 pub mod layout;
 pub mod lines;
 pub mod rank;
 pub mod selections;
-pub mod tabline;
 pub mod viewport;
 
 /// Whether a function that appends to a `Vec` may run: the vector holds

@@ -76,11 +76,11 @@ pub enum IndentStyle {
 }
 
 impl IndentStyle {
-    /// The kernel's name for the same style.
-    pub(crate) fn kernel(self) -> strop_kernel::indent::Style {
+    /// The core indent model's name for the same style.
+    pub(crate) fn core_style(self) -> strop_core::indent::Style {
         match self {
-            IndentStyle::Spaces => strop_kernel::indent::Style::Spaces,
-            IndentStyle::Tabs => strop_kernel::indent::Style::Tabs,
+            IndentStyle::Spaces => strop_core::indent::Style::Spaces,
+            IndentStyle::Tabs => strop_core::indent::Style::Tabs,
         }
     }
 }

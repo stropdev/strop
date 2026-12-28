@@ -7,16 +7,16 @@
 //! property from the strongest source that names it: an override, the
 //! file's lines, the language, the configuration.
 //!
-//! Proved (proofs/Kernel/Indent.lean):
+//! Contracts (pinned by unit and property tests below):
 //!
-//! - `tally` counts exactly: tab-led, space-led and wide lines, the lines
-//!   off each candidate width's grid, and the steps of each width between
-//!   adjacent lines without a tab (saturating at `u32::MAX`);
+//! - `tally` counts tab-led, space-led and wide lines, lines off each
+//!   candidate width's grid, and steps of each width between adjacent
+//!   lines without a tab (saturating at `u32::MAX`);
 //! - no indented line gives `Unknown`; tab-led lines alone give `Tabs`;
 //! - a space width is one of `WIDTHS`, some line steps exactly that far
 //!   past the line before it, four fifths of the space-led lines sit on its
 //!   grid, and no wider candidate has both;
-//! - a file printed at one width `k` with no tab detects as `Spaces k`;
+//! - a file printed at one width `k` with no tab detects as `Spaces { width: k }`;
 //! - with both kinds present, tabs or spaces win only by two to one;
 //! - `resolve` takes each property from the first source naming it, a tab
 //!   style has one width, and both widths are 1 to 16;
@@ -323,12 +323,8 @@ mod tests {
         Lead { tabs, spaces }
     }
 
-    fn spaces(depths: &[u32]) -> alloc::vec::Vec<Lead> {
-        let mut out = alloc::vec::Vec::new();
-        for &d in depths {
-            out.push(lead(0, d));
-        }
-        out
+    fn spaces(depths: &[u32]) -> Vec<Lead> {
+        depths.iter().map(|&d| lead(0, d)).collect()
     }
 
     #[test]
@@ -440,8 +436,8 @@ mod tests {
             for tab in 1..10 {
                 for style in [Style::Spaces, Style::Tabs] {
                     let l = layout(columns, tab, style);
-                    let mut text = alloc::vec![b'\t'; l.tabs as usize];
-                    text.extend(core::iter::repeat_n(b' ', l.spaces as usize));
+                    let mut text = vec![b'\t'; l.tabs as usize];
+                    text.extend(std::iter::repeat_n(b' ', l.spaces as usize));
                     assert_eq!(reach(&text, tab), columns);
                 }
             }
@@ -535,5 +531,65 @@ mod tests {
         );
         // spaces with no width never win
         assert_eq!(verdict(&counts(2, 4, 4, NONE, NONE)), Verdict::Unknown);
+    }
+
+    /// Property sweep (#1175): uniform space files detect as their width,
+    /// `resolve` always stays within 1..=16 and gives `Style::Tabs` one width,
+    /// and any witnessed verdict width satisfies the grid/step contract.
+    #[test]
+    fn property_verdict_and_resolve_invariants() {
+        for &w in &WIDTHS {
+            let uniform = spaces(&[0, w, 2 * w, w, 0, w, 2 * w, 3 * w, 2 * w, w]);
+            assert_eq!(verdict(&tally(&uniform)), Verdict::Spaces { width: w });
+        }
+        let mut seed: u64 = 0x1d37_1175;
+        let mut next = || -> u32 {
+            seed = seed
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            (seed >> 32) as u32
+        };
+        for _ in 0..500 {
+            let n = (next() % 24) as usize;
+            let sample: Vec<Lead> = (0..n)
+                .map(|_| Lead {
+                    tabs: if next() % 4 == 0 { next() % 4 } else { 0 },
+                    spaces: next() % 16,
+                })
+                .collect();
+            let t = tally(&sample);
+            match verdict(&t) {
+                Verdict::Spaces { width: w } | Verdict::SpacesAndTabs { width: w } => {
+                    let idx = WIDTHS.iter().position(|&cand| cand == w).unwrap();
+                    assert!(t.steps[idx] >= 1);
+                    assert!(5 * u64::from(t.off[idx]) <= u64::from(t.space_led));
+                }
+                Verdict::Tabs => assert!(t.tab_led >= 1),
+                Verdict::Unknown => {}
+            }
+            let sources: Vec<Say> = (0..(next() % 5))
+                .map(|_| Say {
+                    style: match next() % 3 {
+                        0 => None,
+                        1 => Some(Style::Spaces),
+                        _ => Some(Style::Tabs),
+                    },
+                    width: (next() % 2 == 0).then(|| next() % 32),
+                    tab: (next() % 2 == 0).then(|| next() % 32),
+                })
+                .collect();
+            let fallback_style = if next() % 2 == 0 {
+                Style::Spaces
+            } else {
+                Style::Tabs
+            };
+            let resolved = resolve(&sources, fallback_style, next() % 32);
+            assert!((1..=16).contains(&resolved.width));
+            assert!((1..=16).contains(&resolved.tab));
+            if resolved.style == Style::Tabs {
+                assert_eq!(resolved.width, resolved.tab);
+                assert_eq!(resolved.from[1], resolved.from[2]);
+            }
+        }
     }
 }

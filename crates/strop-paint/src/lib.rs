@@ -23,6 +23,7 @@ pub mod rows;
 pub mod source;
 pub mod surface;
 pub mod tabline;
+pub mod tabline_fit;
 pub mod undo;
 
 pub use keyrow::{BottomRow, KeyHint, KeyRow};

@@ -103,7 +103,7 @@ fn the_rows_of_the_plan() {
 }
 
 /// The kernel proves the current label always shows and the row fits
-/// (`proofs/Kernel/Tabline.lean`, `fit_spec`); these boundary cases check
+/// (`strop_paint::tabline_fit`, property-tested); these boundary cases check
 /// the painted row against it: one tab page, a row narrower than the
 /// current label, a row exactly as wide as the whole labels and one cell
 /// short of it, and wide names that cut at a cell boundary.

@@ -1,7 +1,7 @@
-//! Tab line fit (plans/0113 §5, rule 6; measured-performance RFC D9): which
-//! tab pages the tab line shows, how far their names are cut, and which
-//! labels keep a name. `render/tabline.rs` measures each label once and
-//! paints exactly what `fit` and `named` decide.
+//! Tab line fit (plans/0113 §5, rule 6): which tab pages the tab line
+//! shows, how far their names are cut, and which labels keep a name.
+//! `tabline.rs` measures each label once and paints what `fit` and `named`
+//! decide.
 //!
 //! A label is ` N name +k ● `: `base` cells for the number, the marks and
 //! the blanks around them, and, when it is named, one blank and the name cut
@@ -10,9 +10,9 @@
 //! the same way; else a run of unnamed labels around the current one, `‹`
 //! and `›` (one cell each) where tab pages go on.
 //!
-//! Proved (proofs/Kernel/Tabline.lean): the current tab page is always
-//! shown and always named, and the row never runs past the width unless the
-//! current label alone is shown (the paint clips it then).
+//! Invariants (tested below): the current tab page is always shown and
+//! always named, and the row never runs past `columns` unless the current
+//! label alone is shown (the painter clips it then).
 
 /// One label's cells: `base` without the name, `name` the name's width.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -301,5 +301,48 @@ mod tests {
         assert_eq!(caps(39), 6);
         assert!(!candidate(5, 19).short && candidate(5, 20).short);
         assert_eq!((candidate(5, 3).first, candidate(5, 3).end), (0, 5));
+    }
+
+    /// Property sweep (#1175): across varied heterogeneous tab bars, current
+    /// indices and screen widths, the current tab is always visible and named,
+    /// the returned slice is in bounds, and the rendered row never exceeds
+    /// `columns` unless the current tab alone overflows.
+    #[test]
+    fn property_current_always_shown_and_row_fits_width() {
+        let mut seed: u64 = 0x57ab_1175;
+        let mut next = || -> usize {
+            seed = seed
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            (seed >> 33) as usize
+        };
+        for _ in 0..1_000 {
+            let count = 1 + (next() % 20);
+            let labels: Vec<Label> = (0..count)
+                .map(|_| Label {
+                    base: 2 + (next() % 8),
+                    name: next() % 40,
+                })
+                .collect();
+            let current = next() % count;
+            let columns = next() % 240;
+            let f = fit(&labels, current, columns);
+            assert!(
+                f.first <= current && current < f.end && f.end <= count,
+                "invalid range {f:?} for current={current} len={count}"
+            );
+            assert!(
+                named(f, current, current),
+                "current tab must always keep its name: {f:?}"
+            );
+            if !(f.first == current && f.end == current + 1) {
+                assert!(
+                    cells(&labels, current, f) <= columns,
+                    "row {} > columns {} for {f:?}",
+                    cells(&labels, current, f),
+                    columns
+                );
+            }
+        }
     }
 }
