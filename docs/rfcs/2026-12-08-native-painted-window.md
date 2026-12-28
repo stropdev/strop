@@ -3,13 +3,13 @@ rfc: 2026-12-08-native-painted-window
 title: Paint the WSL editor in a native Windows window
 authors: [strop maintainers]
 created: 2026-12-08
-updated: 2026-12-08
-status: accepted
-implementation: in-progress
+updated: 2026-12-28
+status: superseded
+implementation: removed
 issue: https://github.com/stropdev/strop/issues/380
 milestone: 'GUI 2: GUI MVP (native Windows)'
 supersedes: []
-superseded_by: []
+superseded_by: [2026-12-28-tui-first-presentation-and-binary-span-bridge]
 blocked_on: [2026-12-08-painted-grid-bridge]
 ---
 

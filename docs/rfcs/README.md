@@ -1,6 +1,6 @@
 # Strop RFCs
 
-Use [GitHub issues](https://github.com/stropdev/strop/issues) for work and [milestones](https://github.com/stropdev/strop/milestones) for release scope. Start with the [next development cut](https://github.com/stropdev/strop/milestone/81) for pickup order or [Later](https://github.com/stropdev/strop/milestone/1) for unscheduled work. An RFC records the decision, why it was made and what actually landed. The [changelog](../../CHANGELOG.md) and [published releases](https://github.com/stropdev/strop/releases) are the shipping record.
+Use [GitHub issues](https://github.com/stropdev/strop/issues) for work and [milestones](https://github.com/stropdev/strop/milestones) for release scope. Start with the [next development cut](https://github.com/stropdev/strop/milestone/102) for pickup order or [Later](https://github.com/stropdev/strop/milestone/1) for unscheduled work. An RFC records the decision, why it was made and what actually landed. The [changelog](../../CHANGELOG.md) and [published releases](https://github.com/stropdev/strop/releases) are the shipping record.
 
 ## When and how to propose a decision
 
@@ -67,8 +67,13 @@ Old citations such as `plan 0104 §4` or `plans/0104` in code, fixtures and past
 | <a id="legacy-0112"></a>0112 | [Render searchable, keyboard-navigable help sections](2026-11-18-help-page.md) | accepted | complete | [v0.72.0](https://github.com/stropdev/strop/releases/tag/v0.72.0) | [#208](https://github.com/stropdev/strop/issues/208) |
 | <a id="legacy-0113"></a>0113 | [Add Vim tab pages over shared buffers](2026-11-18-tabs.md) | accepted | complete | [v0.72.0](https://github.com/stropdev/strop/releases/tag/v0.72.0) | [#209](https://github.com/stropdev/strop/issues/209) |
 | — | [Prepare project symbols and search without making the index authoritative](2026-11-21-project-index.md) | accepted | complete | v0.76.0 | [#261](https://github.com/stropdev/strop/issues/261) |
-| — | [Paint the WSL editor in a native Windows window](2026-12-08-native-painted-window.md) | accepted | in-progress | — | [#380](https://github.com/stropdev/strop/issues/380) |
 | — | [Drive one editor with a painted-grid stdio bridge](2026-12-08-painted-grid-bridge.md) | accepted | in-progress | — | [#403](https://github.com/stropdev/strop/issues/403) |
+| — | [Drop Zig, libghostty-vt and the embedded terminal in favor of TUI-first Unix shell composition and strop ctl](2026-12-28-drop-zig-and-embedded-terminal.md) | accepted | not-started | — | [#1166](https://github.com/stropdev/strop/issues/1166) |
+| — | [Right-size Lean proofs and mutation gates, decouple replay tapes from painted cells, and optimize local Linux BuildKit](2026-12-28-right-sized-verification-and-local-buildkit.md) | accepted | not-started | — | [#1170](https://github.com/stropdev/strop/issues/1170) |
+| — | [Collapse the crate graph to 14 architectural boundaries and split Editor into World and feature reducers](2026-12-28-workspace-consolidation-and-reducer-architecture.md) | accepted | not-started | — | [#1165](https://github.com/stropdev/strop/issues/1165) |
+| — | [Commit to TUI-first Rust presentation, retire strop-gui, and upgrade strop-bridge to binary styled-span protocol 3](2026-12-28-tui-first-presentation-and-binary-span-bridge.md) | accepted | not-started | — | [#1167](https://github.com/stropdev/strop/issues/1167) |
+| — | [Synchronous incremental tree-sitter (< 2 MiB), AST text objects, soft line-wrap (gj/gk), and gq reflow](2026-12-28-synchronous-syntax-wrap-and-core-editing.md) | accepted | not-started | — | [#1168](https://github.com/stropdev/strop/issues/1168) |
+| — | [Unified multi-file refactoring buffers, declarative [keys], external formatters, and static-musl Wasm grammars](2026-12-28-multifile-review-config-and-extensibility.md) | accepted | not-started | — | [#1169](https://github.com/stropdev/strop/issues/1169) |
 
 ## Proposals awaiting a decision
 
@@ -87,7 +92,6 @@ Old citations such as `plan 0104 §4` or `plans/0104` in code, fixtures and past
 | — | [Refine strop flow by flow, round two: open buffers, jumps and the remaining flows](2026-12-25-flow-by-flow-round-two.md) | accepted | partial | — | [#1051](https://github.com/stropdev/strop/issues/1051) |
 | — | [Design for the next release: shared structure, architecture slices, issue cards, merge order and mock matching](2026-12-25-next-release-design.md) | accepted | partial | — | [#1034](https://github.com/stropdev/strop/issues/1034), [#1051](https://github.com/stropdev/strop/issues/1051) |
 | — | [Triage an independent critique of 0.83.0 and record a verdict on every point](2026-12-26-independent-critique-0.83.md) | accepted | n/a | — | [#1094](https://github.com/stropdev/strop/issues/1094) |
-| — | [Format with an external command named in languages.toml](2026-12-27-external-formatter.md) | draft | not-started | — | [#1106](https://github.com/stropdev/strop/issues/1106) |
 
 ## Historical delivery
 
@@ -158,6 +162,8 @@ Old citations such as `plan 0104 §4` or `plans/0104` in code, fixtures and past
 
 | Legacy | RFC | Decision | Implementation | Delivered slice | Issue |
 |---|---|---|---|---|---|
+| — | [Paint the WSL editor in a native Windows window](2026-12-08-native-painted-window.md) | superseded | removed | — | [#380](https://github.com/stropdev/strop/issues/380) |
+| — | [Format with an external command named in languages.toml](2026-12-27-external-formatter.md) | superseded | not-started | — | [#1106](https://github.com/stropdev/strop/issues/1106) |
 | <a id="legacy-0019"></a>0019 | [Initial debugger sketch](2026-09-05-debugger.md) | superseded | not-started | — | [#115](https://github.com/stropdev/strop/issues/115) |
 | <a id="legacy-0028"></a>0028 | [Deferred-work roadmap and editor review](2026-09-06-roadmap-and-review.md) | superseded | n/a | — | [#124](https://github.com/stropdev/strop/issues/124) |
 | <a id="legacy-0037"></a>0037 | [Dev Containers and workspace contexts](2026-09-07-devcontainers-and-workspace-contexts.md) | superseded | removed | [v0.48.0](https://github.com/stropdev/strop/releases/tag/v0.48.0) | [#133](https://github.com/stropdev/strop/issues/133) |

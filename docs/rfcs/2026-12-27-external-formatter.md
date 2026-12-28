@@ -1,15 +1,15 @@
 ---
 rfc: 2026-12-27-external-formatter
 title: Format with an external command named in languages.toml
-status: draft
+status: superseded
 implementation: not-started
 authors: [Fable]
 created: 2026-12-27
-updated: 2026-12-27
+updated: 2026-12-28
 issue: https://github.com/stropdev/strop/issues/1106
 milestone: null
 supersedes: []
-superseded_by: []
+superseded_by: [2026-12-28-multifile-review-config-and-extensibility]
 blocked_on: ['maintainer: acceptance of this text', '"Foundation 4": the engine starts no process of its own (#500)']
 ---
 
