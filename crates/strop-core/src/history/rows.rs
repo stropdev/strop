@@ -176,9 +176,7 @@ impl History {
         }
         let mut text = current.clone();
         if let Some((undo, _)) = &self.pending {
-            if !undo.is_empty() {
-                validate::apply(&mut text, undo.iter().rev()).ok()?;
-            }
+            validate::apply(&mut text, undo.iter().rev()).ok()?;
         }
         if target == self.current {
             return Some(text);
@@ -243,14 +241,18 @@ impl History {
         }
         let mut at = self.current;
         let mut steps = 0usize;
-        while let Some(child) = self.revisions.get(at).and_then(|rev| rev.last_child) {
-            if child <= at || child >= self.revisions.len() {
+        for _ in 0..self.revisions.len() {
+            let Some(child) = self.revisions.get(at).and_then(|rev| rev.last_child) else {
+                break;
+            };
+            if child <= at {
                 break;
             }
+            let Some(slot) = out.get_mut(child) else {
+                break;
+            };
             steps = steps.saturating_add(1);
-            if let Some(slot) = out.get_mut(child) {
-                *slot = Distance::Redos(steps);
-            }
+            *slot = Distance::Redos(steps);
             at = child;
         }
         out
@@ -259,9 +261,7 @@ impl History {
     fn revision_states(&self, current_text: &Rope) -> Option<Vec<Rope>> {
         let mut root = current_text.clone();
         if let Some((undo, _)) = &self.pending {
-            if !undo.is_empty() {
-                validate::apply(&mut root, undo.iter().rev()).ok()?;
-            }
+            validate::apply(&mut root, undo.iter().rev()).ok()?;
         }
         let mut at = self.current;
         for _ in 0..self.revisions.len() {
@@ -297,14 +297,10 @@ fn edit_window(redo: &[Edit]) -> Option<(usize, usize, usize)> {
             EditKind::Insert => (edit.at, edit.at.saturating_add(edit.text.len())),
             EditKind::Delete => (edit.at.saturating_add(edit.text.len()), edit.at),
         };
-        if e_start < start {
-            start = e_start;
-        }
-        if e_old_end > cur_end {
-            let extra = e_old_end.saturating_sub(cur_end);
-            old_end = old_end.saturating_add(extra);
-            cur_end = e_old_end;
-        }
+        start = start.min(e_start);
+        let extra = e_old_end.saturating_sub(cur_end);
+        old_end = old_end.saturating_add(extra);
+        cur_end = cur_end.max(e_old_end);
         let removed = e_old_end.saturating_sub(e_start);
         let inserted = e_new_end.saturating_sub(e_start);
         cur_end = cur_end.saturating_sub(removed).saturating_add(inserted);
@@ -340,17 +336,16 @@ fn summarize_with_states(parent: &Rope, child: &Rope, redo: &[Edit]) -> (usize, 
         }
     }
     // Trim matching trailing characters when the window is small.
-    if old_end.saturating_sub(old_start) <= WINDOW_TRIM_LIMIT
-        && new_end.saturating_sub(new_start) <= WINDOW_TRIM_LIMIT
+    if old_end
+        .saturating_sub(old_start)
+        .max(new_end.saturating_sub(new_start))
+        <= WINDOW_TRIM_LIMIT
     {
         let p_slice = parent.byte_slice(old_start..old_end);
         let c_slice = child.byte_slice(new_start..new_end);
         let mut p_chars = p_slice.chars_at(p_slice.len_chars());
         let mut c_chars = c_slice.chars_at(c_slice.len_chars());
-        while old_end > old_start && new_end > new_start {
-            let (Some(a), Some(b)) = (p_chars.prev(), c_chars.prev()) else {
-                break;
-            };
+        while let (Some(a), Some(b)) = (p_chars.prev(), c_chars.prev()) {
             if a != b {
                 break;
             }
@@ -361,9 +356,9 @@ fn summarize_with_states(parent: &Rope, child: &Rope, redo: &[Edit]) -> (usize, 
     }
     // Align a pure line-opening insertion (`\nfoo` before an existing `\n`)
     // onto the newly opened line (`foo\n`), so line numbers and summaries match.
-    if old_start == old_end && new_end > new_start {
+    if old_start == old_end {
         shift_newline_boundary(child, &mut new_start, &mut new_end);
-    } else if new_start == new_end && old_end > old_start {
+    } else if new_start == new_end {
         shift_newline_boundary(parent, &mut old_start, &mut old_end);
     }
 
@@ -409,18 +404,8 @@ fn shift_newline_boundary(rope: &Rope, start: &mut usize, end: &mut usize) {
 
 fn bounded_slice(rope: &Rope, start: usize, end: usize) -> (String, bool) {
     let limit = start.saturating_add(SUMMARY_SLICE_BYTES).min(end);
-    let mut stop = limit;
-    while stop > start && !is_char_boundary(rope, stop) {
-        stop = stop.saturating_sub(1);
-    }
+    let stop = rope.char_to_byte(rope.byte_to_char(limit));
     (rope.byte_slice(start..stop).to_string(), stop < end)
-}
-
-fn is_char_boundary(rope: &Rope, byte: usize) -> bool {
-    if byte == 0 || byte == rope.len_bytes() {
-        return true;
-    }
-    byte < rope.len_bytes() && (rope.byte(byte) & 0xC0) != 0x80
 }
 
 fn summarize_fallback(redo: &[Edit]) -> String {
@@ -663,5 +648,153 @@ mod tests {
         assert_eq!(rows[1].index, 1);
         assert_eq!(rows[1].at, Some(2_000));
         assert_eq!(age(1_500, rows[1].at.unwrap()), "just now");
+    }
+
+    #[test]
+    fn summarize_covers_windows_trims_deletions_newlines_and_fallbacks() {
+        // Multi-edit windows: earlier start, later end, and exact boundary
+        assert_eq!(
+            edit_window(&[
+                edit(4, "ab", EditKind::Insert),
+                edit(1, "z", EditKind::Insert),
+            ]),
+            Some((1, 4, 7))
+        );
+        assert_eq!(
+            edit_window(&[
+                edit(2, "ab", EditKind::Insert),
+                edit(6, "xy", EditKind::Delete),
+            ]),
+            Some((2, 6, 6))
+        );
+        assert_eq!(
+            edit_window(&[
+                edit(2, "ab", EditKind::Insert),
+                edit(4, "cd", EditKind::Insert),
+            ]),
+            Some((2, 2, 6))
+        );
+
+        // Leading/trailing trim, deletion, leading-\n deletion line, and no-op empty step
+        let mut h = History::default();
+        let mut rope = Rope::from_str("hello\nworld\n");
+        let s = h.open_step();
+        let del = edit(0, "hello", EditKind::Delete);
+        let ins = edit(0, "heXXo", EditKind::Insert);
+        h.record(edit(0, "hello", EditKind::Insert), del.clone());
+        h.record(edit(0, "heXXo", EditKind::Delete), ins.clone());
+        validate::apply(&mut rope, [&del, &ins].into_iter()).unwrap();
+        let _ = h.close_step(s, None);
+        // Deletion of "\nworld" starting on '\n' advances reported line to line 2
+        let s = h.open_step();
+        let del_nl = edit(5, "\nworld", EditKind::Delete);
+        h.record(edit(5, "\nworld", EditKind::Insert), del_nl.clone());
+        validate::apply(&mut rope, std::iter::once(&del_nl)).unwrap();
+        let _ = h.close_step(s, None);
+        // Single-byte deletion of just "\n" stays on line 1
+        let s = h.open_step();
+        let del_one = edit(5, "\n", EditKind::Delete);
+        h.record(edit(5, "\n", EditKind::Insert), del_one.clone());
+        validate::apply(&mut rope, std::iter::once(&del_one)).unwrap();
+        let _ = h.close_step(s, None);
+        // No-op revision (insert then delete same text) produces "(empty)"
+        let s = h.open_step();
+        let i_noop = edit(0, "q", EditKind::Insert);
+        let d_noop = edit(0, "q", EditKind::Delete);
+        h.record(d_noop.clone(), i_noop.clone());
+        h.record(i_noop.clone(), d_noop.clone());
+        let _ = h.close_step(s, None);
+        let rows = h.tree_rows(&rope);
+        assert_eq!(rows[0].summary, "(empty)");
+        assert_eq!((rows[1].line, rows[1].summary.as_str()), (1, "- \"↵\""));
+        assert_eq!(
+            (rows[2].line, rows[2].summary.as_str()),
+            (2, "- \"world↵\"")
+        );
+        assert_eq!((rows[3].line, rows[3].summary.as_str()), (1, "+ \"XX\""));
+
+        // Pure line-opening insertion/deletion aligns on LF and CRLF, not mismatched endings
+        let mut h_nl = History::default();
+        let mut r_nl = Rope::from_str("a\n");
+        apply_step(&mut h_nl, &mut r_nl, 1, "\nb", None);
+        assert_eq!(
+            (
+                h_nl.tree_rows(&r_nl)[0].line,
+                h_nl.tree_rows(&r_nl)[0].summary.as_str()
+            ),
+            (2, "+ \"b↵\"")
+        );
+        let mut h_crlf = History::default();
+        let mut r_crlf = Rope::from_str("a\r\n");
+        apply_step(&mut h_crlf, &mut r_crlf, 1, "\r\nb", None);
+        assert_eq!(
+            (
+                h_crlf.tree_rows(&r_crlf)[0].line,
+                h_crlf.tree_rows(&r_crlf)[0].summary.as_str()
+            ),
+            (2, "+ \"b↵\"")
+        );
+        for (base, at, ins, want_line, want_sum) in [
+            ("a", 1, "\nb", 1, "+ \"↵b\""),
+            ("a\n", 1, "\r\nb", 1, "+ \"↵b\""),
+            ("a\r\n", 1, "\rb", 1, "+ \"↵b\""),
+            ("a\r", 1, "\r\nb", 1, "+ \"↵b\""),
+        ] {
+            let mut hx = History::default();
+            let mut rx = Rope::from_str(base);
+            apply_step(&mut hx, &mut rx, at, ins, None);
+            let row = &hx.tree_rows(&rx)[0];
+            assert_eq!((row.line, row.summary.as_str()), (want_line, want_sum));
+        }
+
+        let mut hd = History::default();
+        let mut rd = Rope::from_str("first\nsecond");
+        let s = hd.open_step();
+        let d_eof = edit(5, "\nsecond", EditKind::Delete);
+        hd.record(edit(5, "\nsecond", EditKind::Insert), d_eof.clone());
+        validate::apply(&mut rd, std::iter::once(&d_eof)).unwrap();
+        let _ = hd.close_step(s, None);
+        let d_row = &hd.tree_rows(&rd)[0];
+        assert_eq!((d_row.line, d_row.summary.as_str()), (2, "- \"↵second\""));
+
+        // Large window (> WINDOW_TRIM_LIMIT) & UTF-8 boundary inside SUMMARY_SLICE_BYTES
+        let pad = "a".repeat(WINDOW_TRIM_LIMIT + 4);
+        let mut hl = History::default();
+        let mut rl = Rope::from_str(&pad);
+        let s = hl.open_step();
+        let d = edit(0, &pad, EditKind::Delete);
+        let wide_tail = format!("{pad}{}", "界".repeat(60));
+        let i = edit(0, &wide_tail, EditKind::Insert);
+        hl.record(edit(0, &pad, EditKind::Insert), d.clone());
+        hl.record(edit(0, &wide_tail, EditKind::Delete), i.clone());
+        validate::apply(&mut rl, [&d, &i].into_iter()).unwrap();
+        let _ = hl.close_step(s, None);
+        assert!(hl.tree_rows(&rl)[0].summary.starts_with("+ \"aaaa"));
+        assert!(hl.tree_rows(&rl)[0].summary.ends_with("…\""));
+
+        // Exact SUMMARY_SLICE_BYTES boundary (not truncated) vs +1 byte (truncated)
+        let exact_160 = "a".repeat(SUMMARY_SLICE_BYTES);
+        assert_eq!(
+            bounded_slice(&Rope::from_str(&exact_160), 0, SUMMARY_SLICE_BYTES),
+            (exact_160.clone(), false)
+        );
+        let over_160 = format!("{}界", "a".repeat(SUMMARY_SLICE_BYTES - 1));
+        let (sl, cut) = bounded_slice(&Rope::from_str(&over_160), 0, over_160.len());
+        assert!(cut && sl.len() == SUMMARY_SLICE_BYTES - 1);
+
+        // Fallback summary when revision_states fails + corrupt last_child bounds in distances
+        let bad_json = serde_json::json!({
+            "revisions": [
+                {"parent": 0, "undo": [], "redo": [], "last_child": 0},
+                {"parent": 0, "undo": [], "redo": [{"at": 999, "text": "x", "kind": "Insert"}], "last_child": 99},
+                {"parent": 1, "undo": [], "redo": [{"at": 999, "text": "y", "kind": "Delete"}], "last_child": null}
+            ],
+            "current": 0
+        });
+        let bad: History = serde_json::from_value(bad_json).unwrap();
+        let bad_rows = bad.tree_rows(&Rope::from_str(""));
+        assert_eq!(bad_rows[0].summary, "- \"y\"");
+        assert_eq!(bad_rows[1].summary, "+ \"x\"");
+        assert_eq!(bad_rows[0].distance, Distance::Side);
     }
 }

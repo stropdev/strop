@@ -100,7 +100,12 @@ impl Scanner {
         }
         let stop_at = stop_at.min(self.range_stop);
         let len = self.snapshot.len_bytes();
-        if self.cursor > len || (self.range_stop < len && self.cursor >= self.range_stop) {
+        let end_bound = if self.range_stop < len {
+            self.range_stop
+        } else {
+            len.saturating_add(1)
+        };
+        if self.cursor >= end_bound {
             self.done = true;
             return Ok(());
         }
@@ -116,10 +121,7 @@ impl Scanner {
             stop_at,
             |hit, groups| {
                 let hit_start = hit.start.get();
-                if hit_start > self.range_end
-                    && (!self.spec.query.is_project()
-                        || self.snapshot.line_of(hit_start) > self.spec.range.1)
-                {
+                if !self.spec.query.is_project() && hit_start > self.range_end {
                     hit_range_end = true;
                     return ControlFlow::Break(());
                 }
@@ -168,20 +170,10 @@ impl Scanner {
             return Err(error);
         }
         self.cursor = next;
-        let reached_byte = if next > len {
-            len
-        } else if next > start_cursor {
-            next.saturating_sub(1)
-        } else {
-            start_cursor.min(len)
-        };
+        let reached_byte = next.saturating_sub(1).max(start_cursor).min(len);
         let touched = self.snapshot.line_of(reached_byte).min(self.spec.range.1);
         self.farthest_line = Some(self.farthest_line.map_or(touched, |prev| prev.max(touched)));
-        if hit_range_end
-            || next > len
-            || (self.range_stop < len && next >= self.range_stop)
-            || (stop_at == self.range_stop && added < max_matches)
-        {
+        if hit_range_end || next >= end_bound {
             self.done = true;
         }
         Ok(())
@@ -528,7 +520,7 @@ fn advance_confirm(editor: &mut Editor) -> Result<(), String> {
     let Some(scanner) = confirm.scanner.as_mut() else {
         return Ok(());
     };
-    if confirm.remaining.is_empty() && !scanner.done {
+    if confirm.remaining.is_empty() {
         scanner.find_next(&mut confirm.remaining)?;
     }
     if !confirm.remaining.is_empty() {
@@ -633,3 +625,7 @@ pub(crate) fn feed_confirm(editor: &mut Editor, key: Key) {
         present_confirm(editor);
     }
 }
+
+#[cfg(test)]
+#[path = "confirm_tests.rs"]
+mod tests;

@@ -620,3 +620,66 @@ fn bounded_capture_walk_matches_full_walk_across_line_windows() {
         assert_eq!(chunked, full, "pattern {:?}", query.source());
     }
 }
+
+#[test]
+fn search_visit_captures_until_honours_bounds_multiline_and_break() {
+    let buf = Buffer::from_text("aa\nbb\ncc\n");
+    let q = compile("bb");
+    assert!(!q.program().multiline);
+    assert!(compile("a\\nb").program().multiline);
+    assert!(compile("a\\rb").program().multiline);
+
+    // Public wrapper returns exact resume offset (> 1), early-exits when from >= stop_at
+    let mut hits = Vec::new();
+    let next = crate::search_visit_captures_until(&buf, &q, 0, 3, |hit, _| {
+        hits.push((hit.start.get(), hit.end.get()));
+        ControlFlow::Continue(())
+    })
+    .unwrap();
+    assert!(hits.is_empty());
+    assert_eq!(next, 3);
+    assert_eq!(
+        crate::search_visit_captures_until(&buf, &q, 3, 3, |_, _| ControlFlow::Continue(()))
+            .unwrap(),
+        3
+    );
+    assert_eq!(
+        crate::search_visit_captures_until(&buf, &q, 99, 99, |_, _| ControlFlow::Continue(()))
+            .unwrap(),
+        99
+    );
+
+    // Full scan returns len + 1; Break returns end of non-empty match or next char for empty match
+    let end = crate::search_visit_captures_until(&buf, &q, 3, buf.len_bytes(), |hit, _| {
+        hits.push((hit.start.get(), hit.end.get()));
+        ControlFlow::Continue(())
+    })
+    .unwrap();
+    assert_eq!(hits, [(3, 5)]);
+    assert_eq!(end, buf.len_bytes() + 1);
+    assert_eq!(
+        crate::search_visit_captures_until(&buf, &q, 3, buf.len_bytes(), |_, _| {
+            ControlFlow::Break(())
+        })
+        .unwrap(),
+        5
+    );
+    assert_eq!(
+        crate::search_visit_captures_until(&buf, &compile("^"), 0, buf.len_bytes(), |_, _| {
+            ControlFlow::Break(())
+        })
+        .unwrap(),
+        1
+    );
+
+    // Multiline pattern whose match starts past stop_at is not visited
+    let ml = compile("bb\\ncc");
+    let mut ml_hits = Vec::new();
+    let ml_next = crate::search_visit_captures_until(&buf, &ml, 0, 3, |hit, _| {
+        ml_hits.push((hit.start.get(), hit.end.get()));
+        ControlFlow::Continue(())
+    })
+    .unwrap();
+    assert!(ml_hits.is_empty());
+    assert_eq!(ml_next, 3);
+}

@@ -288,7 +288,12 @@ fn walk_until(
     }
     let len = buf.len_bytes();
     let stop_at = stop_at.min(len);
-    if from > len || (stop_at < len && from >= stop_at) {
+    let end_bound = if stop_at < len {
+        stop_at
+    } else {
+        len.saturating_add(1)
+    };
+    if from >= end_bound {
         crate::resolve::check_cancel(query.cancel_flag())?;
         return Ok(from);
     }
@@ -302,13 +307,13 @@ fn walk_until(
     let mut at = from;
     // every round moves `at` on by at least a byte, so this bound is never reached
     for _ in 0..len.saturating_add(2) {
-        if at > len || (stop_at < len && at >= stop_at) {
+        if at >= end_bound {
             break;
         }
         let Some((start, end)) = walker.find_in(at, span_end)? else {
             break;
         };
-        if stop_at < len && start >= stop_at {
+        if start >= end_bound {
             break;
         }
         let next_at = if end > start {
@@ -316,7 +321,7 @@ fn walk_until(
         } else {
             walker.next_boundary(start)
         };
-        if start < len || start < end {
+        if start < len {
             if groups {
                 walker.groups(&mut spans);
             }
@@ -326,11 +331,7 @@ fn walk_until(
         }
         at = next_at;
     }
-    if stop_at < len {
-        Ok(at.max(stop_at))
-    } else {
-        Ok(len.saturating_add(1))
-    }
+    Ok(at.max(end_bound))
 }
 
 #[cfg(test)]

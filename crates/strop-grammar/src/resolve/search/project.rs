@@ -27,7 +27,12 @@ pub(super) fn walk_until(
 ) -> Result<usize, QueryError> {
     let total_len = buf.len_bytes();
     let stop_at = stop_at.min(total_len);
-    if from > total_len || (stop_at < total_len && from >= stop_at) {
+    let end_bound = if stop_at < total_len {
+        stop_at
+    } else {
+        total_len.saturating_add(1)
+    };
+    if from >= end_bound {
         check_cancel(query.cancel_flag())?;
         return Ok(from);
     }
@@ -38,7 +43,7 @@ pub(super) fn walk_until(
     let mut stopped_at: Option<usize> = None;
     for line in buf.text().lines_at(first) {
         let len = line.len_bytes();
-        if query.cancelled() || len == 0 || (stop_at < total_len && base >= stop_at) {
+        if query.cancelled() || len == 0 || base >= end_bound {
             // A trailing LF does not create another physical search row.
             break;
         }
@@ -80,7 +85,7 @@ pub(super) fn walk_until(
             }
             ControlFlow::Continue(())
         };
-        let flow = if groups && prog.groups > 0 {
+        let flow = if groups {
             prog.regex.captures_iter(input).try_for_each(|caps| {
                 let Some(m) = caps.get_match() else {
                     debug_assert!(false, "capture iterator yields only matches");
@@ -99,13 +104,7 @@ pub(super) fn walk_until(
         base = base.saturating_add(len);
     }
     check_cancel(query.cancel_flag())?;
-    if let Some(next) = stopped_at {
-        Ok(next)
-    } else if stop_at < total_len {
-        Ok(base.max(stop_at))
-    } else {
-        Ok(total_len.saturating_add(1))
-    }
+    Ok(stopped_at.unwrap_or_else(|| base.max(end_bound)))
 }
 
 #[cfg(test)]
@@ -317,5 +316,23 @@ mod tests {
         .unwrap();
         assert_eq!(bounded, [hit(0, 1)]);
         assert_eq!(next, 2);
+
+        // Full walk returns total_len + 1; Break returns the next offset after the match.
+        let end_next = walk_until(&lines, &a, 0, lines.len_bytes(), false, |_, _| {
+            ControlFlow::Continue(())
+        })
+        .unwrap();
+        assert_eq!(end_next, lines.len_bytes() + 1);
+        let two = Buffer::from_text("ab\nab\n");
+        let break_next = walk_until(&two, &query("ab"), 0, two.len_bytes(), false, |_, _| {
+            ControlFlow::Break(())
+        })
+        .unwrap();
+        assert_eq!(break_next, 2);
+        let z_next = walk_until(&lines, &query("^"), 0, lines.len_bytes(), false, |_, _| {
+            ControlFlow::Break(())
+        })
+        .unwrap();
+        assert_eq!(z_next, 1);
     }
 }
