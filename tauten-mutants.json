@@ -820,14 +820,6 @@
       "crate": "strop-engine",
       "file": "crates/strop-engine/src/editor/registers/put.rs",
       "function": "Editor::paste_blockwise",
-      "mutation": "replace - with / in Editor::paste_blockwise",
-      "count": 1,
-      "kind": "debt"
-    },
-    {
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/registers/put.rs",
-      "function": "Editor::paste_blockwise",
       "mutation": "replace < with <= in Editor::paste_blockwise",
       "count": 1,
       "kind": "debt"
