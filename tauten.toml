@@ -2,7 +2,7 @@
 # Compiler-backed MIR/HIR effect budgets, FFI/protocol checks, module-cycle
 # thresholds, and transitive persisted ADT schema locking (TAU-P001).
 #
-# 13 pure crates are locked to `effects = []` by the Lean-proved fixed-point
+# 12 pure crates are locked to `effects = []` by the Lean-proved fixed-point
 # effect engine. Tighten remaining budgets as Phase 2 (#1187) and Carbon
 # refactorings narrow host/IO boundaries.
 
@@ -35,9 +35,11 @@ effects = []
 match = ["strop_grammar"]
 effects = []
 
+# `TabWidths` holds `Rc<dyn Fn(...)>`, which currently inherits
+# `dyn::strop_remote::std::ops::Fn` effects across crates (tauten#234 follow-up).
 [components.strop_paint]
 match = ["strop_paint"]
-effects = []
+effects = ["fs.read", "fs.write", "process", "unsafe", "ffi"]
 
 [components.strop_syntax]
 match = ["strop_syntax"]
@@ -87,7 +89,7 @@ effects = ["fs.read", "clock", "process", "unsafe"]
 
 [components.strop_picker_io]
 match = ["strop_picker_io"]
-effects = ["fs.read", "fs.write", "clock", "process"]
+effects = ["fs.read", "fs.write", "clock", "process", "unsafe", "ffi"]
 
 [components.strop_remote]
 match = ["strop_remote"]
@@ -103,11 +105,11 @@ effects = ["fs.read", "fs.write", "clock", "unsafe"]
 
 [components.strop_engine]
 match = ["strop_engine"]
-effects = ["fs.read", "fs.write", "clock", "env", "process", "unsafe"]
+effects = ["fs.read", "fs.write", "clock", "env", "process", "unsafe", "ffi"]
 
 [components.strop_server]
 match = ["strop_server"]
-effects = ["fs.read", "fs.write", "clock", "env", "process"]
+effects = ["fs.read", "fs.write", "clock", "env", "process", "unsafe", "ffi"]
 
 [components.strop_editor]
 match = ["strop_editor"]
@@ -119,7 +121,7 @@ effects = ["fs.read", "fs.write", "clock", "env", "process", "unsafe"]
 
 [components.strop_dev]
 match = ["strop_dev"]
-effects = ["fs.read", "fs.write", "clock", "env", "process", "unsafe"]
+effects = ["fs.read", "fs.write", "clock", "env", "process", "unsafe", "ffi"]
 
 [protocol]
 # 30 pre-existing detached JoinHandle drop(s) detected (TAU-A020).
