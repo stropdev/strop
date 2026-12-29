@@ -12,6 +12,8 @@ pub struct Selection {
 }
 
 impl Selection {
+    #[tauten::pure]
+    #[tauten::ensures(result.anchor == at && result.head == at)]
     pub fn cursor(at: usize) -> Self {
         Self {
             anchor: at,
@@ -19,12 +21,15 @@ impl Selection {
         }
     }
 
+    #[tauten::pure]
     pub fn collapsed(self) -> bool {
         self.anchor == self.head
     }
 
     /// The head moved to `head`: a caret stays a caret (its anchor moves
     /// with it), a stretched selection keeps its anchor.
+    #[tauten::pure]
+    #[tauten::ensures(result.head == head)]
     pub fn with_head(self, head: usize) -> Self {
         if self.collapsed() {
             Self::cursor(head)
@@ -37,6 +42,8 @@ impl Selection {
     }
 
     /// (start, end) ordered.
+    #[tauten::pure]
+    #[tauten::ensures(result.0 <= result.1)]
     pub fn range(self) -> (usize, usize) {
         (self.anchor.min(self.head), self.anchor.max(self.head))
     }

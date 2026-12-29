@@ -41,7 +41,7 @@ jobs:
 
   # The kernel proofs gate (#507, #1186): full extraction drift check, Lean 4
   # build, axiom/totality audit, and single-session in-Lean calibration inside
-  # `ghcr.io/tauten-dev/tauten-lean:v2.0.3`.
+  # `ghcr.io/tauten-dev/tauten-lean:v2.1.0`.
   proofs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -53,7 +53,7 @@ jobs:
             /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift \
             /usr/local/lib/node_modules /usr/local/share/powershell /usr/local/share/chromium
           sudo docker image prune --all --force
-      - name: Full proofs gate (tauten v2.0.3)
+      - name: Full proofs gate (tauten v2.1.0)
         run: |
           start=$(date +%s)
           docker pull "$(sh .github/scripts/proofs-ci.sh --image)"

@@ -1,0 +1,135 @@
+{
+  "format_version": 1,
+  "by_crate": {
+    "strop": [
+      "fs.read",
+      "fs.write",
+      "clock",
+      "env",
+      "process",
+      "unsafe"
+    ],
+    "strop_bridge": [],
+    "strop_core": [],
+    "strop_dev": [
+      "fs.read",
+      "fs.write",
+      "clock",
+      "env",
+      "process",
+      "unsafe"
+    ],
+    "strop_editor": [
+      "fs.read",
+      "fs.write",
+      "clock",
+      "env",
+      "process"
+    ],
+    "strop_engine": [],
+    "strop_git": [],
+    "strop_grammar": [],
+    "strop_host": [
+      "fs.read",
+      "fs.write",
+      "clock",
+      "env",
+      "process",
+      "unsafe",
+      "ffi"
+    ],
+    "strop_kernel": [],
+    "strop_lsp": [],
+    "strop_picker": [],
+    "strop_remote": [
+      "fs.read",
+      "fs.write",
+      "clock",
+      "env",
+      "process",
+      "unsafe",
+      "ffi"
+    ],
+    "strop_server": [
+      "fs.read",
+      "fs.write",
+      "clock",
+      "env",
+      "process"
+    ],
+    "strop_syntax": [],
+    "strop_view": []
+  },
+  "by_component": {
+    "strop": [
+      "fs.read",
+      "fs.write",
+      "clock",
+      "env",
+      "process",
+      "unsafe"
+    ],
+    "strop_bridge": [],
+    "strop_core": [],
+    "strop_dev": [
+      "fs.read",
+      "fs.write",
+      "clock",
+      "env",
+      "process",
+      "unsafe"
+    ],
+    "strop_editor": [
+      "fs.read",
+      "fs.write",
+      "clock",
+      "env",
+      "process"
+    ],
+    "strop_engine": [],
+    "strop_engine_editor": [],
+    "strop_engine_leaves": [],
+    "strop_engine_reducer_collect": [],
+    "strop_engine_reducer_completion": [],
+    "strop_engine_reducer_editing": [],
+    "strop_engine_reducer_files": [],
+    "strop_engine_reducer_git": [],
+    "strop_engine_reducer_lsp": [],
+    "strop_engine_reducer_picker": [],
+    "strop_engine_reducer_shell": [],
+    "strop_engine_reducers_shared": [],
+    "strop_engine_world": [],
+    "strop_git": [],
+    "strop_grammar": [],
+    "strop_host": [
+      "fs.read",
+      "fs.write",
+      "clock",
+      "env",
+      "process",
+      "unsafe",
+      "ffi"
+    ],
+    "strop_kernel": [],
+    "strop_lsp": [],
+    "strop_picker": [],
+    "strop_remote": [
+      "fs.read",
+      "fs.write",
+      "clock",
+      "env",
+      "process",
+      "unsafe",
+      "ffi"
+    ],
+    "strop_server": [
+      "fs.read",
+      "fs.write",
+      "clock",
+      "env",
+      "process"
+    ],
+    "strop_syntax": [],
+    "strop_view": []
+  }
+}

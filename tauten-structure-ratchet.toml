@@ -1,0 +1,180 @@
+[cognitive_complexity]
+"<strop_engine::editor::namespace::remote::RemoteKernel<'_> as strop_core::fs::batch::StepKernel>::prepare_one" = 32
+"strop_core::fs::batch::dependencies" = 40
+"strop_editor::cli::parse_with_log" = 106
+"strop_engine::editor::analysis::worker::Worker::start" = 91
+"strop_engine::editor::changes::review::prepare::prepare" = 54
+"strop_engine::editor::changes::review::render::file_diff" = 33
+"strop_engine::editor::collections::build::<impl editor::Editor>::assemble_collection" = 45
+"strop_engine::editor::collections::updates::<impl editor::Editor>::prepare_collection_updates" = 43
+"strop_engine::editor::collections::write::<impl editor::Editor>::collection_write_pending" = 41
+"strop_engine::editor::completion::admission::<impl editor::Editor>::completion_after_action" = 47
+"strop_engine::editor::completion::apply::<impl editor::Editor>::completion_apply_prepared" = 33
+"strop_engine::editor::completion::delivery::<impl editor::Editor>::handle_completion" = 83
+"strop_engine::editor::completion::provider::<impl editor::Editor>::completion_request_language" = 38
+"strop_engine::editor::completion::worker::drive::run" = 45
+"strop_engine::editor::dispatch::<impl editor::Editor>::drain_step_out" = 36
+"strop_engine::editor::dive::<impl editor::Editor>::register_dive" = 36
+"strop_engine::editor::ex::substitute::confirm::feed_confirm" = 32
+"strop_engine::editor::explain::<impl editor::Editor>::open_explain" = 57
+"strop_engine::editor::filesystem::<impl editor::Editor>::handle_filesystem" = 46
+"strop_engine::editor::filesystem::reconcile::<impl editor::Editor>::filesystem_admission" = 46
+"strop_engine::editor::filesystem::reconcile::<impl editor::Editor>::reconcile_filesystem_step" = 132
+"strop_engine::editor::git::<impl editor::Editor>::refresh_hunks" = 36
+"strop_engine::editor::holders::remap" = 40
+"strop_engine::editor::input::Walker::feed" = 62
+"strop_engine::editor::input::Walker::feed_visual" = 31
+"strop_engine::editor::insert::<impl editor::Editor>::feed_insert" = 69
+"strop_engine::editor::io::admission::<impl editor::Editor>::finish_open" = 53
+"strop_engine::editor::io::admission::<impl editor::Editor>::open_done" = 71
+"strop_engine::editor::io::admission::<impl editor::Editor>::request_with_visit" = 47
+"strop_engine::editor::lsp::lifecycle::attach_outcomes::<impl editor::Editor>::handle_lsp_attach" = 58
+"strop_engine::editor::lsp::routing::<impl editor::Editor>::handle_lsp_event" = 60
+"strop_engine::editor::lsp::state::<impl editor::Editor>::lsp_prepare" = 31
+"strop_engine::editor::normal::edits::number_at" = 32
+"strop_engine::editor::normal::operators::apply_operator" = 48
+"strop_engine::editor::notify::reconcile::<impl editor::Editor>::apply_notify_hints" = 36
+"strop_engine::editor::paint_view::keyrow::document" = 44
+"strop_engine::editor::paint_view::keyrow::picker" = 51
+"strop_engine::editor::picker::<impl editor::Editor>::accept_current_picker" = 62
+"strop_engine::editor::picker::keys::<impl editor::Editor>::feed_picker" = 72
+"strop_engine::editor::registers::put::<impl editor::Editor>::paste_blockwise" = 40
+"strop_engine::editor::resolution::<impl editor::Editor>::handle_resolution" = 37
+"strop_engine::editor::resolution::worker::ResolutionWorker::start" = 44
+"strop_engine::view::keyrow::fit_line" = 47
+"strop_engine::view::rows::place::PlaceRow::<'a>::new" = 34
+"strop_engine::world::draft::compile::<impl world::draft::Draft>::compile" = 44
+"strop_engine::world::draft::geometry::<impl world::draft::Draft>::apply_geometry" = 66
+"strop_engine::world::draft::names::decode" = 37
+"strop_engine::world::structural_indent::plan" = 53
+"strop_engine::world::substitute::plan" = 31
+"strop_grammar::parse::parse" = 54
+"strop_grammar::query::parse::atoms::<impl query::parse::Parser<'_>>::parse_escape" = 38
+"strop_grammar::resolve::blocks::paragraph_extend" = 37
+"strop_grammar::resolve::blocks::paragraph_object" = 38
+"strop_grammar::resolve::blocks::sentence" = 100
+"strop_grammar::resolve::motion::moved" = 96
+"strop_grammar::resolve::objects::block" = 39
+"strop_grammar::resolve::objects::extent" = 35
+"strop_grammar::resolve::pairs::matching_delimiter_at" = 61
+"strop_grammar::resolve::resolve_controlled" = 39
+"strop_grammar::resolve::search::project::walk_until" = 33
+"strop_grammar::resolve::words::end" = 35
+"strop_grammar::resolve::words::forward" = 31
+"strop_grammar::resolve::words::object" = 56
+"strop_grammar::user_keys::parse_key_token" = 32
+"strop_host::fs::local::copy::copy" = 56
+"strop_host::fs::local::execute::execute_checked" = 90
+"strop_host::fs::local::prepare::prepare" = 110
+"strop_host::fs::local::store::store" = 84
+"strop_host::fs::local::verify::verify_observed" = 32
+"strop_host::fs::notify::manager::SubscriptionState::classify" = 57
+"strop_host::lsp::client::completion::run::exchange" = 38
+"strop_host::lsp::client::completion::run::request" = 39
+"strop_host::picker::grep::stream::search" = 34
+"strop_host::picker::jobs::run_workspace_symbols" = 33
+"strop_host::process::capture::capture_with" = 38
+"strop_host::process::capture::stream_with" = 37
+"strop_host::process::run::run_bounded" = 45
+"strop_lsp::completion::snippet::parse" = 35
+"strop_picker::query::lexer::lex_inner" = 34
+"strop_picker::query::parser::SearchQuery::apply_qualifier" = 52
+"strop_picker::rank::chunk::Pass::score" = 40
+"strop_remote::hosts::parse_config_text" = 49
+"strop_remote::pool::dispatch" = 38
+"strop_server::bench::run_scenarios" = 56
+"strop_server::ctl::strip_ansi" = 33
+"strop_server::frame_capture::encode_row_spans" = 53
+"strop_server::headless::driver::run_script" = 43
+"strop_server::replay::write_script" = 33
+"strop_server::ui_stdio::serve" = 39
+"strop_syntax::injections::documentation::Policy::ranges" = 93
+"strop_view::buffer::chrome::render_shell_bar" = 36
+"strop_view::buffer::content::paint_content" = 136
+"strop_view::buffer::content::style_wrapped_cell" = 32
+"strop_view::buffer::rows::render_pane" = 42
+"strop_view::diff::status::painted" = 43
+"strop_view::picker::head::render" = 47
+"strop_view::picker::preview::highlight_lines_owned" = 61
+"strop_view::picker::preview::live_diff_row" = 39
+"strop_view::picker::render_picker" = 39
+"strop_view::picker::rows::render_results" = 41
+"strop_view::statusline::Modeline::<'s>::spans" = 37
+
+[nesting_depth]
+"strop_engine::editor::analysis::worker::Worker::start" = 6
+"strop_engine::editor::filesystem::reconcile::<impl editor::Editor>::reconcile_filesystem_step" = 6
+"strop_engine::editor::resolution::worker::ResolutionWorker::start" = 6
+"strop_host::lsp::client::completion::run::request" = 6
+"strop_server::ctl::strip_ansi" = 6
+"strop_server::frame_capture::encode_row_spans" = 6
+
+[adts."strop_core::buffer::Buffer"]
+inherent_methods = 83
+
+[adts."strop_core::frontend_input::Key"]
+variants = 38
+
+[adts."strop_engine::editor::Editor"]
+inherent_methods = 1123
+
+[adts."strop_engine::editor::picker::PickerGlue"]
+fields = 32
+
+[adts."strop_engine::editor::recovery::RecoveryState"]
+fields = 21
+
+[adts."strop_engine::view::StatusLine"]
+fields = 22
+
+[adts."strop_engine::world::World"]
+fields = 22
+
+[adts."strop_engine::world::observation::Observation"]
+fields = 23
+
+[adts."strop_grammar::types::Motion"]
+variants = 43
+
+[adts."strop_host::git::repo::Repo"]
+inherent_methods = 43
+
+[adts."strop_kernel::grammar::OperatedFacts"]
+fields = 23
+
+[adts."strop_picker::Picker"]
+fields = 25
+inherent_methods = 46
+
+[adts."strop_picker::query::parser::SearchQuery"]
+fields = 24
+
+[adts."strop_view::style::Tokens"]
+fields = 34
+
+[panics]
+"strop_engine::editor::collections::build::<impl editor::Editor>::assemble_collection" = 1
+"strop_engine::editor::collections::build::<impl editor::Editor>::collection_source_ready" = 1
+"strop_engine::editor::collections::context::<impl editor::Editor>::collection_context_step" = 1
+"strop_engine::editor::collections::projection::render" = 1
+"strop_engine::editor::completion::words::WordIndex::advance" = 1
+"strop_engine::editor::completion::worker::drive::run" = 1
+"strop_engine::editor::document::<impl editor::Editor>::cur" = 1
+"strop_engine::editor::document::close::<impl editor::Editor>::close_buffer_with_intent::{closure#0}" = 1
+"strop_engine::editor::document::snapshot::last_position" = 1
+"strop_engine::editor::field::FieldMachine::apply" = 1
+"strop_engine::editor::git::<impl editor::Editor>::refresh_hunks" = 1
+"strop_engine::editor::lsp::lifecycle::attach_outcomes::<impl editor::Editor>::handle_lsp_attach" = 1
+"strop_engine::editor::picker::<impl editor::Editor>::accept_current_picker" = 1
+"strop_engine::editor::picker::keys::<impl editor::Editor>::feed_picker" = 2
+"strop_engine::editor::resolution::<impl editor::Editor>::take_substitution" = 1
+"strop_engine::editor::transact::<impl editor::Editor>::open_step" = 1
+"strop_engine::session::Session::restore" = 1
+"strop_engine::world::core::<impl world::World>::doc" = 1
+"strop_engine::world::core::<impl world::World>::new" = 2
+"strop_host::lsp::client::completion::registry::Registry::stop_logical" = 1
+"strop_host::lsp::client::completion::run::exchange::{closure#0}::{closure#0}" = 1
+"strop_host::picker::worker::run_watchdog" = 1
+"strop_lsp::protocol::ServerId::allocate" = 1
+"strop_picker::query::lexer::lex_inner" = 2
+"strop_picker::query::lexer::take_quoted" = 1

@@ -119,7 +119,7 @@ jobs:
   # The tauten 2.0 gate (#472, #475, #1186): compiler-backed effect/capability
   # budgets (`tauten.toml`), transitive persisted ADT shape lock
   # (`tauten-persisted.lock`), and FFI/protocol checks inside
-  # `ghcr.io/tauten-dev/tauten-cli:v2.0.3`, with zero baseline debt.
+  # `ghcr.io/tauten-dev/tauten-cli:v2.1.0`, with zero baseline debt.
   tauten:
     runs-on: ubuntu-latest
     steps:
@@ -142,7 +142,7 @@ jobs:
           path: ~/ci-cache/tauten
           key: tauten-v2-${{ hashFiles('Cargo.lock', '.github/scripts/tauten-gate.sh') }}
           restore-keys: tauten-v2-
-      - name: cargo-tauten check (tauten v2.0.3)
+      - name: cargo-tauten check (tauten v2.1.0)
         run: |
           docker pull "$(sh .github/scripts/tauten-gate.sh --image)"
           STROP_TAUTEN_CACHE_DIR="$HOME/ci-cache/tauten" .github/scripts/tauten-gate.sh
@@ -162,7 +162,7 @@ jobs:
           python3 .github/scripts/edit-gate.py
           cargo clippy --locked --workspace --all-targets -- -D warnings
 
-  # The kernel proofs gate (#507, #1186): `ghcr.io/tauten-dev/tauten-lean:v2.0.3`
+  # The kernel proofs gate (#507, #1186, #1197): `ghcr.io/tauten-dev/tauten-lean:v2.1.0`
   # running `cargo-tauten proofs` (`proofs/gate.sh`) offline: extraction drift
   # check against `proofs/Extracted/`, Lean 4 build, axiom/totality/coverage
   # audit, and single-session in-Lean calibration (`Tauten.Calibrate`).

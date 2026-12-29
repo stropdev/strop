@@ -20921,6 +20921,217 @@
         "std::string::String"
       ]
     },
+    "strop_engine::editor::format::FormatOutcome": {
+      "sha256": "454a491f953f240a9a134d672098667c9f7f9ec6f9d4dd6134ca42dd9190c3fe",
+      "covered_adts": {
+        "strop_engine::editor::format::FormatOutcome": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "NoExternalFormatter",
+              "fields": []
+            },
+            {
+              "name": "Formatted",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Untrusted",
+              "fields": [
+                {
+                  "name": "project_root",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Failed",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "unfollowed_external": [
+        "std::string::String"
+      ]
+    },
+    "strop_engine::editor::format::FormatResult": {
+      "sha256": "4215985eea479ee97c2a9ec27ef270e0e4ec6e0264006032034dcc2443c54bb4",
+      "covered_adts": {
+        "strop_core::id::BufferRevision": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "BufferRevision",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "u64"
+                }
+              ]
+            }
+          ]
+        },
+        "strop_core::id::DocumentKind": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "DocumentKind",
+              "fields": []
+            }
+          ]
+        },
+        "strop_core::id::Id": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Id",
+              "fields": [
+                {
+                  "name": "index",
+                  "ty": "u32"
+                },
+                {
+                  "name": "generation",
+                  "ty": "u32"
+                },
+                {
+                  "name": "_kind",
+                  "ty": "std::marker::PhantomData<K>",
+                  "adt_paths": [
+                    "std::marker::PhantomData"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_core::worker::WorkerId": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "WorkerId",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "u64"
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::editor::format::FormatOutcome": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "NoExternalFormatter",
+              "fields": []
+            },
+            {
+              "name": "Formatted",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Untrusted",
+              "fields": [
+                {
+                  "name": "project_root",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Failed",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::editor::format::FormatResult": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "FormatResult",
+              "fields": [
+                {
+                  "name": "ticket",
+                  "ty": "strop_core::worker::WorkerId",
+                  "adt_paths": [
+                    "strop_core::worker::WorkerId"
+                  ]
+                },
+                {
+                  "name": "document",
+                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
+                  "adt_paths": [
+                    "strop_core::id::DocumentKind",
+                    "strop_core::id::Id"
+                  ]
+                },
+                {
+                  "name": "revision",
+                  "ty": "strop_core::id::BufferRevision",
+                  "adt_paths": [
+                    "strop_core::id::BufferRevision"
+                  ]
+                },
+                {
+                  "name": "outcome",
+                  "ty": "editor::format::FormatOutcome",
+                  "adt_paths": [
+                    "strop_engine::editor::format::FormatOutcome"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "unfollowed_external": [
+        "std::marker::PhantomData",
+        "std::string::String"
+      ],
+      "unfollowed_generics": [
+        "strop_core::id::Id::_kind: std::marker::PhantomData<K>"
+      ]
+    },
     "strop_engine::editor::recovery::store::Published": {
       "sha256": "9f4a3493260193409545784fedc52e2cfc5fb0363b07e76f44a65f120774d2d1",
       "covered_adts": {

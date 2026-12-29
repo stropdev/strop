@@ -89,4 +89,147 @@ mod tests {
         });
         assert_eq!(sum, 42);
     }
+
+    #[test]
+    fn marked_state_cell_rejects_stale_cross_await_stamps() {
+        // Revision-stamped cross-.await evidence (#1197, tauten v2.1.0).
+        use tauten::stamped::{Rev, StaleStamp, StateCell};
+
+        #[derive(Debug, tauten::Marked)]
+        struct BufferSnapshot {
+            revision: Rev,
+            text: String,
+        }
+
+        let mut cell = StateCell::new(BufferSnapshot {
+            revision: Rev::INITIAL,
+            text: "draft".to_owned(),
+        });
+
+        let fresh = cell.stamp(|s| format!("{} formatted", s.text));
+        assert_eq!(fresh.revision(), Rev::INITIAL);
+        assert!(cell
+            .commit(fresh, |s, formatted| {
+                s.text = formatted;
+            })
+            .is_ok());
+        assert_eq!(cell.read().text, "draft formatted");
+
+        // Capture a stamp, then mutate the buffer concurrently (as across an
+        // async format/save .await): committing the stale stamp must fail.
+        let stale = cell.stamp(|s| s.text.to_uppercase());
+        cell.mutate(|s| s.text.push('!'));
+        let err = cell
+            .commit(stale, |s, formatted| s.text = formatted)
+            .expect_err("stale stamp must be refused");
+        assert_eq!(
+            err,
+            StaleStamp {
+                expected: Rev::INITIAL.next(),
+                actual: Rev::INITIAL.next().next(),
+            }
+        );
+        assert_eq!(cell.read().text, "draft formatted!");
+    }
+
+    #[test]
+    fn worker_ids_conforms_to_ticket_machine() {
+        // Conformance driver over shipped `WorkerIds` (#1197, tauten v2.1.0).
+        use crate::worker::WorkerIds;
+        use tauten::machine::{verify_driver_conformance, Machine, WorldDriver};
+
+        #[derive(Clone, Debug, PartialEq, Eq)]
+        struct TicketModel {
+            last: u64,
+            issued: u64,
+        }
+
+        #[derive(Clone, Debug, PartialEq, Eq)]
+        enum TicketEvent {
+            Allocate,
+        }
+
+        #[derive(Clone, Debug, PartialEq, Eq)]
+        enum TicketCmd {
+            Issued(u64),
+            Exhausted,
+        }
+
+        #[derive(tauten::Conform)]
+        struct TicketMachine;
+
+        impl Machine for TicketMachine {
+            type State = TicketModel;
+            type Event = TicketEvent;
+            type Command = TicketCmd;
+
+            fn invariant(state: &Self::State) -> bool {
+                state.issued == state.last
+            }
+
+            fn step(state: &Self::State, event: Self::Event) -> (Self::State, Vec<Self::Command>) {
+                match event {
+                    TicketEvent::Allocate => match state.last.checked_add(1) {
+                        Some(next) => (
+                            TicketModel {
+                                last: next,
+                                issued: state.issued + 1,
+                            },
+                            vec![TicketCmd::Issued(next)],
+                        ),
+                        None => (state.clone(), vec![TicketCmd::Exhausted]),
+                    },
+                }
+            }
+        }
+
+        struct WorkerIdsDriver {
+            ids: WorkerIds,
+            last: u64,
+            issued: u64,
+            world_log: Vec<TicketCmd>,
+        }
+
+        impl WorldDriver<TicketMachine> for WorkerIdsDriver {
+            fn state(&self) -> TicketModel {
+                TicketModel {
+                    last: self.last,
+                    issued: self.issued,
+                }
+            }
+
+            fn handle(&mut self, event: TicketEvent) -> Result<(), String> {
+                match event {
+                    TicketEvent::Allocate => match self.ids.allocate() {
+                        Ok(id) => {
+                            self.last = id.get();
+                            self.issued += 1;
+                            self.world_log.push(TicketCmd::Issued(id.get()));
+                        }
+                        Err(_) => self.world_log.push(TicketCmd::Exhausted),
+                    },
+                }
+                Ok(())
+            }
+
+            fn drain_world_log(&mut self) -> Vec<TicketCmd> {
+                std::mem::take(&mut self.world_log)
+            }
+        }
+
+        let mut driver = WorkerIdsDriver {
+            ids: WorkerIds::default(),
+            last: 0,
+            issued: 0,
+            world_log: Vec::new(),
+        };
+        let trace = vec![TicketEvent::Allocate; 8];
+        let final_state = verify_driver_conformance::<TicketMachine, _>(
+            TicketModel { last: 0, issued: 0 },
+            &mut driver,
+            &trace,
+        )
+        .expect("WorkerIds must conform to TicketMachine");
+        assert_eq!(final_state.last, 8);
+    }
 }

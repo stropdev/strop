@@ -6,7 +6,7 @@
 #   3. Run `lake build` on Extracted, Kernel, and Audit
 #      (axiom audit, totality & coverage check, and single-session Tauten.Calibrate).
 #
-# Run inside `ghcr.io/tauten-dev/tauten-lean:v2.0.3` (directly or via `cargo tauten proofs`):
+# Run inside `ghcr.io/tauten-dev/tauten-lean:v2.1.0` (directly or via `cargo tauten proofs`):
 #   proofs/gate.sh [--update]
 set -euo pipefail
 
@@ -58,13 +58,22 @@ fi
 stamp "lake build (Extracted, Kernel, Audit + single-session Tauten.Calibrate)"
 cp -a "$SCRIPT_DIR" "$TMP_DIR/proofs"
 rm -rf "$TMP_DIR/proofs/.lake"
+mkdir -p "$TMP_DIR/proofs/.lake"
 if [[ -d /work/proofs/.lake/packages ]]; then
-    mkdir -p "$TMP_DIR/proofs/.lake"
     ln -s /work/proofs/.lake/packages "$TMP_DIR/proofs/.lake/packages"
+fi
+if [[ -n "${TAUTEN_LAKE_CACHE:-}" && -d "$TAUTEN_LAKE_CACHE/build" ]]; then
+    cp -a "$TAUTEN_LAKE_CACHE/build" "$TMP_DIR/proofs/.lake/build"
 fi
 
 (
     cd "$TMP_DIR/proofs"
     lake build
 )
+if [[ -n "${TAUTEN_LAKE_CACHE:-}" && -w "$TAUTEN_LAKE_CACHE" ]]; then
+    rm -rf "$TAUTEN_LAKE_CACHE/build.tmp"
+    cp -a "$TMP_DIR/proofs/.lake/build" "$TAUTEN_LAKE_CACHE/build.tmp"
+    rm -rf "$TAUTEN_LAKE_CACHE/build"
+    mv "$TAUTEN_LAKE_CACHE/build.tmp" "$TAUTEN_LAKE_CACHE/build"
+fi
 stamp "proofs/gate.sh: PASSED"

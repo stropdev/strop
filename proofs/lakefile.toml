@@ -1,5 +1,5 @@
 # plans/0086, #1186: the Lean 4 proof project over the Charon/Aeneas translation of
-# crates/strop-kernel. Built inside `ghcr.io/tauten-dev/tauten-lean:v2.0.3`, where
+# crates/strop-kernel. Built inside `ghcr.io/tauten-dev/tauten-lean:v2.1.0`, where
 # `aeneas` is unpacked at /opt/aeneas and `TautenMachine` at /opt/tauten-machine;
 # lake-manifest.json pins mathlib and the rest.
 name = "strop-proofs"

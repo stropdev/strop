@@ -2,14 +2,14 @@
 # The kernel proofs gate (#507, #1186): runs `cargo-tauten proofs`
 # (`proofs/gate.sh`: Charon/Aeneas extraction drift check, Lean 4 build,
 # axiom/totality/coverage audit, and single-session Tauten.Calibrate) inside
-# `ghcr.io/tauten-dev/tauten-lean:v2.0.3` with no network access.
+# `ghcr.io/tauten-dev/tauten-lean:v2.1.0` with no network access.
 #
 #   sh .github/scripts/proofs-ci.sh           # full proofs gate (~60s)
 #   sh .github/scripts/proofs-ci.sh --image   # print the pinned image
 #
 # STROP_PROOFS_IMAGE overrides the image for a bump that has not landed yet.
 set -eu
-image=${STROP_PROOFS_IMAGE:-ghcr.io/tauten-dev/tauten-lean:v2.0.3}
+image=${STROP_PROOFS_IMAGE:-ghcr.io/tauten-dev/tauten-lean:v2.1.0}
 root=$(cd "$(dirname "$0")/../.." && pwd)
 case "${1:-}" in
     --image) echo "$image"; exit 0 ;;

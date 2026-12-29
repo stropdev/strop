@@ -18,13 +18,16 @@ pub(crate) fn fuzzy_score_with_case(
     text: &str,
     case: crate::query::CaseMode,
 ) -> Option<(i32, Vec<u32>)> {
-    MATCHER.with(|m| fuzzy_with(&mut m.borrow_mut(), query, text, case))
+    let matcher = MATCHER.get_or_init(|| {
+        parking_lot::Mutex::new(nucleo_matcher::Matcher::new(
+            nucleo_matcher::Config::DEFAULT,
+        ))
+    });
+    fuzzy_with(&mut matcher.lock(), query, text, case)
 }
 
-thread_local! {
-    static MATCHER: std::cell::RefCell<nucleo_matcher::Matcher> =
-        std::cell::RefCell::new(nucleo_matcher::Matcher::new(nucleo_matcher::Config::DEFAULT));
-}
+static MATCHER: std::sync::OnceLock<parking_lot::Mutex<nucleo_matcher::Matcher>> =
+    std::sync::OnceLock::new();
 
 /// Score with a caller-held matcher (the picker reuses one per refilter
 /// pass — a fresh Matcher per row would dominate the cost).

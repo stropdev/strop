@@ -1,10 +1,11 @@
-# tauten 2.0 (v2.0.3) workspace configuration (#1186).
-# Compiler-backed MIR/HIR effect budgets, FFI/protocol checks, module-cycle
-# thresholds, and transitive persisted ADT schema locking (TAU-P001).
+# tauten 2.1 (v2.1.0) workspace configuration (#1186, #1197).
+# Compiler-backed MIR/HIR effect budgets, selective intra-crate component
+# boundaries (#239), compiler-native structural health & complexity budgets
+# (#240), FFI/protocol checks, and transitive persisted ADT schema locking
+# (TAU-P001) driven directly from source `#[tauten::*]` attributes (#236).
 #
-# 12 pure crates are locked to `effects = []` by the Lean-proved fixed-point
-# effect engine. Tighten remaining budgets as Phase 2 (#1187) and Carbon
-# refactorings narrow host/IO boundaries.
+# 13 pure crates are locked to `effects = []` by the Lean-proved fixed-point
+# effect engine.
 
 # Pure / effect-free crates (`effects = []`).
 [components.strop_kernel]
@@ -35,16 +36,145 @@ effects = []
 match = ["strop_view"]
 effects = []
 
-# Service model crates with narrow remaining budgets.
 [components.strop_picker]
 match = ["strop_picker"]
-effects = ["unsafe"]
+effects = []
 
 [components.strop_lsp]
 match = ["strop_lsp"]
 effects = []
 
-# Host / IO, engine, server, and presentation crates.
+[components.strop_engine]
+match = ["strop_engine"]
+effects = []
+
+# Selective intra-crate boundaries inside `strop_engine` (#1197, tauten#239):
+# `world` stays strictly isolated from `editor` and `reducers`; each feature
+# reducer depends only on `world`, shared reducer vocabulary, pure leaves, and
+# its own lower-tier domain crates — never on `strop_engine::editor` or a
+# sibling reducer.
+[components.strop_engine_leaves]
+match = [
+  "strop_engine::config",
+  "strop_engine::config::**",
+  "strop_engine::effect",
+  "strop_engine::effect::**",
+  "strop_engine::files",
+  "strop_engine::files::**",
+  "strop_engine::view",
+  "strop_engine::view::**",
+]
+effects = []
+
+[components.strop_engine_editor]
+match = ["strop_engine::editor", "strop_engine::editor::**"]
+effects = []
+
+[components.strop_engine_world]
+match = ["strop_engine::world", "strop_engine::world::**"]
+effects = []
+allowed_deps = [
+  "strop_kernel",
+  "strop_core",
+  "strop_git",
+  "strop_syntax",
+  "strop_engine_leaves",
+]
+
+[components.strop_engine_reducers_shared]
+match = ["strop_engine::reducers"]
+effects = []
+allowed_deps = [
+  "strop_core",
+  "strop_engine_leaves",
+  "strop_engine_world",
+  "strop_engine_reducer_files",
+  "strop_engine_reducer_shell",
+]
+
+[components.strop_engine_reducer_collect]
+match = ["strop_engine::reducers::collect", "strop_engine::reducers::collect::**"]
+effects = []
+allowed_deps = [
+  "strop_kernel",
+  "strop_core",
+  "strop_engine_world",
+  "strop_engine_reducers_shared",
+]
+
+[components.strop_engine_reducer_completion]
+match = ["strop_engine::reducers::completion", "strop_engine::reducers::completion::**"]
+effects = []
+allowed_deps = [
+  "strop_syntax",
+  "strop_engine_world",
+  "strop_engine_reducers_shared",
+]
+
+[components.strop_engine_reducer_editing]
+match = ["strop_engine::reducers::editing", "strop_engine::reducers::editing::**"]
+effects = []
+allowed_deps = [
+  "strop_core",
+  "strop_engine_leaves",
+  "strop_engine_world",
+  "strop_engine_reducers_shared",
+]
+
+[components.strop_engine_reducer_files]
+match = ["strop_engine::reducers::files", "strop_engine::reducers::files::**"]
+effects = []
+allowed_deps = [
+  "strop_core",
+  "strop_picker",
+  "strop_engine_leaves",
+  "strop_engine_world",
+  "strop_engine_reducers_shared",
+]
+
+[components.strop_engine_reducer_git]
+match = ["strop_engine::reducers::git", "strop_engine::reducers::git::**"]
+effects = []
+allowed_deps = [
+  "strop_core",
+  "strop_git",
+  "strop_engine_leaves",
+  "strop_engine_world",
+  "strop_engine_reducers_shared",
+]
+
+[components.strop_engine_reducer_lsp]
+match = ["strop_engine::reducers::lsp", "strop_engine::reducers::lsp::**"]
+effects = []
+allowed_deps = [
+  "strop_core",
+  "strop_lsp",
+  "strop_engine_world",
+  "strop_engine_reducers_shared",
+]
+
+[components.strop_engine_reducer_picker]
+match = ["strop_engine::reducers::picker", "strop_engine::reducers::picker::**"]
+effects = []
+allowed_deps = [
+  "strop_core",
+  "strop_syntax",
+  "strop_engine_leaves",
+  "strop_engine_world",
+  "strop_engine_reducers_shared",
+]
+
+[components.strop_engine_reducer_shell]
+match = ["strop_engine::reducers::shell", "strop_engine::reducers::shell::**"]
+effects = []
+allowed_deps = [
+  "strop_core",
+  "strop_engine_leaves",
+  "strop_engine_world",
+  "strop_engine_reducers_shared",
+]
+
+# Host / IO, server, and presentation crates.
 [components.strop_host]
 match = ["strop_host"]
 effects = ["fs.read", "fs.write", "clock", "env", "process", "unsafe", "ffi"]
@@ -53,13 +183,9 @@ effects = ["fs.read", "fs.write", "clock", "env", "process", "unsafe", "ffi"]
 match = ["strop_remote"]
 effects = ["fs.read", "fs.write", "clock", "env", "process", "unsafe", "ffi"]
 
-[components.strop_engine]
-match = ["strop_engine"]
-effects = []
-
 [components.strop_server]
 match = ["strop_server"]
-effects = ["fs.read", "fs.write", "clock", "env", "process", "unsafe", "ffi"]
+effects = ["fs.read", "fs.write", "clock", "env", "process"]
 
 [components.strop_editor]
 match = ["strop_editor"]
@@ -71,68 +197,34 @@ effects = ["fs.read", "fs.write", "clock", "env", "process", "unsafe"]
 
 [components.strop_dev]
 match = ["strop_dev"]
-effects = ["fs.read", "fs.write", "clock", "env", "process", "unsafe", "ffi"]
+effects = ["fs.read", "fs.write", "clock", "env", "process", "unsafe"]
 
 [protocol]
 deny_join_handle_drop = true
 deny_extern_c_unwind = true
-# Mirrored alongside `#[tauten::must_finish]` in source until tauten-dev/tauten#236 lands.
-must_finish = [
-  "strop_core::history::Step",
-  "strop_engine::world::transact::Step",
-  "strop_host::fs::stage::Stage",
-]
+# `must_finish` types are discovered directly from source `#[tauten::must_finish]` (tauten#236).
 
 [startup]
 enabled = true
 strict_ambient = false
 deny_test_mocks_in_prod = true
-# Mirrored alongside `#[tauten::startup]` in source until tauten-dev/tauten#236 lands.
-entry = [
-  "strop::main",
-  "strop_dev::main",
-  "strop_host::cap::mint_host_caps",
-]
+# Startup entry points are discovered directly from source `#[tauten::startup]` (tauten#236).
 
 [modules]
 cycle_warn_lines = 10000
 cycle_warn_share = 0.50
 
+[structure]
+max_file_prod_sloc = 750
+max_cognitive_complexity = 30
+max_nesting_depth = 5
+max_struct_fields = 20
+max_enum_variants = 30
+max_inherent_methods = 40
+deny_panics = true
+allow_expect = false
+ratchet_file = "tauten-structure-ratchet.toml"
+
 [persisted]
 lock_file = "tauten-persisted.lock"
-types = [
-  "strop_engine::session::Session",
-  "strop_engine::session::HistoryState",
-  "strop_engine::session::JumpListState",
-  "strop_engine::session::JumpState",
-  "strop_engine::session::BufferState",
-  "strop_engine::session::trust::Stored",
-  "strop_engine::session::recent::Stored",
-  "strop_engine::reducers::picker::recent::RecentFiles",
-  "strop_engine::reducers::picker::recent::Entry",
-  "strop_engine::session::remotes::Stored",
-  "strop_engine::editor::recovery::store::PublishedRecord",
-  "strop_engine::editor::recovery::store::Published",
-  "strop_engine::editor::recovery::store::StoredCohort",
-  "strop_engine::editor::events::types::Event",
-  "strop_engine::editor::events::types::Request",
-  "strop_engine::editor::events::types::Notice",
-  "strop_engine::editor::events::types::Completion",
-  "strop_core::frontend_input::Key",
-  "strop_core::frontend_input::KeyCode",
-  "strop_core::frontend_input::MediaKey",
-  "strop_core::frontend_input::ModifierKey",
-  "strop_core::frontend_input::Modifiers",
-  "strop_core::frontend_input::KeyKind",
-  "strop_core::frontend_input::KeyState",
-  "strop_core::frontend_input::KeyEvent",
-  "strop_core::frontend_input::MouseButton",
-  "strop_core::frontend_input::Wheel",
-  "strop_core::frontend_input::MouseKind",
-  "strop_core::frontend_input::MouseEvent",
-  "strop_core::frontend_input::Input",
-  "strop_engine::editor::trace::drive::Action",
-  "strop_engine::editor::trace::drive::StartupOpen",
-  "strop_engine::editor::trace::seed::Seed",
-  "strop_engine::editor::trace::seed::DocSeed",
-]
+# Persisted root ADTs are discovered directly from source `#[tauten::persisted]` (tauten#236).
