@@ -15,4 +15,5 @@ import Kernel.Selections.Innermost
 import Kernel.Selections.Merge
 import Kernel.Selections.Offsets
 import Kernel.Selections.Piece
+import Kernel.Selections.Remap
 import Kernel.Viewport

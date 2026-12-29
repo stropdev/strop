@@ -104,6 +104,7 @@ def claims : List Name := [
   ``Strop.Kernel.offsets_spec,
   ``Strop.Kernel.offsets_agrees,
   ``Strop.Kernel.offsets_landing,
+  ``Strop.Kernel.remap_after_inserts_spec,
   ``Strop.Kernel.piece_own,
   ``Strop.Kernel.piece_whole,
   ``Strop.Kernel.innermost_holds,

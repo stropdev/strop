@@ -117,7 +117,7 @@ A new cache follows this pattern. Remapping is for places the user chose.
 | `POS-7` | A `LineSet` visits exactly the lines that still begin where a marked line began; a line deleted or joined away is not visited | `lean`: planned #512; `test`: the `:g` cases of the Neovim comparison (`differential/ex.rs`) |
 | `POS-8` | A `FragileSpan` that survives covers the same bytes as before | `lean`: planned #512 |
 | `POS-9` | The row counters of a collection view equal the rows of its excerpts after every edit | `lean`: planned #512 (`collections/updates.rs:46,48`); `test`: the collection goldens |
-| `POS-10` | After any change a selection set is sorted, disjoint and in bounds, and its primary is one of its members | `lean`: `merge_sorted`, `merge_apart`, `merge_covers`, `merge_primary`; the remap glue planned #513 |
+| `POS-10` | After any change a selection set is sorted, disjoint and in bounds, and its primary is one of its members | `lean`: `merge_sorted`, `merge_apart`, `merge_covers`, `merge_primary`, `remap_after_inserts_spec` |
 | `POS-11` | A holder with the rule `Dropped` is never read after an edit it did not make | `test`: `editor/holders.rs::a_prompt_a_confirmation_and_an_occurrence_session_end_with_a_foreign_edit` |
 | `POS-12` | The word-completion journal's original positions invert its windows: a position outside every window maps back to the byte it came from | `lean`: planned #512 (`words/journal.rs:156-179`) |
 

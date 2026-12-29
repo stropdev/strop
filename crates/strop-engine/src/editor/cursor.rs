@@ -133,17 +133,12 @@ impl Editor {
                 journal.push((start, start, start + edit.text.len()));
             }
         }
-        let through = |at: usize| {
-            journal
-                .iter()
-                .fold((at, at), |(left, right), &(s, e, new_end)| {
-                    strop_kernel::editmap::map_span(left, right, s, e, new_end, true)
-                })
-        };
-        let map = |old: usize| match edits.iter().position(|edit| edit.cursor.get() == old) {
-            Some(index) => through(edits[index].start.get()).0 + edits[index].landing,
-            _ => through(old).1,
-        };
+        let cursors: Vec<(usize, usize, usize)> = edits
+            .iter()
+            .map(|edit| (edit.cursor.get(), edit.start.get(), edit.landing))
+            .collect();
+        let map =
+            |old: usize| strop_kernel::selections::remap_after_inserts(old, &journal, &cursors);
         self.sels_mut().map_positions(map);
         if self.editing.insert_session.snippet.is_some() {
             self.snippet_map(map);

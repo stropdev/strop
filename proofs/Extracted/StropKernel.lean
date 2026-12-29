@@ -3219,8 +3219,97 @@ def selections.offsets
   := do
   selections.offsets_loop edits out 0#usize 0#usize 0#usize
 
+/-- [strop_kernel::selections::span_through_journal]: loop body 0:
+    Source: 'crates/strop-kernel/src/selections.rs', lines 98:4-104:5 -/
+@[rust_loop_body]
+def selections.span_through_journal_loop.body
+  (journal : Slice (Std.Usize × Std.Usize × Std.Usize)) (left : Std.Usize)
+  (right : Std.Usize) (k : Std.Usize) :
+  Result (ControlFlow (Std.Usize × Std.Usize × Std.Usize) (Std.Usize ×
+    Std.Usize))
+  := do
+  let i := Slice.len journal
+  if k < i
+  then
+    let (i1, i2, i3) ← Slice.index_usize journal k
+    let (left1, right1) ← editmap.map_span left right i1 i2 i3 true
+    let k1 ← k + 1#usize
+    ok (cont (left1, right1, k1))
+  else ok (done (left, right))
+
+/-- [strop_kernel::selections::span_through_journal]: loop 0:
+    Source: 'crates/strop-kernel/src/selections.rs', lines 98:4-104:5 -/
+@[rust_loop]
+def selections.span_through_journal_loop
+  (journal : Slice (Std.Usize × Std.Usize × Std.Usize)) (left : Std.Usize)
+  (right : Std.Usize) (k : Std.Usize) :
+  Result (Std.Usize × Std.Usize)
+  := do
+  loop
+    (fun (left1, right1, k1) => selections.span_through_journal_loop.body
+      journal left1 right1 k1)
+    (left, right, k)
+
+/-- [strop_kernel::selections::span_through_journal]:
+    Source: 'crates/strop-kernel/src/selections.rs', lines 94:0-106:1 -/
+@[reducible]
+def selections.span_through_journal
+  («at» : Std.Usize) (journal : Slice (Std.Usize × Std.Usize × Std.Usize))
+  :
+  Result (Std.Usize × Std.Usize)
+  := do
+  selections.span_through_journal_loop journal «at» «at» 0#usize
+
+/-- [strop_kernel::selections::remap_after_inserts]: loop body 0:
+    Source: 'crates/strop-kernel/src/selections.rs', lines 123:4-133:1
+    Visibility: public -/
+@[rust_loop_body]
+def selections.remap_after_inserts_loop.body
+  (old : Std.Usize) (journal : Slice (Std.Usize × Std.Usize × Std.Usize))
+  (cursors : Slice (Std.Usize × Std.Usize × Std.Usize)) (k : Std.Usize) :
+  Result (ControlFlow Std.Usize Std.Usize)
+  := do
+  let i := Slice.len cursors
+  if k < i
+  then
+    let (i1, i2, i3) ← Slice.index_usize cursors k
+    if i1 = old
+    then
+      let (left, _) ← selections.span_through_journal i2 journal
+      let right ← lift (core.num.Usize.saturating_add left i3)
+      ok (done right)
+    else let k1 ← k + 1#usize
+         ok (cont k1)
+  else
+    let (_, right) ← selections.span_through_journal old journal
+    ok (done right)
+
+/-- [strop_kernel::selections::remap_after_inserts]: loop 0:
+    Source: 'crates/strop-kernel/src/selections.rs', lines 123:4-133:1
+    Visibility: public -/
+@[rust_loop]
+def selections.remap_after_inserts_loop
+  (old : Std.Usize) (journal : Slice (Std.Usize × Std.Usize × Std.Usize))
+  (cursors : Slice (Std.Usize × Std.Usize × Std.Usize)) (k : Std.Usize) :
+  Result Std.Usize
+  := do
+  loop
+    (fun k1 => selections.remap_after_inserts_loop.body old journal cursors k1)
+    k
+
+/-- [strop_kernel::selections::remap_after_inserts]:
+    Source: 'crates/strop-kernel/src/selections.rs', lines 117:0-133:1
+    Visibility: public -/
+@[reducible]
+def selections.remap_after_inserts
+  (old : Std.Usize) (journal : Slice (Std.Usize × Std.Usize × Std.Usize))
+  (cursors : Slice (Std.Usize × Std.Usize × Std.Usize)) :
+  Result Std.Usize
+  := do
+  selections.remap_after_inserts_loop old journal cursors 0#usize
+
 /-- [strop_kernel::selections::piece]:
-    Source: 'crates/strop-kernel/src/selections.rs', lines 96:0-102:1
+    Source: 'crates/strop-kernel/src/selections.rs', lines 139:0-145:1
     Visibility: public -/
 def selections.piece
   (pieces : Std.Usize) (cursors : Std.Usize) (k : Std.Usize) :
@@ -3233,7 +3322,7 @@ def selections.piece
   else ok none
 
 /-- [strop_kernel::selections::qualifies]:
-    Source: 'crates/strop-kernel/src/selections.rs', lines 134:0-139:1 -/
+    Source: 'crates/strop-kernel/src/selections.rs', lines 177:0-182:1 -/
 def selections.qualifies
   (range : (Std.Usize × Std.Usize)) (start : Std.Usize) («end» : Std.Usize)
   (strict : Bool) :
@@ -3256,7 +3345,7 @@ def selections.qualifies
         else ok true
 
 /-- [strop_kernel::selections::innermost]: loop body 0:
-    Source: 'crates/strop-kernel/src/selections.rs', lines 115:4-125:5
+    Source: 'crates/strop-kernel/src/selections.rs', lines 158:4-168:5
     Visibility: public -/
 @[rust_loop_body]
 def selections.innermost_loop.body
@@ -3288,7 +3377,7 @@ def selections.innermost_loop.body
   else ok (done best)
 
 /-- [strop_kernel::selections::innermost]: loop 0:
-    Source: 'crates/strop-kernel/src/selections.rs', lines 115:4-125:5
+    Source: 'crates/strop-kernel/src/selections.rs', lines 158:4-168:5
     Visibility: public -/
 @[rust_loop]
 def selections.innermost_loop
@@ -3303,7 +3392,7 @@ def selections.innermost_loop
     (best, best_len, k)
 
 /-- [strop_kernel::selections::innermost]:
-    Source: 'crates/strop-kernel/src/selections.rs', lines 106:0-131:1
+    Source: 'crates/strop-kernel/src/selections.rs', lines 149:0-174:1
     Visibility: public -/
 def selections.innermost
   (ranges : Slice (Std.Usize × Std.Usize)) (start : Std.Usize)

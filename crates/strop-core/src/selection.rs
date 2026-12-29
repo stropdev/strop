@@ -45,7 +45,14 @@ impl Selection {
 /// The editor's selections: a primary plus zero or more extras.
 /// Invariant (enforced by `merge` on every mutation and on `Deserialize`,
 /// `POS-10`): the selections are apart and the extras sorted by start;
-/// selections that met became one.
+/// selections that met became one. Fields are private so callers cannot
+/// construct an unmerged set:
+///
+/// ```compile_fail
+/// use strop_core::selection::{Selection, SelectionSet};
+/// let mut set = SelectionSet::default();
+/// set.extras.push(Selection::cursor(0));
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct SelectionSet {
     primary: Selection,

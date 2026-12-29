@@ -89,6 +89,49 @@ pub fn offsets(edits: &[(usize, usize, usize)], out: &mut [usize]) {
     }
 }
 
+/// Map a zero-width span `(at, at)` through a sequence of applied journal
+/// edits `(start, old_end, new_end)` with `grow_at_end = true`.
+fn span_through_journal(at: usize, journal: &[(usize, usize, usize)]) -> (usize, usize) {
+    let mut left = at;
+    let mut right = at;
+    let mut k = 0;
+    while k < journal.len() {
+        let edit = journal[k];
+        let mapped = crate::editmap::map_span(left, right, edit.0, edit.1, edit.2, true);
+        left = mapped.0;
+        right = mapped.1;
+        k += 1;
+    }
+    (left, right)
+}
+
+/// Remap one cursor/anchor position `old` after a mirrored batch of
+/// indentation/insert edits (`#513`, `POS-10`).
+///
+/// - `journal`: applied `(start, old_end, new_end)` edits in application order.
+/// - `cursors`: `(old_cursor, edit_start, landing)` records for the mirrored edits.
+///
+/// If `old` matches the first entry `cursors[k].0`, it lands at
+/// `left + landing` where `(left, _)` is `cursors[k].1` mapped through `journal`.
+/// Otherwise it lands at `right` where `(_, right)` is `old` mapped through `journal`.
+pub fn remap_after_inserts(
+    old: usize,
+    journal: &[(usize, usize, usize)],
+    cursors: &[(usize, usize, usize)],
+) -> usize {
+    let mut k = 0;
+    while k < cursors.len() {
+        let entry = cursors[k];
+        if entry.0 == old {
+            let (left, _) = span_through_journal(entry.1, journal);
+            return left.saturating_add(entry.2);
+        }
+        k += 1;
+    }
+    let (_, right) = span_through_journal(old, journal);
+    right
+}
+
 /// Which piece of a register cursor `k` of `cursors` puts (many-selections
 /// RFC §4): a register yanked from as many cursors as there are now gives
 /// each cursor its own piece, in order; any other count puts the whole
@@ -267,5 +310,20 @@ mod tests {
         assert_eq!(innermost(&[(2, 8), (4, 5)], 4, 4, false), Some(1));
         assert_eq!(innermost(&[(2, 8)], 5, 5, true), Some(0));
         assert_eq!(innermost(&[(2, 8)], 5, 4, false), None);
+    }
+
+    #[test]
+    fn remap_after_inserts_places_matched_cursors_and_shifts_anchors() {
+        // Two mirrored indent edits at starts 0 and 10 inserting 4 bytes each,
+        // journaled back to front as applied.
+        let journal = [(10, 10, 14), (0, 0, 4)];
+        let cursors = [(2, 0, 4), (12, 10, 4)];
+        // Matched cursors land at mapped edit_start.left + landing.
+        assert_eq!(remap_after_inserts(2, &journal, &cursors), 4);
+        assert_eq!(remap_after_inserts(12, &journal, &cursors), 18);
+        // Unmatched anchor at 0 grows with the insert at 0 (right end = 4).
+        assert_eq!(remap_after_inserts(0, &journal, &cursors), 4);
+        // Unmatched anchor past both edits shifts by +8.
+        assert_eq!(remap_after_inserts(20, &journal, &cursors), 28);
     }
 }
