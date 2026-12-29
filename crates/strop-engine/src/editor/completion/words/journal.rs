@@ -154,28 +154,12 @@ impl WordJournal {
     }
 
     fn original_position(&self, position: usize, edge: Edge) -> usize {
-        let mut previous_before = 0usize;
-        let mut previous_after = 0usize;
-        for window in &self.windows {
-            if position < window.after.start
-                || (position == window.after.start && matches!(edge, Edge::Start))
-            {
-                return previous_before + (position - previous_after);
-            }
-            if position <= window.after.end {
-                return if position == window.after.end {
-                    window.before.end
-                } else {
-                    match edge {
-                        Edge::Start => window.before.start,
-                        Edge::End => window.before.end,
-                    }
-                };
-            }
-            previous_before = window.before.end;
-            previous_after = window.after.end;
-        }
-        previous_before + (position - previous_after)
+        let windows: Vec<(usize, usize, usize, usize)> = self
+            .windows
+            .iter()
+            .map(|w| (w.before.start, w.before.end, w.after.start, w.after.end))
+            .collect();
+        strop_kernel::anchors::original_position(&windows, position, matches!(edge, Edge::End))
     }
 }
 

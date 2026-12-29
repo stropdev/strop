@@ -130,35 +130,14 @@ impl MarkedLines {
         let last = self
             .lines
             .partition_point(|line| real_start(line) <= old_end);
-        let shift = |offset: usize| offset - old_end + new_end;
         let window: Vec<Option<Marked>> = (first..last)
             .map(|index| {
                 let mut line = self.real(self.lines[index]);
-                if line.start < start {
-                    // The line's own text or break changed, at most.
-                    if line.end >= old_end {
-                        line.end = shift(line.end);
-                    } else if line.end >= start {
-                        line.end = start;
-                    }
-                } else if line.start == start && start == old_end {
-                    // Inserted at the line's first column: whole lines
-                    // above it push it down, text joins it.
-                    if breaks {
-                        line.start = new_end;
-                    }
-                    line.end = shift(line.end);
-                } else if line.start >= old_end {
-                    line.start = shift(line.start);
-                    line.end = shift(line.end);
-                } else if start < line.start || old_end > line.end {
-                    // The edit removed the line's first byte: gone when
-                    // it took the whole line with its break, or began
-                    // above it.
-                    return None;
-                } else {
-                    line.end = shift(line.end);
-                }
+                let (next_start, next_end) = strop_kernel::anchors::map_line_entry(
+                    line.start, line.end, start, old_end, new_end, breaks,
+                )?;
+                line.start = next_start;
+                line.end = next_end;
                 Some(line)
             })
             .collect();

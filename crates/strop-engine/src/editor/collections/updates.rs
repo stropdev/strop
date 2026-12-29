@@ -22,7 +22,8 @@ impl Collection {
     pub(crate) fn map_view_changes(&mut self, changes: &[Journaled]) {
         for change in changes {
             let (s, e, new_end) = change.extent();
-            let lines = change.edit.new_end_point.0 as isize - change.edit.old_end_point.0 as isize;
+            let old_end_row = change.edit.old_end_point.0;
+            let new_end_row = change.edit.new_end_point.0;
             for excerpt in &mut self.excerpts {
                 let inside = s >= excerpt.view_start && e <= excerpt.view_end;
                 let before = !inside && e <= excerpt.view_start;
@@ -35,6 +36,17 @@ impl Collection {
                     excerpt.view_start,
                     excerpt.view_end
                 );
+                (excerpt.view_line, excerpt.view_lines) = strop_kernel::anchors::map_view_counters(
+                    strop_kernel::anchors::ByteSpan {
+                        start: excerpt.view_start,
+                        end: excerpt.view_end,
+                    },
+                    excerpt.view_line,
+                    excerpt.view_lines,
+                    strop_kernel::anchors::ByteSpan { start: s, end: e },
+                    old_end_row,
+                    new_end_row,
+                );
                 // A body takes in what is typed at its end: the view's own
                 // edits there are the excerpt's last line growing.
                 (excerpt.view_start, excerpt.view_end) = strop_kernel::editmap::map_span(
@@ -45,11 +57,6 @@ impl Collection {
                     new_end,
                     true,
                 );
-                if inside {
-                    excerpt.view_lines = excerpt.view_lines.saturating_add_signed(lines);
-                } else if before {
-                    excerpt.view_line = excerpt.view_line.saturating_add_signed(lines);
-                }
             }
             let edit = change.edit;
             let row = edit.start_point.0;

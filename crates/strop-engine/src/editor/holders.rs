@@ -73,6 +73,7 @@ pub(super) fn remap(
     id: DocumentId,
     edits: &[Applied],
     changes: &[strop_core::Change],
+    is_journal: bool,
     position_through: &impl Fn(usize, &[(usize, usize, usize)]) -> usize,
 ) {
     let journal: Vec<(usize, usize, usize)> = edits.iter().map(Applied::extent).collect();
@@ -162,15 +163,21 @@ pub(super) fn remap(
         }
         let mut at = *position;
         for edit in edits {
-            if edit.starts_line
-                && edit.whole_lines
-                && edit.new_end == edit.start
-                && edit.start <= at
-                && at < edit.old_end
-            {
+            let Some(mapped) = strop_kernel::anchors::map_mark(
+                at,
+                edit.start,
+                edit.old_end,
+                edit.new_end,
+                edit.starts_line,
+                edit.whole_lines,
+            ) else {
                 return false;
-            }
-            at = position_through(at, &[edit.extent()]);
+            };
+            at = if is_journal {
+                mapped
+            } else {
+                position_through(at, &[edit.extent()])
+            };
         }
         *position = at;
         true
@@ -239,13 +246,24 @@ pub(super) fn remap(
                 );
                 let map = |offset| position_through(offset, &[edit.extent()]);
                 excerpt.matches.retain_mut(|(start, length)| {
-                    let finish = start.saturating_add(*length);
-                    if edit.start < finish && edit.old_end > *start {
+                    let Some((mapped_start, mapped_len)) = strop_kernel::anchors::map_fragile_span(
+                        *start,
+                        *length,
+                        edit.start,
+                        edit.old_end,
+                        edit.new_end,
+                    ) else {
                         return false;
+                    };
+                    if is_journal {
+                        *start = mapped_start;
+                        *length = mapped_len;
+                    } else {
+                        let finish = start.saturating_add(*length);
+                        let mapped = map(*start);
+                        *length = map(finish).saturating_sub(mapped);
+                        *start = mapped;
                     }
-                    let mapped = map(*start);
-                    *length = map(finish).saturating_sub(mapped);
-                    *start = mapped;
                     true
                 });
             }

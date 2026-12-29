@@ -8,7 +8,7 @@ A **holder** is anything that remembers a place in a document's text for longer 
 
 | Layer | Target | Today |
 |---|---|---|
-| kernel | `strop-kernel::editmap` (points and spans; proved) and `strop-kernel::anchors` (marks, line marks, line sets, fragile spans; #512) | `editmap.rs`; the other rules are engine code |
+| kernel | `strop-kernel::editmap` (points and spans; proved) and `strop-kernel::anchors` (marks, line marks, line sets, fragile spans; #512) | `editmap.rs`, `anchors.rs` (`Rule`, `map_mark`, `map_line_mark`, `map_line_entry`, `map_fragile_span`, `map_view_counters`, `original_position`) |
 | engine | `strop-engine::editor::holders`: the registry, called once from `transact` | `remap` (`editor/holders.rs:71`), called once per change by `settle` (`editor/transact.rs:557`) from every `transact` write; `map_navigation_records` (`editor/jumps.rs:49`); some holders are still also moved by the command that edits (see Migration) |
 
 ## Interface
@@ -112,14 +112,14 @@ A new cache follows this pattern. Remapping is for places the user chose.
 | `POS-2` | Every holder names the document its positions refer to, and is moved only by that document's edits | `test`: `editor/holders.rs::a_holder_moves_with_its_own_documents_edits_and_no_other` (a mark, a Visual area, an Insert caret and jump records of A do not move when B is edited, and do when A is); `test`: `editor/holders_model.rs` (random holders and edit batches against a reference over plain offsets) |
 | `POS-3` | A `Point` follows its byte: outside every replaced range it is at the same byte afterwards; inside one it is at the range's start; it never leaves the text, and two points keep their order | `lean`: `map_position_spec`, `mapSpec_monotone`, `mapSpec_in_bounds`, `map_through_edits_monotone`; the byte half planned #510 (`EDIT-7`) |
 | `POS-4` | A `Span` stays ordered and inside the text; an edit inside it changes its length by the edit's length change, and an edit outside it does not; text at its end joins it only when the holder says so | `lean`: `map_span_spec`, `map_span_keeps_order`, `map_span_closed_spec`, `map_span_closed_keeps_order`. A test would restate the theorem: the proof covers every input and the engine calls `strop_kernel::editmap::map_span` and nothing else for a span, so no test is added |
-| `POS-5` | A `Mark` follows its byte, collapses to the start of a replaced range, and is removed with a wholly deleted line and in no other case | `lean`: planned #512; `test`: `editor/tests/keys_tests.rs::a_mark_follows_its_text`, `::a_mark_on_a_deleted_line_is_not_set_any_more`; the Neovim comparison's mark cases |
-| `POS-6` | A `LineMark` is on the same line of text after lines are inserted or deleted above it, including a line inserted at column 0 of its own row | `lean`: planned #512; `test`: `crates/strop/tests/differential/hand.rs` (the #454 witnesses), `editor/tests/keybinds_tests.rs::gv_reselects_and_gi_reinserts` |
-| `POS-7` | A `LineSet` visits exactly the lines that still begin where a marked line began; a line deleted or joined away is not visited | `lean`: planned #512; `test`: the `:g` cases of the Neovim comparison (`differential/ex.rs`) |
-| `POS-8` | A `FragileSpan` that survives covers the same bytes as before | `lean`: planned #512 |
-| `POS-9` | The row counters of a collection view equal the rows of its excerpts after every edit | `lean`: planned #512 (`collections/updates.rs:46,48`); `test`: the collection goldens |
+| `POS-5` | A `Mark` follows its byte, collapses to the start of a replaced range, and is removed with a wholly deleted line and in no other case | `lean`: `map_mark_spec` (`proofs/Kernel/Anchors.lean`); `test`: `editor/tests/keys_tests.rs::a_mark_follows_its_text`, `::a_mark_on_a_deleted_line_is_not_set_any_more`; the Neovim comparison's mark cases |
+| `POS-6` | A `LineMark` is on the same line of text after lines are inserted or deleted above it, including a line inserted at column 0 of its own row | `lean`: `map_line_mark_spec` (`proofs/Kernel/Anchors.lean`); `test`: `crates/strop/tests/differential/hand.rs` (the #454 witnesses), `editor/tests/keybinds_tests.rs::gv_reselects_and_gi_reinserts` |
+| `POS-7` | A `LineSet` visits exactly the lines that still begin where a marked line began; a line deleted or joined away is not visited | `lean`: `map_line_entry_spec` (`proofs/Kernel/Anchors.lean`); `test`: the `:g` cases of the Neovim comparison (`differential/ex.rs`) |
+| `POS-8` | A `FragileSpan` that survives covers the same bytes as before | `lean`: `map_fragile_span_spec`, `map_fragile_span_preserves_length` (`proofs/Kernel/Anchors.lean`) |
+| `POS-9` | The row counters of a collection view equal the rows of its excerpts after every edit | `lean`: `map_view_counters_spec` (`proofs/Kernel/Anchors.lean`); `test`: the collection goldens |
 | `POS-10` | After any change a selection set is sorted, disjoint and in bounds, and its primary is one of its members | `lean`: `merge_sorted`, `merge_apart`, `merge_covers`, `merge_primary`, `remap_after_inserts_spec` |
 | `POS-11` | A holder with the rule `Dropped` is never read after an edit it did not make | `test`: `editor/holders.rs::a_prompt_a_confirmation_and_an_occurrence_session_end_with_a_foreign_edit` |
-| `POS-12` | The word-completion journal's original positions invert its windows: a position outside every window maps back to the byte it came from | `lean`: planned #512 (`words/journal.rs:156-179`) |
+| `POS-12` | The word-completion journal's original positions invert its windows: a position outside every window maps back to the byte it came from | `lean`: `original_position_spec`, `original_position_inverts_outside` (`proofs/Kernel/Anchors.lean`) |
 
 `POS-5` to `POS-9` and `POS-12` are the sentences #512 proves; `POS-10` is #513's.
 

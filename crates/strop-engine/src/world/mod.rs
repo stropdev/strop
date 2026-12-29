@@ -161,11 +161,6 @@ impl LinePos {
     /// `opens_lines`: the edit only inserted whole lines at column 0 of
     /// row `old_end`, so the line that was there is now below them.
     pub(crate) fn through_edit(&mut self, old_end: usize, new_end: usize, opens_lines: bool) {
-        self.row = if self.row > old_end || (opens_lines && self.row == old_end) {
-            // `row > old_end`, so the difference is at least one.
-            self.row.abs_diff(old_end).saturating_add(new_end)
-        } else {
-            self.row.min(new_end)
-        };
+        self.row = strop_kernel::anchors::map_line_mark(self.row, old_end, new_end, opens_lines);
     }
 }

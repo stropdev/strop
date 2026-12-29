@@ -16,6 +16,7 @@ publish = false
 [package.metadata.charon]
 start_from = [
     "strop_kernel::admission",
+    "strop_kernel::anchors",
     "strop_kernel::boundary",
     "strop_kernel::cache",
     "strop_kernel::coverage",

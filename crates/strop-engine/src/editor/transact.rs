@@ -514,9 +514,10 @@ impl super::Editor {
             return changes;
         };
         let applied = super::holders::Applied::of(document.buf(), &changes);
+        let is_journal = matches!(positions, Positions::Journal);
         let position_through =
             |offset, journal: &[(usize, usize, usize)]| positions.at(offset, journal);
-        super::holders::remap(self, id, &applied, &changes, &position_through);
+        super::holders::remap(self, id, &applied, &changes, is_journal, &position_through);
         self.refresh_sync_syntax(id, &changes);
         let Some(document) = self.world.docs.get_mut(id) else {
             return changes;

@@ -441,6 +441,522 @@ def admission.settle
     else ok current
   | admission.Refresh.Clean _ => ok current
 
+/-- [strop_kernel::anchors::Rule]
+    Source: 'crates/strop-kernel/src/anchors.rs', lines 16:0-33:1
+    Visibility: public -/
+@[discriminant isize]
+inductive anchors.Rule where
+| Point : anchors.Rule
+| Span : Bool → anchors.Rule
+| ClosedSpan : anchors.Rule
+| FragileSpan : anchors.Rule
+| Mark : anchors.Rule
+| LineMark : anchors.Rule
+| LineSet : anchors.Rule
+| Dropped : anchors.Rule
+
+/-- [strop_kernel::anchors::{impl core::fmt::Debug for strop_kernel::anchors::Rule}::fmt]:
+    Source: 'crates/strop-kernel/src/anchors.rs', lines 15:9-15:14
+    Visibility: public -/
+def anchors.Rule.Insts.CoreFmtDebug.fmt
+  (self : anchors.Rule) (f : core.fmt.Formatter) :
+  Result ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
+  := do
+  match self with
+  | anchors.Rule.Point => core.fmt.Formatter.write_str f (toStr "Point")
+  | anchors.Rule.Span __self_0 =>
+    let __self_01 :=
+      Dyn.mk _ (core.fmt.DebugShared core.fmt.DebugBool) __self_0
+    core.fmt.Formatter.debug_struct_field1_finish f (toStr "Span") (toStr
+      "grow_at_end") __self_01
+  | anchors.Rule.ClosedSpan =>
+    core.fmt.Formatter.write_str f (toStr "ClosedSpan")
+  | anchors.Rule.FragileSpan =>
+    core.fmt.Formatter.write_str f (toStr "FragileSpan")
+  | anchors.Rule.Mark => core.fmt.Formatter.write_str f (toStr "Mark")
+  | anchors.Rule.LineMark => core.fmt.Formatter.write_str f (toStr "LineMark")
+  | anchors.Rule.LineSet => core.fmt.Formatter.write_str f (toStr "LineSet")
+  | anchors.Rule.Dropped => core.fmt.Formatter.write_str f (toStr "Dropped")
+
+/-- Trait implementation: [strop_kernel::anchors::{impl core::fmt::Debug for strop_kernel::anchors::Rule}]
+    Source: 'crates/strop-kernel/src/anchors.rs', lines 15:9-15:14 -/
+@[reducible]
+def anchors.Rule.Insts.CoreFmtDebug : core.fmt.Debug anchors.Rule := {
+  fmt := anchors.Rule.Insts.CoreFmtDebug.fmt
+}
+
+/-- [strop_kernel::anchors::{impl core::clone::Clone for strop_kernel::anchors::Rule}::clone]:
+    Source: 'crates/strop-kernel/src/anchors.rs', lines 15:16-15:21
+    Visibility: public -/
+def anchors.Rule.Insts.CoreCloneClone.clone
+  (self : anchors.Rule) : Result anchors.Rule := do
+  ok self
+
+/-- Trait implementation: [strop_kernel::anchors::{impl core::clone::Clone for strop_kernel::anchors::Rule}]
+    Source: 'crates/strop-kernel/src/anchors.rs', lines 15:16-15:21 -/
+@[reducible]
+def anchors.Rule.Insts.CoreCloneClone : core.clone.Clone anchors.Rule := {
+  clone := anchors.Rule.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [strop_kernel::anchors::{impl core::marker::Copy for strop_kernel::anchors::Rule}]
+    Source: 'crates/strop-kernel/src/anchors.rs', lines 15:23-15:27 -/
+@[reducible]
+def anchors.Rule.Insts.CoreMarkerCopy : core.marker.Copy anchors.Rule := {
+  cloneInst := anchors.Rule.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [strop_kernel::anchors::{impl core::marker::StructuralPartialEq for strop_kernel::anchors::Rule}]
+    Source: 'crates/strop-kernel/src/anchors.rs', lines 15:29-15:38 -/
+@[reducible]
+def anchors.Rule.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq anchors.Rule := {
+}
+
+/-- [strop_kernel::anchors::{impl core::cmp::PartialEq<strop_kernel::anchors::Rule> for strop_kernel::anchors::Rule}::eq]:
+    Source: 'crates/strop-kernel/src/anchors.rs', lines 15:29-15:38
+    Visibility: public -/
+def anchors.Rule.Insts.CoreCmpPartialEqRule.eq
+  (self : anchors.Rule) (other : anchors.Rule) : Result Bool := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  if self1 = other1
+  then
+    match self with
+    | anchors.Rule.Point => ok true
+    | anchors.Rule.Span __self_0 =>
+      match other with
+      | anchors.Rule.Point => ok true
+      | anchors.Rule.Span __arg1_0 =>
+        core.cmp.impls.PartialEqBool.eq __self_0 __arg1_0
+      | anchors.Rule.ClosedSpan => ok true
+      | anchors.Rule.FragileSpan => ok true
+      | anchors.Rule.Mark => ok true
+      | anchors.Rule.LineMark => ok true
+      | anchors.Rule.LineSet => ok true
+      | anchors.Rule.Dropped => ok true
+    | anchors.Rule.ClosedSpan => ok true
+    | anchors.Rule.FragileSpan => ok true
+    | anchors.Rule.Mark => ok true
+    | anchors.Rule.LineMark => ok true
+    | anchors.Rule.LineSet => ok true
+    | anchors.Rule.Dropped => ok true
+  else ok false
+
+/-- Trait implementation: [strop_kernel::anchors::{impl core::cmp::PartialEq<strop_kernel::anchors::Rule> for strop_kernel::anchors::Rule}]
+    Source: 'crates/strop-kernel/src/anchors.rs', lines 15:29-15:38 -/
+@[reducible]
+def anchors.Rule.Insts.CoreCmpPartialEqRule : core.cmp.PartialEq anchors.Rule
+  anchors.Rule := {
+  eq := anchors.Rule.Insts.CoreCmpPartialEqRule.eq
+}
+
+/-- [strop_kernel::anchors::{impl core::cmp::Eq for strop_kernel::anchors::Rule}::assert_fields_are_eq]:
+    Source: 'crates/strop-kernel/src/anchors.rs', lines 15:40-15:42
+    Visibility: public -/
+def anchors.Rule.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : anchors.Rule) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [strop_kernel::anchors::{impl core::cmp::Eq for strop_kernel::anchors::Rule}]
+    Source: 'crates/strop-kernel/src/anchors.rs', lines 15:40-15:42 -/
+@[reducible]
+def anchors.Rule.Insts.CoreCmpEq : core.cmp.Eq anchors.Rule := {
+  partialEqInst := anchors.Rule.Insts.CoreCmpPartialEqRule
+  assert_fields_are_eq := anchors.Rule.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
+/-- [strop_kernel::editmap::map_position]:
+    Source: 'crates/strop-kernel/src/editmap.rs', lines 36:0-44:1
+    Visibility: public -/
+def editmap.map_position
+  (position : Std.Usize) (start : Std.Usize) (old_end : Std.Usize)
+  (new_end : Std.Usize) :
+  Result Std.Usize
+  := do
+  if position < start
+  then ok position
+  else
+    if position >= old_end
+    then
+      let i ← position - old_end
+      ok (core.num.Usize.saturating_add new_end i)
+    else ok start
+
+/-- [strop_kernel::anchors::map_mark]:
+    Source: 'crates/strop-kernel/src/anchors.rs', lines 41:0-53:1
+    Visibility: public -/
+def anchors.map_mark
+  (pos : Std.Usize) (start : Std.Usize) (old_end : Std.Usize)
+  (new_end : Std.Usize) (starts_line : Bool) (whole_lines : Bool) :
+  Result (Option Std.Usize)
+  := do
+  if starts_line
+  then
+    if whole_lines
+    then
+      if new_end = start
+      then
+        if start <= pos
+        then
+          if pos < old_end
+          then ok none
+          else
+            let i ← editmap.map_position pos start old_end new_end
+            ok (some i)
+        else
+          let i ← editmap.map_position pos start old_end new_end
+          ok (some i)
+      else let i ← editmap.map_position pos start old_end new_end
+           ok (some i)
+    else let i ← editmap.map_position pos start old_end new_end
+         ok (some i)
+  else let i ← editmap.map_position pos start old_end new_end
+       ok (some i)
+
+/-- [strop_kernel::anchors::map_line_mark]:
+    Source: 'crates/strop-kernel/src/anchors.rs', lines 59:0-67:1
+    Visibility: public -/
+def anchors.map_line_mark
+  (row : Std.Usize) (old_end : Std.Usize) (new_end : Std.Usize)
+  (opens_lines : Bool) :
+  Result Std.Usize
+  := do
+  if row > old_end
+  then
+    let i ← lift (core.num.Usize.saturating_sub row old_end)
+    ok (core.num.Usize.saturating_add i new_end)
+  else
+    if opens_lines
+    then
+      if row = old_end
+      then
+        let i ← lift (core.num.Usize.saturating_sub row old_end)
+        ok (core.num.Usize.saturating_add i new_end)
+      else if row <= new_end
+           then ok row
+           else ok new_end
+    else if row <= new_end
+         then ok row
+         else ok new_end
+
+/-- [strop_kernel::anchors::map_line_entry]:
+    Source: 'crates/strop-kernel/src/anchors.rs', lines 76:0-107:1
+    Visibility: public -/
+def anchors.map_line_entry
+  (line_start : Std.Usize) (line_end : Std.Usize) (start : Std.Usize)
+  (old_end : Std.Usize) (new_end : Std.Usize) (breaks : Bool) :
+  Result (Option (Std.Usize × Std.Usize))
+  := do
+  if line_start < start
+  then
+    if line_end >= old_end
+    then
+      let i ← lift (core.num.Usize.saturating_sub line_end old_end)
+      let next_end ← lift (core.num.Usize.saturating_add i new_end)
+      ok (some (line_start, next_end))
+    else
+      if line_end >= start
+      then ok (some (line_start, start))
+      else ok (some (line_start, line_end))
+  else
+    if line_start = start
+    then
+      if start = old_end
+      then
+        let next_start ← if breaks
+                           then ok new_end
+                           else ok line_start
+        let i ← lift (core.num.Usize.saturating_sub line_end old_end)
+        let next_end ← lift (core.num.Usize.saturating_add i new_end)
+        ok (some (next_start, next_end))
+      else
+        if line_start >= old_end
+        then
+          let i ← lift (core.num.Usize.saturating_sub line_start old_end)
+          let next_start ← lift (core.num.Usize.saturating_add i new_end)
+          let i1 ← lift (core.num.Usize.saturating_sub line_end old_end)
+          let next_end ← lift (core.num.Usize.saturating_add i1 new_end)
+          ok (some (next_start, next_end))
+        else
+          if start < line_start
+          then ok none
+          else
+            if old_end > line_end
+            then ok none
+            else
+              let i ← lift (core.num.Usize.saturating_sub line_end old_end)
+              let next_end ← lift (core.num.Usize.saturating_add i new_end)
+              ok (some (line_start, next_end))
+    else
+      if line_start >= old_end
+      then
+        let i ← lift (core.num.Usize.saturating_sub line_start old_end)
+        let next_start ← lift (core.num.Usize.saturating_add i new_end)
+        let i1 ← lift (core.num.Usize.saturating_sub line_end old_end)
+        let next_end ← lift (core.num.Usize.saturating_add i1 new_end)
+        ok (some (next_start, next_end))
+      else
+        if start < line_start
+        then ok none
+        else
+          if old_end > line_end
+          then ok none
+          else
+            let i ← lift (core.num.Usize.saturating_sub line_end old_end)
+            let next_end ← lift (core.num.Usize.saturating_add i new_end)
+            ok (some (line_start, next_end))
+
+/-- [strop_kernel::anchors::map_fragile_span]:
+    Source: 'crates/strop-kernel/src/anchors.rs', lines 114:0-128:1
+    Visibility: public -/
+def anchors.map_fragile_span
+  (span_start : Std.Usize) (span_len : Std.Usize) (start : Std.Usize)
+  (old_end : Std.Usize) (new_end : Std.Usize) :
+  Result (Option (Std.Usize × Std.Usize))
+  := do
+  let finish ← lift (core.num.Usize.saturating_add span_start span_len)
+  if start < finish
+  then
+    if old_end > span_start
+    then ok none
+    else
+      let mapped_start ←
+        editmap.map_position span_start start old_end new_end
+      let mapped_end ← editmap.map_position finish start old_end new_end
+      let i ← lift (core.num.Usize.saturating_sub mapped_end mapped_start)
+      ok (some (mapped_start, i))
+  else
+    let mapped_start ← editmap.map_position span_start start old_end new_end
+    let mapped_end ← editmap.map_position finish start old_end new_end
+    let i ← lift (core.num.Usize.saturating_sub mapped_end mapped_start)
+    ok (some (mapped_start, i))
+
+/-- [strop_kernel::anchors::ByteSpan]
+    Source: 'crates/strop-kernel/src/anchors.rs', lines 132:0-135:1
+    Visibility: public -/
+structure anchors.ByteSpan where
+  start : Std.Usize
+  «end» : Std.Usize
+
+/-- [strop_kernel::anchors::{impl core::clone::Clone for strop_kernel::anchors::ByteSpan}::clone]:
+    Source: 'crates/strop-kernel/src/anchors.rs', lines 131:9-131:14
+    Visibility: public -/
+def anchors.ByteSpan.Insts.CoreCloneClone.clone
+  (self : anchors.ByteSpan) : Result anchors.ByteSpan := do
+  ok self
+
+/-- Trait implementation: [strop_kernel::anchors::{impl core::clone::Clone for strop_kernel::anchors::ByteSpan}]
+    Source: 'crates/strop-kernel/src/anchors.rs', lines 131:9-131:14 -/
+@[reducible]
+def anchors.ByteSpan.Insts.CoreCloneClone : core.clone.Clone anchors.ByteSpan
+  := {
+  clone := anchors.ByteSpan.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [strop_kernel::anchors::{impl core::marker::Copy for strop_kernel::anchors::ByteSpan}]
+    Source: 'crates/strop-kernel/src/anchors.rs', lines 131:16-131:20 -/
+@[reducible]
+def anchors.ByteSpan.Insts.CoreMarkerCopy : core.marker.Copy anchors.ByteSpan
+  := {
+  cloneInst := anchors.ByteSpan.Insts.CoreCloneClone
+}
+
+/-- [strop_kernel::anchors::{impl core::fmt::Debug for strop_kernel::anchors::ByteSpan}::fmt]:
+    Source: 'crates/strop-kernel/src/anchors.rs', lines 131:22-131:27
+    Visibility: public -/
+def anchors.ByteSpan.Insts.CoreFmtDebug.fmt
+  (self : anchors.ByteSpan) (f : core.fmt.Formatter) :
+  Result ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
+  := do
+  let dyn := Dyn.mk _ core.fmt.DebugUsize self.start
+  let dyn1 := Dyn.mk _ (core.fmt.DebugShared core.fmt.DebugUsize) self.end
+  core.fmt.Formatter.debug_struct_field2_finish f (toStr "ByteSpan") (toStr
+    "start") dyn (toStr "end") dyn1
+
+/-- Trait implementation: [strop_kernel::anchors::{impl core::fmt::Debug for strop_kernel::anchors::ByteSpan}]
+    Source: 'crates/strop-kernel/src/anchors.rs', lines 131:22-131:27 -/
+@[reducible]
+def anchors.ByteSpan.Insts.CoreFmtDebug : core.fmt.Debug anchors.ByteSpan := {
+  fmt := anchors.ByteSpan.Insts.CoreFmtDebug.fmt
+}
+
+/-- Trait implementation: [strop_kernel::anchors::{impl core::marker::StructuralPartialEq for strop_kernel::anchors::ByteSpan}]
+    Source: 'crates/strop-kernel/src/anchors.rs', lines 131:29-131:38 -/
+@[reducible]
+def anchors.ByteSpan.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq anchors.ByteSpan := {
+}
+
+/-- [strop_kernel::anchors::{impl core::cmp::PartialEq<strop_kernel::anchors::ByteSpan> for strop_kernel::anchors::ByteSpan}::eq]:
+    Source: 'crates/strop-kernel/src/anchors.rs', lines 131:29-131:38
+    Visibility: public -/
+def anchors.ByteSpan.Insts.CoreCmpPartialEqByteSpan.eq
+  (self : anchors.ByteSpan) (other : anchors.ByteSpan) : Result Bool := do
+  if self.start = other.start
+  then ok (self.end = other.end)
+  else ok false
+
+/-- Trait implementation: [strop_kernel::anchors::{impl core::cmp::PartialEq<strop_kernel::anchors::ByteSpan> for strop_kernel::anchors::ByteSpan}]
+    Source: 'crates/strop-kernel/src/anchors.rs', lines 131:29-131:38 -/
+@[reducible]
+def anchors.ByteSpan.Insts.CoreCmpPartialEqByteSpan : core.cmp.PartialEq
+  anchors.ByteSpan anchors.ByteSpan := {
+  eq := anchors.ByteSpan.Insts.CoreCmpPartialEqByteSpan.eq
+}
+
+/-- [strop_kernel::anchors::{impl core::cmp::Eq for strop_kernel::anchors::ByteSpan}::assert_fields_are_eq]:
+    Source: 'crates/strop-kernel/src/anchors.rs', lines 131:40-131:42
+    Visibility: public -/
+def anchors.ByteSpan.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : anchors.ByteSpan) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [strop_kernel::anchors::{impl core::cmp::Eq for strop_kernel::anchors::ByteSpan}]
+    Source: 'crates/strop-kernel/src/anchors.rs', lines 131:40-131:42 -/
+@[reducible]
+def anchors.ByteSpan.Insts.CoreCmpEq : core.cmp.Eq anchors.ByteSpan := {
+  partialEqInst := anchors.ByteSpan.Insts.CoreCmpPartialEqByteSpan
+  assert_fields_are_eq := anchors.ByteSpan.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
+/-- [strop_kernel::anchors::map_view_counters]:
+    Source: 'crates/strop-kernel/src/anchors.rs', lines 140:0-165:1
+    Visibility: public -/
+def anchors.map_view_counters
+  (view_span : anchors.ByteSpan) (view_line : Std.Usize)
+  (view_lines : Std.Usize) (edit_span : anchors.ByteSpan)
+  (old_end_row : Std.Usize) (new_end_row : Std.Usize) :
+  Result (Std.Usize × Std.Usize)
+  := do
+  if edit_span.start >= view_span.start
+  then
+    if edit_span.end <= view_span.end
+    then
+      if new_end_row >= old_end_row
+      then
+        let i ← new_end_row - old_end_row
+        let next_lines ← lift (core.num.Usize.saturating_add view_lines i)
+        ok (view_line, next_lines)
+      else
+        let i ← old_end_row - new_end_row
+        let next_lines ← lift (core.num.Usize.saturating_sub view_lines i)
+        ok (view_line, next_lines)
+    else
+      if edit_span.end <= view_span.start
+      then
+        if new_end_row >= old_end_row
+        then
+          let i ← new_end_row - old_end_row
+          let next_line ← lift (core.num.Usize.saturating_add view_line i)
+          ok (next_line, view_lines)
+        else
+          let i ← old_end_row - new_end_row
+          let next_line ← lift (core.num.Usize.saturating_sub view_line i)
+          ok (next_line, view_lines)
+      else ok (view_line, view_lines)
+  else
+    if edit_span.end <= view_span.start
+    then
+      if new_end_row >= old_end_row
+      then
+        let i ← new_end_row - old_end_row
+        let next_line ← lift (core.num.Usize.saturating_add view_line i)
+        ok (next_line, view_lines)
+      else
+        let i ← old_end_row - new_end_row
+        let next_line ← lift (core.num.Usize.saturating_sub view_line i)
+        ok (next_line, view_lines)
+    else ok (view_line, view_lines)
+
+/-- [strop_kernel::anchors::original_position]: loop body 0:
+    Source: 'crates/strop-kernel/src/anchors.rs', lines 183:4-199:1
+    Visibility: public -/
+@[rust_loop_body]
+def anchors.original_position_loop.body
+  (windows : Slice (Std.Usize × Std.Usize × Std.Usize × Std.Usize))
+  (position : Std.Usize) (is_end : Bool) (previous_before : Std.Usize)
+  (previous_after : Std.Usize) (i : Std.Usize) :
+  Result (ControlFlow (Std.Usize × Std.Usize × Std.Usize) Std.Usize)
+  := do
+  let i1 := Slice.len windows
+  if i < i1
+  then
+    let t ← Slice.index_usize windows i
+    let (before_start, _, _, _) := t
+    let (_, before_end, _, _) := t
+    let (_, _, after_start, _) := t
+    let (_, _, _, after_end) := t
+    if position < after_start
+    then
+      let i2 ← lift (core.num.Usize.saturating_sub position previous_after)
+      let before_end1 ←
+        lift (core.num.Usize.saturating_add previous_before i2)
+      ok (done before_end1)
+    else
+      if position = after_start
+      then
+        if is_end
+        then
+          if position <= after_end
+          then
+            if position = after_end
+            then ok (done before_end)
+            else
+              if is_end
+              then ok (done before_end)
+              else ok (done before_start)
+          else let i2 ← i + 1#usize
+               ok (cont (before_end, after_end, i2))
+        else
+          let i2 ←
+            lift (core.num.Usize.saturating_sub position previous_after)
+          let before_end1 ←
+            lift (core.num.Usize.saturating_add previous_before i2)
+          ok (done before_end1)
+      else
+        if position <= after_end
+        then
+          if position = after_end
+          then ok (done before_end)
+          else if is_end
+               then ok (done before_end)
+               else ok (done before_start)
+        else let i2 ← i + 1#usize
+             ok (cont (before_end, after_end, i2))
+  else
+    let i2 ← lift (core.num.Usize.saturating_sub position previous_after)
+    let before_end ← lift (core.num.Usize.saturating_add previous_before i2)
+    ok (done before_end)
+
+/-- [strop_kernel::anchors::original_position]: loop 0:
+    Source: 'crates/strop-kernel/src/anchors.rs', lines 183:4-199:1
+    Visibility: public -/
+@[rust_loop]
+def anchors.original_position_loop
+  (windows : Slice (Std.Usize × Std.Usize × Std.Usize × Std.Usize))
+  (position : Std.Usize) (is_end : Bool) (previous_before : Std.Usize)
+  (previous_after : Std.Usize) (i : Std.Usize) :
+  Result Std.Usize
+  := do
+  loop
+    (fun (previous_before1, previous_after1, i1) =>
+      anchors.original_position_loop.body windows position is_end
+      previous_before1 previous_after1 i1)
+    (previous_before, previous_after, i)
+
+/-- [strop_kernel::anchors::original_position]:
+    Source: 'crates/strop-kernel/src/anchors.rs', lines 175:0-199:1
+    Visibility: public -/
+@[reducible]
+def anchors.original_position
+  (windows : Slice (Std.Usize × Std.Usize × Std.Usize × Std.Usize))
+  (position : Std.Usize) (is_end : Bool) :
+  Result Std.Usize
+  := do
+  anchors.original_position_loop windows position is_end 0#usize 0#usize
+    0#usize
+
 /-- [strop_kernel::boundary::encloses]: loop body 0:
     Source: 'crates/strop-kernel/src/boundary.rs', lines 13:4-20:1 -/
 @[rust_loop_body]
@@ -1238,7 +1754,7 @@ def edit.step_geometry
   ok (start, old_end, i)
 
 /-- [strop_kernel::roomy]:
-    Source: 'crates/strop-kernel/src/lib.rs', lines 38:0-41:1 -/
+    Source: 'crates/strop-kernel/src/lib.rs', lines 39:0-42:1 -/
 def roomy
   (out_len : Std.Usize) (a : Std.Usize) (b : Std.Usize) : Result Bool := do
   let bound ← core.num.Usize.MAX >>> 3#i32
@@ -1593,23 +2109,6 @@ def edit.apply_batch
           let cur1 ← edit.apply_batch_loop ranges payload spans cur n
           let s := alloc.vec.Vec.deref cur1
           edit.copy_bytes s out
-
-/-- [strop_kernel::editmap::map_position]:
-    Source: 'crates/strop-kernel/src/editmap.rs', lines 36:0-44:1
-    Visibility: public -/
-def editmap.map_position
-  (position : Std.Usize) (start : Std.Usize) (old_end : Std.Usize)
-  (new_end : Std.Usize) :
-  Result Std.Usize
-  := do
-  if position < start
-  then ok position
-  else
-    if position >= old_end
-    then
-      let i ← position - old_end
-      ok (core.num.Usize.saturating_add new_end i)
-    else ok start
 
 /-- [strop_kernel::editmap::map_through_edits]: loop body 0:
     Source: 'crates/strop-kernel/src/editmap.rs', lines 53:4-57:5
