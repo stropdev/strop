@@ -153,12 +153,10 @@ install)
     tar -xzf "$DIST/$ARCHIVE" -C "$WORK"
     BINARY="$WORK/strop-$VERSION-$TARGET/strop"
     mkdir -p "$INSTALL_DIR"
-    # Follow an existing symlink target (e.g. gripsack) or install directly.
+    # Atomically replace $INSTALL_DIR/strop (even if it was a symlink to a
+    # read-only store such as gripsack/nix) without mutating the symlink target.
     DEST="$INSTALL_DIR/strop"
-    if [ -L "$DEST" ]; then
-        DEST=$(readlink -f "$DEST")
-    fi
-    STAGE="$DEST.tmp.$$"
+    STAGE="$INSTALL_DIR/.strop.tmp.$$"
     cp "$BINARY" "$STAGE"
     chmod 755 "$STAGE"
     mv -f "$STAGE" "$DEST"
