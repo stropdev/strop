@@ -71,11 +71,15 @@ pub enum Capability {
     /// Clipboard texts over `clipboard::CHUNK` bytes cross in chunks (#408).
     ClipboardChunks,
     /// TUI client supports clipboard writes via OSC-52 or a host clipboard provider (#1148).
+    /// Unless `ClipboardRead` is also agreed, the server treats clipboard reads as unavailable
+    /// without a network round-trip.
     Osc52Clipboard,
+    /// Client can answer `Server::ClipboardRead` (#1148).
+    ClipboardRead,
 }
 
 impl Capability {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::Title,
         Self::Theme,
         Self::MouseCapture,
@@ -83,6 +87,7 @@ impl Capability {
         Self::Open,
         Self::ClipboardChunks,
         Self::Osc52Clipboard,
+        Self::ClipboardRead,
     ];
 
     pub const fn bit(self) -> u64 {
@@ -94,6 +99,7 @@ impl Capability {
             Self::Open => 1 << 4,
             Self::ClipboardChunks => 1 << 5,
             Self::Osc52Clipboard => 1 << 6,
+            Self::ClipboardRead => 1 << 7,
         }
     }
 
@@ -121,6 +127,7 @@ impl Capability {
             Self::Open => "open",
             Self::ClipboardChunks => "clipboard_chunks",
             Self::Osc52Clipboard => "osc52_clipboard",
+            Self::ClipboardRead => "clipboard_read",
         }
     }
 

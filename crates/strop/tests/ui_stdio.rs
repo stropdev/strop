@@ -444,10 +444,10 @@ fn clipboard_reply_pastes_and_the_recorded_session_replays() {
         .success());
 }
 
-/// The session the model is validated against (models/validate_trace.py): paints
-/// and a resize arrive while the first frame is unacknowledged. A server that
-/// sends a second frame before the acknowledgement (`mutant-early-flight`) or
-/// repeats a frame number (`mutant-frame-seq-stuck`) writes a log the model rejects.
+/// The session the model is validated against (models/validate_trace.py, #1099): paints
+/// arrive while frames are unacknowledged up to `FRAME_CAP`, then wait until acknowledged.
+/// A server that sends past `FRAME_CAP` (`mutant-early-flight`) or repeats a frame number
+/// (`mutant-frame-seq-stuck`) writes a log the model rejects.
 #[test]
 fn bridge_log_session_with_unacknowledged_paints_and_a_resize() {
     let mutant = cfg!(feature = "mutant-early-flight") || cfg!(feature = "mutant-frame-seq-stuck");
@@ -459,24 +459,39 @@ fn bridge_log_session_with_unacknowledged_paints_and_a_resize() {
         panic!("expected the first frame")
     };
     assert_eq!(first.seq, 1);
-    // Paints while the first frame is in flight: at most one frame, so none yet.
-    peer.chars("iab");
+    let mut unacked = vec![first];
+    // Pace keystrokes across separate turns so each produces a distinct small frame while
+    // withholding acknowledgements, filling the FRAME_CAP window (#1099).
+    peer.chars("i");
+    for ch in "abcdefghijkl".chars() {
+        peer.key(KeyCode::Char(ch));
+        thread::sleep(Duration::from_millis(25));
+    }
+    let collect_deadline = Instant::now() + Duration::from_millis(400);
+    while Instant::now() < collect_deadline {
+        let left = collect_deadline.saturating_duration_since(Instant::now());
+        match peer.messages.recv_timeout(left) {
+            Ok(Ok(Server::Frame(frame))) => unacked.push(frame),
+            Ok(Ok(other)) => panic!("unexpected {other:?}"),
+            _ => break,
+        }
+    }
+    if !mutant {
+        assert!(
+            unacked.len() <= strop_bridge::frames::FRAME_CAP,
+            "sent {} unacknowledged frames past FRAME_CAP ({})",
+            unacked.len(),
+            strop_bridge::frames::FRAME_CAP
+        );
+    }
+    for frame in unacked {
+        peer.apply(frame);
+    }
     peer.send(Client::Resize {
         cols: 100,
         rows: 30,
     });
     peer.key(KeyCode::Escape);
-    if !mutant {
-        assert!(
-            peer.messages
-                .recv_timeout(Duration::from_millis(600))
-                .is_err(),
-            "a frame arrived before the first was acknowledged"
-        );
-    } else {
-        thread::sleep(Duration::from_millis(600));
-    }
-    peer.apply(first);
     let mut full_after_resize = false;
     let deadline = Instant::now() + Duration::from_secs(10);
     while !full_after_resize && Instant::now() < deadline {
@@ -493,6 +508,39 @@ fn bridge_log_session_with_unacknowledged_paints_and_a_resize() {
         full_after_resize || mutant,
         "the frame after a resize carries every row"
     );
+    peer.close();
+}
+
+/// #1148: a write-only OSC-52 TUI client (advertising `Osc52Clipboard` without
+/// `ClipboardRead`) receives `SetClipboard` on `"+yy` and fails `"+p` immediately as
+/// unavailable without any `Server::ClipboardRead` round-trip.
+#[test]
+fn write_only_osc52_client_skips_clipboard_read_roundtrip() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(dir.path().join("note.txt"), "hello\n").unwrap();
+    let mut peer = Peer::new(dir.path(), &["note.txt"]);
+    peer.send(Client::Hello(Hello::local(&[
+        strop_bridge::Capability::Osc52Clipboard,
+    ])));
+    peer.until(|m| contains(m, "hello"));
+    peer.chars("\"+p");
+    // Must show unavailable notice without ever emitting Server::ClipboardRead.
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        assert!(Instant::now() < deadline, "never saw clipboard unavailable");
+        match peer.recv() {
+            Server::Frame(frame) => {
+                peer.apply(frame);
+                if contains(&peer.mirror, "unavailable") {
+                    break;
+                }
+            }
+            Server::ClipboardRead { .. } => {
+                panic!("server sent ClipboardRead to a write-only Osc52Clipboard client")
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+    }
     peer.close();
 }
 

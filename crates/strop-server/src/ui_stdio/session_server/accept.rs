@@ -230,6 +230,8 @@ fn handshake(stream: UnixStream, number: u64, log: WireLog) -> io::Result<Negoti
             Capability::Detach,
             Capability::Open,
             Capability::ClipboardChunks,
+            Capability::Osc52Clipboard,
+            Capability::ClipboardRead,
         ],
         log,
     )?;

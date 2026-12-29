@@ -2,7 +2,7 @@
 rfc: 2026-12-28-workspace-consolidation-and-reducer-architecture
 title: Collapse the crate graph to 14 architectural boundaries and split Editor into World and feature reducers
 status: accepted
-implementation: not-started
+implementation: done
 authors: [Carbon]
 created: 2026-12-28
 updated: 2026-12-28

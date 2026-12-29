@@ -5,6 +5,10 @@ use strop_bridge::{
     *,
 };
 
+fn take_frame(flow: &mut Frames, wire_bytes: usize) -> Option<Frame> {
+    flow.send_next(|frame| Ok((wire_bytes, frame))).unwrap()
+}
+
 fn roundtrip<M: WireMessage + Debug + PartialEq>(message: M) {
     let packet = encode(&message).unwrap();
     assert_eq!(
@@ -147,7 +151,7 @@ fn every_v3_message_is_framed_and_roundtrips() {
     flow.offer(g, false);
     for msg in [
         Server::Hello(Hello::local(&[]).with_color_depth(ColorDepth::Ansi16)),
-        Server::Frame(flow.next_frame().unwrap().unwrap()),
+        Server::Frame(take_frame(&mut flow, 128).unwrap()),
         Server::SetClipboard {
             text: "a\nb".into(),
         },
@@ -242,29 +246,59 @@ fn corrupt_tags_utf8_and_trailing_bytes_are_refused() {
 }
 
 #[test]
-fn diff_is_based_on_the_acknowledged_grid_not_a_skipped_paint() {
+fn diff_is_based_on_the_last_sent_grid_not_a_skipped_paint() {
+    use strop_bridge::frames::{BYTE_BUDGET, FRAME_CAP};
     let mut flow = Frames::default();
+    // Large first frame fills BYTE_BUDGET: a second frame must wait until acknowledged.
     flow.offer(grid(&["a", "b"]), false);
-    let first = flow.next_frame().unwrap().unwrap();
+    let first = take_frame(&mut flow, BYTE_BUDGET).unwrap();
     assert!(first.full);
     assert_eq!(first.rows.len(), 2);
+    assert_eq!(flow.in_flight_count(), 1);
+    assert_eq!(flow.in_flight_bytes(), BYTE_BUDGET);
+
+    // While blocked by the byte budget, a newer paint replaces the waiting one.
     flow.offer(grid(&["x", "c"]), false);
-    assert!(flow.next_frame().unwrap().is_none());
+    assert!(take_frame(&mut flow, 64).is_none());
     flow.offer(grid(&["x", "b"]), false);
     flow.acknowledge(first.seq).unwrap();
-    let latest = flow.next_frame().unwrap().unwrap();
+    assert_eq!(flow.in_flight_count(), 0);
+    assert_eq!(flow.in_flight_bytes(), 0);
+
+    // Diffed against `first` ("a", "b"), never the superseded paint ("x", "c").
+    let latest = take_frame(&mut flow, 100).unwrap();
     assert!(!latest.full);
     assert_eq!(latest.rows.len(), 1);
     assert_eq!(latest.rows[0].0, 0);
     assert_eq!(latest.rows[0].1[0].text, "x");
-    flow.offer(grid(&["x"]), true);
-    flow.offer(grid(&["x", "b"]), true);
-    assert!(flow.next_frame().unwrap().is_none());
-    flow.acknowledge(latest.seq).unwrap();
-    let resized = flow.next_frame().unwrap().unwrap();
-    assert!(resized.full);
-    assert_eq!(resized.rows.len(), 2);
-    assert!(flow.acknowledge(resized.seq + 1).is_err());
+
+    // Small frames pipeline up to FRAME_CAP while under BYTE_BUDGET, diffed against last_sent.
+    for n in 2..=FRAME_CAP {
+        let label = format!("{n}");
+        flow.offer(grid(&[&label, "b"]), false);
+        let f = take_frame(&mut flow, 100).expect("window has room");
+        assert_eq!(f.seq, (n + 1) as u64);
+        assert_eq!(f.rows.len(), 1);
+    }
+    assert_eq!(flow.in_flight_count(), FRAME_CAP);
+    flow.offer(grid(&["z", "b"]), false);
+    assert!(
+        take_frame(&mut flow, 100).is_none(),
+        "blocked at FRAME_CAP until acknowledged"
+    );
+
+    // Cumulative ack releases every frame up to seq, unblocking the waiting paint.
+    flow.acknowledge(flow.in_flight_count() as u64 + 1).unwrap();
+    assert_eq!(flow.in_flight_count(), 0);
+    let resumed = take_frame(&mut flow, 100).unwrap();
+    assert_eq!(resumed.rows[0].1[0].text, "z");
+
+    // A single oversized frame (> BYTE_BUDGET) is still sent when nothing is in flight.
+    flow.acknowledge(resumed.seq).unwrap();
+    flow.offer(grid(&["big", "b"]), true);
+    let oversized = take_frame(&mut flow, BYTE_BUDGET * 2).unwrap();
+    assert!(oversized.full);
+    assert!(flow.acknowledge(oversized.seq + 1).is_err());
 }
 
 /// #442: a paint that shows the client nothing new produces no frame; any visible change does.
@@ -272,10 +306,10 @@ fn diff_is_based_on_the_acknowledged_grid_not_a_skipped_paint() {
 fn a_paint_equal_to_the_acknowledged_grid_sends_no_frame() {
     let mut flow = Frames::default();
     flow.offer(grid(&["a", "b"]), false);
-    let first = flow.next_frame().unwrap().unwrap();
+    let first = take_frame(&mut flow, 64).unwrap();
     flow.acknowledge(first.seq).unwrap();
     flow.offer(grid(&["a", "b"]), false);
-    assert!(flow.next_frame().unwrap().is_none());
+    assert!(take_frame(&mut flow, 64).is_none());
     let changes: [fn(&mut Grid); 5] = [
         |g| g.cursor = Some((0, 1)),
         |g| g.cursor_style.blinking = false,
@@ -288,16 +322,13 @@ fn a_paint_equal_to_the_acknowledged_grid_sends_no_frame() {
     for change in changes {
         change(&mut shown);
         flow.offer(shown.clone(), false);
-        let frame = flow
-            .next_frame()
-            .unwrap()
-            .expect("a visible change is sent");
+        let frame = take_frame(&mut flow, 64).expect("a visible change is sent");
         assert_eq!(frame.seq, seq + 1);
         seq = frame.seq;
         flow.acknowledge(seq).unwrap();
     }
     flow.offer(grid(&["a", "b"]), true);
-    let forced = flow.next_frame().unwrap().unwrap();
+    let forced = take_frame(&mut flow, 64).unwrap();
     assert!(forced.full);
     assert_eq!(forced.rows.len(), 2);
 }
@@ -432,8 +463,8 @@ fn the_wire_log_holds_kinds_sequence_numbers_and_ids_and_no_content() {
     let row = grid(&[secret]);
     let mut frames = Frames::default();
     frames.offer(row, false);
-    let frame = frames.next_frame().unwrap().unwrap();
-    encode_logged(&Server::Frame(frame), &log).unwrap();
+    let frame = take_frame(&mut frames, 64).unwrap();
+    let frame_packet = encode_logged(&Server::Frame(frame), &log).unwrap();
     encode_logged(
         &Server::SetClipboard {
             text: secret.into(),
@@ -516,6 +547,7 @@ fn the_wire_log_holds_kinds_sequence_numbers_and_ids_and_no_content() {
         ]
     );
     assert_eq!(lines[0]["seq"], 1);
+    assert_eq!(lines[0]["bytes"], frame_packet.len());
     assert_eq!(lines[2]["id"], 7);
     assert_eq!(lines[4]["capabilities"], serde_json::json!(["title"]));
     assert_eq!(lines[6]["bytes"], secret.len());
@@ -805,15 +837,15 @@ fn facts_are_sent_with_the_first_frame_and_again_only_when_they_change() {
     };
     let mut flow = Frames::default();
     flow.offer(with(&["a"], facts("one", true)), false);
-    let first = flow.next_frame().unwrap().unwrap();
+    let first = take_frame(&mut flow, 64).unwrap();
     assert_eq!(first.facts, Some(facts("one", true)));
     flow.acknowledge(first.seq).unwrap();
     flow.offer(with(&["b"], facts("one", true)), false);
-    let second = flow.next_frame().unwrap().unwrap();
+    let second = take_frame(&mut flow, 64).unwrap();
     assert_eq!(second.facts, None, "unchanged facts are not repeated");
     flow.acknowledge(second.seq).unwrap();
     flow.offer(with(&["b"], facts("one", false)), false);
-    let third = flow.next_frame().unwrap().unwrap();
+    let third = take_frame(&mut flow, 64).unwrap();
     assert_eq!(
         third.facts,
         Some(facts("one", false)),
@@ -821,7 +853,7 @@ fn facts_are_sent_with_the_first_frame_and_again_only_when_they_change() {
     );
     flow.acknowledge(third.seq).unwrap();
     flow.offer(with(&["b"], facts("one", false)), true);
-    let full = flow.next_frame().unwrap().unwrap();
+    let full = take_frame(&mut flow, 64).unwrap();
     assert_eq!(
         full.facts,
         Some(facts("one", false)),
@@ -829,7 +861,7 @@ fn facts_are_sent_with_the_first_frame_and_again_only_when_they_change() {
     );
     let mut bare = Frames::default();
     bare.offer(with(&["a"], Facts::default()), false);
-    assert_eq!(bare.next_frame().unwrap().unwrap().facts, None);
+    assert_eq!(take_frame(&mut bare, 64).unwrap().facts, None);
 }
 
 #[test]

@@ -38,7 +38,9 @@ pub(crate) fn serve(mut editor: Editor, transport: Transport) -> io::Result<()> 
     let mut terminal = Terminal::new(TestBackend::new(80, 24))?;
     let agreed = transport.agreed().clone();
     let chunks = agreed.capabilities.contains(&Capability::ClipboardChunks);
-    clipboard.reopen(chunks)?;
+    let can_read_clipboard = !agreed.capabilities.contains(&Capability::Osc52Clipboard)
+        || agreed.capabilities.contains(&Capability::ClipboardRead);
+    clipboard.reopen(chunks, can_read_clipboard)?;
     let mut copier = Copier::new(chunks);
     let mut writer = Writer::start(transport.log())?;
     let reader = Reader::start(transport, requests, clipboard.clone())?;
@@ -71,9 +73,7 @@ pub(crate) fn serve(mut editor: Editor, transport: Transport) -> io::Result<()> 
                 frames.offer(grid, std::mem::take(&mut host.repaint));
                 session.painted(due, Instant::now());
             }
-            if let Some(frame) = frames.next_frame()? {
-                publish_frame(&mut writer, frame)?;
-            }
+            frames.send_next(|frame| publish_frame(&mut writer, frame))?;
             copier.pump(&mut writer)?;
             writer.flush()?;
             // A copy still going out is one chunk per turn: no sleeping through it.
@@ -185,8 +185,8 @@ impl GridHost {
 }
 
 /// A frame too large for one message keeps fewer scalar values of each cell symbol instead of
-/// ending the session (#436). The last cap provably fits (`Frame::cap_symbols`).
-fn publish_frame(writer: &mut Writer, frame: strop_bridge::Frame) -> io::Result<()> {
+/// ending the session (#436). Returns the encoded packet length for `Frames` byte-budget accounting.
+fn publish_frame(writer: &mut Writer, frame: strop_bridge::Frame) -> io::Result<(usize, ())> {
     let mut message = Server::Frame(frame);
     for cap in [strop_bridge::FIRST_CAP, strop_bridge::LAST_CAP] {
         match writer.queue(&message) {
@@ -195,10 +195,10 @@ fn publish_frame(writer: &mut Writer, frame: strop_bridge::Frame) -> io::Result<
                     frame.cap_symbols(cap);
                 }
             }
-            result => return result,
+            result => return result.map(|bytes| (bytes, ())),
         }
     }
-    writer.queue(&message)
+    writer.queue(&message).map(|bytes| (bytes, ()))
 }
 
 fn paint(

@@ -42,6 +42,8 @@ pub fn negotiate(log: WireLog) -> io::Result<Transport> {
             Capability::MouseCapture,
             Capability::Open,
             Capability::ClipboardChunks,
+            Capability::Osc52Clipboard,
+            Capability::ClipboardRead,
         ],
         log,
     )
@@ -308,9 +310,11 @@ impl Writer {
             _thread: OwnedThread { _handle: thread },
         })
     }
-    pub(crate) fn queue(&mut self, message: &Server) -> io::Result<()> {
-        self.pending.push(codec::encode_logged(message, &self.log)?);
-        Ok(())
+    pub(crate) fn queue(&mut self, message: &Server) -> io::Result<usize> {
+        let packet = codec::encode_logged(message, &self.log)?;
+        let len = packet.len();
+        self.pending.push(packet);
+        Ok(len)
     }
     pub(crate) fn flush(&mut self) -> io::Result<bool> {
         if let Ok(result) = self.done.try_recv() {

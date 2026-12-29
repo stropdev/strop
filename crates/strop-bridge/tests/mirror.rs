@@ -5,6 +5,15 @@ use strop_bridge::{
     *,
 };
 
+fn encode_frame(flow: &mut Frames) -> Frame {
+    flow.send_next(|frame| {
+        let bytes = encode(&Server::Frame(frame.clone()))?;
+        Ok((bytes.len(), frame))
+    })
+    .unwrap()
+    .unwrap()
+}
+
 fn default_style() -> StyleEntry {
     StyleEntry {
         fg: 0,
@@ -92,7 +101,7 @@ fn mirror_tracks_full_diff_resize_and_facts() {
         facts("a.rs", true),
     );
     sender.offer(g1.clone(), false);
-    let f1 = sender.next_frame().unwrap().unwrap();
+    let f1 = encode_frame(&mut sender);
     let wire = encode(&Server::Frame(f1)).unwrap();
     let Some(Server::Frame(f1)) = receive::<Server>(&mut wire.as_slice()).unwrap() else {
         panic!()
@@ -119,7 +128,7 @@ fn mirror_tracks_full_diff_resize_and_facts() {
         },
     ];
     sender.offer(g2.clone(), false);
-    let f2 = sender.next_frame().unwrap().unwrap();
+    let f2 = encode_frame(&mut sender);
     assert!(!f2.full);
     assert_eq!(f2.rows.len(), 1);
     assert_eq!(f2.styles.len(), 1, "only dirty row's style sent");
@@ -142,7 +151,7 @@ fn mirror_tracks_full_diff_resize_and_facts() {
         facts("b.rs", false),
     );
     sender.offer(g3.clone(), false);
-    let f3 = sender.next_frame().unwrap().unwrap();
+    let f3 = encode_frame(&mut sender);
     assert!(f3.full);
     let ack3 = mirror.apply(f3).unwrap();
     assert_eq!(ack3, 3);
@@ -406,7 +415,7 @@ fn protocol_3_frames_are_an_order_of_magnitude_smaller_than_json_runs() {
         },
         true,
     );
-    let full_v3 = encode(&Server::Frame(flow.next_frame().unwrap().unwrap())).unwrap();
+    let full_v3 = encode(&Server::Frame(encode_frame(&mut flow))).unwrap();
     let full_v2 = serde_json::to_vec(&v2_json_rows).unwrap();
     assert!(
         full_v3.len() * 10 <= full_v2.len(),
@@ -432,7 +441,7 @@ fn protocol_3_frames_are_an_order_of_magnitude_smaller_than_json_runs() {
         },
         false,
     );
-    let diff_v3 = encode(&Server::Frame(flow.next_frame().unwrap().unwrap())).unwrap();
+    let diff_v3 = encode(&Server::Frame(encode_frame(&mut flow))).unwrap();
     let diff_v2 = serde_json::to_vec(&v2_json_rows[..1]).unwrap();
     assert!(
         diff_v3.len() * 8 <= diff_v2.len(),

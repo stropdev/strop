@@ -33,7 +33,7 @@ const COLD_START_BUDGET: Duration = Duration::from_millis(1_500);
 const PASTES: usize = 32;
 const PASTE_BYTES: usize = 4 << 20;
 
-fn binary() -> io::Result<PathBuf> {
+pub(super) fn binary() -> io::Result<PathBuf> {
     if let Some(path) = std::env::var_os("STROP_BENCH_BINARY") {
         return Ok(PathBuf::from(path));
     }

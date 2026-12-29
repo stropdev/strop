@@ -63,6 +63,7 @@ class Trace:
         self.received = []        # the client's messages, as the model's pipe holds them
         self.eof = False
         self.sizes = {}
+        self.frame_bytes = []
         self.hello = {"send": (1, 1), "recv": (1, 1)}
         self.caps = {"send": [], "recv": []}
         self.count = {"Input": 0, "Resize": 0, "Frame": 0, "ClipboardRead": 0, "Close": 0}
@@ -105,8 +106,10 @@ def events(lines):
             _, height = line["size"]
             all_rows = "TRUE" if line["rows"] == height else "FALSE"
             facts = "TRUE" if line.get("facts") else "FALSE"
+            fbytes = int(line.get("bytes", 0))
+            t.frame_bytes.append(fbytes)
             t.add("send", "Frame",
-                  f"<<{line['seq']}, {t.size_id(line['size'])}, {all_rows}, {facts}>>")
+                  f"<<{line['seq']}, {t.size_id(line['size'])}, {all_rows}, {facts}, {fbytes}>>")
             t.count["Frame"] += 1
         elif kind == "FrameAck":
             t.add("recv", "FrameAck", str(line["seq"]),
@@ -154,7 +157,9 @@ def write_trace(workdir, t, upto=None):
         f.write("---- MODULE TraceMC ----\nEXTENDS BridgeTrace\n")
         f.write("LogEvents == <<\n    " + ",\n    ".join(keep) + "\n>>\n")
         f.write("MCPreload == <<" + ", ".join(received) + ">>\n")
-        f.write(f"MCEof == {'TRUE' if eof else 'FALSE'}\n====\n")
+        f.write(f"MCEof == {'TRUE' if eof else 'FALSE'}\n")
+        f.write("MCFrameSeqBytes == <<" + ", ".join(str(b) for b in t.frame_bytes) + ">>\n")
+        f.write("MCFrameBytesFor(seq) == IF seq <= Len(MCFrameSeqBytes) THEN {MCFrameSeqBytes[seq]} ELSE {0}\n====\n")
     server, client = t.hello["send"], t.hello["recv"]
 
     def caps(side):
@@ -165,6 +170,7 @@ CONSTANTS
     Log <- LogEvents
     PreloadC2S <- MCPreload
     InputEof <- MCEof
+    FrameBytesFor <- MCFrameBytesFor
     SLows = {{{server[0]}}}
     SHighs = {{{server[1]}}}
     CLows = {{{client[0]}}}
@@ -175,6 +181,9 @@ CONSTANTS
     Sizes = {{{", ".join(str(i) for i in range(1, sizes + 1))}}}
     CellVals = {{0, 1}}
     PrefixShapes = TRUE
+    FrameCap = 8
+    ByteBudget = 32768
+    FrameSizes = {{0}}
     PipeCap = 8
     OutCap = 2
     InCap = {t.count["Resize"] + t.count["Close"] + 2}

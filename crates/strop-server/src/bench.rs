@@ -26,6 +26,7 @@
 //!   handlers, `async_pending` as the settle barrier — no competing
 //!   editor loop, no sleeps for correctness.
 
+mod bridge_link;
 mod cmdline;
 mod completion;
 mod drive;
@@ -709,6 +710,7 @@ fn run_scenarios<P: Presenter>(which: &str) -> io::Result<()> {
     let mut felt = Vec::new();
     for (name, scenario) in [
         ("bridge", felt::bridge as fn() -> io::Result<()>),
+        ("bridge_link", bridge_link::run),
         ("paste", felt::paste),
         ("cold_start", felt::cold_start),
     ] {

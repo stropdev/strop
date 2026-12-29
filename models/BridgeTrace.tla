@@ -31,8 +31,8 @@ TSrvWrite ==
     /\ outbox # <<>>
     /\ outbox' = Tail(outbox)
     /\ last' = NoEv
-    /\ UNCHANGED <<sh, sph, sagr, rkind, rst, rerr, inq, ackSlot, quit, acked, flight, pending,
-                   full, sseq, aseq, lastSent, prevSent, lastPainted, ssize, paints, clip, deliv,
+    /\ UNCHANGED <<sh, sph, sagr, rkind, rst, rerr, inq, ackSlot, quit, inFlight, pending,
+                   full, sseq, aseq, lastSent, sentGrids, unsentBase, ssize, paints, clip, deliv,
                    sbyes, safter, clientV, pipeV>>
 
 TServer ==

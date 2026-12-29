@@ -59,7 +59,7 @@ impl Copier {
         if !(self.chunks && is_chunked(text.len())) {
             return match writer.queue(&Server::SetClipboard { text }) {
                 Err(error) if error.kind() == io::ErrorKind::FileTooLarge => Ok(Copy::TooLarge),
-                result => result.map(|()| Copy::Sent),
+                result => result.map(|_| Copy::Sent),
             };
         }
         if text.len() > MAX_TOTAL {

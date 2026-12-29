@@ -227,7 +227,13 @@ impl Loop {
         let chunks = agreed
             .capabilities
             .contains(&strop_bridge::Capability::ClipboardChunks);
-        self.clipboard.reopen(chunks)?;
+        let can_read_clipboard = !agreed
+            .capabilities
+            .contains(&strop_bridge::Capability::Osc52Clipboard)
+            || agreed
+                .capabilities
+                .contains(&strop_bridge::Capability::ClipboardRead);
+        self.clipboard.reopen(chunks, can_read_clipboard)?;
         // The editor sees a `Focus`, and the client's own `Resize` after it (`DETACH` rule 2).
         self.requests
             .send(Request::Focus(true))
@@ -374,9 +380,8 @@ impl Loop {
         let Some(a) = self.attached.as_mut() else {
             return Ok(());
         };
-        if let Some(frame) = a.frames.next_frame()? {
-            publish_frame(&mut a.writer, frame)?;
-        }
+        a.frames
+            .send_next(|frame| publish_frame(&mut a.writer, frame))?;
         a.copier.pump(&mut a.writer)?;
         a.writer.flush().map(drop)
     }

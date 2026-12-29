@@ -30,12 +30,13 @@ struct Read {
     /// The last sign of life: the ask, then the reply's `Begin` and each chunk.
     touched: Instant,
 }
-#[derive(Default)]
 struct State {
     last: u64,
     read: Option<Read>,
     /// `clipboard_chunks` was agreed with the attached client.
     chunks: bool,
+    /// Whether the attached client can answer `Server::ClipboardRead` (#1148).
+    can_read: bool,
     /// A read the editor gave up on, for `ClipboardReadCancel`.
     cancel: Option<u64>,
     /// A copy the client refused (`SetClipboardCancel`), for the copier.
@@ -43,6 +44,20 @@ struct State {
     /// The reply to the ticket just answered, for its waiting worker.
     answer: Option<(u64, Reply)>,
     closed: bool,
+}
+impl Default for State {
+    fn default() -> Self {
+        Self {
+            last: 0,
+            read: None,
+            chunks: false,
+            can_read: true,
+            cancel: None,
+            refused: None,
+            answer: None,
+            closed: false,
+        }
+    }
 }
 #[derive(Clone)]
 pub(super) struct Clipboard {
@@ -181,10 +196,12 @@ impl Clipboard {
     /// A new client is attached: reads are asked of it again. The ids go on from where they
     /// were, so an answer of an earlier client never fits a new ticket.
     /// `chunks`: `clipboard_chunks` was agreed with it.
-    pub(crate) fn reopen(&self, chunks: bool) -> io::Result<()> {
+    /// `can_read`: false for write-only OSC-52 TUI clients (#1148).
+    pub(crate) fn reopen(&self, chunks: bool, can_read: bool) -> io::Result<()> {
         let mut state = self.state()?;
         state.closed = false;
         state.chunks = chunks;
+        state.can_read = can_read;
         Ok(())
     }
     fn request(&self) -> io::Result<Reply> {
@@ -195,6 +212,9 @@ impl Clipboard {
                     io::ErrorKind::BrokenPipe,
                     "clipboard client disconnected",
                 ));
+            }
+            if !state.can_read {
+                return Ok(Err(ClipboardError::Unavailable));
             }
             if state.read.is_some() {
                 return Err(io::Error::other("clipboard read already pending"));
@@ -480,7 +500,7 @@ mod tests {
 
     fn chunked() -> Clipboard {
         let clip = Clipboard::new();
-        clip.reopen(true).unwrap();
+        clip.reopen(true, true).unwrap();
         clip
     }
     fn whole(handle: thread::JoinHandle<Outcome<String>>) -> String {

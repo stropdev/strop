@@ -9,6 +9,7 @@ fn smoke(scenario: &str) {
     let output = Command::new(env!("CARGO_BIN_EXE_strop-dev"))
         .args(["bench", scenario])
         .env("STROP_BENCH_SMOKE", "1")
+        .env("STROP_BENCH_BINARY", env!("CARGO_BIN_EXE_strop"))
         .env("TMPDIR", temp.path())
         .env("HOME", temp.path())
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
@@ -53,4 +54,5 @@ scenarios!(
     hunks,
     completion,
     cmdline,
+    bridge_link,
 );

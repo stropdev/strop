@@ -1,10 +1,20 @@
-//! Both halves of the bridge frame machine: `Frames` (sender) and `Mirror` (receiver, #1097).
+//! Both halves of the bridge frame machine: `Frames` (sender, #1099) and `Mirror` (receiver, #1097).
 //!
 //! A frame carries whole changed rows encoded with a per-frame deduplicated `StyleEntry`
-//! dictionary and `StyledSpan`s (with blank RLE). Only an acknowledgement establishes a diff
-//! base; a painted but superseded grid is never a base.
+//! dictionary and `StyledSpan`s (with blank RLE), diffed against the **last frame sent**.
+//! Up to `FRAME_CAP` frames may be unacknowledged while their encoded wire bytes stay under
+//! `BYTE_BUDGET`; a single frame is always allowed when nothing is in flight.
 use super::{CellSpan, CursorStyle, Facts, Focus, Frame, StyleEntry, StyledSpan, Title, MAX_CELLS};
-use std::{collections::HashMap, fmt, io};
+use std::{
+    collections::{HashMap, VecDeque},
+    fmt, io,
+};
+
+/// Maximum unacknowledged frames in flight when bytes stay below `BYTE_BUDGET` (#1099).
+pub const FRAME_CAP: usize = 8;
+/// Soft byte budget for unacknowledged frames in flight (32 KiB, #1099).
+/// A frame is always allowed when nothing is in flight, even if it exceeds this budget.
+pub const BYTE_BUDGET: usize = 32 << 10;
 
 /// A full painted grid on the server (`Frames`) with resolved `StyleEntry` spans.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -21,8 +31,9 @@ pub struct Grid {
 
 #[derive(Default)]
 pub struct Frames {
-    acked: Option<Grid>,
-    flight: Option<Grid>,
+    last_sent: Option<Grid>,
+    in_flight: VecDeque<(u64, usize)>,
+    in_flight_bytes: usize,
     pending: Option<Grid>,
     full: bool,
     seq: u64,
@@ -34,6 +45,29 @@ impl Frames {
         self.pending = Some(grid);
     }
 
+    pub fn in_flight_count(&self) -> usize {
+        self.in_flight.len()
+    }
+
+    pub fn in_flight_bytes(&self) -> usize {
+        self.in_flight_bytes
+    }
+
+    pub fn can_send(&self) -> bool {
+        #[cfg(feature = "mutant-early-flight")]
+        {
+            self.in_flight.is_empty()
+                || (self.in_flight.len() <= FRAME_CAP && self.in_flight_bytes < BYTE_BUDGET)
+        }
+        #[cfg(not(feature = "mutant-early-flight"))]
+        {
+            self.in_flight.is_empty()
+                || (self.in_flight.len() < FRAME_CAP && self.in_flight_bytes < BYTE_BUDGET)
+        }
+    }
+
+    /// Cumulative acknowledgement: releases every unacknowledged frame with `seq <= ack`.
+    /// `0` or a frame never sent (`> self.seq`) ends the session (`BRIDGE-8`).
     pub fn acknowledge(&mut self, seq: u64) -> io::Result<()> {
         if seq == 0 || seq > self.seq {
             return Err(io::Error::new(
@@ -41,17 +75,25 @@ impl Frames {
                 "unknown frame acknowledgement",
             ));
         }
-        if seq == self.seq {
-            if let Some(grid) = self.flight.take() {
-                self.acked = Some(grid);
+        while self.in_flight.front().is_some_and(|&(s, _)| s <= seq) {
+            if let Some((_, bytes)) = self.in_flight.pop_front() {
+                self.in_flight_bytes = self.in_flight_bytes.saturating_sub(bytes);
             }
         }
         Ok(())
     }
 
-    pub fn next_frame(&mut self) -> io::Result<Option<Frame>> {
-        #[cfg(not(feature = "mutant-early-flight"))]
-        if self.flight.is_some() {
+    /// If the flow-control window allows sending and a pending paint shows something new,
+    /// build the next `Frame` diffed against `last_sent` and pass it to `commit`.
+    ///
+    /// `commit` encodes (and queues) the frame and returns `(wire_bytes, output)`. State
+    /// (`seq`, `last_sent`, `in_flight`) advances only when `commit` succeeds, making it
+    /// impossible to send a frame without recording its encoded wire size (#1099).
+    pub fn send_next<T>(
+        &mut self,
+        commit: impl FnOnce(Frame) -> io::Result<(usize, T)>,
+    ) -> io::Result<Option<T>> {
+        if !self.can_send() {
             return Ok(None);
         }
         let Some(grid) = self.pending.take() else {
@@ -61,53 +103,24 @@ impl Frames {
             .seq
             .checked_add(1)
             .ok_or_else(|| io::Error::other("frame sequence exhausted"))?;
-        // The mutant repeats a frame number once a frame has been acknowledged.
+        // The mutant repeats a frame number once a frame has been sent.
         #[cfg(feature = "mutant-frame-seq-stuck")]
-        let seq = if self.acked.is_some() { self.seq } else { seq };
+        let seq = if self.last_sent.is_some() {
+            self.seq
+        } else {
+            seq
+        };
         let base = self
-            .acked
+            .last_sent
             .as_ref()
             .filter(|base| !self.full && base.size == grid.size);
         debug_assert_eq!(grid.rows.len(), usize::from(grid.size.1));
-        let mut styles: Vec<StyleEntry> = Vec::new();
-        let mut style_map: HashMap<StyleEntry, u16> = HashMap::new();
-        let mut rows: Vec<(u16, Vec<StyledSpan>)> = Vec::new();
-        for (i, row) in grid.rows.iter().enumerate() {
-            if base.and_then(|b| b.rows.get(i)) == Some(row) {
-                continue;
-            }
-            let row_idx = u16::try_from(i)
-                .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "row index exceeds u16"))?;
-            let mut encoded_spans = Vec::with_capacity(row.len());
-            for span in row {
-                let style_idx = match style_map.get(&span.style) {
-                    Some(&idx) => idx,
-                    None => {
-                        let idx = u16::try_from(styles.len()).map_err(|_| {
-                            io::Error::new(
-                                io::ErrorKind::FileTooLarge,
-                                "frame style table exceeds 65535 entries",
-                            )
-                        })?;
-                        styles.push(span.style);
-                        style_map.insert(span.style, idx);
-                        idx
-                    }
-                };
-                encoded_spans.push(StyledSpan {
-                    style_idx,
-                    cell_width: span.cell_width,
-                    text: span.text.clone(),
-                });
-            }
-            rows.push((row_idx, encoded_spans));
-        }
-        // Facts travel inside the frame when they differ from the acknowledged frame's or the
+        let (styles, rows) = encode_diff_rows(&grid, base)?;
+        // Facts travel inside the frame when they differ from the last sent frame's or the
         // frame is full; a side that agreed no capability sends none.
         let facts = (!grid.facts.is_empty() && base.is_none_or(|base| base.facts != grid.facts))
             .then(|| grid.facts.clone());
-        // Nothing the client can see differs from what it has acknowledged: send nothing. A full
-        // frame has no base, so it is never skipped.
+        // Nothing the client can see differs from the last sent frame: send nothing (#442).
         if let Some(base) = base {
             if rows.is_empty()
                 && facts.is_none()
@@ -131,11 +144,53 @@ impl Frames {
             text_input: grid.text_input,
             facts,
         };
+        let (bytes, output) = commit(frame)?;
         self.seq = seq;
-        self.flight = Some(grid);
+        self.last_sent = Some(grid);
+        self.in_flight.push_back((seq, bytes));
+        self.in_flight_bytes = self.in_flight_bytes.saturating_add(bytes);
         self.full = false;
-        Ok(Some(frame))
+        Ok(Some(output))
     }
+}
+
+type DiffRows = Vec<(u16, Vec<StyledSpan>)>;
+
+fn encode_diff_rows(grid: &Grid, base: Option<&Grid>) -> io::Result<(Vec<StyleEntry>, DiffRows)> {
+    let mut styles: Vec<StyleEntry> = Vec::new();
+    let mut style_map: HashMap<StyleEntry, u16> = HashMap::new();
+    let mut rows: DiffRows = Vec::new();
+    for (i, row) in grid.rows.iter().enumerate() {
+        if base.and_then(|b| b.rows.get(i)) == Some(row) {
+            continue;
+        }
+        let row_idx = u16::try_from(i)
+            .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "row index exceeds u16"))?;
+        let mut encoded_spans = Vec::with_capacity(row.len());
+        for span in row {
+            let style_idx = match style_map.get(&span.style) {
+                Some(&idx) => idx,
+                None => {
+                    let idx = u16::try_from(styles.len()).map_err(|_| {
+                        io::Error::new(
+                            io::ErrorKind::FileTooLarge,
+                            "frame style table exceeds 65535 entries",
+                        )
+                    })?;
+                    styles.push(span.style);
+                    style_map.insert(span.style, idx);
+                    idx
+                }
+            };
+            encoded_spans.push(StyledSpan {
+                style_idx,
+                cell_width: span.cell_width,
+                text: span.text.clone(),
+            });
+        }
+        rows.push((row_idx, encoded_spans));
+    }
+    Ok((styles, rows))
 }
 
 /// Why `Mirror::apply` refused a `Frame`. Any error ends the client's session with `Bye(Failed)`.

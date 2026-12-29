@@ -1,21 +1,15 @@
 ---------------------------- MODULE Bridge ----------------------------
 (***************************************************************************)
-(* The bridge, protocol 2 (docs/specs/bridge.md): `strop --ui-stdio`       *)
-(* (the server) and a window (the client) joined by two bounded pipes.     *)
+(* The bridge, protocol 3 (docs/specs/bridge.md): `strop --ui-stdio`       *)
+(* (the server) and a client joined by two bounded pipes.                  *)
 (*                                                                         *)
 (* Modelled: the handshake (version range, capabilities, Bye(Mismatch)),   *)
-(* one frame in flight with diffs against the ACKNOWLEDGED grid, resize,   *)
+(* byte-budgeted windowed frames (FRAME_CAP, BYTE_BUDGET, #1099) diffed    *)
+(* against the LAST FRAME SENT, cumulative acknowledgements, resize,       *)
 (* facts inside a frame (capability rule), the clipboard ticket with its   *)
 (* timeout, Close / client Bye / end of input, one typed Bye per side, a   *)
 (* client that vanishes, and writer backpressure (the server's loop parks  *)
 (* while its output batch is unread, D-038).                               *)
-(*                                                                         *)
-(* Abstractions: a message is one pipe slot; a grid is a size (its row     *)
-(* count) and one value per row; a diff carries the rows that differ.      *)
-(* Keys, text and the editor are an opaque `Input` event; an `Open` (#409) *)
-(* is one too, sent only when `open` was agreed, and a reader that gets    *)
-(* one unagreed ends the connection. Detach and reattach (Detach.tla,      *)
-(* #405) and the engine behind the session are out of scope.               *)
 (*                                                                         *)
 (* Mutants: a configuration under models/mutants sets `Mut` to switch one  *)
 (* transition to a plausible bug; TLC must reject it (models/check.sh).    *)
@@ -32,8 +26,10 @@ CONSTANTS
     CapsFixed,              \* TRUE: it names exactly those; FALSE: Init picks any subset
     Sizes,                  \* window sizes (a size is its row count)
     CellVals,               \* the value a row can hold
-    PrefixShapes,           \* TRUE: a grid is its size and how many leading rows are 1 (a trace
-                            \*   validation needs diffs of every size, not every content)
+    PrefixShapes,           \* TRUE: a grid is its size and how many leading rows are 1
+    FrameCap,               \* max unacknowledged frames in flight when under ByteBudget (#1099)
+    ByteBudget,             \* soft byte budget for unacknowledged frames in flight (#1099)
+    FrameSizes,             \* set of wire byte sizes a sent frame may take
     PipeCap,                \* messages a pipe holds
     OutCap,                 \* messages the server's writer queue holds before the loop parks
     InCap,                  \* events the server's input channel holds before its reader blocks
@@ -60,8 +56,8 @@ VARIABLES
     sph, sagr, rkind,
     \* Server reader thread and the input channel
     rst, rerr, inq, ackSlot,
-    \* Server loop: the frame machine, the clipboard ticket, the editor
-    quit, acked, flight, pending, full, sseq, aseq, lastSent, prevSent, lastPainted,
+    \* Server loop: the windowed frame machine (#1099), clipboard ticket, editor
+    quit, inFlight, pending, full, sseq, aseq, lastSent, sentGrids, unsentBase,
     ssize, paints, clip, deliv,
     \* Server writer
     outbox, sbyes, safter,
@@ -72,8 +68,8 @@ VARIABLES
     \* The server-visible event of the last step (only with Tracing)
     last
 
-serverV == <<sh, sph, sagr, rkind, rst, rerr, inq, ackSlot, quit, acked, flight, pending, full,
-             sseq, aseq, lastSent, prevSent, lastPainted, ssize, paints, clip, deliv, outbox,
+serverV == <<sh, sph, sagr, rkind, rst, rerr, inq, ackSlot, quit, inFlight, pending, full,
+             sseq, aseq, lastSent, sentGrids, unsentBase, ssize, paints, clip, deliv, outbox,
              sbyes, safter>>
 clientV == <<ch, cph, cagr, cgrid, cseq, cout, cpend, closeSent, inputs, resizes, bogus,
              cbyes, cafter, bad>>
@@ -85,10 +81,14 @@ Min(a, b) == IF a < b THEN a ELSE b
 Max(a, b) == IF a > b THEN a ELSE b
 Range(s) == {s[i] : i \in 1..Len(s)}
 
+RECURSIVE SumBytes(_)
+SumBytes(q) == IF q = <<>> THEN 0 ELSE Head(q).bytes + SumBytes(Tail(q))
+
 \* The client's messages before the first step and whether its output is closed: a trace
 \* validation replaces them with what the server's log shows it received.
 PreloadC2S == <<>>
 InputEof == FALSE
+FrameBytesFor(seq) == FrameSizes
 
 Hello(r, c) == [k |-> "Hello", lo |-> r[1], hi |-> r[2], caps |-> c]
 CapChoices(cs) == IF CapsFixed THEN {cs} ELSE SUBSET cs
@@ -130,8 +130,8 @@ Init ==
     /\ ch \in HelloChoices(CLows, CHighs, CCaps)
     /\ sph = "start" /\ sagr = NoNeg /\ rkind = "Failed"
     /\ rst = "read" /\ rerr = FALSE /\ inq = <<>> /\ ackSlot = 0
-    /\ quit = FALSE /\ acked = NoGrid /\ flight = NoGrid /\ pending = NoGrid /\ full = TRUE
-    /\ sseq = 0 /\ aseq = 0 /\ lastSent = NoGrid /\ prevSent = NoGrid /\ lastPainted = NoGrid
+    /\ quit = FALSE /\ inFlight = <<>> /\ pending = NoGrid /\ full = TRUE
+    /\ sseq = 0 /\ aseq = 0 /\ lastSent = NoGrid /\ sentGrids = <<>> /\ unsentBase = NoGrid
     /\ ssize \in Sizes /\ paints = 0
     /\ clip = [last |-> 0, out |-> 0, announce |-> FALSE] /\ deliv = {}
     /\ outbox = <<>> /\ sbyes = 0 /\ safter = FALSE
@@ -143,18 +143,15 @@ Init ==
     /\ last = NoEv
 
 (* ----------------------------------------------------------- the handshake *)
-\* Each side sends its Hello first, without waiting (the server before it opens a file).
 SrvHello ==
     /\ sph = "start" /\ Len(s2c) < PipeCap
     /\ s2c' = Append(s2c, sh) /\ SendS(sh)
     /\ sph' = "await"
     /\ last' = Ev("send", "Hello", <<sh.lo, sh.hi, sh.caps>>)
-    /\ UNCHANGED <<sagr, rkind, rst, rerr, inq, ackSlot, quit, acked, flight, pending, full, sseq,
-                   aseq, lastSent, prevSent, lastPainted, ssize, paints, clip, deliv, outbox,
+    /\ UNCHANGED <<sagr, rkind, rst, rerr, inq, ackSlot, quit, inFlight, pending, full, sseq,
+                   aseq, lastSent, sentGrids, unsentBase, ssize, paints, clip, deliv, outbox,
                    sh, clientV, c2s, c2sOpen, s2cOpen, srvGone, cliGone>>
 
-\* The first thing the server reads is the client's Hello; a side that refuses sends one
-\* Bye(Mismatch) and stops, without waiting for the peer's Bye.
 SrvHandshake ==
     /\ sph = "await"
     /\ \/ /\ c2s # <<>>
@@ -175,8 +172,8 @@ SrvHandshake ==
        \/ /\ c2s = <<>> /\ ~c2sOpen
           /\ sph' = "exit" /\ UNCHANGED <<c2s, sagr, rkind>>
           /\ last' = Ev("recv", "Eof", 0)
-    /\ UNCHANGED <<sh, rst, rerr, inq, ackSlot, quit, acked, flight, pending, full, sseq, aseq,
-                   lastSent, prevSent, lastPainted, ssize, paints, clip, deliv, outbox, sbyes,
+    /\ UNCHANGED <<sh, rst, rerr, inq, ackSlot, quit, inFlight, pending, full, sseq, aseq,
+                   lastSent, sentGrids, unsentBase, ssize, paints, clip, deliv, outbox, sbyes,
                    safter, clientV, s2c, c2sOpen, s2cOpen, srvGone, cliGone>>
 
 SrvRefuse ==
@@ -184,30 +181,27 @@ SrvRefuse ==
     /\ s2c' = Append(s2c, Bye(rkind)) /\ SendS(Bye(rkind))
     /\ sph' = "exit"
     /\ last' = Ev("send", "Bye", rkind)
-    /\ UNCHANGED <<sh, sagr, rkind, rst, rerr, inq, ackSlot, quit, acked, flight, pending, full,
-                   sseq, aseq, lastSent, prevSent, lastPainted, ssize, paints, clip, deliv, outbox,
+    /\ UNCHANGED <<sh, sagr, rkind, rst, rerr, inq, ackSlot, quit, inFlight, pending, full,
+                   sseq, aseq, lastSent, sentGrids, unsentBase, ssize, paints, clip, deliv, outbox,
                    clientV, c2s, c2sOpen, s2cOpen, srvGone, cliGone>>
 
-\* A refusing server with a gone client cannot write its Bye: it just exits.
 SrvRefuseBroken ==
     /\ sph = "refuse" /\ cliGone
     /\ sph' = "exit"
     /\ last' = NoEv
-    /\ UNCHANGED <<sh, sagr, rkind, rst, rerr, inq, ackSlot, quit, acked, flight, pending, full,
-                   sseq, aseq, lastSent, prevSent, lastPainted, ssize, paints, clip, deliv, outbox,
+    /\ UNCHANGED <<sh, sagr, rkind, rst, rerr, inq, ackSlot, quit, inFlight, pending, full,
+                   sseq, aseq, lastSent, sentGrids, unsentBase, ssize, paints, clip, deliv, outbox,
                    sbyes, safter, clientV, pipeV>>
 
 SrvExit ==
     /\ sph = "exit"
     /\ sph' = "done" /\ srvGone' = TRUE /\ s2cOpen' = FALSE
     /\ last' = NoEv
-    /\ UNCHANGED <<sh, sagr, rkind, rst, rerr, inq, ackSlot, quit, acked, flight, pending, full,
-                   sseq, aseq, lastSent, prevSent, lastPainted, ssize, paints, clip, deliv, outbox,
+    /\ UNCHANGED <<sh, sagr, rkind, rst, rerr, inq, ackSlot, quit, inFlight, pending, full,
+                   sseq, aseq, lastSent, sentGrids, unsentBase, ssize, paints, clip, deliv, outbox,
                    sbyes, safter, clientV, c2s, s2c, c2sOpen, cliGone>>
 
 (* ---------------------------------------------- the server's reader thread *)
-\* It never waits for a write. An acknowledgement bypasses the input channel (a slot);
-\* a clipboard reply bypasses it too. Input, Resize and the end wait for room in it.
 RdFail == /\ rerr' = TRUE /\ rst' = "push"
 
 SrvRead ==
@@ -228,11 +222,11 @@ SrvRead ==
                         /\ UNCHANGED <<rst, rerr, ackSlot, clip, deliv>>
              \/ /\ m.k = "Input"
                 /\ last' = Ev("recv", "Input", 0)
-                /\ \/ Tracing /\ UNCHANGED inq     \* an input has no effect the log shows
+                /\ \/ Tracing /\ UNCHANGED inq
                    \/ ~Tracing /\ Len(inq) < InCap /\ inq' = Append(inq, [e |-> "Input", size |-> 0])
                 /\ UNCHANGED <<rst, rerr, ackSlot, clip, deliv>>
-             \/ /\ m.k = "Open"          \* a request for the editor, only when `open` was agreed;
-                /\ last' = Ev("recv", "Open", 0)      \* otherwise the reader ends the connection
+             \/ /\ m.k = "Open"
+                /\ last' = Ev("recv", "Open", 0)
                 /\ IF "open" \in sagr.caps
                       THEN /\ \/ Tracing /\ UNCHANGED inq
                               \/ ~Tracing /\ Len(inq) < InCap
@@ -245,72 +239,69 @@ SrvRead ==
                       /\ deliv' = IF Tracing THEN deliv ELSE deliv \cup {<<clip.out, m.id>>}
                       /\ clip' = [clip EXCEPT !.out = 0]
                    \/ /\ ~(clip.out # 0 /\ (m.id = clip.out \/ Mut = "StaleClipId"))
-                      /\ UNCHANGED <<clip, deliv>>      \* a reply for another id is ignored
+                      /\ UNCHANGED <<clip, deliv>>
                 /\ UNCHANGED <<rst, rerr, ackSlot, inq>>
-             \/ /\ m.k = "Close"         \* a request, not an end: the reader goes on
+             \/ /\ m.k = "Close"
                 /\ last' = Ev("recv", "Close", 0)
                 /\ Len(inq) < InCap
                 /\ inq' = Append(inq, [e |-> "Close", size |-> 0])
                 /\ UNCHANGED <<rst, rerr, ackSlot, clip, deliv>>
-             \/ /\ m.k = "Bye"           \* the client's last message: as for end of input
+             \/ /\ m.k = "Bye"
                 /\ last' = Ev("recv", "Bye", m.bk)
                 /\ rst' = "push"
                 /\ UNCHANGED <<rerr, inq, ackSlot, clip, deliv>>
-             \/ /\ m.k = "Hello"           \* a second Hello ends the session
+             \/ /\ m.k = "Hello"
                 /\ last' = Ev("recv", "Hello", <<m.lo, m.hi, m.caps>>)
                 /\ RdFail
                 /\ UNCHANGED <<inq, ackSlot, clip, deliv>>
-       \/ /\ c2s = <<>> /\ ~c2sOpen          \* end of input without Close: shut down
+       \/ /\ c2s = <<>> /\ ~c2sOpen
           /\ last' = Ev("recv", "Eof", 0)
           /\ rst' = "push"
           /\ UNCHANGED <<c2s, rerr, inq, ackSlot, clip, deliv>>
-    /\ UNCHANGED <<sh, sph, sagr, rkind, quit, acked, flight, pending, full, sseq, aseq, lastSent,
-                   prevSent, lastPainted, ssize, paints, outbox, sbyes, safter, clientV,
+    /\ UNCHANGED <<sh, sph, sagr, rkind, quit, inFlight, pending, full, sseq, aseq, lastSent,
+                   sentGrids, unsentBase, ssize, paints, outbox, sbyes, safter, clientV,
                    c2sOpen, s2c, s2cOpen, srvGone, cliGone>>
 
-\* The reader is not joined: while the loop closes it still sees the client end its input,
-\* which the log shows after the server's Bye (the client closes its pipe once it has read it).
 SrvReadEofLate ==
     /\ sph \in {"closing", "draining", "exit"} /\ rst = "read"
     /\ c2s = <<>> /\ ~c2sOpen
     /\ last' = Ev("recv", "Eof", 0)
     /\ rst' = "stopped"
-    /\ UNCHANGED <<sh, sph, sagr, rkind, rerr, inq, ackSlot, quit, acked, flight, pending, full,
-                   sseq, aseq, lastSent, prevSent, lastPainted, ssize, paints, clip, deliv, outbox,
+    /\ UNCHANGED <<sh, sph, sagr, rkind, rerr, inq, ackSlot, quit, inFlight, pending, full,
+                   sseq, aseq, lastSent, sentGrids, unsentBase, ssize, paints, clip, deliv, outbox,
                    sbyes, safter, clientV, pipeV, c2s, c2sOpen, s2c, s2cOpen, srvGone, cliGone>>
 
-\* After the end of the client's input the reader tells the loop to quit, behind accepted input.
 SrvReadPushQuit ==
     /\ sph = "run" /\ rst = "push" /\ Len(inq) < InCap
     /\ inq' = Append(inq, [e |-> "Quit", size |-> 0]) /\ rst' = "stopped"
     /\ last' = NoEv
-    /\ UNCHANGED <<sh, sph, sagr, rkind, rerr, ackSlot, quit, acked, flight, pending, full, sseq,
-                   aseq, lastSent, prevSent, lastPainted, ssize, paints, clip, deliv, outbox,
+    /\ UNCHANGED <<sh, sph, sagr, rkind, rerr, ackSlot, quit, inFlight, pending, full, sseq,
+                   aseq, lastSent, sentGrids, unsentBase, ssize, paints, clip, deliv, outbox,
                    sbyes, safter, clientV, pipeV>>
 
 (* ---------------------------------------------------- the server's loop *)
-\* The loop does nothing while its output queue is full: it is parked (D-038).
 Running == IF Mut = "FrameBeforeHello" THEN sph \in {"await", "run"} ELSE sph = "run"
 LoopGo == Running /\ ~quit /\ Len(outbox) < OutCap
 
-\* Frames.acknowledge: 0 or a frame never sent ends the session; an old ack changes nothing.
+\* Frames.acknowledge: cumulative release of all in-flight frames with seq <= ackSlot.
 SrvAck ==
     /\ LoopGo /\ ackSlot # 0
     /\ ackSlot' = 0
     /\ \/ /\ ackSlot > sseq /\ Mut # "UnsentAckAccepted"
           /\ rerr' = TRUE /\ quit' = TRUE /\ sph' = "closing"
-          /\ UNCHANGED <<acked, flight, aseq>>
+          /\ UNCHANGED <<inFlight, aseq>>
        \/ /\ ackSlot > sseq /\ Mut = "UnsentAckAccepted"
-          /\ aseq' = ackSlot /\ flight' = NoGrid
-          /\ UNCHANGED <<rerr, quit, sph, acked>>
-       \/ /\ ackSlot <= sseq /\ ackSlot = sseq /\ flight.size # 0
-          /\ acked' = flight /\ flight' = NoGrid /\ aseq' = sseq
+          /\ aseq' = ackSlot /\ inFlight' = <<>>
           /\ UNCHANGED <<rerr, quit, sph>>
-       \/ /\ ackSlot <= sseq /\ ~(ackSlot = sseq /\ flight.size # 0)
-          /\ UNCHANGED <<rerr, quit, sph, acked, flight, aseq>>
+       \/ /\ ackSlot <= sseq
+          /\ aseq' = Max(aseq, ackSlot)
+          /\ inFlight' = IF Mut = "ReleaseOneOnly"
+                         THEN SelectSeq(inFlight, LAMBDA x : x.seq # ackSlot)
+                         ELSE SelectSeq(inFlight, LAMBDA x : x.seq > ackSlot)
+          /\ UNCHANGED <<rerr, quit, sph>>
     /\ last' = NoEv
-    /\ UNCHANGED <<sh, sagr, rkind, rst, inq, pending, full, sseq, lastSent, prevSent, lastPainted,
-                   ssize, paints, clip, deliv, outbox, sbyes, safter, clientV, pipeV>>
+    /\ UNCHANGED <<sh, sagr, rkind, rst, inq, pending, full, sseq, lastSent, sentGrids,
+                   unsentBase, ssize, paints, clip, deliv, outbox, sbyes, safter, clientV, pipeV>>
 
 SrvAnnounce ==
     /\ LoopGo /\ clip.announce
@@ -318,155 +309,157 @@ SrvAnnounce ==
     /\ SendS([k |-> "ClipboardRead"])
     /\ clip' = [clip EXCEPT !.announce = FALSE]
     /\ last' = Ev("send", "ClipboardRead", clip.out)
-    /\ UNCHANGED <<sh, sph, sagr, rkind, rst, rerr, inq, ackSlot, quit, acked, flight, pending,
-                   full, sseq, aseq, lastSent, prevSent, lastPainted, ssize, paints, deliv,
+    /\ UNCHANGED <<sh, sph, sagr, rkind, rst, rerr, inq, ackSlot, quit, inFlight, pending,
+                   full, sseq, aseq, lastSent, sentGrids, unsentBase, ssize, paints, deliv,
                    clientV, pipeV>>
 
-Painted(g) == IF Mut = "DiffAgainstUnacked" THEN g ELSE NoGrid
-
 \* The editor changes the picture on its own: a newer paint replaces the waiting one.
+\* Under `DiffAgainstUnacked`, remember a replaced-before-send grid to diff against wrongly.
 SrvPaint ==
     /\ LoopGo /\ paints < MaxPaints
     /\ \E g \in GridsOf(ssize, FVals) :
-          /\ pending' = g /\ lastPainted' = Painted(g)
+          /\ pending' = g
+          /\ unsentBase' = IF Mut = "DiffAgainstUnacked" /\ pending.size # 0
+                           THEN pending ELSE unsentBase
     /\ paints' = paints + 1
     /\ last' = NoEv
-    /\ UNCHANGED <<sh, sph, sagr, rkind, rst, rerr, inq, ackSlot, quit, acked, flight, full, sseq,
-                   aseq, lastSent, prevSent, ssize, clip, deliv, outbox, sbyes, safter, clientV,
+    /\ UNCHANGED <<sh, sph, sagr, rkind, rst, rerr, inq, ackSlot, quit, inFlight, full, sseq,
+                   aseq, lastSent, sentGrids, ssize, clip, deliv, outbox, sbyes, safter, clientV,
                    pipeV>>
 
-\* One event from the input channel. A Resize asks for a full repaint at the new size.
 SrvPop ==
     /\ LoopGo /\ inq # <<>>
     /\ inq' = Tail(inq)
     /\ LET e == Head(inq) IN
        \/ /\ e.e = "Input"
-          /\ UNCHANGED <<quit, sph, ssize, full, pending, lastPainted>>
-       \/ /\ e.e = "Input"                 \* a typed command quits the editor (:q!)
+          /\ UNCHANGED <<quit, sph, ssize, full, pending, unsentBase>>
+       \/ /\ e.e = "Input"
           /\ quit' = TRUE /\ sph' = "closing"
-          /\ UNCHANGED <<ssize, full, pending, lastPainted>>
+          /\ UNCHANGED <<ssize, full, pending, unsentBase>>
        \/ /\ e.e = "Resize"
           /\ ssize' = e.size /\ full' = (Mut # "ResizeNotFull")
-          /\ \E g \in GridsOf(e.size, FVals) : pending' = g /\ lastPainted' = Painted(g)
+          /\ \E g \in GridsOf(e.size, FVals) :
+                /\ pending' = g
+                /\ unsentBase' = IF Mut = "DiffAgainstUnacked" /\ pending.size # 0
+                                 THEN pending ELSE unsentBase
           /\ UNCHANGED <<quit, sph>>
-       \/ /\ e.e \in {"Quit", "Close"}      \* Close asks the editor to quit, as :qa would
+       \/ /\ e.e \in {"Quit", "Close"}
           /\ quit' = TRUE /\ sph' = "closing"
-          /\ UNCHANGED <<ssize, full, pending, lastPainted>>
-       \/ /\ e.e = "Close" /\ CloseMayBeRefused    \* a modified buffer: the session goes on
-          /\ UNCHANGED <<quit, sph, ssize, full, pending, lastPainted>>
+          /\ UNCHANGED <<ssize, full, pending, unsentBase>>
+       \/ /\ e.e = "Close" /\ CloseMayBeRefused
+          /\ UNCHANGED <<quit, sph, ssize, full, pending, unsentBase>>
     /\ last' = NoEv
-    /\ UNCHANGED <<sh, sagr, rkind, rst, rerr, ackSlot, acked, flight, sseq, aseq, lastSent,
-                   prevSent, paints, clip, deliv, outbox, sbyes, safter, clientV, pipeV>>
+    /\ UNCHANGED <<sh, sagr, rkind, rst, rerr, ackSlot, inFlight, sseq, aseq, lastSent, sentGrids,
+                   paints, clip, deliv, outbox, sbyes, safter, clientV, pipeV>>
 
-\* Trace validation only: the log does not show what an Input did, so the editor may quit on
-\* its own after one (the Input branch of SrvPop does this when the model reads inputs).
 SrvEditorQuit ==
     /\ Tracing /\ LoopGo
     /\ quit' = TRUE /\ sph' = "closing"
     /\ last' = NoEv
-    /\ UNCHANGED <<sh, sagr, rkind, rst, rerr, inq, ackSlot, acked, flight, sseq, aseq, lastSent,
-                   prevSent, paints, clip, deliv, outbox, sbyes, safter, clientV, pipeV, ssize,
-                   full, pending, lastPainted>>
+    /\ UNCHANGED <<sh, sagr, rkind, rst, rerr, inq, ackSlot, inFlight, sseq, aseq, lastSent,
+                   sentGrids, unsentBase, paints, clip, deliv, outbox, sbyes, safter, clientV,
+                   pipeV, ssize, full, pending>>
 
-\* Frames::next_frame: at most one in flight; the base is the ACKNOWLEDGED grid.
-FrameFrom(g, base, caps) ==
+\* Frames::send_next (#1099): byte-budgeted window; diffed against the LAST FRAME SENT.
+CanSend ==
+    \/ inFlight = <<>>
+    \/ /\ IF Mut = "PastCap" THEN Len(inFlight) <= FrameCap ELSE Len(inFlight) < FrameCap
+       /\ (Mut = "IgnoreBudget" \/ SumBytes(inFlight) < ByteBudget)
+
+FrameFrom(g, base, caps, fbytes) ==
     LET usebase == base.size # 0 /\ ~full /\ (base.size = g.size \/ Mut = "ResizeNotFull")
         differs(r) == ~usebase \/ r > base.size \/ base.cells[r] # g.cells[r]
         D == {r \in 1..g.size : differs(r)}
         withFacts == caps # {} /\ (~usebase \/ base.fv # g.fv)
-    IN [k |-> "Frame", seq |-> sseq + 1, size |-> g.size,
+    IN [k |-> "Frame", seq |-> sseq + 1, size |-> g.size, bytes |-> fbytes,
         rows |-> [r \in D |-> g.cells[r]],
         ff |-> withFacts, facts |-> [c \in IF withFacts THEN caps ELSE {} |-> g.fv]]
 
 SrvSendFrame ==
     /\ LoopGo
-    /\ pending.size # 0 /\ flight.size = 0
-    /\ LET base == IF Mut = "DiffAgainstUnacked" THEN lastPainted ELSE acked
+    /\ pending.size # 0 /\ CanSend
+    /\ \E fbytes \in FrameBytesFor(sseq + 1) :
+       LET base == IF Mut = "DiffAgainstUnacked" /\ unsentBase.size # 0
+                   THEN unsentBase ELSE lastSent
            caps == IF sagr.st # "ok" THEN {}
                    ELSE IF Mut = "FactUnagreed" THEN sh.caps \cap Caps ELSE sagr.caps \cap Caps
-           f == FrameFrom(pending, base, caps)
+           f == FrameFrom(pending, base, caps, fbytes)
        IN /\ outbox' = Append(outbox, f) /\ SendS(f)
+          /\ inFlight' = Append(inFlight, [seq |-> f.seq, bytes |-> fbytes])
           /\ last' = Ev("send", "Frame",
-                        <<f.seq, f.size, Cardinality(DOMAIN f.rows) = f.size, f.ff>>)
-    /\ flight' = pending /\ sseq' = sseq + 1 /\ pending' = NoGrid /\ full' = FALSE
-    /\ prevSent' = IF Tracing THEN NoGrid ELSE lastSent
-    /\ lastSent' = IF Tracing THEN NoGrid ELSE pending
-    /\ UNCHANGED <<sh, sph, sagr, rkind, rst, rerr, inq, ackSlot, quit, acked, aseq, lastPainted,
+                        <<f.seq, f.size, Cardinality(DOMAIN f.rows) = f.size, f.ff, fbytes>>)
+    /\ sseq' = sseq + 1 /\ lastSent' = pending /\ pending' = NoGrid /\ full' = FALSE
+    /\ sentGrids' = IF Tracing THEN <<>> ELSE Append(sentGrids, pending)
+    /\ unsentBase' = NoGrid
+    /\ UNCHANGED <<sh, sph, sagr, rkind, rst, rerr, inq, ackSlot, quit, aseq,
                    ssize, paints, clip, deliv, clientV, pipeV>>
 
 (* ------------------------------------------------ the clipboard ticket *)
-\* A worker asks for the client's clipboard: one outstanding, ids increase.
 ClipRequest ==
     /\ sph = "run" /\ ~quit /\ clip.out = 0 /\ clip.last < MaxClip
     /\ clip' = [last |-> clip.last + 1, out |-> clip.last + 1, announce |-> TRUE]
     /\ last' = NoEv
-    /\ UNCHANGED <<sh, sph, sagr, rkind, rst, rerr, inq, ackSlot, quit, acked, flight, pending,
-                   full, sseq, aseq, lastSent, prevSent, lastPainted, ssize, paints, deliv, outbox,
+    /\ UNCHANGED <<sh, sph, sagr, rkind, rst, rerr, inq, ackSlot, quit, inFlight, pending,
+                   full, sseq, aseq, lastSent, sentGrids, unsentBase, ssize, paints, deliv, outbox,
                    sbyes, safter, clientV, pipeV>>
 
-\* No reply within 2 s fails that paste and nothing else.
 ClipTimeout ==
     /\ clip.out # 0
     /\ clip' = [clip EXCEPT !.out = 0, !.announce = FALSE]
     /\ last' = NoEv
-    /\ UNCHANGED <<sh, sph, sagr, rkind, rst, rerr, inq, ackSlot, quit, acked, flight, pending,
-                   full, sseq, aseq, lastSent, prevSent, lastPainted, ssize, paints, deliv, outbox,
+    /\ UNCHANGED <<sh, sph, sagr, rkind, rst, rerr, inq, ackSlot, quit, inFlight, pending,
+                   full, sseq, aseq, lastSent, sentGrids, unsentBase, ssize, paints, deliv, outbox,
                    sbyes, safter, clientV, pipeV>>
 
 (* ------------------------------------------------- the end, on the server *)
-\* Close, the client's Bye, end of input or a failure: settle, then send exactly one Bye.
 SrvFinish ==
     /\ sph = "closing"
     /\ LET b == Bye(IF rerr THEN "Failed" ELSE "Quit") IN
        /\ outbox' = Append(outbox, b) /\ SendS(b)
        /\ last' = Ev("send", "Bye", b.bk)
     /\ sph' = "draining"
-    /\ UNCHANGED <<sh, sagr, rkind, rst, rerr, inq, ackSlot, quit, acked, flight, pending, full,
-                   sseq, aseq, lastSent, prevSent, lastPainted, ssize, paints, clip, deliv,
+    /\ UNCHANGED <<sh, sagr, rkind, rst, rerr, inq, ackSlot, quit, inFlight, pending, full,
+                   sseq, aseq, lastSent, sentGrids, unsentBase, ssize, paints, clip, deliv,
                    clientV, pipeV>>
 
-SrvFinishAgain ==       \* mutant: a second path also reports the end
+SrvFinishAgain ==
     /\ Mut = "ByeTwice" /\ sph = "draining" /\ sbyes = 1
     /\ outbox' = Append(outbox, Bye("Failed")) /\ SendS(Bye("Failed"))
     /\ last' = Ev("send", "Bye", "Failed")
-    /\ UNCHANGED <<sh, sph, sagr, rkind, rst, rerr, inq, ackSlot, quit, acked, flight, pending,
-                   full, sseq, aseq, lastSent, prevSent, lastPainted, ssize, paints, clip, deliv,
+    /\ UNCHANGED <<sh, sph, sagr, rkind, rst, rerr, inq, ackSlot, quit, inFlight, pending, full,
+                   sseq, aseq, lastSent, sentGrids, unsentBase, ssize, paints, clip, deliv,
                    clientV, pipeV>>
 
-\* The writer thread: the only one that blocks on the pipe.
 SrvWrite ==
     /\ outbox # <<>> /\ ~srvGone /\ ~cliGone /\ Len(s2c) < PipeCap
     /\ s2c' = Append(s2c, Head(outbox)) /\ outbox' = Tail(outbox)
     /\ last' = NoEv
-    /\ UNCHANGED <<sh, sph, sagr, rkind, rst, rerr, inq, ackSlot, quit, acked, flight, pending,
-                   full, sseq, aseq, lastSent, prevSent, lastPainted, ssize, paints, clip, deliv,
+    /\ UNCHANGED <<sh, sph, sagr, rkind, rst, rerr, inq, ackSlot, quit, inFlight, pending,
+                   full, sseq, aseq, lastSent, sentGrids, unsentBase, ssize, paints, clip, deliv,
                    sbyes, safter, clientV, c2s, c2sOpen, s2cOpen, srvGone, cliGone>>
 
-\* The client has exited: the write breaks the pipe and the session ends.
 SrvWriteBroken ==
     /\ cliGone /\ sph \in {"run", "closing", "draining"}
     /\ sph' = "done" /\ srvGone' = TRUE /\ s2cOpen' = FALSE /\ outbox' = <<>>
     /\ last' = NoEv
-    /\ UNCHANGED <<sh, sagr, rkind, rst, rerr, inq, ackSlot, quit, acked, flight, pending, full,
-                   sseq, aseq, lastSent, prevSent, lastPainted, ssize, paints, clip, deliv,
+    /\ UNCHANGED <<sh, sagr, rkind, rst, rerr, inq, ackSlot, quit, inFlight, pending, full,
+                   sseq, aseq, lastSent, sentGrids, unsentBase, ssize, paints, clip, deliv,
                    sbyes, safter, clientV, c2s, s2c, c2sOpen, cliGone>>
 
-\* Everything written: close the output. (The server waits up to 2 s for the queue to drain.)
 SrvDrained ==
     /\ sph = "draining" /\ outbox = <<>> /\ ~(Mut = "ByeTwice" /\ sbyes = 1)
     /\ sph' = "done" /\ srvGone' = TRUE /\ s2cOpen' = FALSE
     /\ last' = NoEv
-    /\ UNCHANGED <<sh, sagr, rkind, rst, rerr, inq, ackSlot, quit, acked, flight, pending, full,
-                   sseq, aseq, lastSent, prevSent, lastPainted, ssize, paints, clip, deliv,
+    /\ UNCHANGED <<sh, sagr, rkind, rst, rerr, inq, ackSlot, quit, inFlight, pending, full,
+                   sseq, aseq, lastSent, sentGrids, unsentBase, ssize, paints, clip, deliv,
                    outbox, sbyes, safter, clientV, c2s, s2c, c2sOpen, cliGone>>
 
-\* "bridge output did not drain": only when the client has stopped reading.
 SrvDrainTimeout ==
     /\ sph = "draining" /\ outbox # <<>> /\ Len(s2c) = PipeCap
     /\ sph' = "done" /\ srvGone' = TRUE /\ s2cOpen' = FALSE /\ outbox' = <<>>
     /\ last' = NoEv
-    /\ UNCHANGED <<sh, sagr, rkind, rst, rerr, inq, ackSlot, quit, acked, flight, pending, full,
-                   sseq, aseq, lastSent, prevSent, lastPainted, ssize, paints, clip, deliv,
+    /\ UNCHANGED <<sh, sagr, rkind, rst, rerr, inq, ackSlot, quit, inFlight, pending, full,
+                   sseq, aseq, lastSent, sentGrids, unsentBase, ssize, paints, clip, deliv,
                    sbyes, safter, clientV, c2s, s2c, c2sOpen, cliGone>>
 
 (* ---------------------------------------------------------------- client *)
@@ -478,7 +471,6 @@ CliHello ==
     /\ UNCHANGED <<ch, cagr, cgrid, cseq, cpend, closeSent, inputs, resizes, bogus, bad, serverV,
                    pipeV>>
 
-\* The client's writer thread; a write to a gone server is dropped.
 CliWrite ==
     /\ cout # <<>> /\ ~cliGone /\ (srvGone \/ Len(c2s) < PipeCap)
     /\ c2s' = IF srvGone THEN c2s ELSE Append(c2s, Head(cout))
@@ -487,14 +479,11 @@ CliWrite ==
     /\ UNCHANGED <<ch, cph, cagr, cgrid, cseq, cpend, closeSent, inputs, resizes, bogus, cbyes,
                    cafter, bad, serverV, s2c, c2sOpen, s2cOpen, srvGone, cliGone>>
 
-\* The client's reader. A client that does not read concurrently does not read
-\* while it still has something to write: it is blocked in the write (BRIDGE-12).
 CliReads == /\ ~cliGone /\ cph \in {"await", "run"} /\ (ConcurrentClient \/ cout = <<>>)
 
 CliRecv ==
     /\ CliReads
-    /\ \/ \* the server's output ended
-          /\ s2c = <<>> /\ ~s2cOpen
+    /\ \/ /\ s2c = <<>> /\ ~s2cOpen
           /\ cph' = "done"
           /\ UNCHANGED <<s2c, cagr, cgrid, cseq, cout, cpend, bad, cbyes, cafter>>
        \/ /\ s2c # <<>>
@@ -517,7 +506,7 @@ CliRecv ==
              \/ /\ cph = "run" /\ m.k = "ClipboardRead"
                 /\ cpend' = cpend \cup {m.id}
                 /\ UNCHANGED <<cph, cagr, cgrid, cseq, cout, bad, cbyes, cafter>>
-             \/ /\ cph = "run" /\ m.k = "Hello"      \* a second Hello ends the session
+             \/ /\ cph = "run" /\ m.k = "Hello"
                 /\ cph' = "done"
                 /\ UNCHANGED <<cagr, cgrid, cseq, cout, cpend, bad, cbyes, cafter>>
              \/ /\ cph = "run" /\ m.k = "Frame"
@@ -533,12 +522,12 @@ CliRecv ==
                    IN IF valid
                          THEN /\ cgrid' = [size |-> m.size, cells |-> newcells, fv |-> newfv]
                               /\ cseq' = m.seq
-                              /\ IF cbyes >= 1     \* nothing follows a Bye
+                              /\ IF cbyes >= 1
                                     THEN UNCHANGED <<cout, cbyes, cafter>>
                                     ELSE /\ cout' = Append(cout, [k |-> "FrameAck", seq |-> m.seq])
                                          /\ SendC([k |-> "FrameAck"])
                               /\ UNCHANGED <<cph, bad>>
-                         ELSE /\ bad' = bad \cup {"frame"}      \* the client's checks refuse it
+                         ELSE /\ bad' = bad \cup {"frame"}
                               /\ IF cbyes >= 1
                                     THEN UNCHANGED <<cout, cbyes, cafter>>
                                     ELSE /\ cout' = Append(cout, Bye("Failed"))
@@ -549,7 +538,7 @@ CliRecv ==
     /\ UNCHANGED <<ch, closeSent, inputs, resizes, bogus, serverV, c2s, c2sOpen, s2cOpen, srvGone,
                    cliGone>>
 
-CliAnswer ==        \* the client answers a clipboard read, whenever it likes
+CliAnswer ==
     /\ cbyes = 0 /\ cph = "run" /\ ~cliGone
     /\ \E id \in cpend :
           (/\ cout' = Append(cout, [k |-> "ClipboardReply", id |-> id])
@@ -559,7 +548,6 @@ CliAnswer ==        \* the client answers a clipboard read, whenever it likes
     /\ UNCHANGED <<ch, cph, cagr, cgrid, cseq, closeSent, inputs, resizes, bogus, bad, serverV,
                    pipeV>>
 
-\* A window sends `Open` only when `open` was agreed (BRIDGE-4); the mutant names it unagreed.
 OpenMsgs == IF "open" \in (IF Mut = "OpenUnagreed" THEN ch.caps ELSE cagr.caps)
                 THEN {[k |-> "Open"]} ELSE {}
 
@@ -581,7 +569,6 @@ CliResize ==
     /\ UNCHANGED <<ch, cph, cagr, cgrid, cseq, cpend, closeSent, inputs, bogus, bad, serverV,
                    pipeV>>
 
-\* The window is closed (a request, not an end), or the client says Bye (its last message).
 CliClose ==
     /\ cbyes = 0 /\ cph = "run" /\ ~cliGone /\ ~closeSent
     /\ \E kind \in CloseKinds :
@@ -591,7 +578,6 @@ CliClose ==
     /\ last' = NoEv
     /\ UNCHANGED <<ch, cph, cagr, cgrid, cseq, cpend, inputs, resizes, bogus, bad, serverV, pipeV>>
 
-\* A faulty client: an acknowledgement of nothing or of a frame never sent, a second Hello, Resize 0.
 CliBogus ==
     /\ FaultyClient /\ cbyes = 0 /\ cph = "run" /\ ~cliGone /\ bogus < 1
     /\ \E m \in {[k |-> "FrameAck", seq |-> 0], [k |-> "FrameAck", seq |-> 9],
@@ -609,7 +595,6 @@ CliVanish ==
     /\ UNCHANGED <<ch, cagr, cgrid, cseq, cpend, closeSent, inputs, resizes, bogus, cbyes, cafter,
                    bad, serverV, c2s, s2c, s2cOpen, srvGone>>
 
-\* The client process ends once it has written what it had.
 CliExit ==
     /\ cph = "done" /\ cout = <<>> /\ ~cliGone
     /\ cliGone' = TRUE /\ c2sOpen' = FALSE
@@ -617,9 +602,8 @@ CliExit ==
     /\ UNCHANGED <<clientV, serverV, c2s, s2c, s2cOpen, srvGone>>
 
 (* ------------------------------------------------------------------- spec *)
-\* Both sides finished, or nothing is in flight anywhere: not a deadlock.
 Quiet == /\ \/ /\ c2s = <<>> /\ s2c = <<>> /\ outbox = <<>> /\ cout = <<>> /\ inq = <<>>
-            \/ sph = "done" /\ cliGone       \* both processes have exited
+            \/ sph = "done" /\ cliGone
          /\ last' = NoEv /\ UNCHANGED <<serverV, clientV, pipeV>>
 
 Next ==
@@ -632,9 +616,6 @@ Next ==
     \/ CliBogus \/ CliVanish \/ CliExit
     \/ Quiet
 
-\* Fairness: every thread runs when it can. The environment (the editor's paints, the
-\* window's input and close, a clipboard worker, timeouts, a faulty or vanishing client,
-\* and the client's answers) is not fair.
 Fair ==
     /\ WF_vars(SrvHello) /\ WF_vars(SrvHandshake) /\ WF_vars(SrvRefuse) /\ WF_vars(SrvRefuseBroken)
     /\ WF_vars(SrvExit) /\ WF_vars(SrvRead) /\ WF_vars(SrvReadPushQuit)
@@ -672,15 +653,16 @@ CapabilityRule ==
 \* BRIDGE-4, for the message: an `Open` is sent only when `open` was agreed (#409).
 OpenRule == \A m \in FromClient : m.k = "Open" => "open" \in AgreedAll
 
-\* BRIDGE-5: at most one frame is unacknowledged.
-AtMostOneInFlight == sseq - aseq <= 1 /\ (flight.size # 0 => sseq = aseq + 1)
+\* BRIDGE-5 (#1099): at most FrameCap frames unacknowledged, and every prefix before the
+\* last sent frame had fewer than ByteBudget bytes in flight; cumulative acks release all <= aseq.
+InFlightCountBound == Len(inFlight) <= FrameCap
+InFlightBytesBound ==
+    Len(inFlight) <= 1 \/ SumBytes(SubSeq(inFlight, 1, Len(inFlight) - 1)) < ByteBudget
+CumulativeAckReleases == \A i \in 1..Len(inFlight) : inFlight[i].seq > aseq
 
-\* BRIDGE-6 (and, through the diff base, BRIDGE-7): after the client applies frame k its grid
-\* equals the grid the server painted for frame k.
+\* BRIDGE-6 + BRIDGE-7: after the client applies frame k its grid equals sentGrids[k].
 ClientGridMatches ==
-    \/ cseq = 0
-    \/ cseq = sseq /\ cgrid = lastSent
-    \/ cseq = sseq - 1 /\ cgrid = prevSent
+    cseq = 0 \/ (cseq <= Len(sentGrids) /\ cgrid = sentGrids[cseq])
 
 \* The client's own checks never refuse a frame the server sent.
 ClientAcceptsEveryFrame == "frame" \notin bad
@@ -702,7 +684,7 @@ TypeOK ==
 
 (* ------------------------------------------------------------ properties *)
 \* BRIDGE-12, with both sides reading concurrently:
-AckedEventually == [](flight.size # 0 => <>(flight.size = 0 \/ sph = "done"))
+AckedEventually == [](inFlight # <<>> => <>(inFlight = <<>> \/ sph = "done"))
 PaintShown == [](pending.size # 0 => <>(pending.size = 0 \/ sph = "done"))
 CloseEnds == [](closeSent => <>(sph = "done"))
 

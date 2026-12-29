@@ -250,7 +250,7 @@ pub fn encode_logged(
     log: &WireLog,
 ) -> io::Result<Vec<u8>> {
     let bytes = encode(message)?;
-    log.record(Dir::Send, message)?;
+    log.record_encoded(Dir::Send, message, bytes.len())?;
     Ok(bytes)
 }
 

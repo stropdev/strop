@@ -43,6 +43,19 @@ impl WireLog {
     pub fn record(&self, dir: Dir, message: &impl Describe) -> io::Result<()> {
         self.line(Some(dir), message.describe())
     }
+    /// Record an encoded message, attaching its wire byte length to `Frame` records (#1099).
+    pub fn record_encoded(
+        &self,
+        dir: Dir,
+        message: &impl Describe,
+        wire_bytes: usize,
+    ) -> io::Result<()> {
+        let mut fields = message.describe();
+        if fields.get("kind").and_then(Value::as_str) == Some("Frame") {
+            fields.insert("bytes".into(), json!(wire_bytes));
+        }
+        self.line(Some(dir), fields)
+    }
     /// The end of the peer's output.
     pub fn record_eof(&self) -> io::Result<()> {
         let mut fields = Map::new();
