@@ -287,16 +287,16 @@ pub(crate) fn capture_save(editor: &Editor) -> Option<SaveRequest> {
 
 impl SaveRequest {
     /// Blocking I/O; schedule on a worker, not the async executor thread.
-    pub(crate) fn persist(self) -> Result<(), SessionError> {
+    pub(crate) fn persist(self, fs: &dyn strop_core::fs::LocalFsPort) -> Result<(), SessionError> {
         if let Some(mut session) = self.session {
             session.finish_capture();
             session.validate()?;
-            persistence::write(&self.path, &session, FORMAT)?;
+            persistence::write(fs, &self.path, &session, FORMAT)?;
         } else {
-            persistence::remove(&self.path)?;
+            persistence::remove(fs, &self.path)?;
         }
         match &self.recent {
-            Some((path, recent)) => recent::store(path, recent),
+            Some((path, recent)) => recent::store(fs, path, recent),
             None => Ok(()),
         }
     }
@@ -321,11 +321,15 @@ impl Session {
 
 /// Read/decode without an editor, suitable for a blocking worker.
 /// Missing state and disabled persistence are ordinary absence, not errors.
-pub fn load(base_dir: Option<&Path>, cwd: &Path) -> Result<Option<Session>, SessionError> {
+pub fn load(
+    fs: &dyn strop_core::fs::LocalFsPort,
+    base_dir: Option<&Path>,
+    cwd: &Path,
+) -> Result<Option<Session>, SessionError> {
     let Some(path) = session_path(base_dir, cwd) else {
         return Ok(None);
     };
-    let bytes = match persistence::read(&path) {
+    let bytes = match persistence::read(fs, &path) {
         Ok(bytes) => bytes,
         Err(SessionError::Io { source, .. }) if source.kind() == std::io::ErrorKind::NotFound => {
             return Ok(None)
@@ -370,8 +374,11 @@ impl Session {
             } else {
                 editor.cwd.join(&b.path)
             };
-            let mut buf =
-                crate::editor::io::open_startup_file(path.clone()).map_err(SessionError::Open)?;
+            let mut buf = crate::editor::io::open_startup_file(
+                editor.filesystem.local().port(),
+                path.clone(),
+            )
+            .map_err(SessionError::Open)?;
             if let Some(h) = &b.undo {
                 if content_hash(buf.text()) == b.undo_hash {
                     buf.restore_history(h.clone())?;
@@ -493,7 +500,12 @@ fn restore_jumps(
 }
 
 pub fn restore(editor: &mut Editor) -> Result<bool, SessionError> {
-    let Some(session) = load(editor.state_dir.as_deref(), &editor.cwd)? else {
+    let Some(session) = load(
+        editor.filesystem.local().as_port(),
+        editor.state_dir.as_deref(),
+        &editor.cwd,
+    )?
+    else {
         return Ok(false);
     };
     session.restore(editor)?;

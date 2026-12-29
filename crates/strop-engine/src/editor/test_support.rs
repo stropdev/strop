@@ -11,7 +11,8 @@ pub const PATIENCE: std::time::Duration = std::time::Duration::from_secs(30);
 /// A file opened as the startup read opens it (the shipping local read:
 /// a missing file is a new empty buffer carrying that path).
 pub fn open_buffer(path: impl AsRef<std::path::Path>) -> Result<strop_core::Buffer, String> {
-    super::io::open_startup_file(path.as_ref().to_path_buf())
+    let local = super::namespace::LocalFs::default();
+    super::io::open_startup_file(local.port(), path.as_ref().to_path_buf())
 }
 
 impl Editor {
@@ -556,6 +557,7 @@ pub mod git {
 
     static PROVIDED: OnceLock<Arc<dyn strop_git::port::Git>> = OnceLock::new();
     static PROVIDED_RUNTIME: OnceLock<Arc<dyn strop_core::worker::WorkerRuntime>> = OnceLock::new();
+    static PROVIDED_LOCAL_FS: OnceLock<Arc<dyn strop_core::fs::LocalFsPort>> = OnceLock::new();
 
     /// Name the Git service every editor built from now on in this test binary uses (the
     /// first call wins). The engine names no I/O crate, so a test that needs real
@@ -569,6 +571,11 @@ pub mod git {
         let _ = PROVIDED_RUNTIME.set(runtime);
     }
 
+    /// Name the local filesystem port every editor built from now on in this test binary uses.
+    pub fn provide_local_fs(local_fs: Arc<dyn strop_core::fs::LocalFsPort>) {
+        let _ = PROVIDED_LOCAL_FS.set(local_fs);
+    }
+
     /// The service [`provide`] named, if any.
     pub(crate) fn provided() -> Option<Arc<dyn strop_git::port::Git>> {
         PROVIDED.get().cloned()
@@ -577,6 +584,11 @@ pub mod git {
     /// The worker runtime [`provide_runtime`] named, if any.
     pub(crate) fn provided_runtime() -> Option<Arc<dyn strop_core::worker::WorkerRuntime>> {
         PROVIDED_RUNTIME.get().cloned()
+    }
+
+    /// The local filesystem port [`provide_local_fs`] named, if any.
+    pub(crate) fn provided_local_fs() -> Option<Arc<dyn strop_core::fs::LocalFsPort>> {
+        PROVIDED_LOCAL_FS.get().cloned()
     }
 
     /// A Git port double: it finds a repository wherever the editor asks, names it `main` at a

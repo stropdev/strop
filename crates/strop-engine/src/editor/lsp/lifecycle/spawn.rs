@@ -60,6 +60,7 @@ impl Editor {
             path: self.host_path(),
             transport: self.lsp_state.attach.transport.clone(),
             git: self.git_service(),
+            local: self.filesystem.local().clone(),
         };
         let cancelled = attach::AttachRecord {
             ticket,

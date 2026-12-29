@@ -2,13 +2,13 @@
 //! ([`LocalFs`]); SSH workspaces list, read and run reviewed file
 //! operations over the endpoint's SFTP session ([`remote::RemoteKernel`]).
 
+use strop_core::fs::batch::PreparedBatch;
+use strop_core::fs::Environment;
 use strop_core::worker::CancelToken;
 use strop_core::workspace::operation::{
     FsFailure, FsFailureKind, OperationIntent, StepOutcome, StepReceipt, VerifiedOutcome,
 };
 use strop_core::workspace::{EntryKind, Filesystem, ResourceLocation};
-use strop_host::fs::batch::PreparedBatch;
-use strop_host::fs::Environment;
 
 mod local;
 mod remote;
@@ -118,7 +118,7 @@ pub(crate) fn from_remote(
         });
     }
     Ok(Listed {
-        directory: strop_host::fs::assemble(location, entries)?,
+        directory: strop_core::fs::assemble(location, entries)?,
         connection: Some(listed.connection),
     })
 }
@@ -154,7 +154,7 @@ pub(crate) fn prepare(
     }))?;
     match namespace {
         Filesystem::Local => local.prepare(token, intents, environment),
-        Filesystem::Remote(endpoint) => strop_host::fs::batch::prepare(
+        Filesystem::Remote(endpoint) => strop_core::fs::batch::prepare(
             &RemoteKernel { client, endpoint },
             intents,
             environment,
@@ -178,7 +178,7 @@ pub(crate) fn execute(
     }));
     match namespace {
         Ok(Filesystem::Local) => local.execute(token, plan, contents),
-        Ok(Filesystem::Remote(endpoint)) => strop_host::fs::batch::execute(
+        Ok(Filesystem::Remote(endpoint)) => strop_core::fs::batch::execute(
             &RemoteKernel { client, endpoint },
             plan,
             contents,
@@ -214,7 +214,7 @@ pub(crate) fn verify(
         .map(|location| &location.filesystem)
     {
         Some(Filesystem::Local) => local.verify(token, receipt),
-        Some(Filesystem::Remote(endpoint)) => strop_host::fs::batch::verify(
+        Some(Filesystem::Remote(endpoint)) => strop_core::fs::batch::verify(
             &RemoteKernel {
                 client,
                 endpoint: endpoint.clone(),

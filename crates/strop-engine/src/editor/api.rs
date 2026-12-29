@@ -57,7 +57,11 @@ impl Editor {
     /// works without its memory.
     pub fn load_recent_files(&mut self) {
         if self.session_policy == crate::session::SessionPolicy::Automatic {
-            match crate::session::recent::load(self.state_dir.as_deref(), &self.cwd) {
+            match crate::session::recent::load(
+                self.filesystem.local().as_port(),
+                self.state_dir.as_deref(),
+                &self.cwd,
+            ) {
                 Ok(recent) => self.picker_ranking.recent = recent,
                 Err(error) => self.message = format!("recent files unavailable: {error}"),
             }

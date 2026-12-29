@@ -6,8 +6,8 @@
 //! complete checkpoint in place.
 
 use super::record::{
-    invalid, millis, CohortHeader, DraftOrigin, DraftRecord, Snapshot, SourceObservation,
-    WorkspaceBinding, FORMAT_VERSION,
+    invalid, CohortHeader, DraftOrigin, DraftRecord, Snapshot, SourceObservation, WorkspaceBinding,
+    FORMAT_VERSION,
 };
 use crate::session::{persistence, SessionError};
 use serde::{Deserialize, Serialize};
@@ -93,11 +93,11 @@ fn rope_bytes(rope: &ropey::Rope) -> Vec<u8> {
     bytes
 }
 
-fn observe(path: &Path) -> Option<SourceObservation> {
-    let metadata = std::fs::metadata(path).ok()?;
+fn observe(fs: &dyn strop_core::fs::LocalFsPort, path: &Path) -> Option<SourceObservation> {
+    let stat = fs.stat(path).ok()?;
     Some(SourceObservation {
-        modified_ms: metadata.modified().map_or(0, millis),
-        len: metadata.len(),
+        modified_ms: stat.modified_ms,
+        len: stat.len,
     })
 }
 
@@ -105,6 +105,7 @@ fn observe(path: &Path) -> Option<SourceObservation> {
 /// blocking step (source observation, byte materialization, staging,
 /// fsync) is off the input path.
 pub(crate) fn publish_cohort(
+    fs: &dyn strop_core::fs::LocalFsPort,
     path: &Path,
     cohort: u64,
     captured_ms: u64,
@@ -114,7 +115,7 @@ pub(crate) fn publish_cohort(
     let mut drafted = Vec::with_capacity(records.len());
     for record in records {
         let source = match &record.source {
-            RecordSource::Live(path) => path.as_deref().and_then(observe),
+            RecordSource::Live(path) => path.as_deref().and_then(|p| observe(fs, p)),
             RecordSource::Inherited(observed) => *observed,
         };
         drafted.push((record, source));
@@ -190,16 +191,14 @@ pub(crate) fn publish_cohort(
         + HEADER_LEN_BYTES
         + header.len() as u64
         + texts.iter().map(|text| text.len() as u64).sum::<u64>();
-    persistence::publish(path, |file| {
-        use std::io::Write;
-        file.write_all(&MAGIC)?;
-        file.write_all(&(header.len() as u64).to_le_bytes())?;
-        file.write_all(&header)?;
-        for text in &texts {
-            file.write_all(text)?;
-        }
-        file.sync_all()
-    })?;
+    let mut frame = Vec::with_capacity(total as usize);
+    frame.extend_from_slice(&MAGIC);
+    frame.extend_from_slice(&(header.len() as u64).to_le_bytes());
+    frame.extend_from_slice(&header);
+    for text in &texts {
+        frame.extend_from_slice(text);
+    }
+    persistence::publish_bytes(fs, path, &frame)?;
     Ok(Published {
         cohort,
         captured_ms,
@@ -228,8 +227,11 @@ pub(crate) fn publish_cohort(
 
 /// Read and validate the durable checkpoint. Missing state is ordinary
 /// absence, not an error.
-pub(crate) fn load(path: &Path) -> Result<Option<StoredCohort>, SessionError> {
-    let bytes = match persistence::read(path) {
+pub(crate) fn load(
+    fs: &dyn strop_core::fs::LocalFsPort,
+    path: &Path,
+) -> Result<Option<StoredCohort>, SessionError> {
+    let bytes = match persistence::read(fs, path) {
         Ok(bytes) => bytes,
         Err(SessionError::Io { source, .. }) if source.kind() == std::io::ErrorKind::NotFound => {
             return Ok(None)
@@ -272,6 +274,7 @@ pub(crate) fn load(path: &Path) -> Result<Option<StoredCohort>, SessionError> {
 /// A deliberate discard: republish the cohort without one record. The
 /// updated cohort comes back so the editor's surface stays truthful.
 pub(crate) fn discard(
+    fs: &dyn strop_core::fs::LocalFsPort,
     path: &Path,
     stored: &StoredCohort,
     index: usize,
@@ -308,15 +311,13 @@ pub(crate) fn discard(
     if total > persistence::MAX_BYTES {
         return Err(invalid("cohort exceeds the capture limit".into()));
     }
-    persistence::publish(path, |file| {
-        use std::io::Write;
-        file.write_all(&MAGIC)?;
-        file.write_all(&(header.len() as u64).to_le_bytes())?;
-        file.write_all(&header)?;
-        for text in &captured {
-            file.write_all(text)?;
-        }
-        file.sync_all()
-    })?;
+    let mut frame = Vec::with_capacity(total as usize);
+    frame.extend_from_slice(&MAGIC);
+    frame.extend_from_slice(&(header.len() as u64).to_le_bytes());
+    frame.extend_from_slice(&header);
+    for text in &captured {
+        frame.extend_from_slice(text);
+    }
+    persistence::publish_bytes(fs, path, &frame)?;
     Ok(kept)
 }

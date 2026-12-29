@@ -128,9 +128,11 @@ fn a_plan_source_that_links_out_of_its_scope_is_refused() {
     std::os::unix::fs::symlink(directory.path().join("secret.txt"), root.join("escape.txt"))
         .unwrap();
     let scope = strop_core::workspace::ResourceLocation::local(root.clone());
-    let inside = super::open::open_scoped_file(root.join("inside.txt"), scope.clone()).unwrap();
+    let local = crate::editor::namespace::LocalFs::default();
+    let inside =
+        super::open::open_scoped_file(&local, root.join("inside.txt"), scope.clone()).unwrap();
     assert_eq!(inside.text(), "inside\n");
-    let refused = super::open::open_scoped_file(root.join("escape.txt"), scope)
+    let refused = super::open::open_scoped_file(&local, root.join("escape.txt"), scope)
         .err()
         .expect("a link out of the scope is refused");
     assert!(refused.contains("outside the scope"), "{refused}");

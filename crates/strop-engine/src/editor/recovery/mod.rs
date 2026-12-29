@@ -463,6 +463,7 @@ impl Editor {
         let request = issued.id;
         self.recovery.in_flight = Some(request);
         let path = store::checkpoint_path(&base, &self.cwd);
+        let local = self.filesystem.local().clone();
         let tx = self.recovery.tx.clone();
         let job =
             crate::effect::EngineJob::spawning("io.recovery", &request, move |runtime, failure| {
@@ -487,6 +488,7 @@ impl Editor {
                             records,
                         } => {
                             match store::publish_cohort(
+                                local.as_port(),
                                 &path,
                                 cohort,
                                 captured_ms,
@@ -500,7 +502,7 @@ impl Editor {
                             }
                         }
                         Publication::Discard { stored, index } => {
-                            match store::discard(&path, &stored, index) {
+                            match store::discard(local.as_port(), &path, &stored, index) {
                                 Ok(kept) => {
                                     Outcome::Success(RecoveryReport::Discarded(Box::new(kept)))
                                 }
@@ -547,6 +549,7 @@ impl Editor {
         let request = issued.id;
         self.recovery.loading = Some(request);
         let path = store::checkpoint_path(&base, &self.cwd);
+        let local = self.filesystem.local().clone();
         let tx = self.recovery.tx.clone();
         let job = crate::effect::EngineJob::spawning(
             "io.recovery.load",
@@ -565,7 +568,7 @@ impl Editor {
                     move |outcome| {
                         tx.deliver(RecoveryDone { request, outcome });
                     },
-                    move |_| match store::load(&path) {
+                    move |_| match store::load(local.as_port(), &path) {
                         Ok(stored) => {
                             Outcome::Success(RecoveryReport::Loaded(stored.map(Box::new)))
                         }

@@ -572,7 +572,7 @@ fn disk_conflict(
 fn store_document(
     plan: strop_core::SavePlan,
     local: &crate::editor::namespace::LocalFs,
-    environment: &strop_host::fs::Environment,
+    environment: &strop_core::fs::Environment,
     close: bool,
     focus: u64,
     token: &worker::CancelToken,
@@ -584,7 +584,9 @@ fn store_document(
     let write_target = if plan.new_name {
         plan.target.clone()
     } else {
-        std::fs::canonicalize(&plan.target).unwrap_or_else(|_| plan.target.clone())
+        local
+            .canonicalize(&plan.target)
+            .unwrap_or_else(|_| plan.target.clone())
     };
     let mut bytes = Vec::with_capacity(plan.text.len_bytes());
     for chunk in plan.text.chunks() {
@@ -610,7 +612,7 @@ fn store_document(
             origin: plan.origin.clone(),
             target: plan.target.clone(),
             write_target: write_target.clone(),
-            canonical: canonical_spelling(&write_target),
+            canonical: canonical_spelling(local, &write_target),
             close,
             force: plan.force,
             focus,
@@ -642,7 +644,7 @@ fn store_document(
             Outcome::Success(SaveOutcome::Written(SaveReceipt::from_store(
                 plan.origin.clone(),
                 plan.target.clone(),
-                canonical_spelling(&write_target),
+                canonical_spelling(local, &write_target),
                 plan.revision,
                 stamp,
             )))
@@ -665,12 +667,16 @@ fn store_document(
 /// `path` with its symlinks resolved: the file's own when it exists,
 /// else its directory's with the name kept (a store that is not yet
 /// confirmed), else `path` as given. Worker side only.
-fn canonical_spelling(path: &std::path::Path) -> PathBuf {
-    if let Ok(canonical) = std::fs::canonicalize(path) {
+fn canonical_spelling(
+    local: &crate::editor::namespace::LocalFs,
+    path: &std::path::Path,
+) -> PathBuf {
+    if let Ok(canonical) = local.canonicalize(path) {
         return canonical;
     }
     match (path.parent(), path.file_name()) {
-        (Some(parent), Some(name)) => std::fs::canonicalize(parent)
+        (Some(parent), Some(name)) => local
+            .canonicalize(parent)
             .map(|parent| parent.join(name))
             .unwrap_or_else(|_| path.to_path_buf()),
         _ => path.to_path_buf(),

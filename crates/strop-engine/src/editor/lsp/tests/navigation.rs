@@ -571,7 +571,8 @@ while True:
         ),
     )
     .unwrap();
-    crate::session::trust(Some(&state), &root).unwrap();
+    let local = crate::editor::namespace::LocalFs::default();
+    crate::session::trust(local.as_port(), Some(&state), &root).unwrap();
 
     let mut buffer = Buffer::from_text("fn main() {}\n");
     buffer.path = Some(root.join("main.rs"));

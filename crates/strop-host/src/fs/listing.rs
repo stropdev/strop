@@ -3,16 +3,15 @@
 //! normalization. Only native entry names become child locations.
 use crate::fs::{failure, io_failure, ExecutionContext, NamespaceView};
 use std::path::Path;
-use strop_core::fs::{ListedDirectory, ObservedEntry};
+pub use strop_core::fs::assemble;
+use strop_core::fs::listing::{sort_entries, ENTRY_LIMIT, NAME_BYTES_LIMIT};
+use strop_core::fs::ListedDirectory;
 use strop_core::worker::CancelToken;
 use strop_core::workspace::operation::{FsFailure, FsFailureKind};
 use strop_core::workspace::{
-    DirectoryEntry, DirectorySnapshot, EntryKind, EntryName, Filesystem, ListingState, Observation,
+    DirectoryEntry, DirectorySnapshot, EntryKind, EntryName, ListingState, Observation,
     ResourceLocation,
 };
-
-const ENTRY_LIMIT: usize = 100_000;
-const NAME_BYTES_LIMIT: usize = 16 * 1024 * 1024;
 
 /// List the admitted native namespace. Detached namespaces are identity-only
 /// data to this kernel: their listings arrive through the client's transport
@@ -39,53 +38,6 @@ pub fn list(
             ),
         )),
     }
-}
-
-/// Validate, bound and normalize a detached namespace's decoded listing.
-/// The native namespace lists itself through [`list`]; assembling one from
-/// decoded data would bypass native observation and is refused.
-pub fn assemble(
-    location: ResourceLocation,
-    source: Vec<ObservedEntry>,
-) -> Result<ListedDirectory, FsFailure> {
-    if matches!(location.filesystem, Filesystem::Local) {
-        return Err(failure(
-            FsFailureKind::Protocol,
-            "the native namespace lists through the kernel, not decoded data",
-        ));
-    }
-    let mut entries = Vec::with_capacity(source.len().min(ENTRY_LIMIT));
-    let mut state = ListingState::Complete;
-    let mut bytes = 0;
-    for entry in source {
-        if crate::fs::guard::reserved(Path::new(&entry.name)) {
-            continue;
-        }
-        bytes += entry.name.as_encoded_bytes().len();
-        if entries.len() == ENTRY_LIMIT || bytes > NAME_BYTES_LIMIT {
-            state = ListingState::Limited {
-                limit: entries.len(),
-            };
-            break;
-        }
-        let mut observation = Observation::unknown(entry.kind);
-        observation.size = entry.size;
-        observation.permissions = entry.permissions;
-        entries.push(DirectoryEntry {
-            name: EntryName::new(entry.name.into())
-                .map_err(|error| failure(FsFailureKind::Protocol, error.to_string()))?,
-            observation,
-            error: None,
-        });
-    }
-    sort_entries(&mut entries)?;
-    Ok(ListedDirectory {
-        snapshot: DirectorySnapshot {
-            location,
-            entries: entries.into(),
-            state,
-        },
-    })
 }
 
 fn list_local(
@@ -172,21 +124,4 @@ pub(crate) fn file_kind(kind: std::fs::FileType) -> EntryKind {
         return EntryKind::CharacterDevice;
     }
     EntryKind::Unknown
-}
-
-pub(crate) fn sort_entries(entries: &mut [DirectoryEntry]) -> Result<(), FsFailure> {
-    let mut seen = std::collections::HashSet::with_capacity(entries.len());
-    if entries.iter().any(|entry| !seen.insert(&entry.name)) {
-        return Err(failure(
-            FsFailureKind::Protocol,
-            "directory listing contains duplicate native names",
-        ));
-    }
-    drop(seen);
-    entries.sort_unstable_by(|a, b| {
-        let group =
-            |entry: &DirectoryEntry| usize::from(entry.observation.kind != EntryKind::Directory);
-        group(a).cmp(&group(b)).then_with(|| a.name.cmp(&b.name))
-    });
-    Ok(())
 }

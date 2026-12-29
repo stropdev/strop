@@ -336,7 +336,10 @@ mod tests {
         assert_eq!(resolved.root, root);
         let spec = strop_lsp::registry::for_extension(".rs", &resolved.languages).unwrap();
         assert!(spec.project_executable);
-        assert!(super::super::trust_refusal(&spec, None, &resolved.root).is_some());
+        let local = crate::editor::namespace::LocalFs::default();
+        assert!(
+            super::super::trust_refusal(local.as_port(), &spec, None, &resolved.root).is_some()
+        );
     }
 
     #[test]

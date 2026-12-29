@@ -225,6 +225,8 @@ pub(crate) trait Port: Send + Sync {
     /// Without one, a source run fails as unavailable and nothing observes a
     /// project.
     fn set_picker_io(&self, _io: Arc<dyn strop_picker::io::PickerIo>) {}
+    /// Install the local filesystem port used for bounded preview reads (#500).
+    fn set_local_fs(&self, _fs: Arc<dyn strop_core::fs::LocalFsPort>) {}
     /// The installed file system access, for work that runs off the port.
     fn picker_io(&self) -> Option<Arc<dyn strop_picker::io::PickerIo>> {
         None

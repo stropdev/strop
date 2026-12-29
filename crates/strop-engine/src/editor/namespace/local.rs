@@ -1,62 +1,69 @@
-//! The local filesystem, in process (plan 0090 §2): observation, listing,
-//! reads and the checked operation kernel of `strop-fs`, called directly
-//! on jobs. One execution context per editor binds every prepared plan to
-//! this process; nothing here runs on input or render.
+//! The local filesystem behind [`strop_core::fs::LocalFsPort`] (#500):
+//! observation, listing, reads, checked file operations, watching, and atomic
+//! state persistence, called on jobs through the installed host port.
 use std::collections::HashMap;
+use std::io;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use strop_core::fs::batch::PreparedBatch;
+use strop_core::fs::notify::NotifyConfig;
+use strop_core::fs::{Environment, FileStat, LocalFsPort, WatcherPort};
 use strop_core::worker::CancelToken;
 use strop_core::workspace::operation::{
     FsFailure, FsFailureKind, LocatedObservation, OperationIntent, PreparedOperation, StepOutcome,
     StepReceipt, VerifiedOutcome,
 };
-use strop_core::workspace::{DirectorySnapshot, EntryKind, ResourceLocation};
-use strop_host::fs::batch::PreparedBatch;
-use strop_host::fs::{Environment, ExecutionContext};
+use strop_core::workspace::{DirectorySnapshot, ResourceLocation};
 
-/// The editor's one local execution context. Cloning shares it.
+/// The editor's handle to the installed local filesystem port. Cloning shares it.
 #[derive(Clone)]
 pub(crate) struct LocalFs {
-    context: Arc<ExecutionContext>,
+    port: Arc<dyn LocalFsPort>,
 }
 
 impl Default for LocalFs {
     fn default() -> Self {
-        Self {
-            context: Arc::new(ExecutionContext::native()),
-        }
+        let port: Arc<dyn LocalFsPort> = {
+            #[cfg(test)]
+            {
+                crate::editor::test_support::git::provided_local_fs()
+                    .unwrap_or_else(strop_host::fs::local_fs_port)
+            }
+            #[cfg(all(not(test), feature = "test-support"))]
+            {
+                crate::editor::test_support::git::provided_local_fs()
+                    .unwrap_or_else(|| Arc::new(strop_core::fs::UnavailableLocalFs))
+            }
+            #[cfg(all(not(test), not(feature = "test-support")))]
+            {
+                Arc::new(strop_core::fs::UnavailableLocalFs)
+            }
+        };
+        Self { port }
     }
 }
 
 impl LocalFs {
-    /// Each location's observation. A valid symlink reports its target's
-    /// observation; a broken one reports the link itself, so the opener
-    /// keeps its typed "target unavailable" outcome instead of a new file.
+    pub(crate) fn new(port: Arc<dyn LocalFsPort>) -> Self {
+        Self { port }
+    }
+
+    pub(crate) fn port(&self) -> Arc<dyn LocalFsPort> {
+        self.port.clone()
+    }
+
+    pub(crate) fn as_port(&self) -> &dyn LocalFsPort {
+        &*self.port
+    }
+
+    /// Each location's observation.
     pub(crate) fn observe(
         &self,
         token: &CancelToken,
         locations: &[ResourceLocation],
     ) -> Result<Vec<LocatedObservation>, FsFailure> {
-        let mut observations = Vec::with_capacity(locations.len());
-        for location in locations {
-            self.context.admit(location)?;
-            let value = strop_host::fs::observe(&location.path, false, false, token)?;
-            let value = match value {
-                Some(observation) if observation.kind == EntryKind::SymbolicLink => {
-                    match std::fs::canonicalize(&location.path) {
-                        Ok(target) => strop_host::fs::observe(&target, false, false, token)?
-                            .or(Some(observation)),
-                        Err(_) => Some(observation),
-                    }
-                }
-                other => other,
-            };
-            observations.push(LocatedObservation {
-                location: location.clone(),
-                value,
-            });
-        }
-        Ok(observations)
+        self.port.observe(token, locations)
     }
 
     pub(crate) fn list(
@@ -64,19 +71,17 @@ impl LocalFs {
         token: &CancelToken,
         location: &ResourceLocation,
     ) -> Result<DirectorySnapshot, FsFailure> {
-        Ok(strop_host::fs::list(&self.context, location, token)?.snapshot)
+        self.port.list(token, location)
     }
 
-    /// The one read of user file content: the whole file as text with the
-    /// observation of the descriptor it came from (`strop_host::fs::read`).
-    /// `Ok(None)`: nothing is there.
+    /// The one read of user file content. `Ok(None)`: nothing is there.
     pub(crate) fn read(
         &self,
         token: &CancelToken,
         location: &ResourceLocation,
         limits: strop_core::fs::Limits,
     ) -> Result<Option<strop_core::fs::Read>, FsFailure> {
-        strop_host::fs::read(&self.context, location, limits, token)
+        self.port.read(token, location, limits)
     }
 
     /// Prepare one reviewed batch under `environment` (its trash roots).
@@ -86,7 +91,7 @@ impl LocalFs {
         intents: &[OperationIntent],
         environment: &Environment,
     ) -> Result<PreparedBatch, FsFailure> {
-        strop_host::fs::batch::prepare(&*self.context, intents, environment, token)
+        self.port.prepare(token, intents, environment)
     }
 
     /// Execute one prepared batch; `contents` are the frozen buffer texts
@@ -97,7 +102,7 @@ impl LocalFs {
         plan: &PreparedBatch,
         contents: &HashMap<usize, ropey::Rope>,
     ) -> Vec<StepReceipt> {
-        strop_host::fs::batch::execute(&*self.context, plan, contents, token)
+        self.port.execute(token, plan, contents)
     }
 
     pub(crate) fn verify(
@@ -105,7 +110,23 @@ impl LocalFs {
         token: &CancelToken,
         receipt: &StepReceipt,
     ) -> Result<VerifiedOutcome, FsFailure> {
-        strop_host::fs::batch::verify(&*self.context, receipt, token)
+        self.port.verify(token, receipt)
+    }
+
+    pub(crate) fn canonicalize(&self, path: &Path) -> io::Result<PathBuf> {
+        self.port.canonicalize(path)
+    }
+
+    pub(crate) fn stat(&self, path: &Path) -> io::Result<FileStat> {
+        self.port.stat(path)
+    }
+
+    pub(crate) fn start_watcher(
+        &self,
+        scope: &ResourceLocation,
+        config: NotifyConfig,
+    ) -> Result<Box<dyn WatcherPort>, String> {
+        self.port.start_watcher(scope, config)
     }
 
     /// Prepare one document Store: the admitted step (its destination
@@ -165,6 +186,6 @@ impl LocalFs {
         token: &CancelToken,
         receipt: &StepReceipt,
     ) -> Result<VerifiedOutcome, FsFailure> {
-        strop_host::fs::batch::verify_recovered(&self.context, receipt, token)
+        self.port.verify_recovered(token, receipt)
     }
 }

@@ -36,9 +36,7 @@ fn wq_never_closes_a_failed_save() {
     // open and dirty — closing would be silent data loss.
     let dir = tempfile::tempdir().unwrap();
     let f = file(&dir, "wq.txt", "one\n");
-    let mut d = Drive::of(Editor::new(
-        strop_engine::editor::test_support::open_buffer(&f).unwrap(),
-    ));
+    let mut d = Drive::of(Editor::new(crate::support::open_buffer(&f).unwrap()));
     d.keys("ix<esc>");
     std::fs::write(&f, "external\n").unwrap();
     std::fs::File::options()

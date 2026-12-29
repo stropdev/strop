@@ -33,6 +33,13 @@ impl host::Frontend for Drive {
     }
 }
 
+/// Open a file on disk through the host local filesystem port for behaviour tests.
+pub fn open_buffer(path: impl AsRef<std::path::Path>) -> Result<Buffer, String> {
+    strop_engine::editor::test_support::git::provide_runtime(strop_server::git::worker_runtime());
+    strop_engine::editor::test_support::git::provide_local_fs(strop_server::git::local_fs());
+    strop_engine::editor::test_support::open_buffer(path)
+}
+
 impl Drive {
     pub fn new(text: &str) -> Self {
         Self::of(Editor::new(Buffer::from_text(text)))

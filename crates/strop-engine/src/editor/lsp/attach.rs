@@ -237,6 +237,8 @@ pub(crate) struct DiscoverInput {
     pub transport: Arc<Mutex<HashMap<ServerId, LiveTransport>>>,
     /// Finds the repository a remote attach roots in.
     pub git: Arc<dyn strop_git::port::Git>,
+    /// Local filesystem port for reading the trust store (#500).
+    pub local: crate::editor::namespace::LocalFs,
 }
 
 /// Native discovery, dispatched by target: local layers → spec →
@@ -284,6 +286,7 @@ fn discover_local(
         xdg,
         path,
         transport,
+        local,
         ..
     } = input;
     let resolved = match member {
@@ -339,7 +342,7 @@ fn discover_local(
     let name = spec.name.to_string();
     // The actual selected configuration root owns the command, never the
     // spelling of an enclosing project or a sibling with that name.
-    if let Some(outcome) = trust_refusal(&spec, state_dir.as_deref(), &root) {
+    if let Some(outcome) = trust_refusal(local.as_port(), &spec, state_dir.as_deref(), &root) {
         return refused(outcome, name, root);
     }
     // The executability check is pure metadata (0033 §3): no process is
@@ -419,6 +422,7 @@ fn discover_local(
 }
 
 fn trust_refusal(
+    fs: &dyn strop_core::fs::LocalFsPort,
     spec: &ServerSpec<'_>,
     state_dir: Option<&std::path::Path>,
     root: &std::path::Path,
@@ -426,7 +430,7 @@ fn trust_refusal(
     if !spec.project_executable {
         return None;
     }
-    match crate::session::is_trusted(state_dir, root) {
+    match crate::session::is_trusted(fs, state_dir, root) {
         Ok(true) => None,
         Ok(false) => Some(AttachDecision::TrustRequired {
             command: spec.command.to_string(),
@@ -462,6 +466,7 @@ mod tests {
             path: None,
             transport: Arc::new(Mutex::new(HashMap::new())),
             git: Arc::new(strop_git::port::Unavailable),
+            local: crate::editor::namespace::LocalFs::default(),
         }
     }
 

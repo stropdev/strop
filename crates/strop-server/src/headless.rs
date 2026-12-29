@@ -168,6 +168,7 @@ mod script_tests {
             crate::editor::Editor::new_in(strop_core::Buffer::from_text(""), cwd.clone());
         editor.set_worker_runtime(strop_host::worker::runtime());
         editor.set_process_port(strop_host::process::port());
+        editor.set_local_fs(strop_host::fs::local_fs_port());
         editor.set_trace_sink(strop_host::trace::global_events());
         editor.set_tape_sink(strop_host::trace::global_sink());
         editor.set_host_env(strop_engine::effect::HostEnv {

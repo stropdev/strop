@@ -10,7 +10,7 @@ homepage.workspace = true
 
 [features]
 # test-support forwards the trace and syntax test helpers to dependents' tests.
-test-support = ["strop-core/test-support", "strop-syntax/test-support", "strop-host/test-support"]
+test-support = ["strop-core/test-support", "strop-syntax/test-support", "strop-host/test-support", "dep:tempfile"]
 [dependencies]
 strop-host = { path = "../strop-host" }
 strop-kernel = { path = "../strop-kernel" }
@@ -30,7 +30,7 @@ regex = "1"
 nucleo-matcher = "0.3"
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"
-tempfile = "3"
+tempfile = { version = "3", optional = true }
 thiserror = "2"
 sha2 = "0.10"
 parking_lot = "0.12"
@@ -42,6 +42,7 @@ strop-remote = { path = "../strop-remote" }
 strop-core = { path = "../strop-core", features = ["test-support"] }
 strop-syntax = { path = "../strop-syntax", features = ["test-support"] }
 ratatui = "0.29"
+tempfile = "3"
 
 # 0057 VF11: Loom-instrumented coordination campaigns over the REAL
 # bounded event channel (editor/events/channel.rs). Runs as

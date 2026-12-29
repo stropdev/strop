@@ -10,9 +10,11 @@ mod context;
 mod environment;
 mod listing;
 mod observation;
+mod port;
 mod read;
 pub use context::{ExecutionContext, NamespaceView};
 pub use environment::Environment;
+pub use port::{local_fs_port, publish_state_with, HostLocalFs};
 #[cfg(test)]
 mod adversarial;
 mod attributes;

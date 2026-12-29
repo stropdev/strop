@@ -39,17 +39,21 @@ impl Fixture {
         path
     }
     fn stored_labels(&self) -> Vec<String> {
-        store::load(&store::checkpoint_path(&self.state, &self.cwd))
-            .unwrap()
-            .map(|cohort| {
-                cohort
-                    .header
-                    .records
-                    .iter()
-                    .map(|record| record.origin.label())
-                    .collect()
-            })
-            .unwrap_or_default()
+        let local = crate::editor::namespace::LocalFs::default();
+        store::load(
+            local.as_port(),
+            &store::checkpoint_path(&self.state, &self.cwd),
+        )
+        .unwrap()
+        .map(|cohort| {
+            cohort
+                .header
+                .records
+                .iter()
+                .map(|record| record.origin.label())
+                .collect()
+        })
+        .unwrap_or_default()
     }
     /// A session that edited `a.txt` ("alpha" → "lpha") and crashed.
     fn crashed_draft(&self) -> PathBuf {
@@ -248,9 +252,13 @@ fn offer_age_and_comparison_replay_after_the_checkpoint_is_gone() {
     use strop_core::worker::Outcome;
     let fixture = fixture();
     let file = fixture.crashed_draft();
-    let stored = store::load(&store::checkpoint_path(&fixture.state, &fixture.cwd))
-        .unwrap()
-        .unwrap();
+    let local = crate::editor::namespace::LocalFs::default();
+    let stored = store::load(
+        local.as_port(),
+        &store::checkpoint_path(&fixture.state, &fixture.cwd),
+    )
+    .unwrap()
+    .unwrap();
     let mut source = Buffer::from_text("alpha\n");
     source.path = Some(file);
     let mut e = Editor::new_in(source, fixture.cwd.clone());

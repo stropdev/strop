@@ -127,6 +127,7 @@ impl Session {
     pub fn live(mut editor: Editor) -> (Self, RequestSender) {
         editor.set_worker_runtime(strop_host::worker::runtime());
         editor.set_process_port(strop_host::process::port());
+        editor.set_local_fs(strop_host::fs::local_fs_port());
         editor.set_trace_sink(strop_host::trace::global_events());
         if !editor.tape().is_replay() {
             editor.set_tape_sink(strop_host::trace::global_sink());
@@ -149,6 +150,7 @@ impl Session {
     pub fn scripted_with_sender(mut editor: Editor, delivery: Delivery) -> (Self, EventSender) {
         editor.set_worker_runtime(strop_host::worker::runtime());
         editor.set_process_port(strop_host::process::port());
+        editor.set_local_fs(strop_host::fs::local_fs_port());
         editor.set_trace_sink(strop_host::trace::global_events());
         let (app_tx, app) = channel();
         editor.connect_events(Arc::new(AppLane::new(app_tx.clone())));

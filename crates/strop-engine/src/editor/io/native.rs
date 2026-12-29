@@ -96,6 +96,7 @@ impl Editor {
         };
         let operation = ticket.key.operation.clone();
         let tx = self.io.tx.clone();
+        let local = self.filesystem.local().clone();
         let recorded = ticket.key.clone();
         let job = crate::effect::EngineJob::worker(
             "io.native",
@@ -123,13 +124,13 @@ impl Editor {
                             .unwrap_or_else(|| {
                                 strop_lsp::registry::workspace_root(directory, &cwd)
                             });
-                        match crate::session::trust(state_dir.as_deref(), &root) {
+                        match crate::session::trust(local.as_port(), state_dir.as_deref(), &root) {
                             Ok(()) => Outcome::Success(NativeResult::Trusted(root)),
                             Err(error) => Outcome::failed(FailureKind::Io, error.to_string()),
                         }
                     }
-                    Operation::Directory { path } => match std::fs::canonicalize(&path) {
-                        Ok(directory) if directory.is_dir() => {
+                    Operation::Directory { path } => match local.canonicalize(&path) {
+                        Ok(directory) if local.stat(&directory).is_ok_and(|stat| stat.is_dir) => {
                             Outcome::Success(NativeResult::Directory(directory))
                         }
                         Ok(_) => Outcome::failed(

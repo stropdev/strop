@@ -88,6 +88,7 @@ impl Editor {
             }
         }
         let tx = self.io.tx.clone();
+        let local = self.filesystem.local().clone();
         let runtime = self.scheduler.runtime();
         let handle = strop_core::worker::spawn_with(
             &*runtime,
@@ -101,7 +102,7 @@ impl Editor {
                     })),
                 );
             },
-            move |_| match crate::session::remotes::remember(&root, directory) {
+            move |_| match crate::session::remotes::remember(local.as_port(), &root, directory) {
                 Ok(()) => Outcome::Success(()),
                 Err(error) => Outcome::failed(FailureKind::Io, error.to_string()),
             },

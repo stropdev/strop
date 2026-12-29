@@ -12,6 +12,7 @@ fn ctrl_c_toggles_whole_selected_lines_and_undo_restores_once() {
         std::fs::write(&path, "  one\n\n  two\n").unwrap();
         let mut e = Editor::new(Buffer::from_text(""));
         e.set_worker_runtime(strop_host::worker::runtime());
+        e.set_local_fs(strop_host::fs::local_fs_port());
         e.open_fixture(&path).unwrap();
         e.feed_text("V2j");
         e.feed(strop_core::frontend_input::Key::CtrlC);
@@ -38,6 +39,7 @@ fn visual_ctrl_c_expands_partial_lines_and_refuses_unknown_languages() {
     std::fs::write(&path, "one\ntwo\nthree\n").unwrap();
     let mut e = Editor::new(Buffer::from_text(""));
     e.set_worker_runtime(strop_host::worker::runtime());
+    e.set_local_fs(strop_host::fs::local_fs_port());
     e.open_fixture(&path).unwrap();
     e.feed_text("vjl");
     e.feed(strop_core::frontend_input::Key::CtrlC);
@@ -60,6 +62,7 @@ fn visual_comments_preserve_crlf_and_only_uncomment_complete_runs() {
     std::fs::write(&path, "// one\r\n//two\r\nthree\r\n").unwrap();
     let mut e = Editor::new(Buffer::from_text(""));
     e.set_worker_runtime(strop_host::worker::runtime());
+    e.set_local_fs(strop_host::fs::local_fs_port());
     e.open_fixture(&path).unwrap();
     e.feed_text("V2j");
     e.feed(strop_core::frontend_input::Key::CtrlC);

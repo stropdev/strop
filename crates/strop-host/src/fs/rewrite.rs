@@ -2,7 +2,7 @@
 //! the file's mtime, the write is the same Store step as `:w` (staged
 //! beside the target, synced, renamed over it, mode and attributes kept)
 //! conditional on that mtime. A crash or a full disk leaves the original.
-use crate::fs::{Environment, ExecutionContext};
+use crate::fs::ExecutionContext;
 use std::io::Read;
 use std::path::Path;
 use strop_core::worker::CancelToken;
@@ -66,7 +66,12 @@ fn store(
     let text = ropey::Rope::from_str(&text);
     let context = ExecutionContext::native();
     let (token, _owner) = CancelToken::standalone();
-    let mut plan = crate::fs::batch::prepare(&context, &[intent], &Environment::capture(), &token)?;
+    let mut plan = crate::fs::batch::prepare(
+        &context,
+        &[intent],
+        &crate::fs::environment::capture_environment(),
+        &token,
+    )?;
     if let Some(refusal) = plan.refused.pop() {
         return Err(refusal.failure);
     }

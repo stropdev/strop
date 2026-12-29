@@ -32,11 +32,15 @@ pub(super) fn path(base_dir: Option<&Path>, cwd: &Path) -> Option<PathBuf> {
 }
 
 /// Missing state is an empty record, not an error.
-pub fn load(base_dir: Option<&Path>, cwd: &Path) -> Result<RecentFiles, SessionError> {
+pub fn load(
+    fs: &dyn strop_core::fs::LocalFsPort,
+    base_dir: Option<&Path>,
+    cwd: &Path,
+) -> Result<RecentFiles, SessionError> {
     let Some(path) = path(base_dir, cwd) else {
         return Ok(RecentFiles::default());
     };
-    let bytes = match persistence::read(&path) {
+    let bytes = match persistence::read(fs, &path) {
         Ok(bytes) => bytes,
         Err(SessionError::Io { source, .. }) if source.kind() == std::io::ErrorKind::NotFound => {
             return Ok(RecentFiles::default())
@@ -50,10 +54,14 @@ pub fn load(base_dir: Option<&Path>, cwd: &Path) -> Result<RecentFiles, SessionE
     Ok(recent)
 }
 
-pub(super) fn store(path: &Path, recent: &RecentFiles) -> Result<(), SessionError> {
+pub(super) fn store(
+    fs: &dyn strop_core::fs::LocalFsPort,
+    path: &Path,
+    recent: &RecentFiles,
+) -> Result<(), SessionError> {
     let stored = Stored {
         version: FORMAT,
         recent: Cow::Borrowed(recent),
     };
-    persistence::write(path, &stored, FORMAT)
+    persistence::write(fs, path, &stored, FORMAT)
 }

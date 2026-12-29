@@ -8,7 +8,6 @@ use strop_core::fs::notify::{NotifyConfig, Subscription};
 use strop_core::id::DocumentId;
 use strop_core::worker::{CancelReason, CancelToken, FailureKind, Outcome};
 use strop_core::workspace::ResourceLocation;
-use strop_host::fs::notify::NotifyManager;
 
 use super::super::io::Opened;
 use super::super::{Document, Editor};
@@ -105,24 +104,27 @@ pub(super) fn reload_run(
 }
 
 /// The watcher thread's body: subscribe, settle onto the notify queue, then pump hints there
-/// until stopped. It owns the inotify manager.
+/// until stopped. It owns the host watcher handle.
 fn watch(
+    local: &crate::editor::namespace::LocalFs,
     scope: &ResourceLocation,
     queue: &NotifyQueue,
     trace_sink: &dyn strop_core::trace::EventSink,
     cancel: &CancelToken,
 ) -> Outcome<()> {
-    let root = std::fs::canonicalize(&scope.path).unwrap_or_else(|_| scope.path.clone());
+    let root = local
+        .canonicalize(&scope.path)
+        .unwrap_or_else(|_| scope.path.clone());
     let owned_trace = trace_sink.active_path().and_then(|path| {
         path.strip_prefix(&root)
             .ok()
             .map(|relative| strop_core::workspace::addr::uri::path_bytes(relative).to_vec())
     });
-    let mut manager = NotifyManager::new(NotifyConfig::default());
-    let subscription = match manager.subscribe(scope, true) {
-        Ok(subscription) => subscription,
-        Err(error) => return Outcome::failed(FailureKind::Unavailable, error.to_string()),
+    let mut watcher = match local.start_watcher(scope, NotifyConfig::default()) {
+        Ok(watcher) => watcher,
+        Err(error) => return Outcome::failed(FailureKind::Unavailable, error),
     };
+    let subscription = watcher.subscription();
     // Suppress the capture's own writes before even the first hints can land.
     queue.set_owned_trace(owned_trace.clone().map(|path| (subscription, path)));
     queue.push_record(Record::Settled(Outcome::Success(SubscribedScope {
@@ -132,9 +134,9 @@ fn watch(
     })));
     queue.wake();
     while !cancel.is_cancelled() {
-        let events = match manager.poll(Some(WATCH_TICK)).and_then(|_| manager.drain()) {
+        let events = match watcher.poll(WATCH_TICK) {
             Ok(events) => events,
-            Err(error) => return Outcome::failed(FailureKind::Io, error.to_string()),
+            Err(error) => return Outcome::failed(FailureKind::Io, error),
         };
         let mut queued = false;
         for event in events {
@@ -173,6 +175,7 @@ impl Editor {
         let report = queue.clone();
         let scope = ResourceLocation::local(self.cwd.clone());
         let recorded = scope.clone();
+        let local = self.filesystem.local().clone();
         let job = EngineJob::worker(
             "notify.start",
             &recorded,
@@ -188,7 +191,7 @@ impl Editor {
                     report.wake();
                 }
             },
-            move |cancel| watch(&scope, &queue, &*trace_sink, &cancel),
+            move |cancel| watch(&local, &scope, &queue, &*trace_sink, &cancel),
         );
         self.launch_engine_job(id, job);
     }

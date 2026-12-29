@@ -1891,8 +1891,36 @@
       }
     },
     "strop_engine::editor::events::types::Completion": {
-      "sha256": "7258f670b2e46fa5a24b7eda8b08b78d7d08a35e83e9935800f2f94c03715d7d",
+      "sha256": "214051e2fbb6e43da33c956cdee5ac17c1897ebe6a113635f8b1fad64c9ca788",
       "covered_adts": {
+        "strop_core::fs::batch::PreparedBatch": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "PreparedBatch",
+              "fields": [
+                {
+                  "name": "steps",
+                  "ty": "std::vec::Vec<workspace::operation::PreparedOperation>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "strop_core::workspace::operation::PreparedOperation"
+                  ]
+                },
+                {
+                  "name": "refused",
+                  "ty": "std::vec::Vec<workspace::operation::OperationRefusal>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "strop_core::workspace::operation::OperationRefusal"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
         "strop_core::id::BufferRevision": {
           "kind": "struct",
           "variants": [
@@ -4979,9 +5007,9 @@
               "fields": [
                 {
                   "name": "batch",
-                  "ty": "strop_host::fs::batch::PreparedBatch",
+                  "ty": "strop_core::fs::batch::PreparedBatch",
                   "adt_paths": [
-                    "strop_host::fs::batch::PreparedBatch"
+                    "strop_core::fs::batch::PreparedBatch"
                   ]
                 },
                 {
@@ -10208,34 +10236,6 @@
             }
           ]
         },
-        "strop_host::fs::batch::PreparedBatch": {
-          "kind": "struct",
-          "variants": [
-            {
-              "name": "PreparedBatch",
-              "fields": [
-                {
-                  "name": "steps",
-                  "ty": "std::vec::Vec<strop_core::workspace::operation::PreparedOperation>",
-                  "adt_paths": [
-                    "std::alloc::Global",
-                    "std::vec::Vec",
-                    "strop_core::workspace::operation::PreparedOperation"
-                  ]
-                },
-                {
-                  "name": "refused",
-                  "ty": "std::vec::Vec<strop_core::workspace::operation::OperationRefusal>",
-                  "adt_paths": [
-                    "std::alloc::Global",
-                    "std::vec::Vec",
-                    "strop_core::workspace::operation::OperationRefusal"
-                  ]
-                }
-              ]
-            }
-          ]
-        },
         "strop_kernel::lines::Region": {
           "kind": "struct",
           "variants": [
@@ -10649,7 +10649,7 @@
       ]
     },
     "strop_engine::editor::events::types::Event": {
-      "sha256": "c0dcefdadb8fb17552ca2546a6edb40568d27b6f88238159b6cc89431d5e7c2a",
+      "sha256": "c5c4feef90245e8917b262e51527d20f0f6c8e162ffeb2b9baa4d6f30a70bc6c",
       "covered_adts": {
         "strop_core::frontend_input::Input": {
           "kind": "enum",
@@ -11196,6 +11196,34 @@
             {
               "name": "Right",
               "fields": []
+            }
+          ]
+        },
+        "strop_core::fs::batch::PreparedBatch": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "PreparedBatch",
+              "fields": [
+                {
+                  "name": "steps",
+                  "ty": "std::vec::Vec<workspace::operation::PreparedOperation>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "strop_core::workspace::operation::PreparedOperation"
+                  ]
+                },
+                {
+                  "name": "refused",
+                  "ty": "std::vec::Vec<workspace::operation::OperationRefusal>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "strop_core::workspace::operation::OperationRefusal"
+                  ]
+                }
+              ]
             }
           ]
         },
@@ -14398,9 +14426,9 @@
               "fields": [
                 {
                   "name": "batch",
-                  "ty": "strop_host::fs::batch::PreparedBatch",
+                  "ty": "strop_core::fs::batch::PreparedBatch",
                   "adt_paths": [
-                    "strop_host::fs::batch::PreparedBatch"
+                    "strop_core::fs::batch::PreparedBatch"
                   ]
                 },
                 {
@@ -19624,34 +19652,6 @@
             {
               "name": "Other",
               "fields": []
-            }
-          ]
-        },
-        "strop_host::fs::batch::PreparedBatch": {
-          "kind": "struct",
-          "variants": [
-            {
-              "name": "PreparedBatch",
-              "fields": [
-                {
-                  "name": "steps",
-                  "ty": "std::vec::Vec<strop_core::workspace::operation::PreparedOperation>",
-                  "adt_paths": [
-                    "std::alloc::Global",
-                    "std::vec::Vec",
-                    "strop_core::workspace::operation::PreparedOperation"
-                  ]
-                },
-                {
-                  "name": "refused",
-                  "ty": "std::vec::Vec<strop_core::workspace::operation::OperationRefusal>",
-                  "adt_paths": [
-                    "std::alloc::Global",
-                    "std::vec::Vec",
-                    "strop_core::workspace::operation::OperationRefusal"
-                  ]
-                }
-              ]
             }
           ]
         },
@@ -21328,7 +21328,7 @@
       ]
     },
     "strop_engine::editor::trace::drive::Action": {
-      "sha256": "09a1c274ce94c3a4c62fda573f53baddaab00ad94b71b9bd6bad8fdc84a893ff",
+      "sha256": "4259fdeb9c2c649ad917d5af3c371b49c14f3ef067a5cb291005cad5c331f380",
       "covered_adts": {
         "strop_core::frontend_input::Input": {
           "kind": "enum",
@@ -21875,6 +21875,34 @@
             {
               "name": "Right",
               "fields": []
+            }
+          ]
+        },
+        "strop_core::fs::batch::PreparedBatch": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "PreparedBatch",
+              "fields": [
+                {
+                  "name": "steps",
+                  "ty": "std::vec::Vec<workspace::operation::PreparedOperation>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "strop_core::workspace::operation::PreparedOperation"
+                  ]
+                },
+                {
+                  "name": "refused",
+                  "ty": "std::vec::Vec<workspace::operation::OperationRefusal>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "strop_core::workspace::operation::OperationRefusal"
+                  ]
+                }
+              ]
             }
           ]
         },
@@ -25077,9 +25105,9 @@
               "fields": [
                 {
                   "name": "batch",
-                  "ty": "strop_host::fs::batch::PreparedBatch",
+                  "ty": "strop_core::fs::batch::PreparedBatch",
                   "adt_paths": [
-                    "strop_host::fs::batch::PreparedBatch"
+                    "strop_core::fs::batch::PreparedBatch"
                   ]
                 },
                 {
@@ -30378,34 +30406,6 @@
             {
               "name": "Other",
               "fields": []
-            }
-          ]
-        },
-        "strop_host::fs::batch::PreparedBatch": {
-          "kind": "struct",
-          "variants": [
-            {
-              "name": "PreparedBatch",
-              "fields": [
-                {
-                  "name": "steps",
-                  "ty": "std::vec::Vec<strop_core::workspace::operation::PreparedOperation>",
-                  "adt_paths": [
-                    "std::alloc::Global",
-                    "std::vec::Vec",
-                    "strop_core::workspace::operation::PreparedOperation"
-                  ]
-                },
-                {
-                  "name": "refused",
-                  "ty": "std::vec::Vec<strop_core::workspace::operation::OperationRefusal>",
-                  "adt_paths": [
-                    "std::alloc::Global",
-                    "std::vec::Vec",
-                    "strop_core::workspace::operation::OperationRefusal"
-                  ]
-                }
-              ]
             }
           ]
         },

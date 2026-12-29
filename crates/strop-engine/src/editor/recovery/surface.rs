@@ -135,19 +135,17 @@ impl Editor {
         let state = match &record.origin {
             DraftOrigin::Scratch { .. } => RowState::Scratch,
             DraftOrigin::RemoteFile { .. } => RowState::Remote,
-            DraftOrigin::LocalFile { path, .. } => match std::fs::metadata(path) {
-                Ok(metadata) => {
+            DraftOrigin::LocalFile { path, .. } => match self.filesystem.local().stat(path) {
+                Ok(stat) => {
                     let observed = record.source;
                     let now = super::record::SourceObservation {
-                        modified_ms: metadata.modified().map_or(0, super::record::millis),
-                        len: metadata.len(),
+                        modified_ms: stat.modified_ms,
+                        len: stat.len,
                     };
                     if observed == Some(now) {
                         RowState::Current
                     } else {
-                        RowState::Conflict {
-                            disk_len: metadata.len(),
-                        }
+                        RowState::Conflict { disk_len: stat.len }
                     }
                 }
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => RowState::Missing,

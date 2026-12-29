@@ -121,17 +121,23 @@ impl OpenRead {
 /// devices, FIFOs and sockets refused, a missing file a new buffer —
 /// called before the event loop exists. A refusal is the message `:e`
 /// would show.
-pub fn open_startup_file(path: std::path::PathBuf) -> Result<Buffer, String> {
-    open_file(path, strop_core::fs::Limits::DOCUMENT)
+pub fn open_startup_file(
+    fs: std::sync::Arc<dyn strop_core::fs::LocalFsPort>,
+    path: std::path::PathBuf,
+) -> Result<Buffer, String> {
+    let local = crate::editor::namespace::LocalFs::new(fs);
+    open_file(&local, path, strop_core::fs::Limits::DOCUMENT)
 }
 
 /// A file the editor itself named (a replace plan's source): read through
 /// the port, which refuses it unless its resolved path is under `root`.
 pub(crate) fn open_scoped_file(
+    local: &crate::editor::namespace::LocalFs,
     path: std::path::PathBuf,
     root: ResourceLocation,
 ) -> Result<Buffer, String> {
     open_file(
+        local,
         path,
         strop_core::fs::Limits {
             max_bytes: u64::MAX,
@@ -140,16 +146,19 @@ pub(crate) fn open_scoped_file(
     )
 }
 
-fn open_file(path: std::path::PathBuf, limits: strop_core::fs::Limits) -> Result<Buffer, String> {
-    let local = crate::editor::namespace::LocalFs::default();
+fn open_file(
+    local: &crate::editor::namespace::LocalFs,
+    path: std::path::PathBuf,
+    limits: strop_core::fs::Limits,
+) -> Result<Buffer, String> {
     let (cancel, _handle) = CancelToken::standalone();
-    let outcome = match observe_local(&local, &path, &cancel) {
+    let outcome = match observe_local(local, &path, &cancel) {
         Ok(Some(observation))
             if observation.kind == strop_core::workspace::EntryKind::Directory =>
         {
             file_required()
         }
-        Ok(_) => open_local_file(&local, &path, limits, true, &cancel),
+        Ok(_) => open_local_file(local, &path, limits, true, &cancel),
         Err(error) => observe_failed(error),
     };
     match outcome {

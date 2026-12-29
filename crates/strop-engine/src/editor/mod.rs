@@ -355,11 +355,18 @@ impl Editor {
         self.docs.try_insert(doc)
     }
 
-    /// Copy host runtime ports (worker runtime, process runner, diagnostic
-    /// trace sink, and tape sink) from another editor (#500).
+    /// Install the host local filesystem, watcher, and private-state port (#500).
+    pub fn set_local_fs(&mut self, port: std::sync::Arc<dyn strop_core::fs::LocalFsPort>) {
+        self.scheduler.port().set_local_fs(port.clone());
+        self.filesystem.set_local(namespace::LocalFs::new(port));
+    }
+
+    /// Copy host runtime ports (worker runtime, process runner, local fs,
+    /// diagnostic trace sink, and tape sink) from another editor (#500).
     pub fn inherit_host_ports(&mut self, source: &Self) {
         self.scheduler.set_runtime(source.scheduler.runtime());
         self.scheduler.process_port = source.scheduler.process_port.clone();
+        self.set_local_fs(source.filesystem.local().port());
         self.set_trace_sink(source.scheduler.trace_sink.clone());
         if !source.tape.is_replay() {
             self.tape = source.tape.clone();
@@ -370,7 +377,7 @@ impl Editor {
     pub fn set_host_env(&mut self, env: crate::effect::HostEnv) {
         self.io.command_home = env.home.clone();
         self.io.command_path = env.path;
-        self.filesystem.environment = strop_host::fs::Environment {
+        self.filesystem.environment = strop_core::fs::Environment {
             home: env.home,
             data_home: env.data_home,
         };

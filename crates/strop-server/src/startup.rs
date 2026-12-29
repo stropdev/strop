@@ -149,7 +149,10 @@ fn initial_editor(
     // a device, FIFO or undecodable file is refused with `:e`'s message
     // and the editor starts on an empty buffer.
     let (mut buffer, refusal) = match local.filter(|_| directory.is_none()) {
-        Some(path) => match editor::io::open_startup_file(std::env::current_dir()?.join(path)) {
+        Some(path) => match editor::io::open_startup_file(
+            strop_host::fs::local_fs_port(),
+            std::env::current_dir()?.join(path),
+        ) {
             Ok(buffer) => (buffer, None),
             Err(refusal) => (Buffer::from_text(""), Some(refusal)),
         },
@@ -199,6 +202,7 @@ pub(crate) fn editor_in_process_cwd(buffer: Buffer) -> editor::Editor {
     let mut editor = editor::Editor::new_in(buffer, cwd);
     editor.set_worker_runtime(strop_host::worker::runtime());
     editor.set_process_port(strop_host::process::port());
+    editor.set_local_fs(strop_host::fs::local_fs_port());
     editor.set_trace_sink(strop_host::trace::global_events());
     editor.set_tape_sink(strop_host::trace::global_sink());
     editor.set_picker_io(std::sync::Arc::new(strop_host::picker::LocalPickerIo));

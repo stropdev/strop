@@ -15,9 +15,15 @@ pub fn worker_runtime() -> std::sync::Arc<dyn strop_core::worker::WorkerRuntime>
     strop_host::worker::runtime()
 }
 
+/// The host local filesystem port for tests that construct an `Editor` directly.
+pub fn local_fs() -> std::sync::Arc<dyn strop_core::fs::LocalFsPort> {
+    strop_host::fs::local_fs_port()
+}
+
 /// Install it: every Git read the editor makes goes to libgit2 and `git`.
 pub fn install(editor: &mut Editor) {
     editor.set_worker_runtime(strop_host::worker::runtime());
+    editor.set_local_fs(strop_host::fs::local_fs_port());
     editor.set_git_service(service());
 }
 
@@ -28,6 +34,7 @@ pub fn install_with_caps(
     subprocess: tauten::cap::Subprocess,
 ) {
     editor.set_worker_runtime(strop_host::worker::runtime());
+    editor.set_local_fs(strop_host::fs::local_fs_port());
     editor.set_git_service(std::sync::Arc::new(strop_host::git::CappedGit::new(
         wall_clock, subprocess,
     )));

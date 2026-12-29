@@ -536,6 +536,7 @@ impl Editor {
 /// Runs the scheduler's jobs in this process.
 pub(crate) struct LocalPort {
     client: strop_core::remote::RemoteClient,
+    local: parking_lot::RwLock<crate::editor::namespace::LocalFs>,
     sources: super::sources::Sources,
     rankers: super::rankers::Rankers,
 }
@@ -543,6 +544,7 @@ impl LocalPort {
     pub(crate) fn new(client: strop_core::remote::RemoteClient) -> Self {
         Self {
             client,
+            local: parking_lot::RwLock::new(crate::editor::namespace::LocalFs::default()),
             sources: Default::default(),
             rankers: Default::default(),
         }
@@ -558,6 +560,9 @@ impl Port for LocalPort {
     }
     fn set_picker_io(&self, io: std::sync::Arc<dyn strop_picker::io::PickerIo>) {
         self.sources.install(io);
+    }
+    fn set_local_fs(&self, fs: std::sync::Arc<dyn strop_core::fs::LocalFsPort>) {
+        *self.local.write() = crate::editor::namespace::LocalFs::new(fs);
     }
     fn picker_io(&self) -> Option<std::sync::Arc<dyn strop_picker::io::PickerIo>> {
         self.sources.io()
@@ -616,7 +621,13 @@ impl Port for LocalPort {
     fn run(&self, job: Job, token: &worker::CancelToken) -> Outcome<Reply> {
         match job {
             Job::Fs(FsJob::PreviewRead { location }) => {
-                Reply::preview(read_resource_preview(&location, &self.client, token))
+                let local = self.local.read().clone();
+                Reply::preview(read_resource_preview(
+                    &location,
+                    &local,
+                    &self.client,
+                    token,
+                ))
             }
             Job::Search(_) => Outcome::failed(FailureKind::Unavailable, "a search streams"),
             Job::Rank(_) => Outcome::failed(
@@ -633,11 +644,12 @@ impl Port for LocalPort {
 
 fn read_resource_preview(
     location: &strop_core::workspace::ResourceLocation,
+    local: &crate::editor::namespace::LocalFs,
     client: &strop_core::remote::RemoteClient,
     token: &worker::CancelToken,
 ) -> Outcome<PreparedPreview> {
     match crate::files::FileTarget::from_location(location) {
-        Ok(crate::files::FileTarget::Local(path)) => read_preview(&path, token),
+        Ok(crate::files::FileTarget::Local(path)) => read_preview_with(local, &path, token),
         Ok(crate::files::FileTarget::Remote(remote)) => {
             match client.read(&remote, 512 * 1024, token) {
                 Ok(snapshot) => Outcome::Success(PreparedPreview {
@@ -658,9 +670,18 @@ fn read_resource_preview(
 /// UTF-8 — every miss is a typed failure, never an empty success. The
 /// read goes through the port, which keeps the cap even if the file grows
 /// after it was opened.
+#[cfg(test)]
 pub(crate) fn read_preview(path: &Path, token: &worker::CancelToken) -> Outcome<PreparedPreview> {
-    let location = strop_core::workspace::ResourceLocation::local(path.to_path_buf());
     let local = crate::editor::namespace::LocalFs::default();
+    read_preview_with(&local, path, token)
+}
+
+fn read_preview_with(
+    local: &crate::editor::namespace::LocalFs,
+    path: &Path,
+    token: &worker::CancelToken,
+) -> Outcome<PreparedPreview> {
+    let location = strop_core::workspace::ResourceLocation::local(path.to_path_buf());
     match local.read(token, &location, strop_core::fs::Limits::PREVIEW) {
         Ok(Some(read)) => Outcome::Success(PreparedPreview { rope: read.rope }),
         // ENOENT: a path that vanished reads as the OS says it, as before

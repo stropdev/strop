@@ -58,6 +58,7 @@ struct Input {
     workset: strop_picker::WorksetSnapshot,
     replacement: Arc<str>,
     snapshots: Vec<Snapshot>,
+    local: crate::editor::namespace::LocalFs,
 }
 #[derive(serde::Serialize, serde::Deserialize)]
 enum Source {
@@ -196,6 +197,7 @@ impl Editor {
             replacement,
             target,
             snapshots,
+            local: self.filesystem.local().clone(),
         };
         let tx = self.review.tx.clone();
         let key = ticket.key.clone();
@@ -408,7 +410,7 @@ fn prepare(input: Input, cancel: &worker::CancelToken) -> Outcome<PreparedReview
         let identity = lookup
             .get(&path)
             .and_then(|index| input.snapshots[*index].identity.clone())
-            .or_else(|| std::fs::canonicalize(&path).ok())
+            .or_else(|| input.local.canonicalize(&path).ok())
             .unwrap_or(path);
         sources.entry(identity).or_default().extend(hits);
     }
@@ -424,7 +426,9 @@ fn prepare(input: Input, cancel: &worker::CancelToken) -> Outcome<PreparedReview
         }
         let location = ResourceLocation::local(path.clone());
         let snapshot = lookup.get(&path).copied().or_else(|| {
-            std::fs::canonicalize(&path)
+            input
+                .local
+                .canonicalize(&path)
                 .ok()
                 .and_then(|path| lookup.get(&path).copied())
         });
@@ -444,7 +448,11 @@ fn prepare(input: Input, cancel: &worker::CancelToken) -> Outcome<PreparedReview
                 },
             )
         } else {
-            match crate::editor::io::open_scoped_file(path.clone(), input.scope.root.clone()) {
+            match crate::editor::io::open_scoped_file(
+                &input.local,
+                path.clone(),
+                input.scope.root.clone(),
+            ) {
                 Ok(buffer) => {
                     let canonical = buffer
                         .file_identity()

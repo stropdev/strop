@@ -35,7 +35,8 @@ impl Fixture {
         store::checkpoint_path(&self.state, &self.cwd)
     }
     fn stored(&self) -> Option<store::StoredCohort> {
-        store::load(&self.checkpoint()).unwrap()
+        let local = crate::editor::namespace::LocalFs::default();
+        store::load(local.as_port(), &self.checkpoint()).unwrap()
     }
     fn write(&self, name: &str, text: &str) -> PathBuf {
         let path = self.cwd.join(name);
@@ -514,17 +515,21 @@ fn a_suppressed_tape_never_launches_recovery_natively() {
 
 /// The labels of the drafts in `root`'s checkpoint.
 fn drafts_in(fixture: &Fixture, root: &std::path::Path) -> Vec<String> {
-    store::load(&store::checkpoint_path(&fixture.state, root))
-        .unwrap()
-        .map(|stored| {
-            stored
-                .header
-                .records
-                .iter()
-                .map(|record| record.origin.label())
-                .collect()
-        })
-        .unwrap_or_default()
+    let local = crate::editor::namespace::LocalFs::default();
+    store::load(
+        local.as_port(),
+        &store::checkpoint_path(&fixture.state, root),
+    )
+    .unwrap()
+    .map(|stored| {
+        stored
+            .header
+            .records
+            .iter()
+            .map(|record| record.origin.label())
+            .collect()
+    })
+    .unwrap_or_default()
 }
 
 #[test]

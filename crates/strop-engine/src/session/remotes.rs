@@ -18,9 +18,12 @@ struct Stored {
     destinations: Vec<RemoteFile>,
 }
 
-pub(crate) fn load(base: &Path) -> Result<Vec<RemoteFile>, SessionError> {
+pub(crate) fn load(
+    fs: &dyn strop_core::fs::LocalFsPort,
+    base: &Path,
+) -> Result<Vec<RemoteFile>, SessionError> {
     let path = base.join("strop/remote-destinations.json");
-    let bytes = match persistence::read(&path) {
+    let bytes = match persistence::read(fs, &path) {
         Ok(bytes) => bytes,
         Err(SessionError::Io { source, .. }) if source.kind() == std::io::ErrorKind::NotFound => {
             return Ok(Vec::new())
@@ -40,8 +43,12 @@ pub(crate) fn load(base: &Path) -> Result<Vec<RemoteFile>, SessionError> {
     Ok(entries)
 }
 
-pub(crate) fn remember(base: &Path, directory: RemoteFile) -> Result<(), SessionError> {
-    let mut entries = load(base)?;
+pub(crate) fn remember(
+    fs: &dyn strop_core::fs::LocalFsPort,
+    base: &Path,
+    directory: RemoteFile,
+) -> Result<(), SessionError> {
+    let mut entries = load(fs, base)?;
     entries.retain(|entry| entry.endpoint() != directory.endpoint());
     entries.insert(0, directory);
     entries.truncate(RETAINED);
@@ -50,6 +57,7 @@ pub(crate) fn remember(base: &Path, directory: RemoteFile) -> Result<(), Session
         destinations: entries,
     };
     persistence::write(
+        fs,
         &base.join("strop/remote-destinations.json"),
         &stored,
         FORMAT,

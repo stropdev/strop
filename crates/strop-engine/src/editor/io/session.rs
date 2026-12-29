@@ -30,6 +30,7 @@ impl Editor {
         };
         self.io.session = Some(request);
         let tx = self.io.tx.clone();
+        let local = self.filesystem.local().clone();
         let job = crate::effect::EngineJob::worker(
             "io.session",
             &request,
@@ -40,7 +41,7 @@ impl Editor {
                     IoEvent::Session { request, outcome },
                 );
             },
-            move |_| match work.persist() {
+            move |_| match work.persist(local.as_port()) {
                 Ok(()) => Outcome::Success(()),
                 Err(error) => Outcome::failed(FailureKind::Io, error.to_string()),
             },

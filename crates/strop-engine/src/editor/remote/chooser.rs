@@ -69,6 +69,7 @@ impl Editor {
         }
         // The tape records the choices, not a separate `env.home` call.
         let home = self.filesystem.environment.home.clone();
+        let local = self.filesystem.local().clone();
         let client = self.remote_client();
         let tx = self.io.tx.clone();
         let runtime = self.scheduler.runtime();
@@ -81,7 +82,9 @@ impl Editor {
                     IoEvent::Remote(RemoteEvent::Choices(Completion { ticket, outcome })),
                 );
             },
-            move |token| build_remote_choices(state_dir, home, client, workspace_root, token),
+            move |token| {
+                build_remote_choices(local, state_dir, home, client, workspace_root, token)
+            },
         );
         self.scheduler.handles.insert(request, handle);
     }
@@ -230,6 +233,7 @@ fn sync_remote_connect_row_in(picker: &mut Picker) {
 }
 
 fn build_remote_choices(
+    local: crate::editor::namespace::LocalFs,
     state_dir: Option<PathBuf>,
     home: Option<PathBuf>,
     client: RemoteClient,
@@ -238,7 +242,7 @@ fn build_remote_choices(
 ) -> Outcome<RemoteChoices> {
     let mut notes = Vec::new();
     let recent = match state_dir {
-        Some(root) => match crate::session::remotes::load(&root) {
+        Some(root) => match crate::session::remotes::load(local.as_port(), &root) {
             Ok(recent) => recent,
             Err(error) => {
                 notes.push(format!("remote history: {error}"));

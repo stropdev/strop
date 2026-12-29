@@ -19,8 +19,11 @@ fn path(base: Option<&Path>) -> Option<PathBuf> {
     base.map(|base| base.join("strop").join("trusted-projects"))
 }
 
-fn load(path: &Path) -> Result<Vec<FileTarget>, SessionError> {
-    let bytes = match persistence::read(path) {
+fn load(
+    fs: &dyn strop_core::fs::LocalFsPort,
+    path: &Path,
+) -> Result<Vec<FileTarget>, SessionError> {
+    let bytes = match persistence::read(fs, path) {
         Ok(bytes) => bytes,
         Err(SessionError::Io { source, .. }) if source.kind() == std::io::ErrorKind::NotFound => {
             return Ok(Vec::new())
@@ -34,32 +37,44 @@ fn load(path: &Path) -> Result<Vec<FileTarget>, SessionError> {
     Ok(stored.projects)
 }
 
-pub fn is_trusted(base: Option<&Path>, root: &Path) -> Result<bool, SessionError> {
+pub fn is_trusted(
+    fs: &dyn strop_core::fs::LocalFsPort,
+    base: Option<&Path>,
+    root: &Path,
+) -> Result<bool, SessionError> {
     let Some(path) = path(base) else {
         return Ok(false);
     };
-    Ok(load(&path)?
+    Ok(load(fs, &path)?
         .iter()
         .any(|entry| matches!(entry, FileTarget::Local(path) if path == root)))
 }
 
-pub fn trust(base: Option<&Path>, root: &Path) -> Result<(), SessionError> {
+pub fn trust(
+    fs: &dyn strop_core::fs::LocalFsPort,
+    base: Option<&Path>,
+    root: &Path,
+) -> Result<(), SessionError> {
     strop_core::path_serde::validate(root)?;
-    save(base, FileTarget::Local(root.to_owned()))
+    save(fs, base, FileTarget::Local(root.to_owned()))
 }
 
-fn save(base: Option<&Path>, target: FileTarget) -> Result<(), SessionError> {
+fn save(
+    fs: &dyn strop_core::fs::LocalFsPort,
+    base: Option<&Path>,
+    target: FileTarget,
+) -> Result<(), SessionError> {
     let path = path(base).ok_or_else(|| {
         SessionError::Invalid("state directory unavailable; trust was not saved".into())
     })?;
-    let mut entries = load(&path)?;
+    let mut entries = load(fs, &path)?;
     if !entries.contains(&target) {
         entries.push(target);
         let stored = Stored {
             version: FORMAT,
             projects: entries,
         };
-        persistence::write(&path, &stored, FORMAT)?;
+        persistence::write(fs, &path, &stored, FORMAT)?;
     }
     Ok(())
 }

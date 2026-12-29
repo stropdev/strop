@@ -36,7 +36,7 @@ fn run(rows: &[Row]) {
         let file = dir.path().join("fixture.txt");
         std::fs::write(&file, start).unwrap();
         let mut d = Drive::of(strop_engine::editor::Editor::new(
-            strop_engine::editor::test_support::open_buffer(&file).unwrap(),
+            crate::support::open_buffer(&file).unwrap(),
         ));
         d.resize(80, 23);
         d.keys(":tab-size 4<cr>:indent-style spaces<cr>");
