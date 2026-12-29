@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 WRITES = re.compile(
-    r"\.replace_all\(|\.replace_rope\(|\.apply_generated\("
+    r"\.replace_all\(|\.replace_rope\(|\.apply_generated\(|\.apply_admitted\("
     r"|\.edit\(\)\s*\.\s*(insert|delete|replace)\b"
     r"|\.system_edit\(|\bbuf_mut\(\)\s*\.\s*(insert|delete|replace)\b"
     r"|\.text_mut\(\)"

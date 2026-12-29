@@ -329,3 +329,55 @@ fn a_committed_change_carries_the_journal_it_published() {
     // the buffer's own journal was taken: nothing is left to read twice
     assert!(e.doc(document).buf().changes().is_empty());
 }
+
+#[test]
+fn stale_snapshot_and_travel_report_expected_base_and_found_current() {
+    use crate::editor::transact::{Change, Origin, TransactError, Travel};
+    let mut e = Editor::new(Buffer::from_text("abc\n"));
+    let document = e.current();
+    let stale_base = e.buf().revision();
+    e.apply(
+        document,
+        stale_base,
+        vec![Replacement::new(Range::charwise(0, 1), "X")],
+        false,
+    )
+    .unwrap();
+    let current = e.buf().revision();
+    assert_ne!(stale_base, current);
+
+    let snapshot_err = e
+        .transact(
+            document,
+            stale_base,
+            Change::Snapshot {
+                text: ropey::Rope::from_str("replaced\n"),
+                map: strop_core::SnapshotMap::SameLine,
+            },
+            Origin::Reload,
+        )
+        .unwrap_err();
+    assert_eq!(
+        snapshot_err,
+        TransactError::Edit(strop_core::EditError::StaleRevision {
+            expected: stale_base,
+            found: current,
+        })
+    );
+
+    let travel_err = e
+        .transact(
+            document,
+            stale_base,
+            Change::Travel(Travel::Undo),
+            Origin::History,
+        )
+        .unwrap_err();
+    assert_eq!(
+        travel_err,
+        TransactError::Edit(strop_core::EditError::StaleRevision {
+            expected: stale_base,
+            found: current,
+        })
+    );
+}

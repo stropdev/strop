@@ -559,6 +559,18 @@ def main() -> int:
         print(f"EDITOR_IMPL_BLOCKS = {m['impls']}")
         for rel, line, length, name in sorted(m["long"], key=lambda x: -x[2])[:5]:
             print(f"  long: {name} {length} lines at {rel}:{line}")
+        over_ceiling = sorted(
+            (
+                (len(path.read_text(errors="replace").splitlines()), path.relative_to(Path(args.root)).as_posix())
+                for path in (Path(args.root) / "crates").rglob("*.rs")
+                if len(path.read_text(errors="replace").splitlines()) > 800
+            ),
+            reverse=True,
+        )
+        if over_ceiling:
+            print(f"OVER_CEILING_FILES (>800 lines) = {len(over_ceiling)}")
+            for count, rel in over_ceiling:
+                print(f"  file: {count} lines at {rel}")
         return 0
     errors = check(m) + facade_test_errors(Path(args.root))
     if m["scc_lines"] > CYCLE_LINES:

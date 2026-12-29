@@ -11,7 +11,7 @@ Landed (#497, closed 2026-12-11): every production text change enters through `E
 | Layer | Target | Landed |
 |---|---|---|
 | kernel | `strop-kernel::editmap` (batch admission, position maps; proved) and `strop-kernel::edit` (byte semantics, journal; #510) | `editmap.rs`; `edit` does not exist |
-| core | `strop-core::buffer::Buffer::commit`: the one site that mutates the rope | `buffer/mutation.rs`: `admit_replacements` `:217` and `apply_replacements` `:243` (validate, then apply), `replace_validated` `:289`, `replace_rope` `:422`, `move_history` `:486`; `UserEdit` and `Buffer::edit()` are `test-support` only |
+| core | `strop-core::buffer::Buffer::commit`: the one site that mutates the rope | `buffer/mutation.rs`: `admit_replacements` (returns typed `AdmittedBatch`), `apply_admitted` (applies an admitted batch without re-validating), `apply_replacements` (admit then apply), `replace_validated`, `replace_rope`, `move_history`; `UserEdit` and `Buffer::edit()` are `test-support` only |
 | engine | `strop-engine::editor::transact`: `Editor::transact`, the only caller of `Buffer::commit` | `editor/transact.rs`: `transact` `:255`, `commit_batch` `:202`, `commit_snapshot` `:307`, `travel` `:356`, `settle` `:557` (publishes the journal to every holder); the lease in `transact/capability.rs` is `#[cfg(test)]` only |
 
 ## Interface
@@ -156,7 +156,7 @@ Done (#497, closed 2026-12-11). Each old route and what replaced it:
 | `DocumentEdit::replace_snapshot(rope, closure)` | `Change::Snapshot` with a `SnapshotMap`, or a collection view's rule (`Positions`, `transact.rs:137`) | #727, #783, #853 |
 | `Buffer::undo`/`redo`/`restore_revision` through a lease | `Change::Travel`, `Origin::History` (`editor/undo.rs:85,143,219`) | #691, #725 |
 | The journal `Buffer.changes`, drained by `sync_document` when the lease drops | taken once by `settle` (`Buffer::take_changes`) and returned in `Committed.changes`; `Buffer::changes()` is `test-support` only | #839, #853 |
-| `PreparedReplacements` | `admit_replacements` (preview) and `apply_replacements` (validate against the buffer's own text, then apply) | #847 |
+| `PreparedReplacements` | `admit_replacements` (returns buffer- and revision-bound `AdmittedBatch`) and `apply_admitted` / `apply_replacements` | #847, #1146 |
 | `map_active = false`: the command's own pane is skipped by the remap | removed (D-009); a command that places its own cursors does so after the transaction (`apply_placed`) | #853 |
 | `Document::buf` public | private; text only through `text_mut` inside `transact` | #772 |
 | The prompt is cancelled inside `apply` when its origin pane shows the document | `commit_batch` cancels it once the batch is admitted and non-empty (`transact.rs`); a holder rule is still planned ([positions.md](positions.md)) | open |

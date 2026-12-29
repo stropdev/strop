@@ -238,9 +238,7 @@ impl super::Editor {
         {
             self.cancel_cmdline();
         }
-        let landed = self
-            .text_of(document)?
-            .apply_replacements(base, edits, undo_open);
+        let landed = self.text_of(document)?.apply_admitted(edits, undo_open);
         let changes = self.settle(document, &intent, Positions::Journal);
         Ok(Committed {
             revision: landed?,
@@ -319,8 +317,8 @@ impl super::Editor {
             .buf();
         if buffer.revision() != base {
             return Err(EditError::StaleRevision {
-                expected: buffer.revision(),
-                found: base,
+                expected: base,
+                found: buffer.revision(),
             }
             .into());
         }
@@ -368,8 +366,8 @@ impl super::Editor {
             .revision();
         if current != base {
             return Err(EditError::StaleRevision {
-                expected: current,
-                found: base,
+                expected: base,
+                found: current,
             }
             .into());
         }

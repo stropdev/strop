@@ -1,5 +1,6 @@
 //! The only mutable text capability. Every mutation publishes pre-edit geometry.
 use super::Buffer;
+use crate::diagnostics::BufferTraceId;
 use crate::history::{Edit, EditKind};
 use crate::id::{BufferRevision, ByteOffset};
 use crate::{InputEdit, Range};
@@ -86,6 +87,45 @@ impl Replacement {
 /// through the engine's `transact`; this exists for tests (`test-support`).
 pub struct UserEdit<'a> {
     buffer: &'a mut Buffer,
+}
+
+/// A replacement batch already validated and sorted for one buffer at
+/// one base revision (`Buffer::admit_replacements`). Passing it to
+/// [`Buffer::apply_admitted`] avoids re-sorting and re-validating on the
+/// hot edit path while refusing a different buffer (`EditError::WrongBuffer`),
+/// a stale revision (`EditError::StaleRevision`), or a read-only buffer
+/// (`EditError::ReadOnly`) in O(1).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AdmittedBatch {
+    buffer: BufferTraceId,
+    base: BufferRevision,
+    replacements: Vec<Replacement>,
+}
+
+impl AdmittedBatch {
+    pub fn base(&self) -> BufferRevision {
+        self.base
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.replacements.is_empty()
+    }
+
+    pub fn len(&self) -> usize {
+        self.replacements.len()
+    }
+
+    pub fn as_slice(&self) -> &[Replacement] {
+        &self.replacements
+    }
+
+    pub fn iter(&self) -> std::slice::Iter<'_, Replacement> {
+        self.replacements.iter()
+    }
+
+    pub fn into_replacements(self) -> Vec<Replacement> {
+        self.replacements
+    }
 }
 
 impl Buffer {
@@ -217,12 +257,13 @@ impl Buffer {
 
     /// The batch this buffer would take at `base`, validated and in the
     /// order it applies: the same decision `apply_replacements` makes, for
-    /// callers that preview or branch on it first. Nothing is changed.
+    /// callers that preview, branch on, or commit it via [`Self::apply_admitted`].
+    /// Nothing is changed.
     pub fn admit_replacements(
         &self,
         base: BufferRevision,
         replacements: Vec<Replacement>,
-    ) -> Result<Vec<Replacement>, EditError> {
+    ) -> Result<AdmittedBatch, EditError> {
         // The verified admission decision (0057 VF18, crate::mutguard):
         // readonly refuses first, then a stale base.
         match crate::mutguard::classify_edit(self.readonly, base.get(), self.revision().get()) {
@@ -239,7 +280,49 @@ impl Buffer {
         self.epoch
             .checked_add(replacements.len() as u64)
             .ok_or(EditError::RevisionExhausted)?;
-        Ok(replacements)
+        Ok(AdmittedBatch {
+            buffer: self.trace_identity,
+            base,
+            replacements,
+        })
+    }
+
+    /// Apply a batch previously admitted by [`Self::admit_replacements`]
+    /// without re-sorting or re-validating its ranges. Still enforces
+    /// read-only, revision freshness, and buffer identity in O(1).
+    pub fn apply_admitted(
+        &mut self,
+        batch: AdmittedBatch,
+        undo_open: bool,
+    ) -> Result<BufferRevision, EditError> {
+        match crate::mutguard::classify_edit(self.readonly, batch.base.get(), self.revision().get())
+        {
+            crate::mutguard::EditAdmission::Admitted => {}
+            crate::mutguard::EditAdmission::Readonly => return Err(EditError::ReadOnly),
+            crate::mutguard::EditAdmission::Stale => {
+                return Err(EditError::StaleRevision {
+                    expected: batch.base,
+                    found: self.revision(),
+                });
+            }
+        }
+        if batch.buffer != self.trace_identity {
+            return Err(EditError::WrongBuffer);
+        }
+        if batch.replacements.is_empty() {
+            return Ok(self.revision());
+        }
+        self.epoch
+            .checked_add(batch.replacements.len() as u64)
+            .ok_or(EditError::RevisionExhausted)?;
+        self.history.ensure_open();
+        for replacement in batch.replacements.into_iter().rev() {
+            self.replace_validated(replacement.range, &replacement.text, ChangeOrigin::User);
+        }
+        if !undo_open {
+            self.history.commit_unless_stepping(None);
+        }
+        Ok(self.revision())
     }
 
     /// Validate and apply one batch against `base` (all ranges address the
@@ -250,18 +333,8 @@ impl Buffer {
         replacements: Vec<Replacement>,
         undo_open: bool,
     ) -> Result<BufferRevision, EditError> {
-        let replacements = self.admit_replacements(base, replacements)?;
-        if replacements.is_empty() {
-            return Ok(self.revision());
-        }
-        self.history.ensure_open();
-        for replacement in replacements.into_iter().rev() {
-            self.replace_validated(replacement.range, &replacement.text, ChangeOrigin::User);
-        }
-        if !undo_open {
-            self.history.commit_unless_stepping(None);
-        }
-        Ok(self.revision())
+        let batch = self.admit_replacements(base, replacements)?;
+        self.apply_admitted(batch, undo_open)
     }
 
     /// A batch of text the editor owns (a generated surface, a view

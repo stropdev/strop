@@ -240,8 +240,13 @@ fn a_batch_admitted_for_one_buffer_is_validated_again_against_the_buffer_it_land
         .admit_replacements(long.revision(), vec![replacement(7, 9, "X")])
         .unwrap();
     assert_eq!(
+        short.apply_admitted(admitted.clone(), false).err(),
+        Some(EditError::WrongBuffer),
+        "admitted batch is bound to its buffer identity"
+    );
+    assert_eq!(
         short
-            .apply_replacements(short.revision(), admitted, false)
+            .apply_replacements(short.revision(), admitted.into_replacements(), false)
             .err(),
         Some(EditError::InvalidRange),
         "past the end of this buffer"
@@ -255,6 +260,41 @@ fn a_batch_admitted_for_one_buffer_is_validated_again_against_the_buffer_it_land
     );
     assert_eq!(text(&short), "é");
     assert_eq!(short.revision().get(), 0);
+}
+
+#[test]
+fn apply_admitted_enforces_readonly_and_stale_after_admission() {
+    let mut b = Buffer::from_text("abcd");
+    let base = b.revision();
+    let batch = b
+        .admit_replacements(base, vec![replacement(1, 2, "B")])
+        .unwrap();
+    // Read-only toggled after admission is refused before applying.
+    b.readonly = true;
+    assert_eq!(
+        b.apply_admitted(batch.clone(), false).err(),
+        Some(EditError::ReadOnly)
+    );
+    b.readonly = false;
+    // Advancing the buffer revision makes the previously admitted batch stale.
+    b.edit().insert(0, "!").unwrap();
+    assert_eq!(
+        b.apply_admitted(batch, false).err(),
+        Some(EditError::StaleRevision {
+            expected: base,
+            found: b.revision(),
+        })
+    );
+    // A fresh admitted batch applies in one step without re-validating.
+    let fresh = b.revision();
+    let fresh_batch = b
+        .admit_replacements(fresh, vec![replacement(4, 5, "D"), replacement(1, 2, "A")])
+        .unwrap();
+    assert_eq!(fresh_batch.base(), fresh);
+    assert_eq!(fresh_batch.len(), 2);
+    let after = b.apply_admitted(fresh_batch, false).unwrap();
+    assert_eq!(after.get(), fresh.get() + 2);
+    assert_eq!(text(&b), "!AbcD");
 }
 
 #[test]
