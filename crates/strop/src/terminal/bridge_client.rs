@@ -152,11 +152,57 @@ fn paint_mirror(frame: &mut Frame, mirror: &Mirror) {
     }
 }
 
+/// Outcome error from [`run_stream_checked`], distinguishing pre-handshake failures from
+/// mid-session I/O errors so `strop --on-host` can diagnose missing remote `strop`, SSH
+/// failures, and version mismatches before touching terminal state (`#1101`).
+#[derive(Debug)]
+pub(crate) enum BridgeError {
+    /// The stream reached EOF before the server sent `Hello` (e.g. missing remote `strop`
+    /// or failed SSH login).
+    ClosedBeforeHello,
+    /// Protocol/version mismatch reported by the handshake (`Bye(Mismatch)`).
+    Mismatch(String),
+    /// Any other handshake or runtime I/O error.
+    Io(io::Error),
+}
+
+impl std::fmt::Display for BridgeError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::ClosedBeforeHello => f.write_str("bridge closed before Hello"),
+            Self::Mismatch(detail) => f.write_str(detail),
+            Self::Io(err) => err.fmt(f),
+        }
+    }
+}
+
+impl std::error::Error for BridgeError {}
+
+impl From<BridgeError> for io::Error {
+    fn from(err: BridgeError) -> Self {
+        match err {
+            BridgeError::ClosedBeforeHello => {
+                io::Error::new(io::ErrorKind::UnexpectedEof, "bridge closed before Hello")
+            }
+            BridgeError::Mismatch(detail) => io::Error::new(io::ErrorKind::InvalidData, detail),
+            BridgeError::Io(err) => err,
+        }
+    }
+}
+
 /// Drive the physical terminal over a `strop-bridge` Protocol 3 stream pair (`read`, `write`).
 ///
 /// Handshake completes before entering raw mode or the alternate screen, so protocol
 /// mismatches print cleanly and exit non-zero without touching terminal state.
-pub(crate) fn run_stream<R, W>(read: R, mut write: W) -> io::Result<()>
+pub(crate) fn run_stream<R, W>(read: R, write: W) -> io::Result<()>
+where
+    R: Read,
+    W: Write + Send + 'static,
+{
+    run_stream_checked(read, write).map_err(Into::into)
+}
+
+pub(crate) fn run_stream_checked<R, W>(read: R, mut write: W) -> Result<(), BridgeError>
 where
     R: Read,
     W: Write + Send + 'static,
@@ -169,29 +215,43 @@ where
         Capability::Osc52Clipboard,
     ])
     .with_color_depth(detect_color_depth());
-    codec::send(&mut write, &Client::Hello(local.clone()))?;
-    let agreed = match codec::receive::<Server>(&mut input)? {
-        Some(Server::Hello(peer)) => match strop_bridge::negotiate(&local, &peer) {
+    if let Err(err) = codec::send(&mut write, &Client::Hello(local.clone())) {
+        return Err(if err.kind() == io::ErrorKind::BrokenPipe {
+            BridgeError::ClosedBeforeHello
+        } else {
+            BridgeError::Io(err)
+        });
+    }
+    let agreed = match codec::receive::<Server>(&mut input) {
+        Ok(Some(Server::Hello(peer))) => match strop_bridge::negotiate(&local, &peer) {
             Ok(agreed) => agreed,
             Err(bye) => {
                 best_effort(codec::send(&mut write, &Client::Bye(bye.clone())));
-                return Err(io::Error::new(io::ErrorKind::InvalidData, bye.detail));
+                return Err(BridgeError::Mismatch(bye.detail));
             }
         },
-        Some(Server::Bye(bye)) => {
-            return Err(io::Error::new(io::ErrorKind::InvalidData, bye.detail));
+        Ok(Some(Server::Bye(bye))) if bye.kind == ByeKind::Mismatch => {
+            return Err(BridgeError::Mismatch(bye.detail));
         }
-        Some(_) => {
+        Ok(Some(Server::Bye(bye))) => {
+            return Err(BridgeError::Io(io::Error::new(
+                io::ErrorKind::InvalidData,
+                bye.detail,
+            )));
+        }
+        Ok(Some(_)) => {
             let bye = Bye::new(ByeKind::Failed, "expected server Hello");
             best_effort(codec::send(&mut write, &Client::Bye(bye.clone())));
-            return Err(io::Error::new(io::ErrorKind::InvalidData, bye.detail));
+            return Err(BridgeError::Io(io::Error::new(
+                io::ErrorKind::InvalidData,
+                bye.detail,
+            )));
         }
-        None => {
-            return Err(io::Error::new(
-                io::ErrorKind::UnexpectedEof,
-                "bridge closed before Hello",
-            ));
+        Ok(None) => return Err(BridgeError::ClosedBeforeHello),
+        Err(err) if err.kind() == io::ErrorKind::UnexpectedEof => {
+            return Err(BridgeError::ClosedBeforeHello);
         }
+        Err(err) => return Err(BridgeError::Io(err)),
     };
     let detach_agreed = agreed.capabilities.contains(&Capability::Detach);
 
@@ -202,9 +262,9 @@ where
     }));
 
     let mut output = present::output(io::stdout());
-    enter_terminal(&mut output)?;
+    enter_terminal(&mut output).map_err(BridgeError::Io)?;
     let lease = TerminalLease;
-    let mut terminal = Terminal::new(CrosstermBackend::new(output))?;
+    let mut terminal = Terminal::new(CrosstermBackend::new(output)).map_err(BridgeError::Io)?;
 
     let (tx, rx) = mpsc::channel::<Outbound>();
     let writer_handle = thread::Builder::new()
@@ -215,7 +275,8 @@ where
                     break;
                 }
             }
-        })?;
+        })
+        .map_err(BridgeError::Io)?;
 
     if let Ok((cols, rows)) = crossterm::terminal::size() {
         let _ = tx.send(Outbound::Msg(Client::Resize { cols, rows }));
@@ -236,7 +297,7 @@ where
             Ok(())
         }
         Ok(None) => Ok(()),
-        Err(err) => Err(err),
+        Err(err) => Err(BridgeError::Io(err)),
     }
 }
 

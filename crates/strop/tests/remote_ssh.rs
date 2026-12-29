@@ -12,6 +12,8 @@ use std::process::{Command, Output};
 mod filesystem;
 #[path = "remote_ssh/git.rs"]
 mod git;
+#[path = "remote_ssh/on_host.rs"]
+mod on_host;
 #[path = "remote_ssh/search.rs"]
 mod search;
 #[path = "remote_ssh/writes.rs"]

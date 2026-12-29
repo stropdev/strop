@@ -12,6 +12,18 @@ pub struct FileLocation {
     pub(super) line: Option<LineIndex>,
 }
 
+/// Decomposed `ssh://[user@]host[:port]/path[:line]` target for host-side launch (`#1101`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RemoteTarget {
+    pub user: Option<String>,
+    pub host: String,
+    pub port: Option<u16>,
+    pub path: PathBuf,
+    pub home_relative: bool,
+    /// One-based initial line, when specified via `+LINE` or `:LINE`.
+    pub line: Option<usize>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LocationError {
     InvalidLine,
@@ -35,6 +47,28 @@ impl std::error::Error for LocationError {}
 impl FileLocation {
     pub fn local_path(&self) -> Option<&std::path::Path> {
         self.path.local_path()
+    }
+
+    /// Return the decomposed `ssh://` target when this location addresses a remote host.
+    pub fn remote(&self) -> Option<RemoteTarget> {
+        let FileTarget::Remote(remote) = &self.path else {
+            return None;
+        };
+        let endpoint = remote.endpoint();
+        let (path, home_relative) = if let Some(rel) = remote.home_relative() {
+            (rel.to_path_buf(), true)
+        } else {
+            let abs = remote.absolute_file()?;
+            (abs.path().to_path_buf(), false)
+        };
+        Some(RemoteTarget {
+            user: endpoint.user().map(str::to_owned),
+            host: endpoint.host().to_owned(),
+            port: endpoint.port().map(std::num::NonZeroU16::get),
+            path,
+            home_relative,
+            line: self.line.map(|idx| idx.get().saturating_add(1)),
+        })
     }
 
     pub fn parse(value: OsString, literal: bool) -> Result<Self, LocationError> {

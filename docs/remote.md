@@ -119,3 +119,30 @@ They run **on the host**:
 command runs through your login shell there, so a slow shell startup file
 slows every search and Git query. csh-family login shells are not
 supported for commands with special characters.
+
+## Host-side mode (`--on-host`)
+
+Pass **`--on-host`** to run `strop` itself on the remote host over your
+system `ssh` and paint its binary styled-span frames locally:
+
+```sh
+strop --on-host ssh://devbox/~/project/src/lib.rs
+strop --on-host +42 ssh://user@devbox:2222/srv/app/
+```
+
+The editor, file picker, project search, Git status and language servers
+all run directly where the code lives; only keystrokes and compact binary
+frames cross the SSH channel.
+
+- **Missing `strop` on the host.** Before touching your terminal state,
+  strop checks the host platform (`uname -sm`). Hosts other than `Linux
+  x86_64` are refused immediately (use `strop ssh://…` without `--on-host`
+  for agentless SFTP mode). On `Linux x86_64`, strop prints the exact
+  version-pinned `install.sh` command for `~/.local/bin` and asks
+  `Install strop VERSION on HOST? [y/N]`, installing only on `y`.
+- **Version mismatch or SSH error.** A bridge protocol mismatch prints both
+  version ranges, which side is older, and `strop update`. Authentication
+  and host-key failures print `ssh`'s own message without entering raw mode.
+- **Connection drop.** Dropping the SSH connection ends the remote editor
+  just like closing `--ui-stdio`: accepted saves finish and unsaved buffers
+  are recovered by draft recovery on the next start.

@@ -3,6 +3,7 @@
 //! (speed scenarios) drives the same headless and render paths.
 #![deny(unreachable_pub)]
 mod cli;
+mod on_host;
 mod session_command;
 pub mod terminal;
 mod update;
@@ -117,7 +118,15 @@ fn execute(
             readonly,
             stdin,
             ui_stdio,
+            on_host,
         } => {
+            if on_host {
+                let target = path
+                    .as_ref()
+                    .and_then(strop_server::location::FileLocation::remote)
+                    .ok_or("--on-host requires an ssh:// URL operand")?;
+                return on_host::run(&target, readonly, theme_flag);
+            }
             let wire_log = match bridge_log {
                 Some(path) => {
                     strop_bridge::wirelog::WireLog::to_writer(std::fs::File::create(path)?)
@@ -231,6 +240,10 @@ fn print_help() {
             (
                 "    --ui-stdio",
                 "drive a painted cell grid over stdin/stdout",
+            ),
+            (
+                "    --on-host",
+                "run strop on an ssh:// host and paint it locally",
             ),
             (
                 "    --theme NAME",

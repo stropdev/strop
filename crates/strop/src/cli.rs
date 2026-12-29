@@ -12,6 +12,7 @@ use strop_server::{
 pub(super) enum Command {
     Edit {
         ui_stdio: bool,
+        on_host: bool,
         path: Option<FileLocation>,
         readonly: bool,
         /// `strop -`: the buffer is stdin (streamed until EOF).
@@ -97,6 +98,7 @@ fn parse_with_log(args: Vec<OsString>, log: Option<OsString>) -> Result<Options,
     let mut theme = None;
     let mut headless = false;
     let mut ui_stdio = false;
+    let mut on_host = false;
     let mut bridge_log = None;
     let mut frames_path = None;
     let mut script = None;
@@ -139,6 +141,10 @@ fn parse_with_log(args: Vec<OsString>, log: Option<OsString>) -> Result<Options,
             match text.as_ref() {
                 "--ui-stdio" => {
                     ui_stdio = true;
+                    continue;
+                }
+                "--on-host" => {
+                    on_host = true;
                     continue;
                 }
                 "--theme" => {
@@ -271,8 +277,14 @@ fn parse_with_log(args: Vec<OsString>, log: Option<OsString>) -> Result<Options,
     {
         return Err("--ui-stdio reserves stdin for the protocol; `-` is not an operand".into());
     }
-    if ui_stdio && (command.is_some() || replay.is_some() || headless) {
+    if ui_stdio && (command.is_some() || replay.is_some() || headless || on_host) {
         return Err("conflicting launch modes".into());
+    }
+    if on_host && (command.is_some() || replay.is_some() || headless || stdin) {
+        return Err("--on-host is only valid with an ssh:// URL".into());
+    }
+    if on_host && operand.as_ref().and_then(FileLocation::remote).is_none() {
+        return Err("--on-host requires an ssh:// URL operand".into());
     }
     if stdin && operand.is_some() {
         return Err("`-` reads the buffer from stdin; give no file operand with it".into());
@@ -313,6 +325,7 @@ fn parse_with_log(args: Vec<OsString>, log: Option<OsString>) -> Result<Options,
         },
         (None, None, false) => Command::Edit {
             ui_stdio,
+            on_host,
             path: operand,
             readonly,
             stdin,
@@ -540,11 +553,29 @@ mod tests {
                     options.command,
                     Command::Edit {
                         ref path,
+                        on_host: false,
                         ..
                     } if path.as_ref().is_some_and(|location| location.local_path().is_none())
                 ),
                 "{url}"
             );
+        }
+        let on_host = parse(&["--on-host", "ssh://devbox/~/app/lib.rs:12"]).unwrap();
+        assert!(matches!(
+            on_host.command,
+            Command::Edit {
+                on_host: true,
+                ref path,
+                ..
+            } if path.as_ref().and_then(FileLocation::remote).is_some()
+        ));
+        for bad in [
+            &["--on-host"][..],
+            &["--on-host", "local.txt"],
+            &["--on-host", "--ui-stdio", "ssh://devbox/a"],
+            &["--on-host", "-"],
+        ] {
+            assert!(parse(bad).is_err(), "{bad:?}");
         }
     }
 
