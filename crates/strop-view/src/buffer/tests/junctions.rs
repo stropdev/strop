@@ -10,7 +10,7 @@ fn draw(editor: &mut Editor, width: u16, height: u16) -> ratatui::buffer::Buffer
 }
 
 fn scratch(keys: &str) -> Editor {
-    let mut editor = Editor::new(Buffer::from_text("alpha\nbeta\n"));
+    let mut editor = crate::test_editor(Buffer::from_text("alpha\nbeta\n"));
     editor.feed_text(keys);
     editor
 }

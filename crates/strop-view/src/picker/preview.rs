@@ -450,7 +450,6 @@ fn highlight_lines_owned(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::editor::Editor;
     use crate::tokens;
     use strop_core::Buffer;
     use strop_engine::view::geometry::preview_window;
@@ -462,7 +461,8 @@ mod tests {
         let text = format!("{}needle\nlast\n", "plain\n".repeat(99));
         std::fs::write(&path, text).unwrap();
         for search in [false, true] {
-            let mut editor = Editor::new_in(Buffer::from_text(""), root.path().to_path_buf());
+            let mut editor =
+                crate::test_editor_in(Buffer::from_text(""), root.path().to_path_buf());
             editor.open_fixture(&path).unwrap();
             if search {
                 editor.open_search(false);
@@ -523,7 +523,7 @@ mod tests {
         let path = root.path().join("lib.rs");
         let text = format!("{}fn dispatch() {{}}\n", "filler\n".repeat(41));
         std::fs::write(&path, text).unwrap();
-        let mut editor = Editor::new_in(Buffer::from_text(""), root.path().to_path_buf());
+        let mut editor = crate::test_editor_in(Buffer::from_text(""), root.path().to_path_buf());
         editor.open_fixture(&path).unwrap();
         editor.open_picker(strop_picker::Listing::WorkspaceSymbols);
         editor.wait_picker();
@@ -568,7 +568,7 @@ mod tests {
         let path = root.path().join("mod.rs");
         let text = format!("{}fn dispatch() {{}}\n", "filler\n".repeat(41));
         std::fs::write(&path, text).unwrap();
-        let mut editor = Editor::new_in(Buffer::from_text(""), root.path().to_path_buf());
+        let mut editor = crate::test_editor_in(Buffer::from_text(""), root.path().to_path_buf());
         editor.open_fixture(&path).unwrap();
         editor.open_picker(strop_picker::Listing::Symbols);
         editor.wait_picker();

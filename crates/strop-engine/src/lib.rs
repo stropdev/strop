@@ -9,3 +9,4 @@ pub mod files;
 pub mod keymap;
 pub mod session;
 pub mod view;
+pub mod world;

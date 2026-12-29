@@ -1,12 +1,11 @@
 use super::*;
 use crate::golden_tests::{frame, settle_analysis};
-use crate::Editor;
 use strop_core::{theme::ThemeId, Buffer};
 
 #[test]
 fn golden_hover_moves_above_and_keeps_the_line_it_explains() {
     let source = "use ledger::Entry;\n\nfn record() {\n    ledger.push(value);\n}\n\n\n\n\n\n\n\n    ledger.push(value);\n\n";
-    let mut editor = Editor::new(Buffer::from_text(source));
+    let mut editor = crate::test_editor(Buffer::from_text(source));
     editor.fixture_path(Some("ledger.rs".into()));
     editor.set_theme(ThemeId::Copper);
     for (line, place, columns, height) in [(4, "below", 80, 22), (13, "above", 48, 16)] {

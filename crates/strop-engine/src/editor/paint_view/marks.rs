@@ -5,7 +5,8 @@ use crate::view::marks::LineMarks;
 use crate::view::rows::diagnostics::DiagnosticSeverity;
 use strop_core::id::DocumentId;
 
-use crate::editor::{diagnostics::CursorDiagnostic, Editor};
+use crate::editor::Editor;
+use crate::world::CursorDiagnostic;
 
 fn severity(severity: strop_lsp::Severity) -> DiagnosticSeverity {
     match severity {

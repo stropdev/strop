@@ -8,7 +8,7 @@ fn collection_view_gutters_source_line_numbers() {
     let dir = tempfile::tempdir().unwrap();
     let a = dir.path().join("a.txt");
     std::fs::write(&a, "alpha one\nalpha two\nalpha three\n").unwrap();
-    let mut e = Editor::new(Buffer::from_text("scratch\n"));
+    let mut e = crate::test_editor(Buffer::from_text("scratch\n"));
     e.open_fixture(&a).unwrap();
     e.open_picker(strop_picker::Listing::Search);
     e.picker_items_fixture(vec![strop_picker::Item {
@@ -58,7 +58,7 @@ fn collection_bodies_project_syntax_and_paint_hits() {
         "fn send_request(retries: u32) -> bool {\n    retries > 0\n}\n",
     )
     .unwrap();
-    let mut e = Editor::new(Buffer::from_text("scratch\n"));
+    let mut e = crate::test_editor(Buffer::from_text("scratch\n"));
     e.open_fixture(&a).unwrap();
     e.open_picker(strop_picker::Listing::Search);
     e.picker_items_fixture(vec![strop_picker::Item {

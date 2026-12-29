@@ -14,7 +14,7 @@ fn draw(editor: &mut Editor, columns: u16, rows: u16) -> Grid {
 
 #[test]
 fn the_number_and_position_match_and_only_the_inner_block_is_bracketed() {
-    let mut e = Editor::new(Buffer::from_text(&format!(
+    let mut e = crate::test_editor(Buffer::from_text(&format!(
         "{}impl Ledger {{\n    // Add an entry.\n    fn record() {{\n        if ok {{\n            push();\n        }}\n    }}\n}}\n",
         "\n".repeat(11)
     )));
@@ -63,7 +63,7 @@ fn the_number_and_position_match_and_only_the_inner_block_is_bracketed() {
 
 #[test]
 fn tabs_and_siblings_follow_the_visible_guide_not_a_fixed_depth() {
-    let mut e = Editor::new(Buffer::from_text(
+    let mut e = crate::test_editor(Buffer::from_text(
         "root\n\tone\n\t\tfirst\n\ttwo\n\t\tsecond\nend\n",
     ));
     e.set_head(e.buf().line_start(2) + 2);
@@ -82,7 +82,7 @@ fn tabs_and_siblings_follow_the_visible_guide_not_a_fixed_depth() {
 
 #[test]
 fn sideways_clipping_keeps_the_remaining_guide_and_the_narrow_position() {
-    let mut e = Editor::new(Buffer::from_text("root\n    if ok {\n        x\n    }\n"));
+    let mut e = crate::test_editor(Buffer::from_text("root\n    if ok {\n        x\n    }\n"));
     e.set_head(e.buf().line_start(2) + 8);
     let grid = draw(&mut e, 12, 6);
     assert_eq!(e.view().hscroll.get(), 4);
@@ -98,7 +98,7 @@ fn sideways_clipping_keeps_the_remaining_guide_and_the_narrow_position() {
 
 #[test]
 fn only_the_driven_split_links_to_the_position() {
-    let mut e = Editor::new(Buffer::from_text("root\n  if ok {\n    x\n  }\n"));
+    let mut e = crate::test_editor(Buffer::from_text("root\n  if ok {\n    x\n  }\n"));
     e.set_head(e.buf().line_start(2) + 4);
     e.split(true, None);
     let grid = draw(&mut e, 81, 8);
@@ -113,7 +113,7 @@ fn only_the_driven_split_links_to_the_position() {
 
 #[test]
 fn a_clipped_block_does_not_grow_corners_at_the_screen_edges() {
-    let mut e = Editor::new(Buffer::from_text(&format!(
+    let mut e = crate::test_editor(Buffer::from_text(&format!(
         "root\n    if ok {{\n{}    }}\n",
         "        x\n".repeat(20)
     )));
@@ -132,7 +132,7 @@ fn a_clipped_block_does_not_grow_corners_at_the_screen_edges() {
 
 #[test]
 fn numbered_output_has_a_plain_number_and_accent_position() {
-    let mut e = Editor::new(Buffer::from_text("x\n"));
+    let mut e = crate::test_editor(Buffer::from_text("x\n"));
     e.feed_text(":explain\r");
     let grid = draw(&mut e, 80, 12);
     let t = crate::tokens();

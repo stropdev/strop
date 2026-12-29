@@ -1,5 +1,4 @@
 use super::{assert_golden, frame, settle_analysis, workspace, ThemeId};
-use crate::editor::Editor;
 use strop_core::Buffer;
 
 const LEDGER: &str = "\
@@ -53,7 +52,7 @@ fn substitute_confirm_shows_question_progress_and_five_keys_at_design_widths() {
         let root = workspace();
         let ledger = root.path().join("src/ledger.rs");
         std::fs::write(&ledger, LEDGER).unwrap();
-        let mut e = Editor::new_in(Buffer::from_text(""), root.path().to_path_buf());
+        let mut e = crate::test_editor_in(Buffer::from_text(""), root.path().to_path_buf());
         e.set_theme(ThemeId::Copper);
         e.open_fixture(&ledger).unwrap();
         e.wait_analysis();

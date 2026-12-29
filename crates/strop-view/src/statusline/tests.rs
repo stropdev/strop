@@ -42,7 +42,7 @@ fn row(editor: &Editor, columns: u16, rows: u16) -> String {
 fn editor(text: &str, path: Option<&str>) -> Editor {
     let mut buffer = Buffer::from_text(text);
     buffer.path = path.map(std::path::PathBuf::from);
-    Editor::new_in(buffer, "/w".into())
+    crate::test_editor_in(buffer, "/w".into())
 }
 
 fn attach(editor: &mut Editor, id: u64, outcome: strop_engine::editor::AttachDecision) {

@@ -62,7 +62,7 @@ pub(super) fn workspace() -> tempfile::TempDir {
 }
 
 pub(super) fn editor(root: &tempfile::TempDir, theme: ThemeId) -> Editor {
-    let mut editor = Editor::new_in(Buffer::from_text(""), root.path().to_path_buf());
+    let mut editor = crate::test_editor_in(Buffer::from_text(""), root.path().to_path_buf());
     editor.set_theme(theme);
     editor
         .open_fixture(&root.path().join("src/render/statusline.rs"))
@@ -126,7 +126,8 @@ fn welcome_card() {
     for theme in THEMES {
         for size in SIZES {
             let root = workspace();
-            let mut editor = Editor::new_in(Buffer::from_text(""), root.path().to_path_buf());
+            let mut editor =
+                crate::test_editor_in(Buffer::from_text(""), root.path().to_path_buf());
             editor.set_theme(theme);
             let grid = frame(&mut editor, &mut settle_analysis(), size);
             assert_golden(

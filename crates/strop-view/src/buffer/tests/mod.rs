@@ -27,7 +27,7 @@ fn switching_buffers_leaves_no_stale_cells() {
     let junk = format!("{}\n", ">".repeat(60)).repeat(30);
     std::fs::write(&wide, &junk).unwrap();
     std::fs::write(&narrow, "hi\n").unwrap();
-    let mut e = Editor::new(Buffer::from_text(""));
+    let mut e = crate::test_editor(Buffer::from_text(""));
     e.open_fixture(&wide).unwrap();
     e.open_fixture(&narrow).unwrap();
     // same terminal, two frames: ratatui TestBackend diffing is the
@@ -86,7 +86,7 @@ fn edit_that_shortens_a_line_leaves_no_stale_cells() {
     // real feed path that shortens it, and the double-buffered
     // terminal keeps NO glyph past the new line end (the pad_row
     // invariant pinned end to end)
-    let mut e = Editor::new(Buffer::from_text(
+    let mut e = crate::test_editor(Buffer::from_text(
         "if(int a, const void*, const void*);\nshort\n",
     ));
     let backend = ratatui::backend::TestBackend::new(50, 10);
@@ -131,7 +131,7 @@ fn edit_that_shortens_a_line_leaves_no_stale_cells() {
 fn zero_height_frames_do_not_panic() {
     // 0027 §2: a resize can deliver a 0-height area — the render
     // path saturates instead of underflowing
-    let mut e = Editor::new(Buffer::from_text("x\n"));
+    let mut e = crate::test_editor(Buffer::from_text("x\n"));
     for rows in [0u16, 1, 2] {
         let backend = ratatui::backend::TestBackend::new(20, rows);
         let mut terminal = ratatui::Terminal::new(backend).unwrap();

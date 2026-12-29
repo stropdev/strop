@@ -165,7 +165,7 @@ fn paint(editor: &mut Editor, columns: u16, rows: u16) -> ratatui::buffer::Buffe
 #[test]
 fn the_current_label_sits_on_the_text_background() {
     let t = crate::tokens();
-    let mut editor = Editor::new(Buffer::from_text("one\n"));
+    let mut editor = crate::test_editor(Buffer::from_text("one\n"));
     editor.feed_text(":tab split<cr>x:tabnew<cr>");
     let grid = paint(&mut editor, 60, 8);
     let row: String = (0..60).map(|x| grid[(x, 0)].symbol().to_owned()).collect();
@@ -197,7 +197,7 @@ fn the_current_label_sits_on_the_text_background() {
 /// last row; with one, nothing moves.
 #[test]
 fn the_tab_line_takes_the_top_row_from_the_panes() {
-    let mut editor = Editor::new(Buffer::from_text("one\ntwo\n"));
+    let mut editor = crate::test_editor(Buffer::from_text("one\ntwo\n"));
     paint(&mut editor, 40, 10);
     let pane = editor.prepared_view().panes[0].rect;
     assert_eq!((pane.y, pane.height), (0, 9));

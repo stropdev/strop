@@ -43,7 +43,7 @@ fn cell_of(e: &Editor, area: ratatui::layout::Rect, byte: usize) -> (u16, u16) {
 
 #[test]
 fn matching_pair_paints_both_delimiter_cells() {
-    let mut e = Editor::new(Buffer::from_text("fn main() {}\n"));
+    let mut e = crate::test_editor(Buffer::from_text("fn main() {}\n"));
     e.fixture_path(Some("x.rs".into()));
     e.set_head(10); // the '{'
     let mut terminal = viewport_terminal(40, 6);
@@ -65,7 +65,7 @@ fn offscreen_partner_paints_nothing_and_scrolls_nothing() {
         text.push_str("    work();\n");
     }
     text.push_str("}\n");
-    let mut e = Editor::new(Buffer::from_text(&text));
+    let mut e = crate::test_editor(Buffer::from_text(&text));
     e.fixture_path(Some("x.rs".into()));
     e.set_head(10); // the '{', mate 42 lines down
     let mut terminal = viewport_terminal(40, 8);
@@ -85,7 +85,7 @@ fn offscreen_partner_paints_nothing_and_scrolls_nothing() {
 
 #[test]
 fn unmatched_delimiter_paints_nothing() {
-    let mut e = Editor::new(Buffer::from_text("fn main() {\n"));
+    let mut e = crate::test_editor(Buffer::from_text("fn main() {\n"));
     e.fixture_path(Some("x.rs".into()));
     e.set_head(10); // the '{', no mate (incomplete code)
     let mut terminal = viewport_terminal(40, 6);
@@ -95,7 +95,7 @@ fn unmatched_delimiter_paints_nothing() {
 
 #[test]
 fn moving_the_caret_off_leaves_no_stale_highlight() {
-    let mut e = Editor::new(Buffer::from_text("fn main() {}\n"));
+    let mut e = crate::test_editor(Buffer::from_text("fn main() {}\n"));
     e.fixture_path(Some("x.rs".into()));
     e.set_head(10);
     let mut terminal = viewport_terminal(40, 6);
@@ -113,7 +113,7 @@ fn moving_the_caret_off_leaves_no_stale_highlight() {
 
 #[test]
 fn insert_mode_highlights_the_just_typed_delimiter() {
-    let mut e = Editor::new(Buffer::from_text("x)\n"));
+    let mut e = crate::test_editor(Buffer::from_text("x)\n"));
     e.feed_text("i("); // "(x)", caret past the '('
     assert_eq!(e.mode(), crate::editor::Mode::Insert);
     let mut terminal = viewport_terminal(40, 6);
@@ -129,7 +129,7 @@ fn insert_mode_highlights_the_just_typed_delimiter() {
 
 #[test]
 fn cpp_angle_brackets_never_paint() {
-    let mut e = Editor::new(Buffer::from_text("std::vector<int> v;\n"));
+    let mut e = crate::test_editor(Buffer::from_text("std::vector<int> v;\n"));
     e.fixture_path(Some("x.cpp".into()));
     e.set_head(12); // the '<'
     let mut terminal = viewport_terminal(40, 6);
@@ -151,7 +151,7 @@ fn collection_pairing_paints_the_same_sources_excerpts_only() {
         "if (x) {\n    body\n    more\n    hidden\n    still_hidden\n}\n",
     )
     .unwrap();
-    let mut e = Editor::new(Buffer::from_text("scratch\n"));
+    let mut e = crate::test_editor(Buffer::from_text("scratch\n"));
     e.open_fixture(&a).unwrap();
     e.open_fixture(&b).unwrap();
     e.open_picker(strop_picker::Listing::Search);

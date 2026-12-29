@@ -12,7 +12,7 @@ pub(crate) use engine::{
     git_out, log_rows_fixture, pump, pump_hunks, pump_ready, settle, settle_dives, settle_work,
 };
 
-fn real() {
+pub(crate) fn install_host_ports() {
     engine::provide(Arc::new(strop_host::git::LocalGit));
     engine::provide_runtime(strop_host::worker::runtime());
     engine::provide_local_fs(strop_host::fs::local_fs_port());
@@ -22,18 +22,18 @@ fn real() {
 
 /// See `test_support::git::fixture`.
 pub(crate) fn fixture() -> (tempfile::TempDir, Editor) {
-    real();
+    install_host_ports();
     engine::fixture()
 }
 
 /// See `test_support::git::work_fixture`.
 pub(crate) fn work_fixture() -> (tempfile::TempDir, Editor) {
-    real();
+    install_host_ports();
     engine::work_fixture()
 }
 
 /// See `test_support::git::editor_in`.
 pub(crate) fn editor_in(root: &Path, file: &str) -> Editor {
-    real();
+    install_host_ports();
     engine::editor_in(root, file)
 }

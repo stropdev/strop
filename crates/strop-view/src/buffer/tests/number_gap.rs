@@ -13,7 +13,7 @@ fn a_number_gutter_is_sign_digits_and_the_gap() {
 
 #[test]
 fn text_starts_two_cells_after_the_number_and_the_caret_follows() {
-    let mut e = Editor::new(Buffer::from_text(&"fn x() {}\n".repeat(20)));
+    let mut e = crate::test_editor(Buffer::from_text(&"fn x() {}\n".repeat(20)));
     let mut terminal = viewport_terminal(30, 6);
     terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
     assert_eq!(
@@ -34,7 +34,7 @@ fn text_starts_two_cells_after_the_number_and_the_caret_follows() {
 
 #[test]
 fn the_gap_stays_blank_and_only_its_first_cell_joins_the_position() {
-    let mut e = Editor::new(Buffer::from_text("alpha\nbeta\n"));
+    let mut e = crate::test_editor(Buffer::from_text("alpha\nbeta\n"));
     let mut terminal = viewport_terminal(30, 6);
     terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
     let grid = terminal.backend().buffer();
@@ -57,8 +57,8 @@ fn the_gap_stays_blank_and_only_its_first_cell_joins_the_position() {
 
 #[test]
 fn a_sign_does_not_move_the_text() {
-    let plain = Editor::new(Buffer::from_text("let x = 1;\n"));
-    let mut signed = Editor::new(Buffer::from_text("let x = 1;\n"));
+    let plain = crate::test_editor(Buffer::from_text("let x = 1;\n"));
+    let mut signed = crate::test_editor(Buffer::from_text("let x = 1;\n"));
     signed.fixture_insert_diagnostics(
         signed.current(),
         crate::editor::DocumentDiagnostics {

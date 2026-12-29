@@ -30,6 +30,7 @@ use strop_core::id::{BufferRevision, DocumentId};
 
 use super::{Editor, Mode, Surface};
 
+mod diagnostics;
 pub mod geometry;
 #[cfg(test)]
 mod picker_tests;

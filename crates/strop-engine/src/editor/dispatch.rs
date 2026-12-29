@@ -5,43 +5,8 @@
 //! themselves (the 0.20.1 swallowed-keystroke fix), modal owners consume.
 
 use super::{Editor, Mode};
+use crate::world::InputOwner;
 use strop_core::frontend_input::Key;
-
-/// Who consumes the next key. Priority is fixed by `input_owner`'s
-/// evaluation order: pending fields, pickers, transient cards, document.
-/// A late hover/blame reply never steals a modal field's input or paint.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum InputOwner {
-    /// An open command line (`: / ? |`).
-    Cmdline,
-    /// An open `:s///c` question: the next key is its answer.
-    SubstituteConfirm,
-    /// The LSP hover card — a transient overlay.
-    HoverCard,
-    /// The Git hunk preview card — a transient under-line overlay (#1057).
-    HunkCard,
-    /// The blame card or its in-flight request — a transient overlay.
-    BlameCard,
-    /// An open picker (its fields are their own modal input).
-    Picker,
-    /// The recovery offer for a file with an earlier session's draft:
-    /// modal until answered.
-    RecoveryOffer,
-    /// The undo-tree browser.
-    UndoBrowser,
-    /// The document itself: mode dispatch (insert/visual/normal).
-    Document,
-}
-
-impl InputOwner {
-    /// Transient overlays dismiss themselves and FORWARD the key in
-    /// insert mode: an async reply can land mid-insert, and the next
-    /// keystroke (Esc most painfully) must still land. Everywhere else
-    /// overlays consume the key that dismisses them.
-    fn forwards_in_insert(self) -> bool {
-        matches!(self, Self::HoverCard | Self::HunkCard | Self::BlameCard)
-    }
-}
 
 impl Editor {
     /// The typed owner of the next key, computed from state.

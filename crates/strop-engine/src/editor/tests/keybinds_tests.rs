@@ -142,7 +142,7 @@ fn diagnostic_jumps_wrap() {
         severity: strop_lsp::Severity::Error,
         message: msg.into(),
     };
-    e.diags.insert(
+    e.diagnostics.insert(
         e.current(),
         crate::editor::DocumentDiagnostics {
             revision: e.buf().revision(),

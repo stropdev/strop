@@ -756,7 +756,7 @@ fn a_pending_hunk_preview_needs_the_live_request_and_cursor() {
 
 #[test]
 fn hunk_card_sits_after_hover_and_forwards_in_insert() {
-    use crate::editor::dispatch::InputOwner;
+    use crate::world::InputOwner;
     let (_dir, mut e) = editor_with_context();
     let view = e.git_view;
     let ticket = install_running_hunk(&mut e, view);
@@ -791,7 +791,7 @@ fn hunk_card_sits_after_hover_and_forwards_in_insert() {
 
 #[test]
 fn hunk_card_direct_single_keys_and_space_shell_binding() {
-    use crate::editor::dispatch::InputOwner;
+    use crate::world::InputOwner;
     let (_dir, mut e) = editor_with_context();
     let view = e.git_view;
     let ticket = install_running_hunk(&mut e, view);

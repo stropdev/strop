@@ -51,7 +51,7 @@ fn all_themes_reach_source_picker_diff_help_and_statusline() {
         let root = tempfile::tempdir().unwrap();
         let path = root.path().join("source.txt");
         std::fs::write(&path, "foo foo\n    source evidence\n").unwrap();
-        let mut editor = Editor::new_in(Buffer::from_text(""), root.path().to_path_buf());
+        let mut editor = crate::test_editor_in(Buffer::from_text(""), root.path().to_path_buf());
         editor.set_theme(id);
         editor.open_fixture(&path).unwrap();
         let grid = draw(&mut editor);
@@ -129,7 +129,7 @@ fn all_themes_reach_source_picker_diff_help_and_statusline() {
 fn theme_picker_exposes_full_detail_at_48_and_degrades_at_24() {
     for id in ThemeId::ALL {
         let root = tempfile::tempdir().unwrap();
-        let mut editor = Editor::new_in(Buffer::from_text(""), root.path().to_path_buf());
+        let mut editor = crate::test_editor_in(Buffer::from_text(""), root.path().to_path_buf());
         editor.set_theme(id);
         editor.feed_text(":theme\r");
         editor.paste_bracketed(id.name());
@@ -158,7 +158,7 @@ fn theme_picker_exposes_full_detail_at_48_and_degrades_at_24() {
     }
 
     let root = tempfile::tempdir().unwrap();
-    let mut editor = Editor::new_in(Buffer::from_text(""), root.path().to_path_buf());
+    let mut editor = crate::test_editor_in(Buffer::from_text(""), root.path().to_path_buf());
     editor.feed_text(":theme\r");
     editor.wait_picker();
     let grid = draw_at(&mut editor, 24, 10);
@@ -194,7 +194,7 @@ fn theme_picker_exposes_full_detail_at_48_and_degrades_at_24() {
 /// names the choices; a deleted theme is just an unknown name.
 #[test]
 fn unknown_theme_names_keep_the_palette_and_list_the_choices() {
-    let mut editor = Editor::new(Buffer::from_text("x\n"));
+    let mut editor = crate::test_editor(Buffer::from_text("x\n"));
     editor.feed_text(":theme nord\r");
     assert_eq!(editor.theme(), ThemeId::default());
     assert!(editor
@@ -232,7 +232,7 @@ fn inline_diagnostics_use_full_severity_ink_on_every_cursor_line() {
 
     for id in ThemeId::ALL {
         let t = Tokens::new(id);
-        let mut editor = Editor::new(Buffer::from_text("word\n"));
+        let mut editor = crate::test_editor(Buffer::from_text("word\n"));
         editor.set_theme(id);
         for (severity, ink) in [
             (Severity::Error, DiagnosticSeverity::Error),
@@ -293,7 +293,7 @@ fn the_scrollbar_thumb_is_visible_on_every_theme() {
 #[test]
 fn selected_search_hits_remain_legible_on_every_theme() {
     for id in ThemeId::ALL {
-        let mut editor = Editor::new(Buffer::from_text("before\nfind me\nafter\n"));
+        let mut editor = crate::test_editor(Buffer::from_text("before\nfind me\nafter\n"));
         editor.set_theme(id);
         editor.feed_text("/find<cr>V");
         editor.wait_analysis();
@@ -401,7 +401,7 @@ fn search_moves_the_fill_not_an_underline() {
     use ratatui::style::Modifier;
     for id in ThemeId::ALL {
         let t = Tokens::new(id);
-        let mut editor = Editor::new(Buffer::from_text("x foo foo foo\n"));
+        let mut editor = crate::test_editor(Buffer::from_text("x foo foo foo\n"));
         editor.set_theme(id);
         for (keys, current) in [("/foo<cr>", 0), ("n", 1), ("N", 0)] {
             editor.feed_text(keys);

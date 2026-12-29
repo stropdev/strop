@@ -266,7 +266,7 @@ impl Editor {
         use strop_picker::{Item, Kind, Payload};
         // Deterministic row order across hash seeds (R11).
         let mut by_doc: Vec<_> = self
-            .diags
+            .diagnostics
             .keys()
             .filter_map(|&id| Some((self.lsp_doc_path(id)?, self.diags_for(id)?)))
             .collect();

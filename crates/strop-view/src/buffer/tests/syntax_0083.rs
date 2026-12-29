@@ -58,7 +58,7 @@ fn editor_with(name: &str, source: &str) -> Editor {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join(name);
     std::fs::write(&path, source).unwrap();
-    let mut editor = Editor::new(Buffer::from_text(""));
+    let mut editor = crate::test_editor(Buffer::from_text(""));
     editor.open_fixture(&path).unwrap();
     editor
 }
@@ -96,7 +96,7 @@ fn picker_previews_highlight_through_preparation() {
     {
         let root = tempfile::tempdir().unwrap();
         std::fs::write(root.path().join(name), source).unwrap();
-        let mut editor = Editor::new_in(Buffer::from_text(""), root.path().to_path_buf());
+        let mut editor = crate::test_editor_in(Buffer::from_text(""), root.path().to_path_buf());
         editor.open_picker(strop_picker::Listing::Files);
         editor.wait_picker();
         // The preview's analysis is admitted by preparation (AR01), so

@@ -158,7 +158,7 @@ impl Editor {
                     .collect();
                 self.record_diagnostics(
                     context.document,
-                    crate::editor::diagnostics::DocumentDiagnostics {
+                    crate::world::DocumentDiagnostics {
                         revision: context.revision,
                         items: resolved,
                     },

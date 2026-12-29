@@ -7,7 +7,7 @@ use strop_engine::editor::Editor;
 use strop_engine::view::{CompletionItem, DocumentationView, ProviderLine};
 
 fn fixture(text: &str, keys: &str) -> Editor {
-    let mut editor = Editor::new_in(Buffer::from_text(text), "/completion-cells".into());
+    let mut editor = crate::test_editor_in(Buffer::from_text(text), "/completion-cells".into());
     let (sender, receiver) = events::channel();
     editor.connect_events(strop_engine::editor::events::TestLane::arc(sender));
     editor.feed_text(keys);

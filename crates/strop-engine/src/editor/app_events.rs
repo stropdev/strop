@@ -1,0 +1,288 @@
+//! Event-loop dispatch on [`Editor`]: connecting the app lane, routing
+//! requests/completions, and shutting down background work (#501).
+//!
+//! Pure event types and the bounded transport live in [`super::events`] with
+//! zero dependency on `Editor`.
+
+use super::events::{Completion, Event, Lane, Request};
+use super::Editor;
+
+impl Editor {
+    /// Attach the session's lane. A live Start can already have issued
+    /// jobs and queued filesystem records before the lane exists.
+    pub fn connect_events(&mut self, lane: std::sync::Arc<dyn Lane>) {
+        let sink = std::sync::Arc::clone(&lane);
+        if let Err(failure) = self
+            .scheduler
+            .connect(move |delivery| sink.post_blocking(Completion::from(delivery)))
+        {
+            self.message = format!("job results unavailable: {}", failure.message);
+        }
+        self.completion.connect_events(std::sync::Arc::clone(&lane));
+        self.notify.queue.connect(lane.clone());
+        self.lane = Some(lane);
+    }
+
+    /// A quit may remove the last pane before the drivers have drained the
+    /// channel. At EOF a headless script can also finish with a pane intact.
+    /// In either case owned jobs still settle, but the view takes no new work.
+    pub(super) fn view_is_live(&self) -> bool {
+        !self.should_quit && !self.finishing
+    }
+
+    /// Route one event to its handler (the per-event halves of the old
+    /// drain loops; the drains call these in a try_recv loop).
+    pub fn handle_app_event(&mut self, event: impl Into<Event>) {
+        match event.into() {
+            Event::Request(request) => self.handle_request(request),
+            Event::Completion(completion) => self.handle_completion_event(completion),
+        }
+    }
+
+    fn handle_request(&mut self, request: Request) {
+        if !self.view_is_live() && request.needs_live_view() {
+            return;
+        }
+        match request {
+            Request::Input(input) => {
+                self.handle_frontend_input(input);
+                // a key, a paste or text has run the completion step itself
+                self.after_event(true);
+            }
+            Request::Focus(focused) => {
+                if focused {
+                    // git or external tools may have run while suspended or in another window
+                    self.notify_rescan();
+                }
+                self.after_event(false);
+            }
+            Request::Resize { .. } => self.after_event(false), // the loop redraws after every event
+            Request::Notice(notice) => {
+                self.set_message(notice.message().to_owned());
+                self.after_event(false);
+            }
+            Request::Quit => {
+                self.should_quit = true;
+                self.after_event(false);
+            }
+            Request::Close => {
+                self.quit_all(false);
+                self.after_event(false);
+            }
+            Request::Open { path } => {
+                self.open_dropped(&path);
+                self.after_event(false);
+            }
+        }
+    }
+
+    /// A key the editor's own normalizer produced from an `Input::Key`.
+    pub(super) fn handle_editor_key(&mut self, key: strop_core::frontend_input::Key) {
+        if !self.view_is_live() {
+            return;
+        }
+        self.feed(key);
+        self.after_event(true);
+    }
+
+    /// A paste, after the frontend's line-break normalization.
+    pub(super) fn handle_paste(&mut self, text: String) {
+        if !self.view_is_live() {
+            return;
+        }
+        let bytes = text.len();
+        let excerpt = self
+            .scheduler
+            .trace_sink
+            .capture_content()
+            .then(|| strop_core::trace::excerpt(&text));
+        self.trace_record(strop_core::trace::EventKind::Paste, || match &excerpt {
+            Some((text, truncated)) => serde_json::json!({
+                "bytes": bytes, "text": text, "truncated": truncated,
+            }),
+            None => serde_json::json!({"bytes": bytes}),
+        });
+        if self.analysis.resolution.blocked()
+            || self.completion.defers_input()
+            || !self.analysis.resolution.queue.is_empty()
+        {
+            self.analysis
+                .resolution
+                .queue
+                .push_back(super::resolution::DeferredInput::Paste(text));
+            return;
+        }
+        self.paste_bracketed(&text);
+        self.after_event(false);
+    }
+
+    pub(crate) fn handle_completion_event(&mut self, completion: Completion) {
+        if !self.view_is_live() && completion.needs_live_view() {
+            return;
+        }
+        let completion_handled = matches!(
+            &completion,
+            Completion::CompletionWake | Completion::ResumeInput
+        );
+        match completion {
+            Completion::Notify => self.handle_notify(),
+            Completion::CompletionWake => self.handle_completion(),
+            Completion::Lsp(event) => {
+                let readiness = matches!(
+                    &event,
+                    strop_lsp::LspEvent::Ready { .. } | strop_lsp::LspEvent::Failed { .. }
+                );
+                self.handle_lsp_event(event);
+                if readiness {
+                    self.completion_language_changed();
+                }
+            }
+            Completion::LspAttach(record) => {
+                self.handle_lsp_attach(*record);
+                self.completion_language_changed();
+            }
+            Completion::Shell(r) => self.handle_shell_result(r),
+            Completion::Stdin(chunk) => self.handle_stdin(chunk),
+            Completion::Io(event) => self.handle_io(event),
+            Completion::RemoteCompletion(event) => self.handle_remote_completion(*event),
+            Completion::Git(job) => self.handle_git_job(*job),
+            Completion::Stream(event) => self.handle_picker_event(event),
+            Completion::PickerRanking(event) => self.handle_picker_ranking(event),
+            Completion::Analysis(event) => self.handle_analysis(event),
+            Completion::Resolution(event) => self.handle_resolution(event),
+            Completion::ResumeInput => self.resume_deferred_input(),
+            Completion::Ended(ended) => self.handle_ended(ended),
+            Completion::Clipboard(content) => self.handle_clipboard(content),
+            Completion::Recovery(done) => self.handle_recovery(*done),
+            Completion::Review(done) => self.handle_review_prepared(*done),
+        }
+        self.after_event(completion_handled);
+    }
+
+    /// What every event ends with.
+    fn after_event(&mut self, completion_handled: bool) {
+        if self.view_is_live() {
+            if !completion_handled {
+                self.completion_after_action();
+            }
+            super::resolution::deferred::schedule(self);
+        }
+        // Coalesced draft checkpointing (0056 AR04): cheap staleness check
+        // after every event; captures only what actually moved.
+        self.recovery_after_event();
+        self.surface_event_refusals();
+    }
+
+    /// A refused admission is visible (0056 AR06): the bounded lane
+    /// records every refusal and the loop reports it rather than
+    /// pretending the event landed.
+    fn surface_event_refusals(&mut self) {
+        let Some(lane) = &self.lane else { return };
+        let refusals = lane.take_refusals();
+        if refusals.is_empty() {
+            return;
+        }
+        let mut classes: std::collections::BTreeMap<&'static str, usize> =
+            std::collections::BTreeMap::new();
+        for refusal in &refusals {
+            *classes.entry(refusal.class).or_insert(0) += 1;
+        }
+        let summary = classes
+            .iter()
+            .map(|(class, count)| format!("{count}×{class}"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        self.message = format!("event queue full — refused: {summary}");
+    }
+
+    /// Whether the analysis worker (syntax, indent guides, search highlights) owes a result for
+    /// what the view shows. A headless `frame` waits for it, so its picture is the one a live
+    /// session reaches once settled (#621).
+    pub fn analysis_owed(&self) -> bool {
+        self.analysis.pending()
+    }
+
+    /// A completion request is still with its worker: its answer, and the publication
+    /// accounting that comes with it, has not landed. A script that wants the same state on
+    /// every run settles on this after each input.
+    pub fn completion_owed(&self) -> bool {
+        self.completion.pending()
+    }
+
+    /// The picker is still ranking or streaming rows: a frame drawn now shows a count such as
+    /// `0 of 7…` that the next one will not. A script that wants the frame a person would
+    /// see settles on this first (the conformance suite's oracle, #621's sibling).
+    pub fn picker_settling(&self) -> bool {
+        self.picker
+            .as_ref()
+            .is_some_and(|glue| glue.picker.streaming)
+            || self.ranking_open()
+            || !self.picker_ranking.retiring.is_empty()
+    }
+
+    /// Deferred input is covered by its blocker or its resume ticket.
+    /// Only remote work still lives outside the table (#423).
+    pub fn async_pending(&self) -> bool {
+        self.scheduler.table.pending() || self.remote_work_pending()
+    }
+
+    /// Finish is an explicit action in both modes. Preserve accepted writes;
+    /// cancel observational work so shutdown cannot depend on a slow reader.
+    #[doc(hidden)]
+    pub fn finish_background_work(&mut self) {
+        self.finishing = true;
+        self.lsp_state.attach.enabled = false;
+        self.lsp_stop_initializing();
+        self.stop_remote_work();
+        self.close_picker();
+        // The watcher thread stops with the session.
+        self.stop_notifications();
+        self.scheduler.port().close();
+        self.cancel_review_preparation();
+        self.stop_analysis();
+        self.stop_completion();
+        self.stop_resolution();
+        self.git_work.mutations.clear();
+        self.request_session_save();
+        self.recovery_on_finish();
+        // A request waiting for a server's reply has no job to cancel, so
+        // the table ends it here: shutdown does not wait for an answer a
+        // closed server may never send.
+        self.lsp_drain_requests(
+            &strop_core::worker::Outcome::<()>::Cancelled(
+                strop_core::worker::CancelReason::Shutdown,
+            ),
+            |_, _| true,
+        );
+        self.scheduler.finish();
+        let cancel: Vec<_> = self
+            .scheduler
+            .handles
+            .keys()
+            .copied()
+            .filter(|id| !self.io_write_pending(*id))
+            .collect();
+        for request in cancel {
+            if let Some(handle) = self.scheduler.handles.remove(&request) {
+                handle.cancel(strop_core::worker::CancelReason::Shutdown);
+            }
+        }
+    }
+
+    /// Report admitted effects that did not reach a confirmed shutdown outcome.
+    pub fn take_shutdown_error(&mut self) -> Option<String> {
+        let mut errors: Vec<String> = [
+            self.io.session_error.take(),
+            self.filesystem_shutdown_error(),
+            self.recovery.last_error.take(),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        match errors.len() {
+            0 => None,
+            1 => errors.pop(),
+            _ => Some(errors.join("\n")),
+        }
+    }
+}

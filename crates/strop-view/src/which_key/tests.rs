@@ -69,7 +69,7 @@ fn the_card_paints_from_a_value_without_an_editor() {
 
 #[test]
 fn git_card_lists_verbs() {
-    let mut e = Editor::new(Buffer::from_text("x\n"));
+    let mut e = crate::test_editor(Buffer::from_text("x\n"));
     e.feed_text(" g");
     let frame = crate::frame_string(&mut e, 80, 24).unwrap();
     for verb in [
@@ -95,7 +95,7 @@ fn git_card_lists_verbs() {
 /// `gm` names the range, then the marks with their landing lines.
 #[test]
 fn mark_card_lists_live_marks() {
-    let mut e = Editor::new(Buffer::from_text(
+    let mut e = crate::test_editor(Buffer::from_text(
         "fn main() {}\nlet x = 1;\nfn helper() {}\n",
     ));
     e.feed_text("jgma");
@@ -115,7 +115,7 @@ fn mark_card_lists_live_marks() {
 
 #[test]
 fn mark_card_without_marks_shows_the_range() {
-    let mut e = Editor::new(Buffer::from_text("x\n"));
+    let mut e = crate::test_editor(Buffer::from_text("x\n"));
     e.feed_text("gm");
     let grid = card_grid(&mut e, 80, 24);
     assert!(line(&grid, 21).starts_with("─ gm ─"));
@@ -124,7 +124,7 @@ fn mark_card_without_marks_shows_the_range() {
 
 #[test]
 fn visual_space_card_lists_visual_rows() {
-    let mut e = Editor::new(Buffer::from_text("x\n"));
+    let mut e = crate::test_editor(Buffer::from_text("x\n"));
     e.feed_text("v ");
     let frame = crate::frame_string(&mut e, 80, 24).unwrap();
     assert!(frame.contains("m  selections …"), "{frame}");
@@ -134,7 +134,7 @@ fn visual_space_card_lists_visual_rows() {
 
 #[test]
 fn pane_card_collapses_the_digit_range() {
-    let mut e = Editor::new(Buffer::from_text("x\n"));
+    let mut e = crate::test_editor(Buffer::from_text("x\n"));
     e.feed_text(" w");
     let frame = crate::frame_string(&mut e, 100, 24).unwrap();
     assert!(frame.contains("1-9  focus pane"), "{frame}");
@@ -143,7 +143,7 @@ fn pane_card_collapses_the_digit_range() {
 
 #[test]
 fn leader_card_flows_into_three_named_columns_in_group_order() {
-    let mut e = Editor::new(Buffer::from_text("x\n"));
+    let mut e = crate::test_editor(Buffer::from_text("x\n"));
     e.feed_text(" ");
     let grid = card_grid(&mut e, 100, 30);
     assert!(line(&grid, 19).starts_with("─ space ─"));
@@ -171,7 +171,7 @@ fn leader_card_flows_into_three_named_columns_in_group_order() {
 
 #[test]
 fn g_fits_five_groups_without_folding_the_implementation_aliases() {
-    let mut e = Editor::new(Buffer::from_text("x\n"));
+    let mut e = crate::test_editor(Buffer::from_text("x\n"));
     e.feed_text("g");
     let grid = card_grid(&mut e, 100, 30);
     assert!(line(&grid, 17).starts_with("─ g ─"));
@@ -211,7 +211,7 @@ fn descriptions_never_clip_mid_grapheme() {
 #[test]
 fn overflow_reads_an_exact_count_in_the_key_column() {
     for (prefix, count) in [(" ", 9), ("g", 30)] {
-        let mut e = Editor::new(Buffer::from_text("x\n"));
+        let mut e = crate::test_editor(Buffer::from_text("x\n"));
         e.feed_text(prefix);
         let grid = card_grid(&mut e, 48, 30);
         let footer = line(&grid, 28);
@@ -226,7 +226,7 @@ fn overflow_reads_an_exact_count_in_the_key_column() {
 #[test]
 fn the_full_width_card_docks_against_the_statusline_or_echo() {
     for (columns, rows) in [(80, 24), (140, 40), (60, 8), (44, 12)] {
-        let mut e = Editor::new(Buffer::from_text("x\n"));
+        let mut e = crate::test_editor(Buffer::from_text("x\n"));
         e.feed_text(" ");
         let grid = card_grid(&mut e, columns, rows);
         let top = (0..rows)
@@ -240,7 +240,7 @@ fn the_full_width_card_docks_against_the_statusline_or_echo() {
         assert!(!line(&grid, rows - 2).trim().is_empty());
         assert!(line(&grid, rows - 1).contains("PENDING"));
     }
-    let mut e = Editor::new(Buffer::from_text("x\n"));
+    let mut e = crate::test_editor(Buffer::from_text("x\n"));
     e.feed_text(" ");
     e.set_message("a live message");
     let grid = card_grid(&mut e, 80, 24);
@@ -251,7 +251,7 @@ fn the_full_width_card_docks_against_the_statusline_or_echo() {
 #[test]
 fn card_and_echo_both_step_above_the_caret_line() {
     let text: String = (1..=15).map(|i| format!("line {i}\n")).collect();
-    let mut e = Editor::new(Buffer::from_text(&text));
+    let mut e = crate::test_editor(Buffer::from_text(&text));
     e.feed_text("Gg");
     e.set_message("a live message");
     let grid = card_grid(&mut e, 48, 10);

@@ -5,6 +5,7 @@
 
 mod actions;
 mod api;
+mod app_events;
 mod blame;
 pub mod block;
 pub mod cards;
@@ -19,26 +20,23 @@ pub(crate) mod analysis;
 pub(crate) mod cache;
 mod changes;
 pub(crate) mod cmdline;
+pub use crate::world::{DocumentDiagnostics, InputOwner, Mode, Observation};
 pub use changes::review::ReviewRow;
-pub use dispatch::InputOwner;
 pub mod collections;
 pub mod completion;
 mod cursor;
-mod diagnostics;
 mod directory;
 mod dispatch;
-mod documentation;
-mod filesystem;
-pub mod resolution;
-pub use diagnostics::DocumentDiagnostics;
 mod dive;
 mod document;
+mod documentation;
 mod dot;
 pub mod events;
 pub(crate) mod ex;
 mod explain;
 pub mod feedback;
 pub(crate) mod field;
+mod filesystem;
 pub mod frontend;
 mod git;
 pub mod git_memory;
@@ -72,6 +70,7 @@ pub mod recovery;
 mod registers;
 pub mod remote;
 mod repeat;
+pub mod resolution;
 pub(crate) mod selecting;
 mod shell;
 mod snippet;
@@ -97,7 +96,6 @@ pub use git_memory::{BlameGutter, GitJob};
 pub use git_memory::{CommitFile, FilesRow, PreparedDiff, PreparedFiles};
 pub use git_work::{StatusRow, StatusView};
 pub use jumps::{JumpList, JumpRecord, JUMP_LIST_CAP};
-pub use observation::Observation;
 pub use panes::{Axis, Layout, Pane, Placement};
 pub use picker::{
     checked_hit_range, PickerGlue, PreparedPreview, PreviewKey, PreviewSource, PreviewTitle,
@@ -123,28 +121,6 @@ pub use workspaces::{WorkspaceKey, WorkspaceRegistry, WorkspaceRootError};
 
 use strop_core::frontend_input::Key;
 use strop_core::Buffer;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Mode {
-    Normal,
-    Insert,
-    Visual,
-    VisualLine,
-    /// ctrl-v: the rectangle selection (0017).
-    VisualBlock,
-}
-
-impl Mode {
-    pub fn chip(self) -> &'static str {
-        match self {
-            Mode::Normal => "NORMAL",
-            Mode::Insert => "INSERT",
-            Mode::Visual => "VISUAL",
-            Mode::VisualLine => "V-LINE",
-            Mode::VisualBlock => "V-BLOCK",
-        }
-    }
-}
 
 pub(crate) const FLASH_FOR: Duration = Duration::from_millis(280);
 
@@ -247,11 +223,7 @@ pub struct Editor {
     /// server) — a rust file and a python file in one session get their
     /// own servers. Diagnostics by path, hover card, open bookkeeping.
     pub(crate) lsp_servers: Vec<crate::editor::lsp::LspServer>,
-    pub(crate) diags: HashMap<strop_core::id::DocumentId, DocumentDiagnostics>,
-    /// Insert-mode diagnostic freeze (0009 insert-update policy): the
-    /// latest publish stashed while the edited document is in Insert,
-    /// applied at InsertLeave when still revision-current.
-    pub(crate) pending_diags: HashMap<strop_core::id::DocumentId, DocumentDiagnostics>,
+    pub(crate) diagnostics: crate::world::DiagnosticsState,
     pub(crate) hover_card: Option<lsp::hover::HoverCard>,
     /// Shell jobs (`:!cmd` output buffers, `|cmd` pipes): results land
     /// in drain_shell — never a subprocess on the input path (0001 §3).
@@ -520,8 +492,7 @@ impl Editor {
             preview_loads: HashMap::new(),
             lsp_servers: Vec::new(),
             clipboard: registers::ClipboardReads::new(engine_sender.clone()),
-            diags: HashMap::new(),
-            pending_diags: HashMap::new(),
+            diagnostics: crate::world::DiagnosticsState::default(),
             hover_card: None,
             panes: vec![Pane::fresh(current, jumps)],
             active_pane: 0,
@@ -644,15 +615,6 @@ impl Editor {
         self.cmdline.sigil()
     }
 
-    /// The editor as an observer sees it. Reads only; builds the buffer's
-    /// text, so a caller on a hot path that does not need it wants
-    /// [`state_json`].
-    ///
-    /// Needs an open document ([`Editor::has_documents`]).
-    pub fn observation(&self) -> Observation {
-        Observation::of(self, true)
-    }
-
     /// The current document's indent (config default or detected at
     /// open — resolved eagerly, so reads never rescan).
     pub(crate) fn cur_indent(&self) -> document::Indent {
@@ -693,7 +655,7 @@ pub fn state_json(editor: &Editor) -> String {
     if editor.docs.is_empty() {
         return serde_json::json!({"should_quit":editor.should_quit,"documents":0,"message":editor.message}).to_string();
     }
-    match serde_json::to_string(&Observation::of(editor, false)) {
+    match serde_json::to_string(&editor.observation_with_text(false)) {
         Ok(json) => json,
         Err(error) => serde_json::json!({ "error": error.to_string() }).to_string(),
     }

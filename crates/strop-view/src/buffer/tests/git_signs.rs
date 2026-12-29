@@ -29,7 +29,7 @@ fn gutter_sign(e: &mut Editor, y: u16) -> Option<ratatui::style::Color> {
 #[test]
 fn replacement_row_paints_the_change_colour() {
     // `@@ -1,3 +1,3 @@`: two -> TWO, a one-line change run
-    let mut e = Editor::new(Buffer::from_text("one\nTWO\nthree\n"));
+    let mut e = crate::test_editor(Buffer::from_text("one\nTWO\nthree\n"));
     let hunk = Hunk::build(
         1,
         3,
@@ -53,7 +53,7 @@ fn emptied_file_paints_the_deletion_on_its_only_row() {
     // `@@ -1,3 +0,0 @@`: Git's zero coordinate lands on row 1
     let mut buffer = Buffer::from_text("");
     buffer.path = Some("/w/emptied.rs".into());
-    let mut e = Editor::new(buffer);
+    let mut e = crate::test_editor(buffer);
     let hunk = Hunk::build(
         1,
         3,

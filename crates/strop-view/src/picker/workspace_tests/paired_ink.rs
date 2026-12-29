@@ -17,7 +17,7 @@ fn search(text: &str, query: &str) -> (tempfile::TempDir, Editor) {
     let root = tempfile::tempdir().unwrap();
     let path = root.path().join("source.txt");
     std::fs::write(&path, text).unwrap();
-    let mut editor = Editor::new_in(Buffer::from_text(""), root.path().to_path_buf());
+    let mut editor = crate::test_editor_in(Buffer::from_text(""), root.path().to_path_buf());
     editor.open_fixture(&path).unwrap();
     editor.open_search(true);
     editor.paste_bracketed(query);

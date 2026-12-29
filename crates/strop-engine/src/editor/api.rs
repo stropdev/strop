@@ -298,7 +298,7 @@ impl Editor {
         document: strop_core::id::DocumentId,
         diagnostics: DocumentDiagnostics,
     ) {
-        self.diags.insert(document, diagnostics);
+        self.diagnostics.insert(document, diagnostics);
     }
 
     /// Whether the first-launch welcome screen covers the active scratch pane.

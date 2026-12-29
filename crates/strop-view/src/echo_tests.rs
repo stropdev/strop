@@ -21,7 +21,7 @@ fn row(grid: &ratatui::buffer::Buffer, y: u16) -> String {
 
 #[test]
 fn golden_retained_action_beside_the_message() {
-    let mut editor = Editor::new(Buffer::from_text("scratch\n"));
+    let mut editor = crate::test_editor(Buffer::from_text("scratch\n"));
     editor.fixture_feedback_info("Remote connection restored");
     for columns in [36, 80] {
         let grid = grid(&mut editor, columns, 6);
@@ -33,7 +33,7 @@ fn golden_retained_action_beside_the_message() {
 /// feedback — the echo row shows the fresh message first.
 #[test]
 fn a_fresh_message_outranks_retained_info_feedback() {
-    let mut editor = Editor::new(Buffer::from_text("alpha\n"));
+    let mut editor = crate::test_editor(Buffer::from_text("alpha\n"));
     editor.fixture_feedback_info("Remote connection restored");
     let frame = grid(&mut editor, 80, 6);
     let echo = row(&frame, 4);
@@ -58,7 +58,7 @@ fn a_fresh_message_outranks_retained_info_feedback() {
 /// plane; with nothing live the row is not painted at all.
 #[test]
 fn failures_wear_the_error_glyph_and_an_empty_row_is_not_painted() {
-    let mut editor = Editor::new(Buffer::from_text("unsaved\n"));
+    let mut editor = crate::test_editor(Buffer::from_text("unsaved\n"));
     let frame = grid(&mut editor, 80, 6);
     assert_eq!(
         row(&frame, 4).trim(),
@@ -82,7 +82,7 @@ fn failures_wear_the_error_glyph_and_an_empty_row_is_not_painted() {
 /// only on the last row, at every width.
 #[test]
 fn long_messages_wrap_to_three_rows_then_clip() {
-    let mut editor = Editor::new(Buffer::from_text("alpha\n"));
+    let mut editor = crate::test_editor(Buffer::from_text("alpha\n"));
     editor.set_message("界".repeat(60));
     for columns in [40u16, 24, 9] {
         let frame = grid(&mut editor, columns, 8);
@@ -117,7 +117,7 @@ fn long_messages_wrap_to_three_rows_then_clip() {
 #[test]
 fn wrapped_rows_never_cover_the_cursor_line() {
     let text: String = (0..10).map(|n| format!("line {n}\n")).collect();
-    let mut editor = Editor::new(Buffer::from_text(&text));
+    let mut editor = crate::test_editor(Buffer::from_text(&text));
     editor.feed_text("G");
     editor.set_message(format!("{} end", "word ".repeat(12)));
     // 10 rows: panes 0..=8, statusline 9; the cursor (last line) sits on
@@ -139,7 +139,7 @@ fn wrapped_rows_never_cover_the_cursor_line() {
 /// The picker owns the frame: no echo row paints beneath its card.
 #[test]
 fn the_echo_row_yields_to_an_open_picker() {
-    let mut editor = Editor::new(Buffer::from_text("alpha\n"));
+    let mut editor = crate::test_editor(Buffer::from_text("alpha\n"));
     editor.set_message("a message that must not leak under the card");
     editor.open_picker(strop_picker::Listing::Buffers);
     editor.wait_picker();

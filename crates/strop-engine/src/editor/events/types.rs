@@ -63,7 +63,7 @@ impl Request {
     }
 
     /// Input the editor ignores once it is finishing.
-    pub(super) fn needs_live_view(&self) -> bool {
+    pub(crate) fn needs_live_view(&self) -> bool {
         matches!(
             self,
             Self::Input(_) | Self::Focus(_) | Self::Resize { .. } | Self::Close | Self::Open { .. }
@@ -113,7 +113,7 @@ pub enum Completion {
 
 impl Completion {
     /// Deliveries that start no work once the view is finishing.
-    pub(super) fn needs_live_view(&self) -> bool {
+    pub(crate) fn needs_live_view(&self) -> bool {
         matches!(self, Self::ResumeInput | Self::Stdin(_) | Self::Notify)
     }
 }

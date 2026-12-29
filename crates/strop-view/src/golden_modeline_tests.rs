@@ -60,7 +60,7 @@ mod tests {
 fn editor_with(text: &str, diagnostics: [usize; 3]) -> Editor {
     let mut buffer = Buffer::from_text(text);
     buffer.path = Some("/w/crates/strop/src/render/statusline/layout.rs".into());
-    let mut editor = Editor::new_in(buffer, "/w".into());
+    let mut editor = crate::test_editor_in(buffer, "/w".into());
     editor.set_theme(strop_core::theme::ThemeId::Copper);
     editor.fixture_set_git(Some(GitContext {
         repo: strop_git::RepoTarget::Local {

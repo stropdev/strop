@@ -414,7 +414,7 @@ impl Editor {
         // command line opened since then keeps the keyboard
         let asked_here = !self.docs.is_empty()
             && self.current() == completion.ticket.key.document
-            && self.input_owner() == crate::editor::dispatch::InputOwner::Document;
+            && self.input_owner() == crate::world::InputOwner::Document;
         if !asked_here {
             trace::services::rejected(
                 &*self.scheduler.trace_sink,

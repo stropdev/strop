@@ -4,13 +4,12 @@
 //! through `strop_engine`'s public surface.
 use strop_core::frontend_input::Key;
 use strop_core::Buffer;
-use strop_engine::editor::Editor;
 
 /// The tab glyph and the caret read the same layout, driven by the
 /// editor's tab width.
 #[test]
 fn review_tab_glyph_and_caret_use_same_layout() {
-    let mut e = Editor::new(Buffer::from_text("\tX\n"));
+    let mut e = crate::test_editor(Buffer::from_text("\tX\n"));
     e.feed_text("l");
     let backend = ratatui::backend::TestBackend::new(40, 8);
     let mut terminal = ratatui::Terminal::new(backend).unwrap();
@@ -29,7 +28,7 @@ fn review_tab_glyph_and_caret_use_same_layout() {
 
 #[test]
 fn extra_cursors_render_without_panicking() {
-    let mut e = Editor::new(Buffer::from_text("one\ntwo\nthree\n"));
+    let mut e = crate::test_editor(Buffer::from_text("one\ntwo\nthree\n"));
     e.fixture_add_cursor_below();
     let frame = crate::frame_string(&mut e, 40, 10).unwrap();
     assert!(frame.contains("one") && frame.contains("two"));
@@ -43,7 +42,7 @@ fn repeated_paint_without_change_admits_no_work_or_viewport_drift() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("probe.rs");
     std::fs::write(&path, "fn main() {\n    let x = (1);\n}\n").unwrap();
-    let mut e = Editor::new(Buffer::from_text(""));
+    let mut e = crate::test_editor(Buffer::from_text(""));
     e.open_fixture(&path).unwrap();
     e.wait_analysis();
     let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(60, 10)).unwrap();
@@ -87,7 +86,7 @@ fn repeated_paint_without_change_admits_no_work_or_viewport_drift() {
 /// readonly paint cannot mutate engine state to cover for it.
 #[test]
 fn stale_prepared_window_reports_stale_and_paint_cannot_act() {
-    let mut e = Editor::new(Buffer::from_text("one\ntwo\nthree\n"));
+    let mut e = crate::test_editor(Buffer::from_text("one\ntwo\nthree\n"));
     let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(40, 8)).unwrap();
     terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
     let doc = e.current();
@@ -136,7 +135,7 @@ fn key_soup_never_panics() {
         state
     };
     for (round, shape) in shapes.iter().enumerate() {
-        let mut e = Editor::new(Buffer::from_text(shape));
+        let mut e = crate::test_editor(Buffer::from_text(shape));
         for _ in 0..3000 {
             let c = keys.as_bytes()[(next() as usize) % keys.len()] as char;
             e.feed(Key::Char(c));
@@ -274,7 +273,7 @@ fn respawn_never_renders_stale_rows() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(dir.path().join("a.txt"), "alpha one\nalpha two\n").unwrap();
     std::fs::write(dir.path().join("b.txt"), "alpha three\n").unwrap();
-    let mut e = Editor::new_in(Buffer::from_text("x\n"), dir.path().to_path_buf());
+    let mut e = crate::test_editor_in(Buffer::from_text("x\n"), dir.path().to_path_buf());
     e.open_search(true);
 
     e.feed_text("alpha");
@@ -305,7 +304,7 @@ fn respawn_never_renders_stale_rows() {
 fn rg_error_is_sticky_in_the_card() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(dir.path().join("a.rs"), "foo\n").unwrap();
-    let mut e = Editor::new_in(Buffer::from_text("x\n"), dir.path().to_path_buf());
+    let mut e = crate::test_editor_in(Buffer::from_text("x\n"), dir.path().to_path_buf());
     e.open_search(true);
     // Semantic compilation belongs to the owned worker, never input/render.
     e.feed_text("foo glob:\"**/bad[\"");
@@ -401,7 +400,7 @@ fn directory_metadata_preserves_unknown_zero_and_native_row_identity() {
 
 #[test]
 fn last_search_highlights_persistently() {
-    let mut e = Editor::new(Buffer::from_text("foo bar foo\n"));
+    let mut e = crate::test_editor(Buffer::from_text("foo bar foo\n"));
     e.feed_text("/foo\r");
     // committed: no pending pattern, but hits must still compute
     assert!(e.search_pattern().is_none());
@@ -412,7 +411,7 @@ fn last_search_highlights_persistently() {
 
 #[test]
 fn backward_prompt_is_present_in_the_actual_headless_frame() {
-    let mut e = Editor::new(Buffer::from_text("foo\nbar\n"));
+    let mut e = crate::test_editor(Buffer::from_text("foo\nbar\n"));
     e.feed_text("?ba");
     let frame = crate::frame_string(&mut e, 40, 8).unwrap();
     assert!(
@@ -424,7 +423,7 @@ fn backward_prompt_is_present_in_the_actual_headless_frame() {
 #[test]
 fn pipe_line_is_the_bottom_row_on_normal_and_visual_surfaces() {
     for visual in [false, true] {
-        let mut e = Editor::new(Buffer::from_text("unchanged\n"));
+        let mut e = crate::test_editor(Buffer::from_text("unchanged\n"));
         if visual {
             e.feed_text("v");
         }
@@ -440,7 +439,7 @@ fn same_line_replacements_share_one_exact_styled_review() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("a.txt");
     std::fs::write(&path, "foo foo\n").unwrap();
-    let mut editor = Editor::new_in(Buffer::from_text(""), dir.path().to_path_buf());
+    let mut editor = crate::test_editor_in(Buffer::from_text(""), dir.path().to_path_buf());
     let source = editor.open_fixture(&path).unwrap();
     editor.open_search(true);
     editor.paste_bracketed("foo");
@@ -496,7 +495,7 @@ fn search_keeps_outer_geometry_and_recovers_active_field_after_tiny_resize() {
     let path = root.path().join("source.txt");
     let text = "needle\n".repeat(40);
     std::fs::write(&path, &text).unwrap();
-    let mut editor = Editor::new_in(Buffer::from_text(""), root.path().to_path_buf());
+    let mut editor = crate::test_editor_in(Buffer::from_text(""), root.path().to_path_buf());
     editor.open_fixture(&path).unwrap();
     editor.open_search(false);
     editor.paste_bracketed("needle");

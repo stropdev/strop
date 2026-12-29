@@ -11,8 +11,8 @@ use strop_core::selection::Selection;
 
 use super::input::Action;
 use super::{Editor, Mode};
-use crate::editor::cursor::LinePos;
 use crate::keymap::Handler;
+use crate::world::LinePos;
 use strop_core::frontend_input::Key;
 
 mod many;
@@ -25,8 +25,8 @@ pub(crate) mod verbs;
 pub(crate) struct LastVisual {
     /// The document its rows are in (`POS-2`).
     pub(crate) document: strop_core::id::DocumentId,
-    pub(crate) anchor: crate::editor::cursor::LinePos,
-    pub(crate) head: crate::editor::cursor::LinePos,
+    pub(crate) anchor: crate::world::LinePos,
+    pub(crate) head: crate::world::LinePos,
     pub(crate) mode: Mode,
 }
 

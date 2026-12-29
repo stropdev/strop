@@ -4,7 +4,7 @@
 //! owner, so what holds a position of a document is found in one place
 //! (#501, `docs/specs/state.md` `E-edit`).
 
-use super::{cursor, selecting, undo, visual, Document, JumpRecord, Pane};
+use super::{selecting, undo, visual, Document, JumpRecord, Pane};
 use std::collections::HashMap;
 use strop_core::{
     id::{DisplayColumn, DocumentId},
@@ -35,7 +35,7 @@ pub(crate) struct Places {
     /// Last visual range for `gv` (recorded per visual-mode key).
     pub(crate) last_visual: Option<visual::LastVisual>,
     /// Where the last insert session was for `gi`.
-    pub(crate) last_insert_pos: Option<(DocumentId, cursor::LinePos)>,
+    pub(crate) last_insert_pos: Option<(DocumentId, crate::world::LinePos)>,
     /// g;/g, walk: (index, history depth it was taken at) — a new
     /// commit invalidates the walk.
     pub(crate) change_idx: Option<(usize, usize)>,

@@ -1,7 +1,7 @@
 use super::*;
 
 fn diagnostic_editor(source: &str, message: &str) -> Editor {
-    let mut e = Editor::new(Buffer::from_text(source));
+    let mut e = crate::test_editor(Buffer::from_text(source));
     e.fixture_insert_diagnostics(
         e.current(),
         crate::editor::DocumentDiagnostics {
@@ -126,7 +126,7 @@ fn a_snippet_placeholder_paints_as_the_selection() {
     // 0069 D05: in Insert mode the active placeholder carries select_bg()
     // — the live fake-server capture must show it (the paint channel).
     use strop_engine::editor::completion::acceptance::SnippetStop;
-    let mut e = Editor::new(Buffer::from_text("fn name(arg) {}\n"));
+    let mut e = crate::test_editor(Buffer::from_text("fn name(arg) {}\n"));
     e.feed(strop_core::frontend_input::Key::Char('i'));
     e.snippet_enter(vec![
         SnippetStop {
@@ -158,7 +158,7 @@ fn a_snippet_placeholder_paints_as_the_selection() {
 
 #[test]
 fn last_text_row_and_four_digit_gutter_keep_caret_alignment() {
-    let mut e = Editor::new(Buffer::from_text(&"x\n".repeat(1001)));
+    let mut e = crate::test_editor(Buffer::from_text(&"x\n".repeat(1001)));
     e.set_head(e.buf().line_start(1000));
     let mut terminal = viewport_terminal(12, 4);
     terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
@@ -172,7 +172,7 @@ fn last_text_row_and_four_digit_gutter_keep_caret_alignment() {
 
 #[test]
 fn typed_diff_rows_keep_fixed_numbers_and_scrolled_content() {
-    let mut e = Editor::new(Buffer::from_text("scratch\n"));
+    let mut e = crate::test_editor(Buffer::from_text("scratch\n"));
     e.fixture_git_context();
     let hunk = strop_git::Hunk {
         kind: strop_git::HunkKind::Add,
@@ -213,7 +213,7 @@ fn typed_diff_rows_keep_fixed_numbers_and_scrolled_content() {
 
 #[test]
 fn unattached_combining_cluster_cannot_rewrite_the_gutter() {
-    let e = Editor::new(Buffer::from_text("\u{301}A\n"));
+    let e = crate::test_editor(Buffer::from_text("\u{301}A\n"));
     let grid = clipped_row(&e, 0, 2, &super::super::RowStyle::default());
     // a zero-width cluster occupies no cell: A stays at cell 0 and the
     // second cell is blank — the cluster can never shift the row

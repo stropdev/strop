@@ -22,18 +22,18 @@ enum OpenRoute {
 
 fn open_through(route: OpenRoute, root: &std::path::Path, path: &std::path::Path) -> Editor {
     let editor = match route {
-        OpenRoute::Cli => Editor::new_in(
+        OpenRoute::Cli => crate::test_editor_in(
             crate::editor::test_support::open_buffer(path).unwrap(),
             root.to_path_buf(),
         ),
         OpenRoute::Edit => {
-            let mut editor = Editor::new_in(Buffer::from_text(""), root.to_path_buf());
+            let mut editor = crate::test_editor_in(Buffer::from_text(""), root.to_path_buf());
             editor.feed_text(&format!(":e {}\r", path.display()));
             editor.wait_io().unwrap();
             editor
         }
         OpenRoute::Picker => {
-            let mut editor = Editor::new_in(Buffer::from_text(""), root.to_path_buf());
+            let mut editor = crate::test_editor_in(Buffer::from_text(""), root.to_path_buf());
             editor.open_picker(strop_picker::Listing::Files);
             editor.picker_items_fixture(vec![strop_picker::Item {
                 badge: None,
@@ -86,7 +86,7 @@ fn duplicate_outside_dirty_and_readonly_titles_keep_their_context() {
     }
     std::fs::write(&outside_path, "\n").unwrap();
 
-    let mut editor = Editor::new_in(Buffer::from_text(""), root.path().to_path_buf());
+    let mut editor = crate::test_editor_in(Buffer::from_text(""), root.path().to_path_buf());
     let first = editor.open_fixture(&first_path).unwrap();
     let second = editor.open_fixture(&second_path).unwrap();
     editor.open_fixture(&outside_path).unwrap();
@@ -158,7 +158,7 @@ fn narrow_titles_preserve_focus_flags_geometry_and_single_vertical_rule() {
     std::fs::write(&path, "fn main() {}\n").unwrap();
 
     for vertical in [true, false] {
-        let mut editor = Editor::new_in(
+        let mut editor = crate::test_editor_in(
             crate::editor::test_support::open_buffer(&path).unwrap(),
             root.path().to_path_buf(),
         );
@@ -227,7 +227,7 @@ fn title_rules_carry_focus_and_the_divider_does_not() {
     let path = root.path().join("sample.rs");
     std::fs::write(&path, "fn main() {}\n").unwrap();
     for vertical in [true, false] {
-        let mut editor = Editor::new_in(
+        let mut editor = crate::test_editor_in(
             crate::editor::test_support::open_buffer(&path).unwrap(),
             root.path().to_path_buf(),
         );
@@ -292,7 +292,7 @@ fn single_pane_has_no_title_rule_and_no_active_bar() {
     let root = tempfile::tempdir().unwrap();
     let path = root.path().join("only.rs");
     std::fs::write(&path, "fn main() {}\n").unwrap();
-    let mut editor = Editor::new_in(
+    let mut editor = crate::test_editor_in(
         crate::editor::test_support::open_buffer(&path).unwrap(),
         root.path().to_path_buf(),
     );
@@ -327,7 +327,7 @@ fn two_and_three_panes_mark_only_the_active_title_and_omit_inactive_carets() {
             .fg
             .expect("accent ink");
 
-        let mut editor = Editor::new_in(Buffer::from_text(""), root.path().to_path_buf());
+        let mut editor = crate::test_editor_in(Buffer::from_text(""), root.path().to_path_buf());
         editor.set_theme(id);
         let first_doc = editor.open_fixture(&first).unwrap();
         let second_doc = editor.open_fixture(&second).unwrap();
@@ -392,7 +392,7 @@ fn workspace_title_clipping_prints_controls_and_preserves_graphemes() {
     let path = root.path().join("deep/tab\t界e\u{301}.rs");
     std::fs::create_dir(path.parent().unwrap()).unwrap();
     std::fs::write(&path, "\n").unwrap();
-    let mut editor = Editor::new_in(
+    let mut editor = crate::test_editor_in(
         crate::editor::test_support::open_buffer(&path).unwrap(),
         root.path().to_path_buf(),
     );
@@ -414,7 +414,7 @@ fn non_utf8_workspace_title_uses_lossy_display_without_changing_identity() {
         .path()
         .join(std::ffi::OsStr::from_bytes(b"bad-\xff.rs"));
     std::fs::write(&path, "\n").unwrap();
-    let mut editor = Editor::new_in(
+    let mut editor = crate::test_editor_in(
         crate::editor::test_support::open_buffer(&path).unwrap(),
         root.path().to_path_buf(),
     );

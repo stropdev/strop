@@ -7,7 +7,6 @@ use strop_core::theme::ThemeId;
 use strop_core::Buffer;
 
 use super::golden::assert_golden;
-use crate::editor::Editor;
 
 const GNU: &str = include_str!("../../strop-engine/fixtures/indent/08-gnu-style.c");
 
@@ -16,7 +15,7 @@ fn gnu_style_tabs_draw_eight_wide_under_two_space_indentation() {
     let root = tempfile::tempdir().unwrap();
     let path = root.path().join("main.c");
     std::fs::write(&path, GNU).unwrap();
-    let mut editor = Editor::new_in(Buffer::from_text(""), root.path().to_path_buf());
+    let mut editor = crate::test_editor_in(Buffer::from_text(""), root.path().to_path_buf());
     editor.set_theme(ThemeId::Copper);
     editor.open_fixture(&path).unwrap();
     editor.wait_analysis();

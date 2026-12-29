@@ -60,8 +60,7 @@ fn states() -> Vec<BottomRow> {
     for file in ["ledger.rs", "report.rs"] {
         std::fs::write(root.path().join(file), "").unwrap();
     }
-    let mut e =
-        crate::editor::Editor::new_in(strop_core::Buffer::from_text(""), root.path().to_owned());
+    let mut e = crate::test_editor_in(strop_core::Buffer::from_text(""), root.path().to_owned());
     e.open_picker(strop_picker::Listing::Files);
     e.wait_picker();
     rows.push(bottom_row(&e).unwrap());

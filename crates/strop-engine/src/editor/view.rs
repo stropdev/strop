@@ -246,7 +246,7 @@ impl Editor {
     }
 
     /// Where the last insert ended, when it was in the current document.
-    pub(crate) fn last_insert_here(&self) -> Option<super::cursor::LinePos> {
+    pub(crate) fn last_insert_here(&self) -> Option<crate::world::LinePos> {
         self.places
             .last_insert_pos
             .filter(|(document, _)| *document == self.current())

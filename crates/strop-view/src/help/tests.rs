@@ -1,6 +1,5 @@
 use super::*;
 use crate::editor::help::Tab;
-use crate::editor::Editor;
 
 fn tokens() -> Tokens {
     Tokens::new(strop_core::theme::ThemeId::Copper)
@@ -12,7 +11,7 @@ fn joined(spans: &[Span<'static>]) -> String {
 
 /// The help as opened: its page and its lines.
 fn help() -> (HelpPage, Vec<String>) {
-    let mut editor = Editor::new(strop_core::Buffer::from_text("x\n"));
+    let mut editor = crate::test_editor(strop_core::Buffer::from_text("x\n"));
     editor.feed_text(":help\r");
     let page = editor.help_page(editor.current()).expect("help").clone();
     let lines = (0..page.lines.len())

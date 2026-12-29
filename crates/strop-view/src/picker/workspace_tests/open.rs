@@ -10,7 +10,7 @@ fn two_files(dirty: bool) -> (tempfile::TempDir, Editor) {
     std::fs::create_dir(root.path().join("docs")).unwrap();
     std::fs::write(&previous, "first\nsecond\nthird\n").unwrap();
     std::fs::write(&current, "fn main() {}\n").unwrap();
-    let mut editor = Editor::new_in(Buffer::from_text(""), root.path().to_owned());
+    let mut editor = crate::test_editor_in(Buffer::from_text(""), root.path().to_owned());
     editor.open_fixture(&previous).unwrap();
     editor.feed_text("3G");
     if dirty {

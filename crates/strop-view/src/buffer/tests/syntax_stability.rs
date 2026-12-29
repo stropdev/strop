@@ -9,7 +9,7 @@ use strop_core::Buffer;
 const SOURCE: &str = "fn main() {\n    let message = \"hello\";\n    let count = 42;\n    println!(\"{} {}\", message, count);\n}\n\nfn untouched(value: usize) -> usize {\n    // This function is not being edited.\n    let doubled = value * 2;\n    doubled + 1\n}\n";
 
 fn editor_at(path: &std::path::Path) -> Editor {
-    let mut editor = Editor::new(Buffer::from_text(""));
+    let mut editor = crate::test_editor(Buffer::from_text(""));
     editor.open_fixture(path).unwrap();
     editor
 }

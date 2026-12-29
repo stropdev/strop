@@ -16,7 +16,6 @@ use strop_core::id::DisplayColumn;
 use strop_core::theme::ThemeId;
 
 use super::super::{render_pane, PaneView};
-use crate::editor::Editor;
 use crate::Tokens;
 
 /// xorshift64: deterministic and dependency-free.
@@ -141,7 +140,7 @@ fn a_window_is_the_whole_document_cropped() {
     let mut rng = Seeded(0x05ee_d0d3);
     for case in 0..200 {
         let text = document(&mut rng);
-        let editor = Editor::new(strop_core::Buffer::from_text(&text));
+        let editor = crate::test_editor(strop_core::Buffer::from_text(&text));
         let doc = editor.current();
         let lines = editor.buf().len_lines();
         let inset = editor.left_inset(doc);

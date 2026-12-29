@@ -367,7 +367,7 @@ fn diagnostic_rows_show_severity_message_and_location() {
     let t = t();
     let mut buffer = strop_core::Buffer::from_text("first source line\nxyz();\n");
     buffer.path = Some("/w/src folder/edit map.rs".into());
-    let mut editor = crate::editor::Editor::new_in(buffer, "/w".into());
+    let mut editor = crate::test_editor_in(buffer, "/w".into());
     editor.fixture_insert_diagnostics(
         editor.current(),
         crate::editor::DocumentDiagnostics {

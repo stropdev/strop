@@ -42,7 +42,7 @@ fn file_preview_moves_below_the_list_and_uses_every_body_row() {
     let path = root.path().join("source.txt");
     let source: String = (1..=60).map(|line| format!("evidence {line}\n")).collect();
     std::fs::write(&path, source).unwrap();
-    let mut editor = Editor::new_in(Buffer::from_text(""), root.path().to_path_buf());
+    let mut editor = crate::test_editor_in(Buffer::from_text(""), root.path().to_path_buf());
     editor.open_fixture(&path).unwrap();
     editor.open_picker(strop_picker::Listing::Files);
     editor.wait_picker();
@@ -81,7 +81,7 @@ fn file_preview_moves_below_the_list_and_uses_every_body_row() {
 #[test]
 fn empty_search_uses_the_full_width_for_both_help_lines() {
     let root = tempfile::tempdir().unwrap();
-    let mut editor = Editor::new_in(Buffer::from_text(""), root.path().to_path_buf());
+    let mut editor = crate::test_editor_in(Buffer::from_text(""), root.path().to_path_buf());
     editor.open_search(false);
     editor.wait_picker();
     let schema = strop_picker::Kind::Search.schema();
@@ -108,7 +108,7 @@ fn empty_search_uses_the_full_width_for_both_help_lines() {
 
 #[test]
 fn buffers_shows_suggestions_below_its_editable_prompt() {
-    let mut editor = Editor::new(Buffer::from_text("scratch\n"));
+    let mut editor = crate::test_editor(Buffer::from_text("scratch\n"));
     editor.open_picker(strop_picker::Listing::Buffers);
     editor.wait_picker();
     editor.feed(Key::CtrlSpace);
@@ -130,7 +130,7 @@ fn long_file_paths_keep_basename_and_preview_identity_visible() {
     std::fs::create_dir_all(&nested).unwrap();
     let path = nested.join("basename.rs");
     std::fs::write(&path, "fn selected_resource() {}\n").unwrap();
-    let mut editor = Editor::new_in(Buffer::from_text(""), root.path().to_path_buf());
+    let mut editor = crate::test_editor_in(Buffer::from_text(""), root.path().to_path_buf());
     let document = editor.open_fixture(&path).unwrap();
     editor.open_picker(strop_picker::Listing::Files);
     editor.wait_picker();
@@ -224,7 +224,7 @@ fn workspace_symbols_scrollbar_paints_track_thumb_and_moves_with_selection() {
     let root = tempfile::tempdir().unwrap();
     let path = root.path().join("container.rs");
     std::fs::write(&path, "fn dispatch() {}\n").unwrap();
-    let mut editor = Editor::new_in(Buffer::from_text(""), root.path().to_path_buf());
+    let mut editor = crate::test_editor_in(Buffer::from_text(""), root.path().to_path_buf());
     editor.open_picker(strop_picker::Listing::WorkspaceSymbols);
     editor.picker_items_fixture((0..40).map(|n| symbol_fixture(&path, n)).collect());
     let (track_x, rows) = track_column(&mut editor, 100, 30);
@@ -270,7 +270,7 @@ fn file_picker_thumb_reaches_both_endpoints_and_disappears_without_matches() {
     for n in 0..40 {
         std::fs::write(root.path().join(format!("file{n:02}")), "text\n").unwrap();
     }
-    let mut editor = Editor::new_in(Buffer::from_text(""), root.path().to_path_buf());
+    let mut editor = crate::test_editor_in(Buffer::from_text(""), root.path().to_path_buf());
     editor.open_fixture(&root.path().join("file00")).unwrap();
     editor.feed_text(" f");
     editor.wait_picker();
@@ -307,7 +307,7 @@ fn short_lists_keep_the_reserved_column_empty_when_text_overflows() {
     let root = tempfile::tempdir().unwrap();
     let path = root.path().join("container.rs");
     std::fs::write(&path, "fn dispatch() {}\n").unwrap();
-    let mut editor = Editor::new_in(Buffer::from_text(""), root.path().to_path_buf());
+    let mut editor = crate::test_editor_in(Buffer::from_text(""), root.path().to_path_buf());
     editor.open_picker(strop_picker::Listing::WorkspaceSymbols);
     let long = "x".repeat(200);
     editor.picker_items_fixture(
@@ -342,7 +342,7 @@ fn docked_picker_uses_the_same_scrollbar_vocabulary() {
     // 0064 §3: the vocabulary is not workspace-only — a docked picker
     // paints the same reserved column, quiet track and half-cell thumb,
     // and the thumb moves with the selection.
-    let mut editor = Editor::new(Buffer::from_text("scratch\n"));
+    let mut editor = crate::test_editor(Buffer::from_text("scratch\n"));
     editor.feed_text(":tab-size<cr>");
     editor.wait_picker();
     editor.picker_reset_fixture();
@@ -381,7 +381,7 @@ fn docked_picker_uses_the_same_scrollbar_vocabulary() {
 #[test]
 fn jump_preview_marks_the_live_buffer_destination_line() {
     let text = format!("{}fn dispatch() {{}}\n", "filler\n".repeat(41));
-    let mut editor = Editor::new(Buffer::from_text(&text));
+    let mut editor = crate::test_editor(Buffer::from_text(&text));
     editor.feed_text("42Ggg<space>j");
     editor.wait_picker();
     let grid = draw(&mut editor, 100, 30);
@@ -421,7 +421,7 @@ fn unopened_file_preview_loads_and_highlights_through_preparation() {
     let root = tempfile::tempdir().unwrap();
     let path = root.path().join("buried.rs");
     std::fs::write(&path, "fn buried_evidence() -> u32 {\n    42\n}\n").unwrap();
-    let mut editor = Editor::new_in(Buffer::from_text(""), root.path().to_path_buf());
+    let mut editor = crate::test_editor_in(Buffer::from_text(""), root.path().to_path_buf());
     editor.open_picker(strop_picker::Listing::Files);
     editor.wait_picker();
 
@@ -475,7 +475,7 @@ fn unopened_file_preview_loads_and_highlights_through_preparation() {
 fn a_workspace_list_clears_the_pane_right_to_both_edges() {
     let root = tempfile::tempdir().unwrap();
     let wide = format!("{}╮\n", "x".repeat(119)).repeat(30);
-    let mut editor = Editor::new_in(Buffer::from_text(&wide), root.path().to_path_buf());
+    let mut editor = crate::test_editor_in(Buffer::from_text(&wide), root.path().to_path_buf());
     editor.open_search(false);
     editor.wait_picker();
     let grid = draw(&mut editor, 120, 30);
@@ -496,7 +496,7 @@ fn a_workspace_list_clears_the_pane_right_to_both_edges() {
 #[test]
 fn file_finder_folder_column_does_not_move_while_scrolling() {
     let root = tempfile::tempdir().unwrap();
-    let mut editor = Editor::new_in(Buffer::from_text(""), root.path().to_path_buf());
+    let mut editor = crate::test_editor_in(Buffer::from_text(""), root.path().to_path_buf());
     editor.open_picker(strop_picker::Listing::Files);
     editor.wait_picker();
     editor.picker_reset_fixture();

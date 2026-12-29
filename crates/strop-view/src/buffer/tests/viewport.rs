@@ -12,7 +12,7 @@ fn narrower_than_the_gutter_keeps_the_margin_fixed() {
     // content width collapses to zero, nothing overwrites the gutter,
     // and restoring width brings the same origin back. Cells: 40 x's
     // (0..40), a=40, b=41, Z=42; origin 38, window 38..42 + track.
-    let mut e = Editor::new(Buffer::from_text(&format!("{}abZ\n", "x".repeat(40))));
+    let mut e = crate::test_editor(Buffer::from_text(&format!("{}abZ\n", "x".repeat(40))));
     e.set_head(42); // Z
     let mut terminal = viewport_terminal(12, 4);
     terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
@@ -39,7 +39,7 @@ fn narrower_than_the_gutter_keeps_the_margin_fixed() {
 fn block_mode_highlights_the_rectangle() {
     // ctrl-v lj selects cells 0-1 on rows 0-1 — the select_bg() must
     // land on exactly those cells (0017: the rect, not the bytes)
-    let mut e = Editor::new(Buffer::from_text("aabb\nccdd\n"));
+    let mut e = crate::test_editor(Buffer::from_text("aabb\nccdd\n"));
     e.feed_text("<c-v>lj");
     let backend = ratatui::backend::TestBackend::new(30, 6);
     let mut terminal = ratatui::Terminal::new(backend).unwrap();
@@ -58,7 +58,7 @@ fn block_mode_highlights_the_rectangle() {
 
 #[test]
 fn block_eol_paints_ragged_rows_only_through_their_text() {
-    let mut e = Editor::new(Buffer::from_text("abc\nabcdef\na\nuntouched\n"));
+    let mut e = crate::test_editor(Buffer::from_text("abc\nabcdef\na\nuntouched\n"));
     e.feed_text("<c-v>$2j");
     let mut terminal = viewport_terminal(30, 8);
     terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
@@ -77,7 +77,7 @@ fn block_eol_paints_ragged_rows_only_through_their_text() {
 fn cursor_cell_tracks_wide_chars() {
     // 0017: l through a wide char lands on the next char, and the
     // caret's display CELL tracks layout, not byte columns
-    let mut e = Editor::new(Buffer::from_text("a界b\n"));
+    let mut e = crate::test_editor(Buffer::from_text("a界b\n"));
     e.feed_text("l"); // onto 界
     assert_eq!(
         e.buf()
@@ -97,7 +97,7 @@ fn cursor_cell_tracks_wide_chars() {
 #[test]
 fn long_line_tabs_unicode_and_native_caret_share_origin() {
     for (tab, origin) in [(3, 70_004), (4, 70_003)] {
-        let mut e = Editor::new(Buffer::from_text(&format!(
+        let mut e = crate::test_editor(Buffer::from_text(&format!(
             "{}ab\t界e\u{301}\x1bZ\n",
             "x".repeat(70_000)
         )));
@@ -134,7 +134,7 @@ fn long_line_tabs_unicode_and_native_caret_share_origin() {
 
 #[test]
 fn split_titles_show_the_space_w_jump_numbers() {
-    let mut e = Editor::new(Buffer::from_text("alpha\n"));
+    let mut e = crate::test_editor(Buffer::from_text("alpha\n"));
     e.split(true, None);
     let mut terminal = viewport_terminal(50, 6);
     terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
@@ -146,7 +146,7 @@ fn split_titles_show_the_space_w_jump_numbers() {
 
 #[test]
 fn split_resize_focus_preserves_independent_origins_without_inactive_caret() {
-    let mut e = Editor::new(Buffer::from_text("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ\n"));
+    let mut e = crate::test_editor(Buffer::from_text("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ\n"));
     e.set_head(3);
     e.split(true, None); // :vs of the same document keeps the whole view
     e.set_head(20);
@@ -211,7 +211,7 @@ fn split_resize_focus_preserves_independent_origins_without_inactive_caret() {
 
 #[test]
 fn shrinking_a_shared_document_reclamps_the_inactive_pane() {
-    let mut e = Editor::new(Buffer::from_text(&"x\n".repeat(200)));
+    let mut e = crate::test_editor(Buffer::from_text(&"x\n".repeat(200)));
     e.split(true, None);
     e.feed_text("G");
     let mut terminal = viewport_terminal(40, 10);
@@ -232,7 +232,7 @@ fn shrinking_a_shared_document_reclamps_the_inactive_pane() {
 
 #[test]
 fn extra_carets_and_vertical_bounds_do_not_alias() {
-    let mut e = Editor::new(Buffer::from_text("abcdefghijk\nabcdefghijk\nabcdefghijk\n"));
+    let mut e = crate::test_editor(Buffer::from_text("abcdefghijk\nabcdefghijk\nabcdefghijk\n"));
     e.set_head(10);
     e.fixture_sels_mut().set_extras([0, 8]);
     let mut terminal = viewport_terminal(11, 4);
@@ -265,7 +265,7 @@ fn clipped_graphemes_keep_overlay_ranges_and_precedence() {
         id::{ByteOffset, DisplayColumn},
         Range,
     };
-    let mut e = Editor::new(Buffer::from_text("ab\t界e\u{301}\x1bZ\n"));
+    let mut e = crate::test_editor(Buffer::from_text("ab\t界e\u{301}\x1bZ\n"));
     let mut config = e.config().clone();
     config.tab_size = 4;
     e.set_config(config);
@@ -310,7 +310,7 @@ fn clipped_graphemes_keep_overlay_ranges_and_precedence() {
 
 #[test]
 fn diff_background_and_annotation_use_absolute_cells() {
-    let e = Editor::new(Buffer::from_text("ab\t界e\u{301}\x1bZ\n"));
+    let e = crate::test_editor(Buffer::from_text("ab\t界e\u{301}\x1bZ\n"));
     let line = strop_git::DiffLine {
         origin: strop_git::LineOrigin::Addition,
         old_lineno: None,
@@ -334,7 +334,7 @@ fn diff_background_and_annotation_use_absolute_cells() {
     // the row background pads in CELLS past the last glyph
     assert_eq!(grid[(0, 0)].bg, crate::tokens().diff_add_strong_bg);
     assert_eq!(grid[(5, 0)].bg, bg);
-    let e = Editor::new(Buffer::from_text("abcd\n"));
+    let e = crate::test_editor(Buffer::from_text("abcd\n"));
     let style = super::super::RowStyle {
         note: Some((
             "  ▍\t界Z".into(),
@@ -354,7 +354,7 @@ fn markdown_semantics_reach_the_real_cell_grid() {
     use ratatui::style::Modifier;
     let mut buffer = Buffer::from_text("# Heading\n\n**bold** and *italic*\n");
     buffer.path = Some(std::path::PathBuf::from("guide.md"));
-    let mut editor = Editor::new(buffer);
+    let mut editor = crate::test_editor(buffer);
     editor.analysis_fixture_width(79).unwrap(); // 0064 §1: the track reserves one column
     let mut terminal = viewport_terminal(80, 10);
     terminal
@@ -376,7 +376,7 @@ fn pane_scrollbar_carries_track_thumb_and_git_overview() {
     // thumb, sparse Git spans; detached documents keep the honest
     // empty track.
     let text = format!("{}\n", "line\n".repeat(200));
-    let mut e = Editor::new(Buffer::from_text(&text));
+    let mut e = crate::test_editor(Buffer::from_text(&text));
     let mut terminal = viewport_terminal(40, 10);
     terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
     let grid = terminal.backend().buffer();
@@ -445,7 +445,7 @@ fn pane_scrollbar_carries_track_thumb_and_git_overview() {
 #[test]
 fn scrolling_past_a_git_mark_restores_the_thin_mark() {
     let text = "line\n".repeat(100);
-    let mut e = Editor::new(Buffer::from_text(&text));
+    let mut e = crate::test_editor(Buffer::from_text(&text));
     let hunk = strop_git::Hunk {
         kind: strop_git::HunkKind::Add,
         new_start: 13,
@@ -503,7 +503,7 @@ fn half_page_scroll_moves_the_window_and_the_cursor_together() {
     // Expected values come from Neovim 0.12 with a 20-row window over a
     // 200-line file ("line 001" ..): top line / cursor line after each key.
     let text: String = (1..=200).map(|i| format!("line {i:03}\n")).collect();
-    let mut e = Editor::new(Buffer::from_text(&text));
+    let mut e = crate::test_editor(Buffer::from_text(&text));
     let mut terminal = viewport_terminal(40, 21);
     let mut after = |e: &mut Editor, keys: &str| {
         e.feed_text(keys);
@@ -523,7 +523,7 @@ fn half_page_scroll_at_the_end_moves_only_the_cursor() {
     // last line is at the bottom: top 181 / cursor 190, top 181 / cursor
     // 200; Ctrl-u gives top 171 / cursor 190 (screen rows 0, 9, 19, 19).
     let text: String = (1..=200).map(|i| format!("line {i:03}\n")).collect();
-    let mut e = Editor::new(Buffer::from_text(&text));
+    let mut e = crate::test_editor(Buffer::from_text(&text));
     let mut terminal = viewport_terminal(40, 21);
     top_and_cursor_row(&mut e, &mut terminal);
     e.feed_text("170Gzt");

@@ -3,6 +3,7 @@
 //! lane fairness under sustained output, and finite-work vs service
 //! liveness at shutdown.
 use super::*;
+use crate::editor::Editor;
 use strop_core::frontend_input::{Input, Key};
 
 fn key(c: char) -> Request {

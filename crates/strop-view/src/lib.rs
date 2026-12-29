@@ -303,6 +303,18 @@ pub(crate) fn paint_editor(editor: &mut Editor, frame: &mut Frame) {
     draw(editor, &mut Painter::new(), frame);
 }
 
+#[cfg(test)]
+pub(crate) fn test_editor(buf: strop_core::Buffer) -> Editor {
+    git_fixtures::install_host_ports();
+    Editor::new(buf)
+}
+
+#[cfg(test)]
+pub(crate) fn test_editor_in(buf: strop_core::Buffer, cwd: std::path::PathBuf) -> Editor {
+    git_fixtures::install_host_ports();
+    Editor::new_in(buf, cwd)
+}
+
 /// Where the caret goes: the last painter to ask wins, so a picker's field
 /// takes it from the buffer behind.
 pub(crate) fn place_cursor(frame: &mut Frame, cursor: &mut Option<(u16, u16)>, at: (u16, u16)) {

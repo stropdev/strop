@@ -26,7 +26,7 @@ pub(crate) struct ViewState {
     /// borrowed by the frontend per frame.
     pub(crate) prepared: prepare::PreparedView,
     /// The cursor row's exclusive choice of an inline note or an echo.
-    pub(super) cursor_diagnostic: Option<super::diagnostics::CursorDiagnostic>,
+    pub(super) cursor_diagnostic: Option<crate::world::CursorDiagnostic>,
 }
 
 impl ViewState {

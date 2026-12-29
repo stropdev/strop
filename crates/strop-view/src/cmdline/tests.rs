@@ -42,7 +42,7 @@ fn workspace() -> tempfile::TempDir {
 }
 
 fn editor(root: &tempfile::TempDir, theme: ThemeId) -> Editor {
-    let mut editor = Editor::new_in(Buffer::from_text(""), root.path().to_path_buf());
+    let mut editor = crate::test_editor_in(Buffer::from_text(""), root.path().to_path_buf());
     editor.set_theme(theme);
     for name in ["src/main.rs", "src/remote.rs", "src/render/statusline.rs"] {
         editor.feed_text(&format!(":e {name}<cr>"));

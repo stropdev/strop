@@ -19,10 +19,10 @@
 //! which kills the hit-anchor remap mutant).
 //! The active pane's own selection is not here: the command moves it (D-009).
 //! `STROP_HOLDER_SEEDS=n` runs seeds 1..=n; a failure prints the seed and the operations.
-use super::cursor::LinePos;
 use super::jumps::JumpRecord;
 use super::visual::LastVisual;
 use super::*;
+use crate::world::LinePos;
 use strop_core::id::{ByteOffset, DocumentId};
 use strop_core::selection::Selection;
 use strop_core::{Buffer, MotionShape, Range, Replacement};

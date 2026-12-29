@@ -28,7 +28,7 @@ fn embedded_documentation_languages_reach_the_cell_grid() {
     ] {
         let mut buffer = Buffer::from_text(source);
         buffer.path = Some(path.into());
-        let mut editor = Editor::new(buffer);
+        let mut editor = crate::test_editor(buffer);
         let mut terminal = Terminal::new(TestBackend::new(80, 12)).unwrap();
         for width in [80, 32] {
             terminal.backend_mut().resize(width, 12);

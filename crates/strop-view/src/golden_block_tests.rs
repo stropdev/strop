@@ -303,7 +303,7 @@ pub(super) fn collection_workspace() -> (tempfile::TempDir, Editor) {
     let mut permissions = std::fs::metadata(&readonly).unwrap().permissions();
     permissions.set_readonly(true);
     std::fs::set_permissions(&readonly, permissions).unwrap();
-    let mut editor = Editor::new_in(strop_core::Buffer::from_text(""), root.to_path_buf());
+    let mut editor = crate::test_editor_in(strop_core::Buffer::from_text(""), root.to_path_buf());
     editor.open_fixture(&root.join("src/b.rs")).unwrap();
     editor.wait_analysis();
     (dir, editor)

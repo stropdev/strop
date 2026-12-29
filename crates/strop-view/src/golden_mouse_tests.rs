@@ -33,7 +33,7 @@ fn at(editor: &Editor, row: u16, cell: usize) -> (u16, u16) {
 #[test]
 fn mouse_drag_wide() {
     for theme in THEMES {
-        let mut editor = Editor::new(Buffer::from_text(
+        let mut editor = crate::test_editor(Buffer::from_text(
             "let 名前 = \"山田太郎\";\nlet age = 42;\n",
         ));
         editor.set_theme(theme);

@@ -20,7 +20,7 @@ fn rows_at(editor: &mut Editor, cols: u16, height: u16) -> Vec<String> {
 
 #[test]
 fn the_command_card_paints_over_the_welcome_card() {
-    let mut editor = Editor::new(Buffer::from_text(""));
+    let mut editor = crate::test_editor(Buffer::from_text(""));
     editor.feed_text(":te\t");
     let rows = rows_at(&mut editor, 140, 30);
     assert!(
@@ -51,7 +51,7 @@ fn the_command_card_paints_over_the_welcome_card() {
 #[test]
 fn welcome_screen_is_borderless_tilde_free_and_lists_exit_keys() {
     for (cols, height) in [(100, 30), (60, 20)] {
-        let mut editor = Editor::new(Buffer::from_text(""));
+        let mut editor = crate::test_editor(Buffer::from_text(""));
         let rows = rows_at(&mut editor, cols, height);
         let pane_rows = &rows[..usize::from(height - 1)];
         let screen = pane_rows.join("\n");
@@ -95,7 +95,7 @@ fn welcome_screen_is_borderless_tilde_free_and_lists_exit_keys() {
 #[test]
 fn welcome_screen_shows_git_summary_and_last_here_at_100x30_and_60x20() {
     for (cols, height) in [(100, 30), (60, 20)] {
-        let mut editor = Editor::new(Buffer::from_text(""));
+        let mut editor = crate::test_editor(Buffer::from_text(""));
         editor.fixture_set_welcome_git_summary(Some("2 changed, 1 new".into()));
         editor.set_last_here(std::path::PathBuf::from("src/ledger.rs"), 18, 3);
         let rows = rows_at(&mut editor, cols, height);
@@ -123,7 +123,7 @@ fn newcomer_exit_notices_paint_over_welcome_screen_with_hints() {
             (Key::CtrlQ, "● Ctrl-Q does not quit", ":q quits"),
             (Key::CtrlS, "● Ctrl-S does not save", ":w saves"),
         ] {
-            let mut editor = Editor::new(Buffer::from_text(""));
+            let mut editor = crate::test_editor(Buffer::from_text(""));
             editor.feed(key);
             let rows = rows_at(&mut editor, cols, height);
             let echo = &rows[usize::from(height - 2)];

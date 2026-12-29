@@ -286,8 +286,7 @@ impl Editor {
             self.lsp_state.after_format = None;
         }
         self.lsp_state.jump_contexts.remove(&document);
-        self.diags.remove(&document);
-        self.pending_diags.remove(&document);
+        self.diagnostics.remove(document);
         if !self.docs.is_empty() && document == self.current() {
             self.hover_card = None;
         }
