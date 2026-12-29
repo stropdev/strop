@@ -1,6 +1,6 @@
- files  open                                                                                                                             9  
- ❯ ▏                                                                                 language:rust path:src/ glob:"**/*.rs" case:sensitive  
-  Makefile                                                                   │ src/render/mod.rs                                  6 lines   
+ files  open                                                                                                                       9 files  
+ ❯ ▏                                                                                                    language:rs  path:src/  -path:test  
+  Makefile                                                                   │ src/render/mod.rs                           Rust · 6 lines   
   main.rs               src/                                                 │   1  //! Rendering root.                                     
 ▌ mod.rs                src/render/                                          │   2  pub mod statusline;                                     
   statusline.rs         src/render/                                          │   3                                                          
@@ -39,16 +39,16 @@
                                                                              │                                                              
   FILES     enter open   tab open   alt-v split right   alt-s split below   ↑↓ move   ctrl-space filters   ctrl-c close   esc close         
 
-  0: 1:reset/#2a2826 5:#efebe3/#2a2826+b+u 2:reset/#2a2826 4:#968f85/#2a2826 124:reset/#2a2826 4:#968f85/#2a2826
-  1: 1:reset/#35322f 1:#e8985f/#35322f+b 1:#efebe3/#35322f 1:#e8985f/#35322f 81:reset/#35322f 53:#968f85/#35322f+i 2:reset/#35322f
-  2: 2:reset/#2a2826 8:#efebe3/#2a2826 67:reset/#2a2826 1:#403d39/#2a2826 1:reset/#2a2826 11:#d0cabf/#2a2826 6:#efebe3/#2a2826+b 1:#d0cabf/#2a2826 32:reset/#2a2826 9:#968f85/#2a2826 2:reset/#2a2826
-  3: 2:reset/#2a2826 7:#efebe3/#2a2826 15:reset/#2a2826 4:#d0cabf/#2a2826 49:reset/#2a2826 1:#403d39/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 19:#efebe3/#2a2826 37:reset/#2a2826
-  4: 1:#e8985f/#35322f 1:reset/#35322f 6:#efebe3/#35322f 16:reset/#35322f 11:#d0cabf/#35322f 41:reset/#35322f 1:reset/#2a2826 1:#403d39/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 19:#efebe3/#2a2826 37:reset/#2a2826
-  5: 2:reset/#2a2826 13:#efebe3/#2a2826 9:reset/#2a2826 11:#d0cabf/#2a2826 42:reset/#2a2826 1:#403d39/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 56:reset/#2a2826
-  6: 2:reset/#2a2826 9:#efebe3/#2a2826 13:reset/#2a2826 46:#d0cabf/#2a2826 7:reset/#2a2826 1:#403d39/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 17:#efebe3/#2a2826 39:reset/#2a2826
-  7: 2:reset/#2a2826 9:#efebe3/#2a2826 13:reset/#2a2826 5:#d0cabf/#2a2826 48:reset/#2a2826 1:#403d39/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 25:#efebe3/#2a2826 31:reset/#2a2826
-  8: 2:reset/#2a2826 58:#efebe3/#2a2826 2:reset/#2a2826 6:#d0cabf/#2a2826 9:reset/#2a2826 1:#403d39/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 1:#efebe3/#2a2826 55:reset/#2a2826
-  9: 2:reset/#2a2826 38:#efebe3/#2a2826 2:reset/#2a2826 29:#d0cabf/#2a2826 6:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
+  0: 1:reset/#2a2826 5:#efebe3/#2a2826+b+u 2:reset/#2a2826 4:#968f85/#2a2826 118:reset/#2a2826 10:#968f85/#2a2826
+  1: 1:reset/#35322f 1:#e8985f/#35322f+b 1:#efebe3/#35322f 1:#e8985f/#35322f 100:reset/#35322f 34:#968f85/#35322f 2:reset/#35322f
+  2: 2:reset/#2a2826 8:#efebe3/#2a2826 67:reset/#2a2826 1:#403d39/#2a2826 1:reset/#2a2826 11:#d0cabf/#2a2826 6:#efebe3/#2a2826+b 1:#d0cabf/#2a2826 25:reset/#2a2826 16:#968f85/#2a2826 2:reset/#2a2826
+  3: 2:reset/#2a2826 7:#efebe3/#2a2826 15:reset/#2a2826 4:#968f85/#2a2826 49:reset/#2a2826 1:#403d39/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 19:#efebe3/#2a2826 37:reset/#2a2826
+  4: 1:#e8985f/#35322f 1:reset/#35322f 6:#efebe3/#35322f+b 16:reset/#35322f 11:#d0cabf/#35322f 41:reset/#35322f 1:reset/#2a2826 1:#403d39/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 19:#efebe3/#2a2826 37:reset/#2a2826
+  5: 2:reset/#2a2826 13:#efebe3/#2a2826 9:reset/#2a2826 11:#968f85/#2a2826 42:reset/#2a2826 1:#403d39/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 56:reset/#2a2826
+  6: 2:reset/#2a2826 9:#efebe3/#2a2826 13:reset/#2a2826 46:#968f85/#2a2826 7:reset/#2a2826 1:#403d39/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 17:#efebe3/#2a2826 39:reset/#2a2826
+  7: 2:reset/#2a2826 9:#efebe3/#2a2826 13:reset/#2a2826 5:#968f85/#2a2826 48:reset/#2a2826 1:#403d39/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 25:#efebe3/#2a2826 31:reset/#2a2826
+  8: 2:reset/#2a2826 58:#efebe3/#2a2826 2:reset/#2a2826 6:#968f85/#2a2826 9:reset/#2a2826 1:#403d39/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 1:#efebe3/#2a2826 55:reset/#2a2826
+  9: 2:reset/#2a2826 38:#efebe3/#2a2826 2:reset/#2a2826 29:#968f85/#2a2826 6:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
  10: 2:reset/#2a2826 71:#efebe3/#2a2826 4:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
  11: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
  12: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826

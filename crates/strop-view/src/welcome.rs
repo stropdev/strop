@@ -24,7 +24,11 @@ const START_KEYS: &[(&str, &str)] = &[
     ("space ?", "every key"),
 ];
 
-const EXIT_KEYS: &[(&str, &str)] = &[(":w", "save"), (":q", "quit")];
+const EXIT_KEYS: &[(&str, &str)] = &[
+    (":w", "save"),
+    (":q", "quit"),
+    ("ctrl-z", "suspend to shell"),
+];
 
 /// Paint the welcome screen across the active pane area. Every card, the echo
 /// row and the statusline paint after this layer, never under it.

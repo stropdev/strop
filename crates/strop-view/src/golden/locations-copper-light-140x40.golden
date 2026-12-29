@@ -1,7 +1,7 @@
  locations                                                                                                                               3  
  ❯ ▏                                                                                                                                        
 language:rust path:src/ glob:"**/*.rs" case:sensitive                                                                                       
-▌ src/render/statusline.rs:3  //! Every width is a display cell, never a ch… │ src/render/statusline.rs:3                        20 lines   
+▌ src/render/statusline.rs:3  //! Every width is a display cell, never a ch… │ src/render/statusline.rs:3                 Rust · 20 lines   
   src/render/mod.rs:4  pub fn render() {                                     │   1  //! The modeline: one quiet row at the bottom edge.     
   src/render/mod.rs:5  statusline::render();                                 │   2  //!                                                     
                                                                              │▌  3  //! Every width is a display cell, never a character.   
@@ -42,7 +42,7 @@ language:rust path:src/ glob:"**/*.rs" case:sensitive
   0: 11:#1d2320/#efebe1+b 125:reset/#efebe1 4:#4e5448/#efebe1
   1: 1:reset/#efebe1 2:#1d2320/#efebe1 1:#8d3f16/#efebe1 136:reset/#efebe1
   2: 140:#4e5448/#efebe1
-  3: 1:#8d3f16/#e2ddd1 1:reset/#e2ddd1 11:#424943/#e2ddd1 13:#1d2320/#e2ddd1 2:#424943/#e2ddd1 2:reset/#e2ddd1 46:#1d2320/#e2ddd1 1:reset/#efebe1 1:#d9d5ca/#efebe1 1:reset/#efebe1 11:#424943/#efebe1 13:#1d2320/#efebe1+b 3:#424943/#efebe1 22:reset/#efebe1 10:#4e5448/#efebe1 2:reset/#efebe1
+  3: 1:#8d3f16/#e2ddd1 1:reset/#e2ddd1 11:#424943/#e2ddd1 13:#1d2320/#e2ddd1 2:#424943/#e2ddd1 2:reset/#e2ddd1 46:#1d2320/#e2ddd1 1:reset/#efebe1 1:#d9d5ca/#efebe1 1:reset/#efebe1 11:#424943/#efebe1 13:#1d2320/#efebe1+b 3:#424943/#efebe1 15:reset/#efebe1 17:#4e5448/#efebe1 2:reset/#efebe1
   4: 2:reset/#efebe1 11:#424943/#efebe1 6:#1d2320/#efebe1 2:#424943/#efebe1 2:reset/#efebe1 17:#1d2320/#efebe1 37:reset/#efebe1 1:#d9d5ca/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 51:#4e5448/#efebe1+i 5:reset/#efebe1
   5: 2:reset/#efebe1 11:#424943/#efebe1 6:#1d2320/#efebe1 2:#424943/#efebe1 2:reset/#efebe1 21:#1d2320/#efebe1 33:reset/#efebe1 1:#d9d5ca/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 3:#4e5448/#efebe1+i 53:reset/#efebe1
   6: 77:reset/#efebe1 1:#d9d5ca/#efebe1 1:#8d3f16/#e2ddd1 5:#1d2320/#e2ddd1+b 53:#4e5448/#e2ddd1+i 3:reset/#efebe1

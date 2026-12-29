@@ -54,6 +54,76 @@ pub(super) fn grouped(value: usize) -> String {
     out
 }
 
+fn search_count_note(picker: &strop_picker::Picker, tail: &str) -> String {
+    let total = picker.items.len();
+    let excluded = picker.excluded_count();
+    let included = total.saturating_sub(excluded);
+    let files = picker.included_file_count();
+    let file_noun = if files == 1 { "file" } else { "files" };
+    if picker.replacement_visible && excluded > 0 {
+        let hit_noun = if total == 1 { "hit" } else { "hits" };
+        format!(
+            "{} of {} {hit_noun} · {} {file_noun} · {} skipped{tail}",
+            grouped(included),
+            grouped(total),
+            grouped(files),
+            grouped(excluded),
+        )
+    } else {
+        let hit_noun = if included == 1 { "hit" } else { "hits" };
+        format!(
+            "{} {hit_noun} · {} {file_noun}{tail}",
+            grouped(included),
+            grouped(files),
+        )
+    }
+}
+
+fn place_count_note(picker: &strop_picker::Picker, tail: &str) -> String {
+    let total = picker.items.len();
+    let shown = picker.rows.len();
+    if !picker.input.text().is_empty() {
+        return format!("{} of {}{tail}", grouped(shown), grouped(total));
+    }
+    if picker.kind == Kind::Buffers {
+        let modified = picker
+            .items
+            .iter()
+            .filter(|item| picker.open_row(item).is_some_and(|row| row.dirty))
+            .count();
+        return if modified > 0 {
+            format!(
+                "{} open · {} modified{tail}",
+                grouped(total),
+                grouped(modified)
+            )
+        } else {
+            format!("{} open{tail}", grouped(total))
+        };
+    }
+    let open_count = picker
+        .items
+        .iter()
+        .filter(|item| picker.open_row(item).is_some())
+        .count();
+    let files_total = total.saturating_sub(picker.extra_open());
+    let noun = if files_total == 1 { "file" } else { "files" };
+    if open_count > 0 {
+        format!(
+            "{} {noun} · {} open{tail}",
+            grouped(files_total),
+            grouped(open_count),
+        )
+    } else {
+        format!("{} {noun}{tail}", grouped(files_total))
+    }
+}
+
+fn search_hit_index(picker: &strop_picker::Picker) -> Option<(usize, usize)> {
+    (picker.kind == Kind::Search && !picker.rows.is_empty())
+        .then(|| (picker.selected.saturating_add(1), picker.rows.len()))
+}
+
 /// The honest count (U6): `38 of 2,311` while filtered, the total when
 /// not, `…` while a source still streams; a failed source headlines
 /// instead (0014: rg's bad-flag stderr reads like an empty project
@@ -62,51 +132,19 @@ fn count_note(picker: &strop_picker::Picker, streaming: bool) -> String {
     if let Some(notice) = picker.error.as_ref().or(picker.warning.as_ref()) {
         return notice.clone();
     }
-    let total = picker.items.len();
-    let shown = picker.rows.len();
     let tail = if streaming { "…" } else { "" };
-    if picker.kind == Kind::Search {
-        let excluded = picker.excluded_count();
-        let included = total.saturating_sub(excluded);
-        let files = picker.included_file_count();
-        let mut note = format!(
-            "{} hit{} · {} file{}",
-            grouped(included),
-            if included == 1 { "" } else { "s" },
-            grouped(files),
-            if files == 1 { "" } else { "s" },
-        );
-        if picker.replacement_visible && excluded > 0 {
-            note.push_str(" · ");
-            note.push_str(&grouped(excluded));
-            note.push_str(" left out");
+    match picker.kind {
+        Kind::Search => search_count_note(picker, tail),
+        Kind::Files | Kind::Buffers => place_count_note(picker, tail),
+        Kind::RemoteHosts => format!("{}{tail}", grouped(picker.rows.len())),
+        _ => {
+            let (shown, total) = (picker.rows.len(), picker.items.len());
+            if shown != total {
+                format!("{} of {}{tail}", grouped(shown), grouped(total))
+            } else {
+                format!("{}{tail}", grouped(total))
+            }
         }
-        note.push_str(tail);
-        return note;
-    }
-    if matches!(picker.kind, Kind::Files | Kind::Buffers) {
-        if !picker.input.text().is_empty() {
-            return format!("{} of {}{tail}", grouped(shown), grouped(total));
-        }
-        if picker.kind == Kind::Buffers {
-            return format!("{} open{tail}", grouped(total));
-        }
-        let extra = picker.extra_open();
-        if extra > 0 {
-            return format!(
-                "{} + {} open{tail}",
-                grouped(total.saturating_sub(extra)),
-                grouped(extra)
-            );
-        }
-    }
-    if picker.kind == Kind::RemoteHosts {
-        return format!("{}{tail}", grouped(shown));
-    }
-    if shown != total {
-        format!("{} of {}{tail}", grouped(shown), grouped(total))
-    } else {
-        format!("{}{tail}", grouped(total))
     }
 }
 
@@ -227,6 +265,7 @@ pub(crate) fn render_picker(
             text_area,
             p,
             glue.replacer.as_ref(),
+            glue.git_marks,
             glue.cwd,
             &|path| glue.tab_widths.of(path),
         );
@@ -277,7 +316,7 @@ pub(crate) fn render_picker(
         let open = p
             .current()
             .and_then(|item| p.open_row(item).map(|row| (item.text.as_str(), row)));
-        preview::render_preview(preview, open, t, frame, layout);
+        preview::render_preview(preview, open, search_hit_index(p), t, frame, layout);
     } else if kind == Kind::RemoteHosts {
         if let Some(rule) = layout.preview_rule {
             head::rule(frame, super::from_cells(rule), t);

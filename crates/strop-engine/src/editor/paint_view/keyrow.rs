@@ -318,8 +318,8 @@ fn picker(editor: &Editor) -> Option<KeyRow> {
             .is_some_and(|item| matches!(item.payload, strop_picker::Payload::Grep { .. }))
         {
             hints.extend([
-                chord("ctrl-x", "^x", "leave out hit", 2),
-                chord("ctrl-d", "^d", "file", 3),
+                chord("ctrl-x", "^x", "skip hit", 2),
+                chord("ctrl-d", "^d", "skip file", 3),
             ]);
         }
         // Keep the reason visible even when it cannot share the row with Esc.

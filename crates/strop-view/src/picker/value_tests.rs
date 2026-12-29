@@ -32,6 +32,7 @@ fn paint(preview: Option<PreviewView>) -> String {
     assert!(picker.install_ranking(ranking));
     let prepared: PreparedPicker = prepare_picker(&picker, geometry);
     let cwd = std::path::Path::new("/work");
+    let empty_marks = std::collections::HashMap::new();
     let view = View {
         tab_line: TabLine::default(),
         bottom: None,
@@ -68,6 +69,7 @@ fn paint(preview: Option<PreviewView>) -> String {
             cwd,
             tab_widths: TabWidths::fixed(4),
             applied_theme: strop_core::theme::ThemeId::Copper,
+            git_marks: &empty_marks,
             preview,
         }),
         undo: None,
@@ -94,6 +96,7 @@ fn preview_header_and_lines_come_from_the_value() {
     let preview = PreviewView {
         authority: None,
         path: "src/alpha.rs".to_owned(),
+        language: Some("Rust"),
         focus_line: Some(2),
         body: PreviewBody::Source {
             rope: ropey::Rope::from_str("fn one() {}\nfn two() {}\n"),

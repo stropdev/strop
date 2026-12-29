@@ -1,7 +1,6 @@
  search                                                                                                                    2 hits · 1 file  
  ❯ Find render▏                                                                                                                 Aa  .*  \b  
-match case · whole word                                                                                                                     
- src/render/mod.rs ────────────────────────────────────────────────────── 2  │ src/render/mod.rs:4                                6 lines   
+ src/render/mod.rs ────────────────────────────────────────────────────── 2  │ src/render/mod.rs:4                             hit 1 of 2   
 ▌    4  pub fn render() {                                                    │   1  //! Rendering root.                                     
      5      statusline::render();                                            │   2  pub mod statusline;                                     
                                                                              │   3                                                          
@@ -37,18 +36,19 @@ match case · whole word
                                                                              │                                                              
                                                                              │                                                              
                                                                              │                                                              
+                                                                             │                                                              
   SEARCH    enter open   alt-v right   alt-s below   ^t replace   ^x toggle hit   ^d toggle file   ^o collect   ^c close   esc close        
 
   0: 8:#efebe3/#2a2826+b 114:reset/#2a2826 18:#968f85/#2a2826
-  1: 1:reset/#2a2826 13:#efebe3/#2a2826 1:#e8985f/#2a2826 113:reset/#2a2826 2:#efebe3/#2a3e3a+b 2:reset/#2a2826 2:#968f85/#2a2826 2:reset/#2a2826 2:#efebe3/#2a3e3a+b 2:reset/#2a2826
-  2: 140:#968f85/#2a2826
-  3: 1:reset/#2a2826 11:#d0cabf/#2a2826 6:#efebe3/#2a2826+b 56:#777169/#2a2826 1:#d0cabf/#2a2826 2:reset/#2a2826 1:#403d39/#2a2826 1:reset/#2a2826 11:#d0cabf/#2a2826 6:#efebe3/#2a2826+b 3:#d0cabf/#2a2826 30:reset/#2a2826 9:#968f85/#2a2826 2:reset/#2a2826
-  4: 1:#e8985f/#35322f 7:#d0cabf/#35322f 7:#efebe3/#35322f 6:#efebe3/#35322f+b 4:#efebe3/#35322f 51:reset/#35322f 1:reset/#2a2826 1:#403d39/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 19:#efebe3/#2a2826 37:reset/#2a2826
-  5: 1:reset/#2a2826 7:#d0cabf/#2a2826 16:#efebe3/#2a2826 6:#efebe3/#2a2826+b 3:#efebe3/#2a2826 44:reset/#2a2826 1:#403d39/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 19:#efebe3/#2a2826 37:reset/#2a2826
-  6: 77:reset/#2a2826 1:#403d39/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 56:reset/#2a2826
-  7: 77:reset/#2a2826 1:#403d39/#2a2826 1:#e8985f/#35322f 5:#efebe3/#35322f+b 7:#efebe3/#35322f 6:#efebe3/#35322f+b 4:#efebe3/#35322f 39:reset/#2a2826
-  8: 77:reset/#2a2826 1:#403d39/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 25:#efebe3/#2a2826 31:reset/#2a2826
-  9: 77:reset/#2a2826 1:#403d39/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 1:#efebe3/#2a2826 55:reset/#2a2826
+  1: 1:reset/#35322f 1:#e8985f/#35322f+b 12:#efebe3/#35322f 1:#e8985f/#35322f 113:reset/#35322f 2:#efebe3/#2a3e3a+b 2:reset/#35322f 2:#968f85/#35322f 2:reset/#35322f 2:#efebe3/#2a3e3a+b 2:reset/#35322f
+  2: 1:reset/#2a2826 11:#d0cabf/#2a2826 6:#efebe3/#2a2826+b 56:#777169/#2a2826 1:#d0cabf/#2a2826 2:reset/#2a2826 1:#403d39/#2a2826 1:reset/#2a2826 11:#d0cabf/#2a2826 6:#efebe3/#2a2826+b 3:#d0cabf/#2a2826 27:reset/#2a2826 12:#968f85/#2a2826 2:reset/#2a2826
+  3: 1:#e8985f/#35322f 7:#d0cabf/#35322f 7:#efebe3/#35322f 6:#efebe3/#35322f+b 4:#efebe3/#35322f 51:reset/#35322f 1:reset/#2a2826 1:#403d39/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 19:#efebe3/#2a2826 37:reset/#2a2826
+  4: 1:reset/#2a2826 7:#d0cabf/#2a2826 16:#efebe3/#2a2826 6:#efebe3/#2a2826+b 3:#efebe3/#2a2826 44:reset/#2a2826 1:#403d39/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 19:#efebe3/#2a2826 37:reset/#2a2826
+  5: 77:reset/#2a2826 1:#403d39/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 56:reset/#2a2826
+  6: 77:reset/#2a2826 1:#403d39/#2a2826 1:#e8985f/#35322f 5:#efebe3/#35322f+b 7:#efebe3/#35322f 6:#efebe3/#35322f+b 4:#efebe3/#35322f 39:reset/#2a2826
+  7: 77:reset/#2a2826 1:#403d39/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 25:#efebe3/#2a2826 31:reset/#2a2826
+  8: 77:reset/#2a2826 1:#403d39/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 1:#efebe3/#2a2826 55:reset/#2a2826
+  9: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
  10: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
  11: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
  12: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826

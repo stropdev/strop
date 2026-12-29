@@ -1,7 +1,7 @@
 //! Files and Buffers (#1054): ` STATUS.md      plans/` — the name, then its
 //! folder at one column per list. A name too wide for the column is shown
 //! alone and whole, as the folder view does (0102 §2.1).
-use ratatui::style::Style;
+use ratatui::style::{Modifier, Style};
 use ratatui::text::Line;
 
 use super::{emphasis, finish, plain, split_match_cols};
@@ -10,10 +10,21 @@ use crate::file_name::{self, Role};
 use crate::style::Tokens;
 use strop_engine::view::{clip, rows::place::PlaceRow};
 
+fn git_mark_style(t: &Tokens, ch: char) -> Style {
+    let fg = match ch {
+        'A' | '?' => t.diff_add,
+        'D' => t.diff_del,
+        'U' => t.error,
+        _ => t.syn.keyword,
+    };
+    Style::default().fg(fg).add_modifier(Modifier::BOLD)
+}
+
 /// The name bright (query matches on it emphasized), the folder in
-/// `fg.secondary` at the list's one column, elided from the left so the
-/// parent nearest the file survives. A name too wide for the column is
-/// shown alone; `finish` cuts it only when it is wider than the row.
+/// `fg.secondary` on the active row and `fg.muted` on quiet rows at the
+/// list's one column, elided from the left so the parent nearest the file
+/// survives. A name too wide for the column is shown alone; `finish` cuts
+/// it only when it is wider than the row.
 pub(super) fn file_row(
     t: &Tokens,
     row: PlaceRow<'_>,
@@ -47,14 +58,19 @@ pub(super) fn file_row(
     };
     let name_off = folder.chars().count();
     let (dir_cols, name_cols) = split_match_cols(match_cols, name_off, name_off);
-    spans.extend(emphasis(
-        t,
-        name,
-        &name_cols,
-        file_name::name_style(Role::Row, t),
-    ));
+    // Active row filename pops in bold; inactive rows step down slightly
+    // when a query is active so matched characters stand out immediately.
+    let name_base = if active && name_cols.is_empty() {
+        file_name::name_style(Role::Heading, t)
+    } else if !active && !match_cols.is_empty() {
+        Style::default().fg(t.secondary)
+    } else {
+        file_name::name_style(Role::Row, t)
+    };
+    spans.extend(emphasis(t, name, &name_cols, name_base));
     let columns = row.fit(name_w, name_column, usize::from(width));
     let room = columns.folder_room;
+    let meta_style = Style::default().fg(if active { t.secondary } else { t.muted });
     if (detail.is_some() || !folder.is_empty()) && room >= 2 {
         spans.push(plain(
             " ".repeat(name_column.saturating_sub(name_w).max(2)),
@@ -77,9 +93,9 @@ pub(super) fn file_row(
                 *col != 0
             });
         }
-        spans.extend(emphasis(t, &shown, &cols, file_name::dir_style(t)));
+        spans.extend(emphasis(t, &shown, &cols, meta_style));
     }
-    for (right, field) in [columns.line, columns.marks].into_iter().flatten() {
+    if let Some((right, field)) = columns.line {
         let used = spans
             .iter()
             .map(ratatui::text::Span::width)
@@ -88,7 +104,39 @@ pub(super) fn file_row(
             .saturating_sub(used)
             .saturating_sub(clip::width(&field));
         spans.push(plain(" ".repeat(gap), Style::default()));
-        spans.push(plain(field, Style::default().fg(t.secondary)));
+        spans.push(plain(field, meta_style));
+    }
+    if let Some((right, mark)) = columns.git_mark {
+        let used = spans
+            .iter()
+            .map(ratatui::text::Span::width)
+            .fold(0, usize::saturating_add);
+        let gap = right.saturating_sub(used).saturating_sub(1);
+        spans.push(plain(" ".repeat(gap), Style::default()));
+        spans.push(plain(mark.to_string(), git_mark_style(t, mark)));
+    }
+    if let Some((right, field)) = columns.marks {
+        let used = spans
+            .iter()
+            .map(ratatui::text::Span::width)
+            .fold(0, usize::saturating_add);
+        let gap = right
+            .saturating_sub(used)
+            .saturating_sub(clip::width(&field));
+        spans.push(plain(" ".repeat(gap), Style::default()));
+        spans.push(plain(field, meta_style));
+    }
+    if let Some(right) = columns.dirty {
+        let used = spans
+            .iter()
+            .map(ratatui::text::Span::width)
+            .fold(0, usize::saturating_add);
+        let gap = right.saturating_sub(used).saturating_sub(1);
+        spans.push(plain(" ".repeat(gap), Style::default()));
+        spans.push(plain(
+            "●",
+            Style::default().fg(t.warning).add_modifier(Modifier::BOLD),
+        ));
     }
     finish(t, spans, width, active)
 }
@@ -298,7 +346,7 @@ mod tests {
             assert_eq!(column(&shown, "docs/"), Some(20));
             assert_eq!(column(&shown, ":95"), Some(65));
             assert!(shown.ends_with("here ● "), "{shown}");
-            for (needle, ink) in [("source.rs", t().text), ("docs/", t().secondary)] {
+            for (needle, ink) in [("source.rs", t().text), ("docs/", t().muted)] {
                 assert_eq!(
                     line.spans
                         .iter()

@@ -206,10 +206,11 @@ pub fn prepare_picker(picker: &Picker, geometry: ViewGeometry) -> PreparedPicker
     let area = above_keys(geometry.into());
     let mode = list_mode(picker);
     let head_rows = if picker.replacement_visible { 3 } else { 2 };
-    // V2-02 (#1190): Files and Buffers use a 2-row tonal header (scope bar on
-    // surface + raised prompt well) without a wasted hairline row unless a
-    // query error needs row 2 for its diagnostic caret line.
-    let has_rule = !(matches!(picker.kind, Kind::Files | Kind::Buffers) && picker.error.is_none());
+    // V2-02 / V2-03 (#1190, #1191): Files, Buffers, and Search use a tonal
+    // header (title/scope bar on surface + raised prompt well) without a wasted
+    // hairline row unless a query error needs a diagnostic caret line.
+    let has_rule = !(matches!(picker.kind, Kind::Files | Kind::Buffers | Kind::Search)
+        && picker.error.is_none());
     let rows = if picker.kind == Kind::RemoteAddress {
         3
     } else if picker.rows.is_empty() {

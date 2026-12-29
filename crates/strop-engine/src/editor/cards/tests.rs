@@ -223,7 +223,7 @@ fn named_cards_keep_their_order_and_nested_prefixes() {
         names.dedup();
         names
     };
-    assert_eq!(groups("space"), ["Find", "Code", "Open"]);
+    assert_eq!(groups("space"), ["Find", "Code", "Workspace"]);
     assert_eq!(groups("g"), ["Go to", "Move", "Change", "Select", "More"]);
     let space = card_for(&["space".into()]).unwrap();
     assert_eq!(

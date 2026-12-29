@@ -14,7 +14,9 @@ pub struct PlaceRow<'a> {
     pub text: &'a str,
     pub detail: Option<&'a str>,
     line: String,
+    git_mark: Option<char>,
     marks: String,
+    dirty: bool,
     mark_slot: usize,
 }
 
@@ -23,7 +25,9 @@ pub struct PlaceRow<'a> {
 pub struct PlaceColumns {
     pub folder_room: usize,
     pub line: Option<(usize, String)>,
+    pub git_mark: Option<(usize, char)>,
     pub marks: Option<(usize, String)>,
+    pub dirty: Option<usize>,
 }
 
 impl<'a> PlaceRow<'a> {
@@ -31,6 +35,7 @@ impl<'a> PlaceRow<'a> {
         let detail = open.and_then(|row| row.detail.as_deref());
         let mut marks = String::new();
         let mut line = String::new();
+        let mut dirty = false;
         if let Some(row) = open {
             if row.phase.is_none() {
                 line = format!(":{}", row.line);
@@ -52,21 +57,23 @@ impl<'a> PlaceRow<'a> {
                     marks.push_str(if row.here { "here" } else { "last" });
                 }
             }
-            if row.dirty {
-                if !marks.is_empty() {
-                    marks.push(' ');
-                }
-                marks.push('●');
-            }
+            dirty = row.dirty;
         }
         Self {
             text,
             detail,
             line,
+            git_mark: None,
             marks,
+            dirty,
             // Reserve the same space for marks even on rows with none.
-            mark_slot: if kind == Kind::Files { 13 } else { 8 },
+            mark_slot: if kind == Kind::Files { 15 } else { 8 },
         }
+    }
+
+    pub fn with_git_mark(mut self, mark: Option<char>) -> Self {
+        self.git_mark = mark;
+        self
     }
 
     /// The folder gives way first. A long name can borrow unused cells in
@@ -76,14 +83,39 @@ impl<'a> PlaceRow<'a> {
         let right = cells.saturating_sub(1);
         let name_end = name_width.saturating_add(2);
         let fits_after_name = name_end.saturating_add(GAP);
-        let marks_start = right.saturating_sub(width(&self.marks));
-        let marks = (!self.marks.is_empty() && fits_after_name <= marks_start)
-            .then_some((right, self.marks));
-        let available = if marks.is_some() {
-            marks_start.saturating_sub(GAP)
+        let dirty_w = usize::from(self.dirty);
+        let marks_w = width(&self.marks);
+        let marks_gap = usize::from(self.dirty && marks_w > 0);
+        let tail_w = marks_w.saturating_add(marks_gap).saturating_add(dirty_w);
+        let tail_start = right.saturating_sub(tail_w);
+        let fits_tail = tail_w > 0 && fits_after_name <= tail_start;
+        let dirty = (fits_tail && self.dirty).then_some(right);
+        let marks_end = if self.dirty {
+            right.saturating_sub(1 + marks_gap)
         } else {
             right
         };
+        let marks = (fits_tail && marks_w > 0).then_some((marks_end, self.marks));
+        let mut available = if fits_tail {
+            tail_start.saturating_sub(GAP)
+        } else {
+            right
+        };
+        // Quiet Git status mark (`M`, `A`, `?`, `D`, `U`) sits just left of open/dirty marks.
+        let git_end = if fits_tail {
+            available
+        } else {
+            right
+                .saturating_sub(self.mark_slot.saturating_sub(2))
+                .min(available)
+        };
+        let git_mark = self
+            .git_mark
+            .filter(|_| git_end >= fits_after_name.saturating_add(1))
+            .map(|ch| {
+                available = git_end.saturating_sub(1).saturating_sub(GAP);
+                (git_end, ch)
+            });
         let needed = fits_after_name.saturating_add(self.line.len());
         let line_end = LINE_END
             .min(right.saturating_sub(self.mark_slot.saturating_add(GAP)))
@@ -100,7 +132,9 @@ impl<'a> PlaceRow<'a> {
         PlaceColumns {
             folder_room,
             line,
+            git_mark,
             marks,
+            dirty,
         }
     }
 }

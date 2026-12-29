@@ -480,9 +480,14 @@ fn a_workspace_list_clears_the_pane_right_to_both_edges() {
     editor.wait_picker();
     let grid = draw(&mut editor, 120, 30);
     for y in 0..29 {
+        let expected_bg = if y == 1 {
+            crate::tokens().raised
+        } else {
+            crate::tokens().surface
+        };
         for x in [0u16, 1, 118, 119] {
             assert_ne!(grid[(x, y)].symbol(), "╮");
-            assert_eq!(grid[(x, y)].bg, crate::tokens().surface);
+            assert_eq!(grid[(x, y)].bg, expected_bg);
         }
     }
     assert!(

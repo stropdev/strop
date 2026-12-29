@@ -291,6 +291,7 @@ impl Editor {
         self.cancel_hunk_owner();
         if self.git.context.is_none() {
             self.git.work.summary = None;
+            self.git.work.file_marks.clear();
         }
         if let Ok(view) = self.scheduler.ids.allocate() {
             self.git.view = view;
@@ -388,6 +389,30 @@ impl Editor {
             Outcome::Success(data) => {
                 self.git.work.unmerged_hint =
                     data.unmerged.as_ref().and_then(|_| self.buf().path.clone());
+                if let Some(rel) = self.buf().path.as_deref().and_then(|path| {
+                    path.strip_prefix(self.cwd())
+                        .ok()
+                        .filter(|p| !p.as_os_str().is_empty())
+                        .map(strop_core::workspace::directory::display_path)
+                }) {
+                    let mark = if data.unmerged.is_some() {
+                        Some('U')
+                    } else if data.untracked {
+                        Some('?')
+                    } else if !data.unstaged.is_empty() || !data.staged.is_empty() {
+                        Some('M')
+                    } else {
+                        None
+                    };
+                    match mark {
+                        Some(letter) => {
+                            self.git.work.file_marks.insert(rel, letter);
+                        }
+                        None => {
+                            self.git.work.file_marks.remove(&rel);
+                        }
+                    }
+                }
                 self.git.hunk_snapshot = Some(data);
                 self.git.hunk_load = Load::Ready(key);
                 if let Some(command) = pending {

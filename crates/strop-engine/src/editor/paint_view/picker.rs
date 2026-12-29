@@ -34,6 +34,7 @@ pub(super) fn picker_view(editor: &Editor) -> Option<PickerView<'_>> {
         cwd: editor.cwd(),
         tab_widths: editor.tab_widths(),
         applied_theme: editor.theme(),
+        git_marks: &editor.git.work.file_marks,
         preview: prepared
             .and_then(|prepared| prepared.layout.preview_body())
             .and_then(|area| preview_view(editor, area)),
@@ -145,9 +146,19 @@ fn preview_view(editor: &Editor, area: CellRect) -> Option<PreviewView> {
             PreviewBody::Message(format!("preview cancelled: {reason:?}"))
         }
     };
+    let rel_path = relative_path(editor, &title.path);
+    let language = match &body {
+        PreviewBody::Source { rope, .. } => {
+            let first = rope.len_lines().gt(&0).then(|| rope.line(0).to_string());
+            strop_syntax::languages::detect_id(std::path::Path::new(&rel_path), first.as_deref())
+                .map(strop_syntax::languages::LanguageId::display_name)
+        }
+        PreviewBody::Absent | PreviewBody::Loading | PreviewBody::Message(_) => None,
+    };
     Some(PreviewView {
         authority: title.authority,
-        path: relative_path(editor, &title.path),
+        path: rel_path,
+        language,
         focus_line,
         body,
     })

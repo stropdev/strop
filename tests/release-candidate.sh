@@ -59,7 +59,7 @@ cat > "$W/bin/docker" <<'DOCKER'
 set -eu
 for last do :; done
 case "$last" in
-    test|ssh-pythonfree|model|proofs) echo "fixture compose: $last" ;;
+    tauten|test|ssh-pythonfree|model|proofs) echo "fixture compose: $last" ;;
     mutants) echo 'qualification must not run cargo-mutants' >&2; exit 1 ;;
     release)
         git rev-parse HEAD >> "$W/builds"
@@ -128,9 +128,9 @@ refuse() {
     fi
 }
 
-# Qualification runs local tauten, Compose test, ssh-pythonfree, model, and proofs (no GHA wait).
+# Qualification runs local tauten, Compose test, ssh-pythonfree, model, and proofs (zero GHA).
 release qualify > "$W/qualify-ok" 2>&1
-grep -q 'fixture gate: tauten' "$W/qualify-ok"
+grep -q 'fixture compose: tauten' "$W/qualify-ok"
 grep -q 'fixture compose: test' "$W/qualify-ok"
 grep -q 'fixture compose: ssh-pythonfree' "$W/qualify-ok"
 grep -q 'fixture compose: model' "$W/qualify-ok"
@@ -142,12 +142,14 @@ grep -q "acceptance differs" "$W/refusal"
 [ -d "dist/$TAG/$A/.building" ] && [ "$(ls "dist/$TAG/$A")" = "" ]
 rm -r "dist/$TAG/$A"
 
-# Package succeeds without running advisory benches, then `bench` runs on demand.
+# Package succeeds locally without CHANGELOG/GitHub ceremony, then `install` installs locally.
 release package
 set -- "dist/$TAG/$A/"*
 A_DIR=$1
 cmp strop "$W/export/$PKG/strop"
 tar -xOzf "$A_DIR/$PKG.tar.gz" "$PKG/strop" | cmp - strop
+STROP_INSTALL_DIR="$W/local-bin" release install
+cmp strop "$W/local-bin/strop"
 
 # `bench` stops on crash, reports over-budget without failing.
 FIXTURE_BENCH=crash refuse bench 'a bench crashed'
@@ -161,11 +163,12 @@ printf '# candidate B source correction\n' >> strop
 git add strop && git commit -qm B
 B=$(git rev-parse HEAD)
 git tag "$TAG"
-git push -q origin "$TAG"
+refuse install 'only A has been packaged'
 refuse publish 'only A has been packaged'
 [ ! -e "$W/assets" ]
 # Even copying the entire A bundle under the tagged commit cannot promote it.
 cp -r "dist/$TAG/$A" "dist/$TAG/$B"
+refuse install 'copied A bundle is not B'
 refuse publish 'copied A bundle is not B'
 mv "dist/$TAG/$B" "$W/copied-A"
 
@@ -177,33 +180,21 @@ for suffix in tar.gz tar.gz.sha256; do
     cmp "$A_DIR/$PKG.$suffix" "dist/$TAG/$PKG.$suffix"
 done
 refuse package 'same candidate outputs are preserved'
-git checkout -q --detach "$A"
-refuse publish 'remote tag points to B, not A'
-git checkout -q --detach "$B"
 # A self-consistent replacement tarball/sidecar still is not the qualified one.
 cp -r "$B_DIR" "$W/saved-B"
 cp "$A_DIR/$PKG.tar.gz" "$A_DIR/$PKG.tar.gz.sha256" "$B_DIR/"
+refuse install 'modified local bytes'
 refuse publish 'modified local bytes'
 [ ! -e "$W/assets" ]
 cp "$W/saved-B/"* "$B_DIR/"
 
-# Direct single-step publish creates and publishes from the qualified bundle.
+# Optional public GitHub publish generates catalog + notes on demand and never rebuilds.
 release publish
 [ -f "$W/published" ]
 for asset in "$PKG.tar.gz" "$PKG.tar.gz.sha256" catalog.json; do
     cmp "$B_DIR/$asset" "$W/assets/$asset"
 done
 cmp "$B_DIR/release-notes.md" "$W/body"
-
-# Draft + promote path still refuses mismatched release notes.
-rm -f "$W/published" "$W/body"
-release draft
-printf 'wrong body\n' > "$W/body"
-refuse publish 'changed release notes'
-[ ! -e "$W/published" ]
-cp "$B_DIR/release-notes.md" "$W/body"
-release publish
-[ -f "$W/published" ]
 
 printf '%s\n' "$A" "$A" "$B" | cmp - "$W/builds"
 echo 'release-candidate fixtures: all passed'

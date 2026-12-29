@@ -1,19 +1,22 @@
 #!/bin/sh
-# Local Linux/WSL release entrypoint (plans/0079, plans/0086 §8, #1196).
+# Local-first Linux/WSL release entrypoint (plans/0079, plans/0086 §8, #1196).
 # qualify: every blocking gate on the exact clean source — local BuildKit /
 # Docker Compose is the sole authoritative source of truth (tauten v2, Compose
-# test, ssh-pythonfree, TLC models, Lean proofs, and release fixtures).
+# test, ssh-pythonfree, TLC models, Lean proofs, and release fixtures). Zero
+# GitHub Actions dependency.
 # package: builds into a fresh directory and gives it its qualified name only
 # after the extracted bytes pass static and containerized packaged-binary gates.
+# install: atomically installs the qualified static musl binary locally into
+# ${STROP_INSTALL_DIR:-$HOME/.local/bin}/strop and verifies `strop --version`.
 # bench / measure: optional on-demand advisory measurements beside the bundle.
-# publish: publishes the exact qualified bundle directly (or promotes a draft)
-# and verifies the live public catalog + install.sh. Promotion never rebuilds.
+# publish / verify: optional public GitHub release upload from the exact
+# qualified bundle (never rebuilds; generates catalog.json & notes on demand).
 set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 cd "$ROOT"
 
-COMMAND=${1:?"usage: release-local.sh qualify|package|bench|measure|draft|publish|verify VERSION"}
+COMMAND=${1:?"usage: release-local.sh qualify|package|install|bench|measure|publish|verify VERSION"}
 VERSION=${2#v}
 TAG="v$VERSION"
 TARGET="x86_64-unknown-linux-musl"
@@ -26,7 +29,7 @@ case "$VERSION" in
     ''|*[!0-9.]*|*.*.*.*|*..*) echo "invalid release version: $VERSION" >&2; exit 2 ;;
 esac
 case "$COMMAND" in
-    qualify|package|bench|measure|draft|publish|verify) ;;
+    qualify|package|install|bench|measure|publish|verify) ;;
     *) echo "unknown release command: $COMMAND" >&2; exit 2 ;;
 esac
 
@@ -49,11 +52,10 @@ if actual != sys.argv[1]:
 PY
 }
 
-# Bind all four outputs, including the release body, to the source. The
-# directory name is local only; neither a receipt nor a new public asset.
+# Bind the qualified tarball + checksum to the exact source commit.
 bundle_id() (
     cd "$1"
-    sums=$(sha256sum "$ARCHIVE" "$ARCHIVE.sha256" catalog.json release-notes.md)
+    sums=$(sha256sum "$ARCHIVE" "$ARCHIVE.sha256")
     digest=$(printf '%s\n' "$COMMIT" "$sums" | sha256sum)
     printf '%s\n' "${digest%% *}"
 )
@@ -70,23 +72,6 @@ qualified_bundle() {
         echo "release bytes do not match the qualified bundle: $DIST" >&2
         exit 1
     fi
-}
-
-tagged_bundle() {
-    clean_source
-    qualified_bundle
-    remote_commit=$(git ls-remote origin "refs/tags/$TAG^{}" | cut -f1)
-    if [ -z "$remote_commit" ]; then
-        remote_commit=$(git ls-remote origin "refs/tags/$TAG" | cut -f1)
-    fi
-    if [ "$remote_commit" != "$COMMIT" ]; then
-        echo "remote tag $TAG does not point at qualified HEAD $COMMIT" >&2
-        exit 1
-    fi
-}
-
-qualify_proofs() {
-    docker compose run --rm proofs
 }
 
 verify_public() {
@@ -107,11 +92,11 @@ qualify() {
     sh tests/binary-report.sh
     sh tests/release-candidate.sh
     sh tests/install.sh
-    sh .github/scripts/tauten-gate.sh
+    docker compose run --rm tauten
     docker compose run --build --rm test
     docker compose run --build --rm ssh-pythonfree
     docker compose run --build --rm model
-    qualify_proofs
+    docker compose run --rm proofs
     clean_source
 }
 
@@ -132,10 +117,6 @@ package)
     STROP_DIST="$DIST" docker compose run --build --rm \
         -e "VERSION=$VERSION" -e "TARGET=$TARGET" release
     (cd "$DIST" && sha256sum -c "$ARCHIVE.sha256")
-    # Advisory size report kept beside the tarball (#462, #1141): computed
-    # directly from release's unstripped binary without a second cold build.
-    # Cold native build times remain available on demand via `measure` and
-    # advisory perf scenarios via `bench` (#1196).
     python3 -B .github/scripts/binary-report.py size "$DIST/strop.unstripped" > "$DIST/size-by-crate.txt"
     test -s "$DIST/size-by-crate.txt"
 
@@ -158,13 +139,31 @@ package)
     # check against Bridge.tla, and a PTY smoke inside Compose (#520, #1196).
     sh tests/packaged-binary.sh "$BINARY"
 
-    python3 .github/scripts/release-catalog.py catalog \
-        --tag "$TAG" --dist "$DIST" --out "$DIST/catalog.json"
-    python3 .github/scripts/changelog-notes.py "$TAG" > "$DIST/release-notes.md"
     clean_source
     id=$(bundle_id "$DIST")
     mv -T "$DIST" "$CANDIDATE/$id"
     echo "qualified local release directory: $CANDIDATE/$id"
+    ;;
+install)
+    clean_source
+    qualified_bundle
+    INSTALL_DIR="${STROP_INSTALL_DIR:-$HOME/.local/bin}"
+    WORK=$(mktemp -d "${TMPDIR:-/tmp}/strop-install-$VERSION.XXXXXX")
+    trap 'rm -rf "$WORK"' EXIT HUP INT TERM
+    tar -xzf "$DIST/$ARCHIVE" -C "$WORK"
+    BINARY="$WORK/strop-$VERSION-$TARGET/strop"
+    mkdir -p "$INSTALL_DIR"
+    # Follow an existing symlink target (e.g. gripsack) or install directly.
+    DEST="$INSTALL_DIR/strop"
+    if [ -L "$DEST" ]; then
+        DEST=$(readlink -f "$DEST")
+    fi
+    STAGE="$DEST.tmp.$$"
+    cp "$BINARY" "$STAGE"
+    chmod 755 "$STAGE"
+    mv -f "$STAGE" "$DEST"
+    "$INSTALL_DIR/strop" --version | grep -q "strop $VERSION"
+    echo "installed: $INSTALL_DIR/strop -> $("$INSTALL_DIR/strop" --version)"
     ;;
 bench)
     qualified_bundle
@@ -204,30 +203,15 @@ measure)
     STROP_DIST="$DIST" docker compose run --build --rm measure
     test -s "$DIST/size-by-crate.txt" && test -s "$DIST/native-build-times.txt"
     ;;
-draft)
-    tagged_bundle
-    gh release create "$TAG" --repo "$REPO" --verify-tag --draft \
+publish)
+    clean_source
+    qualified_bundle
+    python3 .github/scripts/release-catalog.py catalog \
+        --tag "$TAG" --dist "$DIST" --out "$DIST/catalog.json"
+    python3 .github/scripts/changelog-notes.py "$TAG" > "$DIST/release-notes.md"
+    gh release create "$TAG" --repo "$REPO" --verify-tag --latest \
         --title "strop $TAG" --notes-file "$DIST/release-notes.md" \
         "$DIST/$ARCHIVE" "$DIST/$ARCHIVE.sha256" "$DIST/catalog.json"
-    gh release view "$TAG" --repo "$REPO"
-    ;;
-publish)
-    tagged_bundle
-    if gh release view "$TAG" --repo "$REPO" --json isDraft >/dev/null 2>&1; then
-        gh release view "$TAG" --repo "$REPO" --json isDraft,body | python3 -c '
-import json, pathlib, sys
-release = json.load(sys.stdin)
-if not release["isDraft"]:
-    sys.exit("release is already public")
-if release["body"].encode("utf-8") != pathlib.Path(sys.argv[1]).read_bytes():
-    sys.exit("draft release notes differ from the qualified bundle")
-' "$DIST/release-notes.md"
-        gh release edit "$TAG" --repo "$REPO" --draft=false --latest
-    else
-        gh release create "$TAG" --repo "$REPO" --verify-tag --latest \
-            --title "strop $TAG" --notes-file "$DIST/release-notes.md" \
-            "$DIST/$ARCHIVE" "$DIST/$ARCHIVE.sha256" "$DIST/catalog.json"
-    fi
     if [ -z "${STROP_SKIP_VERIFY:-}" ]; then
         verify_public
     fi

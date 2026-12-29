@@ -8,7 +8,7 @@ language:rust path:src/ glob:"**/*.rs" case:sensitive
   2 back   statusline.rs:8       src/render/  pub struct Modeline {             
   3 back   statusline.rs:1       src/render/  //! The modeline: one quiet row … 
                                                                                 
-─ src/render/statusline.rs:14 ────────────────────────────────────── 20 lines ──
+─ src/render/statusline.rs:14 ─────────────────────────────── Rust · 20 lines ──
   10      dirty: bool,                                                          
   11      line: usize,                                                          
   12  }                                                                         
@@ -33,7 +33,7 @@ language:rust path:src/ glob:"**/*.rs" case:sensitive
   7: 1:reset/#2a2826 7:#d0cabf/#2a2826 3:reset/#2a2826 13:#efebe3/#2a2826 2:#d0cabf/#2a2826 7:reset/#2a2826 11:#d0cabf/#2a2826 2:reset/#2a2826 21:#d0cabf/#2a2826 13:reset/#2a2826
   8: 1:reset/#2a2826 7:#d0cabf/#2a2826 3:reset/#2a2826 13:#efebe3/#2a2826 2:#d0cabf/#2a2826 7:reset/#2a2826 11:#d0cabf/#2a2826 2:reset/#2a2826 32:#d0cabf/#2a2826 1:#968f85/#2a2826 1:reset/#2a2826
   9: 80:reset/#2a2826
- 10: 2:#403d39/#2a2826 11:#d0cabf/#2a2826 13:#efebe3/#2a2826+b 4:#d0cabf/#2a2826 38:#403d39/#2a2826 10:#968f85/#2a2826 2:#403d39/#2a2826
+ 10: 2:#403d39/#2a2826 11:#d0cabf/#2a2826 13:#efebe3/#2a2826+b 4:#d0cabf/#2a2826 31:#403d39/#2a2826 17:#968f85/#2a2826 2:#403d39/#2a2826
  11: 1:reset/#2a2826 5:#968f85/#2a2826 9:#efebe3/#2a2826 1:#d0cabf/#2a2826 1:#efebe3/#2a2826 4:#b5decc/#2a2826 1:#d0cabf/#2a2826 58:reset/#2a2826
  12: 1:reset/#2a2826 5:#968f85/#2a2826 8:#efebe3/#2a2826 1:#d0cabf/#2a2826 1:#efebe3/#2a2826 5:#b5decc/#2a2826 1:#d0cabf/#2a2826 58:reset/#2a2826
  13: 1:reset/#2a2826 5:#968f85/#2a2826 1:#d0cabf/#2a2826 73:reset/#2a2826

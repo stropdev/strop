@@ -475,7 +475,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "space g",
         desc: "git…",
-        group: "Open",
+        group: "Workspace",
         card: "git …",
         labels: &[],
         sections: &["visual"],

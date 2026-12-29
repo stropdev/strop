@@ -150,12 +150,12 @@ fn leader_card_flows_into_three_named_columns_in_group_order() {
     let groups = line(&grid, 20);
     assert_eq!(
         groups.split_whitespace().collect::<Vec<_>>(),
-        ["Find", "Code", "Open"]
+        ["Find", "Code", "Workspace"]
     );
     for (group, choice) in [
         ("Find", "f  file"),
         ("Code", "a  actions here"),
-        ("Open", "g  git …"),
+        ("Workspace", "g  git …"),
     ] {
         let x = groups.find(group).unwrap();
         assert_eq!(grid[(x as u16, 20)].fg, crate::tokens().muted);

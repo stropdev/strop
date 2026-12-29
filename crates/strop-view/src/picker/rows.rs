@@ -5,6 +5,7 @@
 //! fields, trailing blanks) and query/match evidence is accent+bold on
 //! top of it. Nothing here re-searches text or reparses display strings
 //! beyond the fields the engine wrote.
+use std::collections::HashMap;
 use std::path::Path;
 
 use ratatui::layout::Rect;
@@ -31,12 +32,17 @@ use strop_engine::view::rows::place::{file_name_column, PlaceRow};
 
 /// The main results list: one display line per logical row, plus a
 /// header line wherever a Search hit opens a new file group.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "renders picker rows from resolved view pieces so unit tests can invoke it without an Editor"
+)]
 pub(super) fn render_results(
     frame: &mut Frame,
     t: &Tokens,
     area: Rect,
     picker: &strop_picker::Picker,
     replacer: Option<&strop_picker::Replacer>,
+    git_marks: &HashMap<String, char>,
     root: &Path,
     tab_for_path: &impl Fn(&strop_core::workspace::ResourceLocation) -> usize,
 ) {
@@ -167,6 +173,11 @@ pub(super) fn render_results(
                         picker.open_row(item),
                         picker.kind,
                         picker.input.text().is_empty(),
+                    )
+                    .with_git_mark(
+                        (picker.kind == strop_picker::Kind::Files)
+                            .then(|| git_marks.get(&item.text).copied())
+                            .flatten(),
                     ),
                     match_cols,
                     name_column,

@@ -1,6 +1,6 @@
  files  open                                                                                                                        2 of 4  
- ❯ mod▏                                                                                                                                     
-▌ mod.rs     src/render/                                                     │ src/render/mod.rs                                  6 lines   
+ ❯ mod▏                                                                                                                      ^space filter  
+▌ mod.rs     src/render/                                                     │ src/render/mod.rs                           Rust · 6 lines   
   remote.md  docs/                                                           │   1  //! Rendering root.                                     
                                                                              │   2  pub mod statusline;                                     
                                                                              │   3                                                          
@@ -40,9 +40,9 @@
   FILES     enter open   tab open   alt-v split right   alt-s split below   ↑↓ move   ctrl-c close   esc close                              
 
   0: 1:reset/#2a2826 5:#efebe3/#2a2826+b+u 2:reset/#2a2826 4:#968f85/#2a2826 119:reset/#2a2826 9:#968f85/#2a2826
-  1: 1:reset/#35322f 1:#e8985f/#35322f+b 4:#efebe3/#35322f 1:#e8985f/#35322f 133:reset/#35322f
-  2: 1:#e8985f/#35322f 1:reset/#35322f 3:#efebe3/#35322f+b+u 3:#efebe3/#35322f 5:reset/#35322f 11:#d0cabf/#35322f 52:reset/#35322f 1:reset/#2a2826 1:#403d39/#2a2826 1:reset/#2a2826 11:#d0cabf/#2a2826 6:#efebe3/#2a2826+b 1:#d0cabf/#2a2826 32:reset/#2a2826 9:#968f85/#2a2826 2:reset/#2a2826
-  3: 2:reset/#2a2826 2:#efebe3/#2a2826 2:#efebe3/#2a2826+b+u 4:#efebe3/#2a2826 1:#efebe3/#2a2826+b+u 2:reset/#2a2826 5:#d0cabf/#2a2826 59:reset/#2a2826 1:#403d39/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 19:#efebe3/#2a2826 37:reset/#2a2826
+  1: 1:reset/#35322f 1:#e8985f/#35322f+b 4:#efebe3/#35322f 1:#e8985f/#35322f 118:reset/#35322f 13:#968f85/#35322f 2:reset/#35322f
+  2: 1:#e8985f/#35322f 1:reset/#35322f 3:#efebe3/#35322f+b+u 3:#efebe3/#35322f 5:reset/#35322f 11:#d0cabf/#35322f 52:reset/#35322f 1:reset/#2a2826 1:#403d39/#2a2826 1:reset/#2a2826 11:#d0cabf/#2a2826 6:#efebe3/#2a2826+b 1:#d0cabf/#2a2826 25:reset/#2a2826 16:#968f85/#2a2826 2:reset/#2a2826
+  3: 2:reset/#2a2826 2:#d0cabf/#2a2826 2:#efebe3/#2a2826+b+u 4:#d0cabf/#2a2826 1:#efebe3/#2a2826+b+u 2:reset/#2a2826 5:#968f85/#2a2826 59:reset/#2a2826 1:#403d39/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 19:#efebe3/#2a2826 37:reset/#2a2826
   4: 77:reset/#2a2826 1:#403d39/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 19:#efebe3/#2a2826 37:reset/#2a2826
   5: 77:reset/#2a2826 1:#403d39/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 56:reset/#2a2826
   6: 77:reset/#2a2826 1:#403d39/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 17:#efebe3/#2a2826 39:reset/#2a2826

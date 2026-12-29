@@ -15,7 +15,7 @@
                                                                                 
                        :w          save                                         
                        :q          quit                                         
-                                                                                
+                       ctrl-z      suspend to shell                             
                                                                                 
                                                                                 
                                                                                 
@@ -40,7 +40,7 @@
  14: 80:reset/#f7f4ed
  15: 23:reset/#f7f4ed 2:#1d2320/#f7f4ed+b 10:reset/#f7f4ed 4:#424943/#f7f4ed 41:reset/#f7f4ed
  16: 23:reset/#f7f4ed 2:#1d2320/#f7f4ed+b 10:reset/#f7f4ed 4:#424943/#f7f4ed 41:reset/#f7f4ed
- 17: 80:reset/#f7f4ed
+ 17: 23:reset/#f7f4ed 6:#1d2320/#f7f4ed+b 6:reset/#f7f4ed 16:#424943/#f7f4ed 29:reset/#f7f4ed
  18: 80:reset/#f7f4ed
  19: 80:reset/#f7f4ed
  20: 80:reset/#f7f4ed

@@ -36,11 +36,12 @@ fn only_the_inline_edit_is_tinted_and_the_preview_is_still_source() {
         let grid = draw(&mut editor, 100, 30);
         let layout = editor.prepared_view().picker.unwrap().layout;
         let first = layout.list.y + 1;
-        assert!(row(&grid, 1).starts_with(" ❯ Find  foo"));
+        assert!(row(&grid, 0).starts_with(" replace "));
+        assert!(row(&grid, 1).starts_with("   Find  foo"));
         assert!(row(&grid, 1).contains("Aa  .*  \\b"));
         assert_eq!(row(&grid, 2).trim_end(), " ❯ With  quux▏");
-        assert_eq!(grid[(9, 1)].bg, t.surface);
-        assert_eq!(grid[(9, 2)].bg, t.surface);
+        assert_eq!(grid[(9, 1)].bg, t.raised);
+        assert_eq!(grid[(9, 2)].bg, t.raised);
         let group = row(&grid, layout.list.y);
         assert!(group.starts_with(" source.txt ") && group.ends_with("2  "));
         assert!(!group.contains('─'));
@@ -104,8 +105,8 @@ fn wide_and_combining_edits_keep_whole_cells_and_the_query_keeps_its_roles() {
     assert_eq!(grid[(16, y)].bg, t.diff_add_strong_bg);
     assert_eq!(grid[(18, y)].symbol(), "!");
     assert_eq!(grid[(18, y)].bg, t.raised);
-    assert_eq!(grid[(13, 1)].fg, t.text, "qualifier key");
-    assert_eq!(grid[(18, 1)].fg, t.text, "glob value");
+    assert_eq!(grid[(13, 1)].fg, t.syn.keyword, "qualifier key");
+    assert_eq!(grid[(18, 1)].fg, t.syn.r#type, "glob value");
     assert_eq!(grid[(12, 2)].symbol(), "▏");
 }
 
@@ -121,10 +122,10 @@ fn empty_with_explains_deletion_and_exclusions_count_only_kept_hits() {
     editor.paste_bracketed("bar");
     editor.feed(Key::CtrlX);
     let grid = draw(&mut editor, 100, 30);
-    assert!(row(&grid, 0).contains("1 hit · 1 file · 1 left out"));
+    assert!(row(&grid, 0).contains("1 of 2 hits · 1 file · 1 skipped"));
     assert_eq!(
         row(&grid, first).split_whitespace().collect::<Vec<_>>(),
-        ["▌×", "1", "foo", "one", "left", "out"]
+        ["▌×", "1", "foo", "one", "skipped"]
     );
     let preview = editor
         .prepared_view()
@@ -139,10 +140,10 @@ fn empty_with_explains_deletion_and_exclusions_count_only_kept_hits() {
     );
     assert!(row(&grid, first + 1).contains("foo→bar two"));
     assert!(row(&grid, 29)
-        .contains("enter review 1   tab field   ctrl-x leave out hit   ctrl-d file   esc close"));
+        .contains("enter review 1   tab field   ctrl-x skip hit   ctrl-d skip file   esc close"));
     editor.feed(Key::CtrlD);
     let grid = draw(&mut editor, 100, 30);
-    assert!(row(&grid, 0).contains("0 hits · 0 files · 2 left out"));
+    assert!(row(&grid, 0).contains("0 of 2 hits · 0 files · 2 skipped"));
     assert!(row(&grid, first + 1).trim_end().ends_with("left out"));
     assert!(!row(&grid, 29).contains("enter review"));
     editor.feed(Key::CtrlD);

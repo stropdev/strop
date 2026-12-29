@@ -110,11 +110,11 @@ pub(super) fn search_row(
     let with = matches!(mode, SearchMode::With(_));
     let mut numbers = format!(" {line:>4}  ");
     let room = usize::from(width).saturating_sub(1);
-    const LEFT_OUT: &str = "left out";
-    let left_out = excluded && with && room >= LEFT_OUT.len().saturating_add(4);
+    const SKIPPED: &str = "skipped";
+    let skipped = excluded && with && room >= SKIPPED.len().saturating_add(4);
     let budget = match mode {
         SearchMode::Find => room.saturating_sub(2),
-        SearchMode::With(_) if left_out => room.saturating_sub(LEFT_OUT.len().saturating_add(2)),
+        SearchMode::With(_) if skipped => room.saturating_sub(SKIPPED.len().saturating_add(2)),
         SearchMode::With(_) => room,
     };
     // Keep the arrow and room on both sides before the number on tiny grids.
@@ -168,13 +168,13 @@ pub(super) fn search_row(
         if excluded {
             let ink = quiet.add_modifier(Modifier::CROSSED_OUT);
             spans.push(plain(window, ink));
-            if left_out {
+            if skipped {
                 let used = spans.iter().map(ratatui::text::Span::width).sum::<usize>();
                 spans.push(plain(
-                    " ".repeat(room.saturating_sub(used).saturating_sub(LEFT_OUT.len())),
+                    " ".repeat(room.saturating_sub(used).saturating_sub(SKIPPED.len())),
                     quiet,
                 ));
-                spans.push(plain(LEFT_OUT, quiet.add_modifier(Modifier::ITALIC)));
+                spans.push(plain(SKIPPED, quiet.add_modifier(Modifier::ITALIC)));
             }
         } else {
             let (prefix, rest) = split_chars(&window, lo);

@@ -5,7 +5,6 @@
   File finder, project search and replace, git and language servers are built in.</p>
   <p>
     <a href="https://github.com/stropdev/strop/releases/latest"><img alt="latest release" src="https://img.shields.io/github/v/release/stropdev/strop?label=release&color=e8a848&labelColor=15171c"></a>
-    <a href="https://github.com/stropdev/strop/actions/workflows/ci.yml"><img alt="ci" src="https://img.shields.io/github/actions/workflow/status/stropdev/strop/ci.yml?branch=main&label=ci&labelColor=15171c"></a>
     <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-a8adb8?labelColor=15171c"></a>
   </p>
   <p>

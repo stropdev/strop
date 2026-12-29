@@ -17,7 +17,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "space !",
         desc: "run shell command (:!)",
-        group: "Open",
+        group: "Workspace",
         card: "shell command",
         labels: &[],
         sections: &["leader"],
@@ -65,7 +65,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "space o",
         desc: "open remote destination",
-        group: "Open",
+        group: "Workspace",
         card: "remote host",
         labels: &[],
         sections: &["leader"],
@@ -113,7 +113,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "space ?",
         desc: "help buffer",
-        group: "Open",
+        group: "Workspace",
         card: "every key",
         labels: &[],
         sections: &["leader"],

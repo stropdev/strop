@@ -557,12 +557,9 @@ fn search_keeps_outer_geometry_and_recovers_active_field_after_tiny_resize() {
             .draw(|frame| crate::paint_editor(&mut editor, frame))
             .unwrap();
         let after = terminal.backend().buffer();
-        for (x, y) in [
-            (1, 0),
-            (width - 2, 0),
-            (1, height - 2),
-            (width - 2, height - 2),
-        ] {
+        assert_eq!(before[(1, 0)].symbol(), "s");
+        assert_eq!(after[(1, 0)].symbol(), "r");
+        for (x, y) in [(width - 2, 0), (1, height - 2), (width - 2, height - 2)] {
             assert_eq!(before[(x, y)].symbol(), after[(x, y)].symbol());
         }
         assert_eq!(editor.picker().unwrap().picker.selected, 20);

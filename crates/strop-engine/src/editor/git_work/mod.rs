@@ -137,6 +137,27 @@ pub(crate) struct GitWork {
     pub(crate) gutter: Option<super::git_memory::gutter::Gutter>,
     /// Latest working-tree summary for the welcome screen (`2 changed, 1 new`).
     pub(crate) summary: Option<String>,
+    /// Cached per-path Git status letters (`M`, `A`, `?`, `D`, `U`) for Find File rows.
+    pub(crate) file_marks: HashMap<String, char>,
+}
+
+/// Compact per-path Git status marks for Find File rows (repo-relative POSIX path -> letter).
+pub(crate) fn working_tree_marks(tree: &strop_git::WorkingTree) -> HashMap<String, char> {
+    let mut marks = HashMap::new();
+    for entry in &tree.entries {
+        let key = strop_core::workspace::directory::display_path(&entry.rel);
+        let letter = entry.change.letter();
+        marks
+            .entry(key)
+            .and_modify(|existing| {
+                // Prefer Conflicts > Modified > Added/Deleted > Untracked when both edges changed.
+                if *existing != 'U' && (letter == 'U' || (*existing == '?' && letter != '?')) {
+                    *existing = letter;
+                }
+            })
+            .or_insert(letter);
+    }
+    marks
 }
 
 /// Compact working-tree summary for the welcome screen (`2 changed, 1 new`).
@@ -479,6 +500,7 @@ impl Editor {
             0
         };
         let summary = working_tree_summary(&data.tree);
+        let file_marks = working_tree_marks(&data.tree);
         let Some(view) = self.status_view_mut(document) else {
             return;
         };
@@ -494,6 +516,7 @@ impl Editor {
             anchor.land(view)
         };
         self.git.work.summary = summary;
+        self.git.work.file_marks = file_marks;
         if let Err(error) = self.replace_system(document, &text) {
             trace::services::rejected(&*self.scheduler.trace_sink, "git", "status publish failed");
             self.world.message = format!("git status publish failed: {error}");

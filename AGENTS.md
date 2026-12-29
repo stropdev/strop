@@ -150,35 +150,23 @@ tests, Loom, real sshd/Docker journeys, the Neovim differential harness.
 
 ## Release gates
 
-"Cut a release" means **publicly available**, not "tag pushed" or "draft
-created". The release task stays open until every gate below is verified
-against the exact local artifact and live public surfaces. Partial progress is
-exactly that: partial. The authoritative procedure is the [local Linux release RFC](docs/rfcs/2026-11-03-local-linux-release.md)
-and `.github/scripts/release-local.sh`.
+Strop is a solo personal editor with local-first releases and zero GitHub
+Actions dependencies. Local BuildKit / Docker Compose is the sole authoritative
+source of truth (`.github/scripts/release-local.sh`):
 
-1. **Local qualification**: a clean committed Linux/WSL checkout passes all
-   local BuildKit/Compose blocking gates (`tauten-gate.sh`, Compose `test`,
-   `ssh-pythonfree`, `model`, and `proofs`), the release fixtures, a
-   changed-feature smoke, and the static + containerized packaged-binary
-   artifact checks — no waiting on GitHub Actions is required (`#1196`).
-   `proofs` runs `cargo-tauten proofs` inside `ghcr.io/tauten-dev/tauten-lean:v2.1.0`
-   (extraction drift check, Lean 4 build, axiom/totality/coverage audit, and
-   single-session `Tauten.Calibrate`). The sole supported release artifact is
-   `x86_64-unknown-linux-musl`. Every other platform is out of scope. Never
-   claim an unrun lane passed.
-2. **GitHub release**: `gh release view v<x.y.z>` — exists publicly and latest,
-   with the Linux tarball, checksum and `catalog.json` built locally from the
-   tagged source.
-3. **Public installation**: the live catalog matches the local facts and
-   `install.sh` installs the public tarball into a fresh directory; the installed
-   `strop --version` reports the new version. crates.io and Homebrew are
-   historical channels and are not updated by new releases.
-4. **Website**: strop.dev serves the new version (version chip, changelog,
-   installer). If stale, vendor `CHANGELOG.md`/`install.sh` into
-   `stropdev/stropdev.github.io`, push, re-dispatch `rebuild`, then fetch the
-   rendered site again.
-
-The release is done when all four checks pass, and not one moment before.
+1. **Local qualification & packaging** (`release-local.sh package <x.y.z>`): a
+   clean committed Linux/WSL checkout passes all local blocking gates
+   (`docker compose run --rm tauten`, `test`, `ssh-pythonfree`, `model`, and
+   `proofs`), the release fixtures, and the static + containerized
+   packaged-binary checks (`x86_64-unknown-linux-musl`). Never claim an unrun
+   lane passed.
+2. **Local installation** (`release-local.sh install <x.y.z>`): atomically
+   installs the exact qualified static musl binary to `~/.local/bin/strop` and
+   verifies `strop --version`. Once gates 1 and 2 pass, the local release is
+   done — no GitHub release ceremony is required.
+3. **Optional public publication** (`release-local.sh publish <x.y.z>` + site
+   rebuild): only run when explicitly publishing publicly to GitHub Releases
+   and `strop.dev`. Never rebuild while publishing a qualified bundle.
 
 ## Rust specifics
 

@@ -1,7 +1,7 @@
  symbols                                                                                         unknown kind: fnc — did you mean kind:fn?  
  ❯ kind:fnc gather▏                                                                                                                         
    ^^^^^^^^ unknown kind: fnc — did you mean kind:fn?                                                                                       
-▌ struct  Modeline                                                       :8  │ src/render/statusline.rs:8                        20 lines   
+▌ struct  Modeline                                                       :8  │ src/render/statusline.rs:8                 Rust · 20 lines   
   impl    impl Modeline                                                 :14  │   1  //! The modeline: one quiet row at the bottom edge.     
   meth    gather                                                        :15  │   2  //!                                                     
                                                                              │   3  //! Every width is a display cell, never a character.   
@@ -42,7 +42,7 @@
   0: 9:#1d2320/#efebe1+b 87:reset/#efebe1 44:#8f2e25/#efebe1
   1: 1:reset/#efebe1 2:#1d2320/#efebe1 8:#8f2e25/#efebe1+u 7:#1d2320/#efebe1 1:#8d3f16/#efebe1 121:reset/#efebe1
   2: 3:reset/#efebe1 50:#8f2e25/#efebe1 87:reset/#efebe1
-  3: 1:#8d3f16/#e2ddd1 9:#0d5c74/#e2ddd1 8:#1d2320/#e2ddd1 55:reset/#e2ddd1 2:#424943/#e2ddd1 1:reset/#e2ddd1 1:reset/#efebe1 1:#d9d5ca/#efebe1 1:reset/#efebe1 11:#424943/#efebe1 13:#1d2320/#efebe1+b 3:#424943/#efebe1 22:reset/#efebe1 10:#4e5448/#efebe1 2:reset/#efebe1
+  3: 1:#8d3f16/#e2ddd1 9:#0d5c74/#e2ddd1 8:#1d2320/#e2ddd1 55:reset/#e2ddd1 2:#424943/#e2ddd1 1:reset/#e2ddd1 1:reset/#efebe1 1:#d9d5ca/#efebe1 1:reset/#efebe1 11:#424943/#efebe1 13:#1d2320/#efebe1+b 3:#424943/#efebe1 15:reset/#efebe1 17:#4e5448/#efebe1 2:reset/#efebe1
   4: 1:reset/#efebe1 9:#0d5c74/#efebe1 13:#1d2320/#efebe1 49:reset/#efebe1 3:#424943/#efebe1 2:reset/#efebe1 1:#d9d5ca/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 51:#4e5448/#efebe1+i 5:reset/#efebe1
   5: 1:reset/#efebe1 15:#1d2320/#efebe1 56:reset/#efebe1 3:#424943/#efebe1 2:reset/#efebe1 1:#d9d5ca/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 3:#4e5448/#efebe1+i 53:reset/#efebe1
   6: 77:reset/#efebe1 1:#d9d5ca/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 53:#4e5448/#efebe1+i 3:reset/#efebe1

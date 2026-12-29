@@ -17,6 +17,7 @@ use super::super::style::Tokens;
 pub(super) fn render_preview(
     preview: &PreviewView,
     open: Option<(&str, &strop_picker::OpenRow)>,
+    search_hit: Option<(usize, usize)>,
     t: &Tokens,
     frame: &mut Frame,
     layout: ListLayout,
@@ -111,12 +112,22 @@ pub(super) fn render_preview(
     };
     let right_meta = if has_live_diff {
         Some(" live diff preview ".to_owned())
+    } else if let Some((idx, total)) = search_hit {
+        Some(format!(
+            " hit {} of {} ",
+            super::grouped(idx),
+            super::grouped(total)
+        ))
     } else {
         source_lines.map(|count| {
-            if count == 1 {
-                " 1 line ".to_owned()
+            let lines_text = if count == 1 {
+                "1 line".to_owned()
             } else {
-                format!(" {} lines ", super::grouped(count))
+                format!("{} lines", super::grouped(count))
+            };
+            match preview.language {
+                Some(lang) => format!(" {lang} · {lines_text} "),
+                None => format!(" {lines_text} "),
             }
         })
     };

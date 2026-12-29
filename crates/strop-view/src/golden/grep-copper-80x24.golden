@@ -1,6 +1,5 @@
  search                                                       5 hits · 2 files  
  ❯ Find modeline▏                                                   Aa  .*  \b  
-────────────────────────────────────────────────────────────────────────────────
  docs/remote.md ──────────────────────────────────────────────────────────── 2  
 ▌    3  The modeline identifies the endpoint.                                   
      5  The modeline names the fixed root.                                      
@@ -9,7 +8,7 @@
      8  pub struct Modeline {                                                   
     14  impl Modeline {                                                         
                                                                                 
-─ docs/remote.md:3 ────────────────────────────────────────────────── 5 lines ──
+─ docs/remote.md:3 ─────────────────────────────────────────────── hit 1 of 5 ──
    1  # Remote                                                                  
    2                                                                            
 ▌  3  The modeline identifies the endpoint.                                     
@@ -21,25 +20,26 @@
                                                                                 
                                                                                 
                                                                                 
+                                                                                
   SEARCH    enter open   ^c close   esc close                                   
 
   0: 8:#efebe3/#2a2826+b 53:reset/#2a2826 19:#968f85/#2a2826
-  1: 1:reset/#2a2826 15:#efebe3/#2a2826 1:#e8985f/#2a2826 51:reset/#2a2826 2:#968f85/#2a2826 2:reset/#2a2826 2:#968f85/#2a2826 2:reset/#2a2826 2:#968f85/#2a2826 2:reset/#2a2826
-  2: 80:#403d39/#2a2826
-  3: 1:reset/#2a2826 5:#d0cabf/#2a2826 9:#efebe3/#2a2826+b 62:#777169/#2a2826 1:#d0cabf/#2a2826 2:reset/#2a2826
-  4: 1:#e8985f/#35322f 7:#d0cabf/#35322f 4:#efebe3/#35322f 8:#efebe3/#35322f+b 25:#efebe3/#35322f 34:reset/#35322f 1:reset/#2a2826
-  5: 1:reset/#2a2826 7:#d0cabf/#2a2826 4:#efebe3/#2a2826 8:#efebe3/#2a2826+b 22:#efebe3/#2a2826 38:reset/#2a2826
-  6: 1:reset/#2a2826 11:#d0cabf/#2a2826 13:#efebe3/#2a2826+b 52:#777169/#2a2826 1:#d0cabf/#2a2826 2:reset/#2a2826
-  7: 1:reset/#2a2826 7:#d0cabf/#2a2826 8:#efebe3/#2a2826 8:#efebe3/#2a2826+b 35:#efebe3/#2a2826 21:reset/#2a2826
-  8: 1:reset/#2a2826 7:#d0cabf/#2a2826 11:#efebe3/#2a2826 8:#efebe3/#2a2826+b 2:#efebe3/#2a2826 51:reset/#2a2826
-  9: 1:reset/#2a2826 7:#d0cabf/#2a2826 5:#efebe3/#2a2826 8:#efebe3/#2a2826+b 2:#efebe3/#2a2826 57:reset/#2a2826
- 10: 80:reset/#2a2826
- 11: 2:#403d39/#2a2826 5:#d0cabf/#2a2826 9:#efebe3/#2a2826+b 3:#d0cabf/#2a2826 50:#403d39/#2a2826 9:#968f85/#2a2826 2:#403d39/#2a2826
- 12: 1:reset/#2a2826 5:#968f85/#2a2826 8:#efebe3/#2a2826 66:reset/#2a2826
- 13: 1:reset/#2a2826 5:#968f85/#2a2826 74:reset/#2a2826
- 14: 1:#e8985f/#35322f 5:#efebe3/#35322f+b 4:#efebe3/#35322f 8:#efebe3/#35322f+b 25:#efebe3/#35322f 37:reset/#2a2826
- 15: 1:reset/#2a2826 5:#968f85/#2a2826 74:reset/#2a2826
- 16: 1:reset/#2a2826 5:#968f85/#2a2826 34:#efebe3/#2a2826 40:reset/#2a2826
+  1: 1:reset/#35322f 1:#e8985f/#35322f+b 14:#efebe3/#35322f 1:#e8985f/#35322f 51:reset/#35322f 2:#968f85/#35322f 2:reset/#35322f 2:#968f85/#35322f 2:reset/#35322f 2:#968f85/#35322f 2:reset/#35322f
+  2: 1:reset/#2a2826 5:#d0cabf/#2a2826 9:#efebe3/#2a2826+b 62:#777169/#2a2826 1:#d0cabf/#2a2826 2:reset/#2a2826
+  3: 1:#e8985f/#35322f 7:#d0cabf/#35322f 4:#efebe3/#35322f 8:#efebe3/#35322f+b 25:#efebe3/#35322f 34:reset/#35322f 1:reset/#2a2826
+  4: 1:reset/#2a2826 7:#d0cabf/#2a2826 4:#efebe3/#2a2826 8:#efebe3/#2a2826+b 22:#efebe3/#2a2826 38:reset/#2a2826
+  5: 1:reset/#2a2826 11:#d0cabf/#2a2826 13:#efebe3/#2a2826+b 52:#777169/#2a2826 1:#d0cabf/#2a2826 2:reset/#2a2826
+  6: 1:reset/#2a2826 7:#d0cabf/#2a2826 8:#efebe3/#2a2826 8:#efebe3/#2a2826+b 35:#efebe3/#2a2826 21:reset/#2a2826
+  7: 1:reset/#2a2826 7:#d0cabf/#2a2826 11:#efebe3/#2a2826 8:#efebe3/#2a2826+b 2:#efebe3/#2a2826 51:reset/#2a2826
+  8: 1:reset/#2a2826 7:#d0cabf/#2a2826 5:#efebe3/#2a2826 8:#efebe3/#2a2826+b 2:#efebe3/#2a2826 57:reset/#2a2826
+  9: 80:reset/#2a2826
+ 10: 2:#403d39/#2a2826 5:#d0cabf/#2a2826 9:#efebe3/#2a2826+b 3:#d0cabf/#2a2826 47:#403d39/#2a2826 12:#968f85/#2a2826 2:#403d39/#2a2826
+ 11: 1:reset/#2a2826 5:#968f85/#2a2826 8:#efebe3/#2a2826 66:reset/#2a2826
+ 12: 1:reset/#2a2826 5:#968f85/#2a2826 74:reset/#2a2826
+ 13: 1:#e8985f/#35322f 5:#efebe3/#35322f+b 4:#efebe3/#35322f 8:#efebe3/#35322f+b 25:#efebe3/#35322f 37:reset/#2a2826
+ 14: 1:reset/#2a2826 5:#968f85/#2a2826 74:reset/#2a2826
+ 15: 1:reset/#2a2826 5:#968f85/#2a2826 34:#efebe3/#2a2826 40:reset/#2a2826
+ 16: 80:reset/#2a2826
  17: 80:reset/#2a2826
  18: 80:reset/#2a2826
  19: 80:reset/#2a2826

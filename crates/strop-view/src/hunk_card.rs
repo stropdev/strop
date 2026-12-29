@@ -159,13 +159,17 @@ pub(super) fn render(
         return;
     }
     let lines = display_slice(&card.hunk.lines);
-    let body_cap = usize::from(available.height.saturating_sub(2));
+    let has_footer_rule = available.height >= 4;
+    let chrome = if has_footer_rule { 3u16 } else { 2u16 };
+    let body_cap = usize::from(available.height.saturating_sub(chrome));
     let visible = lines.len().min(body_cap);
     if visible == 0 {
         return;
     }
     let hidden = lines.len().saturating_sub(visible);
-    let height = u16::try_from(visible).unwrap_or(u16::MAX).saturating_add(2);
+    let height = u16::try_from(visible)
+        .unwrap_or(u16::MAX)
+        .saturating_add(chrome);
     let area = crate::from_cells(place(height));
     frame.render_widget(Clear, area);
     frame
@@ -191,6 +195,21 @@ pub(super) fn render(
             },
         );
     }
+    if has_footer_rule {
+        let rule_y = area.bottom().saturating_sub(2);
+        let rule_style = Style::default().fg(t.guide).bg(t.surface);
+        frame.render_widget(
+            Line::from(Span::styled(
+                "─".repeat(usize::from(area.width)),
+                rule_style,
+            )),
+            Rect {
+                y: rule_y,
+                height: 1,
+                ..area
+            },
+        );
+    }
     let footer = Rect {
         y: area.bottom().saturating_sub(1),
         height: 1,
@@ -202,10 +221,12 @@ pub(super) fn render(
 fn stats_spans(added: usize, deleted: usize, t: &Tokens) -> Vec<Span<'static>> {
     let add_style = Style::default()
         .fg(t.readable(t.diff_add, t.surface))
-        .bg(t.surface);
+        .bg(t.surface)
+        .add_modifier(Modifier::BOLD);
     let del_style = Style::default()
         .fg(t.readable(t.diff_del, t.surface))
-        .bg(t.surface);
+        .bg(t.surface)
+        .add_modifier(Modifier::BOLD);
     match (added > 0, deleted > 0) {
         (true, true) => vec![
             Span::styled(format!("+{added}"), add_style),
@@ -395,7 +416,7 @@ fn hints_width(hints: &[&FooterHint]) -> usize {
 }
 
 fn fit_footer(hints: &'static [FooterHint], cells: usize) -> Vec<&'static FooterHint> {
-    for max_rank in (0..=2u8).rev() {
+    for max_rank in (0..=3u8).rev() {
         let kept: Vec<_> = hints.iter().filter(|h| h.rank <= max_rank).collect();
         if hints_width(&kept) <= cells {
             return kept;
@@ -533,8 +554,9 @@ mod tests {
         assert!(rows[5].starts_with("      ── unstaged · hunk 1 of 3 "));
         assert!(rows[5].trim_end().ends_with("+1 ──"));
         assert!(rows[7].starts_with("      +        debug_assert!(entry.cents != 0);"));
-        assert!(rows[9].contains("s stage   X discard   ]c/[c next/prev   esc close"));
-        assert!(!rows[9].contains("enter full view"));
+        assert!(rows[9].contains("────"));
+        assert!(rows[10].contains("s stage   X discard   ]c/[c next/prev   esc close"));
+        assert!(!rows[10].contains("enter full view"));
 
         let staged = HunkCard {
             staged: true,

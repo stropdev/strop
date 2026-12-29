@@ -189,7 +189,7 @@ fn excluded_hits_keep_the_source_and_a_right_aligned_label_instead_of_an_edit() 
             4,
         );
         let text = line_text(&hit);
-        assert!(text.ends_with("left out "), "{text:?}");
+        assert!(text.ends_with("skipped "), "{text:?}");
         assert!(!text.contains('→'));
         if width >= 48 {
             assert!(text.contains("×"));
@@ -529,12 +529,14 @@ fn the_painted_search_lines_are_the_ones_a_click_reads() {
             let mut terminal = Terminal::new(TestBackend::new(60, height)).unwrap();
             terminal
                 .draw(|frame| {
+                    let empty_marks = std::collections::HashMap::new();
                     render_results(
                         frame,
                         &t(),
                         Rect::new(0, 0, 60, height),
                         &picker,
                         replacer.as_ref(),
+                        &empty_marks,
                         Path::new("/"),
                         &|_| 4,
                     );

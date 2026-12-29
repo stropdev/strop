@@ -25,6 +25,7 @@ FLOWS = [
     ROOT / "docs/rfcs" / folder
     for folder in ("2026-12-24-flow-by-flow", "2026-12-25-flow-by-flow-round-two")
 ]
+V2_MOCKS = ROOT / "docs/rfcs/2026-12-28-visual-polish-v2/svg"
 FRAMES = tomllib.loads((DATA / "frames.toml").read_text())
 MOCK_ROLES = json.loads((DATA / "roles-mock.json").read_text())
 STROP = Path(os.getenv("STROP_BIN", ROOT / "target/debug/strop")).resolve()
@@ -32,8 +33,15 @@ DEV = Path(os.getenv("STROP_DEV", STROP.with_name("strop-dev"))).resolve()
 
 NS = "{http://www.w3.org/2000/svg}"
 
-# kit.svg turns these glyphs into rects: (x offset, width) as fractions of a cell.
-PART_BLOCKS = {(0.5, 0.5): "▐", (0.0, 0.5): "▌", (0.0, 0.25): "▎", (0.42, 0.16): "│"}
+# kit.svg and v2/generate.py turn these glyphs into rects: (x offset, width) as fractions of a cell.
+PART_BLOCKS = {
+    (0.5, 0.5): "▐",
+    (0.0, 0.5): "▌",
+    (0.0, 0.4): "▎",
+    (0.0, 0.35): "▎",
+    (0.0, 0.25): "▎",
+    (0.42, 0.16): "│",
+}
 
 
 @dataclass
@@ -44,6 +52,7 @@ class Cell:
     bold: bool = False
     italic: bool = False
     underline: bool = False
+    crossed_out: bool = False
     cont: bool = False  # right half of a wide glyph
 
 
@@ -93,18 +102,46 @@ def read(path: Path) -> Grid:
     for element in group:
         if element.tag == f"{NS}rect":
             x, y = float(element.get("x")), float(element.get("y"))
-            w, fill = float(element.get("width")), element.get("fill").lower()
-            r, c0, span = row_of(y), (x - pad) / cw, w / cw
-            if not near((y - pad) / ch) or not 0 <= r < rows:
+            w = float(element.get("width"))
+            h = float(element.get("height", ch))
+            fill = element.get("fill").lower()
+            r_float = (y - pad) / ch
+            c0, span = (x - pad) / cw, w / cw
+            # Visual Polish v2 SVG overlays: underlines, strikethroughs, and beam carets.
+            if h <= 2.0 and not near(r_float):
+                r = int(r_float)
+                rel_y = (y - pad) - r * ch
+                if 0 <= r < rows and near(c0) and near(span):
+                    start_c = max(0, round(c0))
+                    end_c = min(cols, start_c + max(1, round(span)))
+                    if rel_y >= ch * 0.7:
+                        for c in range(start_c, end_c):
+                            cells[r][c].underline = True
+                        continue
+                    if ch * 0.35 <= rel_y <= ch * 0.65:
+                        for c in range(start_c, end_c):
+                            cells[r][c].crossed_out = True
+                        continue
+            if w <= 2.5 and ch * 0.6 <= h < ch and not near(r_float):
+                r = int(r_float)
+                col = round(c0)
+                if 0 <= r < rows and 0 <= col < cols:
+                    continue
+            r = row_of(y)
+            if not near(r_float) or not 0 <= r < rows:
                 problems.append(f"rect off the row grid at y={y}")
                 continue
+            row_span = max(1, round(h / ch))
             if near(c0) and near(span) and span >= 0.99:
                 if round(c0) < 0 or round(c0 + span) > cols:
                     problems.append(f"row {r}: background outside grid")
                     continue
                 # A background run, or kit's full block: both are "this cell is filled".
-                for c in range(round(c0), min(cols, round(c0) + round(span))):
-                    cells[r][c].bg = fill
+                for dr in range(row_span):
+                    if r + dr >= rows:
+                        break
+                    for c in range(round(c0), min(cols, round(c0) + round(span))):
+                        cells[r + dr][c].bg = fill
                 continue
             col = int(c0 + 1e-6)
             key = (round(c0 - col, 2), round(span, 2))
@@ -112,10 +149,16 @@ def read(path: Path) -> Grid:
             if glyph is None or not 0 <= col < cols:
                 problems.append(f"row {r}: rect at cell {c0:.2f} width {span:.2f} is no known glyph")
                 continue
-            cell = cells[r][col]
-            if cell.fg is not None or cell.cont:
-                problems.append(f"row {r} col {col}: block glyph over text {cell.char!r}")
-            cell.char, cell.fg = glyph, fill
+            for dr in range(row_span):
+                if r + dr >= rows:
+                    break
+                cell = cells[r + dr][col]
+                if cell.fg is not None or cell.cont:
+                    # Scrollbar thumb in the rightmost column may overlay a full-width rule.
+                    if not (glyph == "▐" and col == cols - 1):
+                        problems.append(f"row {r + dr} col {col}: block glyph over text {cell.char!r}")
+                        continue
+                cell.char, cell.fg = glyph, fill
         elif element.tag == f"{NS}text":
             x, y = float(element.get("x")), float(element.get("y"))
             r, c0 = round((y - pad - ch * 0.76) / ch), (x - pad) / cw
@@ -166,19 +209,27 @@ def read(path: Path) -> Grid:
 
 
 def style_runs(grid: Grid, r: int) -> str:
-    """The same shape as crates/strop-view/src/golden.rs: `len:fg/bg+b+i+u`. Blank cells have no ink."""
+    """The same shape as crates/strop-view/src/golden.rs: `len:fg/bg+b+i+u+s`. Blank cells have no ink."""
     out, row, x = [], grid.cells[r], 0
-    key = lambda c: (None if c.char in (" ", "") else c.fg, c.bg, c.bold, c.italic, c.underline)
+    key = lambda c: (
+        None if c.char in (" ", "") else c.fg,
+        c.bg,
+        c.bold,
+        c.italic,
+        c.underline,
+        c.crossed_out,
+    )
     while x < len(row):
         end = x + 1
         while end < len(row) and key(row[end]) == key(row[x]):
             end += 1
-        fg, bg, b, i, u = key(row[x])
+        fg, bg, b, i, u, s = key(row[x])
         out.append(
             f"{end - x}:{fg or '-'}/{bg}"
             + ("+b" if b else "")
             + ("+i" if i else "")
             + ("+u" if u else "")
+            + ("+s" if s else "")
         )
         x = end
     return " ".join(out)
@@ -221,6 +272,7 @@ def last_frame(log, default_fg, default_bg):
                         bold=bool(mods & 1),
                         italic=bool(mods & 4),
                         underline=bool(mods & 8),
+                        crossed_out=bool(mods & 256),
                         cont=skip or sym == "",
                     )
                 )
@@ -238,10 +290,10 @@ def norm(c):
     """What both sides can say about a cell: a blank has no ink; a full block is a filled cell."""
     ch = c.char
     if ch == "█":
-        return (" ", None, c.fg, False, False, False)
+        return (" ", None, c.fg, False, False, False, False)
     if ch in (" ", ""):
-        return (" ", None, c.bg, False, False, False)
-    return (ch, c.fg, c.bg, c.bold, c.italic, c.underline)
+        return (" ", None, c.bg, False, False, False, False)
+    return (ch, c.fg, c.bg, c.bold, c.italic, c.underline, c.crossed_out)
 
 
 def checked(path):
@@ -252,12 +304,13 @@ def checked(path):
 
 
 def survey():
-    paths = [p for folder in FLOWS for p in sorted(folder.glob("*.svg"))]
-    if not paths:
-        raise ValueError("no mock SVGs found")
-    for path in paths:
+    v1_paths = [p for folder in FLOWS for p in sorted(folder.glob("*.svg"))]
+    v2_paths = sorted(V2_MOCKS.glob("*.svg"))
+    if not v1_paths or not v2_paths:
+        raise ValueError("missing mock SVGs")
+    for path in v1_paths + v2_paths:
         checked(path)
-    print(f"{len(paths)} clean SVG grids")
+    print(f"{len(v1_paths)} v1 + {len(v2_paths)} v2 clean SVG grids")
 
 
 def fixture(tmp, name, env):
@@ -513,6 +566,119 @@ def check(name, theme=None, output=None):
     return bool(diffs)
 
 
+def capture_inline(fixture_name, script_text, size=(100, 30), file_arg=None, theme="copper"):
+    roles = json.loads(subprocess.check_output([DEV, "theme-roles", theme]))
+    with tempfile.TemporaryDirectory(prefix="strop-v2-gate-") as root:
+        tmp = Path(root)
+        env = {
+            "HOME": root,
+            "PATH": "/usr/bin:/bin",
+            "LANG": "C.UTF-8",
+            "SHELL": "/bin/sh",
+            "GIT_CONFIG_NOSYSTEM": "1",
+            "XDG_CONFIG_HOME": str(tmp / "config"),
+        }
+        cwd = fixture(tmp, fixture_name, env)
+        write_config(tmp / "config/strop", {"theme": theme})
+        steps = tmp / "script.strop"
+        steps.write_text(f"resize {size[0]} {size[1]}\n" + script_text)
+        frames_path = tmp / "frames.jsonl"
+        args = [STROP, "headless", steps, f"--frames={frames_path}"]
+        if file_arg:
+            args.append(file_arg)
+        subprocess.run(args, cwd=cwd, env=env, stdout=subprocess.DEVNULL, check=True, timeout=60)
+        return last_frame(frames_path, roles["text"], roles["base"]), roles
+
+
+def verify_v2_surfaces():
+    """Real blocking Visual Polish v2 surface contract checks over live headless captures."""
+    failures = []
+
+    def expect(surface, cond, msg):
+        if not cond:
+            failures.append(f"v2-{surface}: {msg}")
+
+    # 1. Find File empty (Space f): 2-row tonal header, raised prompt well, concise hints, Rust preview.
+    grid, roles = capture_inline(
+        "tally",
+        "settle\nkeys <space>f\nsettle\nframe\n",
+        file_arg="src/main.rs",
+    )
+    rows = grid.text()
+    expect("find-empty", "files" in rows[0] and "open" in rows[0] and "files ·" in rows[0], f"row0={rows[0]!r}")
+    expect("find-empty", "language:rs  path:src/  -path:test" in rows[1], f"row1={rows[1]!r}")
+    expect("find-empty", grid.cells[1][2].bg == roles["raised"], f"prompt well bg={grid.cells[1][2].bg}")
+    expect("find-empty", any("TOML · " in r and "lines" in r for r in rows), "missing TOML · N lines preview header")
+
+    # 2. Find File filtered (Space f + language:rs): syntax-tinted qualifier key + value + active filter count.
+    grid, roles = capture_inline(
+        "tally",
+        "settle\nkeys <space>f\nsettle\nkeys language:rs\nsettle\nframe\n",
+        file_arg="src/main.rs",
+    )
+    rows = grid.text()
+    expect("find-filtered", "1 active filter" in rows[1], f"row1={rows[1]!r}")
+    expect("find-filtered", any("Rust · " in r and "lines" in r for r in rows), "missing Rust · N lines preview header")
+    key_col = rows[1].index("language:")
+    val_col = rows[1].index("rs", key_col)
+    expect("find-filtered", grid.cells[1][key_col].fg == roles["keyword"] and grid.cells[1][key_col].bold, "qualifier key not keyword+bold")
+    expect("find-filtered", grid.cells[1][val_col].fg == roles["type"] and grid.cells[1][val_col].bold, "qualifier value not type+bold")
+
+    # 3. Buffers (Space b) with dirty buffer: modified count, tab all files hint, amber dirty dot.
+    grid, roles = capture_inline(
+        "tally",
+        "settle\nkeys i//<space>edit<esc><space>b\nsettle\nframe\n",
+        file_arg="src/main.rs",
+    )
+    rows = grid.text()
+    expect("buffers", "1 open · 1 modified" in rows[0], f"row0={rows[0]!r}")
+    expect("buffers", "tab all files" in rows[1], f"row1={rows[1]!r}")
+    dot_col = rows[2].index("●") if "●" in rows[2] else -1
+    expect("buffers", dot_col >= 0 and grid.cells[2][dot_col].fg == roles["warning"], f"dirty dot not warning amber in {rows[2]!r}")
+
+    # 4. Search & Replace live (Space R): replace title, raised Find/With wells, Aa .* \b chips, skipped + live diff preview.
+    grid, roles = capture_inline(
+        "tally",
+        "settle\nkeys <space>Rtotal_cents\nsettle\nkeys <tab>sum_cents<c-x><down>\nsettle\nframe\n",
+        file_arg="src/ledger.rs",
+    )
+    rows = grid.text()
+    expect("replace-live", rows[0].lstrip().startswith("replace") and "skipped" in rows[0], f"row0={rows[0]!r}")
+    expect("replace-live", "Find" in rows[1] and "❯" not in rows[1] and "Aa" in rows[1] and ".*" in rows[1] and r"\b" in rows[1], f"row1={rows[1]!r}")
+    expect("replace-live", "❯ With" in rows[2] and grid.cells[1][2].bg == roles["raised"] and grid.cells[2][2].bg == roles["raised"], f"row2={rows[2]!r}")
+    expect("replace-live", any("skipped" in r and "×" in r for r in rows[3:12]), "missing × skipped hit row")
+    expect("replace-live", any("live diff preview" in r for r in rows), "missing live diff preview header")
+
+    # 5. Which-Key Space: Workspace column + ! shell command + = format buffer.
+    grid, _ = capture_inline("tally", "settle\nkeys <space>\nframe\n", file_arg="src/ledger.rs")
+    rows = grid.text()
+    expect("which-key-space", any("Find" in r and "Code" in r and "Workspace" in r for r in rows), "missing Find/Code/Workspace columns")
+    expect("which-key-space", any("shell command" in r for r in rows) and any("format buffer" in r for r in rows), "missing ! / = entries")
+
+    # 6. Hunk card (Space g p): bottom hairline separator + direct s stage / X discard actions.
+    grid, _ = capture_inline(
+        "tally",
+        "settle\nkeys 25G<space>gp\nsettle\nframe\n",
+        file_arg="src/ledger.rs",
+    )
+    rows = grid.text()
+    expect("hunk-card", any("unstaged · hunk" in r for r in rows), "missing hunk card title")
+    expect("hunk-card", any("s stage" in r and "X discard" in r for r in rows), "missing hunk card single-key footer")
+    expect("hunk-card", any("────────" in r and "unstaged" not in r for r in rows), "missing hunk card bottom hairline")
+
+    # 7. Welcome screen: ctrl-z suspend to shell.
+    grid, _ = capture_inline("none", "settle\nframe\n")
+    rows = grid.text()
+    expect("welcome", any("ctrl-z" in r and "suspend to shell" in r for r in rows), "missing ctrl-z suspend to shell")
+
+    if failures:
+        for item in failures:
+            print(f"FAIL {item}", file=sys.stderr)
+        return True
+    print("v2 surface gate: 7/7 Visual Polish v2 surfaces verified")
+    return False
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     cmds = parser.add_subparsers(dest="cmd", required=True)
@@ -543,7 +709,8 @@ def main():
         grid, _ = capture(dict(spec, theme=args.theme or spec["theme"]))
         print(json.dumps(asdict(grid), ensure_ascii=False))
     elif args.cmd == "gate":
-        failed = False
+        survey()
+        failed = verify_v2_surfaces()
         for name, spec in FRAMES.items():
             if spec["matched"]:
                 failed |= check(name)

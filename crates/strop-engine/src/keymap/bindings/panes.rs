@@ -17,7 +17,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "space w 1 / 2 / 3 / 4 / 5 / 6 / 7 / 8 / 9",
         desc: "focus pane 1-9",
-        group: "Open",
+        group: "Workspace",
         card: "window …",
         labels: &["focus pane", "focus pane", "focus pane", "focus pane", "focus pane", "focus pane", "focus pane", "focus pane", "focus pane"],
         sections: &["panes"],

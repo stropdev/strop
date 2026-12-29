@@ -5,7 +5,7 @@
   impl    impl Modeline                                                    :14  
   meth    gather                                                           :15  
                                                                                 
-─ src/render/statusline.rs:8 ─────────────────────────────────────── 20 lines ──
+─ src/render/statusline.rs:8 ──────────────────────────────── Rust · 20 lines ──
    3  //! Every width is a display cell, never a character.                     
    4                                                                            
    5  use std::path::Path;                                                      
@@ -30,7 +30,7 @@
   4: 1:reset/#efebe1 9:#0d5c74/#efebe1 13:#1d2320/#efebe1 52:reset/#efebe1 3:#424943/#efebe1 2:reset/#efebe1
   5: 1:reset/#efebe1 15:#1d2320/#efebe1 59:reset/#efebe1 3:#424943/#efebe1 2:reset/#efebe1
   6: 80:reset/#efebe1
-  7: 2:#d9d5ca/#efebe1 11:#424943/#efebe1 13:#1d2320/#efebe1+b 3:#424943/#efebe1 39:#d9d5ca/#efebe1 10:#4e5448/#efebe1 2:#d9d5ca/#efebe1
+  7: 2:#d9d5ca/#efebe1 11:#424943/#efebe1 13:#1d2320/#efebe1+b 3:#424943/#efebe1 32:#d9d5ca/#efebe1 17:#4e5448/#efebe1 2:#d9d5ca/#efebe1
   8: 1:reset/#efebe1 5:#4e5448/#efebe1 53:#4e5448/#efebe1+i 21:reset/#efebe1
   9: 1:reset/#efebe1 5:#4e5448/#efebe1 74:reset/#efebe1
  10: 1:reset/#efebe1 5:#4e5448/#efebe1 3:#064f6e/#efebe1 1:#1d2320/#efebe1 3:#0d5c74/#efebe1 2:#424943/#efebe1 4:#1d2320/#efebe1 2:#424943/#efebe1 4:#0d5c74/#efebe1 1:#424943/#efebe1 54:reset/#efebe1

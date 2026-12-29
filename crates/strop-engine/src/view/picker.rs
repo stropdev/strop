@@ -2,6 +2,7 @@
 //! borrowed, plus the few facts the engine derives around it. Everything
 //! here lives below the engine, so the presentation reads no `Editor`.
 
+use std::collections::HashMap;
 use std::fmt;
 use std::path::Path;
 
@@ -78,6 +79,8 @@ pub struct PickerView<'a> {
     pub tab_widths: TabWidths,
     /// The theme currently applied, for the theme chooser's detail.
     pub applied_theme: ThemeId,
+    /// Cached per-path Git status letters (`M`, `A`, `?`, `D`, `U`) for Find File rows.
+    pub git_marks: &'a HashMap<String, char>,
     /// The source preview beside the results; `None` paints the blank pane.
     pub preview: Option<PreviewView>,
 }
@@ -89,6 +92,8 @@ pub struct PreviewView {
     pub authority: Option<String>,
     /// The path, workspace-relative when it is under the root.
     pub path: String,
+    /// Detected language display name (`Rust`, `TOML`, …), when known.
+    pub language: Option<&'static str>,
     /// The focused one-based source line.
     pub focus_line: Option<usize>,
     pub body: PreviewBody,

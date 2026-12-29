@@ -172,8 +172,8 @@ pub(crate) const SECTIONS: &[Section] = &[
 /// these preferences. No preference can create or suppress a key.
 pub(crate) const CARD_GROUPS: &[(&str, &[&str])] = &[
     ("Find", &["f", "b", "/", "R", "e", "s", "S", "j"]),
-    ("Code", &["a", "k", "d", "m", "u", "|"]),
-    ("Open", &["g", "o", "w", "?"]),
+    ("Code", &["a", "k", "d", "m", "u", "=", "|"]),
+    ("Workspace", &["g", "!", "o", "w", "?"]),
     (
         "Go to",
         &["d", "D", "y", "I", "ri", "rr", "s", "g", ";", ","],

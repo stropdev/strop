@@ -173,9 +173,9 @@ fn search_counts_file_headings_and_hits_once_with_either_field() {
     editor.paste_bracketed("needle");
     editor.wait_picker();
     let find = prepare(&mut editor, 100, 30).layout;
-    assert_eq!(find.list, CellRect::new(0, 3, 100, 6));
+    assert_eq!(find.list, CellRect::new(0, 2, 100, 6));
     editor.feed(strop_core::frontend_input::Key::CtrlT);
     let replace = prepare(&mut editor, 100, 30).layout;
-    assert_eq!(replace.list, CellRect::new(0, 4, 100, 6));
-    assert_eq!(replace.preview_body(), Some(CellRect::new(0, 11, 100, 18)));
+    assert_eq!(replace.list, CellRect::new(0, 3, 100, 6));
+    assert_eq!(replace.preview_body(), Some(CellRect::new(0, 10, 100, 19)));
 }

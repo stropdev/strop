@@ -81,6 +81,34 @@ impl LanguageId {
             | LanguageId::Lean => ColonPolicy::None,
         }
     }
+
+    /// Human-readable language label for headers and previews (`Rust`, `TOML`, …).
+    pub fn display_name(self) -> &'static str {
+        match self {
+            LanguageId::Rust => "Rust",
+            LanguageId::Python => "Python",
+            LanguageId::JavaScript => "JavaScript",
+            LanguageId::TypeScript => "TypeScript",
+            LanguageId::Tsx => "TSX",
+            LanguageId::Go => "Go",
+            LanguageId::C => "C",
+            LanguageId::Cpp => "C++",
+            LanguageId::Json => "JSON",
+            LanguageId::Bash => "Shell",
+            LanguageId::Fish => "Fish",
+            LanguageId::Lua => "Lua",
+            LanguageId::CMake => "CMake",
+            LanguageId::Markdown | LanguageId::MarkdownInline | LanguageId::MarkdownRustdoc => {
+                "Markdown"
+            }
+            LanguageId::Java => "Java",
+            LanguageId::Toml => "TOML",
+            LanguageId::Yaml => "YAML",
+            LanguageId::Html => "HTML",
+            LanguageId::Css => "CSS",
+            LanguageId::Lean => "Lean",
+        }
+    }
 }
 
 pub struct LanguageSpec {

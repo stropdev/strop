@@ -73,7 +73,12 @@ fn title(frame: &mut Frame, t: &Tokens, glue: &PickerView<'_>, area: Rect, docke
             },
         );
     } else if room > 3 {
-        let title = clip_end(title, usize::from(room.saturating_sub(3)));
+        let shown_title = if p.kind == Kind::Search && p.replacement_visible {
+            "replace"
+        } else {
+            title
+        };
+        let title = clip_end(shown_title, usize::from(room.saturating_sub(3)));
         let line = Line::from(Span::styled(
             format!(" {title} "),
             Style::default().fg(t.text).add_modifier(Modifier::BOLD),
@@ -122,49 +127,125 @@ fn title(frame: &mut Frame, t: &Tokens, glue: &PickerView<'_>, area: Rect, docke
     }
 }
 
+fn well_hint(glue: &PickerView<'_>) -> Option<String> {
+    let p = glue.picker;
+    match p.kind {
+        Kind::Files => {
+            if p.input.text().is_empty() {
+                Some("language:rs  path:src/  -path:test".to_owned())
+            } else {
+                let active_filters = glue
+                    .query_highlights
+                    .iter()
+                    .filter(|span| span.role == strop_picker::query::Role::QualifierKey)
+                    .count();
+                if active_filters == 1 {
+                    Some("1 active filter".to_owned())
+                } else if active_filters > 1 {
+                    Some(format!("{active_filters} active filters"))
+                } else {
+                    Some("^space filter".to_owned())
+                }
+            }
+        }
+        Kind::Buffers if p.input.text().is_empty() => Some("tab all files".to_owned()),
+        _ => None,
+    }
+}
+
+fn tint_well_caret(t: &Tokens, p: &strop_picker::Picker, line: &mut Line<'_>) {
+    let Some(first) = line.spans.first_mut() else {
+        return;
+    };
+    let caret_style = if p.input_normal() {
+        Style::default().fg(t.muted).add_modifier(Modifier::BOLD)
+    } else {
+        t.here(AccentRole::Caret).add_modifier(Modifier::BOLD)
+    };
+    if p.kind != Kind::Search {
+        first.style = caret_style;
+        return;
+    }
+    let raw = first.content.clone();
+    let Some(rest) = raw.strip_prefix('❯').or_else(|| raw.strip_prefix('▮')) else {
+        first.style = caret_style;
+        return;
+    };
+    let glyph = &raw[..raw.len().saturating_sub(rest.len())];
+    first.content = glyph.to_owned().into();
+    first.style = caret_style;
+    if !rest.is_empty() {
+        line.spans.insert(
+            1,
+            Span::styled(
+                rest.to_owned(),
+                Style::default()
+                    .fg(t.secondary)
+                    .add_modifier(Modifier::BOLD),
+            ),
+        );
+    }
+}
+
+fn render_well_hint(
+    frame: &mut Frame,
+    t: &Tokens,
+    glue: &PickerView<'_>,
+    field_rect: Rect,
+    used: usize,
+) {
+    let Some(hint) = well_hint(glue) else {
+        return;
+    };
+    let hint_w = strop_engine::view::clip::width(&hint);
+    if usize::from(field_rect.width) <= used.saturating_add(hint_w).saturating_add(4) {
+        return;
+    }
+    let hint_cells = u16::try_from(hint_w).unwrap_or(0);
+    let hint_x = field_rect
+        .right()
+        .saturating_sub(hint_cells.saturating_add(2));
+    frame.render_widget(
+        Paragraph::new(Span::styled(
+            hint,
+            Style::default().fg(t.muted).bg(t.raised),
+        )),
+        Rect::new(hint_x, field_rect.y, hint_cells, 1),
+    );
+}
+
+#[expect(
+    clippy::too_many_arguments,
+    reason = "paints one tonal prompt row from resolved field flags"
+)]
 fn render_tonal_well(
     frame: &mut Frame,
     t: &Tokens,
-    p: &strop_picker::Picker,
+    glue: &PickerView<'_>,
     mut line: Line<'_>,
     field_rect: Rect,
     inset: u16,
+    focused: bool,
+    with: bool,
+    show_chips: bool,
 ) {
-    if let Some(first) = line.spans.first_mut() {
-        first.style = if p.input_normal() {
-            Style::default().fg(t.muted).add_modifier(Modifier::BOLD)
-        } else {
-            t.here(AccentRole::Caret).add_modifier(Modifier::BOLD)
-        };
+    if focused {
+        tint_well_caret(t, glue.picker, &mut line);
     }
     if inset > 0 {
         line.spans.insert(0, Span::raw(" "));
     }
+    let used = line.width();
     frame.render_widget(
         Paragraph::new(line).style(Style::default().bg(t.raised)),
         field_rect,
     );
-    if p.input.text().is_empty() && !p.kind.schema().is_plain() {
-        let raw_hint = p.kind.schema().hint();
-        let hint = raw_hint.trim();
-        let hint_w = strop_engine::view::clip::width(hint);
-        let used = usize::from(inset).saturating_add(4);
-        if usize::from(field_rect.width) > used.saturating_add(hint_w).saturating_add(4) {
-            let hint_cells = u16::try_from(hint_w).unwrap_or(0);
-            let hint_x = field_rect
-                .right()
-                .saturating_sub(hint_cells.saturating_add(2));
-            frame.render_widget(
-                Paragraph::new(Span::styled(
-                    hint,
-                    Style::default()
-                        .fg(t.muted)
-                        .bg(t.raised)
-                        .add_modifier(Modifier::ITALIC),
-                )),
-                Rect::new(hint_x, field_rect.y, hint_cells, 1),
-            );
+    if show_chips {
+        if let Some(modes) = glue.search_modes {
+            render_search_chips(frame, t, modes, field_rect, Some(t.raised));
         }
+    } else if !with {
+        render_well_hint(frame, t, glue, field_rect, used);
     }
 }
 
@@ -189,7 +270,7 @@ fn render_rule(
             Paragraph::new(status.into_owned()).style(Style::default().fg(t.muted)),
             area,
         );
-    } else if !matches!(p.kind, Kind::Files | Kind::Buffers)
+    } else if !matches!(p.kind, Kind::Files | Kind::Buffers | Kind::Search)
         && p.input.text().is_empty()
         && !p.rows.is_empty()
         && !p.kind.schema().is_plain()
@@ -208,7 +289,9 @@ fn render_search_chips(
     t: &Tokens,
     modes: strop_picker::query::SearchModes,
     area: Rect,
+    bg: Option<ratatui::style::Color>,
 ) {
+    let base = bg.map_or_else(Style::default, |color| Style::default().bg(color));
     let chip = |label: &'static str, active: bool| {
         if active {
             Span::styled(
@@ -219,30 +302,34 @@ fn render_search_chips(
                     .add_modifier(Modifier::BOLD),
             )
         } else {
-            Span::styled(label, Style::default().fg(t.muted))
+            Span::styled(label, base.fg(t.muted))
         }
     };
     let line = Line::from(vec![
         chip("Aa", modes.match_case),
-        Span::raw("  "),
+        Span::styled("  ", base),
         chip(".*", modes.regex),
-        Span::raw("  "),
+        Span::styled("  ", base),
         chip(r"\b", modes.whole_word),
     ]);
     let chips_w = 10u16;
     let chips_x = area.right().saturating_sub(chips_w.saturating_add(2));
     if chips_x > area.x {
-        frame.render_widget(Paragraph::new(line), Rect::new(chips_x, area.y, chips_w, 1));
+        frame.render_widget(
+            Paragraph::new(line).style(base),
+            Rect::new(chips_x, area.y, chips_w, 1),
+        );
     }
 }
 
-fn field_label(p: &strop_picker::Picker, glyph: &str, with: bool) -> String {
+fn field_label(p: &strop_picker::Picker, glyph: &str, with: bool, focused: bool) -> String {
+    let lead = if focused { glyph } else { " " };
     if with {
-        format!("{glyph} With ")
+        format!("{lead} With ")
     } else if p.replacement_visible {
-        format!("{glyph} Find ")
+        format!("{lead} Find ")
     } else if p.kind == Kind::Search {
-        format!("{glyph} Find")
+        format!("{lead} Find")
     } else {
         glyph.to_owned()
     }
@@ -250,7 +337,7 @@ fn field_label(p: &strop_picker::Picker, glyph: &str, with: bool) -> String {
 
 fn append_review_deletion_hint(line: &mut Line<'_>, t: &Tokens, width: u16) {
     let room = usize::from(width).saturating_sub(line.width());
-    let full = "  type the new text; Enter on an empty field reviews deletion";
+    let full = "  type replacement — Enter on empty reviews deletion";
     let short = "  Enter reviews deletion";
     if room >= short.len() {
         line.spans.push(Span::styled(
@@ -291,11 +378,12 @@ pub(super) fn render(
     let glyph = if p.input_normal() { "▮" } else { "❯" };
     let inset = u16::from(fields.width > 1);
     let width = fields.width.saturating_sub(inset);
-    let tonal_well = !layout.docked && matches!(p.kind, Kind::Files | Kind::Buffers);
+    let tonal_well = !layout.docked && matches!(p.kind, Kind::Files | Kind::Buffers | Kind::Search);
     let mut marked = None;
     for row in 0..fields.height {
         let with = if both { row == 1 } else { with_active };
-        let label = field_label(p, glyph, with);
+        let focused = with == with_active;
+        let label = field_label(p, glyph, with, focused);
         let input = if with { &p.replace_input } else { &p.input };
         let ink = FieldInk {
             literal: Style::default().fg(t.text),
@@ -313,7 +401,7 @@ pub(super) fn render(
             &label,
             input.text(),
             input.cursor(),
-            with == with_active,
+            focused,
             field_width,
             ink,
         );
@@ -330,7 +418,9 @@ pub(super) fn render(
         }
         let field_rect = Rect::new(fields.x, y, fields.width, 1);
         if tonal_well {
-            render_tonal_well(frame, t, p, line, field_rect, inset);
+            render_tonal_well(
+                frame, t, glue, line, field_rect, inset, focused, with, show_chips,
+            );
         } else {
             if inset > 0 {
                 line.spans.insert(0, Span::raw(" "));
@@ -341,7 +431,7 @@ pub(super) fn render(
             frame.render_widget(Paragraph::new(line), field_rect);
             if show_chips {
                 if let Some(modes) = glue.search_modes {
-                    render_search_chips(frame, t, modes, field_rect);
+                    render_search_chips(frame, t, modes, field_rect, None);
                 }
             }
         }

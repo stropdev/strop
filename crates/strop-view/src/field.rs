@@ -132,11 +132,14 @@ pub(super) fn project(
 
 fn role_style(t: &Tokens, role: Role, literal: Style) -> Style {
     match role {
-        Role::QualifierKey => Style::default().fg(t.text).add_modifier(Modifier::BOLD),
-        Role::Punctuation => Style::default().fg(t.muted),
+        Role::QualifierKey | Role::Punctuation => Style::default()
+            .fg(t.syn.keyword)
+            .add_modifier(Modifier::BOLD),
         Role::Operator => Style::default().fg(t.text).add_modifier(Modifier::BOLD),
         Role::Literal => literal,
-        Role::Value => Style::default().fg(t.text),
+        Role::Value => Style::default()
+            .fg(t.syn.r#type)
+            .add_modifier(Modifier::BOLD),
         Role::Regex => Style::default().fg(t.syn.keyword),
         Role::Negation | Role::Error => Style::default()
             .fg(t.error)

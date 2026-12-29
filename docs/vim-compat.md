@@ -305,16 +305,16 @@ In Normal mode, press the prefix, then a key in its group. `Space ?` gives the f
 - `d` — diagnostics
 - `m` — selections …
 - `u` — undo tree
-- `|` — pipe to shell
 - `=` — format buffer
+- `|` — pipe to shell
 
-### `Space` — Open
+### `Space` — Workspace
 
 - `g` — git …
+- `!` — shell command
 - `o` — remote host
 - `w` — window …
 - `?` — every key
-- `!` — shell command
 
 ### `g` — Go to
 

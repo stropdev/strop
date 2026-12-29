@@ -42,11 +42,11 @@ fn both_lists_preview_the_live_text_at_the_remembered_line() {
                 "{grid}"
             );
             if listing == Listing::Buffers {
-                assert!(rows[0].ends_with("2 open  "), "{grid}");
+                assert!(rows[0].ends_with("2 open · 1 modified  "), "{grid}");
                 assert!(selected.ends_with("last ●  "), "{grid}");
                 assert!(rows[3].contains("here"), "{grid}");
             } else {
-                assert!(rows[0].ends_with(" 2  "), "{grid}");
+                assert!(rows[0].ends_with(" 2 files · 2 open  "), "{grid}");
                 assert!(selected.ends_with("open · last ●  "), "{grid}");
             }
             assert!(grid.contains(" docs/search.md:3 "), "{grid}");
@@ -68,7 +68,7 @@ fn close_notices_overlay_the_preview_and_leave_the_query_and_keys_visible() {
         assert!(rows[1].starts_with(" ❯ ▏"), "{grid}");
         assert!(rows[29].contains("BUFFERS"), "{grid}");
         if dirty {
-            assert!(rows[0].ends_with("2 open  "), "{grid}");
+            assert!(rows[0].ends_with("2 open · 1 modified  "), "{grid}");
             assert!(
                 rows[28].starts_with(" ▲ docs/search.md has unsaved changes, so it stays open"),
                 "{grid}"

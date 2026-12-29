@@ -42,7 +42,6 @@
 "strop_engine::editor::resolution::<impl editor::Editor>::handle_resolution" = 37
 "strop_engine::editor::resolution::worker::ResolutionWorker::start" = 44
 "strop_engine::view::keyrow::fit_line" = 47
-"strop_engine::view::rows::place::PlaceRow::<'a>::new" = 34
 "strop_engine::world::draft::compile::<impl world::draft::Draft>::compile" = 44
 "strop_engine::world::draft::geometry::<impl world::draft::Draft>::apply_geometry" = 66
 "strop_engine::world::draft::names::decode" = 37

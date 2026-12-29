@@ -213,14 +213,6 @@ for machine in x86_64 amd64; do
     fi
     [ ! -e "$WORK/fetched-$machine" ] || fail "non-Linux x86_64 attempted a download"
     [ ! -e "$WORK/intel-$machine" ] || fail "non-Linux x86_64 created an install directory"
-    if env PATH="$WORK/shim-intel:$PATH" STROP_TEST_MACHINE="$machine" \
-        STROP_TEST_FETCHED="$WORK/fetched-zig-$machine" \
-        /bin/sh "$ROOT/.github/scripts/install-zig.sh" "$WORK/zig-$machine" \
-        >"$WORK/zig-$machine.log" 2>&1; then
-        fail "non-Linux x86_64 unexpectedly provisioned a compiler"
-    fi
-    [ ! -e "$WORK/fetched-zig-$machine" ] || fail "non-Linux x86_64 downloaded a compiler"
-    [ ! -e "$WORK/zig-$machine" ] || fail "non-Linux x86_64 created a compiler directory"
 done
 ok "non-Linux x86_64 refuses before fetching or writing"
 
