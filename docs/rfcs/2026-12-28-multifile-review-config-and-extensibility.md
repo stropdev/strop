@@ -2,10 +2,10 @@
 rfc: 2026-12-28-multifile-review-config-and-extensibility
 title: Unified multi-file refactoring buffers, declarative [keys], external formatters, and static-musl Wasm grammars
 status: accepted
-implementation: not-started
+implementation: complete
 authors: [Carbon]
 created: 2026-12-28
-updated: 2026-12-28
+updated: 2026-12-29
 issue: https://github.com/stropdev/strop/issues/1169
 milestone: 'Carbon 5: Multi-file review, extensibility & core algebra proofs'
 supersedes: [2026-12-27-external-formatter]

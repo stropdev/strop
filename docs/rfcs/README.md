@@ -75,7 +75,7 @@ Old citations such as `plan 0104 §4` or `plans/0104` in code, fixtures and past
 | — | [Collapse the crate graph to 14 architectural boundaries and split Editor into World and feature reducers](2026-12-28-workspace-consolidation-and-reducer-architecture.md) | accepted | complete | `#1176`, `#1177` | [#1165](https://github.com/stropdev/strop/issues/1165) |
 | — | [Commit to TUI-first Rust presentation, retire strop-gui, and upgrade strop-bridge to binary styled-span protocol 3](2026-12-28-tui-first-presentation-and-binary-span-bridge.md) | accepted | complete | `#1171`, `#1178`, `#1097`–`#1101`, `#1148`, `#999` | [#1167](https://github.com/stropdev/strop/issues/1167) |
 | — | [Synchronous incremental tree-sitter (< 2 MiB), AST text objects, soft line-wrap (gj/gk), and gq reflow](2026-12-28-synchronous-syntax-wrap-and-core-editing.md) | accepted | complete | — | [#1168](https://github.com/stropdev/strop/issues/1168) |
-| — | [Unified multi-file refactoring buffers, declarative [keys], external formatters, and static-musl Wasm grammars](2026-12-28-multifile-review-config-and-extensibility.md) | accepted | not-started | — | [#1169](https://github.com/stropdev/strop/issues/1169) |
+| — | [Unified multi-file refactoring buffers, declarative [keys], external formatters, and static-musl Wasm grammars](2026-12-28-multifile-review-config-and-extensibility.md) | accepted | complete | — | [#1169](https://github.com/stropdev/strop/issues/1169) |
 
 ## Proposals awaiting a decision
 
