@@ -2,10 +2,10 @@
 rfc: 2026-12-28-synchronous-syntax-wrap-and-core-editing
 title: Synchronous incremental tree-sitter (< 2 MiB), AST text objects, soft line-wrap (gj/gk), and gq reflow
 status: accepted
-implementation: not-started
+implementation: complete
 authors: [Carbon]
 created: 2026-12-28
-updated: 2026-12-28
+updated: 2026-12-29
 issue: https://github.com/stropdev/strop/issues/1168
 milestone: 'Carbon 4: Synchronous tree-sitter, AST objects & soft line-wrap'
 supersedes: []
