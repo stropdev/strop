@@ -355,7 +355,7 @@ impl Editor {
     /// cursor, outermost first, and the slot's cells. `None` where the
     /// current buffer has no symbol list. A lookup in a kept index: no
     /// request, no parse, no allocation.
-    pub fn scope_path(&self) -> Option<super::symbols::scope::ScopePath<'_>> {
+    pub fn scope_path(&self) -> Option<crate::world::scope::ScopePath<'_>> {
         let scope = self.analysis.symbols.scope.as_ref()?;
         if self.docs.is_empty()
             || scope.document != self.current()

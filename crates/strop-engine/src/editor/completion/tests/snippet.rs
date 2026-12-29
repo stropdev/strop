@@ -24,7 +24,7 @@ fn a_snippet_expands_and_cycles_its_tabstops() {
     );
     let text = editor.buf().text().to_string();
     assert!(text.contains("fn name(arg) {"), "expanded text: {text:?}");
-    let crate::editor::snippet::SnippetRanges(primary, extras) = editor.snippet_selection_ranges();
+    let crate::world::snippet::SnippetRanges(primary, extras) = editor.snippet_selection_ranges();
     assert_eq!(extras, Vec::new(), "no linked stops in this snippet");
     let Some((start, end)) = primary else {
         panic!("the first placeholder is selected")
@@ -46,7 +46,7 @@ fn a_snippet_expands_and_cycles_its_tabstops() {
 
     // Tab to the second stop, then Tab to $0 — the session ends there
     editor.feed(Key::Tab);
-    let crate::editor::snippet::SnippetRanges(primary, _) = editor.snippet_selection_ranges();
+    let crate::world::snippet::SnippetRanges(primary, _) = editor.snippet_selection_ranges();
     let text = editor.buf().text().to_string();
     let Some((start, end)) = primary else {
         panic!("the second placeholder is selected")
@@ -88,7 +88,7 @@ fn linked_tabstops_mirror_the_replacement() {
         }),
     );
     editor.completion_apply_prepared(&delivery);
-    let crate::editor::snippet::SnippetRanges(primary, extras) = editor.snippet_selection_ranges();
+    let crate::world::snippet::SnippetRanges(primary, extras) = editor.snippet_selection_ranges();
     let Some((start, end)) = primary else {
         panic!("the first linked stop is selected")
     };

@@ -1,6 +1,7 @@
 //! Worker-side acceptance preparation. The live transaction gateway rechecks
 //! the captured context and revision before publishing this whole operation.
 use super::context::CompletionContext;
+pub use crate::world::snippet::SnippetStop;
 use ropey::Rope;
 use strop_core::id::{BufferRevision, DocumentId, LineIndex};
 use strop_core::{Range, Replacement};
@@ -48,15 +49,6 @@ pub(crate) struct CompletionAcceptancePlan {
     /// `#[serde(default)]`: tapes recorded before snippets decode clean.
     #[serde(default)]
     pub snippet: Option<Vec<SnippetStop>>,
-}
-
-/// One snippet tabstop occurrence (repeated indexes are linked stops).
-/// `offsets` are (start, end) byte offsets, one per mirrored target,
-/// primary first; a zero-length offset is a caret-only stop (e.g. `$0`).
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct SnippetStop {
-    pub index: u32,
-    pub offsets: Vec<(usize, usize)>,
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]

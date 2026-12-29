@@ -1,7 +1,7 @@
 use strop_core::worker::{Completion, FailureKind, Outcome, Ticket};
 
 use super::*;
-use crate::editor::shell::{ProcessOutput, ShellIntent, ShellKey};
+use crate::reducers::shell::{ProcessOutput, ShellIntent, ShellKey};
 
 /// Register a pipe intent the way `pipe_run` does (minus the spawn)
 /// against the given captured original, then deliver `output` as its

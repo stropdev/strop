@@ -6,8 +6,6 @@
 //! request/document/revision it was admitted against, and a failed
 //! or cancelled command never touches user text.
 
-mod jobs;
-mod process;
 #[cfg(test)]
 mod tests;
 
@@ -15,49 +13,17 @@ use strop_core::worker::{CancelReason, Outcome, Ticket};
 
 use super::trace;
 use super::{Document, Editor};
-#[cfg(test)]
-pub(crate) use jobs::ProcessOutput;
-pub use jobs::{ShellIntent, ShellKey, ShellResult};
-use std::collections::HashMap;
+use crate::reducers::shell::process;
+use crate::reducers::shell::{ShellIntent, ShellKey, ShellOutputMeta, ShellResult};
 
-/// Structured metadata for a real-buffer `[Shell Output]` document (#1193).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct ShellOutputMeta {
-    pub(crate) command: String,
-    pub(crate) exit_code: Option<i32>,
-    pub(crate) failed: bool,
-    pub(crate) elapsed_ms: u64,
-}
-
-/// In-flight shell jobs (`:!cmd`, `:[range]!cmd`, `:r !cmd`) and which
-/// display job may still switch the active view on completion.
-#[derive(Default)]
-pub(crate) struct ShellState {
-    pub(crate) focus: Option<strop_core::worker::WorkerId>,
-    pub(crate) requests: HashMap<strop_core::worker::WorkerId, ShellIntent>,
-    /// Deterministic tape monotonic_ms when each shell job started (#1193).
-    pub(crate) started: HashMap<strop_core::worker::WorkerId, u64>,
-    /// Structured `[Shell Output]` metadata keyed by live `DocumentId` (#1193).
-    pub(crate) outputs: HashMap<strop_core::id::DocumentId, ShellOutputMeta>,
-    /// `Ctrl-Z` / `:suspend` / `:stop` requests a TUI process suspend (`SIGTSTP`).
-    pub(crate) suspend_requested: bool,
-}
-
-/// The shell jobs' way onto the scheduler's channel.
-#[derive(Clone)]
-pub(crate) struct ShellTx(crate::effect::EngineSender<super::events::EngineEvent>);
-
-impl ShellTx {
-    pub(crate) fn new(events: crate::effect::EngineSender<super::events::EngineEvent>) -> Self {
-        Self(events)
-    }
-
-    pub(crate) fn deliver(&self, result: ShellResult) -> bool {
-        strop_core::shutdown::ShutdownSender::deliver(
-            &self.0,
-            super::events::EngineEvent::Shell(Box::new(result)),
-        )
-    }
+fn deliver_shell(
+    tx: &crate::effect::EngineSender<super::events::EngineEvent>,
+    result: ShellResult,
+) {
+    strop_core::shutdown::ShutdownSender::deliver(
+        tx,
+        super::events::EngineEvent::Shell(Box::new(result)),
+    );
 }
 
 impl Editor {
@@ -290,22 +256,25 @@ impl Editor {
         // the tape records the whole intent, as it did before tickets
         let recorded = intent.clone();
         self.shell.requests.insert(request, intent);
-        let tx = self.shell_tx.clone();
+        let tx = self.scheduler.engine_sender();
         let process_port = self.process_port();
         let job =
             crate::effect::EngineJob::spawning(operation, &recorded, move |runtime, failure| {
                 if let Some(failure) = failure {
-                    tx.deliver(ShellResult {
-                        ticket,
-                        outcome: Outcome::failed(failure.kind, failure.message),
-                    });
+                    deliver_shell(
+                        &tx,
+                        ShellResult {
+                            ticket,
+                            outcome: Outcome::failed(failure.kind, failure.message),
+                        },
+                    );
                     return None;
                 }
                 Some(strop_core::worker::spawn_with(
                     runtime,
                     "strop-shell",
                     move |outcome| {
-                        tx.deliver(ShellResult { ticket, outcome });
+                        deliver_shell(&tx, ShellResult { ticket, outcome });
                     },
                     move |token| {
                         if token.is_cancelled() {

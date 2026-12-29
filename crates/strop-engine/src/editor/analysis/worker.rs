@@ -2,7 +2,7 @@
 //! journals arrive in order; parser/query cancellation is cooperative, never a
 //! join on the input thread.
 use super::{AnalysisEvent, AnalysisKey, AnalysisTarget, FrameAnalysis};
-use crate::editor::matching::{match_delimiters, MatchKey, PairMatch};
+use crate::world::matching::{match_delimiters, MatchKey, PairMatch};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc};

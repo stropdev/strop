@@ -10,48 +10,18 @@
 //! policy — a comfortably visible target keeps its view, anything
 //! else lands near vertical center.
 
-use strop_core::id::{DisplayColumn, DocumentId};
+#[cfg(test)]
+use strop_core::id::DisplayColumn;
+use strop_core::id::DocumentId;
 
 use super::Editor;
+pub use crate::world::jumps::{JumpRecord, JUMP_LIST_CAP};
 
 mod closed;
 #[cfg(test)]
 mod closed_tests;
 mod trail;
-use closed::ClosedJump;
 pub use closed::JumpRequest;
-
-pub const JUMP_LIST_CAP: usize = 100;
-
-/// One indexed history per window. `None` is below the newest entry.
-#[derive(Debug, Default, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct JumpList {
-    pub entries: Vec<JumpRecord>,
-    pub position: Option<usize>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub(crate) closed: Vec<ClosedJump>,
-}
-
-/// One jumplist entry (0051 §7): the whole navigation/view record.
-///
-/// `view_top` is stored as the BYTE OFFSET of the first visible
-/// line's start, not a line number: the edit journal remaps byte
-/// offsets pointwise (transact.rs), so a recorded view survives edits
-/// above it exactly the way the caret does. `jump_to` converts back
-/// to a line and clamps against the live geometry.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct JumpRecord {
-    pub document: DocumentId,
-    /// Primary caret (selection head), byte offset.
-    pub offset: usize,
-    /// First visible line, as the byte offset of its start.
-    pub view_top: usize,
-    /// Horizontal display-cell origin.
-    pub hscroll: DisplayColumn,
-    /// Selection anchor; equals `offset` for a bare caret.
-    pub anchor: usize,
-    pub extras: Vec<strop_core::selection::Selection>,
-}
 
 /// The initial backward traversal and its preview apply exactly the same
 /// Vim recording rule, including when the live line is already in history.

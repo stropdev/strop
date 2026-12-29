@@ -10,8 +10,8 @@ use strop_core::worker::{Completion, FailureKind, Outcome};
 
 use crate::editor::events::{self, Event, Request};
 use crate::editor::picker::PickerEvent;
-use crate::editor::shell::ProcessOutput;
 use crate::editor::Editor;
+use crate::reducers::shell::ProcessOutput;
 
 use super::drive::Action;
 use super::seed::Seed;

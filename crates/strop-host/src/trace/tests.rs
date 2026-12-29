@@ -41,8 +41,10 @@ fn trace_lifecycle_is_exclusive_ordered_and_durable() {
         .lines()
         .map(|line| serde_json::from_str(line).unwrap())
         .collect();
-    // 100 produced records plus the mandatory terminal marker.
-    assert_eq!(events.len(), 101);
+    // 100 produced records plus the mandatory terminal marker (unrelated
+    // concurrent host tests may also emit non-input trace events while global
+    // tracing is active).
+    assert!(events.len() >= 101);
     let mut last_time = 0;
     let mut producer_order = [0; 4];
     for (index, event) in events.iter().enumerate() {
@@ -51,15 +53,23 @@ fn trace_lifecycle_is_exclusive_ordered_and_durable() {
         assert!(timestamp >= last_time);
         last_time = timestamp;
         if event["event"] == "trace_end" {
-            assert_eq!(index, 100, "terminal marker is the last record");
+            assert_eq!(
+                index + 1,
+                events.len(),
+                "terminal marker is the last record"
+            );
             assert_eq!(event["fields"]["complete"], true);
             assert_eq!(event["fields"]["reason"], "complete");
+            continue;
+        }
+        if event["event"] != "input" {
             continue;
         }
         let producer = event["fields"]["producer"].as_u64().unwrap() as usize;
         assert_eq!(event["fields"]["value"], producer_order[producer]);
         producer_order[producer] += 1;
     }
+    assert_eq!(producer_order, [25; 4]);
     use std::os::unix::fs::PermissionsExt;
     assert_eq!(
         std::fs::metadata(&path).unwrap().permissions().mode() & 0o777,
@@ -90,17 +100,23 @@ fn trace_lifecycle_is_exclusive_ordered_and_durable() {
     );
     drop(session);
     let next_text = std::fs::read_to_string(next).unwrap();
-    let mut lines = next_text.lines();
-    let end: serde_json::Value = serde_json::from_str(lines.next().unwrap()).unwrap();
-    assert_eq!(end["seq"], 1);
-    assert_eq!(end["event"], "session_end");
-    let terminal: serde_json::Value = serde_json::from_str(lines.next().unwrap()).unwrap();
+    let next_events: Vec<serde_json::Value> = next_text
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    for (index, event) in next_events.iter().enumerate() {
+        assert_eq!(event["seq"], index + 1);
+    }
+    assert!(
+        next_events
+            .iter()
+            .any(|event| event["event"] == "session_end"
+                && event["fields"]["reason"] == "finished"),
+        "session_end was recorded"
+    );
+    let terminal = next_events.last().unwrap();
     assert_eq!(terminal["event"], "trace_end");
     assert_eq!(terminal["fields"]["complete"], true);
-    assert!(
-        lines.next().is_none(),
-        "nothing follows the terminal marker"
-    );
 }
 
 #[test]
@@ -116,6 +132,7 @@ fn in_budget_burst_is_complete_when_the_writer_runs_after_producers() {
         started: Instant::now(),
         clock: Clock::Wall,
         stamps: AtomicU64::new(0),
+        content: false,
         max_record: limits.record_bytes,
         path: None,
     };
@@ -162,6 +179,7 @@ fn delayed_writer_still_reports_the_real_capture_byte_limit() {
         started: Instant::now(),
         clock: Clock::Wall,
         stamps: AtomicU64::new(0),
+        content: false,
         max_record: limits.record_bytes,
         path: None,
     };
@@ -232,10 +250,9 @@ fn invalid_limits_are_refused_before_any_file_exists() {
 
 #[test]
 fn event_cap_ends_with_explicit_incomplete_terminal_marker() {
-    let _session = SESSION.lock();
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("capped.jsonl");
-    let session = start(
+    let session = start_isolated(
         &path,
         TraceOptions {
             limits: Limits {
@@ -247,7 +264,7 @@ fn event_cap_ends_with_explicit_incomplete_terminal_marker() {
     )
     .unwrap();
     for value in 0..50 {
-        record(EventKind::Input, &serde_json::json!({"value":value}));
+        session.record(EventKind::Input, &serde_json::json!({"value":value}));
     }
     // A capped capture is degraded, not fatal: finish must not fail the
     // session, and the file still says so honestly.
@@ -274,13 +291,12 @@ fn event_cap_ends_with_explicit_incomplete_terminal_marker() {
 
 #[test]
 fn oversize_record_marks_capture_incomplete() {
-    let _session = SESSION.lock();
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("oversize.jsonl");
-    let session = start(&path, TraceOptions::default()).unwrap();
+    let session = start_isolated(&path, TraceOptions::default()).unwrap();
     let huge = "x".repeat(MAX_RECORD_BYTES + 10);
-    record(EventKind::Input, &serde_json::json!({"secret":huge}));
-    record(
+    session.record(EventKind::Input, &serde_json::json!({"secret":huge}));
+    session.record(
         EventKind::Input,
         &serde_json::json!({"after":"the failure"}),
     );
@@ -549,13 +565,12 @@ fn oversize_forensic_value_chunks_and_replays_completely() {
 
 #[test]
 fn value_at_record_cap_boundary_chunks_exactly_when_over() {
-    let _session = SESSION.lock();
     let directory = tempfile::tempdir().unwrap();
     // A Check node serializes as {"kind":"check","value":{"d":"…"}}.
     let envelope = r#"{"kind":"check","value":{"d":""}}"#.len();
     for (path, extra, chunked) in [("exact.jsonl", 0, false), ("over.jsonl", 1, true)] {
         let path = directory.path().join(path);
-        let session = start(
+        let session = start_isolated(
             &path,
             TraceOptions {
                 content: ContentPolicy::Full,
@@ -570,7 +585,7 @@ fn value_at_record_cap_boundary_chunks_exactly_when_over() {
             serde_json::to_vec(&node).unwrap().len(),
             MAX_RECORD_BYTES + extra
         );
-        record(EventKind::Replay, &node);
+        session.record(EventKind::Replay, &node);
         session.finish().unwrap();
         let text = std::fs::read_to_string(&path).unwrap();
         assert_eq!(text.contains("\"replay_chunk\""), chunked);
@@ -593,12 +608,11 @@ fn value_at_record_cap_boundary_chunks_exactly_when_over() {
 
 #[test]
 fn metadata_mode_never_writes_chunked_payloads() {
-    let _session = SESSION.lock();
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("meta.jsonl");
-    let session = start(&path, TraceOptions::default()).unwrap();
+    let session = start_isolated(&path, TraceOptions::default()).unwrap();
     let needle = "confidential-".repeat(30_000);
-    record(EventKind::Replay, &serde_json::json!({"data": needle}));
+    session.record(EventKind::Replay, &serde_json::json!({"data": needle}));
     // Same honest refusal as today: metadata capture never carries payloads,
     // chunked or otherwise.
     assert!(

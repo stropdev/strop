@@ -39,52 +39,41 @@ import sys
 from pathlib import Path
 
 # --- the ratchets: lower them, never raise them --------------------------------
-CYCLE_MODULES = 34
+CYCLE_MODULES = 23
 # Advisory: printed and warned on growth, never blocking (it moves with every
 # unrelated edit inside the cycle). Refresh it with --report when convenient.
-CYCLE_LINES = 55000
+CYCLE_LINES = 43000
 CYCLE_MEMBERS: list[str] = [
     "editor",
-    "editor::actions",
     "editor::analysis",
     "editor::changes",
     "editor::cmdline",
-    "editor::collections",
     "editor::completion",
-    "editor::directory",
     "editor::document",
-    "editor::events",
     "editor::ex",
     "editor::feedback",
     "editor::filesystem",
     "editor::git_memory",
-    "editor::git_work",
     "editor::input",
     "editor::insert",
     "editor::io",
     "editor::jumps",
     "editor::lsp",
-    "editor::matching",
     "editor::panes",
     "editor::picker",
     "editor::registers",
     "editor::remote",
     "editor::resolution",
-    "editor::shell",
-    "editor::snippet",
-    "editor::structural_indent",
-    "editor::symbols",
     "editor::tabs",
     "editor::trace",
     "editor::transact",
-    "keymap",
 ]
 LONG_FUNCTIONS = 119
 LONG_FUNCTION_LINES = 100
 PANIC_SITES = 16  # unwrap() / expect( / panic!
 UNREACHABLE_SITES = 12
-EDITOR_FIELDS = 66
-EDITOR_IMPL_BLOCKS = 142
+EDITOR_FIELDS = 65
+EDITOR_IMPL_BLOCKS = 141
 # ---------------------------------------------------------------------------------
 
 ENGINE = "crates/strop-engine/src"

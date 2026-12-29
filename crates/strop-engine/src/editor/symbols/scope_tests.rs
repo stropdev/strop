@@ -15,9 +15,8 @@ use strop_syntax::languages::LanguageId;
 
 use super::outline::{self, OutlineKey, Work};
 use super::race_tests::document;
-use super::scope::{cells, Scopes, MAX_DEPTH, SCOPE_CAP};
-use super::store::Producer;
 use super::SymbolState;
+use crate::world::scope::{cells, Producer, Scopes, MAX_DEPTH, SCOPE_CAP};
 
 /// splitmix64: seeded, so a failure names its case.
 struct Rng(u64);

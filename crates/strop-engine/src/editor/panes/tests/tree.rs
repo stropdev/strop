@@ -1,10 +1,10 @@
 //! The window tree (plans/0104 §8.1, §8.2): vim's split/close/focus rules on
 //! the tree, the geometry, and the tiling property over random trees.
 
-use super::super::layout::{minimum, Axis, Layout};
 use super::outline;
 use crate::editor::Editor;
 use crate::view::{CellRect, ViewGeometry};
+use crate::world::panes::{minimum, Axis, Layout};
 use strop_core::frontend_input::Key;
 use strop_core::Buffer;
 

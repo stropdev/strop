@@ -71,7 +71,7 @@ impl Editor {
 
     /// An electric key: its edits are planned against one revision before
     /// any cursor moves, and a deferred plan keeps the same ordered input.
-    fn insert_structural(&mut self, key: Key, trigger: super::structural_indent::Trigger) {
+    fn insert_structural(&mut self, key: Key, trigger: crate::world::structural_indent::Trigger) {
         let Some(edits) = self.resolve_indentation(trigger) else {
             return;
         };
@@ -121,7 +121,7 @@ impl Editor {
         // first; printable keys fall through with the placeholder
         // replaced (see snippet.rs).
         if self.insert_session.snippet.is_some() {
-            use super::snippet::SnippetKeyOutcome;
+            use crate::world::snippet::SnippetKeyOutcome;
             match self.snippet_key(key) {
                 SnippetKeyOutcome::Consumed => return,
                 SnippetKeyOutcome::EndAndForward => {}
@@ -139,13 +139,13 @@ impl Editor {
         // Structural changes are planned against one revision before any
         // cursor mutates. A deferred request retains the same ordered input.
         let trigger = match key {
-            Key::Enter => Some(super::structural_indent::Trigger::Enter),
+            Key::Enter => Some(crate::world::structural_indent::Trigger::Enter),
             Key::Char(character @ ('}' | ']' | ')')) if self.closer_needs_alignment() => {
                 strop_syntax::DelimiterKind::closing(character)
-                    .map(super::structural_indent::Trigger::Closer)
+                    .map(crate::world::structural_indent::Trigger::Closer)
             }
             Key::Char(':') if self.label_needs_alignment() => {
-                Some(super::structural_indent::Trigger::Label)
+                Some(crate::world::structural_indent::Trigger::Label)
             }
             _ => None,
         };
@@ -249,7 +249,7 @@ impl Editor {
                         } else {
                             self.buf().clamp_boundary(pos - 1)
                         };
-                        super::structural_indent::Edit {
+                        crate::world::structural_indent::Edit {
                             cursor: strop_core::id::ByteOffset::new(pos),
                             start: strop_core::id::ByteOffset::new(start),
                             end: strop_core::id::ByteOffset::new(pos),
@@ -276,7 +276,7 @@ impl Editor {
                     }
                 }
             }
-            Key::Enter => self.insert_structural(key, super::structural_indent::Trigger::Enter),
+            Key::Enter => self.insert_structural(key, crate::world::structural_indent::Trigger::Enter),
             // vim's <Home>/<End>: the line's start and end; like an
             // arrow, the moved caret starts a new insert
             Key::Home => {
@@ -307,7 +307,7 @@ impl Editor {
                         } else {
                             self.buf().ceil_boundary(pos + 1)
                         };
-                        super::structural_indent::Edit {
+                        crate::world::structural_indent::Edit {
                             cursor: strop_core::id::ByteOffset::new(pos),
                             start: strop_core::id::ByteOffset::new(pos),
                             end: strop_core::id::ByteOffset::new(end),

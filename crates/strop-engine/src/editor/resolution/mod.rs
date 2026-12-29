@@ -5,8 +5,8 @@ pub(super) mod deferred;
 mod indentation;
 mod worker;
 use super::ex::substitute::{self, SubstituteSpec, SubstitutionPlan};
-use super::structural_indent::{Batch as IndentRequest, Edit as IndentEdit, Trigger};
 use super::Editor;
+use crate::world::structural_indent::{Batch as IndentRequest, Edit as IndentEdit, Trigger};
 pub use deferred::DeferredInput;
 use std::collections::VecDeque;
 use std::sync::{

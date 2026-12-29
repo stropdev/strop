@@ -1,24 +1,33 @@
 //! The scope index (0107 §6.2): which symbols contain a byte, read from
 //! the kept symbol list of the current document — the breadcrumb on the
-//! modeline. Pure: no editor, no channels (the shape of `store.rs`), so
-//! the property tests in `scope_tests.rs` drive exactly this.
-//!
-//! Spans are byte ranges `start..end`, sorted by start with the outer
-//! span first, each with a link to the span that contains it. A lookup is
-//! a binary search and a walk up those links; an edit maps every span
-//! through the proved edit map (`strop_kernel::editmap`), so the index
-//! follows the text through typing until the next exact list replaces it.
+//! modeline. Pure: no editor, no channels.
 
 use std::cmp::Reverse;
 use std::sync::Arc;
 
 use ropey::Rope;
 use strop_core::id::{BufferRevision, DocumentId};
-use strop_lsp::{LineSpan, ProtoSymbol};
+use strop_lsp::{LineSpan, ProtoSymbol, ServerId};
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
-use super::store::Producer;
+/// Who computed a symbol list.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Producer {
+    /// The linked tree-sitter grammar.
+    Outline,
+    Server(ServerId),
+}
+
+impl Producer {
+    pub(crate) fn id(self) -> u64 {
+        match self {
+            Producer::Outline => 0,
+            // server ids count up from zero and are never reused
+            Producer::Server(server) => server.get().saturating_add(1),
+        }
+    }
+}
 
 /// The breadcrumb's slot is never wider than this.
 pub const SCOPE_CAP: usize = 40;
@@ -124,7 +133,7 @@ impl Scopes {
     }
 
     /// The index over explicit byte ranges, one per row of `list`.
-    pub(super) fn from_ranges(
+    pub(crate) fn from_ranges(
         document: DocumentId,
         producer: Producer,
         revision: BufferRevision,
@@ -256,7 +265,7 @@ impl Scopes {
     /// Every span as `(symbol, start, end, parent's symbol)`, in index
     /// order.
     #[cfg(test)]
-    pub(super) fn spans(&self) -> Vec<(u32, usize, usize, Option<u32>)> {
+    pub(crate) fn spans(&self) -> Vec<(u32, usize, usize, Option<u32>)> {
         self.spans
             .iter()
             .map(|span| {

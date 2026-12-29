@@ -2,9 +2,9 @@
 //! (#309): the analysis actor, which already keeps that tree current through
 //! the edit journal. There is no second parser here.
 use super::super::analysis::{worker::Trees, AnalysisTarget};
-use super::super::structural_indent::{self, Batch, Edit, Trigger};
 use super::super::Editor;
 use super::{Operation, ResolutionData, ResolutionEvent, ResolutionKey, ResolutionPurpose};
+use crate::world::structural_indent::{self, Batch, Edit, Trigger};
 use std::sync::{
     atomic::{AtomicBool, Ordering},
     Arc,

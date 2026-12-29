@@ -21,7 +21,6 @@
 pub(crate) mod build;
 pub(crate) mod jump;
 pub(crate) mod outline;
-pub(crate) mod scope;
 pub(crate) mod store;
 
 use std::collections::HashMap;
@@ -34,10 +33,11 @@ use strop_lsp::ServerId;
 use strop_syntax::languages::LanguageId;
 use strop_syntax::symbols::DeclExtractor;
 
-use super::{Editor, Mode};
+use super::Editor;
+use crate::world::scope::{Producer, Scopes};
+use crate::world::Mode;
 use build::{record_finish, show, start_outline, start_server};
-use scope::Scopes;
-use store::{Current, Producer, SymbolList, SymbolStore};
+use store::{Current, SymbolList, SymbolStore};
 
 pub(crate) struct SymbolState {
     pub(crate) store: SymbolStore,

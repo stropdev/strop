@@ -4,7 +4,14 @@
 //! shared data types and invariants and imports zero feature modules.
 
 pub mod diagnostics;
+pub mod jumps;
+pub mod matching;
 pub mod observation;
+pub mod panes;
+pub mod scope;
+pub mod snippet;
+pub(crate) mod structural_indent;
+pub mod tabs;
 
 pub use diagnostics::DocumentDiagnostics;
 pub(crate) use diagnostics::{CursorDiagnostic, DiagnosticsState};

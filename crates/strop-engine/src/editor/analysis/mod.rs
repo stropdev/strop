@@ -4,19 +4,15 @@ pub(crate) mod layouts;
 mod presentation;
 mod search;
 pub(crate) mod worker;
-use super::matching::{MatchKey, PairMatch, PairState};
 use super::{document::DocumentSource, Editor};
+pub use crate::world::matching::AnalysisTarget;
+use crate::world::matching::{MatchKey, PairMatch, PairState};
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 use strop_core::id::{BufferRevision, DocumentId};
 use strop_core::worker::{Completion, FailureKind, Outcome, Ticket};
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
-pub enum AnalysisTarget {
-    Document(DocumentId),
-    Preview(strop_core::workspace::ResourceLocation),
-}
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct AnalysisKey {
     pub target: AnalysisTarget,

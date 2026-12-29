@@ -7,6 +7,7 @@ pub mod editor;
 pub mod effect;
 pub mod files;
 pub mod keymap;
+pub(crate) mod reducers;
 pub mod session;
 pub mod view;
 pub mod world;

@@ -142,6 +142,7 @@ struct Recorder {
     clock: Clock,
     /// The logical clock's stamps so far (the `Logical` clock only).
     stamps: AtomicU64,
+    content: bool,
     max_record: usize,
     /// Capture-owned output, resolved once outside the editor input path.
     path: Option<PathBuf>,
@@ -153,13 +154,9 @@ pub struct TraceSession {
     worker: Option<JoinHandle<()>>,
 }
 
-pub fn start(path: &Path, options: TraceOptions) -> Result<TraceSession, TraceError> {
+fn open_session(path: &Path, options: TraceOptions) -> Result<TraceSession, TraceError> {
     if !options.limits.valid() {
         return Err(TraceError::Incomplete("invalid capture limits".into()));
-    }
-    let mut active = ACTIVE.lock();
-    if active.is_some() {
-        return Err(TraceError::AlreadyActive);
     }
     let mut open = OpenOptions::new();
     open.write(true).create_new(true);
@@ -187,18 +184,42 @@ pub fn start(path: &Path, options: TraceOptions) -> Result<TraceSession, TraceEr
         started: Instant::now(),
         clock: options.clock,
         stamps: AtomicU64::new(0),
+        content: options.content == ContentPolicy::Full,
         max_record: limits.record_bytes,
         path: capture_path,
     });
-    *active = Some(Arc::clone(&recorder));
-    CONTENT.store(options.content == ContentPolicy::Full, Ordering::Release);
-    LOGICAL_MS.store(0, Ordering::Release);
-    LOGICAL.store(options.clock == Clock::Logical, Ordering::Release);
-    ENABLED.store(true, Ordering::Release);
     Ok(TraceSession {
         recorder,
         worker: Some(worker),
     })
+}
+
+pub fn start(path: &Path, options: TraceOptions) -> Result<TraceSession, TraceError> {
+    if !options.limits.valid() {
+        return Err(TraceError::Incomplete("invalid capture limits".into()));
+    }
+    let mut active = ACTIVE.lock();
+    if active.is_some() {
+        return Err(TraceError::AlreadyActive);
+    }
+    let session = open_session(path, options)?;
+    *active = Some(Arc::clone(&session.recorder));
+    CONTENT.store(options.content == ContentPolicy::Full, Ordering::Release);
+    LOGICAL_MS.store(0, Ordering::Release);
+    LOGICAL.store(options.clock == Clock::Logical, Ordering::Release);
+    ENABLED.store(true, Ordering::Release);
+    Ok(session)
+}
+
+/// Start a trace session without publishing it to the process-global `ACTIVE`
+/// slot, so unit tests of writer/chunking/cap mechanics cannot be polluted by
+/// unrelated concurrent tests in the same crate binary.
+#[cfg(test)]
+pub(crate) fn start_isolated(
+    path: &Path,
+    options: TraceOptions,
+) -> Result<TraceSession, TraceError> {
+    open_session(path, options)
 }
 
 /// Unix timestamp in seconds sampled from a startup-minted [`tauten::cap::WallClock`].
@@ -282,7 +303,7 @@ fn record_to<T: Serialize>(recorder: &Recorder, kind: EventKind, fields: &T) {
         return;
     }
     // Only the explicitly enabled forensic substream may carry chunked values.
-    if kind == EventKind::Replay && CONTENT.load(Ordering::Relaxed) {
+    if kind == EventKind::Replay && recorder.content {
         if let Some(chunks) = chunk::serialize(kind, fields, recorder.max_record) {
             for fields in chunks {
                 if !admission.send(
@@ -319,6 +340,11 @@ fn mark_incomplete(message: &'static str) {
 }
 
 impl TraceSession {
+    #[cfg(test)]
+    pub(crate) fn record<T: Serialize>(&self, kind: EventKind, fields: &T) {
+        record_to(&self.recorder, kind, fields);
+    }
+
     pub fn finish(mut self) -> Result<(), TraceError> {
         self.close()
     }

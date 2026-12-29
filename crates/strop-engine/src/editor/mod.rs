@@ -84,7 +84,12 @@ pub mod view;
 pub(crate) mod visual;
 mod workspaces;
 
-pub use collections::{CollectionRow, CollectionRowInfo};
+pub use crate::reducers::shell::{ShellIntent, ShellKey, ShellResult};
+pub use crate::view::rows::collection::{CollectionRow, CollectionRowInfo};
+pub use crate::view::rows::status::{StatusRow, StatusView};
+pub use crate::world::jumps::{JumpList, JumpRecord, JUMP_LIST_CAP};
+pub use crate::world::panes::{Axis, Layout, Pane, Placement};
+pub use crate::world::scope::{cells as scope_cells, ScopePath, SCOPE_CAP, SEGMENT_CAP};
 pub use completion::{
     CompletionDocumentation, CompletionMenu, CompletionProviderStatus, CompletionRow,
 };
@@ -94,16 +99,11 @@ pub use filesystem::draft::RowChange;
 pub use git_memory::log_text::LogColumns;
 pub use git_memory::{BlameGutter, GitJob};
 pub use git_memory::{CommitFile, FilesRow, PreparedDiff, PreparedFiles};
-pub use git_work::{StatusRow, StatusView};
-pub use jumps::{JumpList, JumpRecord, JUMP_LIST_CAP};
-pub use panes::{Axis, Layout, Pane, Placement};
 pub use picker::{
     checked_hit_range, PickerGlue, PreparedPreview, PreviewKey, PreviewSource, PreviewTitle,
     Previews, ReplacementHit, SearchScope,
 };
 pub use registers::{ClipboardKey, ClipboardResult, ClipboardSource, Register, RegisterError};
-pub use shell::{ShellIntent, ShellKey, ShellResult};
-pub use symbols::scope::{cells as scope_cells, ScopePath, SCOPE_CAP, SEGMENT_CAP};
 
 pub use ex::complete::paths::{RemoteCompletionKey, RemoteCompletionResult};
 pub use ex::complete::{Completion as CmdlineMenu, Row as MenuRow};
@@ -185,7 +185,7 @@ pub struct Editor {
     pub(crate) retained_search: Option<PickerGlue>,
     pub(crate) picker_ranking: picker::ranking::State,
     pub(crate) analysis: analysis::AnalysisState,
-    pub(crate) shell: shell::ShellState,
+    pub(crate) shell: crate::reducers::shell::ShellState,
     pub(crate) cwd: PathBuf,
     /// Selected project contexts, keyed by exact filesystem namespace and root.
     pub(crate) workspaces: workspaces::WorkspaceRegistry,
@@ -225,9 +225,6 @@ pub struct Editor {
     pub(crate) lsp_servers: Vec<crate::editor::lsp::LspServer>,
     pub(crate) diagnostics: crate::world::DiagnosticsState,
     pub(crate) hover_card: Option<lsp::hover::HoverCard>,
-    /// Shell jobs (`:!cmd` output buffers, `|cmd` pipes): results land
-    /// in drain_shell — never a subprocess on the input path (0001 §3).
-    pub(crate) shell_tx: shell::ShellTx,
     /// Splits: the current tab page's panes, in reading order.
     /// Frontends read through [`Editor::panes`]/[`Editor::active_pane`]/
     /// [`Editor::layout`] and act through admitted actions (0056 AR02).
@@ -236,7 +233,7 @@ pub struct Editor {
     /// The window trees (plans/0104, 0113): `tabs.layout` is the current
     /// tab page's, leaf `k` is `panes[k]`; the other tab pages are parked
     /// there.
-    pub(crate) tabs: tabs::Tabs,
+    pub(crate) tabs: crate::world::tabs::Tabs,
     /// User config (0005-lite: TOML, embedded defaults, never bricks).
     /// Frontends read [`Editor::config`] and replace it through
     /// [`Editor::set_config`].
@@ -413,8 +410,8 @@ impl Editor {
         };
         // Vim starts every window with its first position in the jumplist,
         // whether or not the buffer has a path (#897).
-        let jumps = jumps::JumpList {
-            entries: vec![jumps::JumpRecord {
+        let jumps = JumpList {
+            entries: vec![JumpRecord {
                 document: current,
                 offset: 0,
                 view_top: 0,
@@ -437,7 +434,7 @@ impl Editor {
             notify: notify::NotifyState::default(),
             picker_ranking: picker::ranking::State::default(),
             analysis: analysis::AnalysisState::new(engine_sender.clone()),
-            shell: shell::ShellState::default(),
+            shell: crate::reducers::shell::ShellState::default(),
             scheduler,
             focus_epoch: 0,
             finishing: false,
@@ -482,7 +479,6 @@ impl Editor {
             cwd,
             blame_gutters: HashMap::new(),
             generation: 0,
-            shell_tx: shell::ShellTx::new(engine_sender.clone()),
             git: None,
             blame_card: None,
             git_tx,
@@ -496,7 +492,7 @@ impl Editor {
             hover_card: None,
             panes: vec![Pane::fresh(current, jumps)],
             active_pane: 0,
-            tabs: tabs::Tabs::default(),
+            tabs: crate::world::tabs::Tabs::default(),
             config: crate::config::Config::default(),
             state_dir: None,
             session_policy: crate::session::SessionPolicy::Automatic,

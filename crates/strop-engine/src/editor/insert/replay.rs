@@ -1,5 +1,6 @@
 //! Insert intent distinguishes keys from verbatim accepted/pasted text.
-use crate::editor::{completion::acceptance::SnippetStop, resolution::DeferredInput, Editor};
+use crate::editor::{resolution::DeferredInput, Editor};
+use crate::world::snippet::SnippetStop;
 use strop_core::{frontend_input::Key, id::ByteOffset};
 
 #[derive(Debug, Clone, Copy)]
@@ -102,7 +103,7 @@ impl Editor {
             .into_iter()
             .map(|cursor| {
                 let position = ByteOffset::new(cursor);
-                crate::editor::structural_indent::Edit {
+                crate::world::structural_indent::Edit {
                     cursor: position,
                     start: position,
                     end: position,

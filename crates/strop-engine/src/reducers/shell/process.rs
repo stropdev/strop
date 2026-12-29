@@ -8,7 +8,7 @@ use strop_core::worker::{CancelToken, Failure, FailureKind, Outcome};
 /// Most bytes kept of either stream before the run fails.
 const OUTPUT_LIMIT: usize = 8 * 1024 * 1024;
 
-pub(super) fn run_shell(
+pub(crate) fn run_shell(
     port: &dyn ProcessPort,
     command: &str,
     cwd: &std::path::Path,

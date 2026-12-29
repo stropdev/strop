@@ -1891,7 +1891,7 @@
       }
     },
     "strop_engine::editor::events::types::Completion": {
-      "sha256": "214051e2fbb6e43da33c956cdee5ac17c1897ebe6a113635f8b1fad64c9ca788",
+      "sha256": "afba4d1958b34681e60c6b982db646333e64b5cdad0f0420d9c9905686f63aa5",
       "covered_adts": {
         "strop_core::fs::batch::PreparedBatch": {
           "kind": "struct",
@@ -3280,14 +3280,14 @@
               "fields": [
                 {
                   "name": "0",
-                  "ty": "std::boxed::Box<strop_core::worker::Completion<editor::matching::MatchKey, std::option::Option<editor::matching::PairMatch>>>",
+                  "ty": "std::boxed::Box<strop_core::worker::Completion<world::matching::MatchKey, std::option::Option<world::matching::PairMatch>>>",
                   "adt_paths": [
                     "std::alloc::Global",
                     "std::boxed::Box",
                     "std::option::Option",
                     "strop_core::worker::Completion",
-                    "strop_engine::editor::matching::MatchKey",
-                    "strop_engine::editor::matching::PairMatch"
+                    "strop_engine::world::matching::MatchKey",
+                    "strop_engine::world::matching::PairMatch"
                   ]
                 }
               ]
@@ -3343,9 +3343,9 @@
               "fields": [
                 {
                   "name": "target",
-                  "ty": "editor::analysis::AnalysisTarget",
+                  "ty": "world::matching::AnalysisTarget",
                   "adt_paths": [
-                    "strop_engine::editor::analysis::AnalysisTarget"
+                    "strop_engine::world::matching::AnalysisTarget"
                   ]
                 },
                 {
@@ -3393,36 +3393,6 @@
                   "adt_paths": [
                     "std::option::Option",
                     "strop_grammar::CompiledQuery"
-                  ]
-                }
-              ]
-            }
-          ]
-        },
-        "strop_engine::editor::analysis::AnalysisTarget": {
-          "kind": "enum",
-          "variants": [
-            {
-              "name": "Document",
-              "fields": [
-                {
-                  "name": "0",
-                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
-                  "adt_paths": [
-                    "strop_core::id::DocumentKind",
-                    "strop_core::id::Id"
-                  ]
-                }
-              ]
-            },
-            {
-              "name": "Preview",
-              "fields": [
-                {
-                  "name": "0",
-                  "ty": "strop_core::workspace::ResourceLocation",
-                  "adt_paths": [
-                    "strop_core::workspace::ResourceLocation"
                   ]
                 }
               ]
@@ -3606,77 +3576,6 @@
             }
           ]
         },
-        "strop_engine::editor::directory::DirectoryTask": {
-          "kind": "enum",
-          "variants": [
-            {
-              "name": "Filter",
-              "fields": []
-            },
-            {
-              "name": "Reload",
-              "fields": []
-            }
-          ]
-        },
-        "strop_engine::editor::directory::FilterKey": {
-          "kind": "struct",
-          "variants": [
-            {
-              "name": "FilterKey",
-              "fields": [
-                {
-                  "name": "document",
-                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
-                  "adt_paths": [
-                    "strop_core::id::DocumentKind",
-                    "strop_core::id::Id"
-                  ]
-                },
-                {
-                  "name": "revision",
-                  "ty": "strop_core::id::BufferRevision",
-                  "adt_paths": [
-                    "strop_core::id::BufferRevision"
-                  ]
-                },
-                {
-                  "name": "location",
-                  "ty": "strop_core::workspace::ResourceLocation",
-                  "adt_paths": [
-                    "strop_core::workspace::ResourceLocation"
-                  ]
-                },
-                {
-                  "name": "query",
-                  "ty": "std::string::String",
-                  "adt_paths": [
-                    "std::string::String"
-                  ]
-                },
-                {
-                  "name": "focus",
-                  "ty": "u64"
-                },
-                {
-                  "name": "task",
-                  "ty": "editor::directory::DirectoryTask",
-                  "adt_paths": [
-                    "strop_engine::editor::directory::DirectoryTask"
-                  ]
-                },
-                {
-                  "name": "draft",
-                  "ty": "std::option::Option<strop_core::worker::WorkerId>",
-                  "adt_paths": [
-                    "std::option::Option",
-                    "strop_core::worker::WorkerId"
-                  ]
-                }
-              ]
-            }
-          ]
-        },
         "strop_engine::editor::document::Document": {
           "kind": "struct",
           "variants": [
@@ -3753,10 +3652,10 @@
                 },
                 {
                   "name": "last_view",
-                  "ty": "std::option::Option<editor::jumps::JumpRecord>",
+                  "ty": "std::option::Option<world::jumps::JumpRecord>",
                   "adt_paths": [
                     "std::option::Option",
-                    "strop_engine::editor::jumps::JumpRecord"
+                    "strop_engine::world::jumps::JumpRecord"
                   ]
                 }
               ]
@@ -3859,10 +3758,10 @@
                 },
                 {
                   "name": "return_to",
-                  "ty": "std::option::Option<editor::jumps::JumpRecord>",
+                  "ty": "std::option::Option<world::jumps::JumpRecord>",
                   "adt_paths": [
                     "std::option::Option",
-                    "strop_engine::editor::jumps::JumpRecord"
+                    "strop_engine::world::jumps::JumpRecord"
                   ]
                 },
                 {
@@ -4025,10 +3924,10 @@
                 },
                 {
                   "name": "return_to",
-                  "ty": "std::option::Option<editor::jumps::JumpRecord>",
+                  "ty": "std::option::Option<world::jumps::JumpRecord>",
                   "adt_paths": [
                     "std::option::Option",
-                    "strop_engine::editor::jumps::JumpRecord"
+                    "strop_engine::world::jumps::JumpRecord"
                   ]
                 }
               ]
@@ -4093,10 +3992,10 @@
               "fields": [
                 {
                   "name": "return_to",
-                  "ty": "std::option::Option<editor::jumps::JumpRecord>",
+                  "ty": "std::option::Option<world::jumps::JumpRecord>",
                   "adt_paths": [
                     "std::option::Option",
-                    "strop_engine::editor::jumps::JumpRecord"
+                    "strop_engine::world::jumps::JumpRecord"
                   ]
                 }
               ]
@@ -4115,10 +4014,10 @@
                 },
                 {
                   "name": "return_to",
-                  "ty": "std::option::Option<editor::jumps::JumpRecord>",
+                  "ty": "std::option::Option<world::jumps::JumpRecord>",
                   "adt_paths": [
                     "std::option::Option",
-                    "strop_engine::editor::jumps::JumpRecord"
+                    "strop_engine::world::jumps::JumpRecord"
                   ]
                 }
               ]
@@ -4181,10 +4080,10 @@
                 },
                 {
                   "name": "return_to",
-                  "ty": "std::option::Option<editor::jumps::JumpRecord>",
+                  "ty": "std::option::Option<world::jumps::JumpRecord>",
                   "adt_paths": [
                     "std::option::Option",
-                    "strop_engine::editor::jumps::JumpRecord"
+                    "strop_engine::world::jumps::JumpRecord"
                   ]
                 }
               ]
@@ -4201,10 +4100,10 @@
                 },
                 {
                   "name": "return_to",
-                  "ty": "std::option::Option<editor::jumps::JumpRecord>",
+                  "ty": "std::option::Option<world::jumps::JumpRecord>",
                   "adt_paths": [
                     "std::option::Option",
-                    "strop_engine::editor::jumps::JumpRecord"
+                    "strop_engine::world::jumps::JumpRecord"
                   ]
                 }
               ]
@@ -4237,10 +4136,10 @@
                 },
                 {
                   "name": "return_to",
-                  "ty": "std::option::Option<editor::jumps::JumpRecord>",
+                  "ty": "std::option::Option<world::jumps::JumpRecord>",
                   "adt_paths": [
                     "std::option::Option",
-                    "strop_engine::editor::jumps::JumpRecord"
+                    "strop_engine::world::jumps::JumpRecord"
                   ]
                 }
               ]
@@ -4257,10 +4156,10 @@
                 },
                 {
                   "name": "return_to",
-                  "ty": "std::option::Option<editor::jumps::JumpRecord>",
+                  "ty": "std::option::Option<world::jumps::JumpRecord>",
                   "adt_paths": [
                     "std::option::Option",
-                    "strop_engine::editor::jumps::JumpRecord"
+                    "strop_engine::world::jumps::JumpRecord"
                   ]
                 }
               ]
@@ -4332,11 +4231,11 @@
               "fields": [
                 {
                   "name": "0",
-                  "ty": "strop_core::worker::Completion<editor::shell::jobs::ShellKey, editor::shell::jobs::ProcessOutput>",
+                  "ty": "strop_core::worker::Completion<reducers::shell::jobs::ShellKey, reducers::shell::jobs::ProcessOutput>",
                   "adt_paths": [
                     "strop_core::worker::Completion",
-                    "strop_engine::editor::shell::jobs::ProcessOutput",
-                    "strop_engine::editor::shell::jobs::ShellKey"
+                    "strop_engine::reducers::shell::jobs::ProcessOutput",
+                    "strop_engine::reducers::shell::jobs::ShellKey"
                   ]
                 }
               ]
@@ -6425,13 +6324,13 @@
               "fields": [
                 {
                   "name": "0",
-                  "ty": "std::boxed::Box<strop_core::worker::Completion<editor::directory::FilterKey, editor::io::Opened>>",
+                  "ty": "std::boxed::Box<strop_core::worker::Completion<reducers::files::directory::FilterKey, editor::io::Opened>>",
                   "adt_paths": [
                     "std::alloc::Global",
                     "std::boxed::Box",
                     "strop_core::worker::Completion",
-                    "strop_engine::editor::directory::FilterKey",
-                    "strop_engine::editor::io::Opened"
+                    "strop_engine::editor::io::Opened",
+                    "strop_engine::reducers::files::directory::FilterKey"
                   ]
                 }
               ]
@@ -7079,52 +6978,6 @@
             }
           ]
         },
-        "strop_engine::editor::jumps::JumpRecord": {
-          "kind": "struct",
-          "variants": [
-            {
-              "name": "JumpRecord",
-              "fields": [
-                {
-                  "name": "document",
-                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
-                  "adt_paths": [
-                    "strop_core::id::DocumentKind",
-                    "strop_core::id::Id"
-                  ]
-                },
-                {
-                  "name": "offset",
-                  "ty": "usize"
-                },
-                {
-                  "name": "view_top",
-                  "ty": "usize"
-                },
-                {
-                  "name": "hscroll",
-                  "ty": "strop_core::id::DisplayColumn",
-                  "adt_paths": [
-                    "strop_core::id::DisplayColumn"
-                  ]
-                },
-                {
-                  "name": "anchor",
-                  "ty": "usize"
-                },
-                {
-                  "name": "extras",
-                  "ty": "std::vec::Vec<strop_core::selection::Selection>",
-                  "adt_paths": [
-                    "std::alloc::Global",
-                    "std::vec::Vec",
-                    "strop_core::selection::Selection"
-                  ]
-                }
-              ]
-            }
-          ]
-        },
         "strop_engine::editor::jumps::closed::JumpRequest": {
           "kind": "struct",
           "variants": [
@@ -7395,56 +7248,6 @@
                   "adt_paths": [
                     "std::option::Option"
                   ]
-                }
-              ]
-            }
-          ]
-        },
-        "strop_engine::editor::matching::MatchKey": {
-          "kind": "struct",
-          "variants": [
-            {
-              "name": "MatchKey",
-              "fields": [
-                {
-                  "name": "target",
-                  "ty": "editor::analysis::AnalysisTarget",
-                  "adt_paths": [
-                    "strop_engine::editor::analysis::AnalysisTarget"
-                  ]
-                },
-                {
-                  "name": "revision",
-                  "ty": "strop_core::id::BufferRevision",
-                  "adt_paths": [
-                    "strop_core::id::BufferRevision"
-                  ]
-                },
-                {
-                  "name": "caret",
-                  "ty": "usize"
-                },
-                {
-                  "name": "insert",
-                  "ty": "bool"
-                }
-              ]
-            }
-          ]
-        },
-        "strop_engine::editor::matching::PairMatch": {
-          "kind": "struct",
-          "variants": [
-            {
-              "name": "PairMatch",
-              "fields": [
-                {
-                  "name": "first",
-                  "ty": "usize"
-                },
-                {
-                  "name": "second",
-                  "ty": "usize"
                 }
               ]
             }
@@ -8282,9 +8085,9 @@
               "fields": [
                 {
                   "name": "0",
-                  "ty": "editor::structural_indent::source::Batch",
+                  "ty": "world::structural_indent::Batch",
                   "adt_paths": [
-                    "strop_engine::editor::structural_indent::source::Batch"
+                    "strop_engine::world::structural_indent::Batch"
                   ]
                 }
               ]
@@ -8326,12 +8129,12 @@
                 },
                 {
                   "name": "indentation",
-                  "ty": "std::option::Option<std::vec::Vec<editor::structural_indent::Edit>>",
+                  "ty": "std::option::Option<std::vec::Vec<world::structural_indent::Edit>>",
                   "adt_paths": [
                     "std::alloc::Global",
                     "std::option::Option",
                     "std::vec::Vec",
-                    "strop_engine::editor::structural_indent::Edit"
+                    "strop_engine::world::structural_indent::Edit"
                   ]
                 },
                 {
@@ -8414,344 +8217,6 @@
                 {
                   "name": "tab",
                   "ty": "usize"
-                }
-              ]
-            }
-          ]
-        },
-        "strop_engine::editor::shell::jobs::ProcessOutput": {
-          "kind": "struct",
-          "variants": [
-            {
-              "name": "ProcessOutput",
-              "fields": [
-                {
-                  "name": "stdout",
-                  "ty": "std::string::String",
-                  "adt_paths": [
-                    "std::string::String"
-                  ]
-                },
-                {
-                  "name": "stderr",
-                  "ty": "std::string::String",
-                  "adt_paths": [
-                    "std::string::String"
-                  ]
-                }
-              ]
-            }
-          ]
-        },
-        "strop_engine::editor::shell::jobs::ShellKey": {
-          "kind": "enum",
-          "variants": [
-            {
-              "name": "Display",
-              "fields": [
-                {
-                  "name": "origin",
-                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
-                  "adt_paths": [
-                    "strop_core::id::DocumentKind",
-                    "strop_core::id::Id"
-                  ]
-                },
-                {
-                  "name": "revision",
-                  "ty": "strop_core::id::BufferRevision",
-                  "adt_paths": [
-                    "strop_core::id::BufferRevision"
-                  ]
-                },
-                {
-                  "name": "focus",
-                  "ty": "strop_core::worker::WorkerId",
-                  "adt_paths": [
-                    "strop_core::worker::WorkerId"
-                  ]
-                }
-              ]
-            },
-            {
-              "name": "Pipe",
-              "fields": [
-                {
-                  "name": "document",
-                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
-                  "adt_paths": [
-                    "strop_core::id::DocumentKind",
-                    "strop_core::id::Id"
-                  ]
-                },
-                {
-                  "name": "revision",
-                  "ty": "strop_core::id::BufferRevision",
-                  "adt_paths": [
-                    "strop_core::id::BufferRevision"
-                  ]
-                },
-                {
-                  "name": "start",
-                  "ty": "usize"
-                },
-                {
-                  "name": "end",
-                  "ty": "usize"
-                }
-              ]
-            },
-            {
-              "name": "Read",
-              "fields": [
-                {
-                  "name": "document",
-                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
-                  "adt_paths": [
-                    "strop_core::id::DocumentKind",
-                    "strop_core::id::Id"
-                  ]
-                },
-                {
-                  "name": "revision",
-                  "ty": "strop_core::id::BufferRevision",
-                  "adt_paths": [
-                    "strop_core::id::BufferRevision"
-                  ]
-                },
-                {
-                  "name": "at",
-                  "ty": "usize"
-                }
-              ]
-            }
-          ]
-        },
-        "strop_engine::editor::structural_indent::Edit": {
-          "kind": "struct",
-          "variants": [
-            {
-              "name": "Edit",
-              "fields": [
-                {
-                  "name": "cursor",
-                  "ty": "strop_core::id::ByteOffset",
-                  "adt_paths": [
-                    "strop_core::id::ByteOffset"
-                  ]
-                },
-                {
-                  "name": "start",
-                  "ty": "strop_core::id::ByteOffset",
-                  "adt_paths": [
-                    "strop_core::id::ByteOffset"
-                  ]
-                },
-                {
-                  "name": "end",
-                  "ty": "strop_core::id::ByteOffset",
-                  "adt_paths": [
-                    "strop_core::id::ByteOffset"
-                  ]
-                },
-                {
-                  "name": "text",
-                  "ty": "std::string::String",
-                  "adt_paths": [
-                    "std::string::String"
-                  ]
-                },
-                {
-                  "name": "landing",
-                  "ty": "usize"
-                }
-              ]
-            }
-          ]
-        },
-        "strop_engine::editor::structural_indent::Request": {
-          "kind": "struct",
-          "variants": [
-            {
-              "name": "Request",
-              "fields": [
-                {
-                  "name": "trigger",
-                  "ty": "editor::structural_indent::Trigger",
-                  "adt_paths": [
-                    "strop_engine::editor::structural_indent::Trigger"
-                  ]
-                },
-                {
-                  "name": "language",
-                  "ty": "std::option::Option<strop_syntax::languages::LanguageId>",
-                  "adt_paths": [
-                    "std::option::Option",
-                    "strop_syntax::languages::LanguageId"
-                  ]
-                },
-                {
-                  "name": "colons",
-                  "ty": "strop_syntax::ColonPolicy",
-                  "adt_paths": [
-                    "strop_syntax::ColonPolicy"
-                  ]
-                },
-                {
-                  "name": "electric_labels",
-                  "ty": "bool"
-                },
-                {
-                  "name": "unit",
-                  "ty": "std::string::String",
-                  "adt_paths": [
-                    "std::string::String"
-                  ]
-                },
-                {
-                  "name": "newline",
-                  "ty": "std::string::String",
-                  "adt_paths": [
-                    "std::string::String"
-                  ]
-                }
-              ]
-            }
-          ]
-        },
-        "strop_engine::editor::structural_indent::Trigger": {
-          "kind": "enum",
-          "variants": [
-            {
-              "name": "Enter",
-              "fields": []
-            },
-            {
-              "name": "Closer",
-              "fields": [
-                {
-                  "name": "0",
-                  "ty": "strop_syntax::DelimiterKind",
-                  "adt_paths": [
-                    "strop_syntax::DelimiterKind"
-                  ]
-                }
-              ]
-            },
-            {
-              "name": "Label",
-              "fields": []
-            },
-            {
-              "name": "Below",
-              "fields": []
-            },
-            {
-              "name": "Above",
-              "fields": []
-            }
-          ]
-        },
-        "strop_engine::editor::structural_indent::source::Batch": {
-          "kind": "struct",
-          "variants": [
-            {
-              "name": "Batch",
-              "fields": [
-                {
-                  "name": "trigger",
-                  "ty": "editor::structural_indent::Trigger",
-                  "adt_paths": [
-                    "strop_engine::editor::structural_indent::Trigger"
-                  ]
-                },
-                {
-                  "name": "sources",
-                  "ty": "std::vec::Vec<editor::structural_indent::source::Source>",
-                  "adt_paths": [
-                    "std::alloc::Global",
-                    "std::vec::Vec",
-                    "strop_engine::editor::structural_indent::source::Source"
-                  ]
-                }
-              ]
-            }
-          ]
-        },
-        "strop_engine::editor::structural_indent::source::Mapping": {
-          "kind": "struct",
-          "variants": [
-            {
-              "name": "Mapping",
-              "fields": [
-                {
-                  "name": "source",
-                  "ty": "strop_core::id::ByteOffset",
-                  "adt_paths": [
-                    "strop_core::id::ByteOffset"
-                  ]
-                },
-                {
-                  "name": "view",
-                  "ty": "strop_core::id::ByteOffset",
-                  "adt_paths": [
-                    "strop_core::id::ByteOffset"
-                  ]
-                },
-                {
-                  "name": "first",
-                  "ty": "strop_core::id::ByteOffset",
-                  "adt_paths": [
-                    "strop_core::id::ByteOffset"
-                  ]
-                },
-                {
-                  "name": "last",
-                  "ty": "strop_core::id::ByteOffset",
-                  "adt_paths": [
-                    "strop_core::id::ByteOffset"
-                  ]
-                }
-              ]
-            }
-          ]
-        },
-        "strop_engine::editor::structural_indent::source::Source": {
-          "kind": "struct",
-          "variants": [
-            {
-              "name": "Source",
-              "fields": [
-                {
-                  "name": "document",
-                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
-                  "adt_paths": [
-                    "strop_core::id::DocumentKind",
-                    "strop_core::id::Id"
-                  ]
-                },
-                {
-                  "name": "revision",
-                  "ty": "strop_core::id::BufferRevision",
-                  "adt_paths": [
-                    "strop_core::id::BufferRevision"
-                  ]
-                },
-                {
-                  "name": "request",
-                  "ty": "editor::structural_indent::Request",
-                  "adt_paths": [
-                    "strop_engine::editor::structural_indent::Request"
-                  ]
-                },
-                {
-                  "name": "mappings",
-                  "ty": "std::vec::Vec<editor::structural_indent::source::Mapping>",
-                  "adt_paths": [
-                    "std::alloc::Global",
-                    "std::vec::Vec",
-                    "strop_engine::editor::structural_indent::source::Mapping"
-                  ]
                 }
               ]
             }
@@ -9047,6 +8512,185 @@
                   "adt_paths": [
                     "strop_core::workspace::RemoteLocation"
                   ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::reducers::files::directory::DirectoryTask": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Filter",
+              "fields": []
+            },
+            {
+              "name": "Reload",
+              "fields": []
+            }
+          ]
+        },
+        "strop_engine::reducers::files::directory::FilterKey": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "FilterKey",
+              "fields": [
+                {
+                  "name": "document",
+                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
+                  "adt_paths": [
+                    "strop_core::id::DocumentKind",
+                    "strop_core::id::Id"
+                  ]
+                },
+                {
+                  "name": "revision",
+                  "ty": "strop_core::id::BufferRevision",
+                  "adt_paths": [
+                    "strop_core::id::BufferRevision"
+                  ]
+                },
+                {
+                  "name": "location",
+                  "ty": "strop_core::workspace::ResourceLocation",
+                  "adt_paths": [
+                    "strop_core::workspace::ResourceLocation"
+                  ]
+                },
+                {
+                  "name": "query",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "focus",
+                  "ty": "u64"
+                },
+                {
+                  "name": "task",
+                  "ty": "reducers::files::directory::DirectoryTask",
+                  "adt_paths": [
+                    "strop_engine::reducers::files::directory::DirectoryTask"
+                  ]
+                },
+                {
+                  "name": "draft",
+                  "ty": "std::option::Option<strop_core::worker::WorkerId>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "strop_core::worker::WorkerId"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::reducers::shell::jobs::ProcessOutput": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "ProcessOutput",
+              "fields": [
+                {
+                  "name": "stdout",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "stderr",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::reducers::shell::jobs::ShellKey": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Display",
+              "fields": [
+                {
+                  "name": "origin",
+                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
+                  "adt_paths": [
+                    "strop_core::id::DocumentKind",
+                    "strop_core::id::Id"
+                  ]
+                },
+                {
+                  "name": "revision",
+                  "ty": "strop_core::id::BufferRevision",
+                  "adt_paths": [
+                    "strop_core::id::BufferRevision"
+                  ]
+                },
+                {
+                  "name": "focus",
+                  "ty": "strop_core::worker::WorkerId",
+                  "adt_paths": [
+                    "strop_core::worker::WorkerId"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Pipe",
+              "fields": [
+                {
+                  "name": "document",
+                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
+                  "adt_paths": [
+                    "strop_core::id::DocumentKind",
+                    "strop_core::id::Id"
+                  ]
+                },
+                {
+                  "name": "revision",
+                  "ty": "strop_core::id::BufferRevision",
+                  "adt_paths": [
+                    "strop_core::id::BufferRevision"
+                  ]
+                },
+                {
+                  "name": "start",
+                  "ty": "usize"
+                },
+                {
+                  "name": "end",
+                  "ty": "usize"
+                }
+              ]
+            },
+            {
+              "name": "Read",
+              "fields": [
+                {
+                  "name": "document",
+                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
+                  "adt_paths": [
+                    "strop_core::id::DocumentKind",
+                    "strop_core::id::Id"
+                  ]
+                },
+                {
+                  "name": "revision",
+                  "ty": "strop_core::id::BufferRevision",
+                  "adt_paths": [
+                    "strop_core::id::BufferRevision"
+                  ]
+                },
+                {
+                  "name": "at",
+                  "ty": "usize"
                 }
               ]
             }
@@ -9899,6 +9543,362 @@
             }
           ]
         },
+        "strop_engine::world::jumps::JumpRecord": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "JumpRecord",
+              "fields": [
+                {
+                  "name": "document",
+                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
+                  "adt_paths": [
+                    "strop_core::id::DocumentKind",
+                    "strop_core::id::Id"
+                  ]
+                },
+                {
+                  "name": "offset",
+                  "ty": "usize"
+                },
+                {
+                  "name": "view_top",
+                  "ty": "usize"
+                },
+                {
+                  "name": "hscroll",
+                  "ty": "strop_core::id::DisplayColumn",
+                  "adt_paths": [
+                    "strop_core::id::DisplayColumn"
+                  ]
+                },
+                {
+                  "name": "anchor",
+                  "ty": "usize"
+                },
+                {
+                  "name": "extras",
+                  "ty": "std::vec::Vec<strop_core::selection::Selection>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "strop_core::selection::Selection"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::world::matching::AnalysisTarget": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Document",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
+                  "adt_paths": [
+                    "strop_core::id::DocumentKind",
+                    "strop_core::id::Id"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Preview",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "strop_core::workspace::ResourceLocation",
+                  "adt_paths": [
+                    "strop_core::workspace::ResourceLocation"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::world::matching::MatchKey": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "MatchKey",
+              "fields": [
+                {
+                  "name": "target",
+                  "ty": "world::matching::AnalysisTarget",
+                  "adt_paths": [
+                    "strop_engine::world::matching::AnalysisTarget"
+                  ]
+                },
+                {
+                  "name": "revision",
+                  "ty": "strop_core::id::BufferRevision",
+                  "adt_paths": [
+                    "strop_core::id::BufferRevision"
+                  ]
+                },
+                {
+                  "name": "caret",
+                  "ty": "usize"
+                },
+                {
+                  "name": "insert",
+                  "ty": "bool"
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::world::matching::PairMatch": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "PairMatch",
+              "fields": [
+                {
+                  "name": "first",
+                  "ty": "usize"
+                },
+                {
+                  "name": "second",
+                  "ty": "usize"
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::world::structural_indent::Batch": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Batch",
+              "fields": [
+                {
+                  "name": "trigger",
+                  "ty": "world::structural_indent::Trigger",
+                  "adt_paths": [
+                    "strop_engine::world::structural_indent::Trigger"
+                  ]
+                },
+                {
+                  "name": "sources",
+                  "ty": "std::vec::Vec<world::structural_indent::Source>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "strop_engine::world::structural_indent::Source"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::world::structural_indent::Edit": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Edit",
+              "fields": [
+                {
+                  "name": "cursor",
+                  "ty": "strop_core::id::ByteOffset",
+                  "adt_paths": [
+                    "strop_core::id::ByteOffset"
+                  ]
+                },
+                {
+                  "name": "start",
+                  "ty": "strop_core::id::ByteOffset",
+                  "adt_paths": [
+                    "strop_core::id::ByteOffset"
+                  ]
+                },
+                {
+                  "name": "end",
+                  "ty": "strop_core::id::ByteOffset",
+                  "adt_paths": [
+                    "strop_core::id::ByteOffset"
+                  ]
+                },
+                {
+                  "name": "text",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "landing",
+                  "ty": "usize"
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::world::structural_indent::Mapping": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Mapping",
+              "fields": [
+                {
+                  "name": "source",
+                  "ty": "strop_core::id::ByteOffset",
+                  "adt_paths": [
+                    "strop_core::id::ByteOffset"
+                  ]
+                },
+                {
+                  "name": "view",
+                  "ty": "strop_core::id::ByteOffset",
+                  "adt_paths": [
+                    "strop_core::id::ByteOffset"
+                  ]
+                },
+                {
+                  "name": "first",
+                  "ty": "strop_core::id::ByteOffset",
+                  "adt_paths": [
+                    "strop_core::id::ByteOffset"
+                  ]
+                },
+                {
+                  "name": "last",
+                  "ty": "strop_core::id::ByteOffset",
+                  "adt_paths": [
+                    "strop_core::id::ByteOffset"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::world::structural_indent::Request": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Request",
+              "fields": [
+                {
+                  "name": "trigger",
+                  "ty": "world::structural_indent::Trigger",
+                  "adt_paths": [
+                    "strop_engine::world::structural_indent::Trigger"
+                  ]
+                },
+                {
+                  "name": "language",
+                  "ty": "std::option::Option<strop_syntax::languages::LanguageId>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "strop_syntax::languages::LanguageId"
+                  ]
+                },
+                {
+                  "name": "colons",
+                  "ty": "strop_syntax::ColonPolicy",
+                  "adt_paths": [
+                    "strop_syntax::ColonPolicy"
+                  ]
+                },
+                {
+                  "name": "electric_labels",
+                  "ty": "bool"
+                },
+                {
+                  "name": "unit",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "newline",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::world::structural_indent::Source": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Source",
+              "fields": [
+                {
+                  "name": "document",
+                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
+                  "adt_paths": [
+                    "strop_core::id::DocumentKind",
+                    "strop_core::id::Id"
+                  ]
+                },
+                {
+                  "name": "revision",
+                  "ty": "strop_core::id::BufferRevision",
+                  "adt_paths": [
+                    "strop_core::id::BufferRevision"
+                  ]
+                },
+                {
+                  "name": "request",
+                  "ty": "world::structural_indent::Request",
+                  "adt_paths": [
+                    "strop_engine::world::structural_indent::Request"
+                  ]
+                },
+                {
+                  "name": "mappings",
+                  "ty": "std::vec::Vec<world::structural_indent::Mapping>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "strop_engine::world::structural_indent::Mapping"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::world::structural_indent::Trigger": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Enter",
+              "fields": []
+            },
+            {
+              "name": "Closer",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "strop_syntax::DelimiterKind",
+                  "adt_paths": [
+                    "strop_syntax::DelimiterKind"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Label",
+              "fields": []
+            },
+            {
+              "name": "Below",
+              "fields": []
+            },
+            {
+              "name": "Above",
+              "fields": []
+            }
+          ]
+        },
         "strop_git::conflict::Conflict": {
           "kind": "struct",
           "variants": [
@@ -10649,7 +10649,7 @@
       ]
     },
     "strop_engine::editor::events::types::Event": {
-      "sha256": "c5c4feef90245e8917b262e51527d20f0f6c8e162ffeb2b9baa4d6f30a70bc6c",
+      "sha256": "adeb7f98f8f1d4dd912d34a99d5d67c65969b8de14e0ea0ac31c2761e8812552",
       "covered_adts": {
         "strop_core::frontend_input::Input": {
           "kind": "enum",
@@ -12586,14 +12586,14 @@
               "fields": [
                 {
                   "name": "0",
-                  "ty": "std::boxed::Box<strop_core::worker::Completion<editor::matching::MatchKey, std::option::Option<editor::matching::PairMatch>>>",
+                  "ty": "std::boxed::Box<strop_core::worker::Completion<world::matching::MatchKey, std::option::Option<world::matching::PairMatch>>>",
                   "adt_paths": [
                     "std::alloc::Global",
                     "std::boxed::Box",
                     "std::option::Option",
                     "strop_core::worker::Completion",
-                    "strop_engine::editor::matching::MatchKey",
-                    "strop_engine::editor::matching::PairMatch"
+                    "strop_engine::world::matching::MatchKey",
+                    "strop_engine::world::matching::PairMatch"
                   ]
                 }
               ]
@@ -12649,9 +12649,9 @@
               "fields": [
                 {
                   "name": "target",
-                  "ty": "editor::analysis::AnalysisTarget",
+                  "ty": "world::matching::AnalysisTarget",
                   "adt_paths": [
-                    "strop_engine::editor::analysis::AnalysisTarget"
+                    "strop_engine::world::matching::AnalysisTarget"
                   ]
                 },
                 {
@@ -12699,36 +12699,6 @@
                   "adt_paths": [
                     "std::option::Option",
                     "strop_grammar::CompiledQuery"
-                  ]
-                }
-              ]
-            }
-          ]
-        },
-        "strop_engine::editor::analysis::AnalysisTarget": {
-          "kind": "enum",
-          "variants": [
-            {
-              "name": "Document",
-              "fields": [
-                {
-                  "name": "0",
-                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
-                  "adt_paths": [
-                    "strop_core::id::DocumentKind",
-                    "strop_core::id::Id"
-                  ]
-                }
-              ]
-            },
-            {
-              "name": "Preview",
-              "fields": [
-                {
-                  "name": "0",
-                  "ty": "strop_core::workspace::ResourceLocation",
-                  "adt_paths": [
-                    "strop_core::workspace::ResourceLocation"
                   ]
                 }
               ]
@@ -12912,77 +12882,6 @@
             }
           ]
         },
-        "strop_engine::editor::directory::DirectoryTask": {
-          "kind": "enum",
-          "variants": [
-            {
-              "name": "Filter",
-              "fields": []
-            },
-            {
-              "name": "Reload",
-              "fields": []
-            }
-          ]
-        },
-        "strop_engine::editor::directory::FilterKey": {
-          "kind": "struct",
-          "variants": [
-            {
-              "name": "FilterKey",
-              "fields": [
-                {
-                  "name": "document",
-                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
-                  "adt_paths": [
-                    "strop_core::id::DocumentKind",
-                    "strop_core::id::Id"
-                  ]
-                },
-                {
-                  "name": "revision",
-                  "ty": "strop_core::id::BufferRevision",
-                  "adt_paths": [
-                    "strop_core::id::BufferRevision"
-                  ]
-                },
-                {
-                  "name": "location",
-                  "ty": "strop_core::workspace::ResourceLocation",
-                  "adt_paths": [
-                    "strop_core::workspace::ResourceLocation"
-                  ]
-                },
-                {
-                  "name": "query",
-                  "ty": "std::string::String",
-                  "adt_paths": [
-                    "std::string::String"
-                  ]
-                },
-                {
-                  "name": "focus",
-                  "ty": "u64"
-                },
-                {
-                  "name": "task",
-                  "ty": "editor::directory::DirectoryTask",
-                  "adt_paths": [
-                    "strop_engine::editor::directory::DirectoryTask"
-                  ]
-                },
-                {
-                  "name": "draft",
-                  "ty": "std::option::Option<strop_core::worker::WorkerId>",
-                  "adt_paths": [
-                    "std::option::Option",
-                    "strop_core::worker::WorkerId"
-                  ]
-                }
-              ]
-            }
-          ]
-        },
         "strop_engine::editor::document::Document": {
           "kind": "struct",
           "variants": [
@@ -13059,10 +12958,10 @@
                 },
                 {
                   "name": "last_view",
-                  "ty": "std::option::Option<editor::jumps::JumpRecord>",
+                  "ty": "std::option::Option<world::jumps::JumpRecord>",
                   "adt_paths": [
                     "std::option::Option",
-                    "strop_engine::editor::jumps::JumpRecord"
+                    "strop_engine::world::jumps::JumpRecord"
                   ]
                 }
               ]
@@ -13165,10 +13064,10 @@
                 },
                 {
                   "name": "return_to",
-                  "ty": "std::option::Option<editor::jumps::JumpRecord>",
+                  "ty": "std::option::Option<world::jumps::JumpRecord>",
                   "adt_paths": [
                     "std::option::Option",
-                    "strop_engine::editor::jumps::JumpRecord"
+                    "strop_engine::world::jumps::JumpRecord"
                   ]
                 },
                 {
@@ -13331,10 +13230,10 @@
                 },
                 {
                   "name": "return_to",
-                  "ty": "std::option::Option<editor::jumps::JumpRecord>",
+                  "ty": "std::option::Option<world::jumps::JumpRecord>",
                   "adt_paths": [
                     "std::option::Option",
-                    "strop_engine::editor::jumps::JumpRecord"
+                    "strop_engine::world::jumps::JumpRecord"
                   ]
                 }
               ]
@@ -13399,10 +13298,10 @@
               "fields": [
                 {
                   "name": "return_to",
-                  "ty": "std::option::Option<editor::jumps::JumpRecord>",
+                  "ty": "std::option::Option<world::jumps::JumpRecord>",
                   "adt_paths": [
                     "std::option::Option",
-                    "strop_engine::editor::jumps::JumpRecord"
+                    "strop_engine::world::jumps::JumpRecord"
                   ]
                 }
               ]
@@ -13421,10 +13320,10 @@
                 },
                 {
                   "name": "return_to",
-                  "ty": "std::option::Option<editor::jumps::JumpRecord>",
+                  "ty": "std::option::Option<world::jumps::JumpRecord>",
                   "adt_paths": [
                     "std::option::Option",
-                    "strop_engine::editor::jumps::JumpRecord"
+                    "strop_engine::world::jumps::JumpRecord"
                   ]
                 }
               ]
@@ -13487,10 +13386,10 @@
                 },
                 {
                   "name": "return_to",
-                  "ty": "std::option::Option<editor::jumps::JumpRecord>",
+                  "ty": "std::option::Option<world::jumps::JumpRecord>",
                   "adt_paths": [
                     "std::option::Option",
-                    "strop_engine::editor::jumps::JumpRecord"
+                    "strop_engine::world::jumps::JumpRecord"
                   ]
                 }
               ]
@@ -13507,10 +13406,10 @@
                 },
                 {
                   "name": "return_to",
-                  "ty": "std::option::Option<editor::jumps::JumpRecord>",
+                  "ty": "std::option::Option<world::jumps::JumpRecord>",
                   "adt_paths": [
                     "std::option::Option",
-                    "strop_engine::editor::jumps::JumpRecord"
+                    "strop_engine::world::jumps::JumpRecord"
                   ]
                 }
               ]
@@ -13543,10 +13442,10 @@
                 },
                 {
                   "name": "return_to",
-                  "ty": "std::option::Option<editor::jumps::JumpRecord>",
+                  "ty": "std::option::Option<world::jumps::JumpRecord>",
                   "adt_paths": [
                     "std::option::Option",
-                    "strop_engine::editor::jumps::JumpRecord"
+                    "strop_engine::world::jumps::JumpRecord"
                   ]
                 }
               ]
@@ -13563,10 +13462,10 @@
                 },
                 {
                   "name": "return_to",
-                  "ty": "std::option::Option<editor::jumps::JumpRecord>",
+                  "ty": "std::option::Option<world::jumps::JumpRecord>",
                   "adt_paths": [
                     "std::option::Option",
-                    "strop_engine::editor::jumps::JumpRecord"
+                    "strop_engine::world::jumps::JumpRecord"
                   ]
                 }
               ]
@@ -13638,11 +13537,11 @@
               "fields": [
                 {
                   "name": "0",
-                  "ty": "strop_core::worker::Completion<editor::shell::jobs::ShellKey, editor::shell::jobs::ProcessOutput>",
+                  "ty": "strop_core::worker::Completion<reducers::shell::jobs::ShellKey, reducers::shell::jobs::ProcessOutput>",
                   "adt_paths": [
                     "strop_core::worker::Completion",
-                    "strop_engine::editor::shell::jobs::ProcessOutput",
-                    "strop_engine::editor::shell::jobs::ShellKey"
+                    "strop_engine::reducers::shell::jobs::ProcessOutput",
+                    "strop_engine::reducers::shell::jobs::ShellKey"
                   ]
                 }
               ]
@@ -15844,13 +15743,13 @@
               "fields": [
                 {
                   "name": "0",
-                  "ty": "std::boxed::Box<strop_core::worker::Completion<editor::directory::FilterKey, editor::io::Opened>>",
+                  "ty": "std::boxed::Box<strop_core::worker::Completion<reducers::files::directory::FilterKey, editor::io::Opened>>",
                   "adt_paths": [
                     "std::alloc::Global",
                     "std::boxed::Box",
                     "strop_core::worker::Completion",
-                    "strop_engine::editor::directory::FilterKey",
-                    "strop_engine::editor::io::Opened"
+                    "strop_engine::editor::io::Opened",
+                    "strop_engine::reducers::files::directory::FilterKey"
                   ]
                 }
               ]
@@ -16498,52 +16397,6 @@
             }
           ]
         },
-        "strop_engine::editor::jumps::JumpRecord": {
-          "kind": "struct",
-          "variants": [
-            {
-              "name": "JumpRecord",
-              "fields": [
-                {
-                  "name": "document",
-                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
-                  "adt_paths": [
-                    "strop_core::id::DocumentKind",
-                    "strop_core::id::Id"
-                  ]
-                },
-                {
-                  "name": "offset",
-                  "ty": "usize"
-                },
-                {
-                  "name": "view_top",
-                  "ty": "usize"
-                },
-                {
-                  "name": "hscroll",
-                  "ty": "strop_core::id::DisplayColumn",
-                  "adt_paths": [
-                    "strop_core::id::DisplayColumn"
-                  ]
-                },
-                {
-                  "name": "anchor",
-                  "ty": "usize"
-                },
-                {
-                  "name": "extras",
-                  "ty": "std::vec::Vec<strop_core::selection::Selection>",
-                  "adt_paths": [
-                    "std::alloc::Global",
-                    "std::vec::Vec",
-                    "strop_core::selection::Selection"
-                  ]
-                }
-              ]
-            }
-          ]
-        },
         "strop_engine::editor::jumps::closed::JumpRequest": {
           "kind": "struct",
           "variants": [
@@ -16814,56 +16667,6 @@
                   "adt_paths": [
                     "std::option::Option"
                   ]
-                }
-              ]
-            }
-          ]
-        },
-        "strop_engine::editor::matching::MatchKey": {
-          "kind": "struct",
-          "variants": [
-            {
-              "name": "MatchKey",
-              "fields": [
-                {
-                  "name": "target",
-                  "ty": "editor::analysis::AnalysisTarget",
-                  "adt_paths": [
-                    "strop_engine::editor::analysis::AnalysisTarget"
-                  ]
-                },
-                {
-                  "name": "revision",
-                  "ty": "strop_core::id::BufferRevision",
-                  "adt_paths": [
-                    "strop_core::id::BufferRevision"
-                  ]
-                },
-                {
-                  "name": "caret",
-                  "ty": "usize"
-                },
-                {
-                  "name": "insert",
-                  "ty": "bool"
-                }
-              ]
-            }
-          ]
-        },
-        "strop_engine::editor::matching::PairMatch": {
-          "kind": "struct",
-          "variants": [
-            {
-              "name": "PairMatch",
-              "fields": [
-                {
-                  "name": "first",
-                  "ty": "usize"
-                },
-                {
-                  "name": "second",
-                  "ty": "usize"
                 }
               ]
             }
@@ -17701,9 +17504,9 @@
               "fields": [
                 {
                   "name": "0",
-                  "ty": "editor::structural_indent::source::Batch",
+                  "ty": "world::structural_indent::Batch",
                   "adt_paths": [
-                    "strop_engine::editor::structural_indent::source::Batch"
+                    "strop_engine::world::structural_indent::Batch"
                   ]
                 }
               ]
@@ -17745,12 +17548,12 @@
                 },
                 {
                   "name": "indentation",
-                  "ty": "std::option::Option<std::vec::Vec<editor::structural_indent::Edit>>",
+                  "ty": "std::option::Option<std::vec::Vec<world::structural_indent::Edit>>",
                   "adt_paths": [
                     "std::alloc::Global",
                     "std::option::Option",
                     "std::vec::Vec",
-                    "strop_engine::editor::structural_indent::Edit"
+                    "strop_engine::world::structural_indent::Edit"
                   ]
                 },
                 {
@@ -17833,344 +17636,6 @@
                 {
                   "name": "tab",
                   "ty": "usize"
-                }
-              ]
-            }
-          ]
-        },
-        "strop_engine::editor::shell::jobs::ProcessOutput": {
-          "kind": "struct",
-          "variants": [
-            {
-              "name": "ProcessOutput",
-              "fields": [
-                {
-                  "name": "stdout",
-                  "ty": "std::string::String",
-                  "adt_paths": [
-                    "std::string::String"
-                  ]
-                },
-                {
-                  "name": "stderr",
-                  "ty": "std::string::String",
-                  "adt_paths": [
-                    "std::string::String"
-                  ]
-                }
-              ]
-            }
-          ]
-        },
-        "strop_engine::editor::shell::jobs::ShellKey": {
-          "kind": "enum",
-          "variants": [
-            {
-              "name": "Display",
-              "fields": [
-                {
-                  "name": "origin",
-                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
-                  "adt_paths": [
-                    "strop_core::id::DocumentKind",
-                    "strop_core::id::Id"
-                  ]
-                },
-                {
-                  "name": "revision",
-                  "ty": "strop_core::id::BufferRevision",
-                  "adt_paths": [
-                    "strop_core::id::BufferRevision"
-                  ]
-                },
-                {
-                  "name": "focus",
-                  "ty": "strop_core::worker::WorkerId",
-                  "adt_paths": [
-                    "strop_core::worker::WorkerId"
-                  ]
-                }
-              ]
-            },
-            {
-              "name": "Pipe",
-              "fields": [
-                {
-                  "name": "document",
-                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
-                  "adt_paths": [
-                    "strop_core::id::DocumentKind",
-                    "strop_core::id::Id"
-                  ]
-                },
-                {
-                  "name": "revision",
-                  "ty": "strop_core::id::BufferRevision",
-                  "adt_paths": [
-                    "strop_core::id::BufferRevision"
-                  ]
-                },
-                {
-                  "name": "start",
-                  "ty": "usize"
-                },
-                {
-                  "name": "end",
-                  "ty": "usize"
-                }
-              ]
-            },
-            {
-              "name": "Read",
-              "fields": [
-                {
-                  "name": "document",
-                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
-                  "adt_paths": [
-                    "strop_core::id::DocumentKind",
-                    "strop_core::id::Id"
-                  ]
-                },
-                {
-                  "name": "revision",
-                  "ty": "strop_core::id::BufferRevision",
-                  "adt_paths": [
-                    "strop_core::id::BufferRevision"
-                  ]
-                },
-                {
-                  "name": "at",
-                  "ty": "usize"
-                }
-              ]
-            }
-          ]
-        },
-        "strop_engine::editor::structural_indent::Edit": {
-          "kind": "struct",
-          "variants": [
-            {
-              "name": "Edit",
-              "fields": [
-                {
-                  "name": "cursor",
-                  "ty": "strop_core::id::ByteOffset",
-                  "adt_paths": [
-                    "strop_core::id::ByteOffset"
-                  ]
-                },
-                {
-                  "name": "start",
-                  "ty": "strop_core::id::ByteOffset",
-                  "adt_paths": [
-                    "strop_core::id::ByteOffset"
-                  ]
-                },
-                {
-                  "name": "end",
-                  "ty": "strop_core::id::ByteOffset",
-                  "adt_paths": [
-                    "strop_core::id::ByteOffset"
-                  ]
-                },
-                {
-                  "name": "text",
-                  "ty": "std::string::String",
-                  "adt_paths": [
-                    "std::string::String"
-                  ]
-                },
-                {
-                  "name": "landing",
-                  "ty": "usize"
-                }
-              ]
-            }
-          ]
-        },
-        "strop_engine::editor::structural_indent::Request": {
-          "kind": "struct",
-          "variants": [
-            {
-              "name": "Request",
-              "fields": [
-                {
-                  "name": "trigger",
-                  "ty": "editor::structural_indent::Trigger",
-                  "adt_paths": [
-                    "strop_engine::editor::structural_indent::Trigger"
-                  ]
-                },
-                {
-                  "name": "language",
-                  "ty": "std::option::Option<strop_syntax::languages::LanguageId>",
-                  "adt_paths": [
-                    "std::option::Option",
-                    "strop_syntax::languages::LanguageId"
-                  ]
-                },
-                {
-                  "name": "colons",
-                  "ty": "strop_syntax::ColonPolicy",
-                  "adt_paths": [
-                    "strop_syntax::ColonPolicy"
-                  ]
-                },
-                {
-                  "name": "electric_labels",
-                  "ty": "bool"
-                },
-                {
-                  "name": "unit",
-                  "ty": "std::string::String",
-                  "adt_paths": [
-                    "std::string::String"
-                  ]
-                },
-                {
-                  "name": "newline",
-                  "ty": "std::string::String",
-                  "adt_paths": [
-                    "std::string::String"
-                  ]
-                }
-              ]
-            }
-          ]
-        },
-        "strop_engine::editor::structural_indent::Trigger": {
-          "kind": "enum",
-          "variants": [
-            {
-              "name": "Enter",
-              "fields": []
-            },
-            {
-              "name": "Closer",
-              "fields": [
-                {
-                  "name": "0",
-                  "ty": "strop_syntax::DelimiterKind",
-                  "adt_paths": [
-                    "strop_syntax::DelimiterKind"
-                  ]
-                }
-              ]
-            },
-            {
-              "name": "Label",
-              "fields": []
-            },
-            {
-              "name": "Below",
-              "fields": []
-            },
-            {
-              "name": "Above",
-              "fields": []
-            }
-          ]
-        },
-        "strop_engine::editor::structural_indent::source::Batch": {
-          "kind": "struct",
-          "variants": [
-            {
-              "name": "Batch",
-              "fields": [
-                {
-                  "name": "trigger",
-                  "ty": "editor::structural_indent::Trigger",
-                  "adt_paths": [
-                    "strop_engine::editor::structural_indent::Trigger"
-                  ]
-                },
-                {
-                  "name": "sources",
-                  "ty": "std::vec::Vec<editor::structural_indent::source::Source>",
-                  "adt_paths": [
-                    "std::alloc::Global",
-                    "std::vec::Vec",
-                    "strop_engine::editor::structural_indent::source::Source"
-                  ]
-                }
-              ]
-            }
-          ]
-        },
-        "strop_engine::editor::structural_indent::source::Mapping": {
-          "kind": "struct",
-          "variants": [
-            {
-              "name": "Mapping",
-              "fields": [
-                {
-                  "name": "source",
-                  "ty": "strop_core::id::ByteOffset",
-                  "adt_paths": [
-                    "strop_core::id::ByteOffset"
-                  ]
-                },
-                {
-                  "name": "view",
-                  "ty": "strop_core::id::ByteOffset",
-                  "adt_paths": [
-                    "strop_core::id::ByteOffset"
-                  ]
-                },
-                {
-                  "name": "first",
-                  "ty": "strop_core::id::ByteOffset",
-                  "adt_paths": [
-                    "strop_core::id::ByteOffset"
-                  ]
-                },
-                {
-                  "name": "last",
-                  "ty": "strop_core::id::ByteOffset",
-                  "adt_paths": [
-                    "strop_core::id::ByteOffset"
-                  ]
-                }
-              ]
-            }
-          ]
-        },
-        "strop_engine::editor::structural_indent::source::Source": {
-          "kind": "struct",
-          "variants": [
-            {
-              "name": "Source",
-              "fields": [
-                {
-                  "name": "document",
-                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
-                  "adt_paths": [
-                    "strop_core::id::DocumentKind",
-                    "strop_core::id::Id"
-                  ]
-                },
-                {
-                  "name": "revision",
-                  "ty": "strop_core::id::BufferRevision",
-                  "adt_paths": [
-                    "strop_core::id::BufferRevision"
-                  ]
-                },
-                {
-                  "name": "request",
-                  "ty": "editor::structural_indent::Request",
-                  "adt_paths": [
-                    "strop_engine::editor::structural_indent::Request"
-                  ]
-                },
-                {
-                  "name": "mappings",
-                  "ty": "std::vec::Vec<editor::structural_indent::source::Mapping>",
-                  "adt_paths": [
-                    "std::alloc::Global",
-                    "std::vec::Vec",
-                    "strop_engine::editor::structural_indent::source::Mapping"
-                  ]
                 }
               ]
             }
@@ -18466,6 +17931,185 @@
                   "adt_paths": [
                     "strop_core::workspace::RemoteLocation"
                   ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::reducers::files::directory::DirectoryTask": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Filter",
+              "fields": []
+            },
+            {
+              "name": "Reload",
+              "fields": []
+            }
+          ]
+        },
+        "strop_engine::reducers::files::directory::FilterKey": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "FilterKey",
+              "fields": [
+                {
+                  "name": "document",
+                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
+                  "adt_paths": [
+                    "strop_core::id::DocumentKind",
+                    "strop_core::id::Id"
+                  ]
+                },
+                {
+                  "name": "revision",
+                  "ty": "strop_core::id::BufferRevision",
+                  "adt_paths": [
+                    "strop_core::id::BufferRevision"
+                  ]
+                },
+                {
+                  "name": "location",
+                  "ty": "strop_core::workspace::ResourceLocation",
+                  "adt_paths": [
+                    "strop_core::workspace::ResourceLocation"
+                  ]
+                },
+                {
+                  "name": "query",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "focus",
+                  "ty": "u64"
+                },
+                {
+                  "name": "task",
+                  "ty": "reducers::files::directory::DirectoryTask",
+                  "adt_paths": [
+                    "strop_engine::reducers::files::directory::DirectoryTask"
+                  ]
+                },
+                {
+                  "name": "draft",
+                  "ty": "std::option::Option<strop_core::worker::WorkerId>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "strop_core::worker::WorkerId"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::reducers::shell::jobs::ProcessOutput": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "ProcessOutput",
+              "fields": [
+                {
+                  "name": "stdout",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "stderr",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::reducers::shell::jobs::ShellKey": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Display",
+              "fields": [
+                {
+                  "name": "origin",
+                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
+                  "adt_paths": [
+                    "strop_core::id::DocumentKind",
+                    "strop_core::id::Id"
+                  ]
+                },
+                {
+                  "name": "revision",
+                  "ty": "strop_core::id::BufferRevision",
+                  "adt_paths": [
+                    "strop_core::id::BufferRevision"
+                  ]
+                },
+                {
+                  "name": "focus",
+                  "ty": "strop_core::worker::WorkerId",
+                  "adt_paths": [
+                    "strop_core::worker::WorkerId"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Pipe",
+              "fields": [
+                {
+                  "name": "document",
+                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
+                  "adt_paths": [
+                    "strop_core::id::DocumentKind",
+                    "strop_core::id::Id"
+                  ]
+                },
+                {
+                  "name": "revision",
+                  "ty": "strop_core::id::BufferRevision",
+                  "adt_paths": [
+                    "strop_core::id::BufferRevision"
+                  ]
+                },
+                {
+                  "name": "start",
+                  "ty": "usize"
+                },
+                {
+                  "name": "end",
+                  "ty": "usize"
+                }
+              ]
+            },
+            {
+              "name": "Read",
+              "fields": [
+                {
+                  "name": "document",
+                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
+                  "adt_paths": [
+                    "strop_core::id::DocumentKind",
+                    "strop_core::id::Id"
+                  ]
+                },
+                {
+                  "name": "revision",
+                  "ty": "strop_core::id::BufferRevision",
+                  "adt_paths": [
+                    "strop_core::id::BufferRevision"
+                  ]
+                },
+                {
+                  "name": "at",
+                  "ty": "usize"
                 }
               ]
             }
@@ -19315,6 +18959,362 @@
                   "ty": "bool"
                 }
               ]
+            }
+          ]
+        },
+        "strop_engine::world::jumps::JumpRecord": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "JumpRecord",
+              "fields": [
+                {
+                  "name": "document",
+                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
+                  "adt_paths": [
+                    "strop_core::id::DocumentKind",
+                    "strop_core::id::Id"
+                  ]
+                },
+                {
+                  "name": "offset",
+                  "ty": "usize"
+                },
+                {
+                  "name": "view_top",
+                  "ty": "usize"
+                },
+                {
+                  "name": "hscroll",
+                  "ty": "strop_core::id::DisplayColumn",
+                  "adt_paths": [
+                    "strop_core::id::DisplayColumn"
+                  ]
+                },
+                {
+                  "name": "anchor",
+                  "ty": "usize"
+                },
+                {
+                  "name": "extras",
+                  "ty": "std::vec::Vec<strop_core::selection::Selection>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "strop_core::selection::Selection"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::world::matching::AnalysisTarget": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Document",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
+                  "adt_paths": [
+                    "strop_core::id::DocumentKind",
+                    "strop_core::id::Id"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Preview",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "strop_core::workspace::ResourceLocation",
+                  "adt_paths": [
+                    "strop_core::workspace::ResourceLocation"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::world::matching::MatchKey": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "MatchKey",
+              "fields": [
+                {
+                  "name": "target",
+                  "ty": "world::matching::AnalysisTarget",
+                  "adt_paths": [
+                    "strop_engine::world::matching::AnalysisTarget"
+                  ]
+                },
+                {
+                  "name": "revision",
+                  "ty": "strop_core::id::BufferRevision",
+                  "adt_paths": [
+                    "strop_core::id::BufferRevision"
+                  ]
+                },
+                {
+                  "name": "caret",
+                  "ty": "usize"
+                },
+                {
+                  "name": "insert",
+                  "ty": "bool"
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::world::matching::PairMatch": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "PairMatch",
+              "fields": [
+                {
+                  "name": "first",
+                  "ty": "usize"
+                },
+                {
+                  "name": "second",
+                  "ty": "usize"
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::world::structural_indent::Batch": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Batch",
+              "fields": [
+                {
+                  "name": "trigger",
+                  "ty": "world::structural_indent::Trigger",
+                  "adt_paths": [
+                    "strop_engine::world::structural_indent::Trigger"
+                  ]
+                },
+                {
+                  "name": "sources",
+                  "ty": "std::vec::Vec<world::structural_indent::Source>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "strop_engine::world::structural_indent::Source"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::world::structural_indent::Edit": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Edit",
+              "fields": [
+                {
+                  "name": "cursor",
+                  "ty": "strop_core::id::ByteOffset",
+                  "adt_paths": [
+                    "strop_core::id::ByteOffset"
+                  ]
+                },
+                {
+                  "name": "start",
+                  "ty": "strop_core::id::ByteOffset",
+                  "adt_paths": [
+                    "strop_core::id::ByteOffset"
+                  ]
+                },
+                {
+                  "name": "end",
+                  "ty": "strop_core::id::ByteOffset",
+                  "adt_paths": [
+                    "strop_core::id::ByteOffset"
+                  ]
+                },
+                {
+                  "name": "text",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "landing",
+                  "ty": "usize"
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::world::structural_indent::Mapping": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Mapping",
+              "fields": [
+                {
+                  "name": "source",
+                  "ty": "strop_core::id::ByteOffset",
+                  "adt_paths": [
+                    "strop_core::id::ByteOffset"
+                  ]
+                },
+                {
+                  "name": "view",
+                  "ty": "strop_core::id::ByteOffset",
+                  "adt_paths": [
+                    "strop_core::id::ByteOffset"
+                  ]
+                },
+                {
+                  "name": "first",
+                  "ty": "strop_core::id::ByteOffset",
+                  "adt_paths": [
+                    "strop_core::id::ByteOffset"
+                  ]
+                },
+                {
+                  "name": "last",
+                  "ty": "strop_core::id::ByteOffset",
+                  "adt_paths": [
+                    "strop_core::id::ByteOffset"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::world::structural_indent::Request": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Request",
+              "fields": [
+                {
+                  "name": "trigger",
+                  "ty": "world::structural_indent::Trigger",
+                  "adt_paths": [
+                    "strop_engine::world::structural_indent::Trigger"
+                  ]
+                },
+                {
+                  "name": "language",
+                  "ty": "std::option::Option<strop_syntax::languages::LanguageId>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "strop_syntax::languages::LanguageId"
+                  ]
+                },
+                {
+                  "name": "colons",
+                  "ty": "strop_syntax::ColonPolicy",
+                  "adt_paths": [
+                    "strop_syntax::ColonPolicy"
+                  ]
+                },
+                {
+                  "name": "electric_labels",
+                  "ty": "bool"
+                },
+                {
+                  "name": "unit",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "newline",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::world::structural_indent::Source": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Source",
+              "fields": [
+                {
+                  "name": "document",
+                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
+                  "adt_paths": [
+                    "strop_core::id::DocumentKind",
+                    "strop_core::id::Id"
+                  ]
+                },
+                {
+                  "name": "revision",
+                  "ty": "strop_core::id::BufferRevision",
+                  "adt_paths": [
+                    "strop_core::id::BufferRevision"
+                  ]
+                },
+                {
+                  "name": "request",
+                  "ty": "world::structural_indent::Request",
+                  "adt_paths": [
+                    "strop_engine::world::structural_indent::Request"
+                  ]
+                },
+                {
+                  "name": "mappings",
+                  "ty": "std::vec::Vec<world::structural_indent::Mapping>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "strop_engine::world::structural_indent::Mapping"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::world::structural_indent::Trigger": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Enter",
+              "fields": []
+            },
+            {
+              "name": "Closer",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "strop_syntax::DelimiterKind",
+                  "adt_paths": [
+                    "strop_syntax::DelimiterKind"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Label",
+              "fields": []
+            },
+            {
+              "name": "Below",
+              "fields": []
+            },
+            {
+              "name": "Above",
+              "fields": []
             }
           ]
         },
@@ -21328,7 +21328,7 @@
       ]
     },
     "strop_engine::editor::trace::drive::Action": {
-      "sha256": "4259fdeb9c2c649ad917d5af3c371b49c14f3ef067a5cb291005cad5c331f380",
+      "sha256": "95ccb8dfec851232a4556a23073e74cfb0c755b4d2b8f0810ce9888df2f04c37",
       "covered_adts": {
         "strop_core::frontend_input::Input": {
           "kind": "enum",
@@ -23265,14 +23265,14 @@
               "fields": [
                 {
                   "name": "0",
-                  "ty": "std::boxed::Box<strop_core::worker::Completion<editor::matching::MatchKey, std::option::Option<editor::matching::PairMatch>>>",
+                  "ty": "std::boxed::Box<strop_core::worker::Completion<world::matching::MatchKey, std::option::Option<world::matching::PairMatch>>>",
                   "adt_paths": [
                     "std::alloc::Global",
                     "std::boxed::Box",
                     "std::option::Option",
                     "strop_core::worker::Completion",
-                    "strop_engine::editor::matching::MatchKey",
-                    "strop_engine::editor::matching::PairMatch"
+                    "strop_engine::world::matching::MatchKey",
+                    "strop_engine::world::matching::PairMatch"
                   ]
                 }
               ]
@@ -23328,9 +23328,9 @@
               "fields": [
                 {
                   "name": "target",
-                  "ty": "editor::analysis::AnalysisTarget",
+                  "ty": "world::matching::AnalysisTarget",
                   "adt_paths": [
-                    "strop_engine::editor::analysis::AnalysisTarget"
+                    "strop_engine::world::matching::AnalysisTarget"
                   ]
                 },
                 {
@@ -23378,36 +23378,6 @@
                   "adt_paths": [
                     "std::option::Option",
                     "strop_grammar::CompiledQuery"
-                  ]
-                }
-              ]
-            }
-          ]
-        },
-        "strop_engine::editor::analysis::AnalysisTarget": {
-          "kind": "enum",
-          "variants": [
-            {
-              "name": "Document",
-              "fields": [
-                {
-                  "name": "0",
-                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
-                  "adt_paths": [
-                    "strop_core::id::DocumentKind",
-                    "strop_core::id::Id"
-                  ]
-                }
-              ]
-            },
-            {
-              "name": "Preview",
-              "fields": [
-                {
-                  "name": "0",
-                  "ty": "strop_core::workspace::ResourceLocation",
-                  "adt_paths": [
-                    "strop_core::workspace::ResourceLocation"
                   ]
                 }
               ]
@@ -23591,77 +23561,6 @@
             }
           ]
         },
-        "strop_engine::editor::directory::DirectoryTask": {
-          "kind": "enum",
-          "variants": [
-            {
-              "name": "Filter",
-              "fields": []
-            },
-            {
-              "name": "Reload",
-              "fields": []
-            }
-          ]
-        },
-        "strop_engine::editor::directory::FilterKey": {
-          "kind": "struct",
-          "variants": [
-            {
-              "name": "FilterKey",
-              "fields": [
-                {
-                  "name": "document",
-                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
-                  "adt_paths": [
-                    "strop_core::id::DocumentKind",
-                    "strop_core::id::Id"
-                  ]
-                },
-                {
-                  "name": "revision",
-                  "ty": "strop_core::id::BufferRevision",
-                  "adt_paths": [
-                    "strop_core::id::BufferRevision"
-                  ]
-                },
-                {
-                  "name": "location",
-                  "ty": "strop_core::workspace::ResourceLocation",
-                  "adt_paths": [
-                    "strop_core::workspace::ResourceLocation"
-                  ]
-                },
-                {
-                  "name": "query",
-                  "ty": "std::string::String",
-                  "adt_paths": [
-                    "std::string::String"
-                  ]
-                },
-                {
-                  "name": "focus",
-                  "ty": "u64"
-                },
-                {
-                  "name": "task",
-                  "ty": "editor::directory::DirectoryTask",
-                  "adt_paths": [
-                    "strop_engine::editor::directory::DirectoryTask"
-                  ]
-                },
-                {
-                  "name": "draft",
-                  "ty": "std::option::Option<strop_core::worker::WorkerId>",
-                  "adt_paths": [
-                    "std::option::Option",
-                    "strop_core::worker::WorkerId"
-                  ]
-                }
-              ]
-            }
-          ]
-        },
         "strop_engine::editor::document::Document": {
           "kind": "struct",
           "variants": [
@@ -23738,10 +23637,10 @@
                 },
                 {
                   "name": "last_view",
-                  "ty": "std::option::Option<editor::jumps::JumpRecord>",
+                  "ty": "std::option::Option<world::jumps::JumpRecord>",
                   "adt_paths": [
                     "std::option::Option",
-                    "strop_engine::editor::jumps::JumpRecord"
+                    "strop_engine::world::jumps::JumpRecord"
                   ]
                 }
               ]
@@ -23844,10 +23743,10 @@
                 },
                 {
                   "name": "return_to",
-                  "ty": "std::option::Option<editor::jumps::JumpRecord>",
+                  "ty": "std::option::Option<world::jumps::JumpRecord>",
                   "adt_paths": [
                     "std::option::Option",
-                    "strop_engine::editor::jumps::JumpRecord"
+                    "strop_engine::world::jumps::JumpRecord"
                   ]
                 },
                 {
@@ -24010,10 +23909,10 @@
                 },
                 {
                   "name": "return_to",
-                  "ty": "std::option::Option<editor::jumps::JumpRecord>",
+                  "ty": "std::option::Option<world::jumps::JumpRecord>",
                   "adt_paths": [
                     "std::option::Option",
-                    "strop_engine::editor::jumps::JumpRecord"
+                    "strop_engine::world::jumps::JumpRecord"
                   ]
                 }
               ]
@@ -24078,10 +23977,10 @@
               "fields": [
                 {
                   "name": "return_to",
-                  "ty": "std::option::Option<editor::jumps::JumpRecord>",
+                  "ty": "std::option::Option<world::jumps::JumpRecord>",
                   "adt_paths": [
                     "std::option::Option",
-                    "strop_engine::editor::jumps::JumpRecord"
+                    "strop_engine::world::jumps::JumpRecord"
                   ]
                 }
               ]
@@ -24100,10 +23999,10 @@
                 },
                 {
                   "name": "return_to",
-                  "ty": "std::option::Option<editor::jumps::JumpRecord>",
+                  "ty": "std::option::Option<world::jumps::JumpRecord>",
                   "adt_paths": [
                     "std::option::Option",
-                    "strop_engine::editor::jumps::JumpRecord"
+                    "strop_engine::world::jumps::JumpRecord"
                   ]
                 }
               ]
@@ -24166,10 +24065,10 @@
                 },
                 {
                   "name": "return_to",
-                  "ty": "std::option::Option<editor::jumps::JumpRecord>",
+                  "ty": "std::option::Option<world::jumps::JumpRecord>",
                   "adt_paths": [
                     "std::option::Option",
-                    "strop_engine::editor::jumps::JumpRecord"
+                    "strop_engine::world::jumps::JumpRecord"
                   ]
                 }
               ]
@@ -24186,10 +24085,10 @@
                 },
                 {
                   "name": "return_to",
-                  "ty": "std::option::Option<editor::jumps::JumpRecord>",
+                  "ty": "std::option::Option<world::jumps::JumpRecord>",
                   "adt_paths": [
                     "std::option::Option",
-                    "strop_engine::editor::jumps::JumpRecord"
+                    "strop_engine::world::jumps::JumpRecord"
                   ]
                 }
               ]
@@ -24222,10 +24121,10 @@
                 },
                 {
                   "name": "return_to",
-                  "ty": "std::option::Option<editor::jumps::JumpRecord>",
+                  "ty": "std::option::Option<world::jumps::JumpRecord>",
                   "adt_paths": [
                     "std::option::Option",
-                    "strop_engine::editor::jumps::JumpRecord"
+                    "strop_engine::world::jumps::JumpRecord"
                   ]
                 }
               ]
@@ -24242,10 +24141,10 @@
                 },
                 {
                   "name": "return_to",
-                  "ty": "std::option::Option<editor::jumps::JumpRecord>",
+                  "ty": "std::option::Option<world::jumps::JumpRecord>",
                   "adt_paths": [
                     "std::option::Option",
-                    "strop_engine::editor::jumps::JumpRecord"
+                    "strop_engine::world::jumps::JumpRecord"
                   ]
                 }
               ]
@@ -24317,11 +24216,11 @@
               "fields": [
                 {
                   "name": "0",
-                  "ty": "strop_core::worker::Completion<editor::shell::jobs::ShellKey, editor::shell::jobs::ProcessOutput>",
+                  "ty": "strop_core::worker::Completion<reducers::shell::jobs::ShellKey, reducers::shell::jobs::ProcessOutput>",
                   "adt_paths": [
                     "strop_core::worker::Completion",
-                    "strop_engine::editor::shell::jobs::ProcessOutput",
-                    "strop_engine::editor::shell::jobs::ShellKey"
+                    "strop_engine::reducers::shell::jobs::ProcessOutput",
+                    "strop_engine::reducers::shell::jobs::ShellKey"
                   ]
                 }
               ]
@@ -26523,13 +26422,13 @@
               "fields": [
                 {
                   "name": "0",
-                  "ty": "std::boxed::Box<strop_core::worker::Completion<editor::directory::FilterKey, editor::io::Opened>>",
+                  "ty": "std::boxed::Box<strop_core::worker::Completion<reducers::files::directory::FilterKey, editor::io::Opened>>",
                   "adt_paths": [
                     "std::alloc::Global",
                     "std::boxed::Box",
                     "strop_core::worker::Completion",
-                    "strop_engine::editor::directory::FilterKey",
-                    "strop_engine::editor::io::Opened"
+                    "strop_engine::editor::io::Opened",
+                    "strop_engine::reducers::files::directory::FilterKey"
                   ]
                 }
               ]
@@ -27177,52 +27076,6 @@
             }
           ]
         },
-        "strop_engine::editor::jumps::JumpRecord": {
-          "kind": "struct",
-          "variants": [
-            {
-              "name": "JumpRecord",
-              "fields": [
-                {
-                  "name": "document",
-                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
-                  "adt_paths": [
-                    "strop_core::id::DocumentKind",
-                    "strop_core::id::Id"
-                  ]
-                },
-                {
-                  "name": "offset",
-                  "ty": "usize"
-                },
-                {
-                  "name": "view_top",
-                  "ty": "usize"
-                },
-                {
-                  "name": "hscroll",
-                  "ty": "strop_core::id::DisplayColumn",
-                  "adt_paths": [
-                    "strop_core::id::DisplayColumn"
-                  ]
-                },
-                {
-                  "name": "anchor",
-                  "ty": "usize"
-                },
-                {
-                  "name": "extras",
-                  "ty": "std::vec::Vec<strop_core::selection::Selection>",
-                  "adt_paths": [
-                    "std::alloc::Global",
-                    "std::vec::Vec",
-                    "strop_core::selection::Selection"
-                  ]
-                }
-              ]
-            }
-          ]
-        },
         "strop_engine::editor::jumps::closed::JumpRequest": {
           "kind": "struct",
           "variants": [
@@ -27493,56 +27346,6 @@
                   "adt_paths": [
                     "std::option::Option"
                   ]
-                }
-              ]
-            }
-          ]
-        },
-        "strop_engine::editor::matching::MatchKey": {
-          "kind": "struct",
-          "variants": [
-            {
-              "name": "MatchKey",
-              "fields": [
-                {
-                  "name": "target",
-                  "ty": "editor::analysis::AnalysisTarget",
-                  "adt_paths": [
-                    "strop_engine::editor::analysis::AnalysisTarget"
-                  ]
-                },
-                {
-                  "name": "revision",
-                  "ty": "strop_core::id::BufferRevision",
-                  "adt_paths": [
-                    "strop_core::id::BufferRevision"
-                  ]
-                },
-                {
-                  "name": "caret",
-                  "ty": "usize"
-                },
-                {
-                  "name": "insert",
-                  "ty": "bool"
-                }
-              ]
-            }
-          ]
-        },
-        "strop_engine::editor::matching::PairMatch": {
-          "kind": "struct",
-          "variants": [
-            {
-              "name": "PairMatch",
-              "fields": [
-                {
-                  "name": "first",
-                  "ty": "usize"
-                },
-                {
-                  "name": "second",
-                  "ty": "usize"
                 }
               ]
             }
@@ -28380,9 +28183,9 @@
               "fields": [
                 {
                   "name": "0",
-                  "ty": "editor::structural_indent::source::Batch",
+                  "ty": "world::structural_indent::Batch",
                   "adt_paths": [
-                    "strop_engine::editor::structural_indent::source::Batch"
+                    "strop_engine::world::structural_indent::Batch"
                   ]
                 }
               ]
@@ -28424,12 +28227,12 @@
                 },
                 {
                   "name": "indentation",
-                  "ty": "std::option::Option<std::vec::Vec<editor::structural_indent::Edit>>",
+                  "ty": "std::option::Option<std::vec::Vec<world::structural_indent::Edit>>",
                   "adt_paths": [
                     "std::alloc::Global",
                     "std::option::Option",
                     "std::vec::Vec",
-                    "strop_engine::editor::structural_indent::Edit"
+                    "strop_engine::world::structural_indent::Edit"
                   ]
                 },
                 {
@@ -28512,344 +28315,6 @@
                 {
                   "name": "tab",
                   "ty": "usize"
-                }
-              ]
-            }
-          ]
-        },
-        "strop_engine::editor::shell::jobs::ProcessOutput": {
-          "kind": "struct",
-          "variants": [
-            {
-              "name": "ProcessOutput",
-              "fields": [
-                {
-                  "name": "stdout",
-                  "ty": "std::string::String",
-                  "adt_paths": [
-                    "std::string::String"
-                  ]
-                },
-                {
-                  "name": "stderr",
-                  "ty": "std::string::String",
-                  "adt_paths": [
-                    "std::string::String"
-                  ]
-                }
-              ]
-            }
-          ]
-        },
-        "strop_engine::editor::shell::jobs::ShellKey": {
-          "kind": "enum",
-          "variants": [
-            {
-              "name": "Display",
-              "fields": [
-                {
-                  "name": "origin",
-                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
-                  "adt_paths": [
-                    "strop_core::id::DocumentKind",
-                    "strop_core::id::Id"
-                  ]
-                },
-                {
-                  "name": "revision",
-                  "ty": "strop_core::id::BufferRevision",
-                  "adt_paths": [
-                    "strop_core::id::BufferRevision"
-                  ]
-                },
-                {
-                  "name": "focus",
-                  "ty": "strop_core::worker::WorkerId",
-                  "adt_paths": [
-                    "strop_core::worker::WorkerId"
-                  ]
-                }
-              ]
-            },
-            {
-              "name": "Pipe",
-              "fields": [
-                {
-                  "name": "document",
-                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
-                  "adt_paths": [
-                    "strop_core::id::DocumentKind",
-                    "strop_core::id::Id"
-                  ]
-                },
-                {
-                  "name": "revision",
-                  "ty": "strop_core::id::BufferRevision",
-                  "adt_paths": [
-                    "strop_core::id::BufferRevision"
-                  ]
-                },
-                {
-                  "name": "start",
-                  "ty": "usize"
-                },
-                {
-                  "name": "end",
-                  "ty": "usize"
-                }
-              ]
-            },
-            {
-              "name": "Read",
-              "fields": [
-                {
-                  "name": "document",
-                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
-                  "adt_paths": [
-                    "strop_core::id::DocumentKind",
-                    "strop_core::id::Id"
-                  ]
-                },
-                {
-                  "name": "revision",
-                  "ty": "strop_core::id::BufferRevision",
-                  "adt_paths": [
-                    "strop_core::id::BufferRevision"
-                  ]
-                },
-                {
-                  "name": "at",
-                  "ty": "usize"
-                }
-              ]
-            }
-          ]
-        },
-        "strop_engine::editor::structural_indent::Edit": {
-          "kind": "struct",
-          "variants": [
-            {
-              "name": "Edit",
-              "fields": [
-                {
-                  "name": "cursor",
-                  "ty": "strop_core::id::ByteOffset",
-                  "adt_paths": [
-                    "strop_core::id::ByteOffset"
-                  ]
-                },
-                {
-                  "name": "start",
-                  "ty": "strop_core::id::ByteOffset",
-                  "adt_paths": [
-                    "strop_core::id::ByteOffset"
-                  ]
-                },
-                {
-                  "name": "end",
-                  "ty": "strop_core::id::ByteOffset",
-                  "adt_paths": [
-                    "strop_core::id::ByteOffset"
-                  ]
-                },
-                {
-                  "name": "text",
-                  "ty": "std::string::String",
-                  "adt_paths": [
-                    "std::string::String"
-                  ]
-                },
-                {
-                  "name": "landing",
-                  "ty": "usize"
-                }
-              ]
-            }
-          ]
-        },
-        "strop_engine::editor::structural_indent::Request": {
-          "kind": "struct",
-          "variants": [
-            {
-              "name": "Request",
-              "fields": [
-                {
-                  "name": "trigger",
-                  "ty": "editor::structural_indent::Trigger",
-                  "adt_paths": [
-                    "strop_engine::editor::structural_indent::Trigger"
-                  ]
-                },
-                {
-                  "name": "language",
-                  "ty": "std::option::Option<strop_syntax::languages::LanguageId>",
-                  "adt_paths": [
-                    "std::option::Option",
-                    "strop_syntax::languages::LanguageId"
-                  ]
-                },
-                {
-                  "name": "colons",
-                  "ty": "strop_syntax::ColonPolicy",
-                  "adt_paths": [
-                    "strop_syntax::ColonPolicy"
-                  ]
-                },
-                {
-                  "name": "electric_labels",
-                  "ty": "bool"
-                },
-                {
-                  "name": "unit",
-                  "ty": "std::string::String",
-                  "adt_paths": [
-                    "std::string::String"
-                  ]
-                },
-                {
-                  "name": "newline",
-                  "ty": "std::string::String",
-                  "adt_paths": [
-                    "std::string::String"
-                  ]
-                }
-              ]
-            }
-          ]
-        },
-        "strop_engine::editor::structural_indent::Trigger": {
-          "kind": "enum",
-          "variants": [
-            {
-              "name": "Enter",
-              "fields": []
-            },
-            {
-              "name": "Closer",
-              "fields": [
-                {
-                  "name": "0",
-                  "ty": "strop_syntax::DelimiterKind",
-                  "adt_paths": [
-                    "strop_syntax::DelimiterKind"
-                  ]
-                }
-              ]
-            },
-            {
-              "name": "Label",
-              "fields": []
-            },
-            {
-              "name": "Below",
-              "fields": []
-            },
-            {
-              "name": "Above",
-              "fields": []
-            }
-          ]
-        },
-        "strop_engine::editor::structural_indent::source::Batch": {
-          "kind": "struct",
-          "variants": [
-            {
-              "name": "Batch",
-              "fields": [
-                {
-                  "name": "trigger",
-                  "ty": "editor::structural_indent::Trigger",
-                  "adt_paths": [
-                    "strop_engine::editor::structural_indent::Trigger"
-                  ]
-                },
-                {
-                  "name": "sources",
-                  "ty": "std::vec::Vec<editor::structural_indent::source::Source>",
-                  "adt_paths": [
-                    "std::alloc::Global",
-                    "std::vec::Vec",
-                    "strop_engine::editor::structural_indent::source::Source"
-                  ]
-                }
-              ]
-            }
-          ]
-        },
-        "strop_engine::editor::structural_indent::source::Mapping": {
-          "kind": "struct",
-          "variants": [
-            {
-              "name": "Mapping",
-              "fields": [
-                {
-                  "name": "source",
-                  "ty": "strop_core::id::ByteOffset",
-                  "adt_paths": [
-                    "strop_core::id::ByteOffset"
-                  ]
-                },
-                {
-                  "name": "view",
-                  "ty": "strop_core::id::ByteOffset",
-                  "adt_paths": [
-                    "strop_core::id::ByteOffset"
-                  ]
-                },
-                {
-                  "name": "first",
-                  "ty": "strop_core::id::ByteOffset",
-                  "adt_paths": [
-                    "strop_core::id::ByteOffset"
-                  ]
-                },
-                {
-                  "name": "last",
-                  "ty": "strop_core::id::ByteOffset",
-                  "adt_paths": [
-                    "strop_core::id::ByteOffset"
-                  ]
-                }
-              ]
-            }
-          ]
-        },
-        "strop_engine::editor::structural_indent::source::Source": {
-          "kind": "struct",
-          "variants": [
-            {
-              "name": "Source",
-              "fields": [
-                {
-                  "name": "document",
-                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
-                  "adt_paths": [
-                    "strop_core::id::DocumentKind",
-                    "strop_core::id::Id"
-                  ]
-                },
-                {
-                  "name": "revision",
-                  "ty": "strop_core::id::BufferRevision",
-                  "adt_paths": [
-                    "strop_core::id::BufferRevision"
-                  ]
-                },
-                {
-                  "name": "request",
-                  "ty": "editor::structural_indent::Request",
-                  "adt_paths": [
-                    "strop_engine::editor::structural_indent::Request"
-                  ]
-                },
-                {
-                  "name": "mappings",
-                  "ty": "std::vec::Vec<editor::structural_indent::source::Mapping>",
-                  "adt_paths": [
-                    "std::alloc::Global",
-                    "std::vec::Vec",
-                    "strop_engine::editor::structural_indent::source::Mapping"
-                  ]
                 }
               ]
             }
@@ -29220,6 +28685,185 @@
                   "adt_paths": [
                     "strop_core::workspace::RemoteLocation"
                   ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::reducers::files::directory::DirectoryTask": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Filter",
+              "fields": []
+            },
+            {
+              "name": "Reload",
+              "fields": []
+            }
+          ]
+        },
+        "strop_engine::reducers::files::directory::FilterKey": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "FilterKey",
+              "fields": [
+                {
+                  "name": "document",
+                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
+                  "adt_paths": [
+                    "strop_core::id::DocumentKind",
+                    "strop_core::id::Id"
+                  ]
+                },
+                {
+                  "name": "revision",
+                  "ty": "strop_core::id::BufferRevision",
+                  "adt_paths": [
+                    "strop_core::id::BufferRevision"
+                  ]
+                },
+                {
+                  "name": "location",
+                  "ty": "strop_core::workspace::ResourceLocation",
+                  "adt_paths": [
+                    "strop_core::workspace::ResourceLocation"
+                  ]
+                },
+                {
+                  "name": "query",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "focus",
+                  "ty": "u64"
+                },
+                {
+                  "name": "task",
+                  "ty": "reducers::files::directory::DirectoryTask",
+                  "adt_paths": [
+                    "strop_engine::reducers::files::directory::DirectoryTask"
+                  ]
+                },
+                {
+                  "name": "draft",
+                  "ty": "std::option::Option<strop_core::worker::WorkerId>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "strop_core::worker::WorkerId"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::reducers::shell::jobs::ProcessOutput": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "ProcessOutput",
+              "fields": [
+                {
+                  "name": "stdout",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "stderr",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::reducers::shell::jobs::ShellKey": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Display",
+              "fields": [
+                {
+                  "name": "origin",
+                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
+                  "adt_paths": [
+                    "strop_core::id::DocumentKind",
+                    "strop_core::id::Id"
+                  ]
+                },
+                {
+                  "name": "revision",
+                  "ty": "strop_core::id::BufferRevision",
+                  "adt_paths": [
+                    "strop_core::id::BufferRevision"
+                  ]
+                },
+                {
+                  "name": "focus",
+                  "ty": "strop_core::worker::WorkerId",
+                  "adt_paths": [
+                    "strop_core::worker::WorkerId"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Pipe",
+              "fields": [
+                {
+                  "name": "document",
+                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
+                  "adt_paths": [
+                    "strop_core::id::DocumentKind",
+                    "strop_core::id::Id"
+                  ]
+                },
+                {
+                  "name": "revision",
+                  "ty": "strop_core::id::BufferRevision",
+                  "adt_paths": [
+                    "strop_core::id::BufferRevision"
+                  ]
+                },
+                {
+                  "name": "start",
+                  "ty": "usize"
+                },
+                {
+                  "name": "end",
+                  "ty": "usize"
+                }
+              ]
+            },
+            {
+              "name": "Read",
+              "fields": [
+                {
+                  "name": "document",
+                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
+                  "adt_paths": [
+                    "strop_core::id::DocumentKind",
+                    "strop_core::id::Id"
+                  ]
+                },
+                {
+                  "name": "revision",
+                  "ty": "strop_core::id::BufferRevision",
+                  "adt_paths": [
+                    "strop_core::id::BufferRevision"
+                  ]
+                },
+                {
+                  "name": "at",
+                  "ty": "usize"
                 }
               ]
             }
@@ -30069,6 +29713,362 @@
                   "ty": "bool"
                 }
               ]
+            }
+          ]
+        },
+        "strop_engine::world::jumps::JumpRecord": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "JumpRecord",
+              "fields": [
+                {
+                  "name": "document",
+                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
+                  "adt_paths": [
+                    "strop_core::id::DocumentKind",
+                    "strop_core::id::Id"
+                  ]
+                },
+                {
+                  "name": "offset",
+                  "ty": "usize"
+                },
+                {
+                  "name": "view_top",
+                  "ty": "usize"
+                },
+                {
+                  "name": "hscroll",
+                  "ty": "strop_core::id::DisplayColumn",
+                  "adt_paths": [
+                    "strop_core::id::DisplayColumn"
+                  ]
+                },
+                {
+                  "name": "anchor",
+                  "ty": "usize"
+                },
+                {
+                  "name": "extras",
+                  "ty": "std::vec::Vec<strop_core::selection::Selection>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "strop_core::selection::Selection"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::world::matching::AnalysisTarget": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Document",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
+                  "adt_paths": [
+                    "strop_core::id::DocumentKind",
+                    "strop_core::id::Id"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Preview",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "strop_core::workspace::ResourceLocation",
+                  "adt_paths": [
+                    "strop_core::workspace::ResourceLocation"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::world::matching::MatchKey": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "MatchKey",
+              "fields": [
+                {
+                  "name": "target",
+                  "ty": "world::matching::AnalysisTarget",
+                  "adt_paths": [
+                    "strop_engine::world::matching::AnalysisTarget"
+                  ]
+                },
+                {
+                  "name": "revision",
+                  "ty": "strop_core::id::BufferRevision",
+                  "adt_paths": [
+                    "strop_core::id::BufferRevision"
+                  ]
+                },
+                {
+                  "name": "caret",
+                  "ty": "usize"
+                },
+                {
+                  "name": "insert",
+                  "ty": "bool"
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::world::matching::PairMatch": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "PairMatch",
+              "fields": [
+                {
+                  "name": "first",
+                  "ty": "usize"
+                },
+                {
+                  "name": "second",
+                  "ty": "usize"
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::world::structural_indent::Batch": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Batch",
+              "fields": [
+                {
+                  "name": "trigger",
+                  "ty": "world::structural_indent::Trigger",
+                  "adt_paths": [
+                    "strop_engine::world::structural_indent::Trigger"
+                  ]
+                },
+                {
+                  "name": "sources",
+                  "ty": "std::vec::Vec<world::structural_indent::Source>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "strop_engine::world::structural_indent::Source"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::world::structural_indent::Edit": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Edit",
+              "fields": [
+                {
+                  "name": "cursor",
+                  "ty": "strop_core::id::ByteOffset",
+                  "adt_paths": [
+                    "strop_core::id::ByteOffset"
+                  ]
+                },
+                {
+                  "name": "start",
+                  "ty": "strop_core::id::ByteOffset",
+                  "adt_paths": [
+                    "strop_core::id::ByteOffset"
+                  ]
+                },
+                {
+                  "name": "end",
+                  "ty": "strop_core::id::ByteOffset",
+                  "adt_paths": [
+                    "strop_core::id::ByteOffset"
+                  ]
+                },
+                {
+                  "name": "text",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "landing",
+                  "ty": "usize"
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::world::structural_indent::Mapping": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Mapping",
+              "fields": [
+                {
+                  "name": "source",
+                  "ty": "strop_core::id::ByteOffset",
+                  "adt_paths": [
+                    "strop_core::id::ByteOffset"
+                  ]
+                },
+                {
+                  "name": "view",
+                  "ty": "strop_core::id::ByteOffset",
+                  "adt_paths": [
+                    "strop_core::id::ByteOffset"
+                  ]
+                },
+                {
+                  "name": "first",
+                  "ty": "strop_core::id::ByteOffset",
+                  "adt_paths": [
+                    "strop_core::id::ByteOffset"
+                  ]
+                },
+                {
+                  "name": "last",
+                  "ty": "strop_core::id::ByteOffset",
+                  "adt_paths": [
+                    "strop_core::id::ByteOffset"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::world::structural_indent::Request": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Request",
+              "fields": [
+                {
+                  "name": "trigger",
+                  "ty": "world::structural_indent::Trigger",
+                  "adt_paths": [
+                    "strop_engine::world::structural_indent::Trigger"
+                  ]
+                },
+                {
+                  "name": "language",
+                  "ty": "std::option::Option<strop_syntax::languages::LanguageId>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "strop_syntax::languages::LanguageId"
+                  ]
+                },
+                {
+                  "name": "colons",
+                  "ty": "strop_syntax::ColonPolicy",
+                  "adt_paths": [
+                    "strop_syntax::ColonPolicy"
+                  ]
+                },
+                {
+                  "name": "electric_labels",
+                  "ty": "bool"
+                },
+                {
+                  "name": "unit",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "newline",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::world::structural_indent::Source": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Source",
+              "fields": [
+                {
+                  "name": "document",
+                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
+                  "adt_paths": [
+                    "strop_core::id::DocumentKind",
+                    "strop_core::id::Id"
+                  ]
+                },
+                {
+                  "name": "revision",
+                  "ty": "strop_core::id::BufferRevision",
+                  "adt_paths": [
+                    "strop_core::id::BufferRevision"
+                  ]
+                },
+                {
+                  "name": "request",
+                  "ty": "world::structural_indent::Request",
+                  "adt_paths": [
+                    "strop_engine::world::structural_indent::Request"
+                  ]
+                },
+                {
+                  "name": "mappings",
+                  "ty": "std::vec::Vec<world::structural_indent::Mapping>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "strop_engine::world::structural_indent::Mapping"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::world::structural_indent::Trigger": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Enter",
+              "fields": []
+            },
+            {
+              "name": "Closer",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "strop_syntax::DelimiterKind",
+                  "adt_paths": [
+                    "strop_syntax::DelimiterKind"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Label",
+              "fields": []
+            },
+            {
+              "name": "Below",
+              "fields": []
+            },
+            {
+              "name": "Above",
+              "fields": []
             }
           ]
         },
@@ -31320,7 +31320,7 @@
       ]
     },
     "strop_engine::editor::trace::seed::DocSeed": {
-      "sha256": "825d2ba85225489fed44f3654d6f38e212d51b39e36c5fcad5b7354d0632d6d2",
+      "sha256": "97196c5b9ac1c76e602747ad6c2293b27afff038f6bc3ad4a2c7db82c9cc7e5c",
       "covered_adts": {
         "strop_core::id::DisplayColumn": {
           "kind": "struct",
@@ -31388,7 +31388,36 @@
             }
           ]
         },
-        "strop_engine::editor::jumps::JumpRecord": {
+        "strop_engine::editor::trace::seed::DocSeed": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "DocSeed",
+              "fields": [
+                {
+                  "name": "buffer",
+                  "ty": "strop_core::BufferSeed",
+                  "adt_paths": [
+                    "strop_core::BufferSeed"
+                  ]
+                },
+                {
+                  "name": "file",
+                  "ty": "bool"
+                },
+                {
+                  "name": "last_view",
+                  "ty": "std::option::Option<world::jumps::JumpRecord>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "strop_engine::world::jumps::JumpRecord"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::world::jumps::JumpRecord": {
           "kind": "struct",
           "variants": [
             {
@@ -31433,35 +31462,6 @@
               ]
             }
           ]
-        },
-        "strop_engine::editor::trace::seed::DocSeed": {
-          "kind": "struct",
-          "variants": [
-            {
-              "name": "DocSeed",
-              "fields": [
-                {
-                  "name": "buffer",
-                  "ty": "strop_core::BufferSeed",
-                  "adt_paths": [
-                    "strop_core::BufferSeed"
-                  ]
-                },
-                {
-                  "name": "file",
-                  "ty": "bool"
-                },
-                {
-                  "name": "last_view",
-                  "ty": "std::option::Option<editor::jumps::JumpRecord>",
-                  "adt_paths": [
-                    "std::option::Option",
-                    "strop_engine::editor::jumps::JumpRecord"
-                  ]
-                }
-              ]
-            }
-          ]
         }
       },
       "unfollowed_external": [
@@ -31476,7 +31476,7 @@
       ]
     },
     "strop_engine::editor::trace::seed::Seed": {
-      "sha256": "b5623a9f357c1695028d4abf34b47c4f5536fbf01f56a2652f1ac65c8f04d202",
+      "sha256": "7cb81c901c5f835b06cf9d8933ba923700163af2b109490bb3085f3d79526157",
       "covered_adts": {
         "strop_core::id::DisplayColumn": {
           "kind": "struct",
@@ -31883,243 +31883,6 @@
             }
           ]
         },
-        "strop_engine::editor::jumps::JumpList": {
-          "kind": "struct",
-          "variants": [
-            {
-              "name": "JumpList",
-              "fields": [
-                {
-                  "name": "entries",
-                  "ty": "std::vec::Vec<editor::jumps::JumpRecord>",
-                  "adt_paths": [
-                    "std::alloc::Global",
-                    "std::vec::Vec",
-                    "strop_engine::editor::jumps::JumpRecord"
-                  ]
-                },
-                {
-                  "name": "position",
-                  "ty": "std::option::Option<usize>",
-                  "adt_paths": [
-                    "std::option::Option"
-                  ]
-                },
-                {
-                  "name": "closed",
-                  "ty": "std::vec::Vec<editor::jumps::closed::ClosedJump>",
-                  "adt_paths": [
-                    "std::alloc::Global",
-                    "std::vec::Vec",
-                    "strop_engine::editor::jumps::closed::ClosedJump"
-                  ]
-                }
-              ]
-            }
-          ]
-        },
-        "strop_engine::editor::jumps::JumpRecord": {
-          "kind": "struct",
-          "variants": [
-            {
-              "name": "JumpRecord",
-              "fields": [
-                {
-                  "name": "document",
-                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
-                  "adt_paths": [
-                    "strop_core::id::DocumentKind",
-                    "strop_core::id::Id"
-                  ]
-                },
-                {
-                  "name": "offset",
-                  "ty": "usize"
-                },
-                {
-                  "name": "view_top",
-                  "ty": "usize"
-                },
-                {
-                  "name": "hscroll",
-                  "ty": "strop_core::id::DisplayColumn",
-                  "adt_paths": [
-                    "strop_core::id::DisplayColumn"
-                  ]
-                },
-                {
-                  "name": "anchor",
-                  "ty": "usize"
-                },
-                {
-                  "name": "extras",
-                  "ty": "std::vec::Vec<strop_core::selection::Selection>",
-                  "adt_paths": [
-                    "std::alloc::Global",
-                    "std::vec::Vec",
-                    "strop_core::selection::Selection"
-                  ]
-                }
-              ]
-            }
-          ]
-        },
-        "strop_engine::editor::jumps::closed::ClosedJump": {
-          "kind": "struct",
-          "variants": [
-            {
-              "name": "ClosedJump",
-              "fields": [
-                {
-                  "name": "document",
-                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
-                  "adt_paths": [
-                    "strop_core::id::DocumentKind",
-                    "strop_core::id::Id"
-                  ]
-                },
-                {
-                  "name": "offset",
-                  "ty": "usize"
-                },
-                {
-                  "name": "target",
-                  "ty": "files::FileTarget",
-                  "adt_paths": [
-                    "strop_engine::files::FileTarget"
-                  ]
-                },
-                {
-                  "name": "line",
-                  "ty": "usize"
-                },
-                {
-                  "name": "column",
-                  "ty": "usize"
-                },
-                {
-                  "name": "readonly",
-                  "ty": "std::option::Option<strop_core::ReadonlyReason>",
-                  "adt_paths": [
-                    "std::option::Option",
-                    "strop_core::ReadonlyReason"
-                  ]
-                }
-              ]
-            }
-          ]
-        },
-        "strop_engine::editor::panes::Pane": {
-          "kind": "struct",
-          "variants": [
-            {
-              "name": "Pane",
-              "fields": [
-                {
-                  "name": "doc",
-                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
-                  "adt_paths": [
-                    "strop_core::id::DocumentKind",
-                    "strop_core::id::Id"
-                  ]
-                },
-                {
-                  "name": "sels",
-                  "ty": "strop_core::selection::SelectionSet",
-                  "adt_paths": [
-                    "strop_core::selection::SelectionSet"
-                  ]
-                },
-                {
-                  "name": "view_top",
-                  "ty": "usize"
-                },
-                {
-                  "name": "hscroll",
-                  "ty": "strop_core::id::DisplayColumn",
-                  "adt_paths": [
-                    "strop_core::id::DisplayColumn"
-                  ]
-                },
-                {
-                  "name": "desired_column",
-                  "ty": "std::option::Option<strop_core::id::DisplayColumn>",
-                  "adt_paths": [
-                    "std::option::Option",
-                    "strop_core::id::DisplayColumn"
-                  ]
-                },
-                {
-                  "name": "jumps",
-                  "ty": "editor::jumps::JumpList",
-                  "adt_paths": [
-                    "strop_engine::editor::jumps::JumpList"
-                  ]
-                },
-                {
-                  "name": "seen",
-                  "ty": "std::vec::Vec<editor::jumps::JumpRecord>",
-                  "adt_paths": [
-                    "std::alloc::Global",
-                    "std::vec::Vec",
-                    "strop_engine::editor::jumps::JumpRecord"
-                  ]
-                },
-                {
-                  "name": "focused",
-                  "ty": "u64"
-                },
-                {
-                  "name": "id",
-                  "ty": "u32"
-                }
-              ]
-            }
-          ]
-        },
-        "strop_engine::editor::panes::layout::Axis": {
-          "kind": "enum",
-          "variants": [
-            {
-              "name": "Row",
-              "fields": []
-            },
-            {
-              "name": "Column",
-              "fields": []
-            }
-          ]
-        },
-        "strop_engine::editor::panes::layout::Layout": {
-          "kind": "enum",
-          "variants": [
-            {
-              "name": "Leaf",
-              "fields": []
-            },
-            {
-              "name": "Split",
-              "fields": [
-                {
-                  "name": "axis",
-                  "ty": "editor::panes::layout::Axis",
-                  "adt_paths": [
-                    "strop_engine::editor::panes::layout::Axis"
-                  ]
-                },
-                {
-                  "name": "children",
-                  "ty": "std::vec::Vec<editor::panes::layout::Layout>",
-                  "adt_paths": [
-                    "std::alloc::Global",
-                    "std::vec::Vec",
-                    "strop_engine::editor::panes::layout::Layout"
-                  ]
-                }
-              ]
-            }
-          ]
-        },
         "strop_engine::editor::picker::recent::Entry": {
           "kind": "struct",
           "variants": [
@@ -32168,77 +31931,6 @@
             }
           ]
         },
-        "strop_engine::editor::tabs::TabPage": {
-          "kind": "struct",
-          "variants": [
-            {
-              "name": "TabPage",
-              "fields": [
-                {
-                  "name": "layout",
-                  "ty": "editor::panes::layout::Layout",
-                  "adt_paths": [
-                    "strop_engine::editor::panes::layout::Layout"
-                  ]
-                },
-                {
-                  "name": "panes",
-                  "ty": "std::vec::Vec<editor::panes::Pane>",
-                  "adt_paths": [
-                    "std::alloc::Global",
-                    "std::vec::Vec",
-                    "strop_engine::editor::panes::Pane"
-                  ]
-                },
-                {
-                  "name": "active_pane",
-                  "ty": "usize"
-                },
-                {
-                  "name": "left",
-                  "ty": "u64"
-                }
-              ]
-            }
-          ]
-        },
-        "strop_engine::editor::tabs::Tabs": {
-          "kind": "struct",
-          "variants": [
-            {
-              "name": "Tabs",
-              "fields": [
-                {
-                  "name": "layout",
-                  "ty": "editor::panes::layout::Layout",
-                  "adt_paths": [
-                    "strop_engine::editor::panes::layout::Layout"
-                  ]
-                },
-                {
-                  "name": "parked",
-                  "ty": "std::vec::Vec<editor::tabs::TabPage>",
-                  "adt_paths": [
-                    "std::alloc::Global",
-                    "std::vec::Vec",
-                    "strop_engine::editor::tabs::TabPage"
-                  ]
-                },
-                {
-                  "name": "current",
-                  "ty": "usize"
-                },
-                {
-                  "name": "previous",
-                  "ty": "std::option::Option<u64>",
-                  "adt_paths": [
-                    "std::option::Option"
-                  ]
-                }
-              ]
-            }
-          ]
-        },
         "strop_engine::editor::trace::seed::DocSeed": {
           "kind": "struct",
           "variants": [
@@ -32258,10 +31950,10 @@
                 },
                 {
                   "name": "last_view",
-                  "ty": "std::option::Option<editor::jumps::JumpRecord>",
+                  "ty": "std::option::Option<world::jumps::JumpRecord>",
                   "adt_paths": [
                     "std::option::Option",
-                    "strop_engine::editor::jumps::JumpRecord"
+                    "strop_engine::world::jumps::JumpRecord"
                   ]
                 }
               ]
@@ -32288,11 +31980,11 @@
                 },
                 {
                   "name": "panes",
-                  "ty": "std::vec::Vec<editor::panes::Pane>",
+                  "ty": "std::vec::Vec<world::panes::Pane>",
                   "adt_paths": [
                     "std::alloc::Global",
                     "std::vec::Vec",
-                    "strop_engine::editor::panes::Pane"
+                    "strop_engine::world::panes::Pane"
                   ]
                 },
                 {
@@ -32311,9 +32003,9 @@
                 },
                 {
                   "name": "tabs",
-                  "ty": "editor::tabs::Tabs",
+                  "ty": "world::tabs::Tabs",
                   "adt_paths": [
-                    "strop_engine::editor::tabs::Tabs"
+                    "strop_engine::world::tabs::Tabs"
                   ]
                 },
                 {
@@ -32452,6 +32144,314 @@
             {
               "name": "Disabled",
               "fields": []
+            }
+          ]
+        },
+        "strop_engine::world::jumps::ClosedJump": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "ClosedJump",
+              "fields": [
+                {
+                  "name": "document",
+                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
+                  "adt_paths": [
+                    "strop_core::id::DocumentKind",
+                    "strop_core::id::Id"
+                  ]
+                },
+                {
+                  "name": "offset",
+                  "ty": "usize"
+                },
+                {
+                  "name": "target",
+                  "ty": "files::FileTarget",
+                  "adt_paths": [
+                    "strop_engine::files::FileTarget"
+                  ]
+                },
+                {
+                  "name": "line",
+                  "ty": "usize"
+                },
+                {
+                  "name": "column",
+                  "ty": "usize"
+                },
+                {
+                  "name": "readonly",
+                  "ty": "std::option::Option<strop_core::ReadonlyReason>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "strop_core::ReadonlyReason"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::world::jumps::JumpList": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "JumpList",
+              "fields": [
+                {
+                  "name": "entries",
+                  "ty": "std::vec::Vec<world::jumps::JumpRecord>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "strop_engine::world::jumps::JumpRecord"
+                  ]
+                },
+                {
+                  "name": "position",
+                  "ty": "std::option::Option<usize>",
+                  "adt_paths": [
+                    "std::option::Option"
+                  ]
+                },
+                {
+                  "name": "closed",
+                  "ty": "std::vec::Vec<world::jumps::ClosedJump>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "strop_engine::world::jumps::ClosedJump"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::world::jumps::JumpRecord": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "JumpRecord",
+              "fields": [
+                {
+                  "name": "document",
+                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
+                  "adt_paths": [
+                    "strop_core::id::DocumentKind",
+                    "strop_core::id::Id"
+                  ]
+                },
+                {
+                  "name": "offset",
+                  "ty": "usize"
+                },
+                {
+                  "name": "view_top",
+                  "ty": "usize"
+                },
+                {
+                  "name": "hscroll",
+                  "ty": "strop_core::id::DisplayColumn",
+                  "adt_paths": [
+                    "strop_core::id::DisplayColumn"
+                  ]
+                },
+                {
+                  "name": "anchor",
+                  "ty": "usize"
+                },
+                {
+                  "name": "extras",
+                  "ty": "std::vec::Vec<strop_core::selection::Selection>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "strop_core::selection::Selection"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::world::panes::Axis": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Row",
+              "fields": []
+            },
+            {
+              "name": "Column",
+              "fields": []
+            }
+          ]
+        },
+        "strop_engine::world::panes::Layout": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Leaf",
+              "fields": []
+            },
+            {
+              "name": "Split",
+              "fields": [
+                {
+                  "name": "axis",
+                  "ty": "world::panes::Axis",
+                  "adt_paths": [
+                    "strop_engine::world::panes::Axis"
+                  ]
+                },
+                {
+                  "name": "children",
+                  "ty": "std::vec::Vec<world::panes::Layout>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "strop_engine::world::panes::Layout"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::world::panes::Pane": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Pane",
+              "fields": [
+                {
+                  "name": "doc",
+                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
+                  "adt_paths": [
+                    "strop_core::id::DocumentKind",
+                    "strop_core::id::Id"
+                  ]
+                },
+                {
+                  "name": "sels",
+                  "ty": "strop_core::selection::SelectionSet",
+                  "adt_paths": [
+                    "strop_core::selection::SelectionSet"
+                  ]
+                },
+                {
+                  "name": "view_top",
+                  "ty": "usize"
+                },
+                {
+                  "name": "hscroll",
+                  "ty": "strop_core::id::DisplayColumn",
+                  "adt_paths": [
+                    "strop_core::id::DisplayColumn"
+                  ]
+                },
+                {
+                  "name": "desired_column",
+                  "ty": "std::option::Option<strop_core::id::DisplayColumn>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "strop_core::id::DisplayColumn"
+                  ]
+                },
+                {
+                  "name": "jumps",
+                  "ty": "world::jumps::JumpList",
+                  "adt_paths": [
+                    "strop_engine::world::jumps::JumpList"
+                  ]
+                },
+                {
+                  "name": "seen",
+                  "ty": "std::vec::Vec<world::jumps::JumpRecord>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "strop_engine::world::jumps::JumpRecord"
+                  ]
+                },
+                {
+                  "name": "focused",
+                  "ty": "u64"
+                },
+                {
+                  "name": "id",
+                  "ty": "u32"
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::world::tabs::TabPage": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "TabPage",
+              "fields": [
+                {
+                  "name": "layout",
+                  "ty": "world::panes::Layout",
+                  "adt_paths": [
+                    "strop_engine::world::panes::Layout"
+                  ]
+                },
+                {
+                  "name": "panes",
+                  "ty": "std::vec::Vec<world::panes::Pane>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "strop_engine::world::panes::Pane"
+                  ]
+                },
+                {
+                  "name": "active_pane",
+                  "ty": "usize"
+                },
+                {
+                  "name": "left",
+                  "ty": "u64"
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::world::tabs::Tabs": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Tabs",
+              "fields": [
+                {
+                  "name": "layout",
+                  "ty": "world::panes::Layout",
+                  "adt_paths": [
+                    "strop_engine::world::panes::Layout"
+                  ]
+                },
+                {
+                  "name": "parked",
+                  "ty": "std::vec::Vec<world::tabs::TabPage>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "strop_engine::world::tabs::TabPage"
+                  ]
+                },
+                {
+                  "name": "current",
+                  "ty": "usize"
+                },
+                {
+                  "name": "previous",
+                  "ty": "std::option::Option<u64>",
+                  "adt_paths": [
+                    "std::option::Option"
+                  ]
+                }
+              ]
             }
           ]
         }

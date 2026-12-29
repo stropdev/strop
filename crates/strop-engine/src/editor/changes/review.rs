@@ -446,8 +446,8 @@ impl Editor {
     }
 
     /// What `Space a` offers on the review in view, first row first.
-    pub(crate) fn review_actions(&self) -> Vec<crate::editor::actions::ReviewAction> {
-        use crate::editor::actions::ReviewAction;
+    pub(crate) fn review_actions(&self) -> Vec<crate::reducers::collect::ReviewAction> {
+        use crate::reducers::collect::ReviewAction;
         let current = self.current();
         if self.filesystem.reviews(current) {
             return vec![ReviewAction::Apply, ReviewAction::Cancel];

@@ -14,6 +14,7 @@ use strop_core::workspace::ResourceLocation;
 use strop_picker::{Item, Kind, Payload, Picker};
 
 use super::Editor;
+use crate::reducers::collect::ReviewAction;
 
 /// One row's owner.
 pub(crate) enum Entry {
@@ -25,14 +26,6 @@ pub(crate) enum Entry {
     Folder(FolderAction),
     /// An index into the language server's pending action list.
     Code(usize),
-}
-
-/// What a review in view offers; the keys do the same (`Enter`, `u`, `q`).
-#[derive(Clone, Copy)]
-pub(crate) enum ReviewAction {
-    Apply,
-    Revert,
-    Cancel,
 }
 
 /// What `Space a` offers in a folder.
@@ -48,16 +41,6 @@ impl FolderAction {
         match self {
             Self::Search => "Search in this folder",
             Self::CopyPath => "Copy path",
-        }
-    }
-}
-
-impl ReviewAction {
-    fn title(self) -> &'static str {
-        match self {
-            Self::Apply => "Apply and write the files",
-            Self::Revert => "Revert the buffers and the files",
-            Self::Cancel => "Cancel this review",
         }
     }
 }

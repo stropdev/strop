@@ -188,7 +188,7 @@ impl Editor {
     /// `o`: open a line below, auto-indented. Dot-repeat replays `o`
     /// itself, which re-derives the indent — recording it would double it.
     pub(crate) fn open_below(&mut self) {
-        let Some(edits) = self.resolve_indentation(super::super::structural_indent::Trigger::Below)
+        let Some(edits) = self.resolve_indentation(crate::world::structural_indent::Trigger::Below)
         else {
             return;
         };
@@ -202,7 +202,7 @@ impl Editor {
 
     /// `O`: open above, inheriting the current line rather than deepening it.
     pub(crate) fn open_above(&mut self) {
-        let Some(edits) = self.resolve_indentation(super::super::structural_indent::Trigger::Above)
+        let Some(edits) = self.resolve_indentation(crate::world::structural_indent::Trigger::Above)
         else {
             return;
         };

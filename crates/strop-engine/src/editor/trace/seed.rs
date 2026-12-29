@@ -12,8 +12,9 @@ use strop_core::worker::{Load, WorkerId, WorkerIds};
 use strop_core::{Buffer, BufferSeed};
 
 use crate::editor::document::DocumentSource;
-use crate::editor::tabs::Tabs;
-use crate::editor::{Document, Editor, Pane};
+use crate::editor::{Document, Editor};
+use crate::world::panes::Pane;
+use crate::world::tabs::Tabs;
 
 // Version 5 adds source-owned completion/control-key semantics. Older input
 // must never execute under a different command or acceptance contract.

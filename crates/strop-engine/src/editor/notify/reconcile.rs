@@ -8,7 +8,6 @@ use strop_core::id::DocumentId;
 use strop_core::worker::{self, Completion, Outcome};
 use strop_core::workspace::Filesystem;
 
-use super::super::directory::DirectoryTask;
 use super::super::document::ExternalChange;
 use super::super::feedback::Notice;
 use super::super::io::{IoEvent, Opened};
@@ -16,6 +15,7 @@ use super::super::DocumentSource;
 use super::super::Editor;
 use super::subscribe::reload_run;
 use super::{Record, ReloadKey, SubscribedScope};
+use crate::reducers::files::directory::DirectoryTask;
 
 impl Editor {
     /// A wake that finds the queue empty changes nothing. The producer pushes a record and then

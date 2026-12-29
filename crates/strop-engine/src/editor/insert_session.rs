@@ -2,10 +2,10 @@
 //! being walked, a block insert, the keys beyond typing, the text recorded
 //! for `.` and the count (#501, `docs/specs/state.md` `E-insert`).
 
-use super::{block, insert, snippet};
+use super::{block, insert};
 
 pub(crate) struct InsertSession {
-    pub(crate) snippet: Option<snippet::SnippetSession>,
+    pub(crate) snippet: Option<crate::world::snippet::SnippetSession>,
     /// The rows and cell edge owned by an ongoing block insert/change.
     pub(crate) block_insert_state: Option<block::BlockInsertState>,
     /// What the Insert keys beyond typing remember (`insert/keys.rs`).

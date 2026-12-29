@@ -5,8 +5,9 @@ use strop_core::frontend_input::Key;
 use strop_core::id::{ByteOffset, DisplayColumn};
 use strop_core::Range;
 
-use crate::editor::structural_indent::Edit;
-use crate::editor::{Editor, Mode};
+use crate::editor::Editor;
+use crate::world::structural_indent::Edit;
+use crate::world::Mode;
 
 /// What the Insert keys beyond typing remember between keys.
 #[derive(Debug, Default)]

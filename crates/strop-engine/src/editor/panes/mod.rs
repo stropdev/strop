@@ -6,98 +6,13 @@
 //! pane OWNS them — no sync_to/from_pane copy-back, the active pane's state
 //! is the editor's).
 
-use strop_core::id::{DisplayColumn, DocumentId};
-use strop_core::selection::SelectionSet;
+use strop_core::id::DocumentId;
 
 use super::{document::DocumentSource, feedback::Notice, Editor};
+pub use crate::world::panes::{Axis, Layout, Pane};
+pub(crate) use crate::world::panes::{CloseIntent, Closing};
 
 mod focus;
-mod layout;
-pub use layout::{Axis, Layout, Placement};
-
-/// What `:q` closes (plans/0113 §4): the owner is computed first, then
-/// acted on — not an ordered chain of tests.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Closing {
-    CommandLineWindow,
-    Buffer,
-    Pane,
-    TabPage,
-}
-
-/// Only a quit leaves the user on the refused document. `:bd N` can
-/// return to a different document, where `:q!` would discard the wrong work.
-#[derive(Clone, Copy)]
-pub(super) enum CloseIntent {
-    Quit,
-    Release,
-}
-
-/// One pane: the document it shows plus its own view state.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct Pane {
-    pub doc: strop_core::id::DocumentId,
-    pub sels: SelectionSet,
-    pub view_top: usize,
-    /// Horizontal display-cell origin (0031 R6): glyphs, overlays and
-    /// every caret project through this; fixed left margins never do.
-    pub hscroll: DisplayColumn,
-    /// Desired cell retained while vertical motions cross short/wide rows.
-    pub desired_column: Option<DisplayColumn>,
-    /// Vim jump history belongs to this window, not the document or editor.
-    #[serde(default)]
-    pub jumps: super::jumps::JumpList,
-    /// Last place in each hidden document, oldest first. Independent of jump history.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub(crate) seen: Vec<super::JumpRecord>,
-    /// When this pane last had focus (the editor's focus epoch): `ctrl-w p`
-    /// returns to the most recent other one. View-local, never persisted.
-    #[serde(skip)]
-    pub focused: u64,
-    /// This pane's identity for the process: unique, never reused, kept by
-    /// splits, closes of other panes and tab moves. Never persisted: a loaded
-    /// session gets fresh ids.
-    #[serde(skip, default = "next_id")]
-    pub id: u32,
-}
-
-/// The next pane id of this process (never reused, `u32` as the bridge's
-/// `Focus.pane`).
-fn next_id() -> u32 {
-    static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
-    NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
-}
-
-impl Pane {
-    /// A pane on `doc` from its start, keeping the jump list it came from.
-    pub(crate) fn fresh(doc: strop_core::id::DocumentId, jumps: super::jumps::JumpList) -> Self {
-        Pane {
-            doc,
-            sels: SelectionSet::default(),
-            view_top: 0,
-            hscroll: DisplayColumn::new(0),
-            desired_column: None,
-            jumps,
-            seen: Vec::new(),
-            focused: 0,
-            id: next_id(),
-        }
-    }
-
-    /// Minimal horizontal scrolling: preserve the origin unless the
-    /// caret leaves it. `width` is CONTENT width — every fixed left
-    /// margin (blame, number gutter) is excluded.
-    pub(crate) fn reveal_column(&mut self, column: DisplayColumn, width: usize) {
-        if width == 0 {
-            return;
-        }
-        if column < self.hscroll {
-            self.hscroll = column;
-        } else if column.get() - self.hscroll.get() >= width {
-            self.hscroll = DisplayColumn::new(column.get() - (width - 1));
-        }
-    }
-}
 
 impl Editor {
     /// A focus change leaves the original pane alive, so only the document
@@ -226,7 +141,7 @@ impl Editor {
         let pane = if doc == self.current() {
             // a split makes a new window: it copies the view, not the identity
             Pane {
-                id: next_id(),
+                id: crate::world::panes::next_id(),
                 seen: Vec::new(),
                 ..self.view().clone()
             }

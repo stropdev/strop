@@ -173,9 +173,9 @@ impl Index {
         // Visual's `space g` must not answer for Normal's.
         let reaches = |binding: &Binding| {
             let mode = if visual {
-                crate::editor::Mode::Visual
+                crate::world::Mode::Visual
             } else {
-                crate::editor::Mode::Normal
+                crate::world::Mode::Normal
             };
             binding
                 .sections
@@ -308,8 +308,8 @@ pub struct Hint {
 
 /// The sections whose rows a mode can reach: Insert and Terminal rows
 /// never show on a Normal-mode card, Visual sees only its own.
-pub(crate) fn sections_for(mode: crate::editor::Mode) -> &'static [&'static str] {
-    use crate::editor::Mode;
+pub(crate) fn sections_for(mode: crate::world::Mode) -> &'static [&'static str] {
+    use crate::world::Mode;
     match mode {
         Mode::Normal => &[
             "moving", "editing", "search", "leader", "panes", "git", "pickers", "cmdline",
@@ -321,7 +321,7 @@ pub(crate) fn sections_for(mode: crate::editor::Mode) -> &'static [&'static str]
 
 /// Mode-appropriate hints, including planned rows. Shortest sequences win;
 /// table order and then alternative order break ties.
-pub fn children_of(prefix: &str, mode: crate::editor::Mode) -> Vec<Hint> {
+pub fn children_of(prefix: &str, mode: crate::world::Mode) -> Vec<Hint> {
     let sections = sections_for(mode);
     let mut out: Vec<Hint> = Vec::new();
     let plen = prefix.chars().count();
@@ -353,7 +353,7 @@ pub fn children_of(prefix: &str, mode: crate::editor::Mode) -> Vec<Hint> {
 /// A surface's contextual commands (such as help's `]]`) are not
 /// document suffixes. Order the remaining hints only after expansion and
 /// precedence have selected the binding behind each one.
-pub(crate) fn card_hints(prefix: &str, mode: crate::editor::Mode) -> Vec<Hint> {
+pub(crate) fn card_hints(prefix: &str, mode: crate::world::Mode) -> Vec<Hint> {
     let mut hints = children_of(prefix, mode);
     hints.retain(|hint| !matches!(hint.binding.handler, super::Handler::Contextual));
     hints.sort_by_key(|hint| {
@@ -389,7 +389,7 @@ pub fn compat_report() -> String {
     out.push_str("\n## Pending key cards\n\nIn Normal mode, press the prefix, then a key in its group. `Space ?` gives the full descriptions.\n");
     for (prefix, name) in [(" ", "Space"), ("g", "g")] {
         let mut previous = None;
-        for hint in card_hints(prefix, crate::editor::Mode::Normal) {
+        for hint in card_hints(prefix, crate::world::Mode::Normal) {
             let group = hint.binding.group;
             if previous != Some(group) {
                 out.push_str(&format!("\n### `{name}` — {group}\n\n"));

@@ -1,69 +1,13 @@
 //! Only trail entries survive a file close. Keep the resolved namespace and
 //! coordinates, never a lease, a buffer or text from discarded edits.
-use super::{trail::Step, Editor, JumpList, JumpRecord};
+use super::{trail::Step, Editor};
 use crate::editor::{
     io::{OpenDestination, OpenIntent},
     DocumentSource,
 };
 use crate::files::FileTarget;
-use strop_core::{id::DocumentId, Buffer, ReadonlyReason};
-
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub(crate) struct ClosedJump {
-    document: DocumentId,
-    offset: usize,
-    pub(in crate::editor) target: FileTarget,
-    pub(in crate::editor) line: usize,
-    column: usize,
-    readonly: Option<ReadonlyReason>,
-}
-
-impl ClosedJump {
-    fn position(&self, buf: &Buffer) -> usize {
-        let line = self.line.min(buf.last_content_line());
-        buf.clamp_boundary(
-            buf.line_start(line)
-                .saturating_add(self.column)
-                .min(buf.line_end(line)),
-        )
-    }
-
-    fn rebind(&self, record: &mut JumpRecord, id: DocumentId, buf: &Buffer) {
-        let clamp = |pos: usize| buf.clamp_boundary(pos.min(buf.len_bytes()));
-        record.document = id;
-        record.offset = self.position(buf);
-        record.anchor = if record.anchor == self.offset {
-            record.offset
-        } else {
-            clamp(record.anchor)
-        };
-        record.view_top = clamp(record.view_top);
-        for selection in &mut record.extras {
-            selection.anchor = clamp(selection.anchor);
-            selection.head = clamp(selection.head);
-        }
-    }
-}
-
-impl JumpList {
-    pub(in crate::editor) fn closed_jump(
-        &self,
-        document: DocumentId,
-        offset: usize,
-    ) -> Option<&ClosedJump> {
-        self.closed
-            .iter()
-            .find(|entry| (entry.document, entry.offset) == (document, offset))
-    }
-
-    pub(super) fn prune_closed(&mut self) {
-        self.closed.retain(|entry| {
-            self.entries
-                .iter()
-                .any(|record| (record.document, record.offset) == (entry.document, entry.offset))
-        });
-    }
-}
+use crate::world::jumps::{ClosedJump, JumpList};
+use strop_core::id::DocumentId;
 
 pub(super) fn retain(editor: &mut Editor, closed: DocumentId) {
     let Some(doc) = editor.docs.get(closed) else {

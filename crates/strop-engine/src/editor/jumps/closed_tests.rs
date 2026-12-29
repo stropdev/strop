@@ -1,6 +1,7 @@
 use super::*;
 use crate::editor::{io::OpenDestination, test_support::remote};
 use crate::files::FileTarget;
+use crate::world::jumps::JumpList;
 use strop_core::{frontend_input::Key, Buffer};
 
 fn closed_local() -> (tempfile::TempDir, Editor, DocumentId) {

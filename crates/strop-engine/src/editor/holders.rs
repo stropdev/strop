@@ -159,7 +159,6 @@ pub(super) fn remap(
         lsp_servers: _,
         diagnostics: _,
         hover_card: _,
-        shell_tx: _,
         config: _,
         state_dir: _,
         session_policy: _,

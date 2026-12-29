@@ -1,6 +1,7 @@
 //! One set of hints, selected by the same owner that receives the next key.
-use super::super::{actions::ReviewAction, Editor, InputOwner, Mode};
+use super::super::{Editor, InputOwner, Mode};
 use super::{chip, cmdline, status};
+use crate::reducers::collect::ReviewAction;
 use crate::view::{chords, BottomRow, Chip, ChipTone, KeyHint, KeyRow};
 use strop_core::layout::printable_text;
 use strop_picker::{Field, Kind};

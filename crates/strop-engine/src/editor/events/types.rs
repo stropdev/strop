@@ -6,7 +6,7 @@
 use serde::{Deserialize, Serialize};
 use strop_core::frontend_input::{Input, Key};
 
-use crate::editor::ShellResult;
+use crate::reducers::shell::ShellResult;
 
 /// What a presentation may send.
 #[tauten::persisted]

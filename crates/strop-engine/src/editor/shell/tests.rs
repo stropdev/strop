@@ -7,8 +7,8 @@ use std::time::Duration;
 
 use strop_core::worker::{CancelReason, Completion, FailureKind, Outcome, Ticket};
 
-use super::jobs::{ProcessOutput, ShellIntent, ShellKey, ShellResult};
 use crate::editor::{Document, Editor};
+use crate::reducers::shell::jobs::{ProcessOutput, ShellIntent, ShellKey, ShellResult};
 use strop_core::frontend_input::Key;
 
 /// Shell commands run in the editor's root, so it must be a real directory

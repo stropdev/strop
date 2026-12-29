@@ -125,7 +125,7 @@ fn diagnostics_use_gutter_and_eol_without_underlining_source_cells() {
 fn a_snippet_placeholder_paints_as_the_selection() {
     // 0069 D05: in Insert mode the active placeholder carries select_bg()
     // — the live fake-server capture must show it (the paint channel).
-    use strop_engine::editor::completion::acceptance::SnippetStop;
+    use strop_engine::world::snippet::SnippetStop;
     let mut e = crate::test_editor(Buffer::from_text("fn name(arg) {}\n"));
     e.feed(strop_core::frontend_input::Key::Char('i'));
     e.snippet_enter(vec![

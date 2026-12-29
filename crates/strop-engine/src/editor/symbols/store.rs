@@ -9,30 +9,13 @@ use strop_core::worker::WorkerId;
 use strop_lsp::{PositionEncoding, ProtoSymbol, RequestStamp, ServerId};
 
 use crate::editor::cache::{Cache, Key};
+pub(crate) use crate::world::scope::Producer;
 
 /// Symbol lists kept at once.
 const ENTRIES: usize = 64;
 /// The most symbols one kept list may have; a longer one is shown and not
 /// kept. Together: at most 1.28 million kept symbols.
 pub(crate) const SYMBOL_LIMIT: usize = 20_000;
-
-/// Who computed a list.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Producer {
-    /// The linked tree-sitter grammar.
-    Outline,
-    Server(ServerId),
-}
-
-impl Producer {
-    fn id(self) -> u64 {
-        match self {
-            Producer::Outline => 0,
-            // server ids count up from zero and are never reused
-            Producer::Server(server) => server.get().saturating_add(1),
-        }
-    }
-}
 
 fn subject(document: DocumentId) -> u64 {
     ((document.index() as u64) << 32) | u64::from(document.generation())

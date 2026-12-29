@@ -8,9 +8,11 @@ mod tests;
 use super::io::{IoEvent, OpenIntent, Opened};
 use super::{Directory, Editor};
 use crate::files::FileTarget;
+use crate::reducers::files::directory::DirectoryTask;
+pub use crate::reducers::files::directory::FilterKey;
 use std::collections::HashMap;
 use strop_core::frontend_input::Key;
-use strop_core::id::{BufferRevision, DocumentId, LineIndex};
+use strop_core::id::{DocumentId, LineIndex};
 use strop_core::worker::{CancelReason, Completion, FailureKind, Outcome, Ticket, WorkerId};
 use strop_core::workspace::ResourceLocation;
 
@@ -22,26 +24,11 @@ pub(crate) struct DirectoryState {
 }
 #[derive(Clone)]
 pub(crate) struct SavedDirectoryView {
-    pub record: super::jumps::JumpRecord,
+    pub record: crate::world::jumps::JumpRecord,
     pub directory: Directory,
     row: usize,
     top: usize,
     column: usize,
-}
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub(crate) enum DirectoryTask {
-    Filter,
-    Reload,
-}
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct FilterKey {
-    pub document: DocumentId,
-    pub revision: BufferRevision,
-    pub location: ResourceLocation,
-    pub query: String,
-    pub focus: u64,
-    pub(crate) task: DirectoryTask,
-    pub(crate) draft: Option<WorkerId>,
 }
 
 impl Editor {

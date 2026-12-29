@@ -1,5 +1,5 @@
 use super::*;
-use crate::editor::directory::DirectoryTask;
+use crate::reducers::files::directory::DirectoryTask;
 impl Editor {
     pub(crate) fn filename_draft(&self, document: DocumentId) -> Option<&Draft> {
         self.docs

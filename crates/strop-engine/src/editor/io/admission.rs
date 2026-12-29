@@ -47,7 +47,7 @@ impl Editor {
         if matches!(intent, OpenIntent::Refresh) && self.directory().is_some() {
             if let Err(error) = self.start_directory_task(
                 self.current(),
-                super::super::directory::DirectoryTask::Reload,
+                crate::reducers::files::directory::DirectoryTask::Reload,
                 None,
             ) {
                 self.message = error;

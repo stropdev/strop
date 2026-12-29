@@ -5,8 +5,7 @@
 
 use crate::editor::Editor;
 use crate::view::CellRect;
-
-use super::layout;
+use crate::world::panes as layout;
 
 impl Editor {
     /// `Space w` navigation: h/l/j/k direction, w cycle, 1-9 direct focus.

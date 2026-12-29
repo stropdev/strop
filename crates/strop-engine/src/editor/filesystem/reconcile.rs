@@ -205,7 +205,7 @@ impl Editor {
                     }
                     if let Err(error) = self.start_directory_task(
                         *document,
-                        crate::editor::directory::DirectoryTask::Reload,
+                        crate::reducers::files::directory::DirectoryTask::Reload,
                         None,
                     ) {
                         self.message = error;
@@ -358,8 +358,11 @@ impl Editor {
             }
         }
         for id in remote_reloads {
-            let _ =
-                self.start_directory_task(id, super::super::directory::DirectoryTask::Reload, None);
+            let _ = self.start_directory_task(
+                id,
+                crate::reducers::files::directory::DirectoryTask::Reload,
+                None,
+            );
         }
         self.relocate_directory_history(source, if moving { destination } else { None }, removing);
         if (moving || removing) && operation.intent.source.as_ref() != source {

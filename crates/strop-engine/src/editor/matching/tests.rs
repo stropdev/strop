@@ -2,9 +2,11 @@
 //! and source-backed collection projection.
 
 use super::*;
-use crate::editor::Mode;
+use crate::world::matching::match_delimiters;
+use crate::world::Mode;
 use std::path::PathBuf;
 use strop_core::worker::WorkerId;
+use strop_core::Buffer;
 
 fn scan(text: &str, caret: usize, insert: bool) -> Option<(usize, usize)> {
     let buf = Buffer::from_text(text);
