@@ -71,6 +71,7 @@ impl World {
             should_quit: false,
             needs_repaint: false,
             in_session: false,
+            ctl_socket: None,
         }
     }
 

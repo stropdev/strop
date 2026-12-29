@@ -202,6 +202,14 @@ impl Window {
     fn shows(&mut self, text: &str) {
         self.until(text, |mirror| contains(mirror, text));
     }
+    fn wait_success(&mut self) {
+        let status = self.child.wait().unwrap();
+        let mut stderr = String::new();
+        if let Some(mut pipe) = self.child.stderr.take() {
+            let _ = std::io::Read::read_to_string(&mut pipe, &mut stderr);
+        }
+        assert!(status.success(), "attach exited with {status}: {stderr}");
+    }
     /// The next message that is not a frame, acknowledging frames on the way.
     fn next_bye(&mut self) -> strop_bridge::Bye {
         loop {
@@ -234,7 +242,7 @@ fn detach_then_reattach_keeps_buffer_undo_and_registers() {
     first.send(Client::Detach);
     let bye = first.next_bye();
     assert_eq!(bye.kind, ByeKind::Detached);
-    assert!(first.child.wait().unwrap().success());
+    first.wait_success();
 
     let mut second = Window::attach(&env, "work", DETACH);
     second.shows("hello");
@@ -300,7 +308,7 @@ fn a_second_attach_takes_over_and_a_refused_one_does_not() {
     let bye = first.next_bye();
     assert_eq!(bye.kind, ByeKind::Detached);
     assert_eq!(bye.detail, "attached elsewhere");
-    assert!(first.child.wait().unwrap().success());
+    first.wait_success();
     second.shows("onetwo");
     second.chars("three");
     second.shows("onetwothree");

@@ -6,6 +6,7 @@
 
 pub mod bench;
 pub mod config;
+pub mod ctl;
 mod frame_capture;
 mod frames;
 pub mod git;

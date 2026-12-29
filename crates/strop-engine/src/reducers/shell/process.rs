@@ -12,13 +12,19 @@ pub(crate) fn run_shell(
     port: &dyn ProcessPort,
     command: &str,
     cwd: &std::path::Path,
+    ctl_socket: Option<&std::path::Path>,
     input: Option<String>,
     token: &CancelToken,
 ) -> Outcome<ProcessOutput> {
+    let mut env = Vec::new();
+    if let Some(socket) = ctl_socket {
+        env.push(("STROP_SOCKET".into(), socket.as_os_str().to_owned()));
+    }
     let spec = ProcessSpec {
         program: "sh".into(),
         args: vec!["-c".into(), command.into()],
         cwd: Some(cwd.to_path_buf()),
+        env,
         input: input.map(String::into_bytes),
     };
     match port.run_bounded(spec, OUTPUT_LIMIT, token) {
@@ -71,6 +77,7 @@ mod tests {
             "printf 'a\\377b'",
             std::path::Path::new("."),
             None,
+            None,
             &CancelToken::fresh(),
         );
         match outcome {
@@ -92,6 +99,7 @@ mod tests {
             &strop_host::process::HostProcess,
             "cat; pwd",
             directory.path(),
+            None,
             Some("in\n".into()),
             &CancelToken::fresh(),
         );

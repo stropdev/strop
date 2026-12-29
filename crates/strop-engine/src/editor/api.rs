@@ -434,4 +434,125 @@ impl Editor {
     pub fn snippet_active(&self) -> bool {
         self.editing.insert_session.snippet.is_some()
     }
+
+    /// Record the active `strop ctl` UNIX socket path so `:!cmd` children inherit `STROP_SOCKET` (#1179).
+    pub fn set_ctl_socket(&mut self, path: Option<PathBuf>) {
+        self.world.ctl_socket = path;
+    }
+
+    /// `strop ctl open [--split|--vsplit|--tab] <file[:line[:col]]>` (#1179).
+    /// Obeys unsaved-buffer guards when opening in the current pane; never synthesizes keystrokes.
+    pub fn ctl_open(
+        &mut self,
+        path: &std::path::Path,
+        line: Option<usize>,
+        col: Option<usize>,
+        disposition: CtlOpenDisposition,
+    ) -> Result<(), String> {
+        if !path.is_absolute() {
+            return Err("ctl open requires an absolute path".into());
+        }
+        if disposition == CtlOpenDisposition::Current && self.buf().is_dirty() {
+            let reason = format!(
+                "unsaved changes — save first, or pass --split / --vsplit / --tab to open {}",
+                path.display()
+            );
+            self.world.message = reason.clone();
+            self.after_event(false);
+            return Err(reason);
+        }
+        let location = strop_core::workspace::ResourceLocation::local(path.to_path_buf());
+        let target =
+            crate::files::FileTarget::from_location(&location).map_err(|e| e.to_string())?;
+        self.push_jump();
+        let jump_intent = line.map(|l| super::io::OpenIntent::Grep {
+            line: strop_core::id::LineIndex::new(l.saturating_sub(1)),
+            column: strop_core::id::ByteColumn::new(col.unwrap_or(1).saturating_sub(1)),
+        });
+        match disposition {
+            CtlOpenDisposition::Current => {
+                let intent =
+                    jump_intent.unwrap_or(super::io::OpenIntent::Switch { readonly: false });
+                self.request_target_in(target, intent, super::io::OpenDestination::Current);
+            }
+            CtlOpenDisposition::Split => {
+                let intent =
+                    jump_intent.unwrap_or(super::io::OpenIntent::Split { vertical: false });
+                self.request_target_in(target, intent, super::io::OpenDestination::Below);
+            }
+            CtlOpenDisposition::VSplit => {
+                let intent = jump_intent.unwrap_or(super::io::OpenIntent::Split { vertical: true });
+                self.request_target_in(target, intent, super::io::OpenDestination::Right);
+            }
+            CtlOpenDisposition::Tab => {
+                if let Some(intent) = jump_intent {
+                    let id = self
+                        .insert_document(Document::scratch(strop_core::Buffer::from_text("")))
+                        .map_err(|_| "document identity space exhausted".to_owned())?;
+                    let pane = Pane::fresh(id, self.view().jumps.clone());
+                    super::tabs::open(self, pane);
+                    self.touch_mru(id);
+                    self.request_target_in(target, intent, super::io::OpenDestination::Current);
+                } else {
+                    self.request_target(target, super::io::OpenIntent::Tab);
+                }
+            }
+        }
+        self.after_event(false);
+        Ok(())
+    }
+
+    /// `strop ctl collect [--title NAME]` (#1179): build a navigable/editable collection buffer
+    /// from `(absolute_path, 1-based line, optional 1-based col)` hits.
+    pub fn ctl_collect(
+        &mut self,
+        title: String,
+        raw_hits: Vec<(PathBuf, usize, Option<usize>)>,
+    ) -> Result<usize, String> {
+        let owner = self
+            .scheduler
+            .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+            .map_err(|e| e.message)?
+            .id;
+        let count = self.start_collection_from_locations(title, raw_hits, owner)?;
+        self.after_event(false);
+        Ok(count)
+    }
+
+    /// `strop ctl reload` (#1179): trigger non-blocking disk check/reload on clean buffers.
+    pub fn ctl_reload(&mut self) -> usize {
+        let checked = self
+            .world
+            .docs
+            .iter()
+            .filter(|(_, d)| d.buf().path.is_some())
+            .count();
+        self.notify_rescan();
+        self.after_event(false);
+        checked
+    }
+
+    /// `strop ctl status` (#1179): active workspace and buffer summary.
+    pub fn ctl_status(&self) -> CtlStatus {
+        let mut buffers = 0usize;
+        let mut modified = 0usize;
+        for (_, doc) in self.world.docs.iter() {
+            buffers += 1;
+            if doc.buf().is_dirty() {
+                modified += 1;
+            }
+        }
+        let active = self
+            .buf()
+            .path
+            .as_ref()
+            .map(|p| p.display().to_string())
+            .unwrap_or_else(|| self.cur().label(&self.world.cwd).into_owned());
+        CtlStatus {
+            cwd: self.world.cwd.clone(),
+            buffers,
+            modified,
+            active,
+        }
+    }
 }

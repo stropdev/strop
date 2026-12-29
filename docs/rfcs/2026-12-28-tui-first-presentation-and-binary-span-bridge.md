@@ -2,10 +2,10 @@
 rfc: 2026-12-28-tui-first-presentation-and-binary-span-bridge
 title: Commit to TUI-first Rust presentation, retire strop-gui, and upgrade strop-bridge to binary styled-span protocol 3
 status: accepted
-implementation: not-started
+implementation: complete
 authors: [Carbon]
 created: 2026-12-28
-updated: 2026-12-28
+updated: 2026-12-29
 issue: https://github.com/stropdev/strop/issues/1167
 milestone: 'Carbon 3: TUI-first binary styled-span bridge, remote TUI & strop ctl'
 supersedes: [2026-12-08-native-painted-window]

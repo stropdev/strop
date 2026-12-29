@@ -323,6 +323,7 @@ impl HostPinnedProject {
             args: spec.args.iter().map(Into::into).collect(),
             cwd: None,
             pin: Some(self.pinned),
+            env: Vec::new(),
             input: None,
         }
         .command()

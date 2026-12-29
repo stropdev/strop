@@ -179,6 +179,10 @@ While detached, the loop keeps running turns, so completions, language servers a
 
 Order: #498 and #526 first (the session's input and output types), then #478, #479, #480, and the first half of #502.
 
+## Control socket (`strop ctl`, #1179)
+
+Interactive terminal runs and `strop session serve` bind an authenticated `0600` UNIX domain socket inside a `0700` user-owned directory (`$XDG_RUNTIME_DIR/strop/ctl/<id>.sock`, or `/tmp/strop-$UID/ctl/<id>.sock`), export `STROP_SOCKET` into `:!cmd` child processes via `ProcessSpec::env`, and drain control requests (`open [--split|--vsplit|--tab] <file[:line[:col]]>`, `collect [--title NAME]`, `reload`, `status`) on the main session loop thread. When `STROP_SOCKET` is unset, `strop ctl` cleans up dead stale sockets and selects the live instance whose workspace root is the deepest ancestor of the caller's working directory.
+
 ## Out of scope
 
 More than one client at a time. A session that survives its process. The wire (`bridge.md`). What the view contains row by row (#502). An interface for other programs to edit through (#384, closed).

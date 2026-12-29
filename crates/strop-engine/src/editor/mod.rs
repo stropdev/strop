@@ -488,3 +488,21 @@ pub fn state_json(editor: &Editor) -> String {
         Err(error) => serde_json::json!({ "error": error.to_string() }).to_string(),
     }
 }
+
+/// Where `strop ctl open` places the opened buffer (#1179).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CtlOpenDisposition {
+    Current,
+    Split,
+    VSplit,
+    Tab,
+}
+
+/// Summary returned by `strop ctl status` (#1179).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CtlStatus {
+    pub cwd: PathBuf,
+    pub buffers: usize,
+    pub modified: usize,
+    pub active: String,
+}

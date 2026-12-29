@@ -66,6 +66,7 @@ struct Loop {
     retiring: Vec<Arc<Gate>>,
     host: GridHost,
     started: u64,
+    ctl: Option<crate::ctl::CtlServer>,
 }
 
 /// Run `editor` as session `bound`: accept clients one after another until the editor quits
@@ -81,6 +82,17 @@ pub(crate) fn serve_session(
     // No client yet: a clipboard read fails at once instead of waiting for an answer.
     clipboard.close()?;
     editor.set_clipboard_source(Box::new(clipboard.clone()));
+    let ctl = bound
+        .socket()
+        .parent()
+        .and_then(|p| p.parent())
+        .and_then(|base| crate::ctl::CtlDir::at(&base.join("ctl")).ok())
+        .and_then(|dir| {
+            crate::ctl::CtlServer::bind(&dir, bound.name(), Some(bound.name().to_owned())).ok()
+        });
+    if let Some(ref ctl) = ctl {
+        editor.set_ctl_socket(Some(ctl.socket_path().to_path_buf()));
+    }
     let (session, requests) = Session::live(editor);
     let (tx, events) = mpsc::channel();
     let stopping = Arc::new(AtomicBool::new(false));
@@ -100,6 +112,7 @@ pub(crate) fn serve_session(
         started: SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |since| since.as_secs()),
+        ctl,
     };
     let result = server.run();
     // The session no longer takes clients: a new one is refused, not queued.
@@ -126,6 +139,11 @@ impl Loop {
         self.host.update(self.session.host_outputs())?;
         while !self.host.quit {
             self.events()?;
+            if let Some(ref ctl) = self.ctl {
+                if ctl.drain(&mut self.session) {
+                    self.host.update(self.session.host_outputs())?;
+                }
+            }
             self.activate();
             if self.host.quit {
                 break;

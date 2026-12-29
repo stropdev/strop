@@ -220,11 +220,14 @@ fn forward(
     let up_thread = thread::Builder::new()
         .name("strop-session-attach-up".into())
         .spawn(move || {
-            drop(copy(&mut input, &mut up));
+            drop(copy(&mut input, &mut up, false));
             drop(up.shutdown(Shutdown::Write));
         })?;
     let _up_guard = UpThread { _handle: up_thread };
-    copy(&mut &stream, &mut output)
+    // The server closes its socket right after flushing `Bye`; an in-flight client write (such
+    // as a `FrameAck`) can leave unread bytes in the server's recv queue and make Linux report
+    // `ECONNRESET` on our next read after `Bye` has already been forwarded to `output`.
+    copy(&mut &stream, &mut output, true)
 }
 
 struct UpThread {
@@ -235,7 +238,7 @@ impl Drop for UpThread {
 }
 
 /// Bytes through, flushed as they come: a protocol is not a line.
-fn copy(from: &mut impl Read, to: &mut impl Write) -> io::Result<()> {
+fn copy(from: &mut impl Read, to: &mut impl Write, reset_is_eof: bool) -> io::Result<()> {
     let mut buffer = vec![0; 64 * 1024];
     loop {
         match from.read(&mut buffer) {
@@ -245,6 +248,9 @@ fn copy(from: &mut impl Read, to: &mut impl Write) -> io::Result<()> {
                 to.flush()?;
             }
             Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
+            Err(error) if reset_is_eof && error.kind() == io::ErrorKind::ConnectionReset => {
+                return Ok(());
+            }
             Err(error) => return Err(error),
         }
     }

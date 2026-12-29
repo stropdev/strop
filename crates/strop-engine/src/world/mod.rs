@@ -68,6 +68,7 @@ pub struct World {
     pub(crate) should_quit: bool,
     pub(crate) needs_repaint: bool,
     pub(crate) in_session: bool,
+    pub(crate) ctl_socket: Option<std::path::PathBuf>,
 }
 
 /// Editing mode of the active document.

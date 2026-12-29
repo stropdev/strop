@@ -3,6 +3,7 @@
 //! (speed scenarios) drives the same headless and render paths.
 #![deny(unreachable_pub)]
 mod cli;
+mod ctl_command;
 mod on_host;
 mod session_command;
 pub mod terminal;
@@ -77,6 +78,9 @@ fn execute(
         cli::Command::Update { check_only } => update::update(check_only)?,
         cli::Command::Session(command) => {
             session_command::run(command, theme_flag, bridge_log)?;
+        }
+        cli::Command::Ctl(command) => {
+            ctl_command::run(command)?;
         }
         cli::Command::Replay { trace } => {
             // `strop replay --script LOG | head` closes the pipe early;
@@ -223,6 +227,10 @@ fn print_help() {
             (
                 "session",
                 "keep one editor running across windows: serve, attach, list, stop",
+            ),
+            (
+                "ctl",
+                "control a running editor: open, collect, reload, status",
             ),
             (
                 "update",

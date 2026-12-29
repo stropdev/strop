@@ -24,6 +24,8 @@ pub struct ProcessRequest {
     /// A directory held open across the exec: the child starts in that one, whatever its path
     /// names by then. Mutually exclusive with `cwd`.
     pub pin: Option<super::PinnedDirectory>,
+    /// Extra environment variables injected into the child process (`STROP_SOCKET`, #1179).
+    pub env: Vec<(OsString, OsString)>,
     /// Written to the child's stdin, which is then closed; `None` gives it `/dev/null`.
     pub input: Option<Vec<u8>>,
 }
@@ -38,6 +40,9 @@ impl ProcessRequest {
         }
         if let Some(pin) = self.pin.take() {
             pin.apply(&mut command);
+        }
+        for (key, value) in &self.env {
+            command.env(key, value);
         }
         command
     }
@@ -62,6 +67,7 @@ impl strop_core::process::ProcessPort for HostProcess {
                 args: spec.args,
                 cwd: spec.cwd,
                 pin: None,
+                env: spec.env,
                 input: spec.input,
             },
             limit,
@@ -344,6 +350,7 @@ mod tests {
             args: vec!["-c".into(), command.into()],
             cwd: Some(Path::new(".").into()),
             pin: None,
+            env: Vec::new(),
             input,
         }
     }

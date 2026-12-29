@@ -2,10 +2,10 @@
 rfc: 2026-12-28-drop-zig-and-embedded-terminal
 title: Drop Zig, libghostty-vt and the embedded terminal in favor of TUI-first Unix shell composition and strop ctl
 status: accepted
-implementation: not-started
+implementation: complete
 authors: [Carbon]
 created: 2026-12-28
-updated: 2026-12-28
+updated: 2026-12-29
 issue: https://github.com/stropdev/strop/issues/1166
 milestone: 'Carbon 1: Clean-slate trims, fast BuildKit & semantic tapes'
 supersedes: [2026-09-12-embedded-terminal-tui-and-gui]

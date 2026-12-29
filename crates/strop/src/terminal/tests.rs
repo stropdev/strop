@@ -61,7 +61,7 @@ fn a_tape_failure_ends_the_loop_with_that_error() {
     effects
         .apply(terminal.backend_mut(), session.host_outputs())
         .unwrap();
-    let error = drive(&mut session, &mut terminal, &mut effects).unwrap_err();
+    let error = drive(&mut session, &mut terminal, &mut effects, None).unwrap_err();
     assert_eq!(error.to_string(), "recording finished");
 }
 

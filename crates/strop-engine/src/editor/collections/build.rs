@@ -157,6 +157,53 @@ impl Editor {
         let title = label(kind, glue.picker.input.text());
         let owner = glue.id.0;
         self.close_picker();
+        self.start_collection_build(title, hits, owner, picked);
+    }
+
+    pub(crate) fn start_collection_from_locations(
+        &mut self,
+        title: String,
+        raw_hits: Vec<(std::path::PathBuf, usize, Option<usize>)>,
+        owner: strop_core::worker::WorkerId,
+    ) -> Result<usize, String> {
+        let mut hits = Vec::with_capacity(raw_hits.len());
+        let mut picked = None;
+        for (path, line, col) in raw_hits {
+            if !path.is_absolute() {
+                continue;
+            }
+            let location = strop_core::workspace::ResourceLocation::local(path);
+            let line0 = line.saturating_sub(1);
+            let col0 = col.map(|c| c.saturating_sub(1));
+            if picked.is_none() {
+                picked = Some((location.clone(), line0, col0));
+            }
+            hits.push(CollectionHit {
+                location,
+                line: line0,
+                span: col0.map(|c| (c, 0)),
+                witness: None,
+            });
+        }
+        if hits.is_empty() {
+            return Err("nothing to collect — no file:line targets found in input".into());
+        }
+        let count = hits.len();
+        self.start_collection_build(title, hits, owner, picked);
+        Ok(count)
+    }
+
+    pub(crate) fn start_collection_build(
+        &mut self,
+        title: String,
+        hits: Vec<CollectionHit>,
+        owner: strop_core::worker::WorkerId,
+        picked: Option<(
+            strop_core::workspace::ResourceLocation,
+            usize,
+            Option<usize>,
+        )>,
+    ) {
         // Unopened sources load in the background (never switching focus);
         // the build assembles when the last one lands.
         let mut to_load = Vec::new();

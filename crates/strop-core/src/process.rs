@@ -15,6 +15,8 @@ pub struct ProcessSpec {
     pub program: OsString,
     pub args: Vec<OsString>,
     pub cwd: Option<PathBuf>,
+    /// Extra environment variables injected into the child process (`STROP_SOCKET`, #1179).
+    pub env: Vec<(OsString, OsString)>,
     /// Written to the child's stdin, which is then closed; `None` gives it `/dev/null`.
     pub input: Option<Vec<u8>>,
 }

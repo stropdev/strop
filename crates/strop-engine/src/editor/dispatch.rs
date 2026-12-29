@@ -223,6 +223,7 @@ impl Editor {
         };
         let tx = self.scheduler.engine_sender();
         let process_port = self.process_port();
+        let ctl_socket = self.world.ctl_socket.clone();
         let job =
             crate::effect::EngineJob::spawning(operation, &intent, move |runtime, failure| {
                 if let Some(failure) = failure {
@@ -251,7 +252,14 @@ impl Editor {
                         if token.is_cancelled() {
                             return Outcome::Cancelled(CancelReason::OwnerClosed);
                         }
-                        process::run_shell(&*process_port, &command, &cwd, input, &token)
+                        process::run_shell(
+                            &*process_port,
+                            &command,
+                            &cwd,
+                            ctl_socket.as_deref(),
+                            input,
+                            &token,
+                        )
                     },
                 ))
             })

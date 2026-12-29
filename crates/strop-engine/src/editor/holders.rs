@@ -105,6 +105,7 @@ pub(super) fn remap(
                 should_quit: _,
                 needs_repaint: _,
                 in_session: _,
+                ctl_socket: _,
             },
         editing:
             super::editing::EditingState {

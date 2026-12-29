@@ -29,6 +29,7 @@ const MAX_LINE: u64 = 64;
 
 /// The sockets of one running session. Dropping it removes both files.
 pub struct Bound {
+    name: String,
     sock: PathBuf,
     ctl: PathBuf,
     bridge: UnixListener,
@@ -84,12 +85,18 @@ impl Bound {
             fs::set_permissions(path, fs::Permissions::from_mode(0o600))?;
         }
         Ok(Self {
+            name: name.to_owned(),
             sock,
             ctl,
             bridge,
             control,
             removed_stale,
         })
+    }
+
+    /// The session name.
+    pub fn name(&self) -> &str {
+        &self.name
     }
 
     /// The path of the bridge socket.

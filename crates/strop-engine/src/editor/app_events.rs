@@ -160,7 +160,7 @@ impl Editor {
     }
 
     /// What every event ends with.
-    fn after_event(&mut self, completion_handled: bool) {
+    pub(super) fn after_event(&mut self, completion_handled: bool) {
         if self.view_is_live() {
             if !completion_handled {
                 self.completion_after_action();

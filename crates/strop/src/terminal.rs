@@ -106,6 +106,18 @@ pub(crate) fn run(startup: TerminalStartup) -> io::Result<()> {
     let _lease = TerminalLease;
     let mut effects = TerminalEffects::default();
     let (mut session, requests) = startup.connect();
+    let runtime = std::env::var_os("XDG_RUNTIME_DIR").map(std::path::PathBuf::from);
+    let ctl = strop_server::ctl::CtlDir::for_current_user(runtime.as_deref())
+        .ok()
+        .and_then(|dir| {
+            strop_server::ctl::CtlServer::bind(&dir, &format!("tui-{}", std::process::id()), None)
+                .ok()
+        });
+    if let Some(ref server) = ctl {
+        session
+            .editor_mut()
+            .set_ctl_socket(Some(server.socket_path().to_path_buf()));
+    }
     effects.apply(&mut output, session.host_outputs())?;
     let mut terminal = ratatui::Terminal::new(ratatui::backend::CrosstermBackend::new(output))?;
     if let Some(sink) = session.stdin_sink() {
@@ -115,7 +127,8 @@ pub(crate) fn run(startup: TerminalStartup) -> io::Result<()> {
     // A failed step (a tape failure in the frame step included) still ends
     // the session the way a quit does, so accepted writes settle; the first
     // failure is the one reported, after the lease has restored the screen.
-    let ended = drive(&mut session, &mut terminal, &mut effects);
+    let ended = drive(&mut session, &mut terminal, &mut effects, ctl.as_ref());
+    drop(ctl);
     ended.and(session.shutdown())
 }
 
@@ -124,8 +137,14 @@ fn drive<W: Write>(
     session: &mut Session,
     terminal: &mut ratatui::Terminal<ratatui::backend::CrosstermBackend<W>>,
     effects: &mut TerminalEffects,
+    ctl: Option<&strop_server::ctl::CtlServer>,
 ) -> io::Result<()> {
     while !effects.quit {
+        if let Some(server) = ctl {
+            if server.drain(session) {
+                effects.apply(terminal.backend_mut(), session.host_outputs())?;
+            }
+        }
         let step = run_turn(session, terminal.backend_mut(), effects, Instant::now)?;
         if effects.quit || step == Step::InputClosed {
             break;

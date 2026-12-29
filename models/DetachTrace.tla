@@ -115,15 +115,17 @@ TClientVanish ==
     /\ UNCHANGED <<nc, sess, endedBy, need, hadGrid, fdet, stale, ver, made, dirty, bg, applied,
                    inputs, byeSeen, maxAcc>>
 
-\* Server sends a frame to the attached client: first frame MUST be full (DETACH-10).
+\* Server sends a frame to an attached (or concurrently detaching, pre-Bye) connection:
+\* first frame MUST be full (DETACH-10), and no frame is ever sent after Bye.
 TSrvFrame ==
-    /\ Running /\ att # 0
-    /\ \/ /\ HasEv(att, "FrameFull") /\ K[att].fullP
-       \/ /\ HasEv(att, "FrameFull") /\ ~K[att].fullP
-       \/ /\ HasEv(att, "FrameDiff") /\ ~K[att].fullP
-    /\ K' = [K EXCEPT ![att].fr = Append(K[att].fr, K[att].fullP), ![att].fullP = FALSE]
+    /\ \E c \in Conns :
+          /\ (c = att /\ Running) \/ (K[c].neg /\ ~byeSeen[c])
+          /\ \/ /\ HasEv(c, "FrameFull") /\ K[c].fullP
+             \/ /\ HasEv(c, "FrameFull") /\ ~K[c].fullP
+             \/ /\ HasEv(c, "FrameDiff") /\ ~K[c].fullP
+          /\ K' = [K EXCEPT ![c].fr = Append(K[c].fr, K[c].fullP), ![c].fullP = FALSE]
+          /\ StepPos(c)
     /\ need' = FALSE /\ hadGrid' = TRUE
-    /\ StepPos(att)
     /\ UNCHANGED <<nc, sess, endedBy, att, fdet, stale, ver, made, dirty, bg, applied, inputs,
                    byeSeen, maxAcc>>
 
