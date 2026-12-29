@@ -17,6 +17,8 @@ pub struct HostOutputs {
     pub mouse_capture: bool,
     /// Suspend the TUI process to the parent shell (`SIGTSTP` / `SIGCONT`). Once.
     pub suspend: bool,
+    /// Detach the current client from a `session serve` editor (`:detach`, #1100). Once.
+    pub detach: bool,
     /// The editor is done: stop the loop and shut down.
     pub quit: bool,
 }

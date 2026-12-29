@@ -1,10 +1,10 @@
 //! `strop session serve | attach | list | stop` (docs/specs/bridge.md, "Detach and reattach").
 //! The socket protocol, the loop and the other commands are `strop-server`'s; this is the part
 //! that reads the environment and starts processes.
-use crate::cli::SessionCommand;
+use crate::{cli::SessionCommand, terminal};
 use std::{
     error::Error,
-    io::{self, Write},
+    io::{self, IsTerminal, Write},
     path::{Path, PathBuf},
     process::{Command, Stdio},
 };
@@ -49,14 +49,21 @@ pub(crate) fn run(
         }
         SessionCommand::Attach { name, path } => {
             let start = || spawn_server(&name, path.as_ref().and_then(|p| p.local_path()));
-            strop_server::attach(
-                &dir,
-                &name,
-                start,
-                |note| eprintln!("strop: {note}"),
-                io::stdin(),
-                io::stdout(),
-            )?;
+            if io::stdin().is_terminal() && io::stdout().is_terminal() {
+                let stream = strop_server::connect_session(&dir, &name, start, |note| {
+                    eprintln!("strop: {note}")
+                })?;
+                terminal::bridge_client::run_stream(stream.try_clone()?, stream)?;
+            } else {
+                strop_server::attach(
+                    &dir,
+                    &name,
+                    start,
+                    |note| eprintln!("strop: {note}"),
+                    io::stdin(),
+                    io::stdout(),
+                )?;
+            }
         }
         SessionCommand::List => print_list(&dir, &mut io::stdout().lock())?,
         SessionCommand::Stop { name, force } => stop(&dir, &name, force)?,

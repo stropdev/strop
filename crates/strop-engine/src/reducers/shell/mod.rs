@@ -44,6 +44,8 @@ pub(crate) struct ShellState {
     pub(crate) outputs: HashMap<DocumentId, ShellOutputMeta>,
     /// `Ctrl-Z` / `:suspend` / `:stop` requests a TUI process suspend (`SIGTSTP`).
     pub(crate) suspend_requested: bool,
+    /// `:detach` requests detaching the current client from a `session serve` editor (#1100).
+    pub(crate) detach_requested: bool,
 }
 
 impl ShellState {

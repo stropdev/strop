@@ -4,6 +4,7 @@ mod clipboard;
 mod copy;
 mod handoff;
 mod input;
+pub use input::to_wire as input_to_wire;
 mod seam;
 mod session_server;
 mod transport;
@@ -19,7 +20,8 @@ use copy::{Copier, Copy};
 use ratatui::{backend::TestBackend, Terminal};
 pub(crate) use session_server::serve_session;
 pub use session_server::{
-    attach, list, probe, stop, AlreadyRunning, Bound, Listed, Probe, SessionDir, StopOutcome,
+    attach, connect_session, list, probe, stop, AlreadyRunning, Bound, Listed, Probe, SessionDir,
+    StopOutcome,
 };
 use std::{io, thread, time::Instant};
 use strop_bridge::{
@@ -116,6 +118,7 @@ struct GridHost {
     cursor: Option<CursorStyle>,
     mouse: bool,
     repaint: bool,
+    detach: bool,
     quit: bool,
     /// Moved to the current connection before the next step, never cloned.
     copy: Option<String>,
@@ -145,6 +148,11 @@ impl host::Frontend for GridHost {
 
     fn mouse_capture(&mut self, on: bool) -> io::Result<()> {
         self.mouse = on;
+        Ok(())
+    }
+
+    fn detach(&mut self) -> io::Result<()> {
+        self.detach = true;
         Ok(())
     }
 }

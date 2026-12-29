@@ -105,7 +105,9 @@ pub fn serve(startup: Startup, transport: Transport) -> io::Result<()> {
 
 /// The socket is bound before the editor starts, even for a stale session.
 pub fn serve_session(startup: Startup, bound: Bound, log_base: Option<PathBuf>) -> io::Result<()> {
-    ui_stdio::serve_session(startup.live(Driver::Bridge)?, bound, log_base)
+    let mut editor = startup.live(Driver::Bridge)?;
+    editor.set_in_session(true);
+    ui_stdio::serve_session(editor, bound, log_base)
 }
 
 /// Headless owns the script's seed and `Start`, including an optional `buffer` directive.

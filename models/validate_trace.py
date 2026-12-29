@@ -126,6 +126,8 @@ def events(lines):
         elif kind == "Close":
             t.add("recv", "Close", "0", '[k |-> "Close"]')
             t.count["Close"] += 1
+        elif kind == "Detach":
+            t.add("recv", "Detach", "0", '[k |-> "Detach"]')
         elif kind == "ClipboardRead":
             t.add("send", "ClipboardRead", str(line["id"]))
             t.count["ClipboardRead"] += 1
@@ -195,7 +197,7 @@ CONSTANTS
     ConcurrentClient = TRUE
     FaultyClient = FALSE
     ClientMayVanish = FALSE
-    CloseMayBeRefused = FALSE
+    CloseMayBeRefused = TRUE
     Tracing = TRUE
     Mut = "None"
 INVARIANT NotDone

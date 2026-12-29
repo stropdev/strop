@@ -8,7 +8,10 @@ use std::{
     os::unix::net::UnixStream,
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
-    sync::mpsc,
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        mpsc,
+    },
     thread,
     time::{Duration, Instant},
 };
@@ -58,8 +61,16 @@ struct Serve {
 }
 impl Serve {
     fn start(env: &Env, name: &str, args: &[&str]) -> Self {
-        let mut child = env
-            .strop(&["session", "serve", name])
+        static LOG_SEQ: AtomicU64 = AtomicU64::new(0);
+        let mut cmd = env.strop(&["session", "serve", name]);
+        if let Some(dir) = std::env::var_os("STROP_SESSION_BRIDGE_LOG_DIR") {
+            let n = LOG_SEQ.fetch_add(1, Ordering::Relaxed);
+            let base = PathBuf::from(dir).join(format!("{name}-{}-{n}", std::process::id()));
+            let mut flag = std::ffi::OsString::from("--bridge-log=");
+            flag.push(base);
+            cmd.arg(flag);
+        }
+        let mut child = cmd
             .args(args)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
@@ -456,4 +467,52 @@ fn a_drop_over_attach_opens_in_the_session_and_a_modified_buffer_refuses_it() {
     assert_eq!(window.next_bye().kind, ByeKind::Detached);
     let mut next = Window::attach(&env, "drops", &caps);
     next.shows("dropped body");
+}
+
+/// DETACH-4: a client that did not agree on `detach` cannot detach cleanly; the server fails
+/// that connection with `Bye(Failed)` and keeps the session running for the next client.
+#[test]
+fn detach_without_capability_is_refused_and_session_continues() {
+    let env = Env::new();
+    let _serve = Serve::start(&env, "nodetach", &[]);
+    let mut first = Window::attach(&env, "nodetach", &[]);
+    first.chars("ikept");
+    first.shows("kept");
+    first.send(Client::Detach);
+    let bye = first.next_bye();
+    assert_eq!(bye.kind, ByeKind::Failed);
+    let mut second = Window::attach(&env, "nodetach", DETACH);
+    second.shows("kept");
+}
+
+/// DETACH-6: after a take-over displaces a client, any input still arriving on the old
+/// connection is rejected or dropped and never reaches the editor.
+#[test]
+fn displaced_client_input_is_never_applied() {
+    let env = Env::new();
+    let _serve = Serve::start(&env, "stale", &[]);
+    let mut first = Window::attach(&env, "stale", DETACH);
+    first.chars("ione");
+    first.shows("one");
+    let mut second = Window::attach(&env, "stale", DETACH);
+    let bye = first.next_bye();
+    assert_eq!(bye.kind, ByeKind::Detached);
+    // Try sending input on the displaced client's socket after Bye(Detached).
+    let _ = codec::send(
+        first.child.stdin.as_mut().unwrap(),
+        &Client::Input(Input::Key(KeyEvent {
+            code: KeyCode::Char('Z'),
+            kind: KeyKind::Press,
+            modifiers: Default::default(),
+            state: Default::default(),
+        })),
+    );
+    second.shows("one");
+    second.chars("two");
+    second.shows("two");
+    assert!(
+        !contains(&second.mirror, "Z"),
+        "displaced client's input must never reach the editor"
+    );
+    assert!(contains(&second.mirror, "onetwo"));
 }

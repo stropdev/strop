@@ -67,6 +67,7 @@ pub struct World {
     pub(crate) generation: u64,
     pub(crate) should_quit: bool,
     pub(crate) needs_repaint: bool,
+    pub(crate) in_session: bool,
 }
 
 /// Editing mode of the active document.

@@ -14,6 +14,7 @@ use strop_server::{
     input::Request,
     Session, Step, TerminalStartup, Turn,
 };
+pub(crate) mod bridge_client;
 mod decode;
 mod mouse;
 pub mod present;
@@ -55,6 +56,7 @@ fn leave_terminal(output: &mut impl Write) {
 }
 
 fn enter_terminal(output: &mut impl Write) -> io::Result<()> {
+    RESTORED.store(false, std::sync::atomic::Ordering::SeqCst);
     enable_raw_mode()?;
     crossterm::execute!(
         output,

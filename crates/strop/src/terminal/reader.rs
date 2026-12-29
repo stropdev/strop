@@ -17,13 +17,17 @@ use strop_server::{
 /// a read that fills it says more bytes are already waiting.
 const READ_BYTES: usize = 4096;
 
+/// Open the controlling terminal (`/dev/tty`), falling back to stdin when it is a TTY.
+pub(super) fn open_tty() -> io::Result<Box<dyn Read + Send>> {
+    match std::fs::File::open("/dev/tty") {
+        Ok(tty) => Ok(Box::new(tty)),
+        Err(_) if std::io::IsTerminal::is_terminal(&io::stdin()) => Ok(Box::new(io::stdin())),
+        Err(error) => Err(error),
+    }
+}
+
 pub(super) fn spawn(sender: RequestSender, interrupt: Interrupt) -> io::Result<()> {
-    // Without a controlling terminal, a terminal stdin is the keyboard.
-    let tty: Box<dyn Read + Send> = match std::fs::File::open("/dev/tty") {
-        Ok(tty) => Box::new(tty),
-        Err(_) if std::io::IsTerminal::is_terminal(&io::stdin()) => Box::new(io::stdin()),
-        Err(error) => return Err(error),
-    };
+    let tty = open_tty()?;
     use signal_hook::consts::{SIGHUP, SIGTERM, SIGWINCH};
     let mut signals = signal_hook::iterator::Signals::new([SIGWINCH, SIGTERM, SIGHUP])?;
     let signalled = sender.clone();
@@ -88,7 +92,7 @@ pub(super) fn spawn_stdin(sender: StdinSink) {
     supervise_terminal_thread(stdin_thread);
 }
 
-fn supervise_terminal_thread(handle: std::thread::JoinHandle<()>) {
+pub(super) fn supervise_terminal_thread(handle: std::thread::JoinHandle<()>) {
     use std::sync::{Mutex, OnceLock};
     static THREADS: OnceLock<Mutex<Vec<std::thread::JoinHandle<()>>>> = OnceLock::new();
     let tracked = THREADS.get_or_init(|| Mutex::new(Vec::new()));

@@ -23,9 +23,9 @@
                                ctrl-w / ctrl-a: the word / WORD under the                                                                   
                                cursor                                                                                                       
     tab                        next completion, written into the line (after                                                                
-                               the last: what was typed)                                                                                    
+                               the last: what was typed)                                                                                   ▐
     s-tab                      previous completion                                                                                         ▐
-    ctrl-p                     older history line; previous completion while                                                               ▐
+    ctrl-p                     older history line; previous completion while                                                                
                                the menu is open                                                                                             
     ctrl-n                     newer history line; next completion while the                                                                
                                menu is open                                                                                                 
@@ -64,9 +64,9 @@
  22: 2:reset/#201e1c 71:#efebe3/#201e1c 66:reset/#201e1c 1:reset/reset
  23: 2:reset/#201e1c 35:#efebe3/#201e1c 102:reset/#201e1c 1:reset/reset
  24: 2:reset/#201e1c 2:#efebe3/#201e1c 3:#a9c3cf/#201e1c+b 69:#efebe3/#201e1c 63:reset/#201e1c 1:reset/reset
- 25: 2:reset/#201e1c 54:#efebe3/#201e1c 83:reset/#201e1c 1:reset/reset
+ 25: 2:reset/#201e1c 54:#efebe3/#201e1c 83:reset/#201e1c 1:#807b75/#201e1c
  26: 2:reset/#201e1c 2:#efebe3/#201e1c 5:#b5decc/#201e1c+b 41:#efebe3/#201e1c 89:reset/#201e1c 1:#807b75/#201e1c
- 27: 2:reset/#201e1c 2:#efebe3/#201e1c 6:#b5decc/#201e1c+b 66:#efebe3/#201e1c 63:reset/#201e1c 1:#807b75/#201e1c
+ 27: 2:reset/#201e1c 2:#efebe3/#201e1c 6:#b5decc/#201e1c+b 66:#efebe3/#201e1c 63:reset/#201e1c 1:reset/reset
  28: 2:reset/#201e1c 45:#efebe3/#201e1c 92:reset/#201e1c 1:reset/reset
  29: 2:reset/#201e1c 2:#efebe3/#201e1c 6:#b5decc/#201e1c+b 66:#efebe3/#201e1c 63:reset/#201e1c 1:reset/reset
  30: 2:reset/#201e1c 41:#efebe3/#201e1c 96:reset/#201e1c 1:reset/reset

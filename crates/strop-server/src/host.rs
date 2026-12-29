@@ -13,6 +13,9 @@ pub trait Frontend {
     fn suspend(&mut self) -> io::Result<()> {
         Ok(())
     }
+    fn detach(&mut self) -> io::Result<()> {
+        Ok(())
+    }
 }
 
 /// Apply one step before taking the next, including the step that quits.
@@ -24,6 +27,7 @@ pub fn apply(outputs: HostOutputs, frontend: &mut impl Frontend) -> io::Result<b
         cursor_style,
         mouse_capture,
         suspend,
+        detach,
         quit,
     } = outputs;
     // Preserve the terminal's write order. Cursor changes are staged for paint.
@@ -37,6 +41,9 @@ pub fn apply(outputs: HostOutputs, frontend: &mut impl Frontend) -> io::Result<b
     frontend.cursor_style(cursor_style)?;
     if suspend {
         frontend.suspend()?;
+    }
+    if detach {
+        frontend.detach()?;
     }
     Ok(quit)
 }

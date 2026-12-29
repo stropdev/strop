@@ -23,7 +23,7 @@ use crate::{
     Session, Step,
 };
 pub use accept::{AlreadyRunning, Bound};
-pub use client::{attach, list, probe, stop, Listed, Probe, StopOutcome};
+pub use client::{attach, connect_session, list, probe, stop, Listed, Probe, StopOutcome};
 use conn::{spawn_reader, Control, Event, Gate, Leave, Negotiated, Notifier, ReaderParts};
 pub use paths::SessionDir;
 use ratatui::{backend::TestBackend, Terminal};
@@ -150,6 +150,9 @@ impl Loop {
             if self.host.quit {
                 break;
             }
+            if std::mem::take(&mut self.host.detach) {
+                self.displace(Bye::new(ByeKind::Detached, "detached"));
+            }
             if let Some((cols, rows)) = self.session.take_resize() {
                 self.terminal.backend_mut().resize(cols, rows);
                 self.host.repaint = true;
@@ -193,7 +196,10 @@ impl Loop {
     /// A new client finished its handshake. The one attached, and one still waiting, are told
     /// `Bye(Detached, "attached elsewhere")` and closed (`DETACH` rule 3).
     fn take_over(&mut self, next: Negotiated) {
+        #[cfg(not(feature = "mutant-takeover-wrong-kind"))]
         let elsewhere = || Bye::new(ByeKind::Detached, "attached elsewhere");
+        #[cfg(feature = "mutant-takeover-wrong-kind")]
+        let elsewhere = || Bye::new(ByeKind::Quit, "attached elsewhere");
         self.displace(elsewhere());
         if let Some(before) = self.waiting.replace(next) {
             farewell(before, elsewhere());
@@ -277,7 +283,9 @@ impl Loop {
         let Some(old) = self.attached.take() else {
             return;
         };
+        #[cfg(not(feature = "mutant-stale-input"))]
         old.gate.revoke();
+        #[cfg(not(feature = "mutant-stale-input"))]
         self.retiring.push(old.gate);
         // A read it was asked fails as if unanswered; its id is never used again.
         drop(self.clipboard.close());
@@ -287,7 +295,10 @@ impl Loop {
                 .name("strop-session-farewell".into())
                 .spawn(move || {
                     drop(writer.finish_polling(bye));
+                    #[cfg(not(feature = "mutant-stale-input"))]
                     drop(stream.shutdown(Shutdown::Both));
+                    #[cfg(feature = "mutant-stale-input")]
+                    drop(stream);
                 }),
         );
     }

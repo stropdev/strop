@@ -46,7 +46,7 @@ use std::{
 };
 use strop_bridge::Run;
 
-pub const DRIVERS: [&str; 3] = ["headless", "bridge", "tui"];
+pub const DRIVERS: [&str; 4] = ["headless", "bridge", "tui", "attached-pty"];
 
 pub enum Op {
     /// One `strop_core::frontend_input::Input`, as JSON (the wire and the engine agree).

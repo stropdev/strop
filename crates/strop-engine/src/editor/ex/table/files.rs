@@ -203,4 +203,13 @@ pub(super) const ROWS: &[ExCommand] = &[
         },
     )
     .key("ctrl-z"),
+    c(
+        &[name("detach", 3)],
+        ":det[ach]",
+        "detach from a session server, leaving the editor running",
+        |e, _| {
+            e.request_detach();
+            Ok(())
+        },
+    ),
 ];

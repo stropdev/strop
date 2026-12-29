@@ -104,6 +104,7 @@ pub(super) fn remap(
                 generation: _,
                 should_quit: _,
                 needs_repaint: _,
+                in_session: _,
             },
         editing:
             super::editing::EditingState {

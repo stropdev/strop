@@ -46,6 +46,10 @@ const UNCOVERED: &[(&str, &str)] = &[
     (":qa", QUITS),
     (":st", SUSPENDS),
     (":sus", SUSPENDS),
+    (
+        ":det",
+        "detaching leaves a session server running; verified under a real PTY in tests/terminal_editor/attached_session.rs",
+    ),
     ("<c-z>", SUSPENDS),
     (":h", "strop's help is its own buffer; Neovim's is a help window of another text"),
     (":ls", PAGER),

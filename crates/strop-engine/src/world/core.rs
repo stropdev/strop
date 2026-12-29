@@ -70,6 +70,7 @@ impl World {
             generation: 0,
             should_quit: false,
             needs_repaint: false,
+            in_session: false,
         }
     }
 

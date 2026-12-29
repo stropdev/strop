@@ -152,7 +152,9 @@ fn read_connection(mut parts: ReaderParts) -> io::Result<Leave> {
             // Refused while a buffer is modified: the client stays attached and may go on.
             Inbound::Close => Request::Close,
             Inbound::Bye => return Ok(Leave::Gone),
-            Inbound::Detach if parts.detach_agreed => return Ok(Leave::Detach),
+            Inbound::Detach if parts.detach_agreed || cfg!(feature = "mutant-detach-unagreed") => {
+                return Ok(Leave::Detach);
+            }
             Inbound::Detach => return Err(invalid("Detach was not agreed")),
         };
         match parts.gate.pass(&parts.requests, request) {

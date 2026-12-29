@@ -430,6 +430,7 @@ In Normal mode, press the prefix, then a key in its group. `Space ?` gives the f
 - `✓ :h[elp] [topic]` — the help buffer (this text; / searches it)
 - `✓ :mes[sages]` — the last 50 echo-row messages
 - `✓ :sus[pend] / :st[op]` — suspend strop to the parent shell (fg resumes) (also :stop)
+- `✓ :det[ach]` — detach from a session server, leaving the editor running
 
 ## Command line: tab pages
 

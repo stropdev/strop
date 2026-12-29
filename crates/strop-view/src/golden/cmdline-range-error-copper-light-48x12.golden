@@ -3,11 +3,11 @@
    7  │   line: usize,                          
    8  }                                        ▐
    9                                           ▐
-  10  impl Modeline {                          ▐
-  11  │   fn g commands                     3 -▐
-  12  │   │      delete    d                  A▐
-  13  │   │      delmarks  delm               )▐
-  14  │   }      display   di                  ▐
+  10  impl Mod commands                     4  ▐
+  11  │   fn g   delete    d                  -▐
+  12  │   │      delmarks  delm               A▐
+  13  │   │      display   di                 )▐
+  14  │   }      detach    det                 ▐
   15            tab  next                       
  COMMAND    :'q,$d▏                mark not set 
 
@@ -16,8 +16,8 @@
   2: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 1:#d9d5ca/#f7f4ed 7:#1d2320/#f7f4ed 1:#424943/#f7f4ed 1:#1d2320/#f7f4ed 5:#0d5c74/#f7f4ed 1:#424943/#f7f4ed 25:reset/#f7f4ed 1:reset/reset
   3: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 1:#424943/#f7f4ed 40:reset/#f7f4ed 1:#817d74/#f7f4ed
   4: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 41:reset/#f7f4ed 1:#817d74/#f7f4ed
-  5: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 4:#064f6e/#f7f4ed 1:#1d2320/#f7f4ed 8:#0d5c74/#f7f4ed 1:#1d2320/#f7f4ed 1:#424943/#f7f4ed 26:reset/#f7f4ed 1:#817d74/#f7f4ed
-  6: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 1:#d9d5ca/#f7f4ed 3:#1d2320/#f7f4ed 2:#064f6e/#f7f4ed 1:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 10:#1d2320/#efebe1+b 19:reset/#efebe1 3:#4e5448/#efebe1 1:#424943/#f7f4ed 1:#817d74/#f7f4ed
+  5: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 4:#064f6e/#f7f4ed 1:#1d2320/#f7f4ed 3:#0d5c74/#f7f4ed 10:#1d2320/#efebe1+b 19:reset/#efebe1 3:#4e5448/#efebe1 1:reset/#f7f4ed 1:#817d74/#f7f4ed
+  6: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 1:#d9d5ca/#f7f4ed 3:#1d2320/#f7f4ed 2:#064f6e/#f7f4ed 1:#1d2320/#f7f4ed 1:#1d2320/#f7f4ed+b 1:reset/#efebe1 2:#1d2320/#efebe1 1:#1d2320/#efebe1+b 7:#1d2320/#efebe1 6:#4e5448/#efebe1 14:#1d2320/#efebe1 1:reset/#efebe1 1:#424943/#f7f4ed 1:#817d74/#f7f4ed
   7: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 1:#d9d5ca/#f7f4ed 3:#1d2320/#f7f4ed 1:#d9d5ca/#f7f4ed 3:#1d2320/#f7f4ed 1:reset/#efebe1 2:#1d2320/#efebe1 1:#1d2320/#efebe1+b 7:#1d2320/#efebe1 6:#4e5448/#efebe1 14:#1d2320/#efebe1 1:reset/#efebe1 1:#3d5626/#f7f4ed 1:#817d74/#f7f4ed
   8: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 1:#d9d5ca/#f7f4ed 3:#1d2320/#f7f4ed 1:#d9d5ca/#f7f4ed 3:#1d2320/#f7f4ed 1:reset/#efebe1 2:#1d2320/#efebe1 1:#1d2320/#efebe1+b 7:#1d2320/#efebe1 6:#4e5448/#efebe1 14:#1d2320/#efebe1 1:reset/#efebe1 1:#424943/#f7f4ed 1:#817d74/#f7f4ed
   9: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 1:#d9d5ca/#f7f4ed 3:#1d2320/#f7f4ed 1:#424943/#f7f4ed 3:reset/#f7f4ed 1:reset/#efebe1 2:#1d2320/#efebe1 1:#1d2320/#efebe1+b 7:#1d2320/#efebe1 6:#4e5448/#efebe1 14:#1d2320/#efebe1 1:reset/#efebe1 1:reset/#f7f4ed 1:#817d74/#f7f4ed

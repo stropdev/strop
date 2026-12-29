@@ -246,6 +246,11 @@ SrvRead ==
                 /\ Len(inq) < InCap
                 /\ inq' = Append(inq, [e |-> "Close", size |-> 0])
                 /\ UNCHANGED <<rst, rerr, ackSlot, clip, deliv>>
+             \/ /\ m.k = "Detach"
+                /\ last' = Ev("recv", "Detach", 0)
+                /\ IF "detach" \in sagr.caps
+                      THEN /\ rst' = "push" /\ UNCHANGED <<rerr, ackSlot, inq, clip, deliv>>
+                      ELSE RdFail /\ UNCHANGED <<ackSlot, inq, clip, deliv>>
              \/ /\ m.k = "Bye"
                 /\ last' = Ev("recv", "Bye", m.bk)
                 /\ rst' = "push"
@@ -414,7 +419,10 @@ ClipTimeout ==
 (* ------------------------------------------------- the end, on the server *)
 SrvFinish ==
     /\ sph = "closing"
-    /\ LET b == Bye(IF rerr THEN "Failed" ELSE "Quit") IN
+    /\ \E bk \in (IF rerr THEN {"Failed"}
+                  ELSE IF Tracing /\ "detach" \in sh.caps THEN {"Quit", "Detached"}
+                  ELSE {"Quit"}) :
+       LET b == Bye(bk) IN
        /\ outbox' = Append(outbox, b) /\ SendS(b)
        /\ last' = Ev("send", "Bye", b.bk)
     /\ sph' = "draining"

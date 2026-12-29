@@ -7,6 +7,11 @@ pub(super) trait Mirror {
     type Other;
     fn mirror(self) -> Self::Other;
 }
+
+/// Convert a frontend/engine `Input` into its `strop-bridge` wire representation (`BRIDGE-16`).
+pub fn to_wire(input: engine::Input) -> wire::Input {
+    input.mirror()
+}
 macro_rules! scalar { ($($ty:ty),*) => { $(impl Mirror for $ty { type Other=Self; fn mirror(self)->Self { self } })* }; }
 scalar!(String, char, u8, u16, bool);
 macro_rules! enum_impl {

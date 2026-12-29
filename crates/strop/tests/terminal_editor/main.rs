@@ -1,3 +1,4 @@
+mod attached_session;
 mod completion;
 mod conformance;
 mod folder;

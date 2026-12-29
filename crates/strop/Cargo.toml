@@ -11,6 +11,10 @@ publish = false
 # trace validator's "it must bite" test (models/validate_trace.py, #515).
 mutant-early-flight = ["strop-bridge/mutant-early-flight"]
 mutant-frame-seq-stuck = ["strop-bridge/mutant-frame-seq-stuck"]
+# Test-only session server mutants for `models/validate_detach_trace.py` (#999).
+mutant-takeover-wrong-kind = ["strop-server/mutant-takeover-wrong-kind"]
+mutant-detach-unagreed = ["strop-server/mutant-detach-unagreed"]
+mutant-stale-input = ["strop-server/mutant-stale-input"]
 
 [dependencies]
 strop-bridge = { path = "../strop-bridge" }

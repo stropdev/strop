@@ -184,6 +184,20 @@ impl Editor {
         self.shell.suspend_requested = true;
     }
 
+    /// Mark whether this editor runs inside `strop session serve` (`:detach`, #1100).
+    pub fn set_in_session(&mut self, in_session: bool) {
+        self.world.in_session = in_session;
+    }
+
+    /// Detach the current client from a running session, or refuse outside a session (#1100).
+    pub fn request_detach(&mut self) {
+        if self.world.in_session {
+            self.shell.detach_requested = true;
+        } else {
+            self.world.message = "not in a session; strop session attach NAME starts one".into();
+        }
+    }
+
     /// What the engine asks of its host now: the one-shot outputs are taken
     /// (a repaint request coalesces until taken), the state outputs are read.
     pub fn host_outputs(&mut self) -> frontend::HostOutputs {
@@ -193,6 +207,7 @@ impl Editor {
             cursor_style: self.cursor_style(),
             mouse_capture: self.mouse_capture(),
             suspend: std::mem::take(&mut self.shell.suspend_requested),
+            detach: std::mem::take(&mut self.shell.detach_requested),
             quit: self.world.should_quit,
         }
     }

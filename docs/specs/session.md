@@ -2,7 +2,7 @@
 
 ## Purpose
 
-A **session** is one running editor, and it is the only thing a presentation holds. A presentation sends it requests, asks it to run a turn, does what the turn's host outputs say, and asks it for a frame. The terminal calls the session in process; `--ui-stdio` puts the same calls on a pipe; headless scripts, replay and the benchmark are drivers over the same type. There is one loop, not four.
+A **session** is one running editor, and it is the only thing a presentation holds. A presentation sends it requests, asks it to run a turn, does what the turn's host outputs say, and asks it for a frame. For `strop FILE`, the terminal calls the session in process; for `strop session attach` in a terminal, `BridgeTuiDriver` connects the exact same terminal input decoder and presenter to the session over `strop-bridge` (#1100); `--ui-stdio` puts the same calls on a pipe; headless scripts, replay and the benchmark are drivers over the same type. There is one loop, not four.
 
 ## Code
 

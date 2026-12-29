@@ -161,6 +161,26 @@ pub fn stop(dir: &SessionDir, name: &str, force: bool) -> io::Result<StopOutcome
     Ok(StopOutcome::Stopped)
 }
 
+/// Connect to the bridge socket of `name`, starting its server with `start` when none runs.
+/// `report` is told of a stale socket that was removed.
+pub fn connect_session(
+    dir: &SessionDir,
+    name: &str,
+    start: impl FnOnce() -> io::Result<()>,
+    report: impl FnOnce(&str),
+) -> io::Result<UnixStream> {
+    match probe(dir, name)? {
+        Probe::Running { .. } => {}
+        found @ (Probe::Absent | Probe::Stale) => {
+            if found == Probe::Stale {
+                report(&format!("removed the stale socket of session {name:?}"));
+            }
+            start()?;
+        }
+    }
+    connect_waiting(dir, name)
+}
+
 /// Connect to the bridge socket of `name`, starting its server with `start` when none runs,
 /// and forward bytes between it and `input`/`output` until the server closes it. `report`
 /// is told of a stale socket that was removed.
@@ -172,16 +192,7 @@ pub fn attach(
     input: impl Read + Send + 'static,
     output: impl Write,
 ) -> io::Result<()> {
-    match probe(dir, name)? {
-        Probe::Running { .. } => {}
-        found @ (Probe::Absent | Probe::Stale) => {
-            if found == Probe::Stale {
-                report(&format!("removed the stale socket of session {name:?}"));
-            }
-            start()?;
-        }
-    }
-    let stream = connect_waiting(dir, name)?;
+    let stream = connect_session(dir, name, start, report)?;
     forward(stream, input, output)
 }
 

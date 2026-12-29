@@ -25,14 +25,15 @@ pub use session::{Delivery, FrameDue, Idle, Session, Step, Turn, WaitError};
 pub use startup::{location, run_script, serve, serve_session, Startup, TerminalStartup};
 pub use strop_engine::keymap::compat_report;
 pub use ui_stdio::{
-    attach, list, negotiate, probe, stop, AlreadyRunning, Bound, Listed, Probe, SessionDir,
-    StopOutcome, Transport,
+    attach, connect_session, list, negotiate, probe, stop, AlreadyRunning, Bound, Listed, Probe,
+    SessionDir, StopOutcome, Transport,
 };
 
 use strop_engine::{editor, session as engine_session};
 
 /// The requests and reader handles a terminal needs, not worker completions.
 pub mod input {
+    pub use crate::ui_stdio::input_to_wire as to_wire;
     pub use strop_core::frontend_input::{
         Input, KeyCode, KeyEvent, KeyKind, KeyState, MediaKey, ModifierKey, Modifiers, MouseButton,
         MouseEvent, MouseKind, Wheel,

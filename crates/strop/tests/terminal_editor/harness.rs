@@ -119,6 +119,8 @@ impl Tui {
         let status =
             unsafe { libc::fcntl(master.as_raw_fd(), libc::F_SETFL, flags | libc::O_NONBLOCK) };
         assert_ne!(status, -1);
+        let runtime_dir = home.join("run");
+        let _ = std::fs::create_dir_all(&runtime_dir);
         let mut command = Command::new(binary);
         command
             .env_clear()
@@ -127,6 +129,7 @@ impl Tui {
             .env("HOME", home)
             .env("XDG_CONFIG_HOME", home.join("config"))
             .env("XDG_STATE_HOME", home.join("state"))
+            .env("XDG_RUNTIME_DIR", &runtime_dir)
             .env("SHELL", "/bin/sh")
             .env("TERM", "xterm-256color")
             .env_remove("STROP_LOG")
@@ -221,14 +224,38 @@ impl Tui {
             revents: 0,
         };
         // SAFETY: owned descriptor and initialized writable pollfd storage.
-        let ready = unsafe {
-            libc::poll(
-                &mut descriptor,
-                1,
-                left.as_millis().min(i32::MAX as u128) as i32,
-            )
-        };
+        let timeout_ms = left.as_millis().clamp(1, i32::MAX as u128) as i32;
+        let ready = unsafe { libc::poll(&mut descriptor, 1, timeout_ms) };
         ready > 0
+    }
+    /// Sleep in `poll(POLLIN)` until the PTY produces bytes (or `budget` expires),
+    /// then drain every byte currently buffered without allocating screen snapshots.
+    /// Returns `true` if any bytes were read.
+    pub(crate) fn read_more(&mut self, budget: Duration) -> bool {
+        let deadline = Instant::now() + budget;
+        let mut got = false;
+        let mut bytes = [0; 8192];
+        loop {
+            match self.master.read(&mut bytes) {
+                Ok(0) => return got,
+                Ok(count) => {
+                    got = true;
+                    if self.output.len() < 64 * 1024 {
+                        let keep = count.min(64 * 1024 - self.output.len());
+                        self.output.extend_from_slice(&bytes[..keep]);
+                    }
+                    self.screen.process(&bytes[..count]);
+                }
+                Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
+                    if got || !self.poll_soft(libc::POLLIN, deadline) {
+                        return got;
+                    }
+                }
+                Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
+                Err(error) if error.raw_os_error() == Some(libc::EIO) => return got,
+                Err(error) => panic!("terminal read: {error}"),
+            }
+        }
     }
     /// Soft wait: None on budget expiry instead of asserting (retry loops).
     pub(crate) fn until_soft(

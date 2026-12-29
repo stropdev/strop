@@ -170,17 +170,76 @@ fn osc52(output: &[u8]) -> Option<String> {
 
 pub(crate) fn conform(name: &str) {
     let scenario = Scenario::load(name);
-    scenario.conform("tui", || run(&scenario));
+    scenario.conform("tui", || run(&scenario, false));
 }
 
-fn run(scenario: &Scenario) -> Result<(), String> {
+pub(crate) fn conform_attached(name: &str) {
+    let scenario = Scenario::load(name);
+    scenario.conform("attached-pty", || run(&scenario, true));
+}
+
+struct SessionGuard(std::process::Child);
+impl Drop for SessionGuard {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+fn start_attached_session(
+    dirs: &super::scenario::Dirs,
+    name: &str,
+    open: Option<&str>,
+) -> Result<SessionGuard, String> {
+    use std::io::{BufRead, BufReader};
+    use std::process::{Command, Stdio};
+    let run_dir = dirs.home().join("run");
+    std::fs::create_dir_all(&run_dir).map_err(|e| e.to_string())?;
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_strop"));
+    dirs.apply(&mut cmd);
+    cmd.env("XDG_RUNTIME_DIR", &run_dir)
+        .args(["session", "serve", name]);
+    if let Some(open) = open {
+        cmd.arg(open);
+    }
+    let mut child = cmd
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    let mut line = String::new();
+    BufReader::new(child.stderr.as_mut().unwrap())
+        .read_line(&mut line)
+        .map_err(|e| e.to_string())?;
+    if !line.contains("listening") {
+        return Err(format!("session serve did not listen: {line:?}"));
+    }
+    Ok(SessionGuard(child))
+}
+
+fn run(scenario: &Scenario, attached: bool) -> Result<(), String> {
     if scenario.bridge_only {
         return Ok(());
     }
     let project = scenario.project();
     let oracle = scenario.oracle(&project)?;
     let dirs = scenario.fresh(&project);
-    let args: Vec<&str> = scenario.open.iter().map(String::as_str).collect();
+    let _server = if attached {
+        Some(start_attached_session(
+            &dirs,
+            &scenario.name,
+            scenario.open.as_deref(),
+        )?)
+    } else {
+        None
+    };
+    let owned_args: Vec<String> = if attached {
+        vec!["session".into(), "attach".into(), scenario.name.clone()]
+    } else {
+        scenario.open.iter().cloned().collect()
+    };
+    let args: Vec<&str> = owned_args.iter().map(String::as_str).collect();
     let mut tui = Tui::spawn_with_args(
         &dirs.work,
         &dirs.env.join("terminal.jsonl"),
@@ -208,7 +267,8 @@ fn run(scenario: &Scenario) -> Result<(), String> {
                     {
                         break;
                     }
-                    if Instant::now() >= deadline {
+                    let left = deadline.saturating_duration_since(Instant::now());
+                    if left.is_zero() {
                         let status = tui.child.try_wait().ok().flatten();
                         return Err(format!(
                             "frame {number}: the terminal never showed the headless frame (cursor {cursor:?}, want {:?}, child {status:?})\n{}",
@@ -216,8 +276,8 @@ fn run(scenario: &Scenario) -> Result<(), String> {
                             first_row_difference(&want.rows, &rows)
                         ));
                     }
-                    // Reads what the editor has painted, waiting at most a tick.
-                    let _ = tui.until_soft(Duration::from_millis(25), |_| false);
+                    // Sleep in `poll(POLLIN)` until the editor actually paints new bytes.
+                    let _ = tui.read_more(left.min(Duration::from_millis(250)));
                 }
                 last = Some(want);
             }
@@ -227,7 +287,7 @@ fn run(scenario: &Scenario) -> Result<(), String> {
     if let Some(want) = &scenario.clipboard {
         let deadline = Instant::now() + Duration::from_secs(5);
         while osc52(&tui.output).as_deref() != Some(want) && Instant::now() < deadline {
-            let _ = tui.until_soft(Duration::from_millis(25), |_| false);
+            let _ = tui.read_more(Duration::from_millis(100));
         }
         let got = osc52(&tui.output);
         if got.as_deref() != Some(want) {
@@ -268,6 +328,10 @@ fn run(scenario: &Scenario) -> Result<(), String> {
 macro_rules! scenarios {
     ($($name:ident),* $(,)?) => {
         $( #[test] fn $name() { conform(stringify!($name)) } )*
+        mod attached {
+            use super::conform_attached;
+            $( #[test] fn $name() { conform_attached(stringify!($name)) } )*
+        }
         const LISTED: &[&str] = &[$(stringify!($name)),*];
     };
 }

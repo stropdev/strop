@@ -1,13 +1,13 @@
 #!/bin/sh
-# Trace validation of the bridge (#515, RFC V5), from the repository root:
+# Trace validation of the bridge (#515, RFC V5) and session server (#999), from the repository root:
 #   models/trace-check.sh IMAGE [base]   IMAGE is the TLC image: docker build -f models/Dockerfile --target tlc -t IMAGE models
 #
-# 1. The `--ui-stdio` integration tests and the conformance scenarios (#486,
-#    tests/conformance) run with STROP_BRIDGE_LOG_DIR set; every server writes its
-#    wire log. Each log must be a behaviour of models/Bridge.tla.
-# 2. The validator must bite: the same session against a server with one
-#    transition of `strop_bridge::frames::Frames` broken must write a log the
-#    model rejects (a second frame before the acknowledgement; a repeated number).
+# 1. The `--ui-stdio`, conformance (#486) and session (#405, #999) integration tests
+#    run with wire logging enabled; every server writes its wire logs. Each connection
+#    log must be a behaviour of models/Bridge.tla, and each multi-connection session
+#    must be a behaviour of models/Detach.tla.
+# 2. The validators must bite: servers with one broken transition must write logs the
+#    models reject (and for Detach, naming the violated DETACH rule).
 set -eu
 image=${1:?usage: trace-check.sh IMAGE}
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -15,10 +15,12 @@ cd "$root"
 logs=$(mktemp -d)
 trap 'rm -rf "$logs"' EXIT HUP INT TERM
 
-mkdir "$logs/ok"
+mkdir "$logs/ok" "$logs/session-ok"
 STROP_BRIDGE_LOG_DIR=$logs/ok cargo test --locked -p strop-editor --test ui_stdio
 STROP_BRIDGE_LOG_DIR=$logs/ok cargo test --locked -p strop-editor --test conformance
-python3 models/validate_trace.py --image "$image" "$logs"/ok/*.jsonl
+STROP_SESSION_BRIDGE_LOG_DIR=$logs/session-ok cargo test --locked -p strop-editor --test session
+python3 models/validate_trace.py --image "$image" "$logs"/ok/*.jsonl "$logs"/session-ok/*.*
+python3 models/validate_detach_trace.py --image "$image" "$logs"/session-ok/*.*
 
 # `base` (every pull request): only the first half. The mutant rebuilds run
 # in the nightly workflow.
@@ -31,3 +33,18 @@ for mutant in early-flight frame-seq-stuck; do
         --features "mutant-$mutant" --test ui_stdio bridge_log_session || true
     python3 models/validate_trace.py --expect reject --image "$image" "$logs/$mutant"/*.jsonl
 done
+
+check_session_mutant() {
+    mutant=$1
+    test_name=$2
+    rule=$3
+    mkdir "$logs/$mutant"
+    STROP_SESSION_BRIDGE_LOG_DIR=$logs/$mutant cargo test --locked -p strop-editor \
+        --features "mutant-$mutant" --test session "$test_name" || true
+    python3 models/validate_detach_trace.py --expect reject --expect-rule "$rule" \
+        --image "$image" "$logs/$mutant"/*.*
+}
+
+check_session_mutant takeover-wrong-kind a_second_attach_takes_over_and_a_refused_one_does_not DETACH-3
+check_session_mutant detach-unagreed detach_without_capability_is_refused_and_session_continues DETACH-4
+check_session_mutant stale-input displaced_client_input_is_never_applied DETACH-6

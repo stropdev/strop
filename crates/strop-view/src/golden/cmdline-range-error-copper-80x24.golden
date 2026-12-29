@@ -15,11 +15,11 @@
   15                                                                            
 ~                                                                               
 ~                                                                               
-~                                                                               
-~              commands                                     3                   
+~              commands                                     4                   
 ~                delete    d     delete lines (into registe…                    
 ~                delmarks  delm  delete marks (! every lowe…                    
 ~                display   di    list the registers                             
+~                detach    det   detach from a session serv…                    
 ~               tab  next   s-tab  previous                                     
  COMMAND    :'q,$d▏                                                mark not set 
 
@@ -40,10 +40,10 @@
  14: 1:#968f85/#262422+b 5:#e8985f/#262422 73:#262422/#262422 1:reset/reset
  15: 1:#777169/#201e1c 78:reset/#201e1c 1:reset/reset
  16: 1:#777169/#201e1c 78:reset/#201e1c 1:reset/reset
- 17: 1:#777169/#201e1c 78:reset/#201e1c 1:reset/reset
- 18: 1:#777169/#201e1c 13:reset/#201e1c 10:#efebe3/#2a2826+b 35:reset/#2a2826 3:#968f85/#2a2826 17:reset/#201e1c 1:reset/reset
+ 17: 1:#777169/#201e1c 13:reset/#201e1c 10:#efebe3/#2a2826+b 35:reset/#2a2826 3:#968f85/#2a2826 17:reset/#201e1c 1:reset/reset
+ 18: 1:#777169/#201e1c 13:reset/#201e1c 1:reset/#2a2826 2:#efebe3/#2a2826 1:#efebe3/#2a2826+b 7:#efebe3/#2a2826 6:#968f85/#2a2826 29:#d0cabf/#2a2826 1:#efebe3/#2a2826 1:reset/#2a2826 17:reset/#201e1c 1:reset/reset
  19: 1:#777169/#201e1c 13:reset/#201e1c 1:reset/#2a2826 2:#efebe3/#2a2826 1:#efebe3/#2a2826+b 7:#efebe3/#2a2826 6:#968f85/#2a2826 29:#d0cabf/#2a2826 1:#efebe3/#2a2826 1:reset/#2a2826 17:reset/#201e1c 1:reset/reset
- 20: 1:#777169/#201e1c 13:reset/#201e1c 1:reset/#2a2826 2:#efebe3/#2a2826 1:#efebe3/#2a2826+b 7:#efebe3/#2a2826 6:#968f85/#2a2826 29:#d0cabf/#2a2826 1:#efebe3/#2a2826 1:reset/#2a2826 17:reset/#201e1c 1:reset/reset
- 21: 1:#777169/#201e1c 13:reset/#201e1c 1:reset/#2a2826 2:#efebe3/#2a2826 1:#efebe3/#2a2826+b 7:#efebe3/#2a2826 6:#968f85/#2a2826 20:#d0cabf/#2a2826 10:#efebe3/#2a2826 1:reset/#2a2826 17:reset/#201e1c 1:reset/reset
+ 20: 1:#777169/#201e1c 13:reset/#201e1c 1:reset/#2a2826 2:#efebe3/#2a2826 1:#efebe3/#2a2826+b 7:#efebe3/#2a2826 6:#968f85/#2a2826 20:#d0cabf/#2a2826 10:#efebe3/#2a2826 1:reset/#2a2826 17:reset/#201e1c 1:reset/reset
+ 21: 1:#777169/#201e1c 13:reset/#201e1c 1:reset/#2a2826 2:#efebe3/#2a2826 1:#efebe3/#2a2826+b 7:#efebe3/#2a2826 6:#968f85/#2a2826 29:#d0cabf/#2a2826 1:#efebe3/#2a2826 1:reset/#2a2826 17:reset/#201e1c 1:reset/reset
  22: 1:#777169/#201e1c 13:reset/#201e1c 1:reset/#2a2826 5:#efebe3/#35322f+b 5:#968f85/#2a2826 2:reset/#2a2826 7:#efebe3/#35322f+b 9:#968f85/#2a2826 19:reset/#2a2826 17:reset/#201e1c 1:reset/reset
  23: 10:#1f130b/#b5decc+b 2:reset/#2a2826 6:#efebe3/#2a2826 1:#e8985f/#2a2826 48:reset/#2a2826 12:#ef9584/#2a2826 1:reset/#2a2826
