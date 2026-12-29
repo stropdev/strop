@@ -12,7 +12,7 @@ const EXCEPTIONS: &[(&str, &str)] = &[
     ("strop-host/src/git/status.rs", "git"),
     // Language server: context lines and its language settings
     ("strop-host/src/lsp/client/wire.rs", "lsp context lines"),
-    ("strop-lsp/src/languages.rs", "private state"),
+    ("strop-host/src/lsp/host.rs", "private state"),
     // Private state: configuration, session, trust, recent files
     ("strop-server/src/config.rs", "private state"),
     (

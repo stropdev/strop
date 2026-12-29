@@ -411,13 +411,15 @@ mod tests {
             project_executable: false,
         };
         let (client_tx, _client_rx) = std::sync::mpsc::channel();
-        let client = Client::spawn(
-            &spec,
-            Workspace::Local { root: root.clone() },
-            Events::from(client_tx),
-            spec.local_command(&root),
-        )
-        .expect("the client fixture starts");
+        let client = std::sync::Arc::new(
+            Client::spawn(
+                &spec,
+                Workspace::Local { root: root.clone() },
+                Events::from(client_tx),
+                strop_host::lsp::local_command(&spec, &root),
+            )
+            .expect("the client fixture starts"),
+        );
         let server = client.id();
         let held = super::super::events::ServerEvents::held();
         editor.lsp_state.attach.transport.lock().unwrap().insert(
@@ -481,13 +483,15 @@ mod tests {
             project_executable: false,
         };
         let (client_tx, _client_rx) = std::sync::mpsc::channel();
-        let client = Client::spawn(
-            &spec,
-            Workspace::Local { root: root.clone() },
-            Events::from(client_tx),
-            spec.local_command(&root),
-        )
-        .expect("the late-attaching client fixture starts");
+        let client = std::sync::Arc::new(
+            Client::spawn(
+                &spec,
+                Workspace::Local { root: root.clone() },
+                Events::from(client_tx),
+                strop_host::lsp::local_command(&spec, &root),
+            )
+            .expect("the late-attaching client fixture starts"),
+        );
         let server = client.id();
         let events = super::super::events::ServerEvents::held();
         editor.lsp_state.attach.transport.lock().unwrap().insert(

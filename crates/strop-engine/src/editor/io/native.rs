@@ -97,6 +97,7 @@ impl Editor {
         let operation = ticket.key.operation.clone();
         let tx = self.io.tx.clone();
         let local = self.filesystem.local().clone();
+        let lsp_host = self.scheduler.lsp_host.clone();
         let recorded = ticket.key.clone();
         let job = crate::effect::EngineJob::worker(
             "io.native",
@@ -119,11 +120,10 @@ impl Editor {
                         state_dir,
                     } => {
                         let directory = probe.parent().unwrap_or(&cwd);
-                        let root = strop_lsp::languages::project_path(directory)
+                        let root = lsp_host
+                            .project_path(directory)
                             .and_then(|layer| layer.parent()?.parent().map(Path::to_path_buf))
-                            .unwrap_or_else(|| {
-                                strop_lsp::registry::workspace_root(directory, &cwd)
-                            });
+                            .unwrap_or_else(|| lsp_host.workspace_root(directory, &cwd));
                         match crate::session::trust(local.as_port(), state_dir.as_deref(), &root) {
                             Ok(()) => Outcome::Success(NativeResult::Trusted(root)),
                             Err(error) => Outcome::failed(FailureKind::Io, error.to_string()),

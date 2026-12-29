@@ -479,13 +479,15 @@ fn a_retired_client_holds_a_ticket_until_it_is_joined() {
         project_executable: false,
     };
     let (tx, _rx) = std::sync::mpsc::channel();
-    let client = strop_host::lsp::Client::spawn(
-        &spec,
-        strop_lsp::Workspace::Local { root: root.clone() },
-        tx,
-        spec.local_command(&root),
-    )
-    .expect("the client fixture starts");
+    let client = std::sync::Arc::new(
+        strop_host::lsp::Client::spawn(
+            &spec,
+            strop_lsp::Workspace::Local { root: root.clone() },
+            tx,
+            strop_host::lsp::local_command(&spec, &root),
+        )
+        .expect("the client fixture starts"),
+    );
     let server = client.id();
     assert!(!e.async_pending());
     e.lsp_retire_client(server, client);

@@ -4,16 +4,16 @@
 //! (nucleo, one thread-local matcher), called on plain text: no filter
 //! language, and no allocation per key for ASCII names.
 
-use std::cell::RefCell;
+use std::sync::LazyLock;
 
 use nucleo_matcher::{Config, Matcher, Utf32Str};
+use parking_lot::Mutex;
 
 use super::super::table::COMMANDS;
 use super::{Row, Text};
 
-thread_local! {
-    static MATCHER: RefCell<Matcher> = RefCell::new(Matcher::new(Config::DEFAULT));
-}
+static MATCHER: LazyLock<Mutex<Matcher>> =
+    LazyLock::new(|| Mutex::new(Matcher::new(Config::DEFAULT)));
 
 /// The fuzzy score of `word` in `text` (smart case), and the matched
 /// character positions as a bitmask of the first 64 characters.
@@ -21,17 +21,15 @@ pub(crate) fn fuzzy(word: &str, text: &str, indices: &mut Vec<u32>) -> Option<(u
     if !word.is_ascii() || !text.is_ascii() {
         return fuzzy_unicode(word, text);
     }
-    MATCHER.with(|matcher| {
-        let mut matcher = matcher.borrow_mut();
-        matcher.config.ignore_case = !word.bytes().any(|b| b.is_ascii_uppercase());
-        indices.clear();
-        let score = matcher.fuzzy_indices(
-            Utf32Str::Ascii(text.as_bytes()),
-            Utf32Str::Ascii(word.as_bytes()),
-            indices,
-        )?;
-        Some((score, mask(indices)))
-    })
+    let mut matcher = MATCHER.lock();
+    matcher.config.ignore_case = !word.bytes().any(|b| b.is_ascii_uppercase());
+    indices.clear();
+    let score = matcher.fuzzy_indices(
+        Utf32Str::Ascii(text.as_bytes()),
+        Utf32Str::Ascii(word.as_bytes()),
+        indices,
+    )?;
+    Some((score, mask(indices)))
 }
 
 /// Names and paths past ASCII take the allocating path (never a command).
@@ -77,7 +75,7 @@ impl Scratch {
         self.fuzzy.reserve(COMMANDS.len());
         self.indices.reserve(64);
         rows.reserve(COMMANDS.len());
-        MATCHER.with(|_| ());
+        let _ = LazyLock::force(&MATCHER);
     }
 }
 

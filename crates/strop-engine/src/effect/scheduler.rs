@@ -37,6 +37,9 @@ pub struct Scheduler<X = ()> {
     runtime: Arc<dyn WorkerRuntime>,
     pub(crate) process_port: Arc<dyn strop_core::process::ProcessPort>,
     pub(crate) trace_sink: Arc<dyn strop_core::trace::EventSink>,
+    pub(crate) lsp_host: Arc<dyn strop_lsp::port::LspHostPort>,
+    pub(crate) clock: strop_core::clock::Handle,
+    pub(crate) input_depth: Arc<std::sync::atomic::AtomicUsize>,
     tx: Sender<Delivery<X>>,
     emit: watchdog::Emit,
     #[cfg(any(test, feature = "test-support"))]
@@ -92,6 +95,22 @@ impl<X: Send + 'static> Scheduler<X> {
                 Arc::new(strop_core::trace::NullEventSink)
             }
         };
+        let lsp_host: Arc<dyn strop_lsp::port::LspHostPort> = {
+            #[cfg(test)]
+            {
+                crate::editor::test_support::git::provided_lsp_host()
+                    .unwrap_or_else(strop_host::lsp::host_port)
+            }
+            #[cfg(all(not(test), feature = "test-support"))]
+            {
+                crate::editor::test_support::git::provided_lsp_host()
+                    .unwrap_or_else(|| Arc::new(strop_lsp::port::UnavailableLspHost))
+            }
+            #[cfg(all(not(test), not(feature = "test-support")))]
+            {
+                Arc::new(strop_lsp::port::UnavailableLspHost)
+            }
+        };
         Self {
             ids: WorkerIds::default(),
             handles: HashMap::new(),
@@ -100,6 +119,9 @@ impl<X: Send + 'static> Scheduler<X> {
             runtime,
             process_port,
             trace_sink,
+            lsp_host,
+            clock: strop_core::clock::Handle::default(),
+            input_depth: Arc::new(std::sync::atomic::AtomicUsize::new(0)),
             tx,
             emit,
             #[cfg(any(test, feature = "test-support"))]
@@ -184,6 +206,10 @@ impl<X: Send + 'static> Scheduler<X> {
     #[cfg(test)]
     pub(crate) fn watchdog(&self) -> &Watchdog {
         &self.watchdog
+    }
+
+    pub(crate) fn set_clock(&mut self, clock: Arc<dyn strop_core::clock::Clock>) {
+        self.clock.set(clock);
     }
 
     pub(crate) fn set_runtime(&mut self, runtime: Arc<dyn WorkerRuntime>) {
@@ -377,10 +403,13 @@ impl<X: Send + 'static> Scheduler<X> {
             watchdog::publish(&terminal, &*self.emit, ticket.id, stalled);
             return;
         }
-        if let Err(failure) = self
-            .watchdog
-            .watch(ticket.id, self.emit.clone(), terminal.clone())
-        {
+        if let Err(failure) = self.watchdog.watch(
+            &*self.runtime,
+            &self.clock,
+            ticket.id,
+            self.emit.clone(),
+            terminal.clone(),
+        ) {
             let outcome = Outcome::Failed {
                 failure,
                 partial: None,

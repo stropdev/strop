@@ -106,7 +106,7 @@ A store never follows a link at the final name (`O_NOFOLLOW`, `strop-fs/src/loca
 | Git: worktree and object reads | `strop-git/src/revision.rs:43`, `status.rs:377`, `graph.rs:102` | Git's own view; the result is a diff or a status, never a document's text. In the Git I/O crate |
 | Search: grep and the symbol scan | `strop-picker-io/src/grep/disk.rs`, `src/symbols.rs` | the walk reads many files through the searcher; a hit is a row, and opening it goes through the port. In the search I/O crate |
 | Language-server context lines | `strop-lsp-io/src/client/wire.rs:201` | bounded by file count and size; the result is a label |
-| Private state: configuration and language settings | `strop-server/src/config.rs`, `strop-lsp/src/languages.rs:293` | not a user's file content; session, trust, recent, remotes, and recovery drafts now go through `LocalFsPort` (#500) |
+| Private state: configuration and language settings | `strop-server/src/config.rs`, `strop-host/src/lsp/host.rs` | not a user's file content; session, trust, recent, remotes, and recovery drafts now go through `LocalFsPort` (#500) |
 | The binary's own inputs: a tape, a script, an update archive | `strop/src/lib.rs`, `strop-server/src/replay.rs`, `strop/src/update.rs` | read before or outside a session |
 | Developer benchmarks | `strop-server/src/bench.rs`, `bench/{felt,status,open_file}.rs` | the benchmark's own reports, process statistics and fixtures, not user documents |
 

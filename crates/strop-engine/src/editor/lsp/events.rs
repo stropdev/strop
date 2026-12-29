@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use parking_lot::Mutex;
 use strop_core::shutdown::ShutdownSender;
-use strop_host::lsp::EventSink;
+use strop_lsp::port::EventSink;
 use strop_lsp::LspEvent;
 
 use crate::editor::events::EngineEvent;

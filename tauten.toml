@@ -42,7 +42,7 @@ effects = ["unsafe"]
 
 [components.strop_lsp]
 match = ["strop_lsp"]
-effects = ["fs.read", "fs.write", "env", "process"]
+effects = []
 
 # Host / IO, engine, server, and presentation crates.
 [components.strop_host]
@@ -55,7 +55,7 @@ effects = ["fs.read", "fs.write", "clock", "env", "process", "unsafe", "ffi"]
 
 [components.strop_engine]
 match = ["strop_engine"]
-effects = ["fs.read", "fs.write", "clock", "env", "process", "unsafe", "ffi"]
+effects = []
 
 [components.strop_server]
 match = ["strop_server"]

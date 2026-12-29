@@ -19,4 +19,6 @@ fn real_git() {
     strop_engine::editor::test_support::git::provide(strop_server::git::service());
     strop_engine::editor::test_support::git::provide_runtime(strop_server::git::worker_runtime());
     strop_engine::editor::test_support::git::provide_local_fs(strop_server::git::local_fs());
+    strop_engine::editor::test_support::git::provide_lsp_host(strop_server::git::lsp_host());
+    strop_engine::editor::test_support::git::provide_picker_io(strop_server::git::picker_io());
 }

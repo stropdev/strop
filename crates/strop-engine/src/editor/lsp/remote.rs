@@ -11,8 +11,8 @@ use strop_core::worker::CancelToken;
 use strop_core::workspace::{RemoteEndpoint, RemoteFile, RemoteLocation};
 
 use super::attach::{AttachDecision, AttachRecord, DiscoverInput, LiveTransport};
-use strop_host::lsp::Client;
-use strop_lsp::languages::{Languages, LayerDiagnostic, RemoteLayer};
+use strop_lsp::languages::{LayerDiagnostic, RemoteLayer};
+use strop_lsp::port::Events;
 use strop_lsp::registry;
 use strop_lsp::{ServerId, Workspace};
 
@@ -153,6 +153,7 @@ pub(super) fn discover(
         language,
         xdg,
         transport,
+        host: lsp_host,
         ..
     } = input;
     let endpoint = file.endpoint().clone();
@@ -199,7 +200,7 @@ pub(super) fn discover(
     // 2. Layers: the trusted local XDG layer may select the command;
     //    the remote project layer rides along as bytes with its
     //    endpoint named in every diagnostic.
-    let languages = Languages::load_remote(
+    let languages = lsp_host.load_remote_languages(
         xdg.as_deref(),
         project.as_ref().map(|(path, bytes)| RemoteLayer {
             endpoint: &endpoint,
@@ -265,14 +266,15 @@ pub(super) fn discover(
     }
     // 5. Spawn on the host; a missing program is the host's own answer.
     let events = super::events::ServerEvents::held();
-    match Client::spawn(
+    match lsp_host.spawn_remote(
         &spec,
         Workspace::Remote {
             endpoint: endpoint.clone(),
             root: root.clone(),
         },
-        strop_host::lsp::Events::shared(events.clone()),
-        strop_host::process::ssh_command(&host, &spec.argv(), Some(&root)),
+        Events::shared(events.clone()),
+        &host,
+        &root,
     ) {
         Ok(client) => {
             let server = client.id();
@@ -287,13 +289,11 @@ pub(super) fn discover(
                 layers,
             ))
         }
-        Err(error) => Some(record(
+        Err(reason) => Some(record(
             None,
             name,
             root,
-            AttachDecision::SpawnFailed {
-                reason: error.to_string(),
-            },
+            AttachDecision::SpawnFailed { reason },
             layers,
         )),
     }

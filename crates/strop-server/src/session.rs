@@ -101,9 +101,18 @@ struct Window {
     open: bool,
 }
 
+struct SessionClock(Instant);
+
+impl strop_core::clock::Clock for SessionClock {
+    fn monotonic(&self) -> Duration {
+        self.0.elapsed()
+    }
+}
+
 pub struct Session {
     editor: Editor,
     app: EventReceiver,
+    clock: SessionClock,
     /// The lane the editor was connected to; the stdin reader delivers through a clone.
     app_tx: EventSender,
     /// Requests from the presentation; `None` for a scripted driver, which
@@ -128,6 +137,7 @@ impl Session {
         editor.set_worker_runtime(strop_host::worker::runtime());
         editor.set_process_port(strop_host::process::port());
         editor.set_local_fs(strop_host::fs::local_fs_port());
+        editor.set_lsp_host(strop_host::lsp::host_port());
         editor.set_trace_sink(strop_host::trace::global_events());
         if !editor.tape().is_replay() {
             editor.set_tape_sink(strop_host::trace::global_sink());
@@ -151,6 +161,7 @@ impl Session {
         editor.set_worker_runtime(strop_host::worker::runtime());
         editor.set_process_port(strop_host::process::port());
         editor.set_local_fs(strop_host::fs::local_fs_port());
+        editor.set_lsp_host(strop_host::lsp::host_port());
         editor.set_trace_sink(strop_host::trace::global_events());
         let (app_tx, app) = channel();
         editor.connect_events(Arc::new(AppLane::new(app_tx.clone())));
@@ -170,6 +181,7 @@ impl Session {
         Self {
             editor,
             app,
+            clock: SessionClock(Instant::now()),
             app_tx,
             input,
             delivery: d,
@@ -308,7 +320,9 @@ impl Session {
 
     /// Wait up to `wait` for one event from a worker, without applying it.
     pub fn recv(&mut self, wait: Duration) -> Result<Event, WaitError> {
-        self.app.recv_timeout(wait).map_err(WaitError::from)
+        self.app
+            .recv_timeout_with(wait, &self.clock)
+            .map_err(WaitError::from)
     }
 
     /// Wait up to `wait` for one event from a worker and apply it.
@@ -456,7 +470,10 @@ impl Session {
                     &mut held,
                     self.editor.analysis_stopping(),
                     self.editor.completion_exit_pending(),
-                    || self.app.recv_timeout(remaining.min(QUIESCENCE_POLL)),
+                    || {
+                        self.app
+                            .recv_timeout_with(remaining.min(QUIESCENCE_POLL), &self.clock)
+                    },
                 ) {
                     Ok(Some(event)) => {
                         Delivery::Recorded.apply(&mut self.editor, event)?;
@@ -486,7 +503,10 @@ impl Session {
                 "editor jobs did not settle",
             ));
         }
-        match self.app.recv_timeout(remaining.min(QUIESCENCE_POLL)) {
+        match self
+            .app
+            .recv_timeout_with(remaining.min(QUIESCENCE_POLL), &self.clock)
+        {
             Ok(event) => Delivery::Recorded.apply(&mut self.editor, event).map(drop),
             Err(RecvTimeoutError::Timeout) => self.completion_wake().map(drop),
             Err(error) => Err(io::Error::other(error)),

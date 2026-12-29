@@ -5,6 +5,7 @@
 
 pub mod completion;
 pub mod languages;
+pub mod port;
 pub mod target;
 
 mod caps;

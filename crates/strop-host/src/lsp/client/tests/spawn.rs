@@ -138,7 +138,7 @@ fn spawn_local(
     out: &std::path::Path,
     tx: std::sync::mpsc::Sender<LspEvent>,
 ) -> Client {
-    let mut command = spec.local_command(root);
+    let mut command = crate::lsp::local_command(spec, root);
     command.env("FAKE_LSP_OUT", out);
     Client::spawn(
         spec,
@@ -205,8 +205,13 @@ fn missing_local_program_fails_with_a_hint_naming_the_command() {
     let workspace = strop_lsp::target::Workspace::Local {
         root: dir.path().to_path_buf(),
     };
-    let client = Client::spawn(&spec, workspace, tx, spec.local_command(dir.path()))
-        .expect("spawn returns; the failure is an event");
+    let client = Client::spawn(
+        &spec,
+        workspace,
+        tx,
+        crate::lsp::local_command(&spec, dir.path()),
+    )
+    .expect("spawn returns; the failure is an event");
     let hint = ready_then_failure(&rx)
         .1
         .expect("the launch failure is reported");

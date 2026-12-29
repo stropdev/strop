@@ -203,6 +203,7 @@ pub(crate) fn editor_in_process_cwd(buffer: Buffer) -> editor::Editor {
     editor.set_worker_runtime(strop_host::worker::runtime());
     editor.set_process_port(strop_host::process::port());
     editor.set_local_fs(strop_host::fs::local_fs_port());
+    editor.set_lsp_host(strop_host::lsp::host_port());
     editor.set_trace_sink(strop_host::trace::global_events());
     editor.set_tape_sink(strop_host::trace::global_sink());
     editor.set_picker_io(std::sync::Arc::new(strop_host::picker::LocalPickerIo));

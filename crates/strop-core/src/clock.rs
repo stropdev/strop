@@ -64,6 +64,10 @@ impl Handle {
         *self.0.write() = clock;
     }
 
+    pub fn monotonic(&self) -> Duration {
+        self.0.read().monotonic()
+    }
+
     pub fn stopwatch(&self) -> Stopwatch {
         Stopwatch::start(&self.0.read())
     }

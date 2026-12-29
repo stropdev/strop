@@ -151,7 +151,7 @@ impl Client {
 
     /// Join once after shutdown. A timeout stops the mainloop; the client
     /// thread then closes the server's stdin, waits its grace and kills it.
-    pub fn wait(self, timeout: std::time::Duration) {
+    pub fn wait(&self, timeout: std::time::Duration) {
         let handle = match self.thread.lock() {
             Ok(mut slot) => slot.take(),
             Err(_) => None,

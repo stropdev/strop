@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use strop_core::id::{BufferRevision, ByteColumn, DocumentId, LineIndex};
 use strop_core::worker::{FailureKind, Outcome};
-use strop_host::lsp::Client;
+use strop_lsp::port::LspClient;
 use strop_lsp::{ReplyContext, RequestInput, RequestKind, RequestRefusal, RequestStamp, ServerId};
 
 use super::super::Editor;
@@ -139,7 +139,10 @@ impl LspState {
 }
 
 impl Editor {
-    pub(in crate::editor) fn lsp_live_client(&self, server: ServerId) -> Option<Client> {
+    pub(in crate::editor) fn lsp_live_client(
+        &self,
+        server: ServerId,
+    ) -> Option<Arc<dyn LspClient>> {
         self.lsp_servers
             .iter()
             .find(|s| s.id == server)

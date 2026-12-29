@@ -16,6 +16,8 @@ fn real() {
     engine::provide(Arc::new(strop_host::git::LocalGit));
     engine::provide_runtime(strop_host::worker::runtime());
     engine::provide_local_fs(strop_host::fs::local_fs_port());
+    engine::provide_lsp_host(strop_host::lsp::host_port());
+    engine::provide_picker_io(Arc::new(strop_host::picker::LocalPickerIo));
 }
 
 /// See `test_support::git::fixture`.

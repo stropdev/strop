@@ -31,7 +31,7 @@ pub struct ServerSpec<'a> {
 impl ServerSpec<'_> {
     /// A config-provided command may be absolute (0012 §5) — the
     /// metadata check stats it directly instead of scanning PATH.
-    pub(crate) fn absolute_command(&self) -> bool {
+    pub fn absolute_command(&self) -> bool {
         Path::new(self.command).is_absolute()
     }
 
@@ -43,14 +43,6 @@ impl ServerSpec<'_> {
             argv.push(OsStr::new(arg.as_str()));
         }
         argv
-    }
-
-    /// The server as a local process in `root` — what
-    /// [`crate::Client::spawn`] runs for a local workspace.
-    pub fn local_command(&self, root: &Path) -> std::process::Command {
-        let mut command = std::process::Command::new(self.command);
-        command.args(self.args).current_dir(root);
-        command
     }
 }
 
@@ -64,50 +56,6 @@ pub enum CommandStatus {
     /// Cannot run; the reason names the fix ("no such file",
     /// "not executable", "not found on PATH").
     Unrunnable(&'static str),
-}
-
-/// Check the command the spawn would run: absolute or slash-relative
-/// commands stat against `root` (the spawn's working directory); bare
-/// names scan `path` with execvp's rules, an empty segment meaning
-/// `root`. A missing `path` finds nothing.
-pub fn command_status(
-    spec: &ServerSpec<'_>,
-    root: &Path,
-    path: Option<&std::ffi::OsStr>,
-) -> CommandStatus {
-    let command = spec.command;
-    if spec.absolute_command() || command.contains(std::path::is_separator) {
-        return file_status(&root.join(command));
-    }
-    let Some(path) = path else {
-        return CommandStatus::Unrunnable("not found on PATH");
-    };
-    for dir in std::env::split_paths(path) {
-        let candidate = if dir.as_os_str().is_empty() {
-            root.join(command)
-        } else {
-            dir.join(command)
-        };
-        if let CommandStatus::Executable = file_status(&candidate) {
-            return CommandStatus::Executable;
-        }
-    }
-    CommandStatus::Unrunnable("not found on PATH")
-}
-
-fn file_status(path: &Path) -> CommandStatus {
-    match std::fs::metadata(path) {
-        Ok(metadata) if metadata.is_file() && executable(&metadata) => CommandStatus::Executable,
-        Ok(_) => CommandStatus::Unrunnable("not executable"),
-        Err(_) => CommandStatus::Unrunnable("no such file"),
-    }
-}
-
-/// The exec permission bits execvp would require; non-unix targets have
-/// no portable bit, so existence is the strongest metadata check there.
-fn executable(metadata: &std::fs::Metadata) -> bool {
-    use std::os::unix::fs::PermissionsExt;
-    metadata.permissions().mode() & 0o111 != 0
 }
 
 struct EmbeddedServer {
@@ -272,33 +220,6 @@ fn server_by_name<'a>(cfg: &'a Languages, name: &str) -> Option<ServerSpec<'a>> 
     })
 }
 
-/// Workspace root starting in `directory`: its nearest Git root, else itself.
-pub fn workspace_root(directory: &Path, cwd: &Path) -> std::path::PathBuf {
-    let joined;
-    let directory = if directory.is_absolute() {
-        directory
-    } else {
-        joined = cwd.join(directory);
-        &joined
-    };
-    let mut probe = std::path::PathBuf::with_capacity(directory.as_os_str().len() + 5);
-    probe.push(directory);
-    loop {
-        probe.push(".git");
-        let repository = probe.exists();
-        probe.pop();
-        if repository {
-            return probe;
-        }
-        if !probe.pop() {
-            // A fallback must cover the source's spelling, including symlink
-            // aliases; an unrelated or canonicalized cwd cannot own it.
-            probe.push(directory);
-            return probe;
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -310,132 +231,5 @@ mod tests {
             assert!(for_extension(ext, &cfg).is_some(), "missing {ext}");
         }
         assert!(for_extension(".xyz", &cfg).is_none());
-    }
-
-    /// 0033 §3: the pre-spawn check inspects metadata only — nothing is
-    /// executed, so an untrusted project command is never run before
-    /// the trust gate and no probe process is orphaned.
-    #[test]
-    fn command_status_is_a_pure_metadata_check() {
-        let fixture = tempfile::tempdir().unwrap();
-        let dir = fixture.path();
-        let root = dir.join("root");
-        let bin = dir.join("bin");
-        std::fs::create_dir_all(&root).unwrap();
-        std::fs::create_dir_all(&bin).unwrap();
-
-        fn status_for(command: &str, root: &Path, path: Option<&std::ffi::OsStr>) -> CommandStatus {
-            let merged = Languages::merge(
-                None,
-                Some(
-                    toml::from_str(&format!(
-                        "[language-server.custom]\ncommand = \"{command}\"\n\
-                         \n[language.python]\nlanguage-servers = [\"custom\"]\n"
-                    ))
-                    .unwrap(),
-                ),
-            );
-            let spec = for_extension(".py", &merged).unwrap();
-            command_status(&spec, root, path)
-        }
-
-        // absolute, missing
-        assert_eq!(
-            status_for("/nonexistent/custom-lsp", &root, None),
-            CommandStatus::Unrunnable("no such file")
-        );
-        // absolute, present: the exec bit decides (existence on non-unix)
-        let tool = dir.join("tool");
-        std::fs::write(&tool, b"#!/bin/sh\n").unwrap();
-        use std::os::unix::fs::PermissionsExt;
-        assert_eq!(
-            status_for(tool.to_str().unwrap(), &root, None),
-            CommandStatus::Unrunnable("not executable")
-        );
-        std::fs::set_permissions(&tool, std::fs::Permissions::from_mode(0o755)).unwrap();
-        assert_eq!(
-            status_for(tool.to_str().unwrap(), &root, None),
-            CommandStatus::Executable
-        );
-        // slash-relative commands resolve against the spawn's root
-        std::fs::create_dir_all(root.join("sub")).unwrap();
-        let rel = root.join("sub/rel-lsp");
-        std::fs::write(&rel, b"#!/bin/sh\n").unwrap();
-        make_executable(&rel);
-        assert_eq!(
-            status_for("sub/rel-lsp", &root, None),
-            CommandStatus::Executable
-        );
-        // bare names scan the provided PATH, never the process's own
-        let onpath = bin.join("onpath-lsp");
-        std::fs::write(&onpath, b"#!/bin/sh\n").unwrap();
-        make_executable(&onpath);
-        assert_eq!(
-            status_for("onpath-lsp", &root, Some(bin.as_os_str())),
-            CommandStatus::Executable
-        );
-        assert_eq!(
-            status_for("nowhere-lsp", &root, Some(bin.as_os_str())),
-            CommandStatus::Unrunnable("not found on PATH")
-        );
-        assert_eq!(
-            status_for("onpath-lsp", &root, None),
-            CommandStatus::Unrunnable("not found on PATH")
-        );
-        // execvp treats an empty PATH segment as the current directory
-        // — the spawn's working directory, i.e. the root
-        let incwd = root.join("incwd-lsp");
-        std::fs::write(&incwd, b"#!/bin/sh\n").unwrap();
-        make_executable(&incwd);
-        assert_eq!(
-            status_for("incwd-lsp", &root, Some(std::ffi::OsStr::new(""))),
-            CommandStatus::Executable
-        );
-    }
-
-    fn make_executable(path: &Path) {
-        use std::os::unix::fs::PermissionsExt;
-        let mut permissions = std::fs::metadata(path).unwrap().permissions();
-        permissions.set_mode(0o755);
-        std::fs::set_permissions(path, permissions).unwrap();
-    }
-
-    #[test]
-    fn root_walks_to_git() {
-        let fixture = tempfile::tempdir().unwrap();
-        let outer = fixture.path();
-        let inner = outer.join("nested");
-        std::fs::create_dir_all(inner.join("src/deep")).unwrap();
-        std::fs::create_dir_all(outer.join(".git")).unwrap();
-        std::fs::write(inner.join(".git"), "gitdir: elsewhere\n").unwrap();
-        assert_eq!(workspace_root(&inner.join("src/deep"), outer), inner);
-        assert_eq!(workspace_root(&inner, outer), inner);
-    }
-
-    #[test]
-    fn root_without_repository_follows_the_file_not_cwd() {
-        let fixture = tempfile::tempdir().unwrap();
-        let source = fixture.path().join("source/deep");
-        let cwd = fixture.path().join("unrelated");
-        std::fs::create_dir_all(&source).unwrap();
-        std::fs::create_dir_all(&cwd).unwrap();
-        assert_eq!(workspace_root(&source, &cwd), source);
-        assert_eq!(
-            workspace_root(Path::new("source/deep"), fixture.path()),
-            source
-        );
-    }
-
-    #[test]
-    fn root_keeps_the_documents_symlink_namespace() {
-        let fixture = tempfile::tempdir().unwrap();
-        let physical = fixture.path().join("physical");
-        let alias = fixture.path().join("alias");
-        std::fs::create_dir_all(&physical).unwrap();
-        std::os::unix::fs::symlink(&physical, &alias).unwrap();
-        let document = alias.join("new.c");
-        let root = workspace_root(&alias, &physical);
-        assert_eq!(root, alias);
-        assert!(document.starts_with(root));
     }
 }

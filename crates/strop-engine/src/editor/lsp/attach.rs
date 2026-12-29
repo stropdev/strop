@@ -13,15 +13,15 @@ use std::sync::{Arc, Mutex};
 
 use strop_core::worker::{CancelToken, WorkerId};
 use strop_core::workspace::Filesystem;
-use strop_host::lsp::{Client, Events};
 use strop_lsp::languages::LayerDiagnostic;
+use strop_lsp::port::{Events, LspClient, LspHostPort};
 use strop_lsp::registry::{self, ServerSpec};
 use strop_lsp::ServerId;
 
 /// A live connection produced by discovery: the client handle plus the
 /// gate its events wait behind until the editor adopts it.
 pub(crate) struct LiveTransport {
-    pub client: Client,
+    pub client: Arc<dyn LspClient>,
     pub events: Arc<super::events::ServerEvents>,
 }
 
@@ -239,6 +239,8 @@ pub(crate) struct DiscoverInput {
     pub git: Arc<dyn strop_git::port::Git>,
     /// Local filesystem port for reading the trust store (#500).
     pub local: crate::editor::namespace::LocalFs,
+    /// Host LSP port for config loading, executability probes, and spawning (#500).
+    pub host: Arc<dyn LspHostPort>,
 }
 
 /// Native discovery, dispatched by target: local layers → spec →
@@ -287,39 +289,39 @@ fn discover_local(
         path,
         transport,
         local,
+        host,
         ..
     } = input;
     let resolved = match member {
-        Some(request) => match request.resolve(cwd, directory, language, xdg.as_deref(), token) {
-            Ok(resolved) => resolved,
-            Err(error) => {
-                return AttachRecord {
-                    ticket: *ticket,
-                    server: None,
-                    language: language.to_string(),
-                    name: language.to_string(),
-                    root: directory.to_owned(),
-                    target: Filesystem::Local,
-                    outcome: AttachDecision::SpawnFailed {
-                        reason: error.to_string(),
-                    },
-                    layers: Vec::new(),
-                };
+        Some(request) => {
+            match request.resolve(&**host, cwd, directory, language, xdg.as_deref(), token) {
+                Ok(resolved) => resolved,
+                Err(error) => {
+                    return AttachRecord {
+                        ticket: *ticket,
+                        server: None,
+                        language: language.to_string(),
+                        name: language.to_string(),
+                        root: directory.to_owned(),
+                        target: Filesystem::Local,
+                        outcome: AttachDecision::SpawnFailed {
+                            reason: error.to_string(),
+                        },
+                        layers: Vec::new(),
+                    };
+                }
             }
-        },
+        }
         None => None,
     };
     let (languages, root, pin) = if let Some(resolved) = resolved {
         (resolved.languages, resolved.root, Some(resolved.pin))
     } else {
-        let languages = strop_lsp::languages::Languages::load(
-            xdg.as_deref(),
-            strop_lsp::languages::project_path(directory).as_deref(),
-        );
+        let languages = host.load_local_languages(xdg.as_deref(), directory);
         let root = languages.project_root.clone().unwrap_or_else(|| {
             git_workdir
                 .filter(|workdir| directory.starts_with(workdir))
-                .map_or_else(|| registry::workspace_root(directory, cwd), Path::to_owned)
+                .map_or_else(|| host.workspace_root(directory, cwd), Path::to_owned)
         });
         (languages, root, None)
     };
@@ -348,8 +350,8 @@ fn discover_local(
     // The executability check is pure metadata (0033 §3): no process is
     // spawned, so no orphan probe exists and an untrusted project
     // command is never executed merely to test it.
-    let probe = pin.as_ref().map(member::Pin::probe_root);
-    match registry::command_status(&spec, probe.as_deref().unwrap_or(&root), path.as_deref()) {
+    let probe = pin.as_deref().map(|pin| pin.probe_root());
+    match host.command_status(&spec, probe.as_deref().unwrap_or(&root), path.as_deref()) {
         registry::CommandStatus::Executable => {}
         registry::CommandStatus::Unrunnable(reason) => {
             let decision = AttachDecision::NotExecutable {
@@ -364,10 +366,11 @@ fn discover_local(
     if token.is_cancelled() {
         return refused(AttachDecision::Cancelled, name, root);
     }
-    let (command, launch_check) = match (pin, member) {
+    let events = super::events::ServerEvents::held();
+    let spawned = match (pin, member) {
         (Some(pin), Some(request)) => {
-            let check = request.launch_check(cwd, &pin.project, language);
-            if let Some(server) = request.reusable(&pin, &spec) {
+            let check = request.launch_check(cwd, pin.project(), language);
+            if let Some(server) = request.reusable(&*pin, &spec) {
                 if let Err(error) = check() {
                     return refused(
                         AttachDecision::SpawnFailed {
@@ -379,18 +382,21 @@ fn discover_local(
                 }
                 return refused(AttachDecision::Reused(server), name, root);
             }
-            (pin.command(&spec), Some(check))
+            pin.spawn(
+                &spec,
+                strop_lsp::Workspace::Local { root: root.clone() },
+                Events::shared(events.clone()),
+                check,
+            )
         }
-        _ => (spec.local_command(&root), None),
+        _ => host.spawn_local(
+            &spec,
+            strop_lsp::Workspace::Local { root: root.clone() },
+            Events::shared(events.clone()),
+            &root,
+        ),
     };
-    let events = super::events::ServerEvents::held();
-    match Client::spawn_checked(
-        &spec,
-        strop_lsp::Workspace::Local { root: root.clone() },
-        Events::shared(events.clone()),
-        command,
-        move || launch_check.map_or(Ok(()), |check| check()),
-    ) {
+    match spawned {
         Ok(client) => {
             let server = client.id();
             if let Ok(mut table) = transport.lock() {
@@ -411,13 +417,7 @@ fn discover_local(
                 layers,
             }
         }
-        Err(error) => refused(
-            AttachDecision::SpawnFailed {
-                reason: error.to_string(),
-            },
-            name,
-            root,
-        ),
+        Err(reason) => refused(AttachDecision::SpawnFailed { reason }, name, root),
     }
 }
 
@@ -467,6 +467,7 @@ mod tests {
             transport: Arc::new(Mutex::new(HashMap::new())),
             git: Arc::new(strop_git::port::Unavailable),
             local: crate::editor::namespace::LocalFs::default(),
+            host: strop_host::lsp::host_port(),
         }
     }
 

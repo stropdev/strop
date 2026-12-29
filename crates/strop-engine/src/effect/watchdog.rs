@@ -7,12 +7,12 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
     Arc,
 };
-use std::thread::JoinHandle;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use parking_lot::{Condvar, Mutex};
 
-use strop_core::worker::{Failure, FailureKind, Outcome};
+use strop_core::clock::Handle as ClockHandle;
+use strop_core::worker::{Failure, FailureKind, Outcome, WorkerRuntime};
 
 use super::{Ended, Reply, TicketId};
 
@@ -26,7 +26,7 @@ struct WatchEntry {
     ticket: TicketId,
     emit: Emit,
     terminal: Arc<AtomicBool>,
-    deadline: Instant,
+    deadline: Duration,
 }
 #[derive(Default)]
 struct WatchState {
@@ -45,7 +45,7 @@ pub(crate) struct WatchShared {
 /// become invisible merely because selection moved to another path.
 pub(crate) struct Watchdog {
     pub(crate) shared: Arc<WatchShared>,
-    thread: Option<JoinHandle<()>>,
+    started: bool,
     timeout: Duration,
 }
 impl Default for Watchdog {
@@ -57,7 +57,7 @@ impl Watchdog {
     pub(crate) fn with_timeout(timeout: Duration) -> Self {
         Self {
             shared: Arc::default(),
-            thread: None,
+            started: false,
             timeout,
         }
     }
@@ -68,6 +68,8 @@ impl Watchdog {
 
     pub(crate) fn watch(
         &mut self,
+        runtime: &dyn WorkerRuntime,
+        clock: &ClockHandle,
         ticket: TicketId,
         emit: Emit,
         terminal: Arc<AtomicBool>,
@@ -84,15 +86,16 @@ impl Watchdog {
                 ));
             }
         }
-        if self.thread.is_none() {
+        if !self.started {
             let shared = self.shared.clone();
-            let handle = std::thread::Builder::new()
-                .name("strop-preview-watchdog".into())
-                .spawn(move || run_watchdog(shared))
-                .map_err(|error| Failure::new(FailureKind::ThreadStart, error.to_string()))?;
-            if let Some(previous) = self.thread.replace(handle) {
-                let _ = previous.join();
-            }
+            let clock = clock.clone();
+            runtime
+                .spawn_thread(
+                    "strop-preview-watchdog",
+                    Box::new(move || run_watchdog(shared, clock)),
+                )
+                .map_err(|error| Failure::new(FailureKind::ThreadStart, error))?;
+            self.started = true;
         }
         let mut state = self.shared.state.lock();
         if state.stalled {
@@ -104,7 +107,7 @@ impl Watchdog {
                 ticket,
                 emit,
                 terminal,
-                deadline: Instant::now() + self.timeout,
+                deadline: clock.monotonic().saturating_add(self.timeout),
             },
         );
         drop(state);
@@ -145,7 +148,7 @@ pub(crate) fn publish(
     true
 }
 
-fn run_watchdog(shared: Arc<WatchShared>) {
+fn run_watchdog(shared: Arc<WatchShared>, clock: ClockHandle) {
     let mut state = shared.state.lock();
     loop {
         if state.closing {
@@ -155,12 +158,14 @@ fn run_watchdog(shared: Arc<WatchShared>) {
             shared.wake.wait(&mut state);
             continue;
         }
-        let now = Instant::now();
+        let now = clock.monotonic();
         let next = state.requests.values().map(|entry| entry.deadline).min();
         match next {
             None => shared.wake.wait(&mut state),
             Some(deadline) if deadline > now => {
-                shared.wake.wait_for(&mut state, deadline - now);
+                shared
+                    .wake
+                    .wait_for(&mut state, deadline.saturating_sub(now));
             }
             Some(_) => {
                 state.stalled = true;
@@ -182,7 +187,7 @@ impl Watchdog {
     /// Make one registered request's deadline pass now.
     pub(crate) fn expire(&self, request: u64) {
         let mut state = self.shared.state.lock();
-        state.requests.get_mut(&request).unwrap().deadline = Instant::now();
+        state.requests.get_mut(&request).unwrap().deadline = Duration::ZERO;
         drop(state);
         self.shared.wake.notify_all();
     }

@@ -56,11 +56,12 @@ impl Editor {
             ext,
             language,
             state_dir: self.state_dir.clone(),
-            xdg: strop_lsp::languages::xdg_path(),
+            xdg: self.scheduler.lsp_host.xdg_path(),
             path: self.host_path(),
             transport: self.lsp_state.attach.transport.clone(),
             git: self.git_service(),
             local: self.filesystem.local().clone(),
+            host: self.scheduler.lsp_host.clone(),
         };
         let cancelled = attach::AttachRecord {
             ticket,

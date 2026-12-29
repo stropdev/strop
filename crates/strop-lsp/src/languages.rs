@@ -117,6 +117,15 @@ pub struct RemoteLayer<'a> {
     pub bytes: &'a [u8],
 }
 
+/// One local `languages.toml` layer read by the host adapter: absent files are
+/// `Ok(None)`, readable files are `Ok(Some(text))`, and I/O failures carry the
+/// error message so the pure merger records a typed diagnostic.
+#[derive(Debug, Clone)]
+pub struct LayerText<'a> {
+    pub path: &'a Path,
+    pub content: Result<Option<&'a str>, String>,
+}
+
 impl Languages {
     /// Merge-level problems (unspawnable defs, unknown server names) —
     /// surfaced at attach; never fatal (0005 §2).
@@ -131,46 +140,17 @@ impl Languages {
         &self.layer_diagnostics
     }
 
-    /// Read and merge the layers that exist. Absent files are fine;
-    /// unreadable or unparseable layers are skipped with a typed
-    /// diagnostic naming the file, and the remaining layers carry on.
-    pub fn load(xdg: Option<&Path>, project: Option<&Path>) -> Self {
-        Self::load_local(xdg, project, read_layer)
-    }
-
-    /// A project layer opened relative to a verified directory handle.
-    /// Keep its logical path for trust/diagnostics; never reopen that path.
-    pub fn load_opened(xdg: Option<&Path>, path: &Path, mut file: std::fs::File) -> Self {
-        use std::io::Read;
-        Self::load_local(xdg, Some(path), |path, diagnostics| {
-            let mut text = String::new();
-            match file.read_to_string(&mut text) {
-                Ok(_) => parse_layer(path, &text, diagnostics, LayerDiagnostic::new),
-                Err(error) => {
-                    diagnostics.push(LayerDiagnostic::new(
-                        path,
-                        format!("{error} — layer ignored"),
-                    ));
-                    None
-                }
-            }
-        })
-    }
-
-    fn load_local(
-        xdg: Option<&Path>,
-        project: Option<&Path>,
-        open: impl FnOnce(&Path, &mut Vec<LayerDiagnostic>) -> Option<LanguagesToml>,
-    ) -> Self {
+    /// Parse and merge already-read local layers (XDG + optional project).
+    pub fn load_layers(xdg: Option<LayerText<'_>>, project: Option<LayerText<'_>>) -> Self {
         let mut layers = Vec::new();
-        let xdg_file = xdg.and_then(|p| read_layer(p, &mut layers));
-        let project_file = project.and_then(|p| open(p, &mut layers));
-        let mut merged = Self::merge(xdg_file, project_file);
-        // `.strop/languages.toml` — the project root is the dir holding
-        // `.strop`, two parents up from the file
-        merged.project_root = project
-            .and_then(|p| p.parent().and_then(Path::parent))
+        let xdg_file = xdg.and_then(|layer| parse_local_layer(layer, &mut layers));
+        let project_root = project
+            .as_ref()
+            .and_then(|layer| layer.path.parent().and_then(Path::parent))
             .map(Path::to_path_buf);
+        let project_file = project.and_then(|layer| parse_local_layer(layer, &mut layers));
+        let mut merged = Self::merge(xdg_file, project_file);
+        merged.project_root = project_root;
         merged.layer_diagnostics = layers;
         merged
     }
@@ -181,9 +161,12 @@ impl Languages {
     /// layer of the editor's own cwd is never consulted for a remote
     /// workspace. Malformed remote content is a typed diagnostic
     /// naming the endpoint, never a silent fallback.
-    pub fn load_remote(xdg: Option<&Path>, project: Option<RemoteLayer<'_>>) -> Self {
+    pub fn load_remote_layers(
+        xdg: Option<LayerText<'_>>,
+        project: Option<RemoteLayer<'_>>,
+    ) -> Self {
         let mut layers = Vec::new();
-        let xdg_file = xdg.and_then(|p| read_layer(p, &mut layers));
+        let xdg_file = xdg.and_then(|layer| parse_local_layer(layer, &mut layers));
         let project_file = project.and_then(|layer| match std::str::from_utf8(layer.bytes) {
             Ok(text) => parse_layer(
                 layer.path,
@@ -263,42 +246,21 @@ impl Languages {
     }
 }
 
-/// `$XDG_CONFIG_HOME/strop/languages.toml` (or ~/.config/strop/…).
-pub fn xdg_path() -> Option<PathBuf> {
-    let base = std::env::var_os("XDG_CONFIG_HOME")
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))?;
-    Some(base.join("strop").join("languages.toml"))
-}
-
-/// Project layer (0012 §1): start in `directory` itself, then walk up.
-pub fn project_path(directory: &Path) -> Option<PathBuf> {
-    const LAYER: &str = ".strop/languages.toml";
-    let mut probe = PathBuf::with_capacity(directory.as_os_str().len() + 1 + LAYER.len());
-    probe.push(directory);
-    loop {
-        probe.push(LAYER);
-        if probe.is_file() {
-            return Some(probe);
-        }
-        probe.pop(); // languages.toml
-        probe.pop(); // .strop
-        if !probe.pop() {
-            return None;
+fn parse_local_layer(
+    layer: LayerText<'_>,
+    diagnostics: &mut Vec<LayerDiagnostic>,
+) -> Option<LanguagesToml> {
+    match layer.content {
+        Ok(Some(text)) => parse_layer(layer.path, text, diagnostics, LayerDiagnostic::new),
+        Ok(None) => None,
+        Err(error) => {
+            diagnostics.push(LayerDiagnostic::new(
+                layer.path,
+                format!("{error} — layer ignored"),
+            ));
+            None
         }
     }
-}
-
-fn read_layer(path: &Path, diagnostics: &mut Vec<LayerDiagnostic>) -> Option<LanguagesToml> {
-    let text = match std::fs::read_to_string(path) {
-        Ok(t) => t,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return None,
-        Err(e) => {
-            diagnostics.push(LayerDiagnostic::new(path, format!("{e} — layer ignored")));
-            return None;
-        }
-    };
-    parse_layer(path, &text, diagnostics, LayerDiagnostic::new)
 }
 
 /// Parse one layer's text; malformed TOML is a typed diagnostic naming
@@ -482,28 +444,30 @@ language-servers = ["pyright"]
 
     #[test]
     fn project_root_is_the_project_layers_dir() {
-        let dir = std::env::temp_dir().join("strop-lsp-languages");
-        let _ = std::fs::remove_dir_all(&dir);
-        let layer = dir.join(".strop");
-        std::fs::create_dir_all(&layer).unwrap();
-        std::fs::write(layer.join("languages.toml"), HELIX_STYLE).unwrap();
-
-        let loaded = Languages::load(None, Some(&layer.join("languages.toml")));
-        assert_eq!(loaded.project_root.as_deref(), Some(dir.as_path()));
+        let dir = Path::new("/tmp/strop-lsp-languages");
+        let layer_path = dir.join(".strop/languages.toml");
+        let loaded = Languages::load_layers(
+            None,
+            Some(LayerText {
+                path: &layer_path,
+                content: Ok(Some(HELIX_STYLE)),
+            }),
+        );
+        assert_eq!(loaded.project_root.as_deref(), Some(dir));
         assert!(loaded.warnings().is_empty());
         assert!(loaded.layer_diagnostics().is_empty());
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn broken_layer_diagnoses_with_its_exact_path_and_never_bricks() {
-        let dir = std::env::temp_dir().join("strop-lsp-languages-broken");
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        let bad = dir.join("languages.toml");
-        std::fs::write(&bad, "language-server = 3").unwrap(); // wrong type
-
-        let loaded = Languages::load(Some(&bad), None);
+        let bad = Path::new("/tmp/strop-lsp-languages-broken/languages.toml");
+        let loaded = Languages::load_layers(
+            Some(LayerText {
+                path: bad,
+                content: Ok(Some("language-server = 3")),
+            }),
+            None,
+        );
         let diagnostics = loaded.layer_diagnostics();
         assert_eq!(diagnostics.len(), 1);
         assert_eq!(diagnostics[0].path, bad);
@@ -513,7 +477,6 @@ language-servers = ["pyright"]
         assert!(diagnostics[0].display().contains("layer ignored"));
         // the embedded registry still resolves
         assert!(registry::for_extension(".rs", &loaded).is_some());
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// 0033 §2: a malformed global layer beside a healthy project
@@ -521,34 +484,32 @@ language-servers = ["pyright"]
     /// survive, and the diagnostic names the exact broken file.
     #[test]
     fn malformed_layer_keeps_valid_layering_and_config() {
-        let dir = std::env::temp_dir().join("strop-lsp-languages-mixed");
-        let _ = std::fs::remove_dir_all(&dir);
-        let xdg_dir = dir.join("xdg");
-        let project_dir = dir.join("proj/.strop");
-        std::fs::create_dir_all(&xdg_dir).unwrap();
-        std::fs::create_dir_all(&project_dir).unwrap();
-        let bad_xdg = xdg_dir.join("languages.toml");
-        std::fs::write(&bad_xdg, "[language-server.pyright\ncommand =").unwrap();
-        let project = project_dir.join("languages.toml");
-        std::fs::write(
-            &project,
-            r#"
+        let bad_xdg = Path::new("/tmp/strop-lsp-languages-mixed/xdg/languages.toml");
+        let project = Path::new("/tmp/strop-lsp-languages-mixed/proj/.strop/languages.toml");
+        let loaded = Languages::load_layers(
+            Some(LayerText {
+                path: bad_xdg,
+                content: Ok(Some("[language-server.pyright\ncommand =")),
+            }),
+            Some(LayerText {
+                path: project,
+                content: Ok(Some(
+                    r#"
 [language-server.pyright.config.python.analysis]
 extraPaths = ["proj"]
 
 [language.python]
 language-servers = ["pyright"]
 "#,
-        )
-        .unwrap();
-
-        let loaded = Languages::load(Some(&bad_xdg), Some(&project));
+                )),
+            }),
+        );
         let diagnostics = loaded.layer_diagnostics();
         assert_eq!(diagnostics.len(), 1, "only the broken layer reports");
         assert_eq!(diagnostics[0].path, bad_xdg);
         assert_eq!(
             loaded.project_root.as_deref(),
-            Some(dir.join("proj").as_path())
+            Some(Path::new("/tmp/strop-lsp-languages-mixed/proj"))
         );
         // the valid project layer still applies: its config reaches the
         // initialize payload untouched
@@ -556,32 +517,32 @@ language-servers = ["pyright"]
         assert_eq!(spec.command, "pyright-langserver");
         let extra = &spec.init_options.unwrap()["python"]["analysis"]["extraPaths"];
         assert_eq!(extra, &serde_json::json!(["proj"]));
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn every_broken_layer_reports_its_own_path() {
-        let dir = std::env::temp_dir().join("strop-lsp-languages-both-broken");
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(dir.join("xdg")).unwrap();
-        std::fs::create_dir_all(dir.join(".strop")).unwrap();
-        let bad_xdg = dir.join("xdg/languages.toml");
-        std::fs::write(&bad_xdg, "= no").unwrap();
-        let bad_project = dir.join(".strop/languages.toml");
-        std::fs::write(&bad_project, "language-server = 3").unwrap();
-
-        let loaded = Languages::load(Some(&bad_xdg), Some(&bad_project));
+        let bad_xdg = Path::new("/tmp/strop-lsp-languages-both-broken/xdg/languages.toml");
+        let bad_project = Path::new("/tmp/strop-lsp-languages-both-broken/.strop/languages.toml");
+        let loaded = Languages::load_layers(
+            Some(LayerText {
+                path: bad_xdg,
+                content: Ok(Some("= no")),
+            }),
+            Some(LayerText {
+                path: bad_project,
+                content: Ok(Some("language-server = 3")),
+            }),
+        );
         let paths: Vec<_> = loaded
             .layer_diagnostics()
             .iter()
-            .map(|d| d.path.clone())
+            .map(|d| d.path.as_path())
             .collect();
         // layer order: XDG then project
         assert_eq!(paths, [bad_xdg, bad_project]);
         // embedded fallback still resolves for both layers' languages
         assert!(registry::for_extension(".rs", &loaded).is_some());
         assert!(registry::for_extension(".py", &loaded).is_some());
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -632,45 +593,23 @@ language-servers = ["pyright"]
     }
 
     #[test]
-    fn project_layer_discovery_walks_up() {
-        let dir = std::env::temp_dir().join("strop-lsp-languages-walk");
-        let _ = std::fs::remove_dir_all(&dir);
-        let layer = dir.join(".strop");
-        std::fs::create_dir_all(dir.join("src/deep")).unwrap();
-        std::fs::create_dir_all(&layer).unwrap();
-        std::fs::write(layer.join("languages.toml"), "").unwrap();
-
-        let found = project_path(&dir.join("src/deep")).unwrap();
-        assert_eq!(found, layer.join("languages.toml"));
-        assert_eq!(project_path(&dir), Some(found));
-        assert!(project_path(&std::env::temp_dir()).is_none());
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
     fn remote_layers_merge_xdg_with_fetched_project_only() {
-        // A remote workspace layers the trusted local XDG config over
-        // the FETCHED remote project layer — the editor's own local
-        // project layer is not even a parameter here, so it cannot
-        // leak into a remote workspace (0036).
-        let xdg = tempfile::tempdir().unwrap();
-        let xdg_file = xdg.path().join("languages.toml");
-        std::fs::write(
-            &xdg_file,
-            r#"
+        let xdg_file = Path::new("/xdg/languages.toml");
+        let xdg_text = r#"
 [language-server.remote-helper]
 command = "remote-helper"
-"#,
-        )
-        .unwrap();
-        let remote_project = std::path::Path::new("/srv/proj/.strop/languages.toml");
+"#;
+        let remote_project = Path::new("/srv/proj/.strop/languages.toml");
         let bytes = br#"
 [language.rust]
 language-servers = ["remote-helper"]
 "#
         .to_vec();
-        let merged = Languages::load_remote(
-            Some(&xdg_file),
+        let merged = Languages::load_remote_layers(
+            Some(LayerText {
+                path: xdg_file,
+                content: Ok(Some(xdg_text)),
+            }),
             Some(RemoteLayer {
                 endpoint: &strop_core::workspace::RemoteEndpoint::parse("ssh://builder.example")
                     .unwrap(),
@@ -678,27 +617,21 @@ language-servers = ["remote-helper"]
                 bytes: &bytes,
             }),
         );
-        assert_eq!(
-            merged.project_root.as_deref(),
-            Some(std::path::Path::new("/srv/proj"))
-        );
+        assert_eq!(merged.project_root.as_deref(), Some(Path::new("/srv/proj")));
         let spec = registry::for_extension(".rs", &merged).unwrap();
         assert_eq!(spec.command, "remote-helper");
-        // The XDG layer is user-trusted local config; the project
-        // layer that named it is remote, so the spawn is project-
-        // sourced only when the REMOTE layer provides the command.
         assert!(!spec.project_executable);
         assert!(merged.layer_diagnostics().is_empty());
     }
 
     #[test]
     fn malformed_remote_layer_diagnoses_the_endpoint_not_a_local_path() {
-        let merged = Languages::load_remote(
+        let merged = Languages::load_remote_layers(
             None,
             Some(RemoteLayer {
                 endpoint: &strop_core::workspace::RemoteEndpoint::parse("ssh://builder.example")
                     .unwrap(),
-                path: std::path::Path::new("/srv/proj/.strop/languages.toml"),
+                path: Path::new("/srv/proj/.strop/languages.toml"),
                 bytes: b"not toml at all [[".to_vec().as_slice(),
             }),
         );

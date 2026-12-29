@@ -415,7 +415,7 @@ fn extensions_map_to_languages() {
 
 #[test]
 fn a_spec_lists_its_command_then_arguments() {
-    let languages = crate::languages::Languages::load(None, None);
+    let languages = crate::languages::Languages::load_layers(None, None);
     let spec = registry::for_extension(".py", &languages).unwrap();
     let argv: Vec<_> = spec
         .argv()

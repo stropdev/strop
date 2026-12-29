@@ -552,12 +552,13 @@ pub mod git {
     use super::super::{Editor, Surface};
     use super::open_buffer;
     use std::sync::{Arc, OnceLock};
-    use strop_core::worker::{CancelToken, Outcome};
-    use strop_host::process::{run_bounded, ProcessRequest};
+    use strop_core::worker::CancelToken;
 
     static PROVIDED: OnceLock<Arc<dyn strop_git::port::Git>> = OnceLock::new();
     static PROVIDED_RUNTIME: OnceLock<Arc<dyn strop_core::worker::WorkerRuntime>> = OnceLock::new();
     static PROVIDED_LOCAL_FS: OnceLock<Arc<dyn strop_core::fs::LocalFsPort>> = OnceLock::new();
+    static PROVIDED_LSP_HOST: OnceLock<Arc<dyn strop_lsp::port::LspHostPort>> = OnceLock::new();
+    static PROVIDED_PICKER_IO: OnceLock<Arc<dyn strop_picker::io::PickerIo>> = OnceLock::new();
 
     /// Name the Git service every editor built from now on in this test binary uses (the
     /// first call wins). The engine names no I/O crate, so a test that needs real
@@ -576,6 +577,16 @@ pub mod git {
         let _ = PROVIDED_LOCAL_FS.set(local_fs);
     }
 
+    /// Name the LSP host port every editor built from now on in this test binary uses.
+    pub fn provide_lsp_host(lsp_host: Arc<dyn strop_lsp::port::LspHostPort>) {
+        let _ = PROVIDED_LSP_HOST.set(lsp_host);
+    }
+
+    /// Name the picker I/O port every editor built from now on in this test binary uses.
+    pub fn provide_picker_io(io: Arc<dyn strop_picker::io::PickerIo>) {
+        let _ = PROVIDED_PICKER_IO.set(io);
+    }
+
     /// The service [`provide`] named, if any.
     pub(crate) fn provided() -> Option<Arc<dyn strop_git::port::Git>> {
         PROVIDED.get().cloned()
@@ -589,6 +600,16 @@ pub mod git {
     /// The local filesystem port [`provide_local_fs`] named, if any.
     pub(crate) fn provided_local_fs() -> Option<Arc<dyn strop_core::fs::LocalFsPort>> {
         PROVIDED_LOCAL_FS.get().cloned()
+    }
+
+    /// The LSP host port [`provide_lsp_host`] named, if any.
+    pub(crate) fn provided_lsp_host() -> Option<Arc<dyn strop_lsp::port::LspHostPort>> {
+        PROVIDED_LSP_HOST.get().cloned()
+    }
+
+    /// The picker I/O port [`provide_picker_io`] named, if any.
+    pub(crate) fn provided_picker_io() -> Option<Arc<dyn strop_picker::io::PickerIo>> {
+        PROVIDED_PICKER_IO.get().cloned()
     }
 
     /// A Git port double: it finds a repository wherever the editor asks, names it `main` at a
@@ -824,23 +845,15 @@ pub mod git {
         (dir, e)
     }
 
-    /// Run `git` in `root` through the engine's one process runner and return its stdout. A
-    /// non-zero exit is not an error here: fixtures read what git printed, as `output()` did.
+    /// Run `git` in `root` and return its stdout. A non-zero exit is not an
+    /// error here: fixtures read what git printed, as `output()` did.
     fn run_git(root: &std::path::Path, args: &[&str]) -> Vec<u8> {
-        let request = ProcessRequest {
-            program: "git".into(),
-            args: args.iter().map(Into::into).collect(),
-            cwd: Some(root.to_path_buf()),
-            pin: None,
-            input: None,
-        };
-        match run_bounded(request, 8 * 1024 * 1024, &CancelToken::fresh()) {
-            Outcome::Success(output) => output.stdout,
-            Outcome::Failed { partial, .. } => {
-                partial.map(|output| output.stdout).unwrap_or_default()
-            }
-            Outcome::Cancelled(_) => Vec::new(),
-        }
+        std::process::Command::new("git")
+            .args(args)
+            .current_dir(root)
+            .output()
+            .map(|output| output.stdout)
+            .unwrap_or_default()
     }
 
     /// Repo with two commits; second adds a line to f.rs.

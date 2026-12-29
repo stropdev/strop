@@ -299,6 +299,7 @@ impl Editor {
     }
 
     pub fn set_clock(&mut self, clock: std::sync::Arc<dyn strop_core::clock::Clock>) {
+        self.scheduler.set_clock(clock.clone());
         self.git_work.clock.set(clock);
     }
 
@@ -361,11 +362,18 @@ impl Editor {
         self.filesystem.set_local(namespace::LocalFs::new(port));
     }
 
+    /// Install the host LSP config/probe/spawn port (#500).
+    pub fn set_lsp_host(&mut self, host: std::sync::Arc<dyn strop_lsp::port::LspHostPort>) {
+        self.scheduler.lsp_host = host;
+    }
+
     /// Copy host runtime ports (worker runtime, process runner, local fs,
-    /// diagnostic trace sink, and tape sink) from another editor (#500).
+    /// LSP host, diagnostic trace sink, and tape sink) from another editor (#500).
     pub fn inherit_host_ports(&mut self, source: &Self) {
         self.scheduler.set_runtime(source.scheduler.runtime());
         self.scheduler.process_port = source.scheduler.process_port.clone();
+        self.scheduler.lsp_host = source.scheduler.lsp_host.clone();
+        self.scheduler.clock = source.scheduler.clock.clone();
         self.set_local_fs(source.filesystem.local().port());
         self.set_trace_sink(source.scheduler.trace_sink.clone());
         if !source.tape.is_replay() {
@@ -394,11 +402,16 @@ impl Editor {
         let remote_state = remote::RemoteState::default();
         let port = picker::LocalPort::new(remote_state.client());
         // Fixtures walk the real file system; frontends install theirs.
-        #[cfg(any(test, feature = "test-support"))]
+        #[cfg(test)]
         crate::effect::Port::set_picker_io(
             &port,
-            std::sync::Arc::new(strop_host::picker::LocalPickerIo),
+            test_support::git::provided_picker_io()
+                .unwrap_or_else(|| std::sync::Arc::new(strop_host::picker::LocalPickerIo)),
         );
+        #[cfg(all(not(test), feature = "test-support"))]
+        if let Some(io) = test_support::git::provided_picker_io() {
+            crate::effect::Port::set_picker_io(&port, io);
+        }
         let scheduler = crate::effect::Scheduler::new(std::sync::Arc::new(port));
         let engine_sender = scheduler.engine_sender();
         let git_tx = git_memory::GitTx::new(engine_sender.clone());

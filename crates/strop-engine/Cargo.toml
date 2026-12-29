@@ -10,9 +10,8 @@ homepage.workspace = true
 
 [features]
 # test-support forwards the trace and syntax test helpers to dependents' tests.
-test-support = ["strop-core/test-support", "strop-syntax/test-support", "strop-host/test-support", "dep:tempfile"]
+test-support = ["strop-core/test-support", "strop-syntax/test-support", "dep:tempfile"]
 [dependencies]
-strop-host = { path = "../strop-host" }
 strop-kernel = { path = "../strop-kernel" }
 strop-core = { path = "../strop-core" }
 strop-grammar = { path = "../strop-grammar" }
@@ -34,7 +33,6 @@ tempfile = { version = "3", optional = true }
 thiserror = "2"
 sha2 = "0.10"
 parking_lot = "0.12"
-rustix = { version = "1", features = ["fs", "process"] }
 
 [dev-dependencies]
 strop-host = { path = "../strop-host", features = ["test-support"] }

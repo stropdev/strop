@@ -28,7 +28,7 @@ use std::collections::VecDeque;
 use std::sync::mpsc::SendError;
 #[cfg(not(strop_loom))]
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use strop_core::frontend_input::Input;
 
 /// The unpark token of the owning driver thread (0057 VF11 seam).
@@ -462,8 +462,12 @@ impl EventReceiver {
         Err(TryRecvError::Empty)
     }
 
-    pub fn recv_timeout(&self, timeout: Duration) -> Result<Event, RecvTimeoutError> {
-        let deadline = Instant::now().checked_add(timeout);
+    pub fn recv_timeout_with(
+        &self,
+        timeout: Duration,
+        clock: &dyn strop_core::clock::Clock,
+    ) -> Result<Event, RecvTimeoutError> {
+        let deadline = clock.monotonic().checked_add(timeout);
         let mut state = lock(&self.shared);
         loop {
             if let Some(event) = state.pop() {
@@ -477,17 +481,35 @@ impl EventReceiver {
             let Some(deadline) = deadline else {
                 return Err(RecvTimeoutError::Timeout);
             };
-            let remaining = deadline.saturating_duration_since(Instant::now());
+            let remaining = deadline.saturating_sub(clock.monotonic());
             if remaining.is_zero() {
                 return Err(RecvTimeoutError::Timeout);
             }
-            let (guard, _) = self
+            let (guard, result) = self
                 .shared
                 .available
                 .wait_timeout(state, remaining)
                 .unwrap_or_else(|poisoned| poisoned.into_inner());
             state = guard;
+            if result.timed_out() && state.semantic.is_empty() && !state.has_hint() {
+                if state.senders == 0 {
+                    return Err(RecvTimeoutError::Disconnected);
+                }
+                return Err(RecvTimeoutError::Timeout);
+            }
         }
+    }
+
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn recv_timeout(&self, timeout: Duration) -> Result<Event, RecvTimeoutError> {
+        struct WallClock(std::time::Instant);
+        impl strop_core::clock::Clock for WallClock {
+            fn monotonic(&self) -> Duration {
+                self.0.elapsed()
+            }
+        }
+        let clock = WallClock(std::time::Instant::now());
+        self.recv_timeout_with(timeout, &clock)
     }
 
     /// Refusals recorded since the last take (receiver-side access for

@@ -14,22 +14,21 @@ pub(crate) mod tests;
 
 use super::Editor;
 use serde::Serialize;
-use std::cell::Cell;
+use std::sync::{
+    atomic::{AtomicUsize, Ordering},
+    Arc,
+};
 use strop_core::frontend_input::Key;
 use strop_core::trace::{record, EventKind};
-thread_local! { static INPUT_DEPTH: Cell<usize> = const { Cell::new(0) }; }
 
-pub(crate) struct InputScope;
+pub(crate) struct InputScope(Arc<AtomicUsize>);
 impl InputScope {
     pub(crate) fn enter(editor: &Editor, key: Key) -> Option<Self> {
         if !editor.scheduler.trace_sink.enabled() {
             return None;
         }
-        let depth = INPUT_DEPTH.with(|value| {
-            let depth = value.get();
-            value.set(depth + 1);
-            depth
-        });
+        let counter = editor.scheduler.input_depth.clone();
+        let depth = counter.fetch_add(1, Ordering::Relaxed);
         #[derive(Serialize)]
         struct Input {
             action: &'static str,
@@ -54,7 +53,7 @@ impl InputScope {
                 replay: replay_token(key),
             },
         );
-        Some(Self)
+        Some(Self(counter))
     }
 }
 /// A mouse report from the frontend, on the tape like a key (mouse RFC §1).
@@ -81,7 +80,7 @@ pub(crate) fn record_mouse(editor: &Editor, event: strop_core::frontend_input::M
 
 impl Drop for InputScope {
     fn drop(&mut self) {
-        INPUT_DEPTH.with(|value| value.set(value.get().saturating_sub(1)));
+        self.0.fetch_sub(1, Ordering::Relaxed);
     }
 }
 #[derive(Serialize)]

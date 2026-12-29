@@ -37,6 +37,8 @@ impl host::Frontend for Drive {
 pub fn open_buffer(path: impl AsRef<std::path::Path>) -> Result<Buffer, String> {
     strop_engine::editor::test_support::git::provide_runtime(strop_server::git::worker_runtime());
     strop_engine::editor::test_support::git::provide_local_fs(strop_server::git::local_fs());
+    strop_engine::editor::test_support::git::provide_lsp_host(strop_server::git::lsp_host());
+    strop_engine::editor::test_support::git::provide_picker_io(strop_server::git::picker_io());
     strop_engine::editor::test_support::open_buffer(path)
 }
 
