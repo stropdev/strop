@@ -11,7 +11,7 @@ keys <space>
 frame
 #! expect-frame "Find"
 #! expect-frame "Code"
-#! expect-frame "Open"
+#! expect-frame "Workspace"
 resize 48 24
 frame
 #! expect-frame " more"

@@ -144,7 +144,7 @@ fn empty_with_explains_deletion_and_exclusions_count_only_kept_hits() {
     editor.feed(Key::CtrlD);
     let grid = draw(&mut editor, 100, 30);
     assert!(row(&grid, 0).contains("0 of 2 hits · 0 files · 2 skipped"));
-    assert!(row(&grid, first + 1).trim_end().ends_with("left out"));
+    assert!(row(&grid, first + 1).trim_end().ends_with("skipped"));
     assert!(!row(&grid, 29).contains("enter review"));
     editor.feed(Key::CtrlD);
     editor.feed(Key::Alt('n'));
