@@ -75,7 +75,11 @@ impl WaitTarget {
     fn pending(self, editor: &Editor) -> bool {
         match self {
             Self::Delay => true,
-            Self::Jobs => editor.async_pending() || editor.completion_worker_busy(),
+            Self::Jobs => {
+                editor.async_pending()
+                    || editor.completion_worker_busy()
+                    || editor.completion_lsp_pending()
+            }
             Self::Analysis => editor.analysis_owed(),
             Self::Picker => editor.picker_settling(),
             Self::Input => editor.resolution_pending(),
@@ -135,6 +139,7 @@ impl Driver {
             let _ = self.draw()?;
             if !self.session.editor().async_pending()
                 && !self.session.editor().completion_worker_busy()
+                && !self.session.editor().completion_lsp_pending()
             {
                 return Ok(());
             }

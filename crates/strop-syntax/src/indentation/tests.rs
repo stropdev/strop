@@ -5,8 +5,12 @@ use strop_core::id::{BufferRevision, ByteOffset};
 
 fn parsed(path: &str, text: &str) -> (Rope, SyntaxTree) {
     let rope = Rope::from_str(text);
-    let mut highlighter =
-        Highlighter::for_path(std::path::Path::new(path), &rope, &crate::Queries::new()).unwrap();
+    let mut highlighter = Highlighter::for_path(
+        std::path::Path::new(path),
+        &rope,
+        crate::Queries::shared_for_tests(),
+    )
+    .unwrap();
     highlighter
         .indentation_contexts(&rope, BufferRevision::new(1), &[], || false)
         .unwrap();
@@ -253,7 +257,7 @@ fn a_budget_of_zero_answers_nothing_and_cancellation_stops_a_lookup() {
     let mut highlighter = Highlighter::for_path(
         std::path::Path::new("code.rs"),
         &rope,
-        &crate::Queries::new(),
+        crate::Queries::shared_for_tests(),
     )
     .unwrap();
     assert!(matches!(
@@ -290,7 +294,7 @@ fn text_past_the_parse_limit_is_never_code() {
     let mut highlighter = Highlighter::for_path(
         std::path::Path::new("code.json"),
         &rope,
-        &crate::Queries::new(),
+        crate::Queries::shared_for_tests(),
     )
     .unwrap();
     let inside = highlighter

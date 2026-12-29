@@ -13,6 +13,7 @@ The log format is docs/specs/bridge.md, "The wire log". A key outside the
 documented set fails the check: a log never holds content (BRIDGE-15).
 """
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 import shutil
@@ -209,9 +210,9 @@ def run_tlc(args, workdir):
            "-config", "TraceMC.cfg", "TraceMC.tla"]
     if args.image:
         cmd = ["docker", "run", "--rm", "-u", f"{os.getuid()}:{os.getgid()}", "-v", f"{workdir}:/work", "-w", "/work", args.image,
-               "java", "-Xmx3g", "-XX:+UseParallelGC", "-cp", "/tla/tla2tools.jar"] + tlc
+               "java", "-Djava.io.tmpdir=/work", "-Xmx3g", "-XX:+UseParallelGC", "-cp", "/tla/tla2tools.jar"] + tlc
     else:
-        cmd = ["java", "-Xmx3g", "-XX:+UseParallelGC", "-cp", args.jar] + tlc
+        cmd = ["java", f"-Djava.io.tmpdir={workdir}", "-Xmx3g", "-XX:+UseParallelGC", "-cp", args.jar] + tlc
     p = subprocess.run(cmd, cwd=workdir, capture_output=True, text=True)
     text = p.stdout + p.stderr
     if args.verbose:
@@ -241,6 +242,24 @@ def longest_prefix(args, t):
     return lo
 
 
+def validate_one(args, path):
+    try:
+        lines = read_log(path)
+        t = events(lines)
+    except BadLog as e:
+        return False, f"FAIL {path}: {e}"
+    ok, _ = accepted(args, t)
+    if ok:
+        line = f"{'accepted':9} {path}: {len(lines)} lines, {len(t.events)} events"
+    else:
+        keep = longest_prefix(args, t)
+        line = (
+            f"{'rejected':9} {path}: the model forbids event {keep + 1} of {len(t.events)}: "
+            f"{t.events[min(keep, len(t.events) - 1)]}"
+        )
+    return ok == (args.expect == "accept"), line
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--jar")
@@ -248,27 +267,21 @@ def main():
     ap.add_argument("--expect", choices=["accept", "reject"], default="accept")
     ap.add_argument("--verbose", action="store_true")
     ap.add_argument("--workers", type=int, default=2)
+    ap.add_argument("--jobs", type=int, default=min(16, os.cpu_count() or 4))
     ap.add_argument("logs", nargs="+")
     args = ap.parse_args()
     if not args.jar and not args.image:
         ap.error("give --jar or --image")
     failed = 0
-    for path in args.logs:
-        try:
-            lines = read_log(path)
-            t = events(lines)
-        except BadLog as e:
-            print(f"FAIL {path}: {e}")
-            failed += 1
-            continue
-        ok, _ = accepted(args, t)
-        if ok:
-            print(f"{'accepted':9} {path}: {len(lines)} lines, {len(t.events)} events")
-        else:
-            keep = longest_prefix(args, t)
-            print(f"{'rejected':9} {path}: the model forbids event {keep + 1} of {len(t.events)}: "
-                  f"{t.events[min(keep, len(t.events) - 1)]}")
-        if ok != (args.expect == "accept"):
+    jobs = max(1, min(args.jobs, len(args.logs)))
+    if jobs == 1:
+        results = [validate_one(args, p) for p in args.logs]
+    else:
+        with ThreadPoolExecutor(max_workers=jobs) as pool:
+            results = list(pool.map(lambda p: validate_one(args, p), args.logs))
+    for passed, line in results:
+        print(line)
+        if not passed:
             failed += 1
     sys.exit(1 if failed else 0)
 

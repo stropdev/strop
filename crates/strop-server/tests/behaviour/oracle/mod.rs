@@ -28,48 +28,72 @@ mod keys;
 mod motions_operators;
 mod registers_marks;
 
-/// Run every row; all mismatches are reported together, each with its name.
+/// Run every row in parallel; all mismatches are reported together, each with its name.
 fn run(rows: &[Row]) {
-    let mut failures = Vec::new();
-    for &(name, start, keys, text, (line, col), mode, register) in rows {
-        let dir = tempfile::tempdir().unwrap();
-        let file = dir.path().join("fixture.txt");
-        std::fs::write(&file, start).unwrap();
-        let mut d = Drive::of(strop_engine::editor::Editor::new(
-            crate::support::open_buffer(&file).unwrap(),
-        ));
-        d.resize(80, 23);
-        d.keys(":tab-size 4<cr>:indent-style spaces<cr>");
-        d.keys(&keys.replace("<mark>", "gm"));
-        let seen = d.observe();
-        // Neovim reads a CRLF file as dos format: its lines carry no `\r`.
-        let crlf = start.contains("\r\n");
-        let seen_text = if crlf {
-            seen.text.replace("\r\n", "\n")
-        } else {
-            seen.text.clone()
-        };
-        let seen_text = seen_text.strip_suffix('\n').unwrap_or(&seen_text);
-        if (
-            seen_text,
-            seen.line,
-            seen.col,
-            seen.mode.as_str(),
-            seen.register.as_str(),
-        ) != (text, line, col, mode, register)
-        {
-            failures.push(format!(
-                "{name}: keys {keys:?}\n  want text={text:?} at {line}:{col} {mode} register={register:?}\n  got  text={seen_text:?} at {}:{} {} register={:?}",
-                seen.line, seen.col, seen.mode, seen.register
-            ));
+    use std::sync::{
+        atomic::{AtomicUsize, Ordering},
+        Mutex,
+    };
+    let next = AtomicUsize::new(0);
+    let failures: Mutex<Vec<(usize, String)>> = Mutex::new(Vec::new());
+    let workers = std::thread::available_parallelism()
+        .map_or(4, usize::from)
+        .min(16)
+        .min(rows.len().max(1));
+    std::thread::scope(|scope| {
+        for _ in 0..workers {
+            scope.spawn(|| loop {
+                let index = next.fetch_add(1, Ordering::Relaxed);
+                let Some(&(name, start, keys, text, (line, col), mode, register)) = rows.get(index)
+                else {
+                    return;
+                };
+                let dir = tempfile::tempdir().unwrap();
+                let file = dir.path().join("fixture.txt");
+                std::fs::write(&file, start).unwrap();
+                let mut d = Drive::of(strop_engine::editor::Editor::new(
+                    crate::support::open_buffer(&file).unwrap(),
+                ));
+                d.resize(80, 23);
+                d.keys(":tab-size 4<cr>:indent-style spaces<cr>");
+                d.keys(&keys.replace("<mark>", "gm"));
+                let seen = d.observe();
+                // Neovim reads a CRLF file as dos format: its lines carry no `\r`.
+                let crlf = start.contains("\r\n");
+                let seen_text = if crlf {
+                    seen.text.replace("\r\n", "\n")
+                } else {
+                    seen.text.clone()
+                };
+                let seen_text = seen_text.strip_suffix('\n').unwrap_or(&seen_text);
+                if (
+                    seen_text,
+                    seen.line,
+                    seen.col,
+                    seen.mode.as_str(),
+                    seen.register.as_str(),
+                ) != (text, line, col, mode, register)
+                {
+                    failures.lock().unwrap().push((
+                        index,
+                        format!(
+                            "{name}: keys {keys:?}\n  want text={text:?} at {line}:{col} {mode} register={register:?}\n  got  text={seen_text:?} at {}:{} {} register={:?}",
+                            seen.line, seen.col, seen.mode, seen.register
+                        ),
+                    ));
+                }
+            });
         }
-    }
+    });
+    let mut failures = failures.into_inner().unwrap();
+    failures.sort_by_key(|(index, _)| *index);
+    let report: Vec<&str> = failures.iter().map(|(_, msg)| msg.as_str()).collect();
     assert!(
-        failures.is_empty(),
+        report.is_empty(),
         "{} of {} rows differ:\n{}",
-        failures.len(),
+        report.len(),
         rows.len(),
-        failures.join("\n")
+        report.join("\n")
     );
 }
 

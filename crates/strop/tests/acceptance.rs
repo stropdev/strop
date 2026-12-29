@@ -208,9 +208,15 @@ fn acceptance_scripts_match_their_goldens() {
 
     let next = AtomicUsize::new(0);
     let failures: Mutex<Vec<(usize, String)>> = Mutex::new(Vec::new());
-    let workers = std::thread::available_parallelism()
-        .map_or(4, usize::from)
-        .min(8);
+    let workers = std::env::var("STROP_DIFF_WORKERS")
+        .ok()
+        .and_then(|v| v.parse::<usize>().ok())
+        .filter(|&n| n > 0)
+        .unwrap_or_else(|| {
+            std::thread::available_parallelism()
+                .map_or(4, usize::from)
+                .min(24)
+        });
     std::thread::scope(|scope| {
         for _ in 0..workers {
             scope.spawn(|| loop {

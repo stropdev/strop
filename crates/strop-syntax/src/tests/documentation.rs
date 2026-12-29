@@ -174,7 +174,7 @@ fn nested_documentation_ranges_preserve_offsets_and_viewport_context() {
     let mut highlighter = Highlighter::for_path(
         std::path::Path::new("doc.rs"),
         &rope,
-        &crate::Queries::new(),
+        crate::Queries::shared_for_tests(),
     )
     .unwrap();
     let first = source.find("const nested").unwrap();
@@ -224,7 +224,7 @@ fn incremental_documentation_edits_match_fresh_including_changed_fence_language(
     let source = "/// ```javascript\n/// const documented = 42;\n/// ```\nfn host() {}\n";
     let mut buffer = Buffer::from_text(source);
     let mut highlighter =
-        Highlighter::for_path(path, buffer.text(), &crate::Queries::new()).unwrap();
+        Highlighter::for_path(path, buffer.text(), crate::Queries::shared_for_tests()).unwrap();
     highlighter
         .highlight(buffer.text(), buffer.revision(), 0, buffer.len_bytes())
         .unwrap();

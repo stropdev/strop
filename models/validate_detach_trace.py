@@ -16,6 +16,7 @@ broke.
                              LOG...
 """
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import os
 import re
 import shutil
@@ -231,9 +232,9 @@ def run_tlc(args, workdir):
     if args.image:
         cmd = ["docker", "run", "--rm", "-u", f"{os.getuid()}:{os.getgid()}",
                "-v", f"{workdir}:/work", "-w", "/work", args.image,
-               "java", "-Xmx3g", "-XX:+UseParallelGC", "-cp", "/tla/tla2tools.jar"] + tlc
+               "java", "-Djava.io.tmpdir=/work", "-Xmx3g", "-XX:+UseParallelGC", "-cp", "/tla/tla2tools.jar"] + tlc
     else:
-        cmd = ["java", "-Xmx3g", "-XX:+UseParallelGC", "-cp", args.jar] + tlc
+        cmd = ["java", f"-Djava.io.tmpdir={workdir}", "-Xmx3g", "-XX:+UseParallelGC", "-cp", args.jar] + tlc
     p = subprocess.run(cmd, cwd=workdir, capture_output=True, text=True)
     text = p.stdout + p.stderr
     if args.verbose:
@@ -255,6 +256,27 @@ def validate_session(args, base, paths):
     return ok, conns, rules
 
 
+def validate_one(args, item):
+    base, paths = item
+    try:
+        ok, conns, rules = validate_session(args, base, paths)
+    except BadLog as e:
+        return False, f"FAIL {base}: {e}"
+
+    total_evs = sum(len(c.events) for c in conns)
+    if args.expect == "accept":
+        if ok:
+            return True, f"accept {base} ({len(conns)} conns, {total_evs} session events)"
+        detail = "; ".join(rules) if rules else "no Detach.tla execution matches"
+        return False, f"FAIL {base}: rejected by Detach.tla ({detail})"
+    if not ok:
+        detail = "; ".join(rules) if rules else "no Detach.tla execution matches"
+        if args.expect_rule and args.expect_rule not in detail:
+            return False, f"FAIL {base}: rejected, but expected rule {args.expect_rule!r}, got: {detail}"
+        return True, f"reject {base} ({detail})"
+    return False, f"FAIL {base}: unexpectedly accepted by Detach.tla"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--jar")
@@ -263,6 +285,7 @@ def main():
     ap.add_argument("--expect-rule", help="substring that must appear in the diagnosed DETACH rule on reject")
     ap.add_argument("--verbose", action="store_true")
     ap.add_argument("--workers", type=int, default=2)
+    ap.add_argument("--jobs", type=int, default=min(16, os.cpu_count() or 4))
     ap.add_argument("logs", nargs="+")
     args = ap.parse_args()
     if not args.jar and not args.image:
@@ -274,34 +297,19 @@ def main():
         print(f"FAIL: {e}")
         sys.exit(1)
 
-    failed = 0
-    for base, paths in sessions.items():
-        try:
-            ok, conns, rules = validate_session(args, base, paths)
-        except BadLog as e:
-            print(f"FAIL {base}: {e}")
-            failed += 1
-            continue
+    items = list(sessions.items())
+    jobs = max(1, min(args.jobs, len(items)))
+    if jobs == 1:
+        results = [validate_one(args, item) for item in items]
+    else:
+        with ThreadPoolExecutor(max_workers=jobs) as pool:
+            results = list(pool.map(lambda item: validate_one(args, item), items))
 
-        total_evs = sum(len(c.events) for c in conns)
-        if args.expect == "accept":
-            if ok:
-                print(f"accept {base} ({len(conns)} conns, {total_evs} session events)")
-            else:
-                detail = "; ".join(rules) if rules else "no Detach.tla execution matches"
-                print(f"FAIL {base}: rejected by Detach.tla ({detail})")
-                failed += 1
-        else:
-            if not ok:
-                detail = "; ".join(rules) if rules else "no Detach.tla execution matches"
-                if args.expect_rule and args.expect_rule not in detail:
-                    print(f"FAIL {base}: rejected, but expected rule {args.expect_rule!r}, got: {detail}")
-                    failed += 1
-                else:
-                    print(f"reject {base} ({detail})")
-            else:
-                print(f"FAIL {base}: unexpectedly accepted by Detach.tla")
-                failed += 1
+    failed = 0
+    for passed, line in results:
+        print(line)
+        if not passed:
+            failed += 1
 
     sys.exit(1 if failed else 0)
 

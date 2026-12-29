@@ -96,9 +96,14 @@ impl OnHostFixture {
         self.dir.path()
     }
 
+    fn strop_bin() -> PathBuf {
+        std::env::var_os("STROP_BIN")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from(env!("CARGO_BIN_EXE_strop")))
+    }
+
     fn install_remote_strop(&self) {
-        std::os::unix::fs::symlink(env!("CARGO_BIN_EXE_strop"), self.remote_bin.join("strop"))
-            .unwrap();
+        std::os::unix::fs::symlink(Self::strop_bin(), self.remote_bin.join("strop")).unwrap();
     }
 
     fn write_remote_tool(&self, name: &str, script: &str) {
@@ -108,7 +113,7 @@ impl OnHostFixture {
     }
 
     fn command(&self, args: &[&str]) -> Command {
-        let mut cmd = Command::new(env!("CARGO_BIN_EXE_strop"));
+        let mut cmd = Command::new(Self::strop_bin());
         cmd.current_dir(self.root())
             .env_clear()
             .env("PATH", &self.local_path)
@@ -357,12 +362,12 @@ fn on_host_missing_strop_prompts_n_declines_and_y_installs_and_starts() {
     );
 
     // 2. Confirming with `y` runs the install command (backed by a hermetic curl stub) and starts.
-    let real_bin = env!("CARGO_BIN_EXE_strop");
+    let real_bin = OnHostFixture::strop_bin();
     fx.write_remote_tool(
         "curl",
         &format!(
             "#!/bin/sh\ncat <<'EOS'\n#!/bin/sh\nset -e\nmkdir -p \"$STROP_INSTALL_DIR\"\nln -sf {} \"$STROP_INSTALL_DIR/strop\"\nEOS\n",
-            quoted(Path::new(real_bin))
+            quoted(&real_bin)
         ),
     );
     let mut accept = fx.spawn_pty(&["--on-host", &target]);

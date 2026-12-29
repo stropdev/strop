@@ -5,7 +5,7 @@ status: "accepted"
 implementation: "complete"
 authors: ["tknawara"]
 created: "2026-11-03"
-updated: "2026-11-21"
+updated: "2026-12-29"
 issue: "https://github.com/stropdev/strop/issues/174"
 milestone: "v0.47.2"
 supersedes: ["2026-09-13-distribution-and-wsl-onboarding"]
@@ -154,3 +154,13 @@ fails a release. `.github/scripts/binary-report.py` makes both;
 permissions. A green documentation workflow is not release evidence. A release
 is complete only when the public GitHub assets, catalog-driven installation and
 website all prove the new version.
+
+*2026-12-29 ([#1196](https://github.com/stropdev/strop/issues/1196), [2026-12-29-local-first-buildkit-flow](2026-12-29-local-first-buildkit-flow.md)):*
+Local BuildKit/Compose is the sole authoritative qualification gate; `qualify`
+no longer waits on GitHub Actions `ci.yml` and instead runs `tauten-gate.sh`,
+Compose `test` (`lint unit-differential loom` plus static/ratchet/mock gates),
+Compose `ssh-pythonfree`, Compose `model`, Compose `proofs`, and the release
+fixtures directly. `tests/packaged-binary.sh` runs inside Compose without
+touching host `target/`. Advisory `strop-dev bench` scenarios live under
+`release-local.sh bench <x.y.z>`, and `release-local.sh publish <x.y.z>`
+publishes the qualified bundle directly and verifies live public installation.

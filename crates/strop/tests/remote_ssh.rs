@@ -110,7 +110,9 @@ impl Fixture {
         std::fs::rename(stub, self.root().join("bin/ssh")).unwrap();
     }
     fn run(&self, args: &[OsString]) -> String {
-        let output = Command::new(env!("CARGO_BIN_EXE_strop"))
+        let bin = std::env::var_os("STROP_BIN")
+            .unwrap_or_else(|| OsString::from(env!("CARGO_BIN_EXE_strop")));
+        let output = Command::new(bin)
             .current_dir(self.root())
             .env("PATH", &self.path)
             .env("HOME", self.root().join("home"))

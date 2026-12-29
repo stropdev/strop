@@ -117,7 +117,8 @@ fn normal(spans: &[Span], first: usize, last: usize) -> Vec<(usize, usize, Class
 
 /// A fresh highlight, and whether any layer it built holds a parse error.
 fn fresh(path: &Path, rope: &Rope, first: usize, last: usize) -> (Vec<Span>, bool) {
-    let mut hl = Highlighter::for_path(path, rope, &crate::Queries::new()).expect("language");
+    let mut hl =
+        Highlighter::for_path(path, rope, crate::Queries::shared_for_tests()).expect("language");
     let spans = hl
         .highlight(rope, BufferRevision::new(0), first, last)
         .expect("fresh highlight");
@@ -158,7 +159,8 @@ fn incremental_window_and_repeat_properties_hold() {
             let mut rng = Rng::new(seed);
             let mut buf = Buffer::from_text(case.seed);
             let mut hl =
-                Highlighter::for_path(path, buf.text(), &crate::Queries::new()).expect("language");
+                Highlighter::for_path(path, buf.text(), crate::Queries::shared_for_tests())
+                    .expect("language");
             hl.highlight(buf.text(), buf.revision(), 0, buf.len_bytes())
                 .expect("warm");
             let mut log = Vec::new();

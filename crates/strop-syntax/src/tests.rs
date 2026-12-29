@@ -5,7 +5,8 @@ mod definitions;
 mod documentation;
 
 fn clean_spans(path: &std::path::Path, rope: &Rope) -> Vec<Span> {
-    let mut hl = Highlighter::for_path(path, rope, &crate::Queries::new()).expect("language");
+    let mut hl =
+        Highlighter::for_path(path, rope, crate::Queries::shared_for_tests()).expect("language");
     hl.highlight(rope, BufferRevision::new(0), 0, rope.len_bytes())
         .expect("parse")
 }
@@ -112,7 +113,7 @@ fn for_path_is_pure_over_path_and_rope() {
     let mut hl = Highlighter::for_path(
         std::path::Path::new("strop-syntax-purity-probe"),
         &rope,
-        &crate::Queries::new(),
+        crate::Queries::shared_for_tests(),
     )
     .expect("bash via rope shebang");
     assert!(!hl
@@ -126,25 +127,29 @@ fn shebang_detection_is_bounded_at_256_bytes() {
     // interpreter name running past the cap cannot resolve
     let over = format!("#!/bin/{}\nls\n", "b".repeat(300));
     let rope = Rope::from_str(&over);
-    assert!(
-        Highlighter::for_path(std::path::Path::new("probe"), &rope, &crate::Queries::new())
-            .is_none()
-    );
+    assert!(Highlighter::for_path(
+        std::path::Path::new("probe"),
+        &rope,
+        crate::Queries::shared_for_tests()
+    )
+    .is_none());
     // same shape, name inside the cap
     let under = Rope::from_str("#!/bin/bash\nls\n");
     assert!(Highlighter::for_path(
         std::path::Path::new("probe"),
         &under,
-        &crate::Queries::new()
+        crate::Queries::shared_for_tests()
     )
     .is_some());
     // a multibyte run crossing the cap must not panic the cut
     let wide = format!("#!/bin/{}\nls\n", "é".repeat(200));
     let rope = Rope::from_str(&wide);
-    assert!(
-        Highlighter::for_path(std::path::Path::new("probe"), &rope, &crate::Queries::new())
-            .is_none()
-    );
+    assert!(Highlighter::for_path(
+        std::path::Path::new("probe"),
+        &rope,
+        crate::Queries::shared_for_tests()
+    )
+    .is_none());
 }
 
 #[test]
@@ -167,7 +172,7 @@ fn first_line_assembly_walks_rope_chunks() {
 fn window_and_cache_semantics_hold() {
     let rope = Rope::from_str("fn main() { let s = \"hi\"; let n = 7; }\n");
     let path = std::path::Path::new("x.rs");
-    let mut hl = Highlighter::for_path(path, &rope, &crate::Queries::new()).unwrap();
+    let mut hl = Highlighter::for_path(path, &rope, crate::Queries::shared_for_tests()).unwrap();
     let full = hl
         .highlight(&rope, BufferRevision::new(0), 0, rope.len_bytes())
         .unwrap();
@@ -199,7 +204,8 @@ fn incremental_replacement_matches_clean_parse() {
     // the spans a fresh parse of the same text produces
     let path = std::path::Path::new("x.rs");
     let mut buf = Buffer::from_text("fn main() { let s = \"hi\"; let t = 2; }\n");
-    let mut hl = Highlighter::for_path(path, buf.text(), &crate::Queries::new()).unwrap();
+    let mut hl =
+        Highlighter::for_path(path, buf.text(), crate::Queries::shared_for_tests()).unwrap();
     let warm = hl
         .highlight(buf.text(), buf.revision(), 0, buf.len_bytes())
         .unwrap();
@@ -217,7 +223,8 @@ fn incremental_multiline_edit_matches_clean_parse() {
     // boundaries — row/column points in the journal must survive both
     let path = std::path::Path::new("x.rs");
     let mut buf = Buffer::from_text("fn a() {}\nfn b() {}\n");
-    let mut hl = Highlighter::for_path(path, buf.text(), &crate::Queries::new()).unwrap();
+    let mut hl =
+        Highlighter::for_path(path, buf.text(), crate::Queries::shared_for_tests()).unwrap();
     hl.highlight(buf.text(), buf.revision(), 0, buf.len_bytes())
         .unwrap();
 
@@ -243,7 +250,8 @@ fn incremental_undo_roundtrip_matches_clean_parse() {
     let path = std::path::Path::new("x.rs");
     let original = "fn main() { let x = 1; }\n";
     let mut buf = Buffer::from_text(original);
-    let mut hl = Highlighter::for_path(path, buf.text(), &crate::Queries::new()).unwrap();
+    let mut hl =
+        Highlighter::for_path(path, buf.text(), crate::Queries::shared_for_tests()).unwrap();
     hl.highlight(buf.text(), buf.revision(), 0, buf.len_bytes())
         .unwrap();
 
@@ -322,7 +330,8 @@ fn incremental_on_multichunk_rope_matches_clean_parse() {
     }
     big.push_str("fn bottom() {}\n");
     let mut buf = Buffer::from_text(&big);
-    let mut hl = Highlighter::for_path(path, buf.text(), &crate::Queries::new()).unwrap();
+    let mut hl =
+        Highlighter::for_path(path, buf.text(), crate::Queries::shared_for_tests()).unwrap();
     assert!(
         buf.text().chunks().count() > 1,
         "precondition: multi-chunk rope"
@@ -354,9 +363,12 @@ fn highlight_survives_backtracking_requests() {
     }
     big.push_str("}\n");
     let rope = ropey::Rope::from_str(&big);
-    let mut hl =
-        Highlighter::for_path(std::path::Path::new("x.hpp"), &rope, &crate::Queries::new())
-            .unwrap();
+    let mut hl = Highlighter::for_path(
+        std::path::Path::new("x.hpp"),
+        &rope,
+        crate::Queries::shared_for_tests(),
+    )
+    .unwrap();
     let spans = hl
         .highlight(&rope, BufferRevision::new(0), 0, rope.len_bytes())
         .unwrap();
@@ -430,7 +442,7 @@ fn editing_a_fence_language_retires_old_injected_spans() {
     let source = "```rust\nfn demo() {}\n```\n";
     let mut buffer = Buffer::from_text(source);
     let mut highlighter =
-        Highlighter::for_path(path, buffer.text(), &crate::Queries::new()).unwrap();
+        Highlighter::for_path(path, buffer.text(), crate::Queries::shared_for_tests()).unwrap();
     let before = highlighter
         .highlight(buffer.text(), buffer.revision(), 0, buffer.len_bytes())
         .unwrap();
@@ -586,7 +598,7 @@ fn a_clean_parse_has_no_error_and_a_broken_one_has() {
     let mut hl = Highlighter::for_path(
         std::path::Path::new("a.rs"),
         &Rope::from_str("fn a() {}\n"),
-        &crate::Queries::new(),
+        crate::Queries::shared_for_tests(),
     )
     .expect("language");
     let rope = Rope::from_str("fn a() {}\n");

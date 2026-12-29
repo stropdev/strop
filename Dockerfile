@@ -46,10 +46,13 @@ COPY docs ./docs
 # stage-scoped BuildKit target cache (#1174).
 FROM ci-env AS test
 ARG LOOM_TESTS=19
-ARG LANES="lint unit differential loom"
+ARG LANES="lint unit-differential loom"
 ARG CACHE_NS=default
 COPY .github/scripts/gate.sh /usr/local/bin/strop-gate
-COPY .github/scripts/session-gate.py .github/scripts/edit-gate.py .github/scripts/
+COPY .github/scripts/session-gate.py .github/scripts/edit-gate.py \
+     .github/scripts/gate-levels.py .github/scripts/engine-ratchets.py \
+     .github/scripts/mock-compare.py .github/scripts/test_mock_compare.py \
+     .github/scripts/
 COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates
 COPY docs ./docs
@@ -59,26 +62,30 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
     --mount=type=tmpfs,target=/tmp/strop-differential \
     RUSTFLAGS="-C link-arg=-fuse-ld=mold" \
     CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 \
-    LOOM_TESTS=$LOOM_TESTS strop-gate $LANES
-
-# Remote editing over plain SSH on a host with no Python interpreter:
-# OpenSSH, rg and git on the Rust builder, never python3. The exec journeys
-# run against a real listening sshd; the editor journeys drive the real
-# binary — open, edit, save, the changed-on-disk refusal, save-as, search,
-# Git and a terminal with Ctrl-C — over OpenSSH.
-FROM ci-env-pythonfree AS ssh-pythonfree
-ARG CACHE_NS=default
-COPY Cargo.toml Cargo.lock ./
-COPY crates ./crates
-COPY docs ./docs
-RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
-    --mount=type=cache,target=/usr/local/cargo/git,sharing=locked \
-    --mount=type=cache,target=/cache/target,id=strop-ssh-v2-${CACHE_NS},sharing=locked \
-    ! command -v python && ! command -v python2 && ! command -v python3 \
+    LOOM_TESTS=$LOOM_TESTS strop-gate $LANES \
+    && mkdir -p /app/test-bins \
+    && if [ -x /cache/target/debug/strop ]; then install -m755 /cache/target/debug/strop /app/test-bins/strop; fi \
     && RUSTFLAGS="-C link-arg=-fuse-ld=mold" \
        CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 \
-       STROP_REQUIRE_SSH_TESTS=1 cargo test --locked --no-fail-fast -p strop-editor \
-        --test ssh_exec --test remote_ssh -- --test-threads=1
+       cargo test --locked -p strop-editor \
+         --test remote_ssh --test ssh_exec --test acceptance --test differential \
+         --test ui_stdio --test conformance --test terminal_editor --test session \
+         --no-run --message-format=json \
+       | python3 -c 'import json,shutil,sys; want={"remote_ssh","ssh_exec","acceptance","differential","ui_stdio","conformance","terminal_editor","session"}; [shutil.copy2(m["executable"], "/app/test-bins/" + m["target"]["name"]) for l in sys.stdin if l.startswith("{") for m in [json.loads(l)] if m.get("executable") and (m.get("target") or {}).get("name") in want]' \
+    && if [ ! -x /app/test-bins/strop ]; then \
+         RUSTFLAGS="-C link-arg=-fuse-ld=mold" CARGO_PROFILE_DEV_DEBUG=0 \
+           cargo build --locked -p strop-editor --bin strop \
+         && install -m755 /cache/target/debug/strop /app/test-bins/strop; \
+       fi
+
+# Remote editing over plain SSH on a host with no Python interpreter:
+# OpenSSH, rg and git on the Rust builder, never python3. Reuses the musl test
+# binaries compiled by `test` instead of compiling the workspace twice (#1196).
+FROM ci-env-pythonfree AS ssh-pythonfree
+COPY --from=test /app/test-bins/strop /app/test-bins/remote_ssh /app/test-bins/ssh_exec /app/test-bins/
+RUN ! command -v python && ! command -v python2 && ! command -v python3 \
+    && STROP_BIN=/app/test-bins/strop STROP_REQUIRE_SSH_TESTS=1 /app/test-bins/ssh_exec --test-threads=1 \
+    && STROP_BIN=/app/test-bins/strop STROP_REQUIRE_SSH_TESTS=1 /app/test-bins/remote_ssh --test-threads=1
 
 # Remote latency measurement (plan 0090 §7), not a gate: open, save,
 # search, Git and terminal echo over plain ssh exec + SFTP on one

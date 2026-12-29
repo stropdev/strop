@@ -422,7 +422,9 @@ impl Scenario {
         let steps = dirs.base.join("steps.strop");
         fs::write(&steps, self.script_to(number)).unwrap();
         let log = dirs.env.join("headless.jsonl");
-        let mut command = Command::new(env!("CARGO_BIN_EXE_strop"));
+        let bin = std::env::var_os("STROP_BIN")
+            .unwrap_or_else(|| std::ffi::OsString::from(env!("CARGO_BIN_EXE_strop")));
+        let mut command = Command::new(bin);
         dirs.apply(&mut command);
         command.arg("headless").arg(&steps);
         if let Some(open) = &self.open {

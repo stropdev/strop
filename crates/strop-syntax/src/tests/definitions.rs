@@ -6,7 +6,7 @@ use crate::languages::LanguageId;
 #[test]
 fn names_keep_their_roles_in_every_grammar() {
     use LanguageId as L;
-    let queries = Queries::new();
+    let queries = Queries::shared_for_tests();
     for id in languages::all() {
         // Every programming example names a function `build`, calls `fetch`,
         // and refers to `item`. A type declaration, where supported, is `Entry`.
@@ -34,7 +34,7 @@ fn names_keep_their_roles_in_every_grammar() {
             L::Json => "{\"build\":\"fetch(item)\"}",
         };
         let mut highlighter =
-            Highlighter::for_language(id, &queries).unwrap_or_else(|| panic!("query for {id:?}"));
+            Highlighter::for_language(id, queries).unwrap_or_else(|| panic!("query for {id:?}"));
         let rope = Rope::from_str(source);
         let spans = highlighter
             .highlight(&rope, BufferRevision::new(0), 0, rope.len_bytes())

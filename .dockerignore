@@ -2,5 +2,7 @@
 .git/
 dist/
 target/
-docs/rfcs/
+docs/rfcs/*
+!docs/rfcs/2026-12-24-flow-by-flow
+!docs/rfcs/2026-12-25-flow-by-flow-round-two
 proofs/.lake/

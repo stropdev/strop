@@ -46,6 +46,12 @@ impl Queries {
         }
     }
 
+    #[cfg(test)]
+    pub(crate) fn shared_for_tests() -> &'static Self {
+        static SHARED: std::sync::OnceLock<Queries> = std::sync::OnceLock::new();
+        SHARED.get_or_init(Queries::new)
+    }
+
     pub(crate) fn compiled(&self, id: LanguageId) -> Option<Arc<Compiled>> {
         let mut slot = self
             .table

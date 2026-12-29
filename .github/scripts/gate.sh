@@ -23,6 +23,9 @@ for lane in "$@"; do
             cargo fmt --check
             python3 .github/scripts/session-gate.py
             python3 .github/scripts/edit-gate.py
+            python3 .github/scripts/gate-levels.py
+            python3 .github/scripts/engine-ratchets.py
+            python3 .github/scripts/test_mock_compare.py
             cargo clippy --locked --workspace --all-targets -- -D warnings
             ;;
         unit)

@@ -192,6 +192,16 @@ impl Editor {
             .is_some_and(|worker| worker.is_busy())
     }
 
+    /// An LSP completion query or `completionItem/resolve` request is in flight for the active
+    /// completion session. Headless `settle`/`quiesce` waits for it alongside `async_pending`
+    /// so completion popups and resolved documentation do not race under load.
+    pub fn completion_lsp_pending(&self) -> bool {
+        self.completion
+            .session
+            .as_ref()
+            .is_some_and(|session| session.request.is_some() || session.resolve.request().is_some())
+    }
+
     /// The analysis worker was told to stop and has not yet reported it.
     pub fn analysis_stopping(&self) -> bool {
         self.analysis.stopping()

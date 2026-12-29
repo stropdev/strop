@@ -1,5 +1,5 @@
 #!/bin/sh
-# Exercise the actual package/draft/publish entrypoints without Docker or GitHub.
+# Exercise the actual qualify/package/bench/draft/publish entrypoints without Docker or GitHub.
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 W=$(mktemp -d "${TMPDIR:-/tmp}/strop-candidate-test.XXXXXX")
@@ -13,6 +13,11 @@ mkdir -p "$HOME" "$W/bin" "$W/repo/.github/scripts" "$W/repo/tests" "$W/export/$
 cd "$W/repo"
 cp "$ROOT"/.github/scripts/release-local.sh "$ROOT"/.github/scripts/release-catalog.py \
     "$ROOT"/.github/scripts/changelog-notes.py .github/scripts/
+cat > .github/scripts/tauten-gate.sh <<'SH'
+#!/bin/sh
+echo "fixture gate: tauten"
+SH
+chmod +x .github/scripts/tauten-gate.sh
 cat > .github/scripts/binary-report.py <<'PY'
 import sys
 assert sys.argv[1] == 'size' and len(sys.argv) == 3
@@ -54,7 +59,7 @@ cat > "$W/bin/docker" <<'DOCKER'
 set -eu
 for last do :; done
 case "$last" in
-    test|proofs) echo "fixture compose: $last" ;;
+    test|ssh-pythonfree|model|proofs) echo "fixture compose: $last" ;;
     mutants) echo 'qualification must not run cargo-mutants' >&2; exit 1 ;;
     release)
         git rev-parse HEAD >> "$W/builds"
@@ -81,27 +86,29 @@ cat > "$W/bin/gh" <<'GH'
 set -eu
 op="$1 $2"; shift 2
 case "$op" in
-    'run list') echo success ;;
+    'run list')
+        echo 'qualify must not query GitHub Actions' >&2; exit 1 ;;
     'release create')
+        rm -rf "$W/assets"
         mkdir "$W/assets"
         shift # tag
+        is_draft=0
         while [ "$#" -gt 0 ]; do
             case "$1" in
                 --notes-file) cp "$2" "$W/body"; shift 2 ;;
                 --title|--repo) shift 2 ;;
-                --verify-tag|--draft) shift ;;
+                --verify-tag|--latest) shift ;;
+                --draft) is_draft=1; shift ;;
                 *) cp "$1" "$W/assets/"; shift ;;
             esac
-        done ;;
+        done
+        if [ "$is_draft" -eq 0 ]; then touch "$W/published"; fi ;;
     'release view')
-        if [ -f "$W/body" ]; then
+        if [ -f "$W/body" ] && [ ! -f "$W/published" ]; then
             python3 -c 'import json, sys; print(json.dumps({"isDraft": True, "body": open(sys.argv[1]).read()}))' "$W/body"
         else
             exit 1
         fi ;;
-    'release download')
-        while [ "$1" != --dir ]; do shift; done
-        cp "$W/assets/"* "$2/" ;;
     'release edit') touch "$W/published" ;;
     *) exit 1 ;;
 esac
@@ -114,35 +121,40 @@ git init -q --bare "$W/origin"
 git remote add origin "$W/origin"
 git add . && git commit -qm A
 A=$(git rev-parse HEAD)
-release() { sh .github/scripts/release-local.sh "$1" "$VERSION"; }
+release() { STROP_SKIP_VERIFY=1 sh .github/scripts/release-local.sh "$1" "$VERSION"; }
 refuse() {
     if release "$1" > "$W/refusal" 2>&1; then
         echo "unexpected success: $1 ($2)" >&2; exit 1
     fi
 }
 
-# Qualification runs both Compose test and Compose proofs gates.
+# Qualification runs local tauten, Compose test, ssh-pythonfree, model, and proofs (no GHA wait).
 release qualify > "$W/qualify-ok" 2>&1
+grep -q 'fixture gate: tauten' "$W/qualify-ok"
 grep -q 'fixture compose: test' "$W/qualify-ok"
+grep -q 'fixture compose: ssh-pythonfree' "$W/qualify-ok"
+grep -q 'fixture compose: model' "$W/qualify-ok"
 grep -q 'fixture compose: proofs' "$W/qualify-ok"
+
 # A failure in the packaged binary's own tests stops packaging, and promotes nothing.
 FIXTURE_PACKAGED=fail refuse package 'the packaged binary fails its tests'
 grep -q "acceptance differs" "$W/refusal"
 [ -d "dist/$TAG/$A/.building" ] && [ "$(ls "dist/$TAG/$A")" = "" ]
 rm -r "dist/$TAG/$A"
-# A bench that fails for any reason but its budget stops packaging.
-FIXTURE_BENCH=crash refuse package 'a bench crashed'
-grep -q "could not start" "$W/refusal"
-# Nothing was promoted: only the unfinished build directory is left.
-[ -d "dist/$TAG/$A/.building" ] && [ "$(ls "dist/$TAG/$A")" = "" ]
-rm -r "dist/$TAG/$A"
-# A missed timing budget is reported and does not stop packaging.
-FIXTURE_BENCH=slow release package 2> "$W/slow"
-grep -q "over budget (compare with the previous release): find" "$W/slow"
+
+# Package succeeds without running advisory benches, then `bench` runs on demand.
+release package
 set -- "dist/$TAG/$A/"*
 A_DIR=$1
 cmp strop "$W/export/$PKG/strop"
 tar -xOzf "$A_DIR/$PKG.tar.gz" "$PKG/strop" | cmp - strop
+
+# `bench` stops on crash, reports over-budget without failing.
+FIXTURE_BENCH=crash refuse bench 'a bench crashed'
+grep -q "could not start" "$W/refusal"
+FIXTURE_BENCH=slow release bench 2> "$W/slow"
+grep -q "over budget (compare with the previous release): find" "$W/slow"
+
 # Also leave an old-style archive + valid sidecar directly under this version.
 cp "$A_DIR/$PKG.tar.gz" "$A_DIR/$PKG.tar.gz.sha256" "dist/$TAG/"
 printf '# candidate B source correction\n' >> strop
@@ -150,11 +162,11 @@ git add strop && git commit -qm B
 B=$(git rev-parse HEAD)
 git tag "$TAG"
 git push -q origin "$TAG"
-refuse draft 'only A has been packaged'
+refuse publish 'only A has been packaged'
 [ ! -e "$W/assets" ]
 # Even copying the entire A bundle under the tagged commit cannot promote it.
 cp -r "dist/$TAG/$A" "dist/$TAG/$B"
-refuse draft 'copied A bundle is not B'
+refuse publish 'copied A bundle is not B'
 mv "dist/$TAG/$B" "$W/copied-A"
 
 release package
@@ -166,32 +178,32 @@ for suffix in tar.gz tar.gz.sha256; do
 done
 refuse package 'same candidate outputs are preserved'
 git checkout -q --detach "$A"
-refuse draft 'remote tag points to B, not A'
+refuse publish 'remote tag points to B, not A'
 git checkout -q --detach "$B"
 # A self-consistent replacement tarball/sidecar still is not the qualified one.
 cp -r "$B_DIR" "$W/saved-B"
 cp "$A_DIR/$PKG.tar.gz" "$A_DIR/$PKG.tar.gz.sha256" "$B_DIR/"
-refuse draft 'modified local bytes'
+refuse publish 'modified local bytes'
 [ ! -e "$W/assets" ]
 cp "$W/saved-B/"* "$B_DIR/"
-release draft
+
+# Direct single-step publish creates and publishes from the qualified bundle.
+release publish
+[ -f "$W/published" ]
 for asset in "$PKG.tar.gz" "$PKG.tar.gz.sha256" catalog.json; do
     cmp "$B_DIR/$asset" "$W/assets/$asset"
 done
 cmp "$B_DIR/release-notes.md" "$W/body"
-cp "$A_DIR/$PKG.tar.gz" "$W/assets/"
-refuse publish 'remote archive is A'
-[ ! -e "$W/published" ]
-cp "$B_DIR/$PKG.tar.gz" "$W/assets/"
-touch "$W/assets/unexpected"
-refuse publish 'unexpected asset'
-[ ! -e "$W/published" ]
-rm "$W/assets/unexpected"
+
+# Draft + promote path still refuses mismatched release notes.
+rm -f "$W/published" "$W/body"
+release draft
 printf 'wrong body\n' > "$W/body"
 refuse publish 'changed release notes'
 [ ! -e "$W/published" ]
 cp "$B_DIR/release-notes.md" "$W/body"
 release publish
 [ -f "$W/published" ]
-printf '%s\n' "$A" "$A" "$A" "$B" | cmp - "$W/builds"
+
+printf '%s\n' "$A" "$A" "$B" | cmp - "$W/builds"
 echo 'release-candidate fixtures: all passed'

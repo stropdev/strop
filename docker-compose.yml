@@ -1,7 +1,9 @@
-# strop build/test/release services (plans/0002 §4, plans/0086 §8).
-#   docker compose run --build --rm test            # fmt + clippy -D warnings + cargo test + Loom
+# strop build/test/release services (plans/0002 §4, plans/0086 §8, #1196).
+#   docker compose run --build --rm test            # fmt + static/ratchet/mock gates + clippy + unit/differential + Loom
+#   docker compose run --build --rm ssh-pythonfree  # editing over real sshd, no Python on the host (reuses test bins)
+#   docker compose run --build --rm model           # TLC Bridge/Detach/Tickets protocol + mutant configs
+#   docker compose run --rm tauten                  # tauten 2.0 MIR effect budgets + persisted lock
 #   docker compose run --rm proofs                  # Lean proofs + in-Lean calibration over the kernel
-#   docker compose run --build --rm ssh-pythonfree  # editing over real sshd, no Python on the host
 #   docker compose run --build --rm -e VERSION=x.y.z release   # tarball → ./dist/
 #   docker compose run --build --rm bench           # perf scenarios (measurement, not a gate)
 #   docker compose run --build --rm ssh-bench       # remote latency over ssh (0090 §7, measurement)
@@ -14,20 +16,58 @@ services:
       dockerfile: Dockerfile
       target: test
       args:
-        # One or more of: lint unit differential loom (.github/scripts/gate.sh).
-        LANES: ${LANES:-lint unit differential loom}
+        # One or more of: lint unit differential unit-differential loom (.github/scripts/gate.sh).
+        LANES: ${LANES:-lint unit-differential loom}
     # The gate runs at image-build time (RUN steps); if the image
     # exists, the gate passed. The command is just a confirmation.
-    command: 'echo "gate passed: ${LANES:-lint unit differential loom}"'
+    command: 'echo "gate passed: ${LANES:-lint unit-differential loom}"'
 
-  # The editor over a real sshd inside a Python-free image; the full test
-  # image intentionally has python3 for other integration suites.
+  # The editor over a real sshd inside a Python-free image; reuses compiled
+  # test binaries from `test` without a second workspace compile (#1196).
   ssh-pythonfree:
     build:
       context: .
       dockerfile: Dockerfile
       target: ssh-pythonfree
     command: 'echo "gate passed: remote editing over real SSH without Python"'
+
+  # TLC model checking over models/{Bridge,Clipboard,Detach,Tickets}.tla and all
+  # mutant configs (#515, #999, #1196). Cached by BuildKit when models/ is unchanged.
+  model:
+    build:
+      context: models
+      dockerfile: Dockerfile
+      target: check
+      args:
+        TLC_WORKERS: ${TLC_WORKERS:-8}
+        TLC_JOBS: ${TLC_JOBS:-4}
+    command: 'echo "gate passed: TLC models and mutants"'
+
+  # Tauten 2.0 compiler-backed effect budgets & persisted schema lock (#1186, #1196).
+  tauten:
+    image: ${STROP_TAUTEN_IMAGE:-ghcr.io/tauten-dev/tauten-cli:v2.0.3}
+    working_dir: /workspace
+    volumes:
+      - type: bind
+        source: .
+        target: /workspace
+        read_only: true
+      - strop-tauten-v2-cargo:/root/.cargo
+      - strop-tauten-v2-target:/tauten-target
+    command:
+      - sh
+      - -eu
+      - -c
+      - |
+        for f in /tauten-target/facts/*.facts.json; do
+            [ -e "$$f" ] || continue
+            crate=$${f##*/}
+            crate=$${crate%.facts.json}
+            crate=$${crate%-lib}
+            crate=$${crate%-bin}
+            grep -q "^\[components\.$$crate\]" /workspace/tauten.toml || rm -f "$$f"
+        done
+        exec cargo-tauten check --target-dir /tauten-target
 
   # Plan 0090 §7 remote latency: -e DELAY_MS=25 adds netem delay each
   # way on loopback (50 ms RTT). Measurement, not a gate.
@@ -77,7 +117,7 @@ services:
     volumes:
       - ${STROP_DIST:-./dist}:/dist
 
-  # #462: the measurements `release-local.sh package` records beside the
+  # #462: the measurements `release-local.sh measure` records beside the
   # tarball: size-by-crate.txt, native-build-times.txt and the unstripped
   # binary. Advisory; nothing here fails a release.
   measure:
@@ -111,3 +151,9 @@ services:
         target: /src
         read_only: true
     command: ["cargo-tauten", "proofs"]
+
+volumes:
+  strop-tauten-v2-cargo:
+    name: strop-tauten-v2-cargo
+  strop-tauten-v2-target:
+    name: strop-tauten-v2-target

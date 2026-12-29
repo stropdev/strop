@@ -155,15 +155,16 @@ against the exact local artifact and live public surfaces. Partial progress is
 exactly that: partial. The authoritative procedure is the [local Linux release RFC](docs/rfcs/2026-11-03-local-linux-release.md)
 and `.github/scripts/release-local.sh`.
 
-1. **Local qualification**: a clean committed Linux/WSL checkout whose GitHub
-   `ci` run is green (`tauten`, `test`, `ssh-pythonfree`, `proofs`) passes
-   the Compose `test` and `proofs` gates, the release fixtures, a
-   changed-feature smoke and the static artifact checks. `proofs` runs
-   `cargo-tauten proofs` inside `ghcr.io/tauten-dev/tauten-lean:v2.0.3`
+1. **Local qualification**: a clean committed Linux/WSL checkout passes all
+   local BuildKit/Compose blocking gates (`tauten-gate.sh`, Compose `test`,
+   `ssh-pythonfree`, `model`, and `proofs`), the release fixtures, a
+   changed-feature smoke, and the static + containerized packaged-binary
+   artifact checks — no waiting on GitHub Actions is required (`#1196`).
+   `proofs` runs `cargo-tauten proofs` inside `ghcr.io/tauten-dev/tauten-lean:v2.0.3`
    (extraction drift check, Lean 4 build, axiom/totality/coverage audit, and
-   single-session `Tauten.Calibrate`) both locally and in hosted CI. The sole
-   supported release artifact is `x86_64-unknown-linux-musl`. Every other
-   platform is out of scope. Never claim an unrun lane passed.
+   single-session `Tauten.Calibrate`). The sole supported release artifact is
+   `x86_64-unknown-linux-musl`. Every other platform is out of scope. Never
+   claim an unrun lane passed.
 2. **GitHub release**: `gh release view v<x.y.z>` — exists publicly and latest,
    with the Linux tarball, checksum and `catalog.json` built locally from the
    tagged source.

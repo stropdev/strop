@@ -1,15 +1,9 @@
 name: ci
 
-# The blocking gates (plans/0086 §8). Every job here must be green on the
-# commit a release is cut from: `.github/scripts/release-local.sh qualify`
-# refuses a commit whose ci run is not successful. The Lean `proofs` job runs
-# when a change touches the kernel or its proofs (extract, drift, build, axiom
-# audit, and single-session in-Lean calibration in tauten's v2 toolchain image,
-# #507, #1186); nightly.yml also runs it unconditionally.
+# Hosted CI workflow (dispatch-only as of #1196: local BuildKit/Docker Compose
+# is the sole authoritative gate on the maintainer's workstation).
 on:
-  push:
-    branches: [main]
-  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
