@@ -11,7 +11,6 @@ mod client;
 pub mod exec;
 mod hosts;
 mod pool;
-mod ssh;
 #[cfg(test)]
 mod test_support;
 mod transport;

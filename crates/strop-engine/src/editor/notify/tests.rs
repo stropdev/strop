@@ -367,9 +367,9 @@ fn close_retires_the_subscription() {
 
 #[test]
 fn trace_owned_hints_do_not_wake_the_editor_but_other_files_still_do() {
-    let _turn = strop_trace_io::TRACE_TURN.lock();
+    let _turn = strop_host::trace::TRACE_TURN.lock();
     let directory = tempfile::tempdir().unwrap();
-    let trace = strop_trace_io::start(
+    let trace = strop_host::trace::start(
         &directory.path().join("capture.jsonl"),
         strop_core::trace::TraceOptions::default(),
     )
@@ -408,9 +408,9 @@ fn trace_owned_hints_do_not_wake_the_editor_but_other_files_still_do() {
 /// no hint for it can be queued ahead of the filter (#863).
 #[test]
 fn the_owned_trace_is_known_before_the_settlement_is_visible() {
-    let _turn = strop_trace_io::TRACE_TURN.lock();
+    let _turn = strop_host::trace::TRACE_TURN.lock();
     let directory = tempfile::tempdir().unwrap();
-    let trace = strop_trace_io::start(
+    let trace = strop_host::trace::start(
         &directory.path().join("capture.jsonl"),
         strop_core::trace::TraceOptions::default(),
     )

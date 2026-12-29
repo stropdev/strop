@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/strop-bridge", "crates/strop-trace-io", "crates/strop-kernel", "crates/strop-core", "crates/strop-core-io", "crates/strop-remote", "crates/strop-grammar", "crates/strop-syntax", "crates/strop-git", "crates/strop-git-io", "crates/strop-lsp", "crates/strop-lsp-io", "crates/strop-picker", "crates/strop-picker-io", "crates/strop-fs-io", "crates/strop-engine", "crates/strop-view", "crates/strop-server", "crates/strop"]
+members = ["crates/strop-kernel", "crates/strop-core", "crates/strop-grammar", "crates/strop-syntax", "crates/strop-bridge", "crates/strop-git", "crates/strop-lsp", "crates/strop-picker", "crates/strop-engine", "crates/strop-view", "crates/strop-host", "crates/strop-remote", "crates/strop-server", "crates/strop"]
 resolver = "2"
 
 [workspace.package]
@@ -17,20 +17,21 @@ order = [
     "strop-kernel", "strop-bridge",
     "strop-grammar", "strop-syntax",
     "strop-view",
-    "strop-core", "strop-trace-io", "strop-core-io",
+    "strop-core",
+    "strop-git", "strop-lsp", "strop-picker",
     "strop-engine",
-    "strop-fs-io", "strop-git", "strop-git-io", "strop-lsp", "strop-lsp-io", "strop-picker", "strop-picker-io",
+    "strop-host", "strop-remote",
     "strop-server", "strop-editor",
 ]
-clean = ["strop-kernel", "strop-bridge", "strop-grammar", "strop-syntax", "strop-view", "strop-core", "strop-trace-io", "strop-core-io", "strop-git", "strop-server"]
+clean = ["strop-kernel", "strop-bridge", "strop-grammar", "strop-syntax", "strop-view", "strop-core", "strop-git", "strop-server"]
 presentation = ["strop-editor"]
 edge_deps = ["strop-server", "strop-bridge"]
 # Dependency tiers (#502): a crate may depend only on crates of a lower
-# tier, checked from `cargo metadata` by gate-levels.py. `closed` pins a
-# crate's workspace dependencies to an explicit list, for crates that must
-# stay data-only.
-tiers = { strop-kernel = 0, strop-bridge = 0, strop-core = 1, strop-trace-io = 2, strop-grammar = 2, strop-syntax = 2, strop-core-io = 3, strop-lsp = 3, strop-fs-io = 4, strop-lsp-io = 4, strop-remote = 4, strop-picker = 5, strop-git = 5, strop-picker-io = 6, strop-git-io = 6, strop-engine = 7, strop-view = 8, strop-server = 9, strop-editor = 10 }
-closed = {}
+# tier, checked from `cargo metadata` by gate-levels.py. `closed` pins
+# `strop-host` and `strop-remote` to foundation/service models so they never
+# depend on `strop-engine` or `strop-view` (ARCH-4).
+tiers = { strop-kernel = 0, strop-bridge = 0, strop-core = 1, strop-grammar = 2, strop-syntax = 2, strop-git = 3, strop-lsp = 3, strop-picker = 4, strop-host = 5, strop-remote = 6, strop-engine = 7, strop-view = 8, strop-server = 9, strop-editor = 10 }
+closed = { strop-host = ["strop-kernel", "strop-core", "strop-syntax", "strop-git", "strop-lsp", "strop-picker"], strop-remote = ["strop-core", "strop-host"] }
 
 [workspace.dependencies]
 # A line break is `\n` (CRLF stays one break, its `\r` is the line's

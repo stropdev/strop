@@ -45,33 +45,13 @@ match = ["strop_lsp"]
 effects = ["fs.read", "fs.write", "env", "process"]
 
 # Host / IO, engine, server, and presentation crates.
-[components.strop_core_io]
-match = ["strop_core_io"]
-effects = ["fs.read", "fs.write", "clock", "process", "unsafe", "ffi"]
-
-[components.strop_fs_io]
-match = ["strop_fs_io"]
-effects = ["fs.read", "fs.write", "clock", "env", "unsafe", "ffi"]
-
-[components.strop_git_io]
-match = ["strop_git_io"]
-effects = ["fs.read", "fs.write", "clock", "process"]
-
-[components.strop_lsp_io]
-match = ["strop_lsp_io"]
-effects = ["fs.read", "clock", "process", "unsafe"]
-
-[components.strop_picker_io]
-match = ["strop_picker_io"]
-effects = ["fs.read", "fs.write", "clock", "process", "unsafe", "ffi"]
+[components.strop_host]
+match = ["strop_host"]
+effects = ["fs.read", "fs.write", "clock", "env", "process", "unsafe", "ffi"]
 
 [components.strop_remote]
 match = ["strop_remote"]
 effects = ["fs.read", "fs.write", "clock", "env", "process", "unsafe", "ffi"]
-
-[components.strop_trace_io]
-match = ["strop_trace_io"]
-effects = ["fs.read", "fs.write", "clock", "unsafe"]
 
 [components.strop_engine]
 match = ["strop_engine"]
@@ -100,7 +80,7 @@ deny_extern_c_unwind = true
 must_finish = [
   "strop_core::history::Step",
   "strop_engine::editor::transact::Step",
-  "strop_fs_io::stage::Stage",
+  "strop_host::fs::stage::Stage",
 ]
 
 [startup]
@@ -111,7 +91,7 @@ deny_test_mocks_in_prod = true
 entry = [
   "strop::main",
   "strop_dev::main",
-  "strop_core_io::cap::mint_host_caps",
+  "strop_host::cap::mint_host_caps",
 ]
 
 [modules]

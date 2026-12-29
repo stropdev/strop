@@ -1,5 +1,5 @@
 //! Reviewed file management on an SSH host: the batch orchestration of
-//! `strop_fs_io::batch` (missing parents as visible steps, dependency order,
+//! `strop_host::fs::batch` (missing parents as visible steps, dependency order,
 //! cancellation, the unconfirmed-outcome cascade) over SFTP primitives on
 //! the endpoint's connection. Every step is checked again just before it
 //! runs: the source must still be what the review observed and the
@@ -16,8 +16,8 @@ use strop_core::workspace::{
     EntryKind, FileTime, Filesystem, Observation, Permissions, RemoteEndpoint, RemoteFile,
     ResourceLocation,
 };
-use strop_fs_io::batch::StepKernel;
-use strop_fs_io::Environment;
+use strop_host::fs::batch::StepKernel;
+use strop_host::fs::Environment;
 use strop_remote::{Mutation, RemoteAttrs, RemoteClient, RemoteError, RemoteFailureKind};
 
 /// The largest file a copy reads into memory.

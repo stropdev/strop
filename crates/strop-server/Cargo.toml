@@ -7,17 +7,13 @@ license.workspace = true
 publish = false
 
 [dependencies]
+strop-host = { path = "../strop-host" }
 strop-bridge = { path = "../strop-bridge" }
 strop-engine = { path = "../strop-engine", default-features = false }
 strop-view = { path = "../strop-view" }
-strop-trace-io = { path = "../strop-trace-io" }
 strop-core = { path = "../strop-core" }
-strop-core-io = { path = "../strop-core-io" }
-strop-fs-io = { path = "../strop-fs-io" }
 strop-git = { path = "../strop-git" }
-strop-git-io = { path = "../strop-git-io" }
 strop-picker = { path = "../strop-picker" }
-strop-picker-io = { path = "../strop-picker-io" }
 ratatui = "0.29"
 serde_json = "1"
 toml = "0.8"
@@ -33,7 +29,7 @@ loom = "0.7"
 unexpected_cfgs = { level = "warn", check-cfg = ["cfg(strop_loom)"] }
 
 [dev-dependencies]
+strop-host = { path = "../strop-host", features = ["test-support"] }
 strop-core = { path = "../strop-core", features = ["test-support"] }
 strop-engine = { path = "../strop-engine", default-features = false, features = ["test-support"] }
-strop-trace-io = { path = "../strop-trace-io", features = ["test-support"] }
 tempfile = "3"

@@ -133,7 +133,7 @@ impl NotifyQueue {
         mut hints: Vec<NotifyHint>,
     ) -> bool {
         let mut state = self.state.lock();
-        if strop_trace_io::enabled() {
+        if strop_host::trace::enabled() {
             if let Some((owner, path)) = &state.owned_trace {
                 if *owner == subscription {
                     hints.retain(|hint| hint.path.as_slice() != path.as_slice());

@@ -94,7 +94,7 @@ impl Editor {
             return;
         };
         self.dive_requests.insert(doc, ticket.clone());
-        strop_trace_io::record_with(strop_core::trace::EventKind::JobStarted, || {
+        strop_host::trace::record_with(strop_core::trace::EventKind::JobStarted, || {
             serde_json::json!({
                 "service":"git","request":"dive",
                 "repository":if ticket.key.repo.is_remote() { "remote" } else { "local" },

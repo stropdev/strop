@@ -108,7 +108,7 @@ impl Editor {
             crate::editor::privacy::EffectFamily::Process,
             crate::editor::privacy::EffectTarget::Local,
         );
-        strop_trace_io::record_with(strop_core::trace::EventKind::JobStarted, || {
+        strop_host::trace::record_with(strop_core::trace::EventKind::JobStarted, || {
             match class.capture {
                 strop_core::trace::ContentPolicy::Full => serde_json::json!({
                     "service":"shell","request":request.get(),
@@ -182,7 +182,7 @@ impl Editor {
             crate::editor::privacy::EffectFamily::Process,
             crate::editor::privacy::EffectTarget::Local,
         );
-        strop_trace_io::record_with(strop_core::trace::EventKind::JobStarted, || {
+        strop_host::trace::record_with(strop_core::trace::EventKind::JobStarted, || {
             match class.capture {
                 strop_core::trace::ContentPolicy::Full => serde_json::json!({
                     "service":"pipe","request":request.get(),"command":cmd,
@@ -253,7 +253,7 @@ impl Editor {
             crate::editor::privacy::EffectFamily::Process,
             crate::editor::privacy::EffectTarget::Local,
         );
-        strop_trace_io::record_with(strop_core::trace::EventKind::JobStarted, || {
+        strop_host::trace::record_with(strop_core::trace::EventKind::JobStarted, || {
             match class.capture {
                 strop_core::trace::ContentPolicy::Full => serde_json::json!({
                     "service":"read","request":request.get(),"command":cmd,
@@ -299,7 +299,7 @@ impl Editor {
                 });
                 return None;
             }
-            Some(strop_core_io::worker::spawn(
+            Some(strop_host::worker::spawn(
                 "strop-shell",
                 move |outcome| {
                     tx.deliver(ShellResult { ticket, outcome });

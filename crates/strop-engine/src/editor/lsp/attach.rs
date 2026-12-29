@@ -13,10 +13,10 @@ use std::sync::{Arc, Mutex};
 
 use strop_core::worker::{CancelToken, WorkerId};
 use strop_core::workspace::Filesystem;
+use strop_host::lsp::{Client, Events};
 use strop_lsp::languages::LayerDiagnostic;
 use strop_lsp::registry::{self, ServerSpec};
 use strop_lsp::ServerId;
-use strop_lsp_io::{Client, Events};
 
 /// A live connection produced by discovery: the client handle plus the
 /// gate its events wait behind until the editor adopts it.
@@ -503,7 +503,7 @@ mod tests {
         let dir = std::path::Path::new("/w/definitely-not-here");
         let record = std::thread::scope(|scope| {
             let (tokens, issued) = std::sync::mpsc::channel();
-            let _handle = strop_core_io::worker::spawn_scoped(
+            let _handle = strop_host::worker::spawn_scoped(
                 scope,
                 "attach-test-token",
                 |_| {},

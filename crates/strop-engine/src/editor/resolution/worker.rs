@@ -36,7 +36,7 @@ impl ResolutionWorker {
         let failed = Arc::new(parking_lot::Mutex::new(None::<strop_core::worker::Failure>));
         let report = failed.clone();
         let stopped = events.clone();
-        let handle = strop_core_io::worker::spawn(
+        let handle = strop_host::worker::spawn(
             "grammar-resolution",
             move |outcome: Outcome<()>| {
                 if let Outcome::Failed { failure, .. } = outcome {

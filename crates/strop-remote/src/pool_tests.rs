@@ -98,7 +98,7 @@ fn queued_cancel_preserves_shared_stream_and_last_lease_reaps() {
         // A real worker's cancellation token, cancelled while its job is queued.
         let (tokens, token_rx) = std::sync::mpsc::channel();
         let (release, waiting) = std::sync::mpsc::channel();
-        let cancelled = strop_core_io::worker::spawn(
+        let cancelled = strop_host::worker::spawn(
             "queued-cancel-oracle",
             |_| {},
             move |cancel| {

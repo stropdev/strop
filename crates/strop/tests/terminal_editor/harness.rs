@@ -67,40 +67,51 @@ impl Tui {
         path: &std::ffi::OsStr,
         args: &[&str],
     ) -> Self {
-        // Serialize openpty + FD_CLOEXEC + spawn across concurrent test threads
-        // so another thread's fork cannot inherit an open PTY descriptor before
-        // FD_CLOEXEC is set.
-        static PTY_SPAWN_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _spawn_guard = PTY_SPAWN_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let (mut master, mut slave) = (-1, -1);
-        let mut size = std::mem::MaybeUninit::new(libc::winsize {
+        // Open the PTY master and slave atomically with O_CLOEXEC so concurrent
+        // test threads running `Command::spawn` (e.g. `strop headless` oracles)
+        // can never inherit a live PTY descriptor across fork/exec.
+        // SAFETY: posix_openpt opens a new PTY master fd with O_CLOEXEC.
+        let master_fd =
+            unsafe { libc::posix_openpt(libc::O_RDWR | libc::O_NOCTTY | libc::O_CLOEXEC) };
+        assert_ne!(
+            master_fd,
+            -1,
+            "posix_openpt: {}",
+            io::Error::last_os_error()
+        );
+        // SAFETY: master_fd is a newly opened, uniquely owned PTY master descriptor.
+        let master = unsafe { File::from_raw_fd(master_fd) };
+        // SAFETY: master is a live PTY master descriptor.
+        assert_eq!(unsafe { libc::grantpt(master.as_raw_fd()) }, 0);
+        // SAFETY: master is a live PTY master descriptor.
+        assert_eq!(unsafe { libc::unlockpt(master.as_raw_fd()) }, 0);
+        let mut pts_buf = [0 as libc::c_char; 256];
+        // SAFETY: master is a live PTY master and pts_buf is a valid writable buffer.
+        assert_eq!(
+            unsafe { libc::ptsname_r(master.as_raw_fd(), pts_buf.as_mut_ptr(), pts_buf.len()) },
+            0
+        );
+        // SAFETY: pts_buf holds a NUL-terminated slave PTY path from ptsname_r.
+        let slave_fd = unsafe {
+            libc::open(
+                pts_buf.as_ptr(),
+                libc::O_RDWR | libc::O_NOCTTY | libc::O_CLOEXEC,
+            )
+        };
+        assert_ne!(slave_fd, -1, "open pts: {}", io::Error::last_os_error());
+        // SAFETY: slave_fd is a newly opened, uniquely owned PTY slave descriptor.
+        let slave = unsafe { File::from_raw_fd(slave_fd) };
+        let size = libc::winsize {
             ws_row: 30,
             ws_col: 120,
             ws_xpixel: 0,
             ws_ypixel: 0,
-        });
-        // SAFETY: valid output pointers and an initialized, writable
-        // winsize for openpty; PTY_SPAWN_LOCK prevents concurrent forks from
-        // inheriting these descriptors before FD_CLOEXEC is set below.
-        let opened = unsafe {
-            libc::openpty(
-                &mut master,
-                &mut slave,
-                std::ptr::null_mut(),
-                std::ptr::null_mut::<libc::termios>(),
-                size.as_mut_ptr(),
-            )
         };
-        assert_eq!(opened, 0);
-        // SAFETY: successful openpty returned a uniquely owned descriptor.
-        let master = unsafe { File::from_raw_fd(master) };
-        // SAFETY: successful openpty returned a uniquely owned descriptor.
-        let slave = unsafe { File::from_raw_fd(slave) };
-        for fd in [master.as_raw_fd(), slave.as_raw_fd()] {
-            // SAFETY: owned descriptors stay open through configuration.
-            let status = unsafe { libc::fcntl(fd, libc::F_SETFD, libc::FD_CLOEXEC) };
-            assert_ne!(status, -1);
-        }
+        // SAFETY: master is a live PTY master and size is initialized.
+        assert_eq!(
+            unsafe { libc::ioctl(master.as_raw_fd(), libc::TIOCSWINSZ, &size) },
+            0
+        );
         // SAFETY: the owned master remains live; nonblocking I/O uses poll below.
         let flags = unsafe { libc::fcntl(master.as_raw_fd(), libc::F_GETFL) };
         assert_ne!(flags, -1);
@@ -134,7 +145,6 @@ impl Tui {
             command.pre_exec(child_session);
         }
         let child = command.spawn().unwrap();
-        drop(_spawn_guard);
         Self {
             child,
             master,

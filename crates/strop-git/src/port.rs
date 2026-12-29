@@ -12,9 +12,9 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use strop_core::remote::ExecHost;
 use strop_core::worker::CancelToken;
 use strop_core::workspace::RemoteEndpoint;
-use strop_remote::exec::ExecHost;
 
 use crate::exec::{GitExec, GitExecError, GitRun};
 use crate::gutter::{BlobId, Gutter, IndexSnapshot, IndexStamp};

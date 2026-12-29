@@ -336,7 +336,7 @@ impl Editor {
             },
         };
         self.clipboard.pending = Some((destination, ticket.clone()));
-        strop_trace_io::record_with(strop_core::trace::EventKind::JobStarted, || {
+        strop_host::trace::record_with(strop_core::trace::EventKind::JobStarted, || {
             serde_json::json!({"service":"clipboard","request":request.get(),
                 "document":{"slot":self.current().index(),"generation":self.current().generation()}})
         });
@@ -351,7 +351,7 @@ impl Editor {
                 });
                 return None;
             }
-            Some(strop_core_io::worker::spawn(
+            Some(strop_host::worker::spawn(
                 "strop-clipboard",
                 move |outcome| {
                     tx.deliver(Completion { ticket, outcome });

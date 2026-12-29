@@ -7,8 +7,8 @@ use std::sync::Arc;
 
 use strop_core::id::{BufferRevision, ByteColumn, DocumentId, LineIndex};
 use strop_core::worker::{FailureKind, Outcome};
+use strop_host::lsp::Client;
 use strop_lsp::{ReplyContext, RequestInput, RequestKind, RequestRefusal, RequestStamp, ServerId};
-use strop_lsp_io::Client;
 
 use super::super::Editor;
 use super::attach::AttachState;

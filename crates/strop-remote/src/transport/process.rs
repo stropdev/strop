@@ -14,7 +14,7 @@ use std::cell::Cell;
 use std::process::Command;
 use std::time::Duration;
 use strop_core::worker::CancelToken;
-use strop_core_io::process::OwnedProcess;
+use strop_host::process::OwnedProcess;
 use tokio::process::{ChildStderr, ChildStdin, ChildStdout};
 use tokio::runtime::Runtime;
 use tokio::task::JoinSet;

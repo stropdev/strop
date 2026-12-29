@@ -255,7 +255,7 @@ impl Editor {
     /// Shut a client down and join it off the input thread, as a ticket of
     /// its own: the table holds the work until the client has gone. A table
     /// that refuses the ticket still shuts the client down, without the wait.
-    pub(crate) fn lsp_retire_client(&mut self, server: ServerId, client: strop_lsp_io::Client) {
+    pub(crate) fn lsp_retire_client(&mut self, server: ServerId, client: strop_host::lsp::Client) {
         let request = match self
             .scheduler
             .issue(crate::effect::Scope::Session, crate::effect::Class::Read)

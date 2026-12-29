@@ -7,7 +7,7 @@
 use crate::editor::git_memory::GitJob;
 use crate::editor::{ClipboardResult, ShellResult};
 use serde_json::json;
-use strop_trace_io::{record_with, EventKind};
+use strop_host::trace::{record_with, EventKind};
 
 /// A path crossing the tape boundary. Reusable where a tuple carries a
 /// path; structs with path fields use `#[serde(with=...)]` directly.
@@ -194,7 +194,7 @@ pub(crate) fn clipboard(result: &ClipboardResult) {
 pub(crate) fn lsp(event: &strop_lsp::LspEvent) {
     use strop_lsp::LspEvent;
     record_with(EventKind::JobFinished, || {
-        if strop_trace_io::capture_content() {
+        if strop_host::trace::capture_content() {
             return json!({"service":"lsp", "event":event});
         }
         match event {

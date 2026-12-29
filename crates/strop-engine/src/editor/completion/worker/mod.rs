@@ -251,7 +251,7 @@ impl Worker {
         let report = failed.clone();
         // The caller keeps the handle until the worker has been retired:
         // dropping it first would cancel the work before it began.
-        let handle = strop_core_io::worker::spawn(
+        let handle = strop_host::worker::spawn(
             "strop-completion",
             move |outcome: Outcome<()>| {
                 let Outcome::Failed { failure, .. } = outcome else {

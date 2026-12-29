@@ -42,7 +42,7 @@ impl Editor {
         }
         let client = self.remote_client();
         let tx = self.io.tx.clone();
-        let handle = strop_core_io::worker::spawn(
+        let handle = strop_host::worker::spawn(
             "remote-control",
             move |outcome| {
                 strop_core::shutdown::send_or_shutdown(

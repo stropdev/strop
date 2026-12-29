@@ -572,7 +572,7 @@ fn disk_conflict(
 fn store_document(
     plan: strop_core::SavePlan,
     local: &crate::editor::namespace::LocalFs,
-    environment: &strop_fs_io::Environment,
+    environment: &strop_host::fs::Environment,
     close: bool,
     focus: u64,
     token: &worker::CancelToken,

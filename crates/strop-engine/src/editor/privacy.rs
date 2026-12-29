@@ -148,7 +148,7 @@ impl Editor {
     /// the session's remote-persistence consent.
     pub(crate) fn effect_policy(&self) -> EffectPolicy {
         EffectPolicy {
-            content: if strop_trace_io::capture_content() {
+            content: if strop_host::trace::capture_content() {
                 ContentPolicy::Full
             } else {
                 ContentPolicy::Metadata

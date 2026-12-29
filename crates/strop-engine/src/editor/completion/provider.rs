@@ -526,7 +526,7 @@ fn resolve_sink(
 }
 
 fn trace_terminal(reply: &strop_lsp::completion::CompletionReply) {
-    strop_trace_io::record_with(strop_core::trace::EventKind::LspMessage, || {
+    strop_host::trace::record_with(strop_core::trace::EventKind::LspMessage, || {
         let outcome = match &reply.outcome {
             Outcome::Success(_) => "success",
             Outcome::Failed { .. } => "failed",

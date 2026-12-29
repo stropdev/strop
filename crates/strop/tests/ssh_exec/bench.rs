@@ -10,12 +10,12 @@ use super::*;
 use std::ffi::OsStr;
 use std::io::{BufRead as _, Write as _};
 use strop_core::workspace::RemoteFile;
-use strop_remote::exec::ExecHost;
+use strop_remote::exec::{ExecHost, ExecHostExt};
 use strop_remote::{Expect, RemoteClient};
 
 const WARMUP: usize = 3;
 const PATTERN: &str = "RemoteEndpoint";
-const BLAMED: &str = "crates/strop-remote/src/ssh.rs";
+const BLAMED: &str = "crates/strop-core/src/remote.rs";
 
 struct Row {
     name: &'static str,

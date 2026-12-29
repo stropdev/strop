@@ -193,12 +193,12 @@ fn state_root() -> Option<std::path::PathBuf> {
 pub(crate) fn editor_in_process_cwd(buffer: Buffer) -> editor::Editor {
     let cwd = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
     let state_dir = state_root();
-    let caps = strop_core_io::cap::mint_host_caps(state_dir.as_deref(), Some(&cwd));
+    let caps = strop_host::cap::mint_host_caps(state_dir.as_deref(), Some(&cwd));
     let _fs_caps =
-        strop_fs_io::cap::FsCaps::new(caps.state_dir.clone(), caps.workspace_dir.clone());
+        strop_host::fs::cap::FsCaps::new(caps.state_dir.clone(), caps.workspace_dir.clone());
     let mut editor = editor::Editor::new_in(buffer, cwd);
-    editor.set_picker_io(std::sync::Arc::new(strop_picker_io::LocalPickerIo));
-    editor.set_clock(std::sync::Arc::new(strop_core_io::cap::SystemClock::new(
+    editor.set_picker_io(std::sync::Arc::new(strop_host::picker::LocalPickerIo));
+    editor.set_clock(std::sync::Arc::new(strop_host::cap::SystemClock::new(
         caps.monotonic_clock,
     )));
     editor.set_host_env(strop_engine::effect::HostEnv {

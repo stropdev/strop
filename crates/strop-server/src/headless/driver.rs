@@ -158,7 +158,7 @@ impl Driver {
     fn wait(&mut self, duration: Duration, target: WaitTarget, draw: bool) -> io::Result<()> {
         if target == WaitTarget::Delay {
             // a script that waits lets the editor's timers see the time pass
-            strop_trace_io::advance_logical_clock(
+            strop_host::trace::advance_logical_clock(
                 u64::try_from(duration.as_millis()).unwrap_or(u64::MAX),
             );
         }

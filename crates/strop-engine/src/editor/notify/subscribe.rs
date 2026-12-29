@@ -8,7 +8,7 @@ use strop_core::fs::notify::{NotifyConfig, Subscription};
 use strop_core::id::DocumentId;
 use strop_core::worker::{CancelReason, CancelToken, FailureKind, Outcome};
 use strop_core::workspace::ResourceLocation;
-use strop_fs_io::notify::NotifyManager;
+use strop_host::fs::notify::NotifyManager;
 
 use super::super::io::Opened;
 use super::super::{Document, Editor};
@@ -108,7 +108,7 @@ pub(super) fn reload_run(
 /// until stopped. It owns the inotify manager.
 fn watch(scope: &ResourceLocation, queue: &NotifyQueue, cancel: &CancelToken) -> Outcome<()> {
     let root = std::fs::canonicalize(&scope.path).unwrap_or_else(|_| scope.path.clone());
-    let owned_trace = strop_trace_io::active_path().and_then(|path| {
+    let owned_trace = strop_host::trace::active_path().and_then(|path| {
         path.strip_prefix(&root)
             .ok()
             .map(|relative| strop_core::workspace::addr::uri::path_bytes(relative).to_vec())

@@ -7,7 +7,7 @@ use strop_engine::editor::Editor;
 
 /// The service that reaches repositories on this machine and over SSH.
 pub fn service() -> std::sync::Arc<dyn strop_git::port::Git> {
-    std::sync::Arc::new(strop_git_io::LocalGit)
+    std::sync::Arc::new(strop_host::git::LocalGit)
 }
 
 /// Install it: every Git read the editor makes goes to libgit2 and `git`.
@@ -21,7 +21,7 @@ pub fn install_with_caps(
     wall_clock: tauten::cap::WallClock,
     subprocess: tauten::cap::Subprocess,
 ) {
-    editor.set_git_service(std::sync::Arc::new(strop_git_io::CappedGit::new(
+    editor.set_git_service(std::sync::Arc::new(strop_host::git::CappedGit::new(
         wall_clock, subprocess,
     )));
 }

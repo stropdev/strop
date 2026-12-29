@@ -1,7 +1,7 @@
 //! Requests to the per-endpoint actor, made from jobs (never from input or
 //! render). Cloning a client or lease never connects; every accepted
 //! request retains its own lease.
-use crate::exec::ExecHost;
+use crate::exec::{ExecHost, ExecHostExt};
 use crate::pool::{EndpointHandle, Job, Registry, Reply, Request, SessionState};
 use crate::{Expect, Mutation, RemoteAttrs, RemoteError, RemoteFailureKind, RemoteStage, Stamp};
 use std::sync::{mpsc, Arc};

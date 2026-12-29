@@ -251,7 +251,7 @@ impl Editor {
             Porcelain::Switch { branch } => format!("switching to {branch}…"),
             Porcelain::Create { branch } => format!("creating {branch}…"),
         };
-        strop_trace_io::record_with(
+        strop_host::trace::record_with(
             strop_core::trace::EventKind::JobStarted,
             || serde_json::json!({"service":"git","request":"porcelain","command":command}),
         );

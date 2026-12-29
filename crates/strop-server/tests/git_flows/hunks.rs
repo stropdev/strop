@@ -261,7 +261,7 @@ fn directory_alias_and_physical_path_stage_the_same_native_hunk() {
         "base",
     ]);
     std::fs::write(project.join(rel), edit).unwrap();
-    let repo = strop_git_io::Repo::discover(&project).unwrap();
+    let repo = strop_host::git::Repo::discover(&project).unwrap();
 
     for cwd in [&project, &alias] {
         let path = cwd.join(rel);
@@ -299,7 +299,7 @@ const NOTE: &str = "one\ntwo\nthree\n";
 /// #240: `note` committed as `base`, then rewritten on disk as
 /// `worktree` before the editor opens it (a clean buffer, so staging
 /// needs no save).
-fn note_fixture(base: &str, worktree: &str) -> (tempfile::TempDir, Editor, strop_git_io::Repo) {
+fn note_fixture(base: &str, worktree: &str) -> (tempfile::TempDir, Editor, strop_host::git::Repo) {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     let git = |args: &[&str]| {
@@ -335,11 +335,11 @@ fn note_fixture(base: &str, worktree: &str) -> (tempfile::TempDir, Editor, strop
     );
     e.seam_discover_git();
     pump_hunks(&mut e);
-    let repo = strop_git_io::Repo::discover(root).unwrap();
+    let repo = strop_host::git::Repo::discover(root).unwrap();
     (dir, e, repo)
 }
 
-fn index_note(repo: &strop_git_io::Repo) -> Vec<u8> {
+fn index_note(repo: &strop_host::git::Repo) -> Vec<u8> {
     repo.index_bytes(std::path::Path::new("note")).unwrap()
 }
 

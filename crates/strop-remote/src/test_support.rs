@@ -4,7 +4,7 @@ pub(crate) fn in_worker<T: Send + 'static>(
     work: impl FnOnce(CancelToken) -> T + Send + 'static,
 ) -> T {
     let (tx, rx) = std::sync::mpsc::channel();
-    let owner = strop_core_io::worker::spawn(
+    let owner = strop_host::worker::spawn(
         "remote-oracle",
         move |outcome| {
             let _ = tx.send(outcome);

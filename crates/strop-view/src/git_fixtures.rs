@@ -13,7 +13,7 @@ pub(crate) use engine::{
 };
 
 fn real() {
-    engine::provide(Arc::new(strop_git_io::LocalGit));
+    engine::provide(Arc::new(strop_host::git::LocalGit));
 }
 
 /// See `test_support::git::fixture`.

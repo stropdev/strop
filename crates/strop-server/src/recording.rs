@@ -1,7 +1,7 @@
 //! One recording around a CLI command. Full replay and metadata export
 //! consume existing recordings instead, outside this boundary.
 use std::{ffi::OsString, fmt::Display, io, path::Path};
-use strop_trace_io::{record_with, EventKind, TraceError, TraceOptions};
+use strop_host::trace::{record_with, EventKind, TraceError, TraceOptions};
 
 pub use strop_core::trace::{export::metadata, ContentPolicy};
 
@@ -14,15 +14,15 @@ pub fn run<E: Display + From<TraceError>>(
 ) -> Result<(), E> {
     let trace_session = trace_path
         .map(|path| {
-            strop_trace_io::start(
+            strop_host::trace::start(
                 path,
                 TraceOptions {
                     content,
                     // a headless script has no wall time: two recordings are identical
                     clock: if headless {
-                        strop_trace_io::Clock::Logical
+                        strop_host::trace::Clock::Logical
                     } else {
-                        strop_trace_io::Clock::Wall
+                        strop_host::trace::Clock::Wall
                     },
                     ..TraceOptions::default()
                 },
@@ -45,7 +45,7 @@ pub fn run<E: Display + From<TraceError>>(
             "cwd":std::env::current_dir().ok().map(|p|p.to_string_lossy().into_owned()),
             "platform":std::env::consts::OS,"architecture":std::env::consts::ARCH,
             "term":std::env::var("TERM").ok(), "colorterm":std::env::var("COLORTERM").ok(),
-            "full_content":strop_trace_io::capture_content(),
+            "full_content":strop_host::trace::capture_content(),
             "headless":headless,
         })
     });

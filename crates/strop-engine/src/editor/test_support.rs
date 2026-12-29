@@ -552,7 +552,7 @@ pub mod git {
     use super::open_buffer;
     use std::sync::{Arc, OnceLock};
     use strop_core::worker::{CancelToken, Outcome};
-    use strop_core_io::process::{run_bounded, ProcessRequest};
+    use strop_host::process::{run_bounded, ProcessRequest};
 
     static PROVIDED: OnceLock<Arc<dyn strop_git::port::Git>> = OnceLock::new();
 

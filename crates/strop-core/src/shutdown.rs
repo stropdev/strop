@@ -8,7 +8,7 @@
 //! * [`send_once_or_shutdown`]: the same for a one-shot reply, whose sender is
 //!   consumed by the send.
 //!
-//! Joining a worker and reporting its panic is `strop_core_io::shutdown`: it owns the
+//! Joining a worker and reporting its panic is `strop_host::shutdown`: it owns the
 //! threads and the trace record.
 
 use std::sync::mpsc;

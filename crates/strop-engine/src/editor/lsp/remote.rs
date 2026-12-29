@@ -11,10 +11,10 @@ use strop_remote::exec::ExecHost;
 use strop_remote::{RemoteClient, RemoteFailureKind};
 
 use super::attach::{AttachDecision, AttachRecord, DiscoverInput, LiveTransport};
+use strop_host::lsp::Client;
 use strop_lsp::languages::{Languages, LayerDiagnostic, RemoteLayer};
 use strop_lsp::registry;
 use strop_lsp::{ServerId, Workspace};
-use strop_lsp_io::Client;
 
 /// Bounded read for one candidate config file: languages.toml is
 /// configuration, never a buffer — a slice is enough and a giant
@@ -271,8 +271,8 @@ pub(super) fn discover(
             endpoint: endpoint.clone(),
             root: root.clone(),
         },
-        strop_lsp_io::Events::shared(events.clone()),
-        host.command(&spec.argv(), Some(&root)),
+        strop_host::lsp::Events::shared(events.clone()),
+        strop_host::process::ssh_command(&host, &spec.argv(), Some(&root)),
     ) {
         Ok(client) => {
             let server = client.id();

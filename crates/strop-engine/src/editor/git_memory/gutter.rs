@@ -1,7 +1,7 @@
 //! The gutter's worker: one thread, started by the first hunk refresh,
 //! that owns the kept bases (#315) and runs the hunk jobs in order. A
 //! keystroke used to spawn an OS thread for its refresh; now it sends one
-//! message. A job is the same prepared envelope `strop_core_io::worker::spawn` runs, so
+//! message. A job is the same prepared envelope `strop_host::worker::spawn` runs, so
 //! the ticket, supersede and cancel rules are unchanged: a job cancelled
 //! before its turn never runs and its `Cancelled` is emitted at once, and
 //! the event loop never waits on the worker.
@@ -88,7 +88,7 @@ impl GutterWorker {
         let (finished, done) = mpsc::channel::<()>();
         let failed = Arc::new(parking_lot::Mutex::new(None::<strop_core::worker::Failure>));
         let report = failed.clone();
-        let actor = strop_core_io::worker::spawn(
+        let actor = strop_host::worker::spawn(
             "git-gutter",
             move |outcome: Outcome<()>| {
                 if let Outcome::Failed { failure, .. } = outcome {
@@ -98,7 +98,7 @@ impl GutterWorker {
             move |_token| {
                 let _finished = finished;
                 // a panic is recorded as a trace `Panic` event, as the join used to
-                let ran = strop_core_io::shutdown::catch_reporting(
+                let ran = strop_host::shutdown::catch_reporting(
                     "git-gutter",
                     std::panic::AssertUnwindSafe(|| serve(git, &messages)),
                 );

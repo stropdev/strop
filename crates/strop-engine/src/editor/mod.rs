@@ -306,7 +306,7 @@ impl Editor {
     pub fn set_host_env(&mut self, env: crate::effect::HostEnv) {
         self.io.command_home = env.home.clone();
         self.io.command_path = env.path;
-        self.filesystem.environment = strop_fs_io::Environment {
+        self.filesystem.environment = strop_host::fs::Environment {
             home: env.home,
             data_home: env.data_home,
         };
@@ -326,7 +326,7 @@ impl Editor {
         #[cfg(any(test, feature = "test-support"))]
         crate::effect::Port::set_picker_io(
             &port,
-            std::sync::Arc::new(strop_picker_io::LocalPickerIo),
+            std::sync::Arc::new(strop_host::picker::LocalPickerIo),
         );
         let scheduler = crate::effect::Scheduler::new(std::sync::Arc::new(port));
         let engine_sender = scheduler.engine_sender();
@@ -373,7 +373,7 @@ impl Editor {
             focus_epoch: 0,
             finishing: false,
             tape: std::rc::Rc::new(strop_core::trace::replay::Tape::with_sink(
-                strop_trace_io::global_sink(),
+                strop_host::trace::global_sink(),
             )),
             git_view: strop_core::worker::WorkerId::new(0),
             git_discovery: strop_core::worker::Load::Idle,

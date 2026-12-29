@@ -9,7 +9,7 @@
 
 mod lifecycle;
 use crate::client::{ConnectionLease, RemoteDirectorySnapshot, RemoteEntry, RemoteSnapshot};
-use crate::exec::ExecHost;
+use crate::exec::{sftp_command, ExecHost, ExecHostExt};
 use crate::transport::{
     Expect, Fault, Mutation, RemoteAttrs, RemoteError, RemoteFailureKind, RemoteStage, Stamp,
 };
@@ -311,7 +311,7 @@ fn connector(
             }
             failure
         })?;
-        let command = host.sftp_command();
+        let command = sftp_command(&host);
         let mut known = masters.lock();
         if !known.contains(&host) {
             known.push(host.clone());

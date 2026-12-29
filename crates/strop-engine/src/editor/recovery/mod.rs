@@ -472,7 +472,7 @@ impl Editor {
                 });
                 return None;
             }
-            Some(strop_core_io::worker::spawn(
+            Some(strop_host::worker::spawn(
                 "strop-recovery",
                 move |outcome| {
                     tx.deliver(RecoveryDone { request, outcome });
@@ -548,7 +548,7 @@ impl Editor {
                     });
                     return None;
                 }
-                Some(strop_core_io::worker::spawn(
+                Some(strop_host::worker::spawn(
                     "strop-recovery-load",
                     move |outcome| {
                         tx.deliver(RecoveryDone { request, outcome });

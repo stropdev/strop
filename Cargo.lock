@@ -1476,21 +1476,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "strop-core-io"
-version = "0.84.0"
-dependencies = [
- "libc",
- "parking_lot",
- "ropey",
- "rustix 1.1.6",
- "serde_json",
- "strop-core",
- "strop-trace-io",
- "tauten",
- "tempfile",
-]
-
-[[package]]
 name = "strop-editor"
 version = "0.84.0"
 dependencies = [
@@ -1528,39 +1513,19 @@ dependencies = [
  "serde_json",
  "sha2",
  "strop-core",
- "strop-core-io",
- "strop-fs-io",
  "strop-git",
  "strop-grammar",
+ "strop-host",
  "strop-kernel",
  "strop-lsp",
- "strop-lsp-io",
  "strop-picker",
- "strop-picker-io",
  "strop-remote",
  "strop-syntax",
- "strop-trace-io",
  "tauten",
  "tempfile",
  "thiserror",
  "unicode-segmentation",
  "unicode-width 0.2.0",
-]
-
-[[package]]
-name = "strop-fs-io"
-version = "0.84.0"
-dependencies = [
- "getrandom",
- "libc",
- "ropey",
- "rustix 1.1.6",
- "serde",
- "sha2",
- "strop-core",
- "strop-core-io",
- "tauten",
- "tempfile",
 ]
 
 [[package]]
@@ -1571,24 +1536,6 @@ dependencies = [
  "serde_json",
  "strop-core",
  "strop-kernel",
- "strop-remote",
-]
-
-[[package]]
-name = "strop-git-io"
-version = "0.84.0"
-dependencies = [
- "git2",
- "serde",
- "serde_json",
- "strop-core",
- "strop-core-io",
- "strop-fs-io",
- "strop-git",
- "strop-kernel",
- "strop-remote",
- "tauten",
- "tempfile",
 ]
 
 [[package]]
@@ -1603,6 +1550,40 @@ dependencies = [
  "strop-core",
  "strop-kernel",
  "unicode-normalization",
+]
+
+[[package]]
+name = "strop-host"
+version = "0.84.0"
+dependencies = [
+ "async-lsp",
+ "base64",
+ "flate2",
+ "getrandom",
+ "git2",
+ "globset",
+ "grep",
+ "ignore",
+ "libc",
+ "loom",
+ "parking_lot",
+ "regex",
+ "ropey",
+ "rustix 1.1.6",
+ "serde",
+ "serde_json",
+ "sha2",
+ "strop-core",
+ "strop-git",
+ "strop-kernel",
+ "strop-lsp",
+ "strop-picker",
+ "strop-syntax",
+ "tauten",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "tokio-util",
 ]
 
 [[package]]
@@ -1625,26 +1606,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "strop-lsp-io"
-version = "0.84.0"
-dependencies = [
- "async-lsp",
- "loom",
- "parking_lot",
- "ropey",
- "serde",
- "serde_json",
- "strop-core",
- "strop-core-io",
- "strop-lsp",
- "strop-trace-io",
- "tempfile",
- "thiserror",
- "tokio",
- "tokio-util",
-]
-
-[[package]]
 name = "strop-picker"
 version = "0.84.0"
 dependencies = [
@@ -1660,31 +1621,6 @@ dependencies = [
  "strop-core",
  "strop-kernel",
  "strop-lsp",
- "strop-remote",
- "strop-syntax",
- "tempfile",
-]
-
-[[package]]
-name = "strop-picker-io"
-version = "0.84.0"
-dependencies = [
- "base64",
- "flate2",
- "globset",
- "grep",
- "ignore",
- "libc",
- "parking_lot",
- "regex",
- "ropey",
- "serde",
- "serde_json",
- "strop-core",
- "strop-core-io",
- "strop-kernel",
- "strop-picker",
- "strop-remote",
  "strop-syntax",
  "tempfile",
 ]
@@ -1697,7 +1633,7 @@ dependencies = [
  "rustix 1.1.6",
  "serde",
  "strop-core",
- "strop-core-io",
+ "strop-host",
  "tempfile",
  "thiserror",
  "tokio",
@@ -1712,14 +1648,10 @@ dependencies = [
  "serde_json",
  "strop-bridge",
  "strop-core",
- "strop-core-io",
  "strop-engine",
- "strop-fs-io",
  "strop-git",
- "strop-git-io",
+ "strop-host",
  "strop-picker",
- "strop-picker-io",
- "strop-trace-io",
  "strop-view",
  "tauten",
  "tempfile",
@@ -1758,19 +1690,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "strop-trace-io"
-version = "0.84.0"
-dependencies = [
- "parking_lot",
- "serde",
- "serde_json",
- "strop-core",
- "tauten",
- "tempfile",
- "thiserror",
-]
-
-[[package]]
 name = "strop-view"
 version = "0.84.0"
 dependencies = [
@@ -1781,8 +1700,8 @@ dependencies = [
  "strop-core",
  "strop-engine",
  "strop-git",
- "strop-git-io",
  "strop-grammar",
+ "strop-host",
  "strop-kernel",
  "strop-lsp",
  "strop-picker",

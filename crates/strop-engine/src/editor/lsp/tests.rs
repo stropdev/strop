@@ -424,7 +424,7 @@ fn a_server_crash_ends_every_ticket_it_still_owed_a_reply_for() {
 /// scheduler's channel and the event lane, not by a direct call.
 #[test]
 fn a_crash_posted_by_the_clients_sink_ends_the_tickets_it_owed_a_reply_for() {
-    use strop_lsp_io::EventSink;
+    use strop_host::lsp::EventSink;
     let mut e = editor("a\n");
     let (lane, events) = crate::editor::events::channel();
     e.connect_events(crate::editor::events::TestLane::arc(lane));
@@ -479,7 +479,7 @@ fn a_retired_client_holds_a_ticket_until_it_is_joined() {
         project_executable: false,
     };
     let (tx, _rx) = std::sync::mpsc::channel();
-    let client = strop_lsp_io::Client::spawn(
+    let client = strop_host::lsp::Client::spawn(
         &spec,
         strop_lsp::Workspace::Local { root: root.clone() },
         tx,

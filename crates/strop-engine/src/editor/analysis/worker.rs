@@ -137,7 +137,7 @@ impl Worker {
         // The caller keeps the handle for as long as the actor runs: dropping
         // it first would cancel the work before it began. The actor says it
         // has stopped from the outcome, after its slots are gone.
-        let handle = strop_core_io::worker::spawn(
+        let handle = strop_host::worker::spawn(
             "display-analysis",
             move |outcome: Outcome<()>| {
                 if let Outcome::Failed { failure, .. } = outcome {

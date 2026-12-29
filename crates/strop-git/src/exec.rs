@@ -12,7 +12,7 @@
 use std::path::Path;
 use std::time::Duration;
 
-use strop_remote::exec::ExecHost;
+use strop_core::remote::ExecHost;
 
 use crate::RepoTarget;
 

@@ -34,4 +34,14 @@ exec docker run --rm \
     -v "$cargo_vol" \
     -v "$target_vol" \
     -w /workspace \
-    "$image" cargo-tauten check --target-dir /tauten-target
+    "$image" sh -eu -c '
+        for f in /tauten-target/facts/*.facts.json; do
+            [ -e "$f" ] || continue
+            crate=${f##*/}
+            crate=${crate%.facts.json}
+            crate=${crate%-lib}
+            crate=${crate%-bin}
+            grep -q "^\[components\.$crate\]" /workspace/tauten.toml || rm -f "$f"
+        done
+        exec cargo-tauten check --target-dir /tauten-target
+    '

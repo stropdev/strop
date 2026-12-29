@@ -344,7 +344,7 @@ impl Editor {
 /// and any malformed-layer diagnostics (0033 §2/§3) — silence is not a
 /// report. Runs at handler entry, before ownership decisions.
 fn trace_attach(record: &attach::AttachRecord) {
-    use strop_trace_io::{record_with, EventKind};
+    use strop_host::trace::{record_with, EventKind};
     record_with(EventKind::JobFinished, || {
         let mut value = serde_json::json!({
             "service": "lsp",
@@ -382,8 +382,8 @@ mod tests {
     use super::*;
     use crate::editor::events::{Completion, Event, Request, MAX_SEMANTIC_EVENTS};
     use strop_core::Buffer;
+    use strop_host::lsp::{Client, EventSink, Events};
     use strop_lsp::{registry::ServerSpec, LspEvent, Workspace};
-    use strop_lsp_io::{Client, EventSink, Events};
 
     /// A server the editor never adopts (its attach was superseded) leaves
     /// nothing behind: what it said while held, a crash included, is dropped,

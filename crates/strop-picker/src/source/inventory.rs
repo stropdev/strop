@@ -2,8 +2,8 @@
 //! immutable disk shard of syntax evidence, and the remote search host.
 use std::path::PathBuf;
 use std::sync::Arc;
+use strop_core::remote::ExecHost;
 use strop_core::worker::{CancelToken, Failure};
-use strop_remote::exec::ExecHost;
 use strop_syntax::symbols::{Declaration, DeclarationSchema};
 
 /// Where a non-local search runs: resolved on the source thread (it may

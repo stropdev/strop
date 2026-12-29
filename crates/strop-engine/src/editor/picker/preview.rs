@@ -514,7 +514,7 @@ impl Editor {
                 key: key.clone(),
             }),
         );
-        strop_trace_io::record_with(strop_core::trace::EventKind::JobStarted, || {
+        strop_host::trace::record_with(strop_core::trace::EventKind::JobStarted, || {
             serde_json::json!({
                 "service":"preview","request":request.get(),
                 "picker":picker.0.get(),"location":path,

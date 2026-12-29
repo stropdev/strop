@@ -22,9 +22,9 @@ tauten.workspace = true
 unicode-segmentation = "1"
 
 [dev-dependencies]
+strop-host = { path = "../strop-host" }
 strop-core = { path = "../strop-core", features = ["test-support"] }
 strop-engine = { path = "../strop-engine", default-features = false, features = ["test-support"] }
-strop-git-io = { path = "../strop-git-io" }
 crossterm = "0.28"
 tempfile = "3"
 vt100 = "0.15"

@@ -84,7 +84,7 @@ impl<X: Send + 'static> Scheduler<X> {
         // failed outcome, inline: it is read back right after the spawn.
         let failed = Arc::new(parking_lot::Mutex::new(None::<Failure>));
         let report = failed.clone();
-        let pump = strop_core_io::worker::spawn(
+        let pump = strop_host::worker::spawn(
             "strop-deliveries",
             move |outcome: Outcome<()>| {
                 if let Outcome::Failed { failure, .. } = outcome {
@@ -353,7 +353,7 @@ impl<X: Send + 'static> Scheduler<X> {
                 watchdog::physical_complete(&shared, id.get());
             });
         match spawn {
-            Ok(thread) => strop_core_io::shutdown::supervise("strop-job", thread),
+            Ok(thread) => strop_host::shutdown::supervise("strop-job", thread),
             Err(error) => {
                 watchdog::physical_complete(&self.watchdog.shared, id.get());
                 let outcome = Outcome::failed(FailureKind::ThreadStart, error.to_string());

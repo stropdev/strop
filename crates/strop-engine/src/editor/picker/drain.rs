@@ -225,7 +225,7 @@ impl Editor {
             trace::services::rejected("preview", "picker closed");
             return;
         }
-        strop_trace_io::record_with(strop_core::trace::EventKind::JobFinished, || {
+        strop_host::trace::record_with(strop_core::trace::EventKind::JobFinished, || {
             let outcome = match &outcome {
                 Outcome::Success(text) => {
                     serde_json::json!({"result":"success","bytes":text.rope.len_bytes()})

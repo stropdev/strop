@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{Arc, OnceLock};
 use strop_core::{id::DocumentId, worker::CancelToken};
-use strop_core_io::process::{PinnedDirectory, ProcessRequest};
+use strop_host::process::{PinnedDirectory, ProcessRequest};
 use strop_lsp::languages::Languages;
 use strop_picker::io::PickerIo;
 use strop_picker::Project;
@@ -268,7 +268,7 @@ mod tests {
 
     fn request(root: &Path, target: &str, warm: bool) -> Request {
         Request {
-            io: Some(Arc::new(strop_picker_io::LocalPickerIo)),
+            io: Some(Arc::new(strop_host::picker::LocalPickerIo)),
             target: root.join(target),
             warm,
             witness: Arc::default(),

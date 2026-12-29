@@ -209,8 +209,9 @@ fn run(scenario: &Scenario) -> Result<(), String> {
                         break;
                     }
                     if Instant::now() >= deadline {
+                        let status = tui.child.try_wait().ok().flatten();
                         return Err(format!(
-                            "frame {number}: the terminal never showed the headless frame (cursor {cursor:?}, want {:?})\n{}",
+                            "frame {number}: the terminal never showed the headless frame (cursor {cursor:?}, want {:?}, child {status:?})\n{}",
                             want.cursor,
                             first_row_difference(&want.rows, &rows)
                         ));

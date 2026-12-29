@@ -123,7 +123,7 @@ impl Document {
     }
 
     pub fn new(mut buf: Buffer) -> Self {
-        buf.set_trace_sink(strop_trace_io::global_events());
+        buf.set_trace_sink(strop_host::trace::global_events());
         let detection = Some(detect_indent(buf.text()));
         let shebang = strop_syntax::languages::shebang_in(buf.text());
         Self {
@@ -142,7 +142,7 @@ impl Document {
 
     /// A scratch document (no file).
     pub(crate) fn scratch(mut buf: Buffer) -> Self {
-        buf.set_trace_sink(strop_trace_io::global_events());
+        buf.set_trace_sink(strop_host::trace::global_events());
         let detection = Some(detect_indent(buf.text()));
         let shebang = strop_syntax::languages::shebang_in(buf.text());
         Self {
@@ -162,7 +162,7 @@ impl Document {
     /// A git-memory surface: job-owned content, readonly derived from
     /// the source — not set by hand (0021 §4).
     pub fn surface(mut buf: Buffer, surface: Surface, context: strop_git::GitContext) -> Self {
-        buf.set_trace_sink(strop_trace_io::global_events());
+        buf.set_trace_sink(strop_host::trace::global_events());
         buf.set_readonly(strop_core::ReadonlyReason::GitSurface);
         Self {
             buf,
@@ -186,7 +186,7 @@ impl Document {
     /// through [`Editor::open_temporary_output`] also carry the return
     /// point `:q` restores (0051 §7 R07).
     pub(crate) fn output(mut buf: Buffer) -> Self {
-        buf.set_trace_sink(strop_trace_io::global_events());
+        buf.set_trace_sink(strop_host::trace::global_events());
         buf.set_readonly(strop_core::ReadonlyReason::Output);
         Self {
             buf,

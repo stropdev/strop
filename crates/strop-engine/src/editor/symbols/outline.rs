@@ -132,7 +132,7 @@ impl Worker {
         // Nothing waits for this thread: it ends with its channel. The caller
         // keeps the handle for as long as the thread runs; dropping it first
         // would cancel the work before it began.
-        let handle = strop_core_io::worker::spawn(
+        let handle = strop_host::worker::spawn(
             "symbol-outline",
             move |outcome: Outcome<()>| {
                 if let Outcome::Failed { failure, .. } = outcome {

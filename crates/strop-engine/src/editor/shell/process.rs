@@ -1,9 +1,9 @@
-//! Shell commands: `sh -c` run by `strop_core_io::process`, the one process runner. This file
+//! Shell commands: `sh -c` run by `strop_host::process`, the one process runner. This file
 //! only builds the request and reads the bytes back as text.
 
 use super::jobs::ProcessOutput;
 use strop_core::worker::{CancelToken, Failure, FailureKind, Outcome};
-use strop_core_io::process::{run_bounded, ProcessRequest, RunOutput};
+use strop_host::process::{run_bounded, ProcessRequest, RunOutput};
 
 /// Most bytes kept of either stream before the run fails.
 const OUTPUT_LIMIT: usize = 8 * 1024 * 1024;

@@ -15,7 +15,7 @@ use super::{current_of, display_root, matches_document, outline_language};
 use crate::editor::{trace, Editor};
 
 fn record_start(build: &Build) {
-    strop_trace_io::record_with(strop_core::trace::EventKind::JobStarted, || {
+    strop_host::trace::record_with(strop_core::trace::EventKind::JobStarted, || {
         serde_json::json!({
             "service": "symbols",
             "request": match build.producer {
@@ -30,7 +30,7 @@ fn record_start(build: &Build) {
 }
 
 pub(super) fn record_finish(result: &'static str, symbols: usize) {
-    strop_trace_io::record_with(
+    strop_host::trace::record_with(
         strop_core::trace::EventKind::JobFinished,
         || serde_json::json!({"service": "symbols", "result": result, "symbols": symbols}),
     );

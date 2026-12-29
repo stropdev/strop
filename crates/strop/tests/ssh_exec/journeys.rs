@@ -4,7 +4,7 @@
 use super::*;
 use std::ffi::OsStr;
 use strop_core::workspace::{RemoteFile, RemoteLocation};
-use strop_remote::exec::ExecHost;
+use strop_remote::exec::{ExecHost, ExecHostExt};
 use strop_remote::{Expect, RemoteClient, RemoteEntryKind, RemoteFailureKind};
 
 fn stdout_of(host: &ExecHost, argv: &[&OsStr], cwd: Option<&Path>) -> Vec<u8> {
