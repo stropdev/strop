@@ -14,23 +14,11 @@ pub enum HistoryError {
 
 impl History {
     pub fn validate(&self) -> Result<(), HistoryError> {
-        if self.revisions.is_empty() || self.current >= self.revisions.len() {
-            return Err(HistoryError::Graph);
+        if strop_kernel::history::valid(&self.kernel_nodes(), self.current) {
+            Ok(())
+        } else {
+            Err(HistoryError::Graph)
         }
-        for (index, revision) in self.revisions.iter().enumerate() {
-            if (index == 0 && revision.parent != 0) || (index > 0 && revision.parent >= index) {
-                return Err(HistoryError::Graph);
-            }
-            if let Some(child) = revision.last_child {
-                if child <= index
-                    || child >= self.revisions.len()
-                    || self.revisions[child].parent != index
-                {
-                    return Err(HistoryError::Graph);
-                }
-            }
-        }
-        Ok(())
     }
 
     pub fn validate_for(&self, text: &Rope) -> Result<(), HistoryError> {

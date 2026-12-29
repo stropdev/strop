@@ -18,7 +18,39 @@ set_option maxHeartbeats 1000000
 /- You can set the `maxRecDepth` value with the `-max-recdepth` CLI option -/
 set_option maxRecDepth 2048
 
+/- You can remove the following line by using the CLI option `-all-computable`: -/
+noncomputable section
+
 namespace strop_kernel
+
+/-- [core::option::{impl core::fmt::Debug for core::option::Option<T>}::fmt]:
+    Source: '/rustc/library/core/src/option.rs', lines 592:15-592:20
+    Name pattern: [core::option::{core::fmt::Debug<core::option::Option<@T>>}::fmt]
+    Visibility: public -/
+@[rust_fun "core::option::{core::fmt::Debug<core::option::Option<@T>>}::fmt"]
+axiom core.option.Option.Insts.CoreFmtDebug.fmt
+  {T : Type _} (fmtDebugInst : core.fmt.Debug T) :
+  Option T → core.fmt.Formatter → Result ((core.result.Result Unit
+    core.fmt.Error) × core.fmt.Formatter)
+
+/-- Trait implementation: [core::option::{impl core::fmt::Debug for core::option::Option<T>}]
+    Source: '/rustc/library/core/src/option.rs', lines 592:15-592:20
+    Name pattern: [core::fmt::Debug<core::option::Option<@T>>] -/
+@[reducible, rust_trait_impl "core::fmt::Debug<core::option::Option<@T>>"]
+def core.option.Option.Insts.CoreFmtDebug {T : Type _} (fmtDebugInst :
+  core.fmt.Debug T) : core.fmt.Debug (Option T) := {
+  fmt := core.option.Option.Insts.CoreFmtDebug.fmt fmtDebugInst
+}
+
+/-- [core::option::{impl core::cmp::PartialEq<core::option::Option<T>> for core::option::Option<T>}::eq]:
+    Source: '/rustc/library/core/src/option.rs', lines 2441:4-2441:38
+    Name pattern: [core::option::{core::cmp::PartialEq<core::option::Option<@T>, core::option::Option<@T>>}::eq]
+    Visibility: public -/
+@[rust_fun
+  "core::option::{core::cmp::PartialEq<core::option::Option<@T>, core::option::Option<@T>>}::eq"]
+axiom core.option.Option.Insts.CoreCmpPartialEqOption.eq
+  {T : Type _} (cmpPartialEqInst : core.cmp.PartialEq T T) :
+  Option T → Option T → Result Bool
 
 /-- [strop_kernel::admission::Resource]
     Source: 'crates/strop-kernel/src/admission.rs', lines 9:0-14:1
@@ -1206,7 +1238,7 @@ def edit.step_geometry
   ok (start, old_end, i)
 
 /-- [strop_kernel::roomy]:
-    Source: 'crates/strop-kernel/src/lib.rs', lines 37:0-40:1 -/
+    Source: 'crates/strop-kernel/src/lib.rs', lines 38:0-41:1 -/
 def roomy
   (out_len : Std.Usize) (a : Std.Usize) (b : Std.Usize) : Result Bool := do
   let bound ← core.num.Usize.MAX >>> 3#i32
@@ -1959,6 +1991,383 @@ def generation.index_for_len (len : Std.Usize) : Result (Option Std.U32) := do
   then ok none
   else let i1 ← lift (UScalar.cast .U32 len)
        ok (some i1)
+
+/-- [strop_kernel::history::Node]
+    Source: 'crates/strop-kernel/src/history.rs', lines 11:0-16:1
+    Visibility: public -/
+structure history.Node where
+  parent : Std.Usize
+  last_child : Option Std.Usize
+
+/-- [strop_kernel::history::{impl core::fmt::Debug for strop_kernel::history::Node}::fmt]:
+    Source: 'crates/strop-kernel/src/history.rs', lines 10:9-10:14
+    Visibility: public -/
+def history.Node.Insts.CoreFmtDebug.fmt
+  (self : history.Node) (f : core.fmt.Formatter) :
+  Result ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
+  := do
+  let dyn := Dyn.mk _ core.fmt.DebugUsize self.parent
+  let dyn1 :=
+    Dyn.mk _ (core.fmt.DebugShared (core.option.Option.Insts.CoreFmtDebug
+      core.fmt.DebugUsize)) self.last_child
+  core.fmt.Formatter.debug_struct_field2_finish f (toStr "Node") (toStr
+    "parent") dyn (toStr "last_child") dyn1
+
+/-- Trait implementation: [strop_kernel::history::{impl core::fmt::Debug for strop_kernel::history::Node}]
+    Source: 'crates/strop-kernel/src/history.rs', lines 10:9-10:14 -/
+@[reducible]
+def history.Node.Insts.CoreFmtDebug : core.fmt.Debug history.Node := {
+  fmt := history.Node.Insts.CoreFmtDebug.fmt
+}
+
+/-- [strop_kernel::history::{impl core::clone::Clone for strop_kernel::history::Node}::clone]:
+    Source: 'crates/strop-kernel/src/history.rs', lines 10:16-10:21
+    Visibility: public -/
+def history.Node.Insts.CoreCloneClone.clone
+  (self : history.Node) : Result history.Node := do
+  ok self
+
+/-- Trait implementation: [strop_kernel::history::{impl core::clone::Clone for strop_kernel::history::Node}]
+    Source: 'crates/strop-kernel/src/history.rs', lines 10:16-10:21 -/
+@[reducible]
+def history.Node.Insts.CoreCloneClone : core.clone.Clone history.Node := {
+  clone := history.Node.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [strop_kernel::history::{impl core::marker::Copy for strop_kernel::history::Node}]
+    Source: 'crates/strop-kernel/src/history.rs', lines 10:23-10:27 -/
+@[reducible]
+def history.Node.Insts.CoreMarkerCopy : core.marker.Copy history.Node := {
+  cloneInst := history.Node.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [strop_kernel::history::{impl core::marker::StructuralPartialEq for strop_kernel::history::Node}]
+    Source: 'crates/strop-kernel/src/history.rs', lines 10:29-10:38 -/
+@[reducible]
+def history.Node.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq history.Node := {
+}
+
+/-- [strop_kernel::history::{impl core::cmp::PartialEq<strop_kernel::history::Node> for strop_kernel::history::Node}::eq]:
+    Source: 'crates/strop-kernel/src/history.rs', lines 10:29-10:38
+    Visibility: public -/
+def history.Node.Insts.CoreCmpPartialEqNode.eq
+  (self : history.Node) (other : history.Node) : Result Bool := do
+  if self.parent = other.parent
+  then
+    core.option.Option.Insts.CoreCmpPartialEqOption.eq core.cmp.PartialEqUsize
+      self.last_child other.last_child
+  else ok false
+
+/-- Trait implementation: [strop_kernel::history::{impl core::cmp::PartialEq<strop_kernel::history::Node> for strop_kernel::history::Node}]
+    Source: 'crates/strop-kernel/src/history.rs', lines 10:29-10:38 -/
+@[reducible]
+def history.Node.Insts.CoreCmpPartialEqNode : core.cmp.PartialEq history.Node
+  history.Node := {
+  eq := history.Node.Insts.CoreCmpPartialEqNode.eq
+}
+
+/-- [strop_kernel::history::{impl core::cmp::Eq for strop_kernel::history::Node}::assert_fields_are_eq]:
+    Source: 'crates/strop-kernel/src/history.rs', lines 10:40-10:42
+    Visibility: public -/
+def history.Node.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : history.Node) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [strop_kernel::history::{impl core::cmp::Eq for strop_kernel::history::Node}]
+    Source: 'crates/strop-kernel/src/history.rs', lines 10:40-10:42 -/
+@[reducible]
+def history.Node.Insts.CoreCmpEq : core.cmp.Eq history.Node := {
+  partialEqInst := history.Node.Insts.CoreCmpPartialEqNode
+  assert_fields_are_eq := history.Node.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
+/-- [strop_kernel::history::valid]: loop body 0:
+    Source: 'crates/strop-kernel/src/history.rs', lines 29:4-46:1
+    Visibility: public -/
+@[rust_loop_body]
+def history.valid_loop.body
+  (nodes : Slice history.Node) (i : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  let i1 := Slice.len nodes
+  if i < i1
+  then
+    let node ← Slice.index_usize nodes i
+    if i = 0#usize
+    then
+      if node.parent != 0#usize
+      then ok (done false)
+      else
+        match node.last_child with
+        | none => let i2 ← i + 1#usize
+                  ok (cont i2)
+        | some child =>
+          if child <= i
+          then ok (done false)
+          else
+            let i2 := Slice.len nodes
+            if child >= i2
+            then ok (done false)
+            else
+              let n ← Slice.index_usize nodes child
+              if n.parent != i
+              then ok (done false)
+              else let i3 ← i + 1#usize
+                   ok (cont i3)
+    else
+      if node.parent >= i
+      then ok (done false)
+      else
+        match node.last_child with
+        | none => let i2 ← i + 1#usize
+                  ok (cont i2)
+        | some child =>
+          if child <= i
+          then ok (done false)
+          else
+            let i2 := Slice.len nodes
+            if child >= i2
+            then ok (done false)
+            else
+              let n ← Slice.index_usize nodes child
+              if n.parent != i
+              then ok (done false)
+              else let i3 ← i + 1#usize
+                   ok (cont i3)
+  else ok (done true)
+
+/-- [strop_kernel::history::valid]: loop 0:
+    Source: 'crates/strop-kernel/src/history.rs', lines 29:4-46:1
+    Visibility: public -/
+@[rust_loop]
+def history.valid_loop
+  (nodes : Slice history.Node) (i : Std.Usize) : Result Bool := do
+  loop
+    (fun i1 => history.valid_loop.body nodes i1)
+    i
+
+/-- [strop_kernel::history::valid]:
+    Source: 'crates/strop-kernel/src/history.rs', lines 24:0-46:1
+    Visibility: public -/
+def history.valid
+  (nodes : Slice history.Node) (current : Std.Usize) : Result Bool := do
+  let b ← core.slice.Slice.is_empty nodes
+  if b
+  then ok false
+  else
+    let i := Slice.len nodes
+    if current >= i
+    then ok false
+    else history.valid_loop nodes 0#usize
+
+/-- [strop_kernel::history::commit]:
+    Source: 'crates/strop-kernel/src/history.rs', lines 53:0-69:1
+    Visibility: public -/
+def history.commit
+  (nodes : alloc.vec.Vec history.Node) (current : Std.Usize) :
+  Result (Std.Usize × (alloc.vec.Vec history.Node))
+  := do
+  let bound ← core.num.Usize.MAX >>> 3#i32
+  let s := alloc.vec.Vec.deref nodes
+  let b ← history.valid s current
+  if b
+  then
+    let i := alloc.vec.Vec.len nodes
+    if i >= bound
+    then ok (current, nodes)
+    else
+      let idx := alloc.vec.Vec.len nodes
+      let n ←
+        alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+          history.Node) nodes current
+      let nodes1 ←
+        alloc.vec.Vec.push nodes ({ parent := current, last_child := none } :
+          history.Node)
+      let (_, index_mut_back) ←
+        alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+          history.Node) nodes1 current
+      let nodes2 := index_mut_back { n with last_child := (some idx) }
+      ok (idx, nodes2)
+  else ok (current, nodes)
+
+/-- [strop_kernel::history::undo]:
+    Source: 'crates/strop-kernel/src/history.rs', lines 76:0-87:1
+    Visibility: public -/
+def history.undo
+  (nodes : Slice history.Node) (current : Std.Usize) :
+  Result ((Std.Usize × (Option Std.Usize)) × (Slice history.Node))
+  := do
+  let b ← history.valid nodes current
+  if b
+  then
+    if current = 0#usize
+    then ok ((current, none), nodes)
+    else
+      let n ← Slice.index_usize nodes current
+      let n1 ← Slice.index_usize nodes n.parent
+      let nodes1 ←
+        Slice.update nodes n.parent { n1 with last_child := (some current) }
+      ok ((n.parent, some current), nodes1)
+  else ok ((current, none), nodes)
+
+/-- [strop_kernel::history::redo]:
+    Source: 'crates/strop-kernel/src/history.rs', lines 93:0-102:1
+    Visibility: public -/
+def history.redo
+  (nodes : Slice history.Node) (current : Std.Usize) :
+  Result (Std.Usize × (Option Std.Usize))
+  := do
+  let b ← history.valid nodes current
+  if b
+  then
+    let n ← Slice.index_usize nodes current
+    match n.last_child with
+    | none => ok (current, none)
+    | some child => ok (child, n.last_child)
+  else ok (current, none)
+
+/-- [strop_kernel::history::jump]: loop body 0:
+    Source: 'crates/strop-kernel/src/history.rs', lines 125:4-133:5
+    Visibility: public -/
+@[rust_loop_body]
+def history.jump_loop0.body
+  (nodes : Slice history.Node) (a : Std.Usize) (b : Std.Usize)
+  (undo_leg : alloc.vec.Vec Std.Usize) (up_path : alloc.vec.Vec Std.Usize) :
+  Result (ControlFlow (Std.Usize × Std.Usize × (alloc.vec.Vec Std.Usize) ×
+    (alloc.vec.Vec Std.Usize)) (Std.Usize × (alloc.vec.Vec Std.Usize) ×
+    (alloc.vec.Vec Std.Usize)))
+  := do
+  if a != b
+  then
+    if a > b
+    then
+      let undo_leg1 ← alloc.vec.Vec.push undo_leg a
+      let n ← Slice.index_usize nodes a
+      ok (cont (n.parent, b, undo_leg1, up_path))
+    else
+      let up_path1 ← alloc.vec.Vec.push up_path b
+      let n ← Slice.index_usize nodes b
+      ok (cont (a, n.parent, undo_leg, up_path1))
+  else ok (done (a, undo_leg, up_path))
+
+/-- [strop_kernel::history::jump]: loop 0:
+    Source: 'crates/strop-kernel/src/history.rs', lines 125:4-133:5
+    Visibility: public -/
+@[rust_loop]
+def history.jump_loop0
+  (nodes : Slice history.Node) (a : Std.Usize) (b : Std.Usize)
+  (undo_leg : alloc.vec.Vec Std.Usize) (up_path : alloc.vec.Vec Std.Usize) :
+  Result (Std.Usize × (alloc.vec.Vec Std.Usize) × (alloc.vec.Vec Std.Usize))
+  := do
+  loop
+    (fun (a1, b1, undo_leg1, up_path1) => history.jump_loop0.body nodes a1 b1
+      undo_leg1 up_path1)
+    (a, b, undo_leg, up_path)
+
+/-- [strop_kernel::history::jump]: loop body 1:
+    Source: 'crates/strop-kernel/src/history.rs', lines 137:4-140:5
+    Visibility: public -/
+@[rust_loop_body]
+def history.jump_loop1.body
+  (up_path : alloc.vec.Vec Std.Usize) (redo_leg : alloc.vec.Vec Std.Usize)
+  (k : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec Std.Usize) × Std.Usize) (alloc.vec.Vec
+    Std.Usize))
+  := do
+  if k > 0#usize
+  then
+    let k1 ← k - 1#usize
+    let i ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.Usize)
+        up_path k1
+    let redo_leg1 ← alloc.vec.Vec.push redo_leg i
+    ok (cont (redo_leg1, k1))
+  else ok (done redo_leg)
+
+/-- [strop_kernel::history::jump]: loop 1:
+    Source: 'crates/strop-kernel/src/history.rs', lines 137:4-140:5
+    Visibility: public -/
+@[rust_loop]
+def history.jump_loop1
+  (up_path : alloc.vec.Vec Std.Usize) (redo_leg : alloc.vec.Vec Std.Usize)
+  (k : Std.Usize) :
+  Result (alloc.vec.Vec Std.Usize)
+  := do
+  loop
+    (fun (redo_leg1, k1) => history.jump_loop1.body up_path redo_leg1 k1)
+    (redo_leg, k)
+
+/-- [strop_kernel::history::jump]: loop body 2:
+    Source: 'crates/strop-kernel/src/history.rs', lines 143:4-152:5
+    Visibility: public -/
+@[rust_loop_body]
+def history.jump_loop2.body
+  (redo_leg : alloc.vec.Vec Std.Usize) (nodes : Slice history.Node)
+  (p : Std.Usize) (i : Std.Usize) :
+  Result (ControlFlow ((Slice history.Node) × Std.Usize × Std.Usize) (Slice
+    history.Node))
+  := do
+  let i1 := alloc.vec.Vec.len redo_leg
+  if i < i1
+  then
+    let child ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.Usize)
+        redo_leg i
+    let n ← Slice.index_usize nodes p
+    let s ← Slice.update nodes p { n with last_child := (some child) }
+    let i2 ← i + 1#usize
+    ok (cont (s, child, i2))
+  else ok (done nodes)
+
+/-- [strop_kernel::history::jump]: loop 2:
+    Source: 'crates/strop-kernel/src/history.rs', lines 143:4-152:5
+    Visibility: public -/
+@[rust_loop]
+def history.jump_loop2
+  (nodes : Slice history.Node) (redo_leg : alloc.vec.Vec Std.Usize)
+  (p : Std.Usize) (i : Std.Usize) :
+  Result (Slice history.Node)
+  := do
+  loop
+    (fun (nodes1, p1, i1) => history.jump_loop2.body redo_leg nodes1 p1 i1)
+    (nodes, p, i)
+
+/-- [strop_kernel::history::jump]:
+    Source: 'crates/strop-kernel/src/history.rs', lines 116:0-154:1
+    Visibility: public -/
+def history.jump
+  (nodes : Slice history.Node) (current : Std.Usize) (target : Std.Usize) :
+  Result ((Std.Usize × (alloc.vec.Vec Std.Usize) × (alloc.vec.Vec Std.Usize))
+    × (Slice history.Node))
+  := do
+  let bound ← core.num.Usize.MAX >>> 3#i32
+  let b ← history.valid nodes current
+  if b
+  then
+    let i := Slice.len nodes
+    if target >= i
+    then
+      ok ((current, alloc.vec.Vec.new Std.Usize, alloc.vec.Vec.new Std.Usize),
+        nodes)
+    else
+      let i1 := Slice.len nodes
+      if i1 >= bound
+      then
+        ok ((current, alloc.vec.Vec.new Std.Usize, alloc.vec.Vec.new
+          Std.Usize), nodes)
+      else
+        let (a, undo_leg, up_path) ←
+          history.jump_loop0 nodes current target (alloc.vec.Vec.new Std.Usize)
+            (alloc.vec.Vec.new Std.Usize)
+        let k := alloc.vec.Vec.len up_path
+        let redo_leg ←
+          history.jump_loop1 up_path (alloc.vec.Vec.new Std.Usize) k
+        let nodes1 ← history.jump_loop2 nodes redo_leg a 0#usize
+        ok ((target, undo_leg, redo_leg), nodes1)
+  else
+    ok ((current, alloc.vec.Vec.new Std.Usize, alloc.vec.Vec.new Std.Usize),
+      nodes)
 
 /-- [strop_kernel::intervals::least]:
     Source: 'crates/strop-kernel/src/intervals.rs', lines 25:0-31:1 -/

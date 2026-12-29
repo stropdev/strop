@@ -8,7 +8,7 @@ Every document has an undo tree. A **step** groups the edits of one command, or 
 
 | Layer | Target | Today |
 |---|---|---|
-| kernel | `strop-kernel::history`: the tree walk over node indices (#511) | does not exist |
+| kernel | `strop-kernel::history`: the tree walk over node indices (#511) | `crates/strop-kernel/src/history.rs` (`valid`, `commit`, `undo`, `redo`, `jump`) |
 | core | `strop-core::history`: `History`, `Step`, the edit payloads, validation | `history.rs`, `history/validate.rs` |
 | engine | `editor/transact` (steps), `editor/undo.rs` (the three commands and the undo browser) | `tx_begin`/`tx_commit` `editor/transact.rs:75,82`; `one_step` `editor/selecting.rs:226`; `compound_begin`/`compound_end` `editor/ex/global.rs:209,219` |
 
@@ -112,11 +112,11 @@ A step owned by a session is a field of that session's state. At the end of ever
 
 | ID | Statement | Held by |
 |---|---|---|
-| `HIST-1` | The tree is well formed after every operation: node 0 is the root; every other node's parent has a smaller index; a node's last visited child, when set, is one of its children; the position is a node | `lean`: planned #511; `test`: `History::validate` on every restore (`history/validate.rs:16`); `test`: `transaction_conformance/spine.rs` (`History::validate_for` after every operation of generated streams) |
-| `HIST-2` | Undo then redo, and redo then undo, leave the text and the position exactly as they were | `lean`: planned #511; `test`: `history.rs::linear_undo_redo`, `editor/tests/undo_tests.rs::edit_after_undo_forks_and_ctrlr_redoes_last_branch` |
+| `HIST-1` | The tree is well formed after every operation: node 0 is the root; every other node's parent has a smaller index; a node's last visited child, when set, is one of its children; the position is a node | `lean`: `valid_spec`, `commit_spec`, `undo_spec`, `redo_spec`, `jump_spec` (`proofs/Kernel/History.lean`); `test`: `History::validate` on every restore (`history/validate.rs:16`); `test`: `transaction_conformance/spine.rs` (`History::validate_for` after every operation of generated streams) |
+| `HIST-2` | Undo then redo, and redo then undo, leave the text and the position exactly as they were | `lean`: `undo_redo_inverse`, `redo_undo_inverse` (`proofs/Kernel/History.lean`); `test`: `history.rs::linear_undo_redo`, `editor/tests/undo_tests.rs::edit_after_undo_forks_and_ctrlr_redoes_last_branch` |
 | `HIST-3` | The undo edits recorded for a step, applied in reverse to the text after it, give the text before it byte for byte | `lean`: `splice_undo_inverse` (`proofs/Kernel/Edit.lean`); `test`: `crates/strop-core/tests/edit_spine_differential.rs`, `validate_for` (`history/validate.rs:36`) |
-| `HIST-4` | `Jump(t)` leaves the text of revision `t` (the root text with the redo edits along the path to `t`) and makes `t` the position | `lean`: planned #511; `test`: `history.rs::jumping_across_a_fork_undoes_to_the_fork_then_redoes_down_the_target`; `test`: `transaction_conformance/spine.rs` (every `Jump` against the model) |
-| `HIST-5` | After `Jump(t)`, k undos followed by k redos return to `t`: the last-visited pointers along both legs are consistent | `lean`: planned #511; `test`: `transaction_conformance/spine.rs::branch_jump_redo_ops` and the generated streams (a model of the undo tree) |
+| `HIST-4` | `Jump(t)` leaves the text of revision `t` (the root text with the redo edits along the path to `t`) and makes `t` the position | `lean`: `jump_spec`, `jump_lands_on_target_text` (`proofs/Kernel/History.lean`); `test`: `history.rs::jumping_across_a_fork_undoes_to_the_fork_then_redoes_down_the_target`; `test`: `transaction_conformance/spine.rs` (every `Jump` against the model) |
+| `HIST-5` | After `Jump(t)`, k undos followed by k redos return to `t`: the last-visited pointers along both legs are consistent | `lean`: `jump_spec`, `undo_k_redo_k_inverse` (`proofs/Kernel/History.lean`); `test`: `transaction_conformance/spine.rs::branch_jump_redo_ops` and the generated streams (a model of the undo tree) |
 | `HIST-6` | A step is closed exactly once: closing twice does not compile, and no event ends with an open group that no session owns | `type`: `close(self, step: Step)` consumes a value that is not `Clone`; `test`: `editor/transact/tests.rs::an_early_return_inside_a_step_still_closes_it`; planned #496 (the end-of-event check) |
 | `HIST-7` | A recorded edit names an open step of the same document | `type`: `Origin::User(&Step)`, planned #497 (today an edit names no step, so the type check is not there yet); `test`: `editor/transact/tests.rs::a_step_belongs_to_its_document_and_another_documents_edit_is_recorded_there` (what holds today: a step is one document's, an edit of another document inside it lands in that document's own history) |
 | `HIST-8` | An Insert session is one step, together with the operator that opened it | `test`: `editor/tests/undo_tests.rs::insert_session_undoes_as_one_unit`, `::change_op_holds_one_undo_unit` |

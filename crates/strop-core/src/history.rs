@@ -114,6 +114,22 @@ pub(crate) enum HistoryAction {
 }
 
 impl History {
+    pub(super) fn kernel_nodes(&self) -> Vec<strop_kernel::history::Node> {
+        self.revisions
+            .iter()
+            .map(|r| strop_kernel::history::Node {
+                parent: r.parent,
+                last_child: r.last_child,
+            })
+            .collect()
+    }
+
+    fn sync_last_children(&mut self, nodes: &[strop_kernel::history::Node]) {
+        for (rev, node) in self.revisions.iter_mut().zip(nodes.iter()) {
+            rev.last_child = node.last_child;
+        }
+    }
+
     /// Count a move without changing the tree, so revision capacity is checked
     /// before publishing history navigation or committing an open undo group.
     pub(crate) fn movement_cost(&self, action: HistoryAction) -> Option<usize> {
@@ -131,34 +147,15 @@ impl History {
                 if target >= self.revisions.len() {
                     return None;
                 }
-                // HIST-1: both walks must make progress. Only the root is
-                // its own parent, and neither walk should climb above it.
-                let parent = |at: usize| {
-                    let parent = self.revisions[at].parent;
-                    debug_assert!(parent < at);
-                    parent
-                };
-                let depth = |mut at: usize| -> usize {
-                    let mut depth = 0;
-                    while at != 0 {
-                        depth += 1;
-                        at = parent(at);
-                    }
-                    depth
-                };
-                let (mut from, mut to) = (self.current, target);
-                let (mut left, mut right) = (depth(from), depth(to));
+                let mut nodes = self.kernel_nodes();
+                let (_, undo_leg, redo_leg) =
+                    strop_kernel::history::jump(&mut nodes, self.current, target);
                 let mut count = pending;
-                while from != to {
-                    if left >= right {
-                        count += self.revisions[from].undo.len();
-                        from = parent(from);
-                        left -= 1;
-                    } else {
-                        count += self.revisions[to].redo.len();
-                        to = parent(to);
-                        right -= 1;
-                    }
+                for r in undo_leg {
+                    count += self.revisions[r].undo.len();
+                }
+                for r in redo_leg {
+                    count += self.revisions[r].redo.len();
                 }
                 Some(count)
             }
@@ -183,45 +180,20 @@ impl History {
         if target >= self.revisions.len() {
             return None;
         }
-        // ancestors of current (inclusive), root-last
-        let mut anc_cur = Vec::new();
-        let mut at = self.current;
-        loop {
-            anc_cur.push(at);
-            if at == 0 {
-                break;
-            }
-            at = self.revisions[at].parent;
-        }
-        // walk target up to the fork
-        let mut up_path = Vec::new(); // target..fork, target-first
-        let mut t = target;
-        while !anc_cur.contains(&t) {
-            up_path.push(t);
-            t = self.revisions[t].parent;
-        }
-        let fork = t;
+        let mut nodes = self.kernel_nodes();
+        let (next, undo_leg, redo_leg) =
+            strop_kernel::history::jump(&mut nodes, self.current, target);
         let mut ops = Vec::new();
-        // undo: current up to (not incl.) the fork
-        let mut c = self.current;
-        while c != fork {
-            let mut rev_undo = self.revisions[c].undo.clone();
+        for r in undo_leg {
+            let mut rev_undo = self.revisions[r].undo.clone();
             rev_undo.reverse();
             ops.extend(rev_undo);
-            c = self.revisions[c].parent;
         }
-        // redo: fork down to target (reverse of the up-walk)
-        for &r in up_path.iter().rev() {
+        for r in redo_leg {
             ops.extend(self.revisions[r].redo.clone());
         }
-        // The undo leg needs no update: every ancestor of `current` already
-        // points down the path to it. The redo leg re-points the fork.
-        let mut p = fork;
-        for &r in up_path.iter().rev() {
-            self.revisions[p].last_child = Some(r);
-            p = r;
-        }
-        self.current = target;
+        self.sync_last_children(&nodes);
+        self.current = next;
         Some(ops)
     }
 }
@@ -308,17 +280,18 @@ impl History {
         if undo.is_empty() {
             return None;
         }
-        let rev = Revision {
-            parent: self.current,
-            last_child: None,
+        let mut nodes = self.kernel_nodes();
+        let idx = strop_kernel::history::commit(&mut nodes, self.current);
+        let node = nodes[idx];
+        self.revisions.push(Revision {
+            parent: node.parent,
+            last_child: node.last_child,
             undo,
             redo,
             at,
             selections: None,
-        };
-        self.revisions.push(rev);
-        let idx = self.revisions.len() - 1;
-        self.revisions[self.current].last_child = Some(idx);
+        });
+        self.sync_last_children(&nodes);
         self.current = idx;
         Some(idx)
     }
@@ -357,21 +330,21 @@ impl History {
 
     /// The edits to apply to the buffer (in order) for one undo step.
     pub(crate) fn undo_ops(&mut self) -> Option<Vec<Edit>> {
-        if self.current == 0 {
-            return None;
-        }
-        let rev = &self.revisions[self.current];
-        let parent = rev.parent;
-        let mut ops = rev.undo.clone();
+        let mut nodes = self.kernel_nodes();
+        let (parent, stepped_off) = strop_kernel::history::undo(&mut nodes, self.current);
+        let stepped = stepped_off?;
+        let mut ops = self.revisions[stepped].undo.clone();
         ops.reverse();
-        self.revisions[parent].last_child = Some(self.current);
+        self.sync_last_children(&nodes);
         self.current = parent;
         Some(ops)
     }
 
     pub(crate) fn redo_ops(&mut self) -> Option<Vec<Edit>> {
-        let child = self.revisions.get(self.current)?.last_child?;
-        let ops = self.revisions[child].redo.clone();
+        let nodes = self.kernel_nodes();
+        let (child, entered) = strop_kernel::history::redo(&nodes, self.current);
+        let stepped = entered?;
+        let ops = self.revisions[stepped].redo.clone();
         self.current = child;
         Some(ops)
     }
