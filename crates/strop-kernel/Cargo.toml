@@ -19,6 +19,7 @@ start_from = [
     "strop_kernel::boundary",
     "strop_kernel::cache",
     "strop_kernel::coverage",
+    "strop_kernel::edit",
     "strop_kernel::editmap",
     "strop_kernel::excerpt",
     "strop_kernel::generation",

@@ -366,9 +366,10 @@ impl Buffer {
     fn replace_validated(&mut self, range: Range, text: &str, origin: ChangeOrigin) {
         debug_assert!(self.validate_range(range).is_ok());
         debug_assert!(self.epoch < u64::MAX);
-        let (start_byte, end_byte) = (range.start.get(), range.end.get());
+        let (start_byte, old_end_byte, new_end_byte) =
+            strop_kernel::edit::step_geometry(range.start.get(), range.end.get(), text.len());
         let start_point = self.point_of(start_byte);
-        let old_end_point = self.point_of(end_byte);
+        let old_end_point = self.point_of(old_end_byte);
         let extent = Self::point_extent(text);
         let new_end_point = if extent.0 == 0 {
             (start_point.0, start_point.1 + extent.1)
@@ -377,8 +378,8 @@ impl Buffer {
         };
         let edit = InputEdit {
             start_byte,
-            old_end_byte: end_byte,
-            new_end_byte: start_byte + text.len(),
+            old_end_byte,
+            new_end_byte,
             start_point,
             old_end_point,
             new_end_point,
@@ -386,7 +387,7 @@ impl Buffer {
         let mut history = None;
         if origin == ChangeOrigin::User {
             if !range.is_empty() {
-                let removed = self.rope.byte_slice(start_byte..end_byte).to_string();
+                let removed = self.rope.byte_slice(start_byte..old_end_byte).to_string();
                 history = Some(self.history.record(
                     Edit {
                         at: start_byte,
@@ -416,7 +417,7 @@ impl Buffer {
             }
         }
         let start = self.rope.byte_to_char(start_byte);
-        let end = self.rope.byte_to_char(end_byte);
+        let end = self.rope.byte_to_char(old_end_byte);
         if start != end {
             crate::buffer::rope_edit::remove(&mut self.rope, start..end);
         }

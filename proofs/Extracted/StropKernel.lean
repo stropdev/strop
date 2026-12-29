@@ -1195,6 +1195,373 @@ def coverage.workspace_complete
   then coverage.workspace_complete_loop query children 0#usize
   else ok false
 
+/-- [strop_kernel::edit::step_geometry]:
+    Source: 'crates/strop-kernel/src/edit.rs', lines 14:0-16:1
+    Visibility: public -/
+def edit.step_geometry
+  (start : Std.Usize) (old_end : Std.Usize) (repl_len : Std.Usize) :
+  Result (Std.Usize × Std.Usize × Std.Usize)
+  := do
+  let i ← lift (core.num.Usize.saturating_add start repl_len)
+  ok (start, old_end, i)
+
+/-- [strop_kernel::roomy]:
+    Source: 'crates/strop-kernel/src/lib.rs', lines 37:0-40:1 -/
+def roomy
+  (out_len : Std.Usize) (a : Std.Usize) (b : Std.Usize) : Result Bool := do
+  let bound ← core.num.Usize.MAX >>> 3#i32
+  if out_len < bound
+  then if a < bound
+       then ok (b < bound)
+       else ok false
+  else ok false
+
+/-- [strop_kernel::edit::journal_batch]: loop body 0:
+    Source: 'crates/strop-kernel/src/edit.rs', lines 34:4-39:5
+    Visibility: public -/
+@[rust_loop_body]
+def edit.journal_batch_loop.body
+  (ranges : Slice (Std.Usize × Std.Usize)) (repl_lens : Slice Std.Usize)
+  (out : alloc.vec.Vec (Std.Usize × Std.Usize × Std.Usize)) (k : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec (Std.Usize × Std.Usize × Std.Usize)) ×
+    Std.Usize) (alloc.vec.Vec (Std.Usize × Std.Usize × Std.Usize)))
+  := do
+  if k > 0#usize
+  then
+    let k1 ← k - 1#usize
+    let range ← Slice.index_usize ranges k1
+    let rlen ← Slice.index_usize repl_lens k1
+    let (i, i1) := range
+    let t ← edit.step_geometry i i1 rlen
+    let out1 ← alloc.vec.Vec.push out t
+    ok (cont (out1, k1))
+  else ok (done out)
+
+/-- [strop_kernel::edit::journal_batch]: loop 0:
+    Source: 'crates/strop-kernel/src/edit.rs', lines 34:4-39:5
+    Visibility: public -/
+@[rust_loop]
+def edit.journal_batch_loop
+  (ranges : Slice (Std.Usize × Std.Usize)) (repl_lens : Slice Std.Usize)
+  (out : alloc.vec.Vec (Std.Usize × Std.Usize × Std.Usize)) (k : Std.Usize) :
+  Result (alloc.vec.Vec (Std.Usize × Std.Usize × Std.Usize))
+  := do
+  loop
+    (fun (out1, k1) => edit.journal_batch_loop.body ranges repl_lens out1 k1)
+    (out, k)
+
+/-- [strop_kernel::edit::journal_batch]:
+    Source: 'crates/strop-kernel/src/edit.rs', lines 20:0-40:1
+    Visibility: public -/
+def edit.journal_batch
+  (ranges : Slice (Std.Usize × Std.Usize)) (repl_lens : Slice Std.Usize)
+  (out : alloc.vec.Vec (Std.Usize × Std.Usize × Std.Usize)) :
+  Result (alloc.vec.Vec (Std.Usize × Std.Usize × Std.Usize))
+  := do
+  let i := Slice.len ranges
+  let i1 := Slice.len repl_lens
+  let n ← if i < i1
+            then ok (Slice.len ranges)
+            else ok (Slice.len repl_lens)
+  let i2 := alloc.vec.Vec.len out
+  let b ← roomy i2 n 0#usize
+  if b
+  then edit.journal_batch_loop ranges repl_lens out n
+  else ok out
+
+/-- [strop_kernel::edit::splice]: loop body 0:
+    Source: 'crates/strop-kernel/src/edit.rs', lines 55:4-58:5
+    Visibility: public -/
+@[rust_loop_body]
+def edit.splice_loop0.body
+  (text : Slice Std.U8) (s : Std.Usize) (out : alloc.vec.Vec Std.U8)
+  (i : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec Std.U8) × Std.Usize) (alloc.vec.Vec
+    Std.U8))
+  := do
+  if i < s
+  then
+    let i1 ← Slice.index_usize text i
+    let out1 ← alloc.vec.Vec.push out i1
+    let i2 ← i + 1#usize
+    ok (cont (out1, i2))
+  else ok (done out)
+
+/-- [strop_kernel::edit::splice]: loop 0:
+    Source: 'crates/strop-kernel/src/edit.rs', lines 55:4-58:5
+    Visibility: public -/
+@[rust_loop]
+def edit.splice_loop0
+  (text : Slice Std.U8) (out : alloc.vec.Vec Std.U8) (s : Std.Usize)
+  (i : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  loop
+    (fun (out1, i1) => edit.splice_loop0.body text s out1 i1)
+    (out, i)
+
+/-- [strop_kernel::edit::splice]: loop body 1:
+    Source: 'crates/strop-kernel/src/edit.rs', lines 60:4-63:5
+    Visibility: public -/
+@[rust_loop_body]
+def edit.splice_loop1.body
+  (replacement : Slice Std.U8) (out : alloc.vec.Vec Std.U8) (j : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec Std.U8) × Std.Usize) (alloc.vec.Vec
+    Std.U8))
+  := do
+  let i := Slice.len replacement
+  if j < i
+  then
+    let i1 ← Slice.index_usize replacement j
+    let out1 ← alloc.vec.Vec.push out i1
+    let j1 ← j + 1#usize
+    ok (cont (out1, j1))
+  else ok (done out)
+
+/-- [strop_kernel::edit::splice]: loop 1:
+    Source: 'crates/strop-kernel/src/edit.rs', lines 60:4-63:5
+    Visibility: public -/
+@[rust_loop]
+def edit.splice_loop1
+  (replacement : Slice Std.U8) (out : alloc.vec.Vec Std.U8) (j : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  loop
+    (fun (out1, j1) => edit.splice_loop1.body replacement out1 j1)
+    (out, j)
+
+/-- [strop_kernel::edit::splice]: loop body 2:
+    Source: 'crates/strop-kernel/src/edit.rs', lines 65:4-68:5
+    Visibility: public -/
+@[rust_loop_body]
+def edit.splice_loop2.body
+  (text : Slice Std.U8) (len : Std.Usize) (out : alloc.vec.Vec Std.U8)
+  (t : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec Std.U8) × Std.Usize) (alloc.vec.Vec
+    Std.U8))
+  := do
+  if t < len
+  then
+    let i ← Slice.index_usize text t
+    let out1 ← alloc.vec.Vec.push out i
+    let t1 ← t + 1#usize
+    ok (cont (out1, t1))
+  else ok (done out)
+
+/-- [strop_kernel::edit::splice]: loop 2:
+    Source: 'crates/strop-kernel/src/edit.rs', lines 65:4-68:5
+    Visibility: public -/
+@[rust_loop]
+def edit.splice_loop2
+  (text : Slice Std.U8) (out : alloc.vec.Vec Std.U8) (len : Std.Usize)
+  (t : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  loop
+    (fun (out1, t1) => edit.splice_loop2.body text len out1 t1)
+    (out, t)
+
+/-- [strop_kernel::edit::splice]:
+    Source: 'crates/strop-kernel/src/edit.rs', lines 45:0-69:1
+    Visibility: public -/
+def edit.splice
+  (text : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize)
+  (replacement : Slice Std.U8) (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i := alloc.vec.Vec.len out
+  let i1 := Slice.len text
+  let i2 := Slice.len replacement
+  let b ← roomy i i1 i2
+  if b
+  then
+    let len := Slice.len text
+    let s ← if start <= len
+              then ok start
+              else ok len
+    let e_clamped ← if «end» <= len
+                      then ok «end»
+                      else ok len
+    let e ← if s <= e_clamped
+              then ok e_clamped
+              else ok s
+    let out1 ← edit.splice_loop0 text out s 0#usize
+    let out2 ← edit.splice_loop1 replacement out1 0#usize
+    edit.splice_loop2 text out2 len e
+  else ok out
+
+/-- [strop_kernel::edit::sum_span_lens]: loop body 0:
+    Source: 'crates/strop-kernel/src/edit.rs', lines 75:4-78:5 -/
+@[rust_loop_body]
+def edit.sum_span_lens_loop.body
+  (spans : Slice (Std.Usize × Std.Usize)) (n : Std.Usize) (total : Std.Usize)
+  (i : Std.Usize) :
+  Result (ControlFlow (Std.Usize × Std.Usize) Std.Usize)
+  := do
+  if i < n
+  then
+    let (_, i1) ← Slice.index_usize spans i
+    let total1 ← lift (core.num.Usize.saturating_add total i1)
+    let i2 ← i + 1#usize
+    ok (cont (total1, i2))
+  else ok (done total)
+
+/-- [strop_kernel::edit::sum_span_lens]: loop 0:
+    Source: 'crates/strop-kernel/src/edit.rs', lines 75:4-78:5 -/
+@[rust_loop]
+def edit.sum_span_lens_loop
+  (spans : Slice (Std.Usize × Std.Usize)) (n : Std.Usize) (total : Std.Usize)
+  (i : Std.Usize) :
+  Result Std.Usize
+  := do
+  loop
+    (fun (total1, i1) => edit.sum_span_lens_loop.body spans n total1 i1)
+    (total, i)
+
+/-- [strop_kernel::edit::sum_span_lens]:
+    Source: 'crates/strop-kernel/src/edit.rs', lines 72:0-80:1 -/
+@[reducible]
+def edit.sum_span_lens
+  (spans : Slice (Std.Usize × Std.Usize)) (n : Std.Usize) :
+  Result Std.Usize
+  := do
+  edit.sum_span_lens_loop spans n 0#usize 0#usize
+
+/-- [strop_kernel::edit::copy_bytes]: loop body 0:
+    Source: 'crates/strop-kernel/src/edit.rs', lines 85:4-88:5 -/
+@[rust_loop_body]
+def edit.copy_bytes_loop.body
+  (src : Slice Std.U8) (dst : alloc.vec.Vec Std.U8) (i : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec Std.U8) × Std.Usize) (alloc.vec.Vec
+    Std.U8))
+  := do
+  let i1 := Slice.len src
+  if i < i1
+  then
+    let i2 ← Slice.index_usize src i
+    let dst1 ← alloc.vec.Vec.push dst i2
+    let i3 ← i + 1#usize
+    ok (cont (dst1, i3))
+  else ok (done dst)
+
+/-- [strop_kernel::edit::copy_bytes]: loop 0:
+    Source: 'crates/strop-kernel/src/edit.rs', lines 85:4-88:5 -/
+@[rust_loop]
+def edit.copy_bytes_loop
+  (src : Slice Std.U8) (dst : alloc.vec.Vec Std.U8) (i : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  loop
+    (fun (dst1, i1) => edit.copy_bytes_loop.body src dst1 i1)
+    (dst, i)
+
+/-- [strop_kernel::edit::copy_bytes]:
+    Source: 'crates/strop-kernel/src/edit.rs', lines 83:0-89:1 -/
+@[reducible]
+def edit.copy_bytes
+  (src : Slice Std.U8) (dst : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  edit.copy_bytes_loop src dst 0#usize
+
+/-- [strop_kernel::edit::splice_payload_slice]:
+    Source: 'crates/strop-kernel/src/edit.rs', lines 92:0-112:1 -/
+def edit.splice_payload_slice
+  (cur : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize)
+  (payload : Slice Std.U8) (span : (Std.Usize × Std.Usize))
+  (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let (p_start, i) := span
+  let i1 := Slice.len payload
+  let p_start1 ← if p_start <= i1
+                   then ok p_start
+                   else ok (Slice.len payload)
+  let p_end_raw ← lift (core.num.Usize.saturating_add p_start1 i)
+  let i2 := Slice.len payload
+  let p_end ←
+    if p_end_raw <= i2
+    then ok p_end_raw
+    else ok (Slice.len payload)
+  let s ←
+    core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
+      Std.U8) payload { start := p_start1, «end» := p_end }
+  edit.splice cur start «end» s out
+
+/-- [strop_kernel::edit::apply_batch]: loop body 0:
+    Source: 'crates/strop-kernel/src/edit.rs', lines 137:4-144:5
+    Visibility: public -/
+@[rust_loop_body]
+def edit.apply_batch_loop.body
+  (ranges : Slice (Std.Usize × Std.Usize)) (payload : Slice Std.U8)
+  (spans : Slice (Std.Usize × Std.Usize)) (cur : alloc.vec.Vec Std.U8)
+  (k : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec Std.U8) × Std.Usize) (alloc.vec.Vec
+    Std.U8))
+  := do
+  if k > 0#usize
+  then
+    let k1 ← k - 1#usize
+    let range ← Slice.index_usize ranges k1
+    let span ← Slice.index_usize spans k1
+    let s := alloc.vec.Vec.deref cur
+    let (i, i1) := range
+    let next ←
+      edit.splice_payload_slice s i i1 payload span (alloc.vec.Vec.new Std.U8)
+    ok (cont (next, k1))
+  else ok (done cur)
+
+/-- [strop_kernel::edit::apply_batch]: loop 0:
+    Source: 'crates/strop-kernel/src/edit.rs', lines 137:4-144:5
+    Visibility: public -/
+@[rust_loop]
+def edit.apply_batch_loop
+  (ranges : Slice (Std.Usize × Std.Usize)) (payload : Slice Std.U8)
+  (spans : Slice (Std.Usize × Std.Usize)) (cur : alloc.vec.Vec Std.U8)
+  (k : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  loop
+    (fun (cur1, k1) => edit.apply_batch_loop.body ranges payload spans cur1 k1)
+    (cur, k)
+
+/-- [strop_kernel::edit::apply_batch]:
+    Source: 'crates/strop-kernel/src/edit.rs', lines 117:0-146:1
+    Visibility: public -/
+def edit.apply_batch
+  (text : Slice Std.U8) (ranges : Slice (Std.Usize × Std.Usize))
+  (payload : Slice Std.U8) (spans : Slice (Std.Usize × Std.Usize))
+  (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i := Slice.len ranges
+  let i1 := Slice.len spans
+  let n ← if i < i1
+            then ok (Slice.len ranges)
+            else ok (Slice.len spans)
+  let added ← edit.sum_span_lens spans n
+  let bound ← core.num.Usize.MAX >>> 3#i32
+  let i2 := alloc.vec.Vec.len out
+  if i2 >= bound
+  then ok out
+  else
+    let i3 := Slice.len text
+    if i3 >= bound
+    then ok out
+    else
+      if added >= bound
+      then ok out
+      else
+        let i4 := Slice.len text
+        let i5 ← i4 + added
+        if i5 >= bound
+        then ok out
+        else
+          let cur ← edit.copy_bytes text (alloc.vec.Vec.new Std.U8)
+          let cur1 ← edit.apply_batch_loop ranges payload spans cur n
+          let s := alloc.vec.Vec.deref cur1
+          edit.copy_bytes s out
+
 /-- [strop_kernel::editmap::map_position]:
     Source: 'crates/strop-kernel/src/editmap.rs', lines 36:0-44:1
     Visibility: public -/
@@ -1606,17 +1973,6 @@ def intervals.most (a : Std.Usize) (b : Std.Usize) : Result Std.Usize := do
   if a < b
   then ok b
   else ok a
-
-/-- [strop_kernel::roomy]:
-    Source: 'crates/strop-kernel/src/lib.rs', lines 36:0-39:1 -/
-def roomy
-  (out_len : Std.Usize) (a : Std.Usize) (b : Std.Usize) : Result Bool := do
-  let bound ← core.num.Usize.MAX >>> 3#i32
-  if out_len < bound
-  then if a < bound
-       then ok (b < bound)
-       else ok false
-  else ok false
 
 /-- [strop_kernel::intervals::project]: loop body 0:
     Source: 'crates/strop-kernel/src/intervals.rs', lines 56:4-67:5
