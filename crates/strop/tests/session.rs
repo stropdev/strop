@@ -13,7 +13,8 @@ use std::{
     time::{Duration, Instant},
 };
 use strop_bridge::{
-    codec, input::*, ByeKind, Capability, Client, Frame, Hello, Run, Server, PROTOCOL,
+    codec, frames::Mirror, input::*, ByeKind, Capability, Client, ColorDepth, Frame, Hello, Server,
+    PROTOCOL,
 };
 
 fn strop_bin() -> PathBuf {
@@ -87,7 +88,7 @@ impl Drop for Serve {
 struct Window {
     child: Child,
     messages: mpsc::Receiver<io::Result<Server>>,
-    rows: Vec<Vec<Run>>,
+    mirror: Mirror,
     /// The first frame of this connection: its sequence number and how many rows it carried.
     opening: Option<(u64, usize)>,
 }
@@ -126,7 +127,7 @@ impl Window {
         let mut window = Self {
             child,
             messages,
-            rows: Vec::new(),
+            mirror: Mirror::new(),
             opening: None,
         };
         assert!(matches!(
@@ -163,31 +164,23 @@ impl Window {
         }
     }
     fn apply(&mut self, frame: Frame) {
-        let (cols, rows) = frame.size;
-        self.rows.resize(rows.into(), Vec::new());
         self.opening.get_or_insert((frame.seq, frame.rows.len()));
-        for (i, runs) in frame.rows {
-            assert_eq!(
-                runs.iter().map(|run| usize::from(run.0)).sum::<usize>(),
-                usize::from(cols)
-            );
-            self.rows[usize::from(i)] = runs;
-        }
+        let seq = self.mirror.apply(frame).expect("valid bridge frame");
         // the session may have closed already (it said Bye after this frame)
         let _ = codec::send(
             self.child.stdin.as_mut().unwrap(),
-            &Client::FrameAck { seq: frame.seq },
+            &Client::FrameAck { seq },
         );
     }
     /// Read until the screen satisfies `condition`.
-    fn until(&mut self, what: &str, condition: impl Fn(&[Vec<Run>]) -> bool) {
+    fn until(&mut self, what: &str, condition: impl Fn(&Mirror) -> bool) {
         let deadline = Instant::now() + Duration::from_secs(20);
         loop {
             assert!(Instant::now() < deadline, "never saw {what}");
             match self.recv() {
                 Server::Frame(frame) => {
                     self.apply(frame);
-                    if condition(&self.rows) {
+                    if condition(&self.mirror) {
                         return;
                     }
                 }
@@ -196,7 +189,7 @@ impl Window {
         }
     }
     fn shows(&mut self, text: &str) {
-        self.until(text, |rows| contains(rows, text));
+        self.until(text, |mirror| contains(mirror, text));
     }
     /// The next message that is not a frame, acknowledging frames on the way.
     fn next_bye(&mut self) -> strop_bridge::Bye {
@@ -209,13 +202,8 @@ impl Window {
         }
     }
 }
-fn contains(rows: &[Vec<Run>], needle: &str) -> bool {
-    rows.iter().any(|row| {
-        row.iter()
-            .map(|run| run.1.repeat(run.0.into()))
-            .collect::<String>()
-            .contains(needle)
-    })
+fn contains(mirror: &Mirror, needle: &str) -> bool {
+    (0..mirror.rows().len()).any(|row| mirror.row_text(row).contains(needle))
 }
 
 const DETACH: &[Capability] = &[Capability::Detach, Capability::Title];
@@ -227,7 +215,7 @@ fn detach_then_reattach_keeps_buffer_undo_and_registers() {
     let env = Env::new();
     let serve = Serve::start(&env, "work", &[]);
     let mut first = Window::attach(&env, "work", DETACH);
-    first.until("an empty buffer", |rows| !rows.is_empty());
+    first.until("an empty buffer", |m| !m.rows().is_empty());
     first.chars("ihello");
     first.key(KeyCode::Escape);
     first.chars("\"ayy");
@@ -285,7 +273,8 @@ fn a_second_attach_takes_over_and_a_refused_one_does_not() {
     let old = Hello {
         protocol: 1,
         lowest: 1,
-        capabilities: vec![],
+        cap_bits: 0,
+        color_depth: ColorDepth::TrueColor,
         strop_version: "0".into(),
     };
     codec::send(&mut raw, &Client::Hello(old)).unwrap();

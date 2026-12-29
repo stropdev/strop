@@ -13,14 +13,15 @@ use std::{
 use strop_bridge::{
     clipboard::{next_chunk, Assembly, CHUNK, MAX_TOTAL},
     codec,
+    frames::Mirror,
     input::*,
-    ByeKind, Capability, Client, Frame, Hello, Run, Server,
+    ByeKind, Capability, Client, Frame, Hello, Server,
 };
 
 struct Peer {
     child: Child,
     messages: mpsc::Receiver<io::Result<Server>>,
-    rows: Vec<Vec<Run>>,
+    mirror: Mirror,
 }
 impl Drop for Peer {
     fn drop(&mut self) {
@@ -62,7 +63,7 @@ impl Peer {
         let mut peer = Self {
             child,
             messages,
-            rows: Vec::new(),
+            mirror: Mirror::new(),
         };
         assert!(matches!(peer.recv(), Server::Hello(_)));
         peer.send(Client::Hello(Hello::local(capabilities)));
@@ -94,20 +95,11 @@ impl Peer {
         }
     }
     fn apply(&mut self, frame: Frame) {
-        let (_, rows) = frame.size;
-        self.rows.resize(rows.into(), Vec::new());
-        for (i, runs) in frame.rows {
-            self.rows[usize::from(i)] = runs;
-        }
-        self.send(Client::FrameAck { seq: frame.seq });
+        let seq = self.mirror.apply(frame).expect("valid bridge frame");
+        self.send(Client::FrameAck { seq });
     }
     fn shows(&self, needle: &str) -> bool {
-        self.rows.iter().any(|row| {
-            row.iter()
-                .map(|run| run.1.repeat(run.0.into()))
-                .collect::<String>()
-                .contains(needle)
-        })
+        (0..self.mirror.rows().len()).any(|row| self.mirror.row_text(row).contains(needle))
     }
     /// Frames until the screen shows `needle`; any other message is handed to `other`.
     fn until_shows(&mut self, needle: &str, mut other: impl FnMut(&mut Self, Server)) {

@@ -89,7 +89,7 @@ fn hello_fields(hello: &crate::Hello) -> Map<String, Value> {
     with(
         "Hello",
         json!({ "protocol": hello.protocol, "lowest": hello.lowest,
-                "capabilities": hello.capabilities }),
+                "capabilities": hello.capability_names() }),
     )
 }
 /// The kind of a `Bye`; its detail is shown, never logged.

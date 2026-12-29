@@ -1,6 +1,7 @@
 //! The `--ui-stdio` runner: the scenario's inputs go over the bridge, and each
 //! `frame` line waits until the painted grid is the headless one.
 use crate::scenario::{Dirs, Observed, Op, Scenario};
+use ratatui::{buffer::Buffer, layout::Rect, style::Style};
 use std::{
     io::{self, BufReader},
     process::{Child, Command, Stdio},
@@ -8,13 +9,15 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
-use strop_bridge::{codec, Client, ClipboardError, Frame, Hello, Run, Server, PROTOCOL};
+use strop_bridge::{
+    codec, frames::Mirror, CellSpan, Client, ClipboardError, Frame, Hello, Run, Server, StyleEntry,
+    PROTOCOL,
+};
 
 struct Peer {
     child: Child,
     messages: mpsc::Receiver<io::Result<Server>>,
-    rows: Vec<Vec<Run>>,
-    cursor: Option<(u16, u16)>,
+    mirror: Mirror,
     style: Option<strop_bridge::CursorShape>,
     copied: Vec<String>,
     reply: Option<String>,
@@ -25,6 +28,42 @@ impl Drop for Peer {
         let _ = self.child.kill();
         let _ = self.child.wait();
     }
+}
+
+fn expand_span_row(spans: &[CellSpan]) -> Vec<(String, StyleEntry)> {
+    let mut cells = Vec::new();
+    for span in spans {
+        if span.text.is_empty() {
+            for _ in 0..span.cell_width {
+                cells.push((" ".to_owned(), span.style));
+            }
+        } else if span.cell_width == 1 {
+            cells.push((span.text.clone(), span.style));
+        } else {
+            let mut buf = Buffer::empty(Rect::new(0, 0, span.cell_width, 1));
+            buf.set_string(0, 0, &span.text, Style::default());
+            for x in 0..span.cell_width {
+                cells.push((buf[(x, 0)].symbol().to_owned(), span.style));
+            }
+        }
+    }
+    cells
+}
+
+fn expand_run_row(runs: &[Run]) -> Vec<(String, StyleEntry)> {
+    let mut cells = Vec::new();
+    for Run(count, symbol, fg, bg, underline, modifiers, _) in runs {
+        let style = StyleEntry {
+            fg: *fg,
+            bg: *bg,
+            underline: *underline,
+            modifiers: *modifiers,
+        };
+        for _ in 0..*count {
+            cells.push((symbol.clone(), style));
+        }
+    }
+    cells
 }
 
 impl Peer {
@@ -65,8 +104,7 @@ impl Peer {
         let mut peer = Self {
             child,
             messages,
-            rows: Vec::new(),
-            cursor: None,
+            mirror: Mirror::new(),
             style: None,
             copied: Vec::new(),
             reply: scenario.reply.clone(),
@@ -82,7 +120,7 @@ impl Peer {
         peer
     }
     fn send(&mut self, msg: Client) {
-        // A session that has ended (a gap: #436 ends it) leaves a closed pipe.
+        // A session that has ended leaves a closed pipe.
         let _ = codec::send(self.child.stdin.as_mut().unwrap(), &msg);
     }
     fn next(&mut self, wait: Duration) -> Result<Server, String> {
@@ -97,7 +135,7 @@ impl Peer {
     /// the clipboard, and returning how the session stands.
     fn pump(&mut self, wait: Duration) -> Result<(), String> {
         match self.next(wait)? {
-            Server::Frame(frame) => self.apply(frame),
+            Server::Frame(frame) => self.apply(frame)?,
             Server::ClipboardRead { id } => {
                 let result = self.reply.clone().ok_or(ClipboardError::Unavailable);
                 self.send(Client::ClipboardReply { id, result });
@@ -118,56 +156,52 @@ impl Peer {
         }
         Ok(())
     }
-    fn apply(&mut self, frame: Frame) {
-        let (cols, rows) = frame.size;
-        self.rows.resize(rows.into(), Vec::new());
-        for (i, runs) in frame.rows {
-            assert_eq!(
-                runs.iter().map(|run| usize::from(run.0)).sum::<usize>(),
-                usize::from(cols)
-            );
-            self.rows[usize::from(i)] = runs;
-        }
-        self.cursor = frame.cursor;
-        self.style = Some(frame.cursor_style.shape);
-        self.send(Client::FrameAck { seq: frame.seq });
+    fn apply(&mut self, frame: Frame) -> Result<(), String> {
+        let seq = self.mirror.apply(frame).map_err(|e| e.to_string())?;
+        self.style = Some(self.mirror.cursor_style().shape);
+        self.send(Client::FrameAck { seq });
+        Ok(())
     }
-    fn row_text(runs: &[Run]) -> String {
-        runs.iter()
-            .map(|run| run.1.repeat(run.0.into()))
-            .collect::<String>()
-            .trim_end()
-            .to_owned()
+    fn row_texts(&self) -> Vec<String> {
+        (0..self.mirror.rows().len())
+            .map(|row| self.mirror.row_text(row).trim_end().to_owned())
+            .collect()
+    }
+    fn expanded_cells(&self) -> Vec<Vec<(String, StyleEntry)>> {
+        self.mirror
+            .rows()
+            .iter()
+            .map(|row| expand_span_row(row))
+            .collect()
     }
     fn matches(&self, want: &Observed, text_only: bool) -> bool {
         if text_only {
-            return self
-                .rows
-                .iter()
-                .map(|r| Self::row_text(r))
-                .eq(want.rows.iter().cloned());
+            return self.row_texts() == want.rows;
         }
-        self.rows == want.cells && self.cursor == want.cursor
+        if self.mirror.cursor() != want.cursor || self.mirror.rows().len() != want.cells.len() {
+            return false;
+        }
+        self.mirror
+            .rows()
+            .iter()
+            .zip(&want.cells)
+            .all(|(got, want)| expand_span_row(got) == expand_run_row(want))
     }
 }
 
 /// What only the bridge's cells can show: the cell a wide glyph covers is painted with the
 /// glyph's own background (`#! wide-cells-share-background`).
-fn check_cells(scenario: &Scenario, cells: &[Vec<Run>]) -> Result<(), String> {
+fn check_cells(scenario: &Scenario, cells: &[Vec<(String, StyleEntry)>]) -> Result<(), String> {
     if !scenario.wide_cells_share_background {
         return Ok(());
     }
-    for (row, runs) in cells.iter().enumerate() {
-        let flat: Vec<(&str, u32)> = runs
-            .iter()
-            .flat_map(|run| std::iter::repeat_n((run.1.as_str(), run.3), usize::from(run.0)))
-            .collect();
+    for (row, flat) in cells.iter().enumerate() {
         for (column, pair) in flat.windows(2).enumerate() {
-            let (glyph, background) = pair[0];
-            if ratatui::text::Span::raw(glyph).width() == 2 && pair[1].1 != background {
+            let (glyph, style) = &pair[0];
+            if ratatui::text::Span::raw(glyph.as_str()).width() == 2 && pair[1].1.bg != style.bg {
                 return Err(format!(
-                    "row {row}, column {column}: the cell {glyph:?} covers has background {}, not {background}",
-                    pair[1].1
+                    "row {row}, column {column}: the cell {glyph:?} covers has background {}, not {}",
+                    pair[1].1.bg, style.bg
                 ));
             }
         }
@@ -191,11 +225,7 @@ fn run(scenario: &Scenario) -> Result<(), String> {
     let mut peer = Peer::start(scenario, &dirs);
     let ready = scenario.ready_marker();
     let deadline = Instant::now() + Duration::from_secs(60);
-    while !peer
-        .rows
-        .iter()
-        .any(|row| Peer::row_text(row).contains(&ready))
-    {
+    while !peer.row_texts().iter().any(|row| row.contains(&ready)) {
         let left = deadline.saturating_duration_since(Instant::now());
         if left.is_zero() {
             return Err(format!(
@@ -220,16 +250,10 @@ fn run(scenario: &Scenario) -> Result<(), String> {
                 if scenario.bridge_only {
                     let deadline = Instant::now() + Duration::from_secs(60);
                     loop {
-                        let text = peer
-                            .rows
-                            .iter()
-                            .map(|r| Peer::row_text(r))
-                            .collect::<Vec<_>>()
-                            .join("\n");
-                        let sized = scenario.size.is_none_or(|(columns, rows)| {
-                            peer.rows.len() == usize::from(rows)
-                                && peer.rows[0].iter().map(|run| run.0).sum::<u16>() == columns
-                        });
+                        let text = peer.row_texts().join("\n");
+                        let sized = scenario
+                            .size
+                            .is_none_or(|(columns, rows)| peer.mirror.size() == (columns, rows));
                         if sized
                             && scenario
                                 .expect
@@ -238,8 +262,8 @@ fn run(scenario: &Scenario) -> Result<(), String> {
                         {
                             last = Some(Observed {
                                 rows: Vec::new(),
-                                cells: peer.rows.clone(),
-                                cursor: peer.cursor,
+                                cells: Vec::new(),
+                                cursor: peer.mirror.cursor(),
                             });
                             break;
                         }
@@ -254,7 +278,7 @@ fn run(scenario: &Scenario) -> Result<(), String> {
                     }
                     continue;
                 }
-                // The window's cells give a covered cell its glyph's colours (#437); the
+                // The bridge's spans give a covered cell its glyph's colours (#437); the
                 // headless observation is the tape's and does not.
                 let mut want = oracle[*number - 1].clone();
                 strop_server::extend_covered_cells(&mut want.cells);
@@ -267,17 +291,19 @@ fn run(scenario: &Scenario) -> Result<(), String> {
                         peer.pump(left)
                     };
                     if let Err(why) = pumped {
-                        let got: Vec<String> =
-                            peer.rows.iter().map(|r| Peer::row_text(r)).collect();
+                        let got = peer.row_texts();
+                        let got_cells = peer.expanded_cells();
+                        let want_cells: Vec<_> =
+                            want.cells.iter().map(|r| expand_run_row(r)).collect();
                         return Err(format!(
                             "frame {number}: the bridge never painted the headless cells ({why}; cursor {:?}, want {:?})\n{}",
-                            peer.cursor,
+                            peer.mirror.cursor(),
                             want.cursor,
                             {
                                 let text = crate::scenario::first_row_difference(&want.rows, &got);
-                                let style = (0..want.cells.len().max(peer.rows.len()))
-                                    .find(|&i| want.cells.get(i) != peer.rows.get(i))
-                                    .map(|i| format!("\nfirst differing cells, row {i}:\n  want {:?}\n  got  {:?}", want.cells.get(i), peer.rows.get(i)))
+                                let style = (0..want_cells.len().max(got_cells.len()))
+                                    .find(|&i| want_cells.get(i) != got_cells.get(i))
+                                    .map(|i| format!("\nfirst differing cells, row {i}:\n  want {:?}\n  got  {:?}", want_cells.get(i), got_cells.get(i)))
                                     .unwrap_or_default();
                                 format!("{text}{style}")
                             }
@@ -292,7 +318,7 @@ fn run(scenario: &Scenario) -> Result<(), String> {
         scenario.check_expectations(&last.expect("a frame"))?;
     }
     if !scenario.text_only {
-        check_cells(scenario, &peer.rows)?;
+        check_cells(scenario, &peer.expanded_cells())?;
     }
     if let Some(shape) = &scenario.cursor_style {
         if peer
@@ -338,7 +364,7 @@ fn run(scenario: &Scenario) -> Result<(), String> {
         let left = deadline.saturating_duration_since(Instant::now());
         match peer.next(left) {
             Ok(Server::Bye(_)) => peer.ended = true,
-            Ok(Server::Frame(frame)) => peer.apply(frame),
+            Ok(Server::Frame(frame)) => peer.apply(frame)?,
             Ok(Server::SetClipboard { text }) => peer.copied.push(text),
             Ok(_) => {}
             Err(_) => break,

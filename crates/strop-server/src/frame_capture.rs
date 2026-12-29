@@ -11,7 +11,7 @@ use serde_json::json;
 use std::hash::{Hash, Hasher};
 use std::io;
 use std::time::Instant;
-use strop_bridge::{cell, Run};
+use strop_bridge::{cell, CellSpan, Run, StyleEntry};
 use strop_host::trace::{enabled, record, EventKind};
 
 /// Paint one frame onto `terminal` with `draw` and hand back the cells and
@@ -28,6 +28,119 @@ pub fn paint<B: Backend, T>(
         Some(Err(error)) => Err(error),
         None => Err(io::Error::other("the terminal did not run the frame step")),
     }
+}
+
+/// Build Protocol 3 styled-span rows directly from a painted `ratatui::buffer::Buffer`.
+///
+/// Adjacent spaces with identical style collapse into a blank RLE span (`text.is_empty()`),
+/// except short interior runs (`<= 12` spaces) sandwiched inside an active text span of the
+/// same style. Wide glyphs occupy `w >= 2` columns directly in `cell_width` so covered
+/// trailing cells inherit the glyph's `StyleEntry` without synthetic continuation cells
+/// (`BRIDGE-14`). Multi-scalar grapheme clusters stay in their own span so
+/// `Frame::cap_symbols` can cap clusters without splitting merged text runs.
+pub(crate) fn frame_spans(
+    grid: &ratatui::buffer::Buffer,
+    area: ratatui::layout::Rect,
+) -> Vec<Vec<CellSpan>> {
+    (area.y..area.bottom())
+        .map(|y| encode_row_spans(grid, area, y))
+        .collect()
+}
+
+fn cell_style(cell: &ratatui::buffer::Cell) -> StyleEntry {
+    StyleEntry {
+        fg: wire_color(cell.fg).encode(),
+        bg: wire_color(cell.bg).encode(),
+        underline: wire_color(cell.underline_color).encode(),
+        modifiers: wire_style(cell.modifier).encode(),
+    }
+}
+
+fn encode_row_spans(
+    grid: &ratatui::buffer::Buffer,
+    area: ratatui::layout::Rect,
+    y: u16,
+) -> Vec<CellSpan> {
+    let mut spans: Vec<CellSpan> = Vec::new();
+    let mut prev_mergeable = false;
+    let mut x = area.x;
+    while x < area.right() {
+        let cell = &grid[(x, y)];
+        let style = cell_style(cell);
+        let sym = cell.symbol();
+        if sym == " " || sym.is_empty() {
+            let mut end = x + 1;
+            while end < area.right() {
+                let next = &grid[(end, y)];
+                let next_sym = next.symbol();
+                if (next_sym == " " || next_sym.is_empty()) && cell_style(next) == style {
+                    end += 1;
+                } else {
+                    break;
+                }
+            }
+            let count = end - x;
+            let sandwiched_same_style = end < area.right() && {
+                let after = &grid[(end, y)];
+                let after_sym = after.symbol();
+                cell_style(after) == style && after_sym.chars().count() == 1 && after_sym != " "
+            };
+            if prev_mergeable && count <= 12 && sandwiched_same_style {
+                if let Some(prev) = spans.last_mut() {
+                    if prev.style == style
+                        && prev.text.len().saturating_add(usize::from(count))
+                            <= usize::from(u16::MAX)
+                    {
+                        for _ in 0..count {
+                            prev.text.push(' ');
+                        }
+                        prev.cell_width = prev.cell_width.saturating_add(count);
+                        x = end;
+                        continue;
+                    }
+                }
+            }
+            spans.push(CellSpan {
+                style,
+                cell_width: count,
+                text: String::new(),
+            });
+            prev_mergeable = false;
+            x = end;
+            continue;
+        }
+        let max_w = usize::from(area.right() - x);
+        let w = ratatui::text::Span::raw(sym).width().clamp(1, max_w) as u16;
+        let single_scalar = sym.chars().count() == 1;
+        if single_scalar && prev_mergeable {
+            if let Some(prev) = spans.last_mut() {
+                if prev.style == style
+                    && prev.text.len().saturating_add(sym.len()) <= usize::from(u16::MAX)
+                {
+                    prev.text.push_str(sym);
+                    prev.cell_width = prev.cell_width.saturating_add(w);
+                    x += w;
+                    continue;
+                }
+            }
+        }
+        let mut text = sym.to_owned();
+        if text.len() > usize::from(u16::MAX) {
+            let mut end = usize::from(u16::MAX);
+            while end > 0 && !text.is_char_boundary(end) {
+                end -= 1;
+            }
+            text.truncate(end);
+        }
+        spans.push(CellSpan {
+            style,
+            cell_width: w,
+            text,
+        });
+        prev_mergeable = single_scalar;
+        x += w;
+    }
+    spans
 }
 
 /// Row runs retain every cell property without repeating the blank viewport.

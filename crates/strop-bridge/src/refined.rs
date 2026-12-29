@@ -21,7 +21,7 @@ impl GridRows {
 pub struct ProtocolVersion(u32);
 
 impl ProtocolVersion {
-    pub const CURRENT: Self = Self::lit::<2>();
+    pub const CURRENT: Self = Self::lit::<3>();
 }
 
 #[cfg(test)]

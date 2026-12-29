@@ -229,8 +229,7 @@ fn paint(
         .cursor
         .ok_or_else(|| io::Error::other("paint before initial host outputs"))?;
     let text_input = frame_facts.text_input;
-    let mut rows = frame_capture::frame_observation(grid, grid.area);
-    frame_capture::extend_covered_cells(&mut rows);
+    let rows = frame_capture::frame_spans(grid, grid.area);
     let facts = facts(session, host).only(agreed);
     Ok(Grid {
         size: (grid.area.width, grid.area.height),

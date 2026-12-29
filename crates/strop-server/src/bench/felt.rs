@@ -21,7 +21,7 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use strop_bridge::{codec, input::Input, Client, Frame, Hello, Run, Server};
+use strop_bridge::{codec, input::Input, Client, Frame, Hello, Server, StyledSpan};
 
 use super::{Fixture, Op};
 
@@ -177,9 +177,9 @@ fn marked_text(lines: usize, cells: usize, marks: usize) -> String {
 
 // A capped frame carries a prefix of each grapheme (#436). Its wire size
 // is not a lower bound on the amount of text that reached the screen.
-fn has_marked_text(rows: &[(u16, Vec<Run>)]) -> bool {
+fn has_marked_text(rows: &[(u16, Vec<StyledSpan>)]) -> bool {
     rows.iter()
-        .any(|(_, runs)| runs.iter().any(|run| run.1.starts_with("a\u{0301}")))
+        .any(|(_, spans)| spans.iter().any(|span| span.text.starts_with("a\u{0301}")))
 }
 
 fn bridge_at(cols: u16, rows: u16, marks: usize) -> io::Result<()> {
@@ -249,11 +249,15 @@ fn bridge_at(cols: u16, rows: u16, marks: usize) -> io::Result<()> {
 
 #[test]
 fn a_capped_grapheme_identifies_the_fixture_but_a_blank_or_plain_grid_does_not() {
-    let run = |symbol: &str| Run(1, symbol.into(), 0, 0, 0, 0, false);
-    assert!(!has_marked_text(&[(0, vec![run(" "), run("a")])]));
+    let span = |symbol: &str| StyledSpan {
+        style_idx: 0,
+        cell_width: 1,
+        text: symbol.into(),
+    };
+    assert!(!has_marked_text(&[(0, vec![span(""), span("a")])]));
     assert!(has_marked_text(&[
-        (0, vec![run(" ")]),
-        (1, vec![run(" "), run("a\u{0301}\u{0301}")]),
+        (0, vec![span("")]),
+        (1, vec![span(""), span("a\u{0301}\u{0301}")]),
     ]));
 }
 

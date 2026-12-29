@@ -1,11 +1,11 @@
-use serde::{de::DeserializeOwned, Serialize};
 use std::{fmt::Debug, io::ErrorKind};
 use strop_bridge::{
     codec::*,
     frames::{Frames, Grid},
     *,
 };
-fn roundtrip<M: Serialize + DeserializeOwned + Debug + PartialEq>(message: M) {
+
+fn roundtrip<M: WireMessage + Debug + PartialEq>(message: M) {
     let packet = encode(&message).unwrap();
     assert_eq!(
         u32::from_le_bytes(packet[..4].try_into().unwrap()) as usize,
@@ -13,12 +13,28 @@ fn roundtrip<M: Serialize + DeserializeOwned + Debug + PartialEq>(message: M) {
     );
     assert_eq!(receive::<M>(&mut packet.as_slice()).unwrap(), Some(message));
 }
+
+fn default_style() -> StyleEntry {
+    StyleEntry {
+        fg: 0,
+        bg: 1,
+        underline: 2,
+        modifiers: 3,
+    }
+}
+
 fn grid(lines: &[&str]) -> Grid {
     Grid {
         size: (1, lines.len() as u16),
         rows: lines
             .iter()
-            .map(|line| vec![Run(1, (*line).into(), 0, 1, 2, 3, false)])
+            .map(|line| {
+                vec![CellSpan {
+                    style: default_style(),
+                    cell_width: 1,
+                    text: (*line).into(),
+                }]
+            })
             .collect(),
         cursor: Some((0, 0)),
         cursor_style: CursorStyle {
@@ -34,18 +50,84 @@ fn grid(lines: &[&str]) -> Grid {
         facts: Facts::default(),
     }
 }
+
 #[test]
-fn every_v1_message_is_framed_and_roundtrips() {
+fn every_v3_message_is_framed_and_roundtrips() {
     for msg in [
-        Client::Hello(Hello::local(&[Capability::Title])),
+        Client::Hello(
+            Hello::local(&[Capability::Title, Capability::Osc52Clipboard])
+                .with_color_depth(ColorDepth::Ansi256),
+        ),
         Client::Bye(Bye::new(ByeKind::Mismatch, "mismatch")),
+        Client::Input(input::Input::Key(input::KeyEvent {
+            code: input::KeyCode::Char('字'),
+            modifiers: input::Modifiers {
+                shift: true,
+                control: true,
+                alt: false,
+                super_key: true,
+                hyper: false,
+                meta: true,
+            },
+            kind: input::KeyKind::Repeat,
+            state: input::KeyState {
+                keypad: true,
+                caps_lock: false,
+                num_lock: true,
+            },
+        })),
+        Client::Input(input::Input::Key(input::KeyEvent {
+            code: input::KeyCode::Function(12),
+            modifiers: Default::default(),
+            kind: input::KeyKind::Press,
+            state: Default::default(),
+        })),
+        Client::Input(input::Input::Key(input::KeyEvent {
+            code: input::KeyCode::Media(input::MediaKey::PlayPause),
+            modifiers: Default::default(),
+            kind: input::KeyKind::Release,
+            state: Default::default(),
+        })),
+        Client::Input(input::Input::Key(input::KeyEvent {
+            code: input::KeyCode::Modifier(input::ModifierKey::IsoLevel5Shift),
+            modifiers: Default::default(),
+            kind: input::KeyKind::Press,
+            state: Default::default(),
+        })),
         Client::Input(input::Input::Text("é".into())),
+        Client::Input(input::Input::Paste("line1\nline2".into())),
+        Client::Input(input::Input::Mouse(input::MouseEvent {
+            kind: input::MouseKind::Drag(input::MouseButton::Middle),
+            column: 42,
+            row: 19,
+            modifiers: input::Modifiers {
+                alt: true,
+                ..Default::default()
+            },
+            clicks: 2,
+        })),
+        Client::Input(input::Input::Mouse(input::MouseEvent {
+            kind: input::MouseKind::Wheel(input::Wheel::Left),
+            column: 1,
+            row: 2,
+            modifiers: Default::default(),
+            clicks: 1,
+        })),
         Client::Resize { cols: 10, rows: 40 },
         Client::Focus(true),
+        Client::Focus(false),
         Client::FrameAck { seq: 9 },
         Client::ClipboardReply {
             id: 1,
             result: Ok("abc".into()),
+        },
+        Client::ClipboardReply {
+            id: 2,
+            result: Err(ClipboardError::Unavailable),
+        },
+        Client::ClipboardReply {
+            id: 3,
+            result: Err(ClipboardError::TooLarge),
         },
         Client::ClipboardReply {
             id: 7,
@@ -60,9 +142,11 @@ fn every_v1_message_is_framed_and_roundtrips() {
         roundtrip(msg);
     }
     let mut flow = Frames::default();
-    flow.offer(grid(&["字"]), false);
+    let mut g = grid(&["字"]);
+    g.facts = facts("note.rs", true);
+    flow.offer(g, false);
     for msg in [
-        Server::Hello(Hello::local(&[])),
+        Server::Hello(Hello::local(&[]).with_color_depth(ColorDepth::Ansi16)),
         Server::Frame(flow.next_frame().unwrap().unwrap()),
         Server::SetClipboard {
             text: "a\nb".into(),
@@ -73,6 +157,7 @@ fn every_v1_message_is_framed_and_roundtrips() {
         roundtrip(msg);
     }
 }
+
 #[test]
 fn clean_eof_truncation_and_oversize_are_distinct() {
     let packet = encode(&Client::Close).unwrap();
@@ -90,45 +175,98 @@ fn clean_eof_truncation_and_oversize_are_distinct() {
             .kind(),
         ErrorKind::FileTooLarge
     );
-    let escaped = Server::SetClipboard {
-        text: "\0".repeat(MAX_PAYLOAD / 4),
+    // Zero-length packet is invalid data.
+    assert_eq!(
+        receive::<Client>(&mut &0u32.to_le_bytes()[..])
+            .unwrap_err()
+            .kind(),
+        ErrorKind::InvalidData
+    );
+    let oversized = Server::SetClipboard {
+        text: "a".repeat(MAX_PAYLOAD),
     };
     assert_eq!(
-        encode(&escaped).unwrap_err().kind(),
+        encode(&oversized).unwrap_err().kind(),
         ErrorKind::FileTooLarge
     );
 }
+
+#[test]
+fn corrupt_tags_utf8_and_trailing_bytes_are_refused() {
+    let raw = |payload: &[u8]| {
+        let mut out = (payload.len() as u32).to_le_bytes().to_vec();
+        out.extend_from_slice(payload);
+        out
+    };
+    // Unknown message tags
+    assert_eq!(
+        receive::<Client>(&mut raw(&[0xff]).as_slice())
+            .unwrap_err()
+            .kind(),
+        ErrorKind::InvalidData
+    );
+    assert_eq!(
+        receive::<Server>(&mut raw(&[0xfe]).as_slice())
+            .unwrap_err()
+            .kind(),
+        ErrorKind::InvalidData
+    );
+    // Trailing garbage after a valid Close (0x15)
+    assert_eq!(
+        receive::<Client>(&mut raw(&[0x15, 0x00]).as_slice())
+            .unwrap_err()
+            .kind(),
+        ErrorKind::InvalidData
+    );
+    // Invalid boolean byte in Focus (0x12)
+    assert_eq!(
+        receive::<Client>(&mut raw(&[0x12, 0x02]).as_slice())
+            .unwrap_err()
+            .kind(),
+        ErrorKind::InvalidData
+    );
+    // Invalid UTF-8 in Open (0x16, len=2, 0xff 0xfe)
+    assert_eq!(
+        receive::<Client>(&mut raw(&[0x16, 2, 0, 0xff, 0xfe]).as_slice())
+            .unwrap_err()
+            .kind(),
+        ErrorKind::InvalidData
+    );
+    // Truncated payload inside an intact length prefix
+    assert_eq!(
+        receive::<Client>(&mut raw(&[0x11, 80, 0]).as_slice())
+            .unwrap_err()
+            .kind(),
+        ErrorKind::InvalidData
+    );
+}
+
 #[test]
 fn diff_is_based_on_the_acknowledged_grid_not_a_skipped_paint() {
     let mut flow = Frames::default();
     flow.offer(grid(&["a", "b"]), false);
     let first = flow.next_frame().unwrap().unwrap();
+    assert!(first.full);
     assert_eq!(first.rows.len(), 2);
     flow.offer(grid(&["x", "c"]), false);
     assert!(flow.next_frame().unwrap().is_none());
     flow.offer(grid(&["x", "b"]), false);
     flow.acknowledge(first.seq).unwrap();
     let latest = flow.next_frame().unwrap().unwrap();
-    assert_eq!(latest.rows, vec![(0, grid(&["x"]).rows.remove(0))]);
+    assert!(!latest.full);
+    assert_eq!(latest.rows.len(), 1);
+    assert_eq!(latest.rows[0].0, 0);
+    assert_eq!(latest.rows[0].1[0].text, "x");
     flow.offer(grid(&["x"]), true);
     flow.offer(grid(&["x", "b"]), true);
     assert!(flow.next_frame().unwrap().is_none());
     flow.acknowledge(latest.seq).unwrap();
     let resized = flow.next_frame().unwrap().unwrap();
+    assert!(resized.full);
     assert_eq!(resized.rows.len(), 2);
     assert!(flow.acknowledge(resized.seq + 1).is_err());
 }
-fn copy(g: &Grid) -> Grid {
-    Grid {
-        size: g.size,
-        rows: g.rows.clone(),
-        cursor: g.cursor,
-        cursor_style: g.cursor_style,
-        focus: g.focus,
-        text_input: g.text_input,
-        facts: g.facts.clone(),
-    }
-}
+
 /// #442: a paint that shows the client nothing new produces no frame; any visible change does.
 #[test]
 fn a_paint_equal_to_the_acknowledged_grid_sends_no_frame() {
@@ -138,7 +276,6 @@ fn a_paint_equal_to_the_acknowledged_grid_sends_no_frame() {
     flow.acknowledge(first.seq).unwrap();
     flow.offer(grid(&["a", "b"]), false);
     assert!(flow.next_frame().unwrap().is_none());
-    // The skipped paint consumed no sequence number.
     let changes: [fn(&mut Grid); 5] = [
         |g| g.cursor = Some((0, 1)),
         |g| g.cursor_style.blinking = false,
@@ -150,7 +287,7 @@ fn a_paint_equal_to_the_acknowledged_grid_sends_no_frame() {
     let mut shown = grid(&["a", "b"]);
     for change in changes {
         change(&mut shown);
-        flow.offer(copy(&shown), false);
+        flow.offer(shown.clone(), false);
         let frame = flow
             .next_frame()
             .unwrap()
@@ -159,43 +296,51 @@ fn a_paint_equal_to_the_acknowledged_grid_sends_no_frame() {
         seq = frame.seq;
         flow.acknowledge(seq).unwrap();
     }
-    // A forced full frame is sent even when nothing differs.
     flow.offer(grid(&["a", "b"]), true);
-    assert_eq!(flow.next_frame().unwrap().unwrap().rows.len(), 2);
+    let forced = flow.next_frame().unwrap().unwrap();
+    assert!(forced.full);
+    assert_eq!(forced.rows.len(), 2);
 }
-/// A JSON string whose encoded payload (quotes included) is exactly `payload` bytes.
-fn text_of_payload(payload: usize) -> String {
-    "a".repeat(payload - 2)
-}
+
 #[test]
 fn a_payload_of_exactly_the_limit_is_accepted_and_one_more_byte_is_refused() {
-    let packet = encode(&text_of_payload(MAX_PAYLOAD)).unwrap();
+    // Server::SetClipboard overhead: 1-byte tag + 4-byte str32 length = 5 bytes.
+    let exact = Server::SetClipboard {
+        text: "a".repeat(MAX_PAYLOAD - 5),
+    };
+    let packet = encode(&exact).unwrap();
     assert_eq!(packet.len(), MAX_PAYLOAD + 4);
-    let back = receive::<String>(&mut packet.as_slice()).unwrap().unwrap();
-    assert_eq!(back.len(), MAX_PAYLOAD - 2);
+    let Some(Server::SetClipboard { text }) = receive::<Server>(&mut packet.as_slice()).unwrap()
+    else {
+        panic!("expected SetClipboard")
+    };
+    assert_eq!(text.len(), MAX_PAYLOAD - 5);
+
+    let one_over = Server::SetClipboard {
+        text: "a".repeat(MAX_PAYLOAD - 4),
+    };
     assert_eq!(
-        encode(&text_of_payload(MAX_PAYLOAD + 1))
-            .unwrap_err()
-            .kind(),
+        encode(&one_over).unwrap_err().kind(),
         ErrorKind::FileTooLarge
     );
+
     // The receiver applies the same limit to the header alone, before reading any payload.
     let header = |len: usize| (len as u32).to_le_bytes();
     assert_eq!(
-        receive::<String>(&mut &header(MAX_PAYLOAD + 1)[..])
+        receive::<Server>(&mut &header(MAX_PAYLOAD + 1)[..])
             .unwrap_err()
             .kind(),
         ErrorKind::FileTooLarge
     );
     // At the limit the header is accepted, so a missing payload is a truncation instead.
     assert_eq!(
-        receive::<String>(&mut &header(MAX_PAYLOAD)[..])
+        receive::<Server>(&mut &header(MAX_PAYLOAD)[..])
             .unwrap_err()
             .kind(),
         ErrorKind::UnexpectedEof
     );
 }
-/// Fails with `kind` on the first `failures` reads, then serves `data`.
+
 struct Flaky<'a> {
     kind: ErrorKind,
     failures: usize,
@@ -210,6 +355,7 @@ impl std::io::Read for Flaky<'_> {
         self.data.read(buf)
     }
 }
+
 #[test]
 fn an_interrupted_read_is_retried_and_any_other_error_is_surfaced() {
     let packet = encode(&Client::Close).unwrap();
@@ -229,12 +375,13 @@ fn an_interrupted_read_is_retried_and_any_other_error_is_surfaced() {
         ErrorKind::BrokenPipe
     );
 }
+
 #[derive(Default)]
-struct Sink {
+struct WriteSink {
     bytes: Vec<u8>,
     flushed_after: Option<usize>,
 }
-impl std::io::Write for Sink {
+impl std::io::Write for WriteSink {
     fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
         self.bytes.extend_from_slice(buf);
         Ok(buf.len())
@@ -244,21 +391,26 @@ impl std::io::Write for Sink {
         Ok(())
     }
 }
+
 #[test]
 fn send_writes_the_exact_packet_then_flushes() {
-    let mut sink = Sink::default();
+    let mut sink = WriteSink::default();
     send(&mut sink, &Client::Focus(true)).unwrap();
     let packet = encode(&Client::Focus(true)).unwrap();
     assert_eq!(sink.bytes, packet);
     assert_eq!(sink.flushed_after, Some(packet.len()));
-    // An oversize message writes nothing at all.
-    let mut sink = Sink::default();
-    let err = send(&mut sink, &text_of_payload(MAX_PAYLOAD + 1)).unwrap_err();
+    let mut sink = WriteSink::default();
+    let err = send(
+        &mut sink,
+        &Server::SetClipboard {
+            text: "x".repeat(MAX_PAYLOAD),
+        },
+    )
+    .unwrap_err();
     assert_eq!(err.kind(), ErrorKind::FileTooLarge);
     assert!(sink.bytes.is_empty() && sink.flushed_after.is_none());
 }
 
-/// A writer the test can read back while the log owns a handle to it.
 #[derive(Clone, Default)]
 struct Shared(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
 impl std::io::Write for Shared {
@@ -277,8 +429,7 @@ fn the_wire_log_holds_kinds_sequence_numbers_and_ids_and_no_content() {
     let sink = Shared::default();
     let log = WireLog::to_writer(sink.clone());
     let secret = "SECRET-TEXT-0451";
-    let mut row = grid(&[secret]);
-    row.rows[0][0].1 = secret.into();
+    let row = grid(&[secret]);
     let mut frames = Frames::default();
     frames.offer(row, false);
     let frame = frames.next_frame().unwrap().unwrap();
@@ -294,7 +445,7 @@ fn the_wire_log_holds_kinds_sequence_numbers_and_ids_and_no_content() {
     encode_logged(&Server::Bye(Bye::new(ByeKind::Failed, secret)), &log).unwrap();
     let mut wire = Vec::new();
     for message in [
-        Client::Hello(Hello::local(&[])),
+        Client::Hello(Hello::local(&[Capability::Title])),
         Client::Input(input::Input::Text(secret.into())),
         Client::Input(input::Input::Paste(secret.into())),
         Client::Resize { cols: 80, rows: 24 },
@@ -366,6 +517,7 @@ fn the_wire_log_holds_kinds_sequence_numbers_and_ids_and_no_content() {
     );
     assert_eq!(lines[0]["seq"], 1);
     assert_eq!(lines[2]["id"], 7);
+    assert_eq!(lines[4]["capabilities"], serde_json::json!(["title"]));
     assert_eq!(lines[6]["bytes"], secret.len());
     assert_eq!(
         lines[13].get("dir"),
@@ -374,14 +526,21 @@ fn the_wire_log_holds_kinds_sequence_numbers_and_ids_and_no_content() {
     );
 }
 
-fn frame_of(cols: u16, rows: u16, cell: impl Fn() -> Run) -> Frame {
+fn frame_of(cols: u16, rows: u16, span: impl Fn() -> StyledSpan) -> Frame {
     Frame {
         seq: u64::MAX,
         size: (cols, rows),
+        full: true,
+        styles: vec![StyleEntry {
+            fg: 16843267,
+            bg: 16843267,
+            underline: 16843267,
+            modifiers: u16::MAX,
+        }],
         rows: (0..rows)
-            .map(|y| (y, (0..cols).map(|_| cell()).collect()))
+            .map(|y| (y, (0..cols).map(|_| span()).collect()))
             .collect(),
-        cursor: Some((u16::MAX, u16::MAX)),
+        cursor: Some((cols - 1, rows - 1)),
         cursor_style: CursorStyle {
             shape: CursorShape::Underline,
             blinking: true,
@@ -396,23 +555,14 @@ fn frame_of(cols: u16, rows: u16, cell: impl Fn() -> Run) -> Frame {
     }
 }
 
-/// #436: the arithmetic of `Frame::cap_symbols`, checked at its worst. Every cell is its own
-/// run (nothing merges), carries the widest colours and attributes, and has a four-byte base
-/// character; the grid has the most cells the window accepts, in the shapes that cost the
-/// most (one row per cell, one row, and a square).
+/// #436: worst-case arithmetic for `Frame::cap_symbols` under Protocol 3 binary encoding.
 #[test]
 fn a_frame_of_base_characters_fits_in_one_message() {
     for (cols, rows) in [(1, 65535), (65535, 2), (362, 362)] {
-        let mut frame = frame_of(cols, rows, || {
-            Run(
-                1,
-                "\u{1F600}\u{301}\u{302}".into(),
-                16843267,
-                16843267,
-                16843267,
-                u16::MAX,
-                true,
-            )
+        let mut frame = frame_of(cols, rows, || StyledSpan {
+            style_idx: 0,
+            cell_width: 1,
+            text: "\u{1F600}\u{301}\u{302}".into(),
         });
         frame.cap_symbols(LAST_CAP);
         let bytes = encode(&Server::Frame(frame)).unwrap().len() - 4;
@@ -420,24 +570,51 @@ fn a_frame_of_base_characters_fits_in_one_message() {
     }
 }
 
-/// #436: a grid of combining-mark-heavy text does not fit as it is, fits with the first marks
-/// kept, and the base character survives every cap.
+/// #436: combining-mark-heavy text exceeds 8 MiB raw, fits after `FIRST_CAP`, and preserves
+/// the base character under `LAST_CAP` while leaving ordinary merged spans untouched.
 #[test]
 fn a_cluster_with_many_marks_is_capped_not_refused() {
-    let zalgo = format!("z{}", "\u{301}".repeat(31));
-    let mut frame = frame_of(512, 256, || Run(1, zalgo.clone(), 1, 2, 3, 0, false));
+    let zalgo = format!("z{}", "\u{301}".repeat(32));
+    let mut frame = frame_of(512, 256, || StyledSpan {
+        style_idx: 0,
+        cell_width: 1,
+        text: zalgo.clone(),
+    });
     assert_eq!(
         encode(&Server::Frame(frame.clone())).unwrap_err().kind(),
         ErrorKind::FileTooLarge
     );
     frame.cap_symbols(FIRST_CAP);
     assert!(encode(&Server::Frame(frame.clone())).is_ok());
-    let symbol = &frame.rows[0].1[0].1;
+    let symbol = &frame.rows[0].1[0].text;
     assert_eq!(symbol.chars().count(), FIRST_CAP);
     assert!(symbol.starts_with('z'));
     frame.cap_symbols(LAST_CAP);
-    assert_eq!(frame.rows[0].1[0].1, "z");
-    assert_eq!(frame.rows[0].1[0].2, 1, "colours are untouched");
+    assert_eq!(frame.rows[0].1[0].text, "z");
+    assert_eq!(frame.styles[0].fg, 16843267, "colours are untouched");
+
+    // Ordinary merged text span is untouched by LAST_CAP.
+    let mut merged = Frame {
+        seq: 1,
+        size: (11, 1),
+        full: true,
+        styles: vec![default_style()],
+        rows: vec![(
+            0,
+            vec![StyledSpan {
+                style_idx: 0,
+                cell_width: 11,
+                text: "hello world".into(),
+            }],
+        )],
+        cursor: None,
+        cursor_style: CursorStyle::default(),
+        focus: Focus::default(),
+        text_input: false,
+        facts: None,
+    };
+    merged.cap_symbols(LAST_CAP);
+    assert_eq!(merged.rows[0].1[0].text, "hello world");
 }
 
 #[test]
@@ -445,7 +622,7 @@ fn a_logged_send_writes_the_message_flushes_and_logs_it() {
     use strop_bridge::wirelog::WireLog;
     let log_sink = Shared::default();
     let log = WireLog::to_writer(log_sink.clone());
-    let mut sink = Sink::default();
+    let mut sink = WriteSink::default();
     send_logged(&mut sink, &Client::Close, &log).unwrap();
     assert_eq!(sink.bytes, encode(&Client::Close).unwrap());
     assert!(sink.flushed_after.is_some());
@@ -454,22 +631,33 @@ fn a_logged_send_writes_the_message_flushes_and_logs_it() {
     assert!(text.contains("\"send\""), "{text}");
 }
 
-fn hello(lowest: u32, protocol: u32, capabilities: &[&str]) -> Hello {
+fn hello(lowest: u32, protocol: u32, capabilities: &[Capability], depth: ColorDepth) -> Hello {
     Hello {
         protocol,
         lowest,
-        capabilities: capabilities.iter().map(|name| (*name).into()).collect(),
+        cap_bits: Capability::bits_of(capabilities),
+        color_depth: depth,
         strop_version: format!("v{protocol}"),
     }
 }
 
-/// BRIDGE-3: both sides compute the same result over every pair of ranges.
+/// BRIDGE-3: both sides compute the same result over every pair of ranges, caps, and color depths.
 #[test]
 fn negotiation_is_symmetric_and_picks_the_highest_common_protocol() {
-    for (a_lo, a_hi) in [(1, 1), (1, 2), (2, 2), (2, 3), (3, 3)] {
-        for (b_lo, b_hi) in [(1, 1), (1, 2), (2, 2), (2, 3), (3, 3)] {
-            let a = hello(a_lo, a_hi, &["title", "theme"]);
-            let b = hello(b_lo, b_hi, &["theme", "mouse_capture"]);
+    for (a_lo, a_hi) in [(1, 1), (1, 2), (2, 3), (3, 3), (3, 4)] {
+        for (b_lo, b_hi) in [(1, 1), (1, 2), (2, 3), (3, 3), (3, 4)] {
+            let a = hello(
+                a_lo,
+                a_hi,
+                &[Capability::Title, Capability::Theme],
+                ColorDepth::TrueColor,
+            );
+            let b = hello(
+                b_lo,
+                b_hi,
+                &[Capability::Theme, Capability::MouseCapture],
+                ColorDepth::Ansi256,
+            );
             let (x, y) = (negotiate(&a, &b), negotiate(&b, &a));
             match (x, y) {
                 (Ok(x), Ok(y)) => {
@@ -477,6 +665,7 @@ fn negotiation_is_symmetric_and_picks_the_highest_common_protocol() {
                     assert_eq!(x.protocol, a_hi.min(b_hi));
                     assert!(x.protocol >= a_lo.max(b_lo));
                     assert_eq!(x.capabilities, [Capability::Theme].into());
+                    assert_eq!(x.color_depth, ColorDepth::Ansi256);
                 }
                 (Err(x), Err(y)) => {
                     assert_eq!((x.kind, y.kind), (ByeKind::Mismatch, ByeKind::Mismatch));
@@ -496,14 +685,14 @@ fn negotiation_is_symmetric_and_picks_the_highest_common_protocol() {
 
 #[test]
 fn a_mismatch_names_the_older_side_and_how_to_update() {
-    let old = hello(1, 1, &[]);
-    let new = hello(2, 2, &[]);
+    let old = hello(2, 2, &[], ColorDepth::TrueColor);
+    let new = hello(3, 3, &[], ColorDepth::TrueColor);
     let seen_by_new = negotiate(&new, &old).unwrap_err().detail;
     assert!(
         seen_by_new.contains("the peer is the older one"),
         "{seen_by_new}"
     );
-    assert!(seen_by_new.contains("v1") && seen_by_new.contains("v2"));
+    assert!(seen_by_new.contains("v2") && seen_by_new.contains("v3"));
     assert!(seen_by_new.contains("strop update"));
     let seen_by_old = negotiate(&old, &new).unwrap_err().detail;
     assert!(
@@ -512,40 +701,26 @@ fn a_mismatch_names_the_older_side_and_how_to_update() {
     );
 }
 
-/// Wire compatibility: a protocol 1 `Hello` decodes (and is refused by the ordinary rule); an
-/// unknown capability name decodes and is ignored.
 #[test]
-fn a_protocol_1_hello_decodes_and_an_unknown_capability_is_ignored() {
-    let v1: Client = serde_json::from_str(r#"{"Hello":{"protocol":1}}"#).unwrap();
-    let Client::Hello(v1) = v1 else { panic!() };
-    assert_eq!((v1.protocol, v1.lowest, v1.capabilities.len()), (1, 1, 0));
+fn unknown_capability_bits_are_ignored_and_older_protocols_refused() {
+    let older = hello(2, 2, &[], ColorDepth::TrueColor);
     assert_eq!(
-        negotiate(&Hello::local(&[]), &v1).unwrap_err().kind,
+        negotiate(&Hello::local(&[]), &older).unwrap_err().kind,
         ByeKind::Mismatch
     );
-    let future: Server = serde_json::from_str(
-        r#"{"Hello":{"protocol":2,"lowest":2,"capabilities":["title","teleport"],"strop_version":"9","later":1}}"#,
-    )
-    .unwrap();
-    let Server::Hello(future) = future else {
-        panic!()
+    let mut future = Hello::local(&[Capability::Title]);
+    future.cap_bits |= 1 << 42;
+    let packet = encode(&Server::Hello(future.clone())).unwrap();
+    let Some(Server::Hello(decoded)) = receive::<Server>(&mut packet.as_slice()).unwrap() else {
+        panic!("expected Hello")
     };
-    let agreed = negotiate(&Hello::local(&[Capability::Title]), &future).unwrap();
-    assert_eq!(agreed.protocol, 2);
+    assert_eq!(decoded, future);
+    let agreed = negotiate(&Hello::local(&[Capability::Title]), &decoded).unwrap();
+    assert_eq!(agreed.protocol, PROTOCOL);
     assert_eq!(agreed.capabilities, [Capability::Title].into());
 }
 
-/// What a protocol 1 peer sends and reads still decodes at the `Hello` level: ours carries the
-/// field it reads.
-#[test]
-fn our_hello_carries_the_field_protocol_1_reads() {
-    let json = serde_json::to_value(Server::Hello(Hello::local(&[]))).unwrap();
-    assert_eq!(json["Hello"]["protocol"], PROTOCOL);
-    assert_eq!(json["Hello"]["lowest"], LOWEST);
-}
-
-/// BRIDGE-11: no code compares a `Bye` detail. The detail of an editor's own quit is
-/// formatted in one place and read nowhere.
+/// BRIDGE-11: no code compares a `Bye` detail.
 #[test]
 fn the_editor_quit_detail_is_formatted_once_and_compared_nowhere() {
     fn walk(dir: &std::path::Path, hits: &mut Vec<String>) {
@@ -586,7 +761,6 @@ fn facts(name: &str, mouse: bool) -> Facts {
     }
 }
 
-/// BRIDGE-4: a fact travels only when its capability was agreed.
 #[test]
 fn a_fact_whose_capability_was_not_agreed_is_never_kept() {
     let agreed = negotiate(
@@ -604,7 +778,6 @@ fn a_fact_whose_capability_was_not_agreed_is_never_kept() {
     assert!(facts("a", true).only(&none).is_empty());
 }
 
-/// One fact set is not empty, whichever one it is.
 #[test]
 fn facts_with_a_single_field_are_not_empty() {
     let full = facts("a", true);
@@ -624,7 +797,6 @@ fn facts_with_a_single_field_are_not_empty() {
     assert!(!title.is_empty() && !theme.is_empty() && !mouse.is_empty());
 }
 
-/// Facts ride in the frame when they differ from the acknowledged frame's, or the frame is full.
 #[test]
 fn facts_are_sent_with_the_first_frame_and_again_only_when_they_change() {
     let with = |lines: &[&str], facts: Facts| Grid {
@@ -655,28 +827,19 @@ fn facts_are_sent_with_the_first_frame_and_again_only_when_they_change() {
         Some(facts("one", false)),
         "a full frame carries them"
     );
-    // No capability agreed: no facts, ever.
     let mut bare = Frames::default();
     bare.offer(with(&["a"], Facts::default()), false);
     assert_eq!(bare.next_frame().unwrap().unwrap().facts, None);
 }
 
-/// A frame from before facts existed still decodes; a title is bounded and clean.
 #[test]
-fn a_frame_without_facts_decodes_and_a_title_is_bounded() {
-    let mut flow = Frames::default();
-    flow.offer(grid(&["a"]), false);
-    let mut value = serde_json::to_value(flow.next_frame().unwrap().unwrap()).unwrap();
-    value.as_object_mut().unwrap().remove("facts");
-    let frame: Frame = serde_json::from_value(value).unwrap();
-    assert_eq!(frame.facts, None);
+fn title_is_bounded_and_clean() {
     let long = "é\u{7}".repeat(400);
     let title = Title::new(&long, true);
+    assert!(title.is_valid());
     assert!(title.name.len() <= Title::MAX_NAME && !title.name.contains('\u{7}'));
 }
 
-/// BRIDGE-4: `Open` is for a pair that both named `open`. One side naming it is not enough, and
-/// the name is stable on the wire.
 #[test]
 fn open_is_agreed_only_when_both_sides_name_it() {
     assert_eq!(Capability::Open.name(), "open");
@@ -694,166 +857,4 @@ fn open_is_agreed_only_when_both_sides_name_it() {
         let agreed = negotiate(&Hello::local(server), &Hello::local(client)).unwrap();
         assert!(!agreed.capabilities.contains(&Capability::Open));
     }
-}
-
-/// A text sent as the chunk messages of one direction and put back by `Assembly`: every
-/// message goes through the codec, so each one is under the limit.
-fn through_the_wire(text: &str) -> Option<String> {
-    let mut wire = Vec::new();
-    wire.extend(
-        encode(&Client::ClipboardReplyBegin {
-            id: 3,
-            total: text.len() as u64,
-        })
-        .unwrap(),
-    );
-    let mut at = 0;
-    while at < text.len() {
-        let (piece, next) = clipboard::next_chunk(text, at);
-        let message = Client::ClipboardReplyChunk {
-            id: 3,
-            text: piece.into(),
-        };
-        wire.extend(encode(&message).expect("a chunk fits one message"));
-        assert!(next > at, "a chunk makes progress");
-        at = next;
-    }
-    let mut input = wire.as_slice();
-    let Some(Client::ClipboardReplyBegin { id: 3, total }) = receive(&mut input).unwrap() else {
-        panic!("no Begin");
-    };
-    let mut assembly = clipboard::Assembly::begin(total).unwrap();
-    let mut done = None;
-    while let Some(message) = receive::<Client>(&mut input).unwrap() {
-        let Client::ClipboardReplyChunk { id: 3, text } = message else {
-            panic!("not a chunk");
-        };
-        assert!(done.is_none(), "chunks after completion");
-        done = assembly.push(&text).unwrap();
-    }
-    done
-}
-
-#[test]
-fn a_32_mib_text_crosses_in_chunks_and_reassembles_exactly() {
-    let unit = "line é€😀 \"quoted\" \\ \t\n\r\u{1}\n";
-    let text = unit.repeat((32 << 20) / unit.len() + 1);
-    assert!(text.len() > 32 << 20);
-    assert!(encode(&Client::ClipboardReply {
-        id: 3,
-        result: Ok(text.clone())
-    })
-    .is_err());
-    assert!(through_the_wire(&text).as_deref() == Some(text.as_str()));
-}
-
-#[test]
-fn the_worst_chunk_still_fits_one_message() {
-    // Every byte an escaped control character: six bytes of JSON each.
-    let text = "\u{1}".repeat(clipboard::CHUNK);
-    let packet = encode(&Server::SetClipboardChunk {
-        transfer: u64::MAX,
-        text,
-    })
-    .unwrap();
-    assert!(packet.len() <= MAX_PAYLOAD + 4);
-}
-
-#[test]
-fn the_chunk_messages_roundtrip_and_name_their_capability() {
-    roundtrip(Server::SetClipboardBegin {
-        transfer: 2,
-        total: 9,
-    });
-    roundtrip(Server::SetClipboardChunk {
-        transfer: 2,
-        text: "é".into(),
-    });
-    roundtrip(Server::SetClipboardCancel { transfer: 2 });
-    roundtrip(Server::ClipboardReadCancel { id: 4 });
-    roundtrip(Client::ClipboardReplyBegin { id: 4, total: 9 });
-    roundtrip(Client::ClipboardReplyChunk {
-        id: 4,
-        text: "é".into(),
-    });
-    roundtrip(Client::SetClipboardCancel { transfer: 2 });
-    assert_eq!(Capability::ClipboardChunks.name(), "clipboard_chunks");
-    assert_eq!(
-        Capability::from_name("clipboard_chunks"),
-        Some(Capability::ClipboardChunks)
-    );
-    let both = negotiate(
-        &Hello::local(&[Capability::ClipboardChunks]),
-        &Hello::local(&[Capability::ClipboardChunks, Capability::Title]),
-    )
-    .unwrap();
-    assert_eq!(both.capabilities, [Capability::ClipboardChunks].into());
-    let one_sided = negotiate(
-        &Hello::local(&[Capability::ClipboardChunks]),
-        &Hello::local(&[]),
-    )
-    .unwrap();
-    assert!(one_sided.capabilities.is_empty());
-}
-
-#[test]
-fn the_wire_log_of_a_transfer_holds_ids_sizes_and_no_text() {
-    use strop_bridge::wirelog::WireLog;
-    let sink = Shared::default();
-    let log = WireLog::to_writer(sink.clone());
-    let secret = "SECRET-CHUNK-0451";
-    encode_logged(
-        &Server::SetClipboardBegin {
-            transfer: 5,
-            total: 99,
-        },
-        &log,
-    )
-    .unwrap();
-    encode_logged(
-        &Server::SetClipboardChunk {
-            transfer: 5,
-            text: secret.into(),
-        },
-        &log,
-    )
-    .unwrap();
-    encode_logged(&Server::SetClipboardCancel { transfer: 5 }, &log).unwrap();
-    encode_logged(&Server::ClipboardReadCancel { id: 8 }, &log).unwrap();
-    encode_logged(&Client::ClipboardReplyBegin { id: 8, total: 7 }, &log).unwrap();
-    encode_logged(
-        &Client::ClipboardReplyChunk {
-            id: 8,
-            text: secret.into(),
-        },
-        &log,
-    )
-    .unwrap();
-    encode_logged(&Client::SetClipboardCancel { transfer: 5 }, &log).unwrap();
-    let text = String::from_utf8(sink.0.lock().unwrap().clone()).unwrap();
-    assert!(!text.contains(secret), "{text}");
-    let lines: Vec<serde_json::Value> = text
-        .lines()
-        .map(|l| serde_json::from_str(l).unwrap())
-        .collect();
-    let kinds: Vec<_> = lines.iter().map(|l| l["kind"].as_str().unwrap()).collect();
-    assert_eq!(
-        kinds,
-        [
-            "SetClipboardBegin",
-            "SetClipboardChunk",
-            "SetClipboardCancel",
-            "ClipboardReadCancel",
-            "ClipboardReplyBegin",
-            "ClipboardReplyChunk",
-            "SetClipboardCancel"
-        ]
-    );
-    assert_eq!(
-        (lines[0]["transfer"].as_u64(), lines[0]["total"].as_u64()),
-        (Some(5), Some(99))
-    );
-    assert_eq!(lines[1]["bytes"], secret.len());
-    assert_eq!(lines[3]["id"], 8);
-    assert_eq!(lines[4]["total"], 7);
 }

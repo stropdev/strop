@@ -2,28 +2,32 @@
 
 ## Purpose
 
-The **bridge** is the wire between a session and a presentation in another process: `strop --ui-stdio` on one side, the window (`strop-gui`) on the other, a pipe between them. It carries input one way and painted cells the other, with a few typed facts that cells can't show. This spec states protocol 2. Protocol 1 is what `main` speaks; each difference is marked **today:**. Background: [painted cells across stdio](../rfcs/2026-12-08-painted-grid-bridge.md), [the native painted window](../rfcs/2026-12-08-native-painted-window.md).
+The **bridge** is the wire between a session and a presentation in another process: `strop --ui-stdio` or `strop session serve` on one side, a TUI client (`strop session attach`, `strop ssh://`) or test harness on the other, a pipe or Unix socket between them. It carries input one way and painted styled spans the other, with a few typed facts that cells can't show. This spec states **protocol 3** (compact binary styled-span protocol, #1167, #1178, #1097). Background: [TUI-first presentation and binary styled-span bridge](../rfcs/2026-12-28-tui-first-presentation-and-binary-span-bridge.md), [painted cells across stdio](../rfcs/2026-12-08-painted-grid-bridge.md).
 
 ## Code
 
 | Layer | Target | Today |
 |---|---|---|
-| foundation | `strop-bridge`: the messages, the codec, both halves of the frame machine (`frames::Frames` for the sender, `frames::Mirror` for the receiver), `negotiate`, the wire log. No dependency on the editor, builds for Windows | messages, codec and `Frames`; the receiver's half is `strop-gui/src/grid.rs:34-70`; `negotiate` and the typed `Hello` and `Bye` are in `strop-bridge` (#523) |
-| server | `strop_server::serve(session, transport)`: a reader thread, a writer thread, the session's loop ([session.md](session.md)) | `crates/strop/src/ui_stdio/` |
-| presentation | `strop-gui`: a reader thread, a writer thread, the window | `strop-gui/src/session.rs` |
+| foundation | `strop-bridge`: `#![forbid(unsafe_code)]`, `#![deny(unreachable_pub)]`, `effects = []`; messages, pure binary codec, both halves of the frame machine (`frames::Frames` for the sender, `frames::Mirror` for the receiver), `negotiate`, `cell`, `clipboard`, `wirelog`. No dependency on the editor | done (#1097, #1178) |
+| server | `strop_server::ui_stdio`: a reader thread, a writer thread, the session's loop ([session.md](session.md)) | `crates/strop-server/src/ui_stdio/` |
+| presentation | `crates/strop`: `BridgeTuiDriver` over `frames::Mirror` feeding the unified TUI presenter | planned (#1095, #1100, #1101) |
 
 ## Interface
 
 ```rust
-// strop-bridge, protocol 2
-pub const PROTOCOL: u32 = 2;         // the highest this build speaks
-pub const LOWEST: u32 = 2;           // the lowest
+// strop-bridge, protocol 3
+pub const PROTOCOL: u32 = 3;         // the highest this build speaks
+pub const LOWEST: u32 = 3;           // the lowest (strop-gui retired before release, #1171)
 
-pub struct Hello {                   // both directions. Fields are only ever added, each with a default
-    pub protocol: u32,               // highest spoken; the one field protocol 1 reads
-    pub lowest: u32,                 // default: `protocol`
-    pub capabilities: Vec<String>,   // default: empty; an unknown name is ignored
-    pub strop_version: String,       // of the program that sent it
+#[repr(u8)]
+pub enum ColorDepth { TrueColor = 0, Ansi256 = 1, Ansi16 = 2 }
+
+pub struct Hello {                   // both directions (msg_tag = 0x01)
+    pub protocol: u32,               // highest spoken
+    pub lowest: u32,                 // lowest spoken
+    pub cap_bits: u64,               // bitmask of Capability flags; unknown bits ignored
+    pub color_depth: ColorDepth,     // client/server color depth ceiling
+    pub strop_version: String,       // of the program that sent it (str16)
 }
 pub struct Bye { pub kind: ByeKind, pub detail: String }   // detail is shown, never compared
 pub enum ByeKind { Quit, Detached, Mismatch, Failed }
@@ -37,10 +41,10 @@ pub enum Client {
     ClipboardReply { id: u64, result: Result<String, ClipboardError> },
     ClipboardReplyBegin { id: u64, total: u64 },     // capability `clipboard_chunks`: see *Clipboard*
     ClipboardReplyChunk { id: u64, text: String },   // ditto
-    SetClipboardCancel { transfer: u64 },            // ditto: the window refuses a copy
-    Close,                           // the window was closed: a request, not an end
-    Detach,                          // close the window, keep the session; capability `detach`
-    Open { path: String },           // open a dropped file as `:e` would; capability `open`
+    SetClipboardCancel { transfer: u64 },            // ditto: the client refuses a copy
+    Close,                           // request to quit as `:qa` would: a request, not an end
+    Detach,                          // detach and keep the session; capability `detach`
+    Open { path: String },           // open a file as `:e` would; capability `open`
 }
 pub enum Server {
     Hello(Hello), Bye(Bye),
@@ -53,18 +57,31 @@ pub enum Server {
     ClipboardReadCancel { id: u64 },                   // ditto: the editor stops waiting for a read
 }
 
+pub struct StyleEntry {
+    pub fg: u32,                     // strop_bridge::cell::Color code
+    pub bg: u32,
+    pub underline: u32,
+    pub modifiers: u16,              // strop_bridge::cell::Style bits
+}
+pub struct StyledSpan {
+    pub style_idx: u16,              // index into Frame::styles
+    pub cell_width: u16,             // >= 1 display columns covered by this span
+    pub text: String,                // empty => blank RLE run of `cell_width` spaces
+}
 pub struct Frame {
     pub seq: u64,                    // 1, 2, 3, ..
     pub size: (u16, u16),            // columns, rows
-    pub rows: Vec<(u16, Vec<Run>)>,  // the rows that differ from the acknowledged grid, ascending
+    pub full: bool,                  // true on initial frame, resize, or forced repaint
+    pub styles: Vec<StyleEntry>,     // deduplicated per-frame style dictionary
+    pub rows: Vec<(u16, Vec<StyledSpan>)>, // dirty rows ascending; sum(cell_width) == cols
     pub cursor: Option<(u16, u16)>,
     pub cursor_style: CursorStyle,
     pub focus: Focus,                // { pane, document, revision }: pane is the view's stable identifier
     pub text_input: bool,            // from the view
     pub facts: Option<Facts>,        // present when they differ from the acknowledged frame's, or the frame is full
 }
+/// Cell-run observation retained for headless JSON frames and mock-compare (`cell-codes.json`).
 pub struct Run(pub u16, pub String, pub u32, pub u32, pub u32, pub u16, pub bool);
-//             cells    symbol      fg       bg       underline modifiers skip
 
 pub struct Facts {                   // a field is `None` exactly when its capability was not agreed
     pub title: Option<Title>,                // capability "title"
@@ -75,30 +92,34 @@ pub struct Title { pub name: String, pub dirty: bool }             // name: at m
 pub struct Theme { pub base: u32, pub text: u32, pub accent: u32, pub cursor: u32 }   // 0xRRGGBB
 
 pub fn negotiate(local: &Hello, peer: &Hello) -> Result<Agreed, Bye>;   // the same function on both sides
-pub struct Agreed { pub protocol: u32, pub capabilities: BTreeSet<Capability> }
+pub struct Agreed {
+    pub protocol: u32,
+    pub capabilities: BTreeSet<Capability>,
+    pub color_depth: ColorDepth,
+}
 ```
 
 ## Rules
 
-**Framing.** A message is a 4-byte little-endian length and that many bytes of JSON. A length over 8 MiB (`codec::MAX_PAYLOAD`) is refused before anything is allocated. End of input between messages is a clean end; inside one it is an error.
+**Framing (Protocol 3 binary codec).** A message is a 4-byte little-endian `payload_len` followed by `payload_len` bytes: a 1-byte `msg_tag` and the binary little-endian payload. `payload_len == 0` is an error (`InvalidData`); `payload_len > 8 MiB` (`codec::MAX_PAYLOAD`) is refused (`FileTooLarge`) before anything is allocated. Trailing unread bytes inside a packet, unknown `msg_tag`s, invalid enum discriminants, or invalid UTF-8 are errors (`InvalidData`). End of input between messages is a clean end (`Ok(None)`); inside a header or payload it is `UnexpectedEof`. `strop-bridge` enforces `#![forbid(unsafe_code)]`.
 
-**Handshake.** Each side sends `Hello` as its first message without waiting, and reads the peer's `Hello` as its first message. The server does this before it opens a file or starts a service. With `p = min(protocols)`: the session speaks `p` if `p` is at least both `lowest` values, and uses the capabilities both sides named. Otherwise each side sends one `Bye(Mismatch)` and stops. Its detail names both ranges and both program versions, says which side is older (the one with the lower `protocol`), and how to update that side: `strop update` for the editor, the download page for the window. A side that refuses does not wait for the peer's `Bye` or parse it.
+**Handshake.** Each side sends `Hello` as its first message without waiting, and reads the peer's `Hello` as its first message. The server does this before it opens a file or starts a service. With `p = min(protocols)`: the session speaks `p` if `p` is at least both `lowest` values, uses the intersection of `cap_bits` restricted to known capabilities, and selects the narrower `ColorDepth` (`Ansi16` < `Ansi256` < `TrueColor`). Otherwise each side sends one `Bye(Mismatch)` and stops. Its detail names both ranges and both program versions, says which side is older (the one with the lower `protocol`), and how to update that side: `strop update` for the editor. A side that refuses does not wait for the peer's `Bye` or parse it.
 
-**Compatibility.** `Hello` is the one message every protocol can read: `{"Hello":{"protocol":1}}` from a protocol 1 peer is a `Hello` with `lowest = 1` and no capabilities, and is refused by the rule above. A release that raises `PROTOCOL` to N keeps `LOWEST` at N-1 or lower for at least one release cycle (F10). Protocol 2 is the floor: protocol 1 had no range and no public window. The number is raised only when an existing message changes shape or meaning. Anything a peer can do without (a new message, a new optional field) is a capability, and a side never sends a message or a field whose capability was not agreed, so no side ever receives a message it can't decode.
+**Compatibility.** Protocol 3 is the floor (`PROTOCOL = 3`, `LOWEST = 3`): `strop-gui` was retired before release (#1171), so zero deployed Protocol 2 clients exist. Future releases that raise `PROTOCOL` to N keep `LOWEST` at N-1 or lower for at least one release cycle (F10). The number is raised only when an existing message changes shape or meaning. Anything a peer can do without (a new message, a new optional field) is a capability bit in `cap_bits`, and a side never sends a message or a field whose capability was not agreed, so no side ever receives a message it can't decode.
 
-**Capabilities.** The list is closed: `title`, `theme`, `mouse_capture` (#533), `detach` (#405, see *Detach and reattach*; only a session server names it, `--ui-stdio` does not), `open` (#409, see *Opening a file*; both kinds of server name it). `clipboard_chunks` (#408, see *Clipboard*; both sides name it). The overview ruler (#449) is the one candidate for a further fact and waits on its own decision. Adding a name is a change to this spec. Cells remain the output: a fact is added only for something a client can't read off the cells.
+**Capabilities.** The closed bitmask (`cap_bits: u64`): `1<<0` `title`, `1<<1` `theme`, `1<<2` `mouse_capture` (#533), `1<<3` `detach` (#405, see *Detach and reattach*; only a session server names it, `--ui-stdio` does not), `1<<4` `open` (#409, see *Opening a file*; both kinds of server name it), `1<<5` `clipboard_chunks` (#408, see *Clipboard*; both sides name it), `1<<6` `osc52_clipboard` (#1148, TUI client supports clipboard writes via OSC-52 or host clipboard). Unknown bits in `cap_bits` are ignored by `negotiate`. Adding a bit is a change to this spec. Cells remain the output: a fact is added only for something a client can't read off the cells.
 
-**Frames.** The server keeps the grid the client has acknowledged, at most one frame in flight, and at most one painted grid waiting behind it; a newer paint replaces the waiting one.
+**Frames.** The server (`frames::Frames`) keeps the grid (`Vec<Vec<CellSpan>>`) the client has acknowledged, at most one frame in flight, and at most one painted grid waiting behind it; a newer paint replaces the waiting one. The client (`frames::Mirror`) maintains the reconstructed grid and validates every incoming `Frame`.
 
 1. A frame is sent only when none is in flight. Its `seq` is the previous one plus 1.
-2. It carries the rows that differ from the acknowledged grid. It carries every row (a **full** frame) when there is no acknowledged grid, the size differs from it, or the session asked for a repaint.
-3. The client applies frame `k` only if it applied `k - 1` (or `k = 1`), checks it (rows ascending, each row's runs cover exactly `cols` cells, no empty run, a frame of another size has every row, at most 131,072 cells), and then sends `FrameAck { seq: k }`. A frame that fails a check ends the session.
+2. It carries a deduplicated per-frame `styles: Vec<StyleEntry>` table covering the dirty rows and the rows that differ from the acknowledged grid. It carries every row with `full = true` when there is no acknowledged grid, the size differs from it, or the session asked for a repaint.
+3. The client (`frames::Mirror::apply`) applies frame `k` only if `k == last + 1` (starting at `1`), checks it atomically before mutating state (non-zero grid with at most 131,072 cells; `full` or size change carries every row; rows strictly ascending and `< rows`; each span has `cell_width >= 1` and `style_idx < styles.len()`; each row's spans sum to exactly `cols`; cursor if present lies strictly inside `(cols, rows)`; title if present is at most 256 bytes with no control characters), and then sends `FrameAck { seq: k }`. A frame that fails a check ends the session with `Bye(Failed)`.
 4. A frame is not sent when it would show the client nothing new: no row differs from the acknowledged grid, and its cursor, cursor style, focus tuple (pane, document, revision) and `text_input` equal the acknowledged frame's, and it carries no facts. A change of facts alone is still sent. A full frame is always sent. The skipped paint takes no sequence number (#442). The acknowledgement rule is unchanged, so `Bridge.tla` is too.
 5. An acknowledgement of the frame in flight makes its grid the acknowledged one. Of an older frame: ignored. Of `0` or a frame never sent: the session ends.
 
-The client paints the grid at the size the frame says, which after a resize can for a moment differ from the window's.
+The client paints the grid at the size the frame says, which after a resize can for a moment differ from the terminal's.
 
-**Cells.** A `Run` is the tape's cell observation ([tape.md](tape.md)); colours are its codes. A cell covered by the wide glyph on its left is a **continuation**: its symbol is the empty string and its colours are the glyph's cell's. A client paints the glyph's background and the cursor across the glyph's cells. **today (protocol 1):** a continuation arrives as a space with the glyph's colours and attributes, made on the bridge's path only (`frame_capture::extend_covered_cells`); the symbol becomes empty, and the tape's observation changes, with #523.
+**Spans and wide glyphs.** Every `StyledSpan` covers `cell_width >= 1` display columns in `styles[style_idx]`. When `text` is empty (`utf8_len == 0`), it is a **blank RLE run** of `cell_width` spaces in that style. When `text` contains a wide glyph (CJK, emoji), the glyph's terminal column width (`>= 2`) is included in `cell_width` directly so all covered columns share the glyph's `StyleEntry` without synthetic continuation cells (`BRIDGE-14`). `Run` remains only for `strop headless --frames=FILE` JSON observations and `mock-compare.py`.
 
 **Cell codes (D-056).** `strop_bridge::cell` owns the numeric meanings, independent of the painter. `Color` uses 0 for the default, 1–16 for the ANSI names in order, 256–511 for indexed colours 0–255, and `0x01rrggbb` for RGB. Other numbers decode to `None`. `Style` uses the existing `Run` field (`u16`): bold 1, dim 2, italic 4, single underline 8, slow blink 16, rapid blink 32, reverse 64, hidden 128, crossed out 256. Bits combine independently; readers ignore unknown bits. The separate underline colour is a colour code, not an enable flag. Changing a host library's flag layout cannot change a recorded run.
 
@@ -199,12 +220,12 @@ The tests that hold these in code are `crates/strop/tests/session.rs` (the real 
 
 | ID | Statement | Held by |
 |---|---|---|
-| `BRIDGE-1` | Every message survives encoding and decoding; a length over the bound is refused before allocation; a clean end and a truncated message are told apart | `test`: `strop-bridge/tests/protocol.rs::every_v1_message_is_framed_and_roundtrips`, `::a_payload_of_exactly_the_limit_is_accepted_and_one_more_byte_is_refused`, `::clean_eof_truncation_and_oversize_are_distinct` |
+| `BRIDGE-1` | Every message survives binary encoding and decoding; a length of 0 or over the bound is refused before allocation; a clean end, truncation, and trailing/corrupt bytes are told apart | `test`: `strop-bridge/tests/protocol.rs::every_v3_message_is_framed_and_roundtrips`, `::a_payload_of_exactly_the_limit_is_accepted_and_one_more_byte_is_refused`, `::clean_eof_truncation_and_oversize_are_distinct`, `::corrupt_tags_utf8_and_trailing_bytes_are_refused` |
 | `BRIDGE-2` | No message but `Hello` or `Bye` is sent or accepted before both `Hello`s; the server does nothing to the editor before it | `tla`: `Bridge.tla` `NoMessageBeforeHello`, mutant `Bridge-frame-before-hello`; `test`: `crates/strop/tests/ui_stdio.rs::incompatible_hello_precedes_the_file_read_and_all_editor_actions` |
-| `BRIDGE-3` | Both sides compute the same protocol and the same capabilities, or both refuse; an unknown capability name is ignored; a protocol 1 `Hello` decodes and is refused | `lean`: `negotiate` is symmetric, planned #514; `tla`: `NegotiationAgrees` over every pair of ranges and capability subsets (`Bridge-handshake.cfg`), mutant `Bridge-negotiate-asymmetric`; `test`: `strop-bridge/tests/protocol.rs::negotiation_is_symmetric_and_picks_the_highest_common_protocol`, `::a_protocol_1_hello_decodes_and_an_unknown_capability_is_ignored`; an older fake peer: `ui_stdio.rs::a_protocol_1_client_is_refused_with_the_ranges`, `strop-gui/src/session/tests.rs::mismatch_names_versions_and_sends_bye` |
+| `BRIDGE-3` | Both sides compute the same protocol, capabilities, and color depth, or both refuse; unknown capability bits are ignored; an older protocol `Hello` decodes and is refused | `lean`: `negotiate` is symmetric, planned #514; `tla`: `NegotiationAgrees` over every pair of ranges and capability subsets (`Bridge-handshake.cfg`), mutant `Bridge-negotiate-asymmetric`; `test`: `strop-bridge/tests/protocol.rs::negotiation_is_symmetric_and_picks_the_highest_common_protocol`, `::unknown_capability_bits_are_ignored_and_older_protocols_refused`; `ui_stdio.rs::a_protocol_1_client_is_refused_with_the_ranges` |
 | `BRIDGE-4` | A side never sends a message or a field whose capability was not agreed | `tla`: `CapabilityRule`, mutant `Bridge-fact-unagreed`; `OpenRule` (`Bridge-open.cfg`), mutant `Bridge-open-unagreed`; `test`: `strop-bridge/tests/protocol.rs::a_fact_whose_capability_was_not_agreed_is_never_kept`, `crates/strop/tests/ui_stdio.rs::a_peer_that_agreed_no_capability_gets_no_facts`, `protocol.rs::open_is_agreed_only_when_both_sides_name_it`, `ui_stdio.rs::an_open_without_the_capability_ends_the_connection`, `protocol.rs::facts_with_a_single_field_are_not_empty` (a fact is never dropped as empty); mutants `Bridge-fact-unagreed` and `Bridge-negotiate-caps-union` |
 | `BRIDGE-5` | At most one frame is unacknowledged | `lean`: planned #514; `tla`: `AtMostOneInFlight`, and trace validation rejects a server that sends a second frame (`models/trace-check.sh`, build feature `mutant-early-flight`) |
-| `BRIDGE-6` | After the client applies frame `k`, its grid equals the grid the server painted for frame `k` | `lean`: over `Frames` and `Mirror`, planned #514; `test`: `strop-gui/src/session/tests.rs::fake_peer_receives_key_and_acks_for_full_diff_and_resize`, `ui_stdio.rs::clipboard_reply_pastes_and_the_recorded_session_replays` |
+| `BRIDGE-6` | After the client (`frames::Mirror`) applies frame `k`, its grid equals the grid the server painted for frame `k`; malformed frames (sequence, bounds, spans, style index, cursor, title) are refused atomically | `lean`: over `Frames` and `Mirror`, planned #514; `test`: `strop-bridge/tests/mirror.rs::mirror_tracks_full_diff_resize_and_facts`, `::mirror_refuses_every_malformed_frame_atomically`, `crates/strop/tests/conformance/bridge.rs`, `ui_stdio.rs::clipboard_reply_pastes_and_the_recorded_session_replays` |
 | `BRIDGE-7` | A frame is diffed against the acknowledged grid, never against a paint the client did not acknowledge | `test`: `protocol.rs::diff_is_based_on_the_acknowledged_grid_not_a_skipped_paint`; `tla`: `ClientGridMatches`, mutant `Bridge-diff-against-unacked`; the same invariant rejects `Bridge-resize-not-full` |
 | `BRIDGE-8` | An acknowledgement of a frame never sent ends the session; an old one changes nothing | `lean`: planned #514; `tla`: `AckSound`, mutant `Bridge-unsent-ack-accepted`; mutant `Bridge-ack-ignored` loses liveness (`PaintShown`) |
 | `BRIDGE-9` | A clipboard reply with a stale `id` is never used, and a missing reply fails only that read | `tla`: `StaleClipboardNeverUsed`, mutant `Bridge-stale-clipboard-id`; `test`: `ui_stdio.rs::clipboard_reply_pastes_and_the_recorded_session_replays` |
@@ -214,7 +235,7 @@ The tests that hold these in code are `crates/strop/tests/session.rs` (the real 
 | `BRIDGE-13` | A message that does not fit never ends the session: a copy is refused with a notice; a frame always fits | `test`: `ui_stdio.rs::oversized_yank_refuses_only_the_copy_and_preserves_the_whole_register`; the frame: `strop-bridge/tests/protocol.rs::a_cluster_with_many_marks_is_capped_not_refused`, `::a_frame_of_base_characters_fits_in_one_message` (the arithmetic), conformance scenario `frame-near-8-mib` |
 | `BRIDGE-14` | Every cell under a wide glyph carries that glyph's background | `test`: conformance scenario `selection-over-wide-glyph`; `strop-server/src/frame_capture.rs::tests::a_covered_cell_takes_its_glyphs_colours`; the cursor's width, `strop-gui/src/grid.rs::tests::a_cursor_on_a_wide_glyph_covers_both_cells` |
 | `BRIDGE-15` | The wire log holds no content, and every log of the integration and conformance runs is a behaviour of the model | `test`: `strop-bridge/tests/protocol.rs::the_wire_log_holds_kinds_sequence_numbers_and_ids_and_no_content`; `models/trace-check.sh` validates the logs of `crates/strop/tests/ui_stdio.rs` (the conformance suite's, #486, and the packaged binary's, #520, are planned) |
-| `BRIDGE-17` | A chunked transfer publishes only when complete, and the text is the chunks joined, byte for byte; a cancelled, superseded, over-limit or interrupted one publishes nothing | `tla`: `models/Clipboard.tla` `PublishedOnlyWhole`, mutants `Clipboard-publish-partial`, `Clipboard-begin-keeps-partial`, `Clipboard-chunk-after-refusal`; `test`: `strop-bridge/src/clipboard.rs::tests`, `strop-bridge/tests/protocol.rs::a_32_mib_text_crosses_in_chunks_and_reassembles_exactly`, `crates/strop/tests/ui_stdio.rs::an_interrupted_reply_publishes_nothing_and_the_editor_goes_on` |
+| `BRIDGE-17` | A chunked transfer publishes only when complete, and the text is the chunks joined, byte for byte; a cancelled, superseded, over-limit or interrupted one publishes nothing | `tla`: `models/Clipboard.tla` `PublishedOnlyWhole`, mutants `Clipboard-publish-partial`, `Clipboard-begin-keeps-partial`, `Clipboard-chunk-after-refusal`; `test`: `strop-bridge/src/clipboard.rs::tests`, `strop-bridge/tests/clipboard_wire.rs::a_32_mib_text_crosses_in_chunks_and_reassembles_exactly`, `crates/strop/tests/ui_stdio_chunks.rs` |
 | `BRIDGE-18` | A total over `MAX_TOTAL` is refused with a message on both sides, and a peer without `clipboard_chunks` sees today's refusal and no chunk message | `tla`: `Clipboard.tla` `LimitHeld`, mutants `Clipboard-over-total`, `Clipboard-chunk-after-refusal`; `test`: `ui_stdio.rs::a_copy_over_the_limit_is_refused_with_a_notice`, `::a_peer_without_chunks_sees_the_old_refusal_and_no_chunk` |
 | `BRIDGE-19` | Painting and input go on during a transfer | `test`: `ui_stdio.rs::frames_and_input_go_on_while_a_reply_is_stalled`, `::a_chunked_copy_interleaves_with_frames` |
 | `BRIDGE-16` | Input keeps every field across the wire | `test`: `crates/strop/src/ui_stdio/input.rs::input_preserves_variant_and_every_field` |
@@ -248,7 +269,8 @@ Every failure path still runs `Session::shutdown`, so an accepted save is finish
 | `text_input` derived from `InputOwner` and `Mode`; `Focus.pane` is an index | `ui_stdio/mod.rs:119-122,135-139` | copied from the view (done: `text_input` and the pane id come from `frame_facts`) | #533, #502 |
 | No title, theme or mouse capture on the wire; the window's palette is compiled in | `strop-gui/src/palette.rs` (the fallback only) | `Facts` (done: the window uses all three) | #533 (#443, #450) |
 | A continuation cell is a blank with the glyph's colours (bridge path only) | `frame_capture.rs` | the empty symbol (a tape version bump) | #523 |
-| The receiver's frame checks live in the window | `strop-gui/src/grid.rs:34-70` | `strop_bridge::frames::Mirror` | #514 |
+| The receiver's frame checks live in the window | `strop-gui/src/grid.rs:34-70` (retired #1171) | `strop_bridge::frames::Mirror` (done #1097) | #1097, #514 |
+| Protocol 2 JSON `Run` wire framing | `strop-bridge` | Protocol 3 binary styled-span + style-dictionary codec (done #1178) | #1178, #1167 |
 | The clipboard read is a trait object beside the event queue | `ui_stdio/clipboard.rs`; `ui_stdio/mod.rs:25-26` | `Job::Clipboard` and `HostOutputs` ([session.md](session.md)) | #499 |
 | The bridge server has its own loop | `ui_stdio/mod.rs:24-100` | `serve` over `Session` | #479 |
 | No wire log, no model | | the log above; `models/Bridge.tla`, `models/validate_trace.py` | #515 (done for the server side) |

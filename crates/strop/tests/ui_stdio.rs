@@ -8,7 +8,10 @@ use std::{
     thread,
     time::{Duration, Instant, SystemTime},
 };
-use strop_bridge::{codec, input::*, ByeKind, Client, Frame, Hello, Run, Server, LOWEST, PROTOCOL};
+use strop_bridge::{
+    codec, frames::Mirror, input::*, ByeKind, Client, ColorDepth, Frame, Hello, Server, LOWEST,
+    PROTOCOL,
+};
 
 /// The binary under test: `STROP_BIN` names a packaged one (`release-local.sh
 /// package`, #520); otherwise the cargo-built debug binary.
@@ -30,7 +33,7 @@ fn strop(dir: &Path) -> Command {
 struct Peer {
     child: Child,
     messages: mpsc::Receiver<io::Result<Server>>,
-    rows: Vec<Vec<Run>>,
+    mirror: Mirror,
 }
 impl Drop for Peer {
     fn drop(&mut self) {
@@ -80,7 +83,7 @@ impl Peer {
         let peer = Self {
             child,
             messages,
-            rows: Vec::new(),
+            mirror: Mirror::new(),
         };
         assert!(matches!(
             peer.recv(),
@@ -114,18 +117,10 @@ impl Peer {
         }
     }
     fn apply(&mut self, frame: Frame) {
-        let (cols, rows) = frame.size;
-        self.rows.resize(rows.into(), Vec::new());
-        for (i, runs) in frame.rows {
-            assert_eq!(
-                runs.iter().map(|run| usize::from(run.0)).sum::<usize>(),
-                usize::from(cols)
-            );
-            self.rows[usize::from(i)] = runs;
-        }
-        self.send(Client::FrameAck { seq: frame.seq });
+        let seq = self.mirror.apply(frame).expect("valid bridge frame");
+        self.send(Client::FrameAck { seq });
     }
-    fn until(&mut self, condition: impl Fn(&[Vec<Run>]) -> bool) {
+    fn until(&mut self, condition: impl Fn(&Mirror) -> bool) {
         let deadline = Instant::now() + Duration::from_secs(10);
         loop {
             assert!(
@@ -135,7 +130,7 @@ impl Peer {
             match self.recv() {
                 Server::Frame(frame) => {
                     self.apply(frame);
-                    if condition(&self.rows) {
+                    if condition(&self.mirror) {
                         return;
                     }
                 }
@@ -152,13 +147,8 @@ impl Peer {
         assert!(self.child.wait().unwrap().success());
     }
 }
-fn contains(rows: &[Vec<Run>], needle: &str) -> bool {
-    rows.iter().any(|row| {
-        row.iter()
-            .map(|run| run.1.repeat(run.0.into()))
-            .collect::<String>()
-            .contains(needle)
-    })
+fn contains(mirror: &Mirror, needle: &str) -> bool {
+    (0..mirror.rows().len()).any(|row| mirror.row_text(row).contains(needle))
 }
 /// The window's drag over whole wide glyphs selects the same cells as the TUI golden
 /// (`render::golden_mouse_tests`); the engine owns the selection, the window sends cells.
@@ -170,14 +160,21 @@ fn mouse_drag_selects_the_same_whole_wide_glyphs_as_the_tui() {
     let mut peer = Peer::new(dir.path(), &["wide"]);
     peer.send(Client::Hello(Hello::local(&[])));
     peer.send(Client::Resize { cols: 48, rows: 8 });
-    peer.until(|rows| rows.len() == 8 && contains(rows, "let 名"));
-    let (row, runs) = peer
-        .rows
-        .iter()
-        .enumerate()
-        .find(|(_, runs)| runs.iter().any(|r| r.1 == "名"))
+    peer.until(|m| m.rows().len() == 8 && contains(m, "let 名"));
+    let (row, start) = (0..peer.mirror.rows().len())
+        .find_map(|y| {
+            let mut col: u16 = 0;
+            for span in &peer.mirror.rows()[y] {
+                if let Some(byte_idx) = span.text.find('名') {
+                    let prefix = &span.text[..byte_idx];
+                    let prefix_w = ratatui::text::Span::raw(prefix).width() as u16;
+                    return Some((y, col + prefix_w));
+                }
+                col += span.cell_width;
+            }
+            None
+        })
         .unwrap();
-    let start: u16 = runs.iter().take_while(|r| r.1 != "名").map(|r| r.0).sum();
     // The trailing cells of 前 and 田.
     let left = MouseButton::Left;
     for (kind, offset) in [
@@ -247,8 +244,13 @@ fn incompatible_hello_precedes_the_file_read_and_all_editor_actions() {
 fn a_protocol_1_client_is_refused_with_the_ranges() {
     let dir = tempfile::tempdir().unwrap();
     let mut peer = Peer::new(dir.path(), &[]);
-    let mut old = Hello::local(&[]);
-    (old.protocol, old.lowest, old.strop_version) = (1, 1, String::new());
+    let old = Hello {
+        protocol: 1,
+        lowest: 1,
+        cap_bits: 0,
+        color_depth: ColorDepth::TrueColor,
+        strop_version: String::new(),
+    };
     peer.send(Client::Hello(old));
     let Server::Bye(bye) = peer.recv() else {
         panic!("expected a Bye(Mismatch)")
@@ -363,7 +365,7 @@ fn shorter_rows_erase_the_old_tail_even_after_a_resize() {
     let mut peer = Peer::new(dir.path(), &["note.txt"]);
     peer.send(Client::Hello(Hello::local(&[])));
     peer.send(Client::Resize { cols: 91, rows: 27 });
-    peer.until(|rows| rows.len() == 27 && contains(rows, "prefix discarded"));
+    peer.until(|m| m.rows().len() == 27 && contains(m, "prefix discarded"));
     peer.chars("wD");
     peer.until(|rows| contains(rows, "prefix") && !contains(rows, "discarded"));
     peer.chars(":q!");
@@ -376,9 +378,9 @@ fn shorter_rows_erase_the_old_tail_even_after_a_resize() {
 fn oversized_yank_refuses_only_the_copy_and_preserves_the_whole_register() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("yank");
-    // Backslashes double in JSON: check the encoded limit, not String::len().
+    // Raw UTF-8 payload crosses MAX_PAYLOAD (8 MiB) in Protocol 3 binary framing.
     let chunk = format!("{}\n", "\\".repeat(255));
-    let text = chunk.repeat(codec::MAX_PAYLOAD / (2 * chunk.len()) + 1);
+    let text = chunk.repeat(codec::MAX_PAYLOAD / chunk.len() + 1);
     fs::write(&path, &text).unwrap();
     let mut peer = Peer::new(dir.path(), &["yank"]);
     peer.send(Client::Hello(Hello::local(&[])));
@@ -565,7 +567,7 @@ fn a_drop_opens_the_file_in_the_current_session() {
     peer.send(open_path(dir.path(), "dropped.txt"));
     peer.until(|rows| contains(rows, "dropped body"));
     assert!(
-        !contains(&peer.rows, "note body"),
+        !contains(&peer.mirror, "note body"),
         "no second window: the one window shows the dropped file"
     );
     peer.close();
@@ -580,8 +582,8 @@ fn a_drop_with_unsaved_edits_is_refused_and_keeps_them() {
     peer.until(|rows| contains(rows, "EDITED note body"));
     peer.send(open_path(dir.path(), "dropped.txt"));
     peer.until(|rows| contains(rows, "unsaved changes"));
-    assert!(contains(&peer.rows, "EDITED note body"));
-    assert!(!contains(&peer.rows, "dropped body"));
+    assert!(contains(&peer.mirror, "EDITED note body"));
+    assert!(!contains(&peer.mirror, "dropped body"));
     peer.key(KeyCode::Escape);
     peer.chars(":qa!");
     peer.key(KeyCode::Enter);
@@ -608,7 +610,7 @@ fn a_refused_or_failed_drop_leaves_the_session_unchanged() {
         peer.send(Client::Open { path: path.into() });
         peer.until(|rows| contains(rows, message));
         assert!(
-            contains(&peer.rows, "note body"),
+            contains(&peer.mirror, "note body"),
             "{path:?} changed the buffer"
         );
     }
@@ -640,7 +642,7 @@ fn an_open_without_the_capability_ends_the_connection() {
             }
             Server::Frame(frame) => {
                 peer.apply(frame);
-                assert!(!contains(&peer.rows, "dropped body"));
+                assert!(!contains(&peer.mirror, "dropped body"));
             }
             other => panic!("unexpected {other:?}"),
         }
@@ -657,8 +659,8 @@ fn close_with_an_unsaved_buffer_is_refused_and_keeps_it() {
     peer.until(|rows| contains(rows, "EDITED note body"));
     peer.send(Client::Close);
     peer.until(|rows| contains(rows, "note.txt has unsaved changes."));
-    assert!(contains(&peer.rows, ":wqa"));
-    assert!(contains(&peer.rows, "EDITED note body"));
+    assert!(contains(&peer.mirror, ":wqa"));
+    assert!(contains(&peer.mirror, "EDITED note body"));
     // still serving: a key reaches the editor, and the session is not over
     peer.key(KeyCode::Escape);
     peer.chars(":qa!");
