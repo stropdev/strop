@@ -163,7 +163,9 @@ impl Editor {
         let client = self.remote_client();
         let destination = ticket.key.file.clone();
         let expect = ticket.key.expect;
-        let handle = strop_host::worker::spawn(
+        let runtime = self.scheduler.runtime();
+        let handle = strop_core::worker::spawn_with(
+            &*runtime,
             "remote-write",
             move |outcome| {
                 strop_core::shutdown::send_or_shutdown(

@@ -108,7 +108,7 @@ impl Editor {
             crate::editor::privacy::EffectFamily::Process,
             crate::editor::privacy::EffectTarget::Local,
         );
-        strop_host::trace::record_with(strop_core::trace::EventKind::JobStarted, || {
+        self.trace_record(strop_core::trace::EventKind::JobStarted, || {
             match class.capture {
                 strop_core::trace::ContentPolicy::Full => serde_json::json!({
                     "service":"shell","request":request.get(),
@@ -182,7 +182,7 @@ impl Editor {
             crate::editor::privacy::EffectFamily::Process,
             crate::editor::privacy::EffectTarget::Local,
         );
-        strop_host::trace::record_with(strop_core::trace::EventKind::JobStarted, || {
+        self.trace_record(strop_core::trace::EventKind::JobStarted, || {
             match class.capture {
                 strop_core::trace::ContentPolicy::Full => serde_json::json!({
                     "service":"pipe","request":request.get(),"command":cmd,
@@ -253,7 +253,7 @@ impl Editor {
             crate::editor::privacy::EffectFamily::Process,
             crate::editor::privacy::EffectTarget::Local,
         );
-        strop_host::trace::record_with(strop_core::trace::EventKind::JobStarted, || {
+        self.trace_record(strop_core::trace::EventKind::JobStarted, || {
             match class.capture {
                 strop_core::trace::ContentPolicy::Full => serde_json::json!({
                     "service":"read","request":request.get(),"command":cmd,
@@ -291,28 +291,31 @@ impl Editor {
         let recorded = intent.clone();
         self.shell.requests.insert(request, intent);
         let tx = self.shell_tx.clone();
-        let job = crate::effect::EngineJob::spawning(operation, &recorded, move |failure| {
-            if let Some(failure) = failure {
-                tx.deliver(ShellResult {
-                    ticket,
-                    outcome: Outcome::failed(failure.kind, failure.message),
-                });
-                return None;
-            }
-            Some(strop_host::worker::spawn(
-                "strop-shell",
-                move |outcome| {
-                    tx.deliver(ShellResult { ticket, outcome });
-                },
-                move |token| {
-                    if token.is_cancelled() {
-                        return Outcome::Cancelled(CancelReason::OwnerClosed);
-                    }
-                    process::run_shell(&command, &cwd, input, &token)
-                },
-            ))
-        })
-        .key_only();
+        let process_port = self.process_port();
+        let job =
+            crate::effect::EngineJob::spawning(operation, &recorded, move |runtime, failure| {
+                if let Some(failure) = failure {
+                    tx.deliver(ShellResult {
+                        ticket,
+                        outcome: Outcome::failed(failure.kind, failure.message),
+                    });
+                    return None;
+                }
+                Some(strop_core::worker::spawn_with(
+                    runtime,
+                    "strop-shell",
+                    move |outcome| {
+                        tx.deliver(ShellResult { ticket, outcome });
+                    },
+                    move |token| {
+                        if token.is_cancelled() {
+                            return Outcome::Cancelled(CancelReason::OwnerClosed);
+                        }
+                        process::run_shell(&*process_port, &command, &cwd, input, &token)
+                    },
+                ))
+            })
+            .key_only();
         let effect = crate::effect::Effect::Launch {
             ticket: issued,
             job: crate::effect::Job::Engine(job),
@@ -416,7 +419,7 @@ impl Editor {
     /// publish, exactly once; duplicates and stale results only trace
     /// their rejection.
     pub(crate) fn handle_shell_result(&mut self, result: ShellResult) {
-        trace::services::shell(&result);
+        trace::services::shell(&*self.scheduler.trace_sink, &result);
         let request = result.ticket.request;
         if !self.end_engine_ticket(request, &result.outcome) {
             return;
@@ -427,7 +430,11 @@ impl Editor {
             .get(&request)
             .is_some_and(|intent| intent.ticket == result.ticket)
         {
-            trace::services::rejected("shell", "request already settled or cancelled");
+            trace::services::rejected(
+                &*self.scheduler.trace_sink,
+                "shell",
+                "request already settled or cancelled",
+            );
             return;
         }
         let Some(intent) = self.shell.requests.remove(&request) else {
@@ -492,7 +499,7 @@ impl Editor {
                 let doc_id = if may_focus {
                     self.open_temporary_output(buffer)
                 } else {
-                    match self.docs.try_insert(Document::output(buffer)) {
+                    match self.insert_document(Document::output(buffer)) {
                         Ok(doc) => {
                             self.mru.push(doc);
                             Some(doc)
@@ -518,21 +525,33 @@ impl Editor {
                 end,
             } => {
                 let Some(doc) = self.docs.get(document) else {
-                    trace::services::rejected("shell", "pipe document closed");
+                    trace::services::rejected(
+                        &*self.scheduler.trace_sink,
+                        "shell",
+                        "pipe document closed",
+                    );
                     return;
                 };
                 if doc.buf().revision() != revision {
                     if self.current() == document {
                         self.message = "pipe: text changed under the job — skipped".into();
                     }
-                    trace::services::rejected("shell", "pipe revision changed");
+                    trace::services::rejected(
+                        &*self.scheduler.trace_sink,
+                        "shell",
+                        "pipe revision changed",
+                    );
                     return;
                 }
                 if doc.buf().readonly {
                     if self.current() == document {
                         self.message = "pipe: readonly buffer".into();
                     }
-                    trace::services::rejected("shell", "pipe readonly buffer");
+                    trace::services::rejected(
+                        &*self.scheduler.trace_sink,
+                        "shell",
+                        "pipe readonly buffer",
+                    );
                     return;
                 }
                 let output = match result.outcome {
@@ -548,13 +567,21 @@ impl Editor {
                                 .unwrap_or(&failure.message);
                             self.message = format!("pipe failed: {detail}");
                         }
-                        trace::services::rejected("shell", "pipe command failed");
+                        trace::services::rejected(
+                            &*self.scheduler.trace_sink,
+                            "shell",
+                            "pipe command failed",
+                        );
                         return;
                     }
                     Outcome::Cancelled(_) => return,
                 };
                 let Some(original) = intent.original else {
-                    trace::services::rejected("shell", "pipe intent lost its captured text");
+                    trace::services::rejected(
+                        &*self.scheduler.trace_sink,
+                        "shell",
+                        "pipe intent lost its captured text",
+                    );
                     return;
                 };
                 // never clobber: the range must still hold what we piped
@@ -567,7 +594,11 @@ impl Editor {
                     if self.current() == document {
                         self.message = "pipe: text changed under the job — skipped".into();
                     }
-                    trace::services::rejected("shell", "pipe range changed");
+                    trace::services::rejected(
+                        &*self.scheduler.trace_sink,
+                        "shell",
+                        "pipe range changed",
+                    );
                     return;
                 }
                 // linewise ranges keep their newline; charwise gets
@@ -587,7 +618,11 @@ impl Editor {
                     if self.current() == document {
                         self.message = format!("pipe: {error}");
                     }
-                    trace::services::rejected("shell", "pipe replacement rejected");
+                    trace::services::rejected(
+                        &*self.scheduler.trace_sink,
+                        "shell",
+                        "pipe replacement rejected",
+                    );
                     return;
                 }
                 if document == self.current() {
@@ -603,14 +638,22 @@ impl Editor {
                 at,
             } => {
                 let Some(doc) = self.docs.get(document) else {
-                    trace::services::rejected("shell", "read document closed");
+                    trace::services::rejected(
+                        &*self.scheduler.trace_sink,
+                        "shell",
+                        "read document closed",
+                    );
                     return;
                 };
                 if doc.buf().revision() != revision {
                     if self.current() == document {
                         self.message = ":r: text changed under the job — skipped".into();
                     }
-                    trace::services::rejected("shell", "read revision changed");
+                    trace::services::rejected(
+                        &*self.scheduler.trace_sink,
+                        "shell",
+                        "read revision changed",
+                    );
                     return;
                 }
                 let output = match result.outcome {
@@ -624,7 +667,11 @@ impl Editor {
                                 .unwrap_or(&failure.message);
                             self.message = format!(":r failed: {detail}");
                         }
-                        trace::services::rejected("shell", "read command failed");
+                        trace::services::rejected(
+                            &*self.scheduler.trace_sink,
+                            "shell",
+                            "read command failed",
+                        );
                         return;
                     }
                     Outcome::Cancelled(_) => return,
@@ -642,7 +689,11 @@ impl Editor {
                     if self.current() == document {
                         self.message = format!(":r: {error}");
                     }
-                    trace::services::rejected("shell", "read insertion rejected");
+                    trace::services::rejected(
+                        &*self.scheduler.trace_sink,
+                        "shell",
+                        "read insertion rejected",
+                    );
                     return;
                 }
                 if document == self.current() {

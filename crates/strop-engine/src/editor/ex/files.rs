@@ -180,7 +180,7 @@ pub(crate) fn ex_set(editor: &mut Editor, call: &ExCall<'_>) -> ExResult {
 /// buffer stays open behind it.
 pub(crate) fn ex_new(editor: &mut Editor, split: Option<bool>) -> ExResult {
     let document = Document::scratch(strop_core::Buffer::from_text(""));
-    let Ok(id) = editor.docs.try_insert(document) else {
+    let Ok(id) = editor.insert_document(document) else {
         return Err("document identity space exhausted".into());
     };
     match split {

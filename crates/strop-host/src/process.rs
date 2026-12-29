@@ -9,7 +9,7 @@ pub use capture::{
 };
 use parking_lot::Mutex;
 pub use pin::PinnedDirectory;
-pub use run::{run_bounded, ProcessRequest, RunOutput};
+pub use run::{port, run_bounded, HostProcess, ProcessRequest, RunOutput};
 use std::ffi::OsStr;
 use std::io;
 use std::path::Path;

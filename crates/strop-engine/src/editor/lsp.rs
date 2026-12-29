@@ -48,7 +48,7 @@ impl Editor {
         let mut document =
             super::Document::documentation(strop_core::Buffer::from_text(&card.page));
         document.set_return_point(self.jump_record());
-        let Ok(id) = self.docs.try_insert(document) else {
+        let Ok(id) = self.insert_document(document) else {
             self.hover_card = Some(card);
             self.message = "document identity space exhausted".into();
             return;

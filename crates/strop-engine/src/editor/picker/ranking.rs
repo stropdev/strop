@@ -148,7 +148,11 @@ impl Editor {
                 .end(completion.ticket.request, &completion.outcome, |_| true)
                 .is_none()
             {
-                super::super::trace::services::rejected("picker", "ranking pass not in the table");
+                super::super::trace::services::rejected(
+                    &*self.scheduler.trace_sink,
+                    "picker",
+                    "ranking pass not in the table",
+                );
                 return;
             }
         }

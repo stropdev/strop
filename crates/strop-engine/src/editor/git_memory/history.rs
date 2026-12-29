@@ -110,7 +110,7 @@ pub(super) fn open(
             published: false,
         },
     );
-    strop_host::trace::record_with(strop_core::trace::EventKind::JobStarted, || {
+    editor.trace_record(strop_core::trace::EventKind::JobStarted, || {
         serde_json::json!({
             "service":"git","request":"log",
             "target":if repo.is_remote() { "remote" } else { "local" },
@@ -192,7 +192,11 @@ fn live_request(editor: &Editor, ticket: &Ticket<LogKey>) -> Option<LogRequest> 
 
 pub(super) fn handle_page(editor: &mut Editor, ticket: Ticket<LogKey>, rows: Vec<LogRow>) {
     let Some(request) = live_request(editor, &ticket) else {
-        trace::services::rejected("git", "log page for a superseded request or surface");
+        trace::services::rejected(
+            &*editor.scheduler.trace_sink,
+            "git",
+            "log page for a superseded request or surface",
+        );
         return;
     };
     let doc = ticket.key.document;
@@ -249,7 +253,7 @@ pub(crate) fn publish_rows(
         editor.replace_system(doc, &text)
     };
     if let Err(error) = landed {
-        trace::services::rejected("git", "log publish failed");
+        trace::services::rejected(&*editor.scheduler.trace_sink, "git", "log publish failed");
         editor.message = format!("git log publish failed: {error}");
         return false;
     }
@@ -293,7 +297,11 @@ pub(crate) fn publish_rows(
 /// surface never shows "loading" forever.
 fn publish_status(editor: &mut Editor, doc: DocumentId, status: &str) {
     if let Err(error) = editor.replace_system(doc, status) {
-        trace::services::rejected("git", "log status publish failed");
+        trace::services::rejected(
+            &*editor.scheduler.trace_sink,
+            "git",
+            "log status publish failed",
+        );
         editor.message = format!("git log publish failed: {error}");
         return;
     }
@@ -317,7 +325,11 @@ pub(super) fn handle_completion(editor: &mut Editor, completion: Completion<LogK
         editor.scheduler.handles.remove(&completion.ticket.request);
     }
     let Some(request) = live else {
-        trace::services::rejected("git", "log request superseded, surface changed or closed");
+        trace::services::rejected(
+            &*editor.scheduler.trace_sink,
+            "git",
+            "log request superseded, surface changed or closed",
+        );
         return;
     };
     match completion.outcome {

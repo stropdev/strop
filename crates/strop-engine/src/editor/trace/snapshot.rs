@@ -2,7 +2,7 @@
 use crate::editor::Editor;
 use serde_json::json;
 use strop_core::id::DocumentId;
-use strop_host::trace::{capture_content, enabled, record, EventKind};
+use strop_core::trace::{record, EventKind};
 
 pub(super) fn document_id(id: DocumentId) -> serde_json::Value {
     json!(id)
@@ -22,16 +22,17 @@ fn pending_state(editor: &Editor) -> serde_json::Value {
             json!({"kind":"search","backward":backward})
         }
     };
-    json!({"text":capture_content().then(||prompt.text()),"cursor_byte":prompt.cursor(),
+    json!({"text":editor.scheduler.trace_sink.capture_content().then(||prompt.text()),"cursor_byte":prompt.cursor(),
         "context":context,"pane_index":origin.pane_index,
         "origin":origin.pane,"revision":origin.revision})
 }
 
 impl Editor {
     pub fn trace_state(&mut self) {
-        if !enabled() {
+        if !self.scheduler.trace_sink.enabled() {
             return;
         }
+        let capture_content = self.scheduler.trace_sink.capture_content();
         self.io
             .trace_documents
             .retain(|id, _| self.docs.get(*id).is_some());
@@ -56,10 +57,11 @@ impl Editor {
                     #[serde(skip_serializing_if = "std::ops::Not::not")]
                     text_truncated: bool,
                 }
-                let excerpt = capture_content()
+                let excerpt = capture_content
                     .then(|| document.buf().text_excerpt())
                     .map_or((None, false), |(text, truncated)| (Some(text), truncated));
                 record(
+                    &*self.scheduler.trace_sink,
                     EventKind::Document,
                     &DocumentRecord {
                         document: id,
@@ -86,11 +88,12 @@ impl Editor {
                 "line":document.buf().line_of(selection.head),"byte_column":document.buf().col_of(selection.head)}))
         });
         record(
+            &*self.scheduler.trace_sink,
             EventKind::State,
             &json!({
                 "mode":self.mode.chip(),"pending":pending_state(self),"walker":self.walker.display(),
                 "last_search":self.repeat.last_search.as_ref().map(|search|json!({
-                    "pattern":capture_content().then(||search.query.source()),"backward":search.backward,
+                    "pattern":capture_content.then(||search.query.source()),"backward":search.backward,
                     "whole_word":search.query.whole_word(),
                     "project":search.query.is_project()})),
                 "cursor":cursor,"documents":documents,"panes":self.panes,"layout":self.tabs.layout,"active_pane":self.active_pane,"tabs":self.tabs,
@@ -99,7 +102,7 @@ impl Editor {
                     "request":glue.active.as_ref().map(|ticket|ticket.request.get()),"query":Some(glue.picker.input.text()),
                     "items":glue.picker.items.len(),"streaming":glue.picker.streaming})),
                 "config":self.config,
-                "completion":self.completion_snapshot(capture_content()),
+                "completion":self.completion_snapshot(capture_content),
             }),
         );
     }

@@ -60,6 +60,10 @@ impl Drive {
     pub(super) fn new(mut editor: Editor, cols: u16, rows: u16) -> io::Result<Self> {
         // Fixture editors are built with their own cwd, not through the
         // CLI constructor. Install the same file picker without test-support.
+        editor.set_worker_runtime(strop_host::worker::runtime());
+        editor.set_process_port(strop_host::process::port());
+        editor.set_trace_sink(strop_host::trace::global_events());
+        editor.set_tape_sink(strop_host::trace::global_sink());
         editor.set_picker_io(std::sync::Arc::new(strop_host::picker::LocalPickerIo));
         crate::git::install(&mut editor);
         editor.set_session_policy(crate::engine_session::SessionPolicy::Disabled);

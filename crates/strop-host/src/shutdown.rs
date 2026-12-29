@@ -3,19 +3,7 @@
 
 use std::sync::{Mutex, OnceLock};
 use std::thread::JoinHandle;
-
-/// A worker thread that ended in a panic.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorkerPanic {
-    pub worker: String,
-    pub message: String,
-}
-
-impl std::fmt::Display for WorkerPanic {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "worker `{}` panicked: {}", self.worker, self.message)
-    }
-}
+pub use strop_core::shutdown::WorkerPanic;
 
 type TrackedThreads = Mutex<Vec<(&'static str, JoinHandle<()>)>>;
 
@@ -66,20 +54,8 @@ pub fn catch_reporting<T>(
 }
 
 fn report_panic(worker: &str, payload: &(dyn std::any::Any + Send)) -> WorkerPanic {
-    let message = payload
-        .downcast_ref::<&str>()
-        .map(|text| (*text).to_owned())
-        .or_else(|| payload.downcast_ref::<String>().cloned())
-        .unwrap_or_else(|| "non-text panic payload".to_owned());
-    let panic = WorkerPanic {
-        worker: worker.to_owned(),
-        message,
-    };
-    crate::trace::record_with(
-        crate::trace::EventKind::Panic,
-        || serde_json::json!({ "worker": panic.worker, "message": panic.message }),
-    );
-    panic
+    let sink = crate::trace::global_events();
+    strop_core::shutdown::report_panic_to(&*sink, worker, payload)
 }
 
 #[cfg(test)]

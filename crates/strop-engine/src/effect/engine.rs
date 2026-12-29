@@ -3,9 +3,9 @@
 //! start it, and nothing of the engine types behind it.
 
 use std::sync::Arc;
-use strop_core::worker::{CancelHandle, Failure};
+use strop_core::worker::{spawn_effect_with, spawn_with, CancelHandle, Failure, WorkerRuntime};
 
-type Run = Box<dyn FnOnce(Option<Failure>) -> Option<CancelHandle> + Send>;
+type Run = Box<dyn FnOnce(&dyn WorkerRuntime, Option<Failure>) -> Option<CancelHandle> + Send>;
 
 /// Plain identity (the operation and the serialized key) plus a take-once
 /// start. The start receives `None` to submit the work, or the failure that
@@ -33,19 +33,21 @@ impl EngineJob {
             operation,
             key: serde_json::to_value(key).unwrap_or(serde_json::Value::Null),
             bare: false,
-            attachments: Arc::new(parking_lot::Mutex::new(Some(Box::new(move |failure| {
-                run(failure);
-                None
-            })))),
+            attachments: Arc::new(parking_lot::Mutex::new(Some(Box::new(
+                move |_runtime, failure| {
+                    run(failure);
+                    None
+                },
+            )))),
         }
     }
 
-    /// A job whose start spawns a thread: the cancel handle it returns is held
-    /// under the ticket until the job ends.
+    /// A job whose start spawns a thread through the scheduler's runtime: the
+    /// cancel handle it returns is held under the ticket until the job ends.
     pub(crate) fn spawning<K: serde::Serialize>(
         operation: &'static str,
         key: &K,
-        run: impl FnOnce(Option<Failure>) -> Option<CancelHandle> + Send + 'static,
+        run: impl FnOnce(&dyn WorkerRuntime, Option<Failure>) -> Option<CancelHandle> + Send + 'static,
     ) -> Self {
         Self {
             operation,
@@ -66,7 +68,7 @@ impl EngineJob {
             + Send
             + 'static,
     ) -> Self {
-        Self::spawning(operation, key, move |failure| match failure {
+        Self::spawning(operation, key, move |runtime, failure| match failure {
             Some(failure) => {
                 emit(strop_core::worker::Outcome::Failed {
                     failure,
@@ -74,7 +76,7 @@ impl EngineJob {
                 });
                 None
             }
-            None => Some(strop_host::worker::spawn(name, emit, work)),
+            None => Some(spawn_with(runtime, name, emit, work)),
         })
     }
 
@@ -89,7 +91,7 @@ impl EngineJob {
             + Send
             + 'static,
     ) -> Self {
-        Self::spawning(operation, key, move |failure| match failure {
+        Self::spawning(operation, key, move |runtime, failure| match failure {
             Some(failure) => {
                 emit(strop_core::worker::Outcome::Failed {
                     failure,
@@ -97,7 +99,7 @@ impl EngineJob {
                 });
                 None
             }
-            None => Some(strop_host::worker::spawn_effect(name, emit, work)),
+            None => Some(spawn_effect_with(runtime, name, emit, work)),
         })
     }
 
@@ -120,9 +122,13 @@ impl EngineJob {
     }
 
     /// Start the work (`None`), or report that the launch failed. Once.
-    pub(crate) fn start(&self, failure: Option<Failure>) -> Option<CancelHandle> {
+    pub(crate) fn start(
+        &self,
+        runtime: &dyn WorkerRuntime,
+        failure: Option<Failure>,
+    ) -> Option<CancelHandle> {
         let run = self.attachments.lock().take();
-        run.and_then(|run| run(failure))
+        run.and_then(|run| run(runtime, failure))
     }
 }
 

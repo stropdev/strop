@@ -199,22 +199,24 @@ impl Editor {
         };
         let tx = self.review.tx.clone();
         let key = ticket.key.clone();
-        let job = crate::effect::EngineJob::spawning("search.review", &key, move |failure| {
-            if let Some(failure) = failure {
-                tx.deliver(Completion {
-                    ticket,
-                    outcome: Outcome::failed(failure.kind, failure.message),
-                });
-                return None;
-            }
-            Some(strop_host::worker::spawn(
-                "search-review",
-                move |outcome| {
-                    tx.deliver(Completion { ticket, outcome });
-                },
-                move |cancel| prepare(input, &cancel),
-            ))
-        });
+        let job =
+            crate::effect::EngineJob::spawning("search.review", &key, move |runtime, failure| {
+                if let Some(failure) = failure {
+                    tx.deliver(Completion {
+                        ticket,
+                        outcome: Outcome::failed(failure.kind, failure.message),
+                    });
+                    return None;
+                }
+                Some(strop_core::worker::spawn_with(
+                    runtime,
+                    "search-review",
+                    move |outcome| {
+                        tx.deliver(Completion { ticket, outcome });
+                    },
+                    move |cancel| prepare(input, &cancel),
+                ))
+            });
         let effect = crate::effect::Effect::Launch {
             ticket: issued,
             job: crate::effect::Job::Engine(job),
@@ -233,7 +235,7 @@ impl Editor {
         &mut self,
         completion: Completion<PreparationKey, PreparedReview>,
     ) {
-        crate::editor::trace::services::review(&completion);
+        crate::editor::trace::services::review(&*self.scheduler.trace_sink, &completion);
         if self
             .review
             .preparing
@@ -300,7 +302,7 @@ impl Editor {
                         ));
                         continue;
                     }
-                    let id = match self.docs.try_insert(opened.document) {
+                    let id = match self.insert_document(opened.document) {
                         Ok(id) => id,
                         Err(_) => {
                             plan.refused.push((

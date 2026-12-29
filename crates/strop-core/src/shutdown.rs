@@ -13,6 +13,52 @@
 
 use std::sync::mpsc;
 
+/// A worker thread that ended in a panic.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WorkerPanic {
+    pub worker: String,
+    pub message: String,
+}
+
+impl std::fmt::Display for WorkerPanic {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "worker `{}` panicked: {}", self.worker, self.message)
+    }
+}
+
+/// Extract a text payload from a caught panic and record it to `sink`.
+pub fn report_panic_to(
+    sink: &dyn crate::trace::EventSink,
+    worker: &str,
+    payload: &(dyn std::any::Any + Send),
+) -> WorkerPanic {
+    let message = payload
+        .downcast_ref::<&str>()
+        .map(|text| (*text).to_owned())
+        .or_else(|| payload.downcast_ref::<String>().cloned())
+        .unwrap_or_else(|| "non-text panic payload".to_owned());
+    let panic = WorkerPanic {
+        worker: worker.to_owned(),
+        message,
+    };
+    crate::trace::record_with(
+        sink,
+        crate::trace::EventKind::Panic,
+        || serde_json::json!({ "worker": panic.worker, "message": panic.message }),
+    );
+    panic
+}
+
+/// Run `body`, catching any panic, recording it to `sink`, and returning it.
+pub fn catch_reporting_to<T>(
+    sink: &dyn crate::trace::EventSink,
+    worker: &str,
+    body: impl FnOnce() -> T + std::panic::UnwindSafe,
+) -> Result<T, WorkerPanic> {
+    std::panic::catch_unwind(body)
+        .map_err(|payload| report_panic_to(sink, worker, payload.as_ref()))
+}
+
 /// A channel sender whose send fails only when the receiver is gone.
 pub trait ShutdownSender<T> {
     /// Whether the event was delivered.

@@ -16,13 +16,13 @@ use super::Editor;
 use serde::Serialize;
 use std::cell::Cell;
 use strop_core::frontend_input::Key;
-use strop_host::trace::{enabled, record, EventKind};
+use strop_core::trace::{record, EventKind};
 thread_local! { static INPUT_DEPTH: Cell<usize> = const { Cell::new(0) }; }
 
 pub(crate) struct InputScope;
 impl InputScope {
     pub(crate) fn enter(editor: &Editor, key: Key) -> Option<Self> {
-        if !enabled() {
+        if !editor.scheduler.trace_sink.enabled() {
             return None;
         }
         let depth = INPUT_DEPTH.with(|value| {
@@ -45,6 +45,7 @@ impl InputScope {
             InputSource::External
         };
         record(
+            &*editor.scheduler.trace_sink,
             EventKind::Input,
             &Input {
                 action: "key",
@@ -57,8 +58,8 @@ impl InputScope {
     }
 }
 /// A mouse report from the frontend, on the tape like a key (mouse RFC §1).
-pub(crate) fn record_mouse(_editor: &Editor, event: strop_core::frontend_input::MouseEvent) {
-    if !enabled() {
+pub(crate) fn record_mouse(editor: &Editor, event: strop_core::frontend_input::MouseEvent) {
+    if !editor.scheduler.trace_sink.enabled() {
         return;
     }
     #[derive(Serialize)]
@@ -68,6 +69,7 @@ pub(crate) fn record_mouse(_editor: &Editor, event: strop_core::frontend_input::
         mouse: strop_core::frontend_input::MouseEvent,
     }
     record(
+        &*editor.scheduler.trace_sink,
         EventKind::Input,
         &Mouse {
             action: "mouse",

@@ -326,6 +326,7 @@ fn a_panicking_completion_worker_is_reported_and_retired() {
     let mailbox = Arc::new(super::mailbox::CompletionMailbox::default());
     mailbox.connect(editor.lane.clone().expect("the fixture's event wake"));
     let worker = Worker::start_running(
+        &strop_host::worker::HostRuntime,
         mailbox.clone(),
         editor.analysis.queries.clone(),
         |_shared| panic!("the driver failed"),

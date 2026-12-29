@@ -359,7 +359,7 @@ impl Editor {
             'v' => self.split(true, None),
             'n' => {
                 let scratch = super::document::Document::scratch(strop_core::Buffer::from_text(""));
-                match self.docs.try_insert(scratch) {
+                match self.insert_document(scratch) {
                     Ok(document) => self.split_document(false, document),
                     Err(error) => self.message = error.to_string(),
                 }

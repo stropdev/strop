@@ -100,7 +100,11 @@ impl Editor {
             }),
             Err(failure) => {
                 self.message = format!("git: {}", failure.message);
-                trace::services::rejected("git", "worker request IDs exhausted");
+                trace::services::rejected(
+                    &*self.scheduler.trace_sink,
+                    "git",
+                    "worker request IDs exhausted",
+                );
                 None
             }
         }
@@ -136,7 +140,7 @@ impl Editor {
             return;
         };
         let tx = self.git_tx.clone();
-        let job = crate::effect::EngineJob::spawning(op, args, move |failure| {
+        let job = crate::effect::EngineJob::spawning(op, args, move |runtime, failure| {
             if let Some(failure) = failure {
                 tx.deliver(make(Completion {
                     ticket,
@@ -148,7 +152,8 @@ impl Editor {
                 return None;
             }
             let emit = ticket.clone();
-            Some(strop_host::worker::spawn(
+            Some(strop_core::worker::spawn_with(
+                runtime,
                 name,
                 move |outcome| {
                     tx.deliver(make(Completion {
@@ -190,8 +195,10 @@ impl Editor {
         }
         if self.git_work.gutter.is_none() {
             let git = self.git_service();
+            let runtime = self.scheduler.runtime();
+            let trace_sink = self.trace_sink();
             match self.start_worker("git.gutter.start", move || {
-                super::gutter::GutterWorker::start(git)
+                super::gutter::GutterWorker::start(&*runtime, trace_sink, git)
             }) {
                 Ok(Started::Up(worker)) => {
                     self.git_work.gutter = Some(super::gutter::Gutter::Running(worker));
@@ -215,37 +222,38 @@ impl Editor {
             .as_ref()
             .and_then(|gutter| gutter.queue());
         let tx = self.git_tx.clone();
-        let job = crate::effect::EngineJob::spawning("git.hunks", args, move |failure| {
-            let emit_ticket = ticket.clone();
-            if let Some(failure) = failure {
-                tx.deliver(GitJob::Hunks(Completion {
-                    ticket,
-                    outcome: Outcome::Failed {
-                        failure,
-                        partial: None,
-                    },
-                }));
-                return None;
-            }
-            let done = tx.clone();
-            let prepared = worker::prepare(move |outcome| {
-                done.deliver(GitJob::Hunks(Completion {
-                    ticket: emit_ticket,
-                    outcome,
-                }));
-            });
-            let handle = prepared.cancel_handle();
-            let queued = queue.map(|queue| queue.send(prepared, work));
-            if let Some(Err(job)) = queued {
-                // the worker's thread is gone: the request ends cancelled
-                // and the next refresh starts a new worker
-                drop(job);
-                handle.cancel(CancelReason::OwnerClosed);
-                return None;
-            }
-            Some(handle)
-        })
-        .key_only();
+        let job =
+            crate::effect::EngineJob::spawning("git.hunks", args, move |_runtime, failure| {
+                let emit_ticket = ticket.clone();
+                if let Some(failure) = failure {
+                    tx.deliver(GitJob::Hunks(Completion {
+                        ticket,
+                        outcome: Outcome::Failed {
+                            failure,
+                            partial: None,
+                        },
+                    }));
+                    return None;
+                }
+                let done = tx.clone();
+                let prepared = worker::prepare(move |outcome| {
+                    done.deliver(GitJob::Hunks(Completion {
+                        ticket: emit_ticket,
+                        outcome,
+                    }));
+                });
+                let handle = prepared.cancel_handle();
+                let queued = queue.map(|queue| queue.send(prepared, work));
+                if let Some(Err(job)) = queued {
+                    // the worker's thread is gone: the request ends cancelled
+                    // and the next refresh starts a new worker
+                    drop(job);
+                    handle.cancel(CancelReason::OwnerClosed);
+                    return None;
+                }
+                Some(handle)
+            })
+            .key_only();
         let effect = crate::effect::Effect::Launch {
             ticket: issued,
             job: crate::effect::Job::Engine(job),
@@ -306,7 +314,7 @@ impl Editor {
         completion: Completion<ContextKey, Option<GitContext>>,
     ) {
         if !self.git_discovery.owns(&completion.ticket) {
-            trace::services::rejected("git", "discovery superseded");
+            trace::services::rejected(&*self.scheduler.trace_sink, "git", "discovery superseded");
             return;
         }
         let key = completion.ticket.key;
@@ -354,14 +362,22 @@ impl Editor {
 
     pub(crate) fn handle_hunk_completion(&mut self, completion: Completion<HunkKey, HunkData>) {
         if !self.hunk_load.owns(&completion.ticket) {
-            trace::services::rejected("git", "hunk request no longer owns the view");
+            trace::services::rejected(
+                &*self.scheduler.trace_sink,
+                "git",
+                "hunk request no longer owns the view",
+            );
             return;
         }
         self.hunk_load = Load::Idle;
         let key = completion.ticket.key;
         let pending = self.take_hunk_command(completion.ticket.request);
         if !self.hunk_key_current(&key) {
-            trace::services::rejected("git", "hunk document, revision or repository changed");
+            trace::services::rejected(
+                &*self.scheduler.trace_sink,
+                "git",
+                "hunk document, revision or repository changed",
+            );
             self.release_held_lines();
             return;
         }
@@ -407,9 +423,17 @@ impl Editor {
                     .is_some_and(|d| d.buf().revision() == mutation.key.revision);
             if !valid {
                 if mutation.key.repo.is_remote() {
-                    trace::services::rejected("git", "remote repositories are read-only (RW4)");
+                    trace::services::rejected(
+                        &*self.scheduler.trace_sink,
+                        "git",
+                        "remote repositories are read-only (RW4)",
+                    );
                 } else {
-                    trace::services::rejected("git", "mutation superseded before launch");
+                    trace::services::rejected(
+                        &*self.scheduler.trace_sink,
+                        "git",
+                        "mutation superseded before launch",
+                    );
                 }
                 continue;
             }
@@ -419,7 +443,7 @@ impl Editor {
                 return; // identity exhausted: later requests cannot fare better
             };
             self.git_work.mutation = Some((ticket.clone(), mutation.op.clone()));
-            strop_host::trace::record_with(strop_core::trace::EventKind::JobStarted, || {
+            self.trace_record(strop_core::trace::EventKind::JobStarted, || {
                 serde_json::json!({
                     "service":"git","request":"mutation","edge":ticket.key.kind.edge(),
                     "document":{"slot":ticket.key.document.index(),"generation":ticket.key.document.generation()},
@@ -472,7 +496,7 @@ impl Editor {
             .mutation
             .take_if(|(ticket, _)| *ticket == completion.ticket)
         else {
-            trace::services::rejected("git", "mutation superseded");
+            trace::services::rejected(&*self.scheduler.trace_sink, "git", "mutation superseded");
             return;
         };
         let key = completion.ticket.key;
@@ -539,7 +563,11 @@ impl Editor {
             .get(&path)
             .is_some_and(|g| g.request.as_ref() == Some(&completion.ticket))
         {
-            trace::services::rejected("git", "gutter request superseded or toggled off");
+            trace::services::rejected(
+                &*self.scheduler.trace_sink,
+                "git",
+                "gutter request superseded or toggled off",
+            );
             return;
         }
         self.blame_gutters
@@ -553,7 +581,11 @@ impl Editor {
                     // stale pairing: keep the marker inert (its
                     // trust gate already refuses mismatches), never
                     // republish over a changed buffer
-                    trace::services::rejected("git", "gutter document changed");
+                    trace::services::rejected(
+                        &*self.scheduler.trace_sink,
+                        "git",
+                        "gutter document changed",
+                    );
                     return;
                 }
                 if let Some(gutter) = self.blame_gutters.get_mut(&path) {
@@ -590,7 +622,11 @@ impl Editor {
         completion: Completion<CardKey, Box<BlameCard>>,
     ) {
         if self.card_request.as_ref() != Some(&completion.ticket) {
-            trace::services::rejected("git", "card request superseded or dismissed");
+            trace::services::rejected(
+                &*self.scheduler.trace_sink,
+                "git",
+                "card request superseded or dismissed",
+            );
             return;
         }
         self.card_request = None;
@@ -602,7 +638,7 @@ impl Editor {
             && self.buf().line_of(self.head()) + 1 == key.line
             && self.blame_matches_document(&key.origin);
         if !valid {
-            trace::services::rejected("git", "card origin changed");
+            trace::services::rejected(&*self.scheduler.trace_sink, "git", "card origin changed");
             return;
         }
         match completion.outcome {
@@ -619,11 +655,19 @@ impl Editor {
         use std::collections::hash_map::Entry;
         let doc = ticket.key.document;
         let Entry::Occupied(owner) = self.dive_requests.entry(doc) else {
-            trace::services::rejected("git", "dive request superseded");
+            trace::services::rejected(
+                &*self.scheduler.trace_sink,
+                "git",
+                "dive request superseded",
+            );
             return None;
         };
         if owner.get() != ticket {
-            trace::services::rejected("git", "dive request superseded");
+            trace::services::rejected(
+                &*self.scheduler.trace_sink,
+                "git",
+                "dive request superseded",
+            );
             return None;
         }
         Some(owner.remove().key)
@@ -643,7 +687,11 @@ impl Editor {
                 .git_context()
                 .is_none_or(|context| context.repo != key.repo)
         {
-            trace::services::rejected("git", "dive surface owner changed");
+            trace::services::rejected(
+                &*self.scheduler.trace_sink,
+                "git",
+                "dive surface owner changed",
+            );
             return;
         }
         let landing = self
@@ -700,9 +748,11 @@ impl Editor {
             }
             // a payload that does not match its target cannot come
             // from our producers; reject rather than mis-publish
-            (_, Outcome::Success(_)) => {
-                trace::services::rejected("git", "dive surface changed or payload mismatched")
-            }
+            (_, Outcome::Success(_)) => trace::services::rejected(
+                &*self.scheduler.trace_sink,
+                "git",
+                "dive surface changed or payload mismatched",
+            ),
             (_, Outcome::Failed { failure, .. }) => self.message = failure.message,
             (_, Outcome::Cancelled(_)) => {}
         }
@@ -713,7 +763,7 @@ impl Editor {
     /// One git job result (TUI events land here directly — 0018; the
     /// headless drains call this too).
     pub(crate) fn handle_git_job(&mut self, job: GitJob) {
-        trace::services::git(&job);
+        trace::services::git(&*self.scheduler.trace_sink, &job);
         if !self.git_ticket_holds(&job) {
             return;
         }
@@ -754,7 +804,11 @@ impl Editor {
             GitJob::Branches(c) => self.end_engine_ticket(c.ticket.request, &c.outcome),
         };
         if !holds {
-            trace::services::rejected("git", "worker ticket not in the table");
+            trace::services::rejected(
+                &*self.scheduler.trace_sink,
+                "git",
+                "worker ticket not in the table",
+            );
         }
         holds
     }

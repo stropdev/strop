@@ -339,6 +339,175 @@ impl<T: Send + 'static> PreparedWork<T> {
     }
 }
 
+/// Host runtime port for spawning supervised worker threads (#500).
+/// `strop-host::worker::HostRuntime` implements it over supervised OS threads;
+/// [`UnavailableRuntime`] refuses spawns in a pure engine with no host attached.
+pub trait WorkerRuntime: Send + Sync {
+    fn spawn_thread(
+        &self,
+        name: &'static str,
+        work: Box<dyn FnOnce() + Send>,
+    ) -> Result<(), String>;
+}
+
+/// Default worker runtime when no host thread supervisor is installed.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct UnavailableRuntime;
+
+impl WorkerRuntime for UnavailableRuntime {
+    fn spawn_thread(
+        &self,
+        _name: &'static str,
+        _work: Box<dyn FnOnce() + Send>,
+    ) -> Result<(), String> {
+        Err("no worker runtime installed".into())
+    }
+}
+
+/// Spawn a cancellable worker through `runtime` using the shared envelope.
+pub fn spawn_with<T: Send + 'static>(
+    runtime: &dyn WorkerRuntime,
+    name: &'static str,
+    emit: impl FnOnce(Outcome<T>) + Send + 'static,
+    work: impl FnOnce(CancelToken) -> Outcome<T> + Send + 'static,
+) -> CancelHandle {
+    let prepared = prepare(emit);
+    let handle = prepared.cancel_handle();
+    let finisher = prepared.finisher();
+    if let Err(error) = runtime.spawn_thread(name, Box::new(move || prepared.run(work))) {
+        finisher.finish(Outcome::failed(FailureKind::ThreadStart, error));
+    }
+    handle
+}
+
+type EffectEmit<T> = Box<dyn FnOnce(Outcome<T>) + Send>;
+
+struct EffectState<T> {
+    emit: Option<EffectEmit<T>>,
+    outcome: Option<Outcome<T>>,
+    cancelling: bool,
+    cleanup_error: Option<Failure>,
+}
+
+impl<T> EffectState<T> {
+    fn ready(&mut self) -> Option<(EffectEmit<T>, Outcome<T>)> {
+        // An observed outcome is delivered once no cancellation is still settling.
+        if self.outcome.is_none() || self.cancelling {
+            return None;
+        }
+        let emit = self.emit.take()?;
+        let outcome = self.outcome.take()?;
+        let outcome = match (outcome, self.cleanup_error.take()) {
+            (Outcome::Success(value), Some(failure)) => Outcome::Failed {
+                failure,
+                partial: Some(value),
+            },
+            (
+                Outcome::Failed {
+                    mut failure,
+                    partial,
+                },
+                Some(cleanup),
+            ) => {
+                failure
+                    .message
+                    .push_str(&format!("; cancellation cleanup: {}", cleanup.message));
+                Outcome::Failed { failure, partial }
+            }
+            (Outcome::Cancelled(_), Some(failure)) => Outcome::Failed {
+                failure,
+                partial: None,
+            },
+            (outcome, None) => outcome,
+        };
+        Some((emit, outcome))
+    }
+}
+
+struct EffectShared<T> {
+    token: CancelToken,
+    state: Mutex<EffectState<T>>,
+}
+
+impl<T> EffectShared<T> {
+    fn complete(&self, outcome: Outcome<T>) {
+        let delivery = {
+            let mut state = lock(&self.state);
+            state.outcome = Some(outcome);
+            state.ready()
+        };
+        if let Some((emit, outcome)) = delivery {
+            emit(outcome);
+        }
+    }
+
+    fn request_cancel(&self) {
+        {
+            let mut state = lock(&self.state);
+            if state.emit.is_none() || state.cancelling || self.token.is_cancelled() {
+                return;
+            }
+            state.cancelling = true;
+        }
+        let failure = self.token.cancel_resource().err();
+        let delivery = {
+            let mut state = lock(&self.state);
+            state.cancelling = false;
+            state.cleanup_error = failure;
+            state.ready()
+        };
+        if let Some((emit, outcome)) = delivery {
+            emit(outcome);
+        }
+    }
+}
+
+/// Spawn a mutation/effect worker through `runtime`: cancellation stops
+/// resources promptly but does not replace a mutation receipt. Cleanup failure
+/// preserves a successful observed value in `Failed.partial`.
+pub fn spawn_effect_with<T: Send + 'static>(
+    runtime: &dyn WorkerRuntime,
+    name: &'static str,
+    emit: impl FnOnce(Outcome<T>) + Send + 'static,
+    work: impl FnOnce(CancelToken) -> Outcome<T> + Send + 'static,
+) -> CancelHandle {
+    let shared = Arc::new(EffectShared {
+        token: CancelToken::fresh(),
+        state: Mutex::new(EffectState {
+            emit: Some(Box::new(emit)),
+            outcome: None,
+            cancelling: false,
+            cleanup_error: None,
+        }),
+    });
+    let cancellation = shared.clone();
+    let handle = CancelHandle::new(move |_| cancellation.request_cancel());
+    let worker = shared.clone();
+    let started = runtime.spawn_thread(
+        name,
+        Box::new(move || {
+            let outcome = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                work(worker.token.clone())
+            })) {
+                Ok(outcome) => outcome,
+                Err(_) => match worker.token.cancel_resource() {
+                    Ok(()) => Outcome::failed(FailureKind::Panic, "effect worker panicked"),
+                    Err(failure) => Outcome::Failed {
+                        failure,
+                        partial: None,
+                    },
+                },
+            };
+            worker.token.clear_cancel_resource();
+            worker.complete(outcome);
+        }),
+    );
+    if let Err(error) = started {
+        shared.complete(Outcome::failed(FailureKind::ThreadStart, error));
+    }
+    handle
+}
+
 #[cfg(all(test, strop_loom))]
 mod loom_tests;
 

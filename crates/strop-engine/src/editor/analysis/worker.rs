@@ -127,6 +127,7 @@ pub(crate) struct Worker {
 }
 impl Worker {
     pub(crate) fn start(
+        runtime: &dyn strop_core::worker::WorkerRuntime,
         events: super::AnalysisTx,
         queries: strop_syntax::Queries,
     ) -> Result<(Self, strop_core::worker::CancelHandle), strop_core::worker::Failure> {
@@ -137,7 +138,8 @@ impl Worker {
         // The caller keeps the handle for as long as the actor runs: dropping
         // it first would cancel the work before it began. The actor says it
         // has stopped from the outcome, after its slots are gone.
-        let handle = strop_host::worker::spawn(
+        let handle = strop_core::worker::spawn_with(
+            runtime,
             "display-analysis",
             move |outcome: Outcome<()>| {
                 if let Outcome::Failed { failure, .. } = outcome {

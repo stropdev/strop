@@ -302,6 +302,70 @@ impl Editor {
         self.git_work.clock.set(clock);
     }
 
+    /// Install the host worker thread runtime (#500).
+    pub fn set_worker_runtime(
+        &mut self,
+        runtime: std::sync::Arc<dyn strop_core::worker::WorkerRuntime>,
+    ) {
+        self.scheduler.set_runtime(runtime);
+    }
+
+    /// Install the host bounded-process port (#500).
+    pub fn set_process_port(&mut self, port: std::sync::Arc<dyn strop_core::process::ProcessPort>) {
+        self.scheduler.process_port = port;
+    }
+
+    pub(crate) fn process_port(&self) -> std::sync::Arc<dyn strop_core::process::ProcessPort> {
+        self.scheduler.process_port.clone()
+    }
+
+    /// Install the host diagnostic event sink (#500) and attach it to existing buffers.
+    pub fn set_trace_sink(&mut self, sink: std::sync::Arc<dyn strop_core::trace::EventSink>) {
+        self.scheduler.trace_sink = sink.clone();
+        let ids: Vec<_> = self.docs.iter().map(|(id, _)| id).collect();
+        for id in ids {
+            if let Some(doc) = self.docs.get_mut(id) {
+                doc.meta().set_trace_sink(sink.clone());
+            }
+        }
+    }
+
+    /// Install the host forensic tape sink on a live editor without resetting tape state (#500).
+    pub fn set_tape_sink(&mut self, sink: std::rc::Rc<dyn strop_core::trace::TapeSink>) {
+        self.tape.attach_sink(sink);
+    }
+
+    pub(crate) fn trace_sink(&self) -> std::sync::Arc<dyn strop_core::trace::EventSink> {
+        self.scheduler.trace_sink.clone()
+    }
+
+    pub(crate) fn trace_record<T: serde::Serialize>(
+        &self,
+        kind: strop_core::trace::EventKind,
+        fields: impl FnOnce() -> T,
+    ) {
+        strop_core::trace::record_with(&*self.scheduler.trace_sink, kind, fields);
+    }
+
+    pub(crate) fn insert_document(
+        &mut self,
+        mut doc: Document,
+    ) -> Result<strop_core::id::DocumentId, strop_core::id::ArenaExhausted> {
+        doc.meta().set_trace_sink(self.scheduler.trace_sink.clone());
+        self.docs.try_insert(doc)
+    }
+
+    /// Copy host runtime ports (worker runtime, process runner, diagnostic
+    /// trace sink, and tape sink) from another editor (#500).
+    pub fn inherit_host_ports(&mut self, source: &Self) {
+        self.scheduler.set_runtime(source.scheduler.runtime());
+        self.scheduler.process_port = source.scheduler.process_port.clone();
+        self.set_trace_sink(source.scheduler.trace_sink.clone());
+        if !source.tape.is_replay() {
+            self.tape = source.tape.clone();
+        }
+    }
+
     /// Install the environment values the editor reads.
     pub fn set_host_env(&mut self, env: crate::effect::HostEnv) {
         self.io.command_home = env.home.clone();
@@ -332,13 +396,26 @@ impl Editor {
         let engine_sender = scheduler.engine_sender();
         let git_tx = git_memory::GitTx::new(engine_sender.clone());
         let mut docs = strop_core::id::Arena::default();
+        let tape = {
+            #[cfg(test)]
+            {
+                std::rc::Rc::new(strop_core::trace::replay::Tape::with_sink(
+                    strop_host::trace::global_sink(),
+                ))
+            }
+            #[cfg(not(test))]
+            {
+                std::rc::Rc::new(strop_core::trace::replay::Tape::new())
+            }
+        };
         // the source identity is set at construction, not by convention
         let file_window = buf.path.is_some();
-        let doc = if file_window {
+        let mut doc = if file_window {
             Document::new(buf)
         } else {
             Document::scratch(buf)
         };
+        doc.meta().set_trace_sink(scheduler.trace_sink.clone());
         let Ok(current) = docs.try_insert(doc) else {
             unreachable!("a fresh arena cannot exhaust its identity space")
         };
@@ -372,9 +449,7 @@ impl Editor {
             scheduler,
             focus_epoch: 0,
             finishing: false,
-            tape: std::rc::Rc::new(strop_core::trace::replay::Tape::with_sink(
-                strop_host::trace::global_sink(),
-            )),
+            tape,
             git_view: strop_core::worker::WorkerId::new(0),
             git_discovery: strop_core::worker::Load::Idle,
             hunk_load: strop_core::worker::Load::Idle,

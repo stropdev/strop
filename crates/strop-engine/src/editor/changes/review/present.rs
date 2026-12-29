@@ -296,7 +296,7 @@ impl Editor {
             {
                 document.set_return_point(origin);
             }
-            match self.docs.try_insert(document) {
+            match self.insert_document(document) {
                 Ok(id) => {
                     self.mru.push(id);
                     Some(id)

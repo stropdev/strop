@@ -45,7 +45,7 @@ impl Editor {
     }
 
     pub(crate) fn handle_lsp_event(&mut self, event: LspEvent) {
-        trace::services::lsp(&event);
+        trace::services::lsp(&*self.scheduler.trace_sink, &event);
         self.lsp_reply_arrived(&event);
         match event {
             LspEvent::Ready { server, name } => {
@@ -76,7 +76,11 @@ impl Editor {
                     // symbols picker is open joins it now (0063 §2).
                     self.query_workspace_symbols();
                 } else {
-                    trace::services::rejected("lsp", "readiness for an unowned server");
+                    trace::services::rejected(
+                        &*self.scheduler.trace_sink,
+                        "lsp",
+                        "readiness for an unowned server",
+                    );
                 }
             }
             LspEvent::Failed { server, name, hint } => {
@@ -89,7 +93,11 @@ impl Editor {
                         None => format!("lsp: {name} failed — :explain for details"),
                     };
                 } else {
-                    trace::services::rejected("lsp", "failure for an unowned server");
+                    trace::services::rejected(
+                        &*self.scheduler.trace_sink,
+                        "lsp",
+                        "failure for an unowned server",
+                    );
                 }
             }
             LspEvent::NotificationDropped { server, name, .. } => {
@@ -98,14 +106,22 @@ impl Editor {
                         "lsp: {name}: a notification too large to decode (over 512 MiB) was ignored"
                     );
                 } else {
-                    trace::services::rejected("lsp", "dropped notice for an unowned server");
+                    trace::services::rejected(
+                        &*self.scheduler.trace_sink,
+                        "lsp",
+                        "dropped notice for an unowned server",
+                    );
                 }
             }
             LspEvent::ServerMessage { server, name, text } => {
                 if self.lsp_servers.iter().any(|s| s.id == server) {
                     self.message = format!("lsp: {name}: {text}");
                 } else {
-                    trace::services::rejected("lsp", "message for an unowned server");
+                    trace::services::rejected(
+                        &*self.scheduler.trace_sink,
+                        "lsp",
+                        "message for an unowned server",
+                    );
                 }
             }
             LspEvent::Diagnostics {
@@ -128,7 +144,11 @@ impl Editor {
                     .get(context.document)
                     .filter(|d| valid && d.buf().revision() == context.revision)
                 else {
-                    trace::services::rejected("lsp", "diagnostic owner/revision changed");
+                    trace::services::rejected(
+                        &*self.scheduler.trace_sink,
+                        "lsp",
+                        "diagnostic owner/revision changed",
+                    );
                     return;
                 };
                 let buffer = &doc_buffer.buf();
@@ -154,6 +174,7 @@ impl Editor {
                 self.continue_after_format(&context, Some(text.clone()));
                 if !self.finish_lsp_reply(&context) {
                     trace::services::rejected(
+                        &*self.scheduler.trace_sink,
                         "lsp",
                         "navigation request/server/document/revision changed",
                     );
@@ -163,7 +184,11 @@ impl Editor {
             }
             LspEvent::Edits { context, edits } => {
                 if !self.finish_lsp_reply(&context) {
-                    trace::services::rejected("lsp", "edit request owner/revision changed");
+                    trace::services::rejected(
+                        &*self.scheduler.trace_sink,
+                        "lsp",
+                        "edit request owner/revision changed",
+                    );
                     self.continue_after_format(
                         &context,
                         Some("format reply was stale; source edits retained".into()),
@@ -184,7 +209,11 @@ impl Editor {
                             path: binding.path.clone(),
                         })
                 else {
-                    trace::services::rejected("lsp", "edits for an unbound document");
+                    trace::services::rejected(
+                        &*self.scheduler.trace_sink,
+                        "lsp",
+                        "edits for an unbound document",
+                    );
                     self.continue_after_format(
                         &context,
                         Some("source binding was lost before formatting".into()),
@@ -214,7 +243,11 @@ impl Editor {
                     return;
                 }
                 if !self.finish_lsp_reply(&context) {
-                    trace::services::rejected("lsp", "workspace-edit owner/revision changed");
+                    trace::services::rejected(
+                        &*self.scheduler.trace_sink,
+                        "lsp",
+                        "workspace-edit owner/revision changed",
+                    );
                     return;
                 }
                 if edits.is_empty() {
@@ -264,12 +297,20 @@ impl Editor {
                 if live {
                     self.message = format!("lsp: {reason}");
                 } else {
-                    trace::services::rejected("lsp", "workspace-symbol reply superseded");
+                    trace::services::rejected(
+                        &*self.scheduler.trace_sink,
+                        "lsp",
+                        "workspace-symbol reply superseded",
+                    );
                 }
             }
             LspEvent::ActionList { context, actions } => {
                 if !self.finish_lsp_reply(&context) {
-                    trace::services::rejected("lsp", "code-action owner/revision changed");
+                    trace::services::rejected(
+                        &*self.scheduler.trace_sink,
+                        "lsp",
+                        "code-action owner/revision changed",
+                    );
                     return;
                 }
                 self.deliver_code_actions(actions, context.encoding);
@@ -277,6 +318,7 @@ impl Editor {
             LspEvent::GotoLocation { context, location } => {
                 if !self.finish_lsp_reply(&context) {
                     trace::services::rejected(
+                        &*self.scheduler.trace_sink,
                         "lsp",
                         "navigation request/server/document/revision changed",
                     );
@@ -295,7 +337,11 @@ impl Editor {
                 sources,
             } => {
                 if !self.finish_lsp_reply(&context) {
-                    trace::services::rejected("lsp", "location-list owner changed");
+                    trace::services::rejected(
+                        &*self.scheduler.trace_sink,
+                        "lsp",
+                        "location-list owner changed",
+                    );
                     return;
                 }
                 match items.len() {
@@ -496,7 +542,11 @@ impl Editor {
                         .is_some_and(|(enc, _)| *enc == encoding)
             });
         if !picker_live {
-            trace::services::rejected("lsp", "workspace-symbol reply superseded");
+            trace::services::rejected(
+                &*self.scheduler.trace_sink,
+                "lsp",
+                "workspace-symbol reply superseded",
+            );
             return;
         }
         let Some(placement) = self

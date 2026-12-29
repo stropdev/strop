@@ -421,7 +421,7 @@ impl Editor {
         self.remote_completion.pending = Some(ticket.clone());
         self.cmdline.completion.listing = Some(listing);
         self.message = "completing…".into();
-        strop_host::trace::record_with(strop_core::trace::EventKind::JobStarted, || {
+        self.trace_record(strop_core::trace::EventKind::JobStarted, || {
             serde_json::json!({
                 "service":"remote-completion","request":request.get(),
                 "query":query.label(),
@@ -433,33 +433,38 @@ impl Editor {
         let local = self.filesystem.local().clone();
         let tx = self.remote_completion.tx.clone();
         let key = ticket.key.clone();
-        let job = crate::effect::EngineJob::spawning("remote.completion", &key, move |failure| {
-            if let Some(failure) = failure {
-                tx.deliver(Completion {
-                    ticket,
-                    outcome: Outcome::failed(failure.kind, failure.message),
-                });
-                return None;
-            }
-            Some(strop_host::worker::spawn(
-                "strop-remote-complete",
-                move |outcome| {
-                    tx.deliver(Completion { ticket, outcome });
-                },
-                move |cancel| {
-                    let job = CompletionJob {
-                        query,
-                        directory: dir_file,
-                        fallback,
-                        sources,
-                        history,
-                        client,
-                        local,
-                    };
-                    run_completion(job, cancel)
-                },
-            ))
-        });
+        let job = crate::effect::EngineJob::spawning(
+            "remote.completion",
+            &key,
+            move |runtime, failure| {
+                if let Some(failure) = failure {
+                    tx.deliver(Completion {
+                        ticket,
+                        outcome: Outcome::failed(failure.kind, failure.message),
+                    });
+                    return None;
+                }
+                Some(strop_core::worker::spawn_with(
+                    runtime,
+                    "strop-remote-complete",
+                    move |outcome| {
+                        tx.deliver(Completion { ticket, outcome });
+                    },
+                    move |cancel| {
+                        let job = CompletionJob {
+                            query,
+                            directory: dir_file,
+                            fallback,
+                            sources,
+                            history,
+                            client,
+                            local,
+                        };
+                        run_completion(job, cancel)
+                    },
+                ))
+            },
+        );
         let effect = crate::effect::Effect::Launch {
             ticket: issued,
             job: crate::effect::Job::Engine(job),
@@ -474,7 +479,7 @@ impl Editor {
             return;
         }
         if self.remote_completion.pending.as_ref() != Some(&event.ticket) {
-            strop_host::trace::record_with(
+            self.trace_record(
                 strop_core::trace::EventKind::JobRejected,
                 || serde_json::json!({"service":"remote-completion","reason":"superseded"}),
             );
@@ -483,7 +488,7 @@ impl Editor {
         let ticket = event.ticket;
         self.remote_completion.pending = None;
         if !self.completion_prompt_fresh(&ticket.key) {
-            strop_host::trace::record_with(
+            self.trace_record(
                 strop_core::trace::EventKind::JobRejected,
                 || serde_json::json!({"service":"remote-completion","reason":"stale prompt"}),
             );

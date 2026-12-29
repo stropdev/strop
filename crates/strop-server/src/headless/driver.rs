@@ -394,6 +394,7 @@ pub(super) fn replace_buffer(original: Editor, text: &str) -> io::Result<Editor>
         original.cwd().to_owned(),
     );
     editor.inherit_worker_roots(&original);
+    editor.inherit_host_ports(&original);
     editor.set_git_service(original.git_service());
     editor.set_remote_port(original.remote_port());
     if let Some(io) = original.picker_io() {

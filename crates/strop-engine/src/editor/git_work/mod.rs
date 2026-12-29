@@ -283,7 +283,7 @@ impl Editor {
                 again: false,
             },
         );
-        strop_host::trace::record_with(strop_core::trace::EventKind::JobStarted, || {
+        self.trace_record(strop_core::trace::EventKind::JobStarted, || {
             serde_json::json!({
                 "service":"git","request":"status",
                 "document":{"slot":document.index(),"generation":document.generation()},
@@ -360,7 +360,11 @@ impl Editor {
             .get(&document)
             .is_some_and(|running| running.ticket == ticket);
         if !owned || self.status_view_mut(document).is_none() {
-            trace::services::rejected("git", "status snapshot superseded or buffer closed");
+            trace::services::rejected(
+                &*self.scheduler.trace_sink,
+                "git",
+                "status snapshot superseded or buffer closed",
+            );
             return;
         }
         self.publish_status(document, data);
@@ -378,13 +382,17 @@ impl Editor {
             .filter(|running| running.ticket == completion.ticket)
             .map(|running| running.again)
         else {
-            trace::services::rejected("git", "status request superseded");
+            trace::services::rejected(
+                &*self.scheduler.trace_sink,
+                "git",
+                "status request superseded",
+            );
             return;
         };
         self.git_work.status.remove(&document);
         self.scheduler.handles.remove(&completion.ticket.request);
         if self.status_view_mut(document).is_none() {
-            trace::services::rejected("git", "status buffer closed");
+            trace::services::rejected(&*self.scheduler.trace_sink, "git", "status buffer closed");
             return;
         }
         match completion.outcome {
@@ -404,7 +412,11 @@ impl Editor {
                     // never "loading" forever
                     let text = format!("git status failed: {}\n", failure.message);
                     if self.replace_system(document, &text).is_err() {
-                        trace::services::rejected("git", "status publish failed");
+                        trace::services::rejected(
+                            &*self.scheduler.trace_sink,
+                            "git",
+                            "status publish failed",
+                        );
                     }
                 }
                 if !self.docs.is_empty() && self.current() == document {
@@ -444,7 +456,7 @@ impl Editor {
         };
         self.git_work.summary = summary;
         if let Err(error) = self.replace_system(document, &text) {
-            trace::services::rejected("git", "status publish failed");
+            trace::services::rejected(&*self.scheduler.trace_sink, "git", "status publish failed");
             self.message = format!("git status publish failed: {error}");
             return;
         }

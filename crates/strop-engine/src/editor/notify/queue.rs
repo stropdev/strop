@@ -49,9 +49,9 @@ pub(crate) struct SubscribedScope {
     pub owned_trace: Option<Vec<u8>>,
 }
 
-#[derive(Default)]
 struct QueueState {
     lane: Option<Arc<dyn Lane>>,
+    trace_sink: Option<Arc<dyn strop_core::trace::EventSink>>,
     woken: bool,
     records: VecDeque<Record>,
     /// Subscribe outcomes are bounded by the in-flight subscribe jobs,
@@ -61,6 +61,30 @@ struct QueueState {
     /// The queue itself overflowed: conservative rescan obligation.
     rescan: bool,
     owned_trace: Option<(Subscription, Vec<u8>)>,
+}
+
+impl Default for QueueState {
+    fn default() -> Self {
+        let trace_sink = {
+            #[cfg(test)]
+            {
+                Some(strop_host::trace::global_events())
+            }
+            #[cfg(not(test))]
+            {
+                None
+            }
+        };
+        Self {
+            lane: None,
+            trace_sink,
+            woken: false,
+            records: VecDeque::new(),
+            settlements: VecDeque::new(),
+            rescan: false,
+            owned_trace: None,
+        }
+    }
 }
 
 impl QueueState {
@@ -78,6 +102,12 @@ pub(crate) struct NotifyQueue {
 }
 
 impl NotifyQueue {
+    pub(crate) fn with_trace_sink(sink: Arc<dyn strop_core::trace::EventSink>) -> Self {
+        let queue = Self::default();
+        queue.state.lock().trace_sink = Some(sink);
+        queue
+    }
+
     /// Start can precede the lane. Either the producer sees the attached lane
     /// or this check sees its records; one post covers everything up to drain.
     pub(crate) fn connect(&self, lane: Arc<dyn Lane>) {
@@ -133,7 +163,11 @@ impl NotifyQueue {
         mut hints: Vec<NotifyHint>,
     ) -> bool {
         let mut state = self.state.lock();
-        if strop_host::trace::enabled() {
+        if state
+            .trace_sink
+            .as_deref()
+            .is_some_and(strop_core::trace::EventSink::enabled)
+        {
             if let Some((owner, path)) = &state.owned_trace {
                 if *owner == subscription {
                     hints.retain(|hint| hint.path.as_slice() != path.as_slice());

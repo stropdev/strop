@@ -223,13 +223,15 @@ pub(super) struct Worker {
 }
 impl Worker {
     pub(crate) fn start(
+        runtime: &dyn strop_core::worker::WorkerRuntime,
         mailbox: Arc<CompletionMailbox>,
         queries: strop_syntax::Queries,
     ) -> Result<Self, strop_core::worker::Failure> {
-        Self::start_running(mailbox, queries, drive::run)
+        Self::start_running(runtime, mailbox, queries, drive::run)
     }
     /// Start a worker that runs `run` as its driver: the production driver, or a test's.
     pub(in crate::editor::completion) fn start_running(
+        runtime: &dyn strop_core::worker::WorkerRuntime,
         mailbox: Arc<CompletionMailbox>,
         queries: strop_syntax::Queries,
         run: impl FnOnce(&Shared) + Send + 'static,
@@ -251,7 +253,8 @@ impl Worker {
         let report = failed.clone();
         // The caller keeps the handle until the worker has been retired:
         // dropping it first would cancel the work before it began.
-        let handle = strop_host::worker::spawn(
+        let handle = strop_core::worker::spawn_with(
+            runtime,
             "strop-completion",
             move |outcome: Outcome<()>| {
                 let Outcome::Failed { failure, .. } = outcome else {

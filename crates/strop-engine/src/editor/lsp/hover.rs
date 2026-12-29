@@ -65,7 +65,11 @@ pub(crate) fn fixture(queries: strop_syntax::Queries, page: String) -> Result<Ho
 
 pub(super) fn prepare(editor: &mut Editor, context: ReplyContext, source: HoverSource) {
     if !editor.lsp_reply_fresh(&context) || editor.lsp_state.preparing_hover.is_some() {
-        trace::services::rejected("lsp", "stale or duplicate hover reply");
+        trace::services::rejected(
+            &*editor.scheduler.trace_sink,
+            "lsp",
+            "stale or duplicate hover reply",
+        );
         return;
     }
     if source.page.is_empty() {

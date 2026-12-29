@@ -399,7 +399,7 @@ impl Session {
         }
         let mut ids = Vec::with_capacity(documents.len());
         for (doc, saved) in documents.into_iter().zip(&self.buffers) {
-            let Ok(id) = editor.docs.try_insert(doc) else {
+            let Ok(id) = editor.insert_document(doc) else {
                 unreachable!("restore preflighted the arena's capacity");
             };
             if let Some(doc) = editor.docs.get_mut(id) {

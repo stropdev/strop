@@ -80,9 +80,7 @@ fn tab_new(editor: &mut Editor, path: Option<&str>) -> ExResult {
         editor.request_user_open(path, OpenIntent::Tab);
         return Ok(());
     }
-    let Ok(id) = editor
-        .docs
-        .try_insert(Document::scratch(strop_core::Buffer::from_text("")))
+    let Ok(id) = editor.insert_document(Document::scratch(strop_core::Buffer::from_text("")))
     else {
         return Err("document identity space exhausted".into());
     };

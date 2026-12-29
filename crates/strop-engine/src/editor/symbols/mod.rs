@@ -354,7 +354,7 @@ pub(crate) fn open(editor: &mut Editor) {
             .store
             .lookup(document, producer, revision);
         if let Some(symbols) = kept.filter(|list| matches_display(editor, document, list)) {
-            record_finish("kept", symbols.rows.len());
+            record_finish(editor, "kept", symbols.rows.len());
             show(editor, producer, symbols);
             return;
         }

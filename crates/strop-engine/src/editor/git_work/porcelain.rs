@@ -146,7 +146,11 @@ impl Editor {
 
     pub(crate) fn handle_commit_draft(&mut self, completion: Completion<DraftKey, CommitDraft>) {
         if self.git_work.draft.as_ref() != Some(&completion.ticket) {
-            trace::services::rejected("git", "commit draft superseded");
+            trace::services::rejected(
+                &*self.scheduler.trace_sink,
+                "git",
+                "commit draft superseded",
+            );
             return;
         }
         self.git_work.draft = None;
@@ -251,7 +255,7 @@ impl Editor {
             Porcelain::Switch { branch } => format!("switching to {branch}…"),
             Porcelain::Create { branch } => format!("creating {branch}…"),
         };
-        strop_host::trace::record_with(
+        self.trace_record(
             strop_core::trace::EventKind::JobStarted,
             || serde_json::json!({"service":"git","request":"porcelain","command":command}),
         );
@@ -295,7 +299,11 @@ impl Editor {
         completion: Completion<PorcelainKey, PorcelainDone>,
     ) {
         if self.git_work.porcelain.as_ref() != Some(&completion.ticket) {
-            trace::services::rejected("git", "porcelain request superseded");
+            trace::services::rejected(
+                &*self.scheduler.trace_sink,
+                "git",
+                "porcelain request superseded",
+            );
             return;
         }
         self.git_work.porcelain = None;
@@ -397,7 +405,7 @@ impl Editor {
         completion: Completion<BranchKey, Vec<Branch>>,
     ) {
         if self.git_work.branches.as_ref() != Some(&completion.ticket) {
-            trace::services::rejected("git", "branch list superseded");
+            trace::services::rejected(&*self.scheduler.trace_sink, "git", "branch list superseded");
             return;
         }
         self.git_work.branches = None;
@@ -408,7 +416,11 @@ impl Editor {
             && self.current() == completion.ticket.key.document
             && self.input_owner() == crate::editor::dispatch::InputOwner::Document;
         if !asked_here {
-            trace::services::rejected("git", "branch list owner changed");
+            trace::services::rejected(
+                &*self.scheduler.trace_sink,
+                "git",
+                "branch list owner changed",
+            );
             return;
         }
         match completion.outcome {

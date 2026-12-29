@@ -92,7 +92,7 @@ pub struct Tape {
     fault: Cell<Option<&'static str>>,
     tick: Cell<Tick>,
     finished: Cell<bool>,
-    sink: Option<Rc<dyn TapeSink>>,
+    sink: RefCell<Option<Rc<dyn TapeSink>>>,
     #[cfg(feature = "test-support")]
     fixture: Option<Fixture>,
 }
@@ -121,7 +121,7 @@ impl Tape {
             fault: Cell::new(None),
             tick: Cell::new(Tick::default()),
             finished: Cell::new(false),
-            sink: None,
+            sink: RefCell::new(None),
             #[cfg(feature = "test-support")]
             fixture: None,
         }
@@ -130,8 +130,15 @@ impl Tape {
     /// A live tape whose records and clock go through `sink`.
     pub fn with_sink(sink: Rc<dyn TapeSink>) -> Self {
         Self {
-            sink: Some(sink),
+            sink: RefCell::new(Some(sink)),
             ..Self::live()
+        }
+    }
+
+    /// Attach a host sink to a live tape without resetting its clock, fault or finished state.
+    pub fn attach_sink(&self, sink: Rc<dyn TapeSink>) {
+        if !self.is_replay() {
+            *self.sink.borrow_mut() = Some(sink);
         }
     }
 
@@ -194,8 +201,9 @@ impl Tape {
     /// Only the live adapter samples the host clock. Fixtures and replay use
     /// their explicit tick; reducers consume now() and never consult wall time.
     pub fn sample_tick(&self) -> Tick {
-        // Only `with_sink` attaches a host; fixtures and replays have none.
-        let Some(sink) = &self.sink else {
+        // Only `with_sink` / `attach_sink` attaches a host; fixtures and replays have none.
+        let sink = self.sink.borrow().clone();
+        let Some(sink) = sink else {
             return self.now();
         };
         let host = sink.host_tick();
@@ -251,6 +259,7 @@ impl Tape {
             return true;
         }
         self.sink
+            .borrow()
             .as_ref()
             .is_some_and(|sink| sink.captures_content())
     }
@@ -261,7 +270,8 @@ impl Tape {
             fixture.nodes.borrow_mut().push(node.clone());
             return;
         }
-        if let Some(sink) = &self.sink {
+        let sink = self.sink.borrow().clone();
+        if let Some(sink) = sink {
             if sink.captures_content() {
                 sink.record_node(node);
             }
@@ -279,7 +289,8 @@ impl Tape {
             }
             // Live capture degrades honestly: the forensic stream is marked
             // incomplete and the session continues as a plain diagnostic log.
-            if let Some(sink) = &self.sink {
+            let sink = self.sink.borrow().clone();
+            if let Some(sink) = sink {
                 sink.mark_incomplete("forensic value exceeds cap or cannot serialize");
             }
             return Ok(Value::Null);

@@ -14,6 +14,7 @@ pub(crate) use engine::{
 
 fn real() {
     engine::provide(Arc::new(strop_host::git::LocalGit));
+    engine::provide_runtime(strop_host::worker::runtime());
 }
 
 /// See `test_support::git::fixture`.

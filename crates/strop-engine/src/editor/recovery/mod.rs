@@ -464,44 +464,53 @@ impl Editor {
         self.recovery.in_flight = Some(request);
         let path = store::checkpoint_path(&base, &self.cwd);
         let tx = self.recovery.tx.clone();
-        let job = crate::effect::EngineJob::spawning("io.recovery", &request, move |failure| {
-            if let Some(failure) = failure {
-                tx.deliver(RecoveryDone {
-                    request,
-                    outcome: Outcome::failed(failure.kind, failure.message),
-                });
-                return None;
-            }
-            Some(strop_host::worker::spawn(
-                "strop-recovery",
-                move |outcome| {
-                    tx.deliver(RecoveryDone { request, outcome });
-                },
-                move |_| match publication {
-                    Publication::Capture {
-                        cohort,
-                        captured_ms,
-                        workspace,
-                        records,
-                    } => {
-                        match store::publish_cohort(&path, cohort, captured_ms, workspace, records)
-                        {
-                            Ok(published) => {
-                                Outcome::Success(RecoveryReport::Checkpoint(published))
+        let job =
+            crate::effect::EngineJob::spawning("io.recovery", &request, move |runtime, failure| {
+                if let Some(failure) = failure {
+                    tx.deliver(RecoveryDone {
+                        request,
+                        outcome: Outcome::failed(failure.kind, failure.message),
+                    });
+                    return None;
+                }
+                Some(strop_core::worker::spawn_with(
+                    runtime,
+                    "strop-recovery",
+                    move |outcome| {
+                        tx.deliver(RecoveryDone { request, outcome });
+                    },
+                    move |_| match publication {
+                        Publication::Capture {
+                            cohort,
+                            captured_ms,
+                            workspace,
+                            records,
+                        } => {
+                            match store::publish_cohort(
+                                &path,
+                                cohort,
+                                captured_ms,
+                                workspace,
+                                records,
+                            ) {
+                                Ok(published) => {
+                                    Outcome::Success(RecoveryReport::Checkpoint(published))
+                                }
+                                Err(error) => Outcome::failed(FailureKind::Io, error.to_string()),
                             }
-                            Err(error) => Outcome::failed(FailureKind::Io, error.to_string()),
                         }
-                    }
-                    Publication::Discard { stored, index } => {
-                        match store::discard(&path, &stored, index) {
-                            Ok(kept) => Outcome::Success(RecoveryReport::Discarded(Box::new(kept))),
-                            Err(error) => Outcome::failed(FailureKind::Io, error.to_string()),
+                        Publication::Discard { stored, index } => {
+                            match store::discard(&path, &stored, index) {
+                                Ok(kept) => {
+                                    Outcome::Success(RecoveryReport::Discarded(Box::new(kept)))
+                                }
+                                Err(error) => Outcome::failed(FailureKind::Io, error.to_string()),
+                            }
                         }
-                    }
-                },
-            ))
-        })
-        .key_only();
+                    },
+                ))
+            })
+            .key_only();
         let effect = crate::effect::Effect::Launch {
             ticket: issued,
             job: crate::effect::Job::Engine(job),
@@ -539,8 +548,10 @@ impl Editor {
         self.recovery.loading = Some(request);
         let path = store::checkpoint_path(&base, &self.cwd);
         let tx = self.recovery.tx.clone();
-        let job =
-            crate::effect::EngineJob::spawning("io.recovery.load", &request, move |failure| {
+        let job = crate::effect::EngineJob::spawning(
+            "io.recovery.load",
+            &request,
+            move |runtime, failure| {
                 if let Some(failure) = failure {
                     tx.deliver(RecoveryDone {
                         request,
@@ -548,7 +559,8 @@ impl Editor {
                     });
                     return None;
                 }
-                Some(strop_host::worker::spawn(
+                Some(strop_core::worker::spawn_with(
+                    runtime,
                     "strop-recovery-load",
                     move |outcome| {
                         tx.deliver(RecoveryDone { request, outcome });
@@ -560,8 +572,9 @@ impl Editor {
                         Err(error) => Outcome::failed(FailureKind::Io, error.to_string()),
                     },
                 ))
-            })
-            .key_only();
+            },
+        )
+        .key_only();
         let effect = crate::effect::Effect::Launch {
             ticket: issued,
             job: crate::effect::Job::Engine(job),
@@ -572,7 +585,7 @@ impl Editor {
     /// The scheduler-channel completion (0056 AR04 §5): durable watermarks
     /// move only on a completed publication; failures reach status/explain.
     pub(crate) fn handle_recovery(&mut self, done: RecoveryDone) {
-        super::trace::services::recovery(&done);
+        super::trace::services::recovery(&*self.scheduler.trace_sink, &done);
         if self
             .recovery
             .offer

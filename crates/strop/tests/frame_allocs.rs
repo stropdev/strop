@@ -114,6 +114,7 @@ fn history() -> (tempfile::TempDir, Editor) {
     git(root, &["add", "."], 6);
     git(root, &["commit", "-qm", LONG_SUBJECT], 6);
     provide(strop_server::git::service());
+    strop_engine::editor::test_support::git::provide_runtime(strop_server::git::worker_runtime());
     let editor = strop_engine::editor::test_support::git::editor_in(root, "src/lib.rs");
     (dir, editor)
 }

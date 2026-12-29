@@ -17,4 +17,5 @@ mod work;
 /// Make every editor these tests build use the server's Git service.
 fn real_git() {
     strop_engine::editor::test_support::git::provide(strop_server::git::service());
+    strop_engine::editor::test_support::git::provide_runtime(strop_server::git::worker_runtime());
 }

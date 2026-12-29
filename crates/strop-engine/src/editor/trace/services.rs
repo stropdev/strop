@@ -7,15 +7,16 @@
 use crate::editor::git_memory::GitJob;
 use crate::editor::{ClipboardResult, ShellResult};
 use serde_json::json;
-use strop_host::trace::{record_with, EventKind};
+use strop_core::trace::{record_with, EventKind, EventSink};
 
 /// A path crossing the tape boundary. Reusable where a tuple carries a
 /// path; structs with path fields use `#[serde(with=...)]` directly.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct NativePath(#[serde(with = "strop_core::path_serde")] pub std::path::PathBuf);
 
-pub(crate) fn rejected(service: &'static str, reason: &str) {
+pub(crate) fn rejected(sink: &dyn EventSink, service: &'static str, reason: &str) {
     record_with(
+        sink,
         EventKind::JobRejected,
         || json!({"service":service,"reason":reason}),
     );
@@ -39,8 +40,8 @@ fn completion<K: serde::Serialize, T>(
     json!({"service":service,"result":result,"ticket":value.ticket,"outcome":outcome(&value.outcome)})
 }
 
-pub(crate) fn git(job: &GitJob) {
-    record_with(EventKind::JobFinished, || match job {
+pub(crate) fn git(sink: &dyn EventSink, job: &GitJob) {
+    record_with(sink, EventKind::JobFinished, || match job {
         GitJob::Context(value) => completion("git", "context", value),
         GitJob::Hunks(value) => completion("git", "hunks", value),
         GitJob::Mutation(value) => completion("git", "mutation", value),
@@ -61,9 +62,9 @@ pub(crate) fn git(job: &GitJob) {
     });
 }
 
-pub(crate) fn io(event: &crate::editor::io::IoEvent) {
+pub(crate) fn io(sink: &dyn EventSink, event: &crate::editor::io::IoEvent) {
     use crate::editor::io::IoEvent;
-    record_with(EventKind::JobFinished, || match event {
+    record_with(sink, EventKind::JobFinished, || match event {
         IoEvent::Open(value) => completion("io", "open", value),
         IoEvent::CheckReplacement(value) => completion("io", "check-replacement", value),
         IoEvent::Save(value) => completion("io", "save", value),
@@ -103,19 +104,20 @@ pub(crate) fn io(event: &crate::editor::io::IoEvent) {
 }
 
 pub(crate) fn review(
+    sink: &dyn EventSink,
     value: &strop_core::worker::Completion<
         crate::editor::changes::review::prepare::PreparationKey,
         crate::editor::changes::review::prepare::PreparedReview,
     >,
 ) {
-    record_with(EventKind::JobFinished, || {
+    record_with(sink, EventKind::JobFinished, || {
         completion("search", "review", value)
     });
 }
 
 /// 0056 AR04: never the draft bytes — the report's shape only.
-pub(crate) fn recovery(done: &crate::editor::recovery::RecoveryDone) {
-    record_with(EventKind::JobFinished, || {
+pub(crate) fn recovery(sink: &dyn EventSink, done: &crate::editor::recovery::RecoveryDone) {
+    record_with(sink, EventKind::JobFinished, || {
         let result = match &done.outcome {
             strop_core::worker::Outcome::Success(
                 crate::editor::recovery::RecoveryReport::Checkpoint(_),
@@ -135,8 +137,8 @@ pub(crate) fn recovery(done: &crate::editor::recovery::RecoveryDone) {
     });
 }
 
-pub(crate) fn shell(result: &ShellResult) {
-    record_with(EventKind::JobFinished, || {
+pub(crate) fn shell(sink: &dyn EventSink, result: &ShellResult) {
+    record_with(sink, EventKind::JobFinished, || {
         let key = match &result.ticket.key {
             crate::editor::ShellKey::Display {
                 origin, revision, ..
@@ -176,8 +178,8 @@ pub(crate) fn shell(result: &ShellResult) {
     });
 }
 
-pub(crate) fn clipboard(result: &ClipboardResult) {
-    record_with(EventKind::JobFinished, || {
+pub(crate) fn clipboard(sink: &dyn EventSink, result: &ClipboardResult) {
+    record_with(sink, EventKind::JobFinished, || {
         let outcome = match &result.outcome {
             strop_core::worker::Outcome::Success(text) => json!({"bytes": text.len()}),
             strop_core::worker::Outcome::Failed { failure, .. } => {
@@ -191,10 +193,10 @@ pub(crate) fn clipboard(result: &ClipboardResult) {
     });
 }
 
-pub(crate) fn lsp(event: &strop_lsp::LspEvent) {
+pub(crate) fn lsp(sink: &dyn EventSink, event: &strop_lsp::LspEvent) {
     use strop_lsp::LspEvent;
-    record_with(EventKind::JobFinished, || {
-        if strop_host::trace::capture_content() {
+    record_with(sink, EventKind::JobFinished, || {
+        if sink.capture_content() {
             return json!({"service":"lsp", "event":event});
         }
         match event {
@@ -269,9 +271,9 @@ pub(crate) fn lsp(event: &strop_lsp::LspEvent) {
     });
 }
 
-pub(crate) fn picker(event: &crate::editor::picker::PickerEvent) {
+pub(crate) fn picker(sink: &dyn EventSink, event: &crate::editor::picker::PickerEvent) {
     use strop_picker::PickerMsg;
-    record_with(EventKind::JobFinished, || {
+    record_with(sink, EventKind::JobFinished, || {
         let outcome = match &event.msg {
             PickerMsg::Items(items) => json!({"result":"items","count":items.len()}),
             PickerMsg::PartialCoverage => json!({"result":"partial-coverage"}),

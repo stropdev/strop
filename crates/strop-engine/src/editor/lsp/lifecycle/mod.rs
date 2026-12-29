@@ -249,7 +249,7 @@ impl Editor {
             }
         }
         self.retire_workspace_symbol_source(server);
-        trace::services::rejected("lsp", reason);
+        trace::services::rejected(&*self.scheduler.trace_sink, "lsp", reason);
     }
 
     /// Shut a client down and join it off the input thread, as a ticket of

@@ -14,7 +14,8 @@ use std::sync::{
     Arc,
 };
 use strop_core::worker::{
-    self, CancelHandle, CancelReason, Failure, FailureKind, Outcome, WorkerId, WorkerIds,
+    self, spawn_with, CancelHandle, CancelReason, Failure, FailureKind, Outcome, WorkerId,
+    WorkerIds, WorkerRuntime,
 };
 use strop_picker::PickerMsg;
 
@@ -33,6 +34,9 @@ pub struct Scheduler<X = ()> {
     pub(crate) handles: HashMap<WorkerId, CancelHandle>,
     pub(crate) table: TicketTable,
     port: Arc<dyn Port>,
+    runtime: Arc<dyn WorkerRuntime>,
+    pub(crate) process_port: Arc<dyn strop_core::process::ProcessPort>,
+    pub(crate) trace_sink: Arc<dyn strop_core::trace::EventSink>,
     tx: Sender<Delivery<X>>,
     emit: watchdog::Emit,
     #[cfg(any(test, feature = "test-support"))]
@@ -52,11 +56,50 @@ impl<X: Send + 'static> Scheduler<X> {
         let emit: watchdog::Emit = Arc::new(move |event| {
             strop_core::shutdown::send_or_shutdown(&ended, Delivery::Ended(event));
         });
+        let runtime: Arc<dyn WorkerRuntime> = {
+            #[cfg(test)]
+            {
+                crate::editor::test_support::git::provided_runtime()
+                    .unwrap_or_else(strop_host::worker::runtime)
+            }
+            #[cfg(all(not(test), feature = "test-support"))]
+            {
+                crate::editor::test_support::git::provided_runtime()
+                    .unwrap_or_else(|| Arc::new(strop_core::worker::UnavailableRuntime))
+            }
+            #[cfg(all(not(test), not(feature = "test-support")))]
+            {
+                Arc::new(strop_core::worker::UnavailableRuntime)
+            }
+        };
+        let process_port: Arc<dyn strop_core::process::ProcessPort> = {
+            #[cfg(test)]
+            {
+                strop_host::process::port()
+            }
+            #[cfg(not(test))]
+            {
+                Arc::new(strop_core::process::UnavailableProcess)
+            }
+        };
+        let trace_sink: Arc<dyn strop_core::trace::EventSink> = {
+            #[cfg(test)]
+            {
+                strop_host::trace::global_events()
+            }
+            #[cfg(not(test))]
+            {
+                Arc::new(strop_core::trace::NullEventSink)
+            }
+        };
         Self {
             ids: WorkerIds::default(),
             handles: HashMap::new(),
             table: TicketTable::default(),
             port,
+            runtime,
+            process_port,
+            trace_sink,
             tx,
             emit,
             #[cfg(any(test, feature = "test-support"))]
@@ -84,7 +127,8 @@ impl<X: Send + 'static> Scheduler<X> {
         // failed outcome, inline: it is read back right after the spawn.
         let failed = Arc::new(parking_lot::Mutex::new(None::<Failure>));
         let report = failed.clone();
-        let pump = strop_host::worker::spawn(
+        let pump = spawn_with(
+            &*self.runtime,
             "strop-deliveries",
             move |outcome: Outcome<()>| {
                 if let Outcome::Failed { failure, .. } = outcome {
@@ -140,6 +184,14 @@ impl<X: Send + 'static> Scheduler<X> {
     #[cfg(test)]
     pub(crate) fn watchdog(&self) -> &Watchdog {
         &self.watchdog
+    }
+
+    pub(crate) fn set_runtime(&mut self, runtime: Arc<dyn WorkerRuntime>) {
+        self.runtime = runtime;
+    }
+
+    pub(crate) fn runtime(&self) -> Arc<dyn WorkerRuntime> {
+        self.runtime.clone()
     }
 
     /// The engine families' way onto the channel.
@@ -209,10 +261,13 @@ impl<X: Send + 'static> Scheduler<X> {
                         Outcome::failed(FailureKind::Protocol, message),
                     ),
                     Job::Engine(job) => {
-                        job.start(Some(strop_core::worker::Failure::new(
-                            FailureKind::Protocol,
-                            message,
-                        )));
+                        job.start(
+                            &*self.runtime,
+                            Some(strop_core::worker::Failure::new(
+                                FailureKind::Protocol,
+                                message,
+                            )),
+                        );
                     }
                     Job::Fs(_) => {
                         self.end_with(ticket.id, Outcome::failed(FailureKind::Protocol, message))
@@ -228,7 +283,7 @@ impl<X: Send + 'static> Scheduler<X> {
                 Launched::default()
             }
             Job::Engine(job) => {
-                if let Some(handle) = job.start(None) {
+                if let Some(handle) = job.start(&*self.runtime, None) {
                     self.handles.insert(ticket.id, handle);
                 }
                 Launched::default()
@@ -346,19 +401,17 @@ impl<X: Send + 'static> Scheduler<X> {
         let handle = prepared.cancel_handle();
         let port = self.port.clone();
         let shared = self.watchdog.shared.clone();
-        let spawn = std::thread::Builder::new()
-            .name("strop-job".into())
-            .spawn(move || {
+        let spawn = self.runtime.spawn_thread(
+            "strop-job",
+            Box::new(move || {
                 prepared.run(move |token| port.run(job, &token));
                 watchdog::physical_complete(&shared, id.get());
-            });
-        match spawn {
-            Ok(thread) => strop_host::shutdown::supervise("strop-job", thread),
-            Err(error) => {
-                watchdog::physical_complete(&self.watchdog.shared, id.get());
-                let outcome = Outcome::failed(FailureKind::ThreadStart, error.to_string());
-                watchdog::publish(&terminal, &*self.emit, id, outcome);
-            }
+            }),
+        );
+        if let Err(error) = spawn {
+            watchdog::physical_complete(&self.watchdog.shared, id.get());
+            let outcome = Outcome::failed(FailureKind::ThreadStart, error);
+            watchdog::publish(&terminal, &*self.emit, id, outcome);
         }
         self.handles.insert(id, handle);
     }

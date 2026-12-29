@@ -381,6 +381,9 @@ impl strop_core::trace::EventSink for GlobalEvents {
     fn record(&self, kind: EventKind, fields: serde_json::Value) {
         record(kind, &fields);
     }
+    fn active_path(&self) -> Option<PathBuf> {
+        active_path()
+    }
 }
 
 /// Move the logical clock on by `ms` (a script's `wait`): the editor's timers see the time a

@@ -1,27 +1,27 @@
-//! Shell commands: `sh -c` run by `strop_host::process`, the one process runner. This file
-//! only builds the request and reads the bytes back as text.
+//! Shell commands: `sh -c` run through [`ProcessPort`], the one process runner. This file
+//! only builds the pure request and reads the bytes back as text.
 
 use super::jobs::ProcessOutput;
+use strop_core::process::{ProcessPort, ProcessSpec, RunOutput};
 use strop_core::worker::{CancelToken, Failure, FailureKind, Outcome};
-use strop_host::process::{run_bounded, ProcessRequest, RunOutput};
 
 /// Most bytes kept of either stream before the run fails.
 const OUTPUT_LIMIT: usize = 8 * 1024 * 1024;
 
 pub(super) fn run_shell(
+    port: &dyn ProcessPort,
     command: &str,
     cwd: &std::path::Path,
     input: Option<String>,
     token: &CancelToken,
 ) -> Outcome<ProcessOutput> {
-    let request = ProcessRequest {
+    let spec = ProcessSpec {
         program: "sh".into(),
         args: vec!["-c".into(), command.into()],
         cwd: Some(cwd.to_path_buf()),
-        pin: None,
         input: input.map(String::into_bytes),
     };
-    match run_bounded(request, OUTPUT_LIMIT, token) {
+    match port.run_bounded(spec, OUTPUT_LIMIT, token) {
         Outcome::Success(output) => {
             let (output, valid) = text(output);
             if valid {
@@ -67,6 +67,7 @@ mod tests {
     #[test]
     fn output_that_is_not_utf8_fails_with_the_lossy_text_kept() {
         let outcome = run_shell(
+            &strop_host::process::HostProcess,
             "printf 'a\\377b'",
             std::path::Path::new("."),
             None,
@@ -88,6 +89,7 @@ mod tests {
     fn a_shell_runs_its_command_in_the_given_directory_with_input() {
         let directory = tempfile::tempdir().unwrap();
         let outcome = run_shell(
+            &strop_host::process::HostProcess,
             "cat; pwd",
             directory.path(),
             Some("in\n".into()),

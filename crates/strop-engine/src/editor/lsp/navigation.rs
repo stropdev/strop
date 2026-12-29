@@ -51,13 +51,21 @@ impl Editor {
             Filesystem::Local => Ok(FileTarget::Local(location.path)),
             Filesystem::Remote(endpoint) => {
                 let seed = self.remote_file_for(&endpoint).ok_or_else(|| {
-                    trace::services::rejected("lsp", "remote navigation endpoint lost");
+                    trace::services::rejected(
+                        &*self.scheduler.trace_sink,
+                        "lsp",
+                        "remote navigation endpoint lost",
+                    );
                     "lsp: the remote workspace for this target was closed".to_owned()
                 })?;
                 seed.with_path(location.path)
                     .map(|file| FileTarget::Remote(file.into()))
                     .map_err(|error| {
-                        trace::services::rejected("lsp", "remote navigation target invalid");
+                        trace::services::rejected(
+                            &*self.scheduler.trace_sink,
+                            "lsp",
+                            "remote navigation target invalid",
+                        );
                         format!("lsp: remote target invalid: {error}")
                     })
             }
@@ -72,7 +80,11 @@ impl Editor {
         destination: OpenDestination,
     ) -> bool {
         if !self.lsp_context_fresh(&context) {
-            trace::services::rejected("lsp", "navigation changed while target was loading");
+            trace::services::rejected(
+                &*self.scheduler.trace_sink,
+                "lsp",
+                "navigation changed while target was loading",
+            );
             return false;
         }
         let Some(binding) = self.lsp_state.bindings.get(&context.stamp.document) else {

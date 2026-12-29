@@ -123,6 +123,7 @@ enum Job {
 
 impl Worker {
     pub(crate) fn start(
+        runtime: &dyn strop_core::worker::WorkerRuntime,
         events: crate::editor::analysis::AnalysisTx,
         mut extract: Extract,
     ) -> Result<(Self, strop_core::worker::CancelHandle), strop_core::worker::Failure> {
@@ -132,7 +133,8 @@ impl Worker {
         // Nothing waits for this thread: it ends with its channel. The caller
         // keeps the handle for as long as the thread runs; dropping it first
         // would cancel the work before it began.
-        let handle = strop_host::worker::spawn(
+        let handle = strop_core::worker::spawn_with(
+            runtime,
             "symbol-outline",
             move |outcome: Outcome<()>| {
                 if let Outcome::Failed { failure, .. } = outcome {

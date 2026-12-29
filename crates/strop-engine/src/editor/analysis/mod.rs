@@ -290,12 +290,13 @@ impl Editor {
             .id;
         let tx = self.analysis.tx.clone();
         let queries = self.analysis.queries.clone();
+        let runtime = self.scheduler.runtime();
         let started = Arc::new(parking_lot::Mutex::new(Started::Replayed));
         let state = started.clone();
         let job = crate::effect::EngineJob::new("analysis.start", &(), move |failure| {
             *state.lock() = match failure {
                 Some(failure) => Started::Failed(failure.message),
-                None => match worker::Worker::start(tx, queries) {
+                None => match worker::Worker::start(&*runtime, tx, queries) {
                     Ok(up) => Started::Up(Box::new(up)),
                     Err(failure) => Started::Failed(failure.message),
                 },
@@ -671,7 +672,11 @@ impl Editor {
         outcome: &Outcome<T>,
     ) -> bool {
         if self.scheduler.settle(request, outcome, |_| true).is_none() {
-            super::trace::services::rejected("analysis", "worker ticket not in the table");
+            super::trace::services::rejected(
+                &*self.scheduler.trace_sink,
+                "analysis",
+                "worker ticket not in the table",
+            );
             return false;
         }
         true

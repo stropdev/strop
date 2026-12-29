@@ -65,12 +65,13 @@ impl Editor {
         let state = started.clone();
         let mailbox = mailbox.clone();
         let queries = self.analysis.queries.clone();
+        let runtime = self.scheduler.runtime();
         let job = crate::effect::EngineJob::new("completion.start", &(), move |failure| {
             *state.lock() = match failure {
                 Some(failure) => {
                     Started::Failed(Failure::new(FailureKind::ThreadStart, failure.message))
                 }
-                None => match Worker::start(mailbox, queries) {
+                None => match Worker::start(&*runtime, mailbox, queries) {
                     Ok(worker) => Started::Up(Box::new(worker)),
                     Err(failure) => Started::Failed(failure),
                 },
@@ -384,6 +385,7 @@ mod tests {
         mailbox.connect(events::TestLane::arc(tx));
         let (release, wait) = std::sync::mpsc::channel();
         let worker = Worker::start_running(
+            &strop_host::worker::HostRuntime,
             mailbox.clone(),
             editor.analysis.queries.clone(),
             move |_| {

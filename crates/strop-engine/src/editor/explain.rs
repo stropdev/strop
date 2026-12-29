@@ -328,7 +328,7 @@ impl Editor {
         } else {
             "  persistence   remote drafts not persisted without :recover consent remote\n"
         });
-        if !strop_host::trace::enabled() {
+        if !self.scheduler.trace_sink.enabled() {
             text.push_str("  (no trace active — capture policy applies when recording)\n");
         }
 

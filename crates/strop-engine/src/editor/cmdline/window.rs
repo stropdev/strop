@@ -35,7 +35,7 @@ pub(crate) fn open(editor: &mut Editor, sigil: Sigil, typed: &str) {
     text.push('\n');
     let mut buffer = strop_core::Buffer::from_text(&text);
     buffer.name = Some("command line".into());
-    let Ok(doc) = editor.docs.try_insert(Document::scratch(buffer)) else {
+    let Ok(doc) = editor.insert_document(Document::scratch(buffer)) else {
         editor.message = "document identity space exhausted".into();
         return;
     };

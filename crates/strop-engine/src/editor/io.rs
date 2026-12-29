@@ -306,7 +306,7 @@ impl Editor {
     }
 
     fn dispatch_io(&mut self, event: IoEvent) {
-        super::trace::services::io(&event);
+        super::trace::services::io(&*self.scheduler.trace_sink, &event);
         match event {
             IoEvent::Native(completion) => self.handle_native(*completion),
             IoEvent::Remote(event) => self.handle_remote_event(event),

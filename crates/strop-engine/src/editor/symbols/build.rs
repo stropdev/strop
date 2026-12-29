@@ -14,8 +14,8 @@ use super::store::{self, Build, BuildId, Current, Delivery, Producer, SymbolList
 use super::{current_of, display_root, matches_document, outline_language};
 use crate::editor::{trace, Editor};
 
-fn record_start(build: &Build) {
-    strop_host::trace::record_with(strop_core::trace::EventKind::JobStarted, || {
+fn record_start(editor: &Editor, build: &Build) {
+    editor.trace_record(strop_core::trace::EventKind::JobStarted, || {
         serde_json::json!({
             "service": "symbols",
             "request": match build.producer {
@@ -29,8 +29,8 @@ fn record_start(build: &Build) {
     });
 }
 
-pub(super) fn record_finish(result: &'static str, symbols: usize) {
-    strop_host::trace::record_with(
+pub(super) fn record_finish(editor: &Editor, result: &'static str, symbols: usize) {
+    editor.trace_record(
         strop_core::trace::EventKind::JobFinished,
         || serde_json::json!({"service": "symbols", "result": result, "symbols": symbols}),
     );
@@ -59,7 +59,7 @@ pub(super) fn start_server(editor: &mut Editor, open: bool) {
     // Own the reply before the request leaves: a replayed reply is
     // validated against exactly this build.
     editor.analysis.symbols.store.begin(build);
-    record_start(&build);
+    record_start(editor, &build);
     if let Err(error) = editor.lsp_launch(server, prepared) {
         editor.analysis.symbols.store.abandon();
         if silent.is_none() {
@@ -112,7 +112,7 @@ pub(super) fn start_outline(editor: &mut Editor, document: DocumentId, open: boo
     let cancel = Arc::new(AtomicBool::new(false));
     editor.analysis.symbols.store.begin(build);
     editor.analysis.symbols.cancel = Some(cancel.clone());
-    record_start(&build);
+    record_start(editor, &build);
     let shard = location.local_path().and_then(|path| {
         let port = editor.scheduler.port();
         let root = port.inventory_root(&editor.cwd)?;
@@ -255,7 +255,11 @@ pub(crate) fn server_reply(
     if context.kind != RequestKind::DocumentSymbols
         || editor.analysis.symbols.store.building().map(|b| b.id) != Some(id)
     {
-        trace::services::rejected("symbols", "unowned server reply");
+        trace::services::rejected(
+            &*editor.scheduler.trace_sink,
+            "symbols",
+            "unowned server reply",
+        );
         return;
     }
     if !current.is_some_and(|c| {
@@ -330,7 +334,11 @@ pub(crate) fn server_prepared(editor: &mut Editor, context: ReplyContext, list: 
             .map(|at| tickets.remove(at).1)
     };
     let Some(ticket) = ticket else {
-        trace::services::rejected("symbols", "server list without a ticket");
+        trace::services::rejected(
+            &*editor.scheduler.trace_sink,
+            "symbols",
+            "server list without a ticket",
+        );
         return;
     };
     let ended: Outcome<()> = Outcome::Success(());
@@ -367,22 +375,28 @@ fn settle(
         editor.analysis.symbols.cancel = None;
     }
     match delivery {
-        Delivery::Unowned => trace::services::rejected("symbols", "build superseded"),
+        Delivery::Unowned => {
+            trace::services::rejected(&*editor.scheduler.trace_sink, "symbols", "build superseded")
+        }
         Delivery::Stale(build) => {
-            trace::services::rejected("symbols", "document, revision or server changed");
-            record_finish("stale", 0);
+            trace::services::rejected(
+                &*editor.scheduler.trace_sink,
+                "symbols",
+                "document, revision or server changed",
+            );
+            record_finish(editor, "stale", 0);
             if build.open {
                 editor.message = "document symbols: the buffer changed — press again".into();
             }
         }
         Delivery::Failed(build) => {
-            record_finish("failed", 0);
+            record_finish(editor, "failed", 0);
             if build.open {
                 editor.message = failure.unwrap_or_else(|| "document symbols cancelled".into());
             }
         }
         Delivery::Fresh(build, symbols) => {
-            record_finish("fresh", symbols.rows.len());
+            record_finish(editor, "fresh", symbols.rows.len());
             if build.open && !editor.docs.is_empty() && editor.current() == build.document {
                 show(editor, build.producer, symbols);
             }
@@ -424,6 +438,7 @@ pub(super) fn outline_worker(editor: &mut Editor) -> Result<super::outline::Work
         .map_err(|error| error.message)?
         .id;
     let events = editor.analysis.tx.clone();
+    let runtime = editor.scheduler.runtime();
     let started = Arc::new(parking_lot::Mutex::new(
         None::<Result<(super::outline::Worker, strop_core::worker::CancelHandle), String>>,
     ));
@@ -431,9 +446,8 @@ pub(super) fn outline_worker(editor: &mut Editor) -> Result<super::outline::Work
     let job = crate::effect::EngineJob::new("symbols.start", &(), move |failure| {
         *state.lock() = Some(match failure {
             Some(failure) => Err(failure.message),
-            None => {
-                super::outline::Worker::start(events, extract).map_err(|failure| failure.message)
-            }
+            None => super::outline::Worker::start(&*runtime, events, extract)
+                .map_err(|failure| failure.message),
         });
     })
     .key_only();

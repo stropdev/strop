@@ -43,11 +43,36 @@ impl ProcessRequest {
     }
 }
 
-/// What a child wrote, bounded per pipe.
-#[derive(Debug, Default)]
-pub struct RunOutput {
-    pub stdout: Vec<u8>,
-    pub stderr: Vec<u8>,
+pub use strop_core::process::RunOutput;
+
+/// Host implementation of [`strop_core::process::ProcessPort`] over bounded OS process groups.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct HostProcess;
+
+impl strop_core::process::ProcessPort for HostProcess {
+    fn run_bounded(
+        &self,
+        spec: strop_core::process::ProcessSpec,
+        limit: usize,
+        token: &CancelToken,
+    ) -> Outcome<RunOutput> {
+        run_bounded(
+            ProcessRequest {
+                program: spec.program,
+                args: spec.args,
+                cwd: spec.cwd,
+                pin: None,
+                input: spec.input,
+            },
+            limit,
+            token,
+        )
+    }
+}
+
+/// Shared host process port installed by `strop-server` on the engine.
+pub fn port() -> std::sync::Arc<dyn strop_core::process::ProcessPort> {
+    std::sync::Arc::new(HostProcess)
 }
 
 enum IoDone {

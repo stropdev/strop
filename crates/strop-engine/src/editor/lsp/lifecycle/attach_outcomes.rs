@@ -67,7 +67,7 @@ impl Editor {
         if !self.end_engine_ticket(record.ticket, &outcome) {
             return;
         }
-        trace_attach(&record);
+        trace_attach(&*self.scheduler.trace_sink, &record);
         let member = self
             .lsp_state
             .attach
@@ -87,7 +87,11 @@ impl Editor {
             .iter()
             .find_map(|(key, &owner)| (owner == record.ticket).then(|| key.clone()));
         let Some(key) = key else {
-            trace::services::rejected("lsp", "attach completion superseded");
+            trace::services::rejected(
+                &*self.scheduler.trace_sink,
+                "lsp",
+                "attach completion superseded",
+            );
             self.retire_superseded_transport(record.server);
             return;
         };
@@ -107,7 +111,11 @@ impl Editor {
                 && !key.path.starts_with(&record.root))
         {
             self.retire_superseded_transport(record.server);
-            trace::services::rejected("lsp", "attach result differs from its requested workspace");
+            trace::services::rejected(
+                &*self.scheduler.trace_sink,
+                "lsp",
+                "attach result differs from its requested workspace",
+            );
             return;
         }
         let attach::AttachRecord {
@@ -343,9 +351,9 @@ impl Editor {
 /// Attach completions reach the structured trace with their outcome
 /// and any malformed-layer diagnostics (0033 §2/§3) — silence is not a
 /// report. Runs at handler entry, before ownership decisions.
-fn trace_attach(record: &attach::AttachRecord) {
-    use strop_host::trace::{record_with, EventKind};
-    record_with(EventKind::JobFinished, || {
+fn trace_attach(sink: &dyn strop_core::trace::EventSink, record: &attach::AttachRecord) {
+    use strop_core::trace::{record_with, EventKind};
+    record_with(sink, EventKind::JobFinished, || {
         let mut value = serde_json::json!({
             "service": "lsp",
             "result": "attach",

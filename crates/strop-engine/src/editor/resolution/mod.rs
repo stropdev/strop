@@ -202,12 +202,13 @@ impl Editor {
             .map_err(|error| error.message)?
             .id;
         let tx = self.analysis.resolution.tx.clone();
+        let runtime = self.scheduler.runtime();
         let started = Arc::new(parking_lot::Mutex::new(Started::Replayed));
         let state = started.clone();
         let job = crate::effect::EngineJob::new("grammar.start", &(), move |failure| {
             *state.lock() = match failure {
                 Some(failure) => Started::Failed(failure.message),
-                None => match worker::ResolutionWorker::start(tx) {
+                None => match worker::ResolutionWorker::start(&*runtime, tx) {
                     Ok(up) => Started::Up(Box::new(up)),
                     Err(failure) => Started::Failed(failure.message),
                 },

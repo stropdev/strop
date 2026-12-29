@@ -17,9 +17,9 @@ pub use event::{
 };
 pub use replay::TapeSink;
 
-/// Where a pure producer (a buffer's mutations) reports diagnostic events without owning a
-/// recorder. `strop-trace-io` supplies the sink backed by the process capture; a producer
-/// with no sink records nothing.
+/// Where a pure producer (a buffer's mutations, engine job logs) reports diagnostic events
+/// without owning a recorder. `strop-host::trace` supplies the sink backed by the process
+/// capture; a producer with [`NullEventSink`] records nothing.
 pub trait EventSink: Send + Sync {
     /// Whether a capture is running (a producer skips building its payload when not).
     fn enabled(&self) -> bool;
@@ -27,6 +27,48 @@ pub trait EventSink: Send + Sync {
     fn capture_content(&self) -> bool;
     /// Record one event.
     fn record(&self, kind: EventKind, fields: serde_json::Value);
+    /// The active capture's own output file, if any (for watch self-suppression).
+    fn active_path(&self) -> Option<std::path::PathBuf> {
+        None
+    }
+}
+
+/// No-op event sink used by a pure engine when no host recorder is installed.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct NullEventSink;
+
+impl EventSink for NullEventSink {
+    fn enabled(&self) -> bool {
+        false
+    }
+    fn capture_content(&self) -> bool {
+        false
+    }
+    fn record(&self, _kind: EventKind, _fields: serde_json::Value) {}
+}
+
+/// Lazy diagnostic producer over an [`EventSink`]: skips payload construction when disabled.
+pub fn record_with<T: serde::Serialize>(
+    sink: &dyn EventSink,
+    kind: EventKind,
+    fields: impl FnOnce() -> T,
+) {
+    if !sink.enabled() {
+        return;
+    }
+    if let Ok(value) = serde_json::to_value(fields()) {
+        sink.record(kind, value);
+    }
+}
+
+/// Record one serializable diagnostic event through an [`EventSink`].
+pub fn record<T: serde::Serialize>(sink: &dyn EventSink, kind: EventKind, fields: &T) {
+    if !sink.enabled() {
+        return;
+    }
+    if let Ok(value) = serde_json::to_value(fields) {
+        sink.record(kind, value);
+    }
 }
 
 /// Diagnostic text excerpts stay well below the per-record cap even under

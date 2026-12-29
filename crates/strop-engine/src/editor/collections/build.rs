@@ -210,14 +210,16 @@ impl Editor {
             .as_mut()
             .filter(|build| build.owner == owner)
         else {
-            strop_host::trace::record_with(
+            strop_core::trace::record_with(
+                &*self.scheduler.trace_sink,
                 strop_core::trace::EventKind::JobFinished,
                 || serde_json::json!({"service":"collection","result":"ready-without-build"}),
             );
             return;
         };
         build.waiting = build.waiting.saturating_sub(1);
-        strop_host::trace::record_with(
+        strop_core::trace::record_with(
+            &*self.scheduler.trace_sink,
             strop_core::trace::EventKind::JobFinished,
             || serde_json::json!({"service":"collection","result":"source-ready","waiting":build.waiting}),
         );
@@ -353,7 +355,7 @@ impl Editor {
                 document.meta().clear_readonly();
                 // The modeline names the collection, never [scratch] (0049 §6).
                 document.meta().set_name(Some(name));
-                let Ok(id) = self.docs.try_insert(document) else {
+                let Ok(id) = self.insert_document(document) else {
                     self.message = "document identity space exhausted".into();
                     return;
                 };
@@ -401,7 +403,7 @@ impl Editor {
         }
         self.changes.quickfix = Some(id);
         self.changes.walk = None;
-        strop_host::trace::record_with(strop_core::trace::EventKind::JobFinished, || {
+        self.trace_record(strop_core::trace::EventKind::JobFinished, || {
             serde_json::json!({
                 "service":"collection","result":"built","excerpts":excerpt_count,
                 "skipped":skipped,"title":title,

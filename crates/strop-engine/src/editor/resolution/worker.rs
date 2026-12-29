@@ -30,13 +30,15 @@ impl ResolutionWorker {
     /// arrives: dropping it earlier would report the actor stopped while it
     /// runs. A thread that cannot start is the `Err`.
     pub(crate) fn start(
+        runtime: &dyn strop_core::worker::WorkerRuntime,
         events: super::ResolutionTx,
     ) -> Result<(Self, strop_core::worker::CancelHandle), strop_core::worker::Failure> {
         let (sender, receiver) = mpsc::channel::<Box<Work>>();
         let failed = Arc::new(parking_lot::Mutex::new(None::<strop_core::worker::Failure>));
         let report = failed.clone();
         let stopped = events.clone();
-        let handle = strop_host::worker::spawn(
+        let handle = strop_core::worker::spawn_with(
+            runtime,
             "grammar-resolution",
             move |outcome: Outcome<()>| {
                 if let Outcome::Failed { failure, .. } = outcome {

@@ -1,28 +1,45 @@
 //! The spawning half of the worker envelope. The envelope itself (`prepare`,
 //! `PreparedWork`, `CancelToken`, `CancelHandle`, `Outcome`) is `strop_core::worker`.
 
-use strop_core::worker::{prepare, CancelHandle, CancelToken, FailureKind, Outcome};
+use std::sync::Arc;
+use strop_core::worker::{
+    prepare, spawn_with, CancelHandle, CancelToken, FailureKind, Outcome, WorkerRuntime,
+};
 
 pub use crate::effect::spawn_effect;
+
+/// Host implementation of [`WorkerRuntime`] backed by OS threads supervised by
+/// [`crate::shutdown::supervise`].
+#[derive(Debug, Default, Clone, Copy)]
+pub struct HostRuntime;
+
+impl WorkerRuntime for HostRuntime {
+    fn spawn_thread(
+        &self,
+        name: &'static str,
+        work: Box<dyn FnOnce() + Send>,
+    ) -> Result<(), String> {
+        match std::thread::Builder::new().name(name.into()).spawn(work) {
+            Ok(thread) => {
+                crate::shutdown::supervise(name, thread);
+                Ok(())
+            }
+            Err(error) => Err(error.to_string()),
+        }
+    }
+}
+
+/// Shared host worker runtime installed by `strop-server` on the engine.
+pub fn runtime() -> Arc<dyn WorkerRuntime> {
+    Arc::new(HostRuntime)
+}
 
 pub fn spawn<T: Send + 'static>(
     name: &'static str,
     emit: impl FnOnce(Outcome<T>) + Send + 'static,
     work: impl FnOnce(CancelToken) -> Outcome<T> + Send + 'static,
 ) -> CancelHandle {
-    let prepared = prepare(emit);
-    let handle = prepared.cancel_handle();
-    let finisher = prepared.finisher();
-    match std::thread::Builder::new()
-        .name(name.into())
-        .spawn(move || prepared.run(work))
-    {
-        Ok(thread) => crate::shutdown::supervise(name, thread),
-        Err(error) => {
-            finisher.finish(Outcome::failed(FailureKind::ThreadStart, error.to_string()));
-        }
-    }
-    handle
+    spawn_with(&HostRuntime, name, emit, work)
 }
 
 /// Scoped readers use the same envelope, and their scope joins them before a

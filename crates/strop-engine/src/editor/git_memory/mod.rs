@@ -126,10 +126,7 @@ impl Editor {
         buf.name = name.map(|n| n.to_string());
         // surfaces render via delta/plain rules: no tree-sitter;
         // readonly derives from the source (0021 §4)
-        let Ok(id) = self
-            .docs
-            .try_insert(super::Document::surface(buf, surface, context))
-        else {
+        let Ok(id) = self.insert_document(super::Document::surface(buf, surface, context)) else {
             self.message = "document identity space exhausted".into();
             return;
         };

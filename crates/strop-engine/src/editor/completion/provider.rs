@@ -169,6 +169,7 @@ impl Editor {
             session.language = ProviderState::Pending;
         }
         let mailbox = self.completion.worker.mailbox().map(Arc::downgrade);
+        let trace_sink = self.trace_sink();
         let launched = self.calls().call(
             "completion.launch",
             &(query.request, metadata.stamp),
@@ -181,6 +182,7 @@ impl Editor {
                     &pending,
                     metadata.resolve_required,
                     owner,
+                    trace_sink.clone(),
                 );
                 self.lsp_live_client(server)
                     .ok_or(RequestRefusal::NotReady)?
@@ -308,6 +310,7 @@ impl Editor {
             session.resolve = super::session::ResolveState::Pending(stamp);
         }
         let mailbox = self.completion.worker.mailbox().map(Arc::downgrade);
+        let trace_sink = self.trace_sink();
         let launched = self.calls().call(
             "completion.resolve.launch",
             &(query.request, stamp, &candidate),
@@ -318,6 +321,7 @@ impl Editor {
                     query.clone(),
                     scope,
                     candidate.clone(),
+                    trace_sink.clone(),
                 );
                 self.lsp_live_client(server)
                     .ok_or(RequestRefusal::NotReady)?
@@ -433,12 +437,13 @@ fn query_sink(
     pending: &PendingCompletion,
     resolve_required: bool,
     owner: Arc<super::context::LanguageContext>,
+    trace_sink: Arc<dyn strop_core::trace::EventSink>,
 ) -> CompletionSink {
     let line = pending.input.line_text.clone();
     let caret = pending.input.byte_col.get();
     Arc::new(move |event| {
         if let CompletionTransportEvent::Reply(reply) = &event {
-            trace_terminal(reply);
+            trace_terminal(&*trace_sink, reply);
         }
         let Some(mailbox) = mailbox.upgrade() else {
             return;
@@ -499,10 +504,11 @@ fn resolve_sink(
     query: Arc<CompletionQuery>,
     scope: DeliveryScope,
     candidate: CandidateKey,
+    trace_sink: Arc<dyn strop_core::trace::EventSink>,
 ) -> CompletionSink {
     Arc::new(move |event| {
         if let CompletionTransportEvent::Reply(reply) = &event {
-            trace_terminal(reply);
+            trace_terminal(&*trace_sink, reply);
         }
         let Some(mailbox) = mailbox.upgrade() else {
             return;
@@ -525,8 +531,11 @@ fn resolve_sink(
     })
 }
 
-fn trace_terminal(reply: &strop_lsp::completion::CompletionReply) {
-    strop_host::trace::record_with(strop_core::trace::EventKind::LspMessage, || {
+fn trace_terminal(
+    sink: &dyn strop_core::trace::EventSink,
+    reply: &strop_lsp::completion::CompletionReply,
+) {
+    strop_core::trace::record_with(sink, strop_core::trace::EventKind::LspMessage, || {
         let outcome = match &reply.outcome {
             Outcome::Success(_) => "success",
             Outcome::Failed { .. } => "failed",

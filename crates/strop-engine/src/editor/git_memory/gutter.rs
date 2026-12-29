@@ -83,12 +83,17 @@ fn serve(git: Arc<dyn Git>, jobs: &mpsc::Receiver<Job>) {
 }
 
 impl GutterWorker {
-    pub(crate) fn start(git: Arc<dyn Git>) -> Result<Self, strop_core::worker::Failure> {
+    pub(crate) fn start(
+        runtime: &dyn strop_core::worker::WorkerRuntime,
+        trace_sink: Arc<dyn strop_core::trace::EventSink>,
+        git: Arc<dyn Git>,
+    ) -> Result<Self, strop_core::worker::Failure> {
         let (sender, messages) = mpsc::channel::<Job>();
         let (finished, done) = mpsc::channel::<()>();
         let failed = Arc::new(parking_lot::Mutex::new(None::<strop_core::worker::Failure>));
         let report = failed.clone();
-        let actor = strop_host::worker::spawn(
+        let actor = strop_core::worker::spawn_with(
+            runtime,
             "git-gutter",
             move |outcome: Outcome<()>| {
                 if let Outcome::Failed { failure, .. } = outcome {
@@ -98,7 +103,8 @@ impl GutterWorker {
             move |_token| {
                 let _finished = finished;
                 // a panic is recorded as a trace `Panic` event, as the join used to
-                let ran = strop_host::shutdown::catch_reporting(
+                let ran = strop_core::shutdown::catch_reporting_to(
+                    &*trace_sink,
                     "git-gutter",
                     std::panic::AssertUnwindSafe(|| serve(git, &messages)),
                 );

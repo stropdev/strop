@@ -336,29 +336,31 @@ impl Editor {
             },
         };
         self.clipboard.pending = Some((destination, ticket.clone()));
-        strop_host::trace::record_with(strop_core::trace::EventKind::JobStarted, || {
+        self.trace_record(strop_core::trace::EventKind::JobStarted, || {
             serde_json::json!({"service":"clipboard","request":request.get(),
                 "document":{"slot":self.current().index(),"generation":self.current().generation()}})
         });
         let source = self.clipboard.source.clone();
         let tx = self.clipboard.tx.clone();
         let key = ticket.key.clone();
-        let job = crate::effect::EngineJob::spawning("clipboard.read", &key, move |failure| {
-            if let Some(failure) = failure {
-                tx.deliver(Completion {
-                    ticket,
-                    outcome: Outcome::failed(failure.kind, failure.message),
-                });
-                return None;
-            }
-            Some(strop_host::worker::spawn(
-                "strop-clipboard",
-                move |outcome| {
-                    tx.deliver(Completion { ticket, outcome });
-                },
-                move |_| source.read(),
-            ))
-        });
+        let job =
+            crate::effect::EngineJob::spawning("clipboard.read", &key, move |runtime, failure| {
+                if let Some(failure) = failure {
+                    tx.deliver(Completion {
+                        ticket,
+                        outcome: Outcome::failed(failure.kind, failure.message),
+                    });
+                    return None;
+                }
+                Some(strop_core::worker::spawn_with(
+                    runtime,
+                    "strop-clipboard",
+                    move |outcome| {
+                        tx.deliver(Completion { ticket, outcome });
+                    },
+                    move |_| source.read(),
+                ))
+            });
         let effect = crate::effect::Effect::Launch {
             ticket: issued,
             job: crate::effect::Job::Engine(job),
@@ -368,7 +370,7 @@ impl Editor {
 
     /// One owned clipboard-read result.
     pub(crate) fn handle_clipboard(&mut self, result: ClipboardResult) {
-        trace::services::clipboard(&result);
+        trace::services::clipboard(&*self.scheduler.trace_sink, &result);
         if !self.end_engine_ticket(result.ticket.request, &result.outcome) {
             return;
         }
@@ -376,7 +378,11 @@ impl Editor {
             return;
         };
         if *ticket != result.ticket {
-            trace::services::rejected("clipboard", "clipboard request superseded");
+            trace::services::rejected(
+                &*self.scheduler.trace_sink,
+                "clipboard",
+                "clipboard request superseded",
+            );
             return;
         }
         let destination = *destination;
@@ -389,7 +395,7 @@ impl Editor {
             || !self.paste_destination_live(destination)
         {
             self.message = "clipboard: destination changed — paste dropped".into();
-            trace::services::rejected("clipboard", &self.message);
+            trace::services::rejected(&*self.scheduler.trace_sink, "clipboard", &self.message);
             return;
         }
         match result.outcome {

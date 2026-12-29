@@ -124,9 +124,12 @@ impl Editor {
             return;
         }
         let bytes = text.len();
-        let excerpt =
-            strop_host::trace::capture_content().then(|| strop_core::trace::excerpt(&text));
-        strop_host::trace::record_with(strop_core::trace::EventKind::Paste, || match &excerpt {
+        let excerpt = self
+            .scheduler
+            .trace_sink
+            .capture_content()
+            .then(|| strop_core::trace::excerpt(&text));
+        self.trace_record(strop_core::trace::EventKind::Paste, || match &excerpt {
             Some((text, truncated)) => serde_json::json!({
                 "bytes": bytes, "text": text, "truncated": truncated,
             }),

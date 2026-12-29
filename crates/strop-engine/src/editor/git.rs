@@ -117,7 +117,7 @@ impl Editor {
         };
         self.hunk_load = Load::Running(ticket.clone());
         self.scheduler.admitted.hunks += 1;
-        strop_host::trace::record_with(strop_core::trace::EventKind::JobStarted, || {
+        self.trace_record(strop_core::trace::EventKind::JobStarted, || {
             serde_json::json!({
                 "service":"git","request":"hunks",
                 "target":if context.repo.is_remote() { "remote" } else { "local" },

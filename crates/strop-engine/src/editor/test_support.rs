@@ -555,6 +555,7 @@ pub mod git {
     use strop_host::process::{run_bounded, ProcessRequest};
 
     static PROVIDED: OnceLock<Arc<dyn strop_git::port::Git>> = OnceLock::new();
+    static PROVIDED_RUNTIME: OnceLock<Arc<dyn strop_core::worker::WorkerRuntime>> = OnceLock::new();
 
     /// Name the Git service every editor built from now on in this test binary uses (the
     /// first call wins). The engine names no I/O crate, so a test that needs real
@@ -563,9 +564,19 @@ pub mod git {
         let _ = PROVIDED.set(service);
     }
 
+    /// Name the worker runtime every editor built from now on in this test binary uses.
+    pub fn provide_runtime(runtime: Arc<dyn strop_core::worker::WorkerRuntime>) {
+        let _ = PROVIDED_RUNTIME.set(runtime);
+    }
+
     /// The service [`provide`] named, if any.
     pub(crate) fn provided() -> Option<Arc<dyn strop_git::port::Git>> {
         PROVIDED.get().cloned()
+    }
+
+    /// The worker runtime [`provide_runtime`] named, if any.
+    pub(crate) fn provided_runtime() -> Option<Arc<dyn strop_core::worker::WorkerRuntime>> {
+        PROVIDED_RUNTIME.get().cloned()
     }
 
     /// A Git port double: it finds a repository wherever the editor asks, names it `main` at a

@@ -599,7 +599,7 @@ impl Editor {
                         // On loan until the user takes it (0101 §6.1).
                         document.loan = Some(document.buf().revision());
                     }
-                    let admitted = self.docs.try_insert(document);
+                    let admitted = self.insert_document(document);
                     let Ok(id) = admitted else {
                         if let OpenIntent::CollectionSource { owner } = key.intent {
                             self.collection_source_ready(owner);

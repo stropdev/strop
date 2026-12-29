@@ -106,9 +106,14 @@ pub(super) fn reload_run(
 
 /// The watcher thread's body: subscribe, settle onto the notify queue, then pump hints there
 /// until stopped. It owns the inotify manager.
-fn watch(scope: &ResourceLocation, queue: &NotifyQueue, cancel: &CancelToken) -> Outcome<()> {
+fn watch(
+    scope: &ResourceLocation,
+    queue: &NotifyQueue,
+    trace_sink: &dyn strop_core::trace::EventSink,
+    cancel: &CancelToken,
+) -> Outcome<()> {
     let root = std::fs::canonicalize(&scope.path).unwrap_or_else(|_| scope.path.clone());
-    let owned_trace = strop_host::trace::active_path().and_then(|path| {
+    let owned_trace = trace_sink.active_path().and_then(|path| {
         path.strip_prefix(&root)
             .ok()
             .map(|relative| strop_core::workspace::addr::uri::path_bytes(relative).to_vec())
@@ -159,7 +164,8 @@ impl Editor {
         self.notify.starting = Some(id);
         // A new manager can reuse the same native identity. Give each launch
         // its own queue so late hints, overflow and failures stay retired.
-        let queue = Arc::new(NotifyQueue::default());
+        let trace_sink = self.trace_sink();
+        let queue = Arc::new(NotifyQueue::with_trace_sink(trace_sink.clone()));
         if let Some(lane) = &self.lane {
             queue.connect(lane.clone());
         }
@@ -182,7 +188,7 @@ impl Editor {
                     report.wake();
                 }
             },
-            move |cancel| watch(&scope, &queue, &cancel),
+            move |cancel| watch(&scope, &queue, &*trace_sink, &cancel),
         );
         self.launch_engine_job(id, job);
     }
