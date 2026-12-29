@@ -19,6 +19,9 @@ pub struct ProcessSpec {
     pub env: Vec<(OsString, OsString)>,
     /// Written to the child's stdin, which is then closed; `None` gives it `/dev/null`.
     pub input: Option<Vec<u8>>,
+    /// Optional wall-clock deadline; past it the runner kills the child's
+    /// process group and fails with `FailureKind::Wait` (#1106).
+    pub timeout: Option<std::time::Duration>,
 }
 
 /// What a child wrote, bounded per pipe.

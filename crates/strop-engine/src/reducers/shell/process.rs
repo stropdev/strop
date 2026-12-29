@@ -26,6 +26,7 @@ pub(crate) fn run_shell(
         cwd: Some(cwd.to_path_buf()),
         env,
         input: input.map(String::into_bytes),
+        timeout: None,
     };
     match port.run_bounded(spec, OUTPUT_LIMIT, token) {
         Outcome::Success(output) => {

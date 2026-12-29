@@ -506,8 +506,13 @@ async fn format(env: WireEnv, uri: lt::Url, context: ReplyContext, tab_width: us
         },
         work_done_progress_params: Default::default(),
     };
-    match env.socket.request::<lt::request::Formatting>(params).await {
-        Ok(edits) => {
+    match tokio::time::timeout(
+        strop_lsp::FORMAT_DEADLINE,
+        env.socket.request::<lt::request::Formatting>(params),
+    )
+    .await
+    {
+        Ok(Ok(edits)) => {
             let edits = edits
                 .unwrap_or_default()
                 .into_iter()
@@ -515,7 +520,15 @@ async fn format(env: WireEnv, uri: lt::Url, context: ReplyContext, tab_width: us
                 .collect();
             strop_core::shutdown::send_or_shutdown(&env.tx, LspEvent::Edits { context, edits });
         }
-        Err(error) => note(&env, context, format!("format failed: {error}")),
+        Ok(Err(error)) => note(&env, context, format!("format failed: {error}")),
+        Err(_) => note(
+            &env,
+            context,
+            format!(
+                "format timed out after {}s",
+                strop_lsp::FORMAT_DEADLINE.as_secs()
+            ),
+        ),
     }
 }
 

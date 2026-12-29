@@ -138,6 +138,7 @@ fn classify(event: &Event) -> (Class, &'static str, usize) {
             Completion::CompletionWake => (Class::Hint, "completion wake", 0),
             Completion::LspAttach(_) => semantic("lsp attach"),
             Completion::Shell(_) => semantic("shell"),
+            Completion::Format(_) => semantic("format"),
             Completion::Io(_) => semantic("io"),
             Completion::RemoteCompletion(_) => semantic("remote completion"),
             Completion::Git(_) => semantic("git"),

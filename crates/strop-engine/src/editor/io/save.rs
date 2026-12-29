@@ -7,6 +7,12 @@ impl Editor {
         !self.files.io.saves.is_empty()
             // An unconfirmed store holds its binding until verified.
             || !self.files.io.store_attempts.is_empty()
+            || self
+                .files
+                .io
+                .external_format
+                .as_ref()
+                .is_some_and(|pending| pending.save.is_some())
             || matches!(self.lsp_state.after_format.as_ref(),
                 Some(crate::editor::lsp::state::AfterFormat::Save { document, .. })
                     if self.world.docs.get(*document).is_some_and(|doc| matches!(doc.source, crate::editor::document::DocumentSource::File)))
@@ -17,24 +23,38 @@ impl Editor {
             self.request_save_document(self.current(), target, force, close);
             return;
         }
-        // auto_format (helix parity): a plain `:w` formats through the
-        // language server first; the save chains on the reply. A
-        // formatter failure or refusal never holds the save hostage.
-        if self.world.config.auto_format && target.is_none() && self.lsp_format_available() {
-            let before = self.lsp_state.navigation;
-            self.lsp_format();
-            if let Some(request) = self
-                .lsp_state
-                .navigation
-                .filter(|request| Some(*request) != before)
-            {
-                self.lsp_state.after_format = Some(crate::editor::lsp::state::AfterFormat::Save {
+        // auto_format (helix parity): a plain `:w` tries a configured external
+        // formatter first (#1106), falling back to LSP formatting only when no
+        // external formatter is configured. A formatter failure or refusal
+        // never holds the save hostage.
+        if self.world.config.auto_format && target.is_none() {
+            if crate::editor::format::request_format(
+                self,
+                Some(crate::editor::format::SaveAfterFormat {
                     document: self.current(),
-                    close,
                     force,
-                    request,
-                });
+                    close,
+                }),
+            ) {
                 return;
+            }
+            if self.lsp_format_available() {
+                let before = self.lsp_state.navigation;
+                self.lsp_format();
+                if let Some(request) = self
+                    .lsp_state
+                    .navigation
+                    .filter(|request| Some(*request) != before)
+                {
+                    self.lsp_state.after_format =
+                        Some(crate::editor::lsp::state::AfterFormat::Save {
+                            document: self.current(),
+                            close,
+                            force,
+                            request,
+                        });
+                    return;
+                }
             }
         }
         self.request_save_document(self.current(), target, force, close);

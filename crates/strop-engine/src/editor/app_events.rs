@@ -142,6 +142,7 @@ impl Editor {
                 self.completion_language_changed();
             }
             Completion::Shell(r) => self.handle_shell_result(r),
+            Completion::Format(r) => super::format::handle_format_result(self, *r),
             Completion::Stdin(chunk) => self.handle_stdin(chunk),
             Completion::Io(event) => self.handle_io(event),
             Completion::RemoteCompletion(event) => self.handle_remote_completion(*event),

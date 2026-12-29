@@ -37,6 +37,28 @@ pub struct ServerDef {
     pub config: Option<serde_json::Value>,
 }
 
+/// Shared wall-clock deadline for both external formatters (`#1106`) and
+/// LSP `textDocument/formatting` (`#1109`).
+pub const FORMAT_DEADLINE: std::time::Duration = std::time::Duration::from_secs(3);
+
+/// External formatter command configured under `[language.LANG]` (`#1106`).
+#[derive(Debug, Default, Clone, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct FormatterDef {
+    pub command: String,
+    #[serde(default)]
+    pub args: Vec<String>,
+}
+
+/// Resolved external formatter plus provenance for `:trust` gating (`#1106`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResolvedFormatter {
+    pub command: String,
+    pub args: Vec<String>,
+    pub project_root: Option<PathBuf>,
+    pub from_project: bool,
+}
+
 /// `[language.LANG]`: which servers and formatting overrides the language uses.
 #[derive(Debug, Default, Clone, Deserialize)]
 #[serde(default)]
@@ -45,6 +67,8 @@ pub struct LanguageDef {
     pub language_servers: Vec<String>,
     /// Optional per-language `gq` reflow width (`#1184`).
     pub textwidth: Option<usize>,
+    /// Optional per-language external formatter (`#1106`).
+    pub formatter: Option<FormatterDef>,
 }
 
 /// One malformed layer met while loading: the exact file plus what
@@ -103,6 +127,7 @@ pub struct Languages {
     /// when one was found — it anchors the workspace root (0012 §6).
     pub project_root: Option<PathBuf>,
     pub(crate) project_commands: std::collections::BTreeSet<String>,
+    pub(crate) project_formatters: std::collections::BTreeSet<String>,
     /// Merge-level notes (unspawnable defs, unknown server names).
     warnings: Vec<String>,
     /// Malformed layers met while loading, with their exact paths.
@@ -211,11 +236,37 @@ impl Languages {
                     .collect()
             })
             .unwrap_or_default();
+        let project_formatters = project
+            .as_ref()
+            .map(|layer| {
+                layer
+                    .language
+                    .iter()
+                    .filter(|(_, def)| def.formatter.is_some())
+                    .map(|(name, _)| name.clone())
+                    .collect()
+            })
+            .unwrap_or_default();
         let mut servers = BTreeMap::new();
-        let mut languages = BTreeMap::new();
+        let mut languages: BTreeMap<String, LanguageDef> = BTreeMap::new();
         for layer in [xdg, project].into_iter().flatten() {
             servers.extend(layer.language_server);
-            languages.extend(layer.language);
+            for (lang, def) in layer.language {
+                languages
+                    .entry(lang)
+                    .and_modify(|existing| {
+                        if !def.language_servers.is_empty() {
+                            existing.language_servers = def.language_servers.clone();
+                        }
+                        if def.textwidth.is_some() {
+                            existing.textwidth = def.textwidth;
+                        }
+                        if def.formatter.is_some() {
+                            existing.formatter = def.formatter.clone();
+                        }
+                    })
+                    .or_insert(def);
+            }
         }
         let mut warnings = Vec::new();
         // a def with no command can only refine a registry server; a
@@ -242,6 +293,7 @@ impl Languages {
             languages,
             project_root: None,
             project_commands,
+            project_formatters,
             warnings,
             layer_diagnostics: Vec::new(),
         }
@@ -250,6 +302,21 @@ impl Languages {
     /// Optional per-language `gq` reflow width configured in `languages.toml` (#1184).
     pub fn textwidth(&self, language: &str) -> Option<usize> {
         self.languages.get(language)?.textwidth.filter(|&w| w > 0)
+    }
+
+    /// Optional per-language external formatter configured in `languages.toml` (#1106).
+    pub fn formatter(&self, language: &str) -> Option<ResolvedFormatter> {
+        let def = self.languages.get(language)?.formatter.as_ref()?;
+        let command = def.command.trim();
+        if command.is_empty() {
+            return None;
+        }
+        Some(ResolvedFormatter {
+            command: command.to_owned(),
+            args: def.args.clone(),
+            project_root: self.project_root.clone(),
+            from_project: self.project_formatters.contains(language),
+        })
     }
 }
 
@@ -665,5 +732,35 @@ language-servers = ["remote-helper"]
         );
         assert_eq!(merged.textwidth("rust"), Some(72));
         assert_eq!(merged.textwidth("markdown"), None);
+    }
+
+    #[test]
+    fn formatter_layers_project_over_xdg_and_tracks_trust_provenance() {
+        let merged = Languages::load_layers(
+            Some(LayerText {
+                path: Path::new("/xdg/languages.toml"),
+                content: Ok(Some(
+                    "[language.python]\nformatter = { command = \"black\", args = [\"-\"] }\n\n\
+                     [language.sh]\nformatter = { command = \"shfmt\", args = [\"-\"] }\n",
+                )),
+            }),
+            Some(LayerText {
+                path: Path::new("/proj/.strop/languages.toml"),
+                content: Ok(Some(
+                    "[language.python]\nformatter = { command = \"ruff\", args = [\"format\", \"--stdin-filename\", \"{file}\", \"-\"] }\n\n\
+                     [language.sh]\ntextwidth = 72\n",
+                )),
+            }),
+        );
+        let py = merged.formatter("python").expect("python formatter");
+        assert_eq!(py.command, "ruff");
+        assert_eq!(py.args, vec!["format", "--stdin-filename", "{file}", "-"]);
+        assert!(py.from_project);
+        assert_eq!(py.project_root.as_deref(), Some(Path::new("/proj")));
+
+        // Project layer set only textwidth on sh, so XDG formatter survives untainted.
+        let sh = merged.formatter("sh").expect("sh formatter");
+        assert_eq!(sh.command, "shfmt");
+        assert!(!sh.from_project);
     }
 }

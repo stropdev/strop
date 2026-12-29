@@ -19,6 +19,7 @@ pub mod registry;
 
 pub use caps::ServerCaps;
 pub use convert::diag_from_lsp;
+pub use languages::{FormatterDef, ResolvedFormatter, FORMAT_DEADLINE};
 pub use protocol::*;
 pub use target::Workspace;
 #[cfg(test)]

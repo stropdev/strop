@@ -148,6 +148,11 @@ pub struct ResolvedLocalMember {
 
 /// Host port for LSP configuration discovery, executability probing, and spawning.
 pub trait LspHostPort: Send + Sync {
+    /// Whether a real host adapter is installed (`false` on `UnavailableLspHost`).
+    fn is_available(&self) -> bool {
+        true
+    }
+
     fn xdg_path(&self) -> Option<PathBuf>;
 
     fn project_path(&self, directory: &Path) -> Option<PathBuf>;
@@ -204,6 +209,10 @@ pub trait LspHostPort: Send + Sync {
 pub struct UnavailableLspHost;
 
 impl LspHostPort for UnavailableLspHost {
+    fn is_available(&self) -> bool {
+        false
+    }
+
     fn xdg_path(&self) -> Option<PathBuf> {
         None
     }

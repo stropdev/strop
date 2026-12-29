@@ -40,6 +40,7 @@ pub mod feedback;
 pub(crate) mod field;
 mod files_state;
 mod filesystem;
+pub(crate) mod format;
 pub mod frontend;
 mod git;
 pub mod git_memory;
@@ -191,6 +192,11 @@ impl Editor {
 
     pub(crate) fn process_port(&self) -> std::sync::Arc<dyn strop_core::process::ProcessPort> {
         self.scheduler.process_port.clone()
+    }
+
+    /// Override the external formatter wall-clock deadline (default 3s, #1106).
+    pub fn set_format_deadline(&mut self, deadline: std::time::Duration) {
+        self.files.io.format_deadline = deadline;
     }
 
     /// Install the host diagnostic event sink (#500) and attach it to existing buffers.

@@ -456,7 +456,7 @@ In Normal mode, press the prefix, then a key in its group. `Space ?` gives the f
 - `✓ :remote [root|home|connect|disconnect|clear|list]` — choose a remote destination, or manage connections
 - `✓ :trust` — authorize the pending endpoint or project command
 - `✓ :explain` — why: workspaces, LSP readiness/failures, effective config
-- `✓ :format` — format the buffer through the language server
+- `✓ :format` — format the buffer through a configured formatter or language server
 - `✓ :rename {new}` — rename the symbol under the cursor
 - `✓ :cope[n]` — show the collection, on its current hit (the quickfix list) (also :cwindow)
 - `✓ :cn[ext]` — next hit of the collection

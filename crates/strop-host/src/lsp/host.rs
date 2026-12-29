@@ -325,6 +325,7 @@ impl HostPinnedProject {
             pin: Some(self.pinned),
             env: Vec::new(),
             input: None,
+            timeout: None,
         }
         .command()
     }

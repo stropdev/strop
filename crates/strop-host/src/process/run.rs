@@ -28,6 +28,8 @@ pub struct ProcessRequest {
     pub env: Vec<(OsString, OsString)>,
     /// Written to the child's stdin, which is then closed; `None` gives it `/dev/null`.
     pub input: Option<Vec<u8>>,
+    /// Optional deadline; past it the child's process group is killed (#1106).
+    pub timeout: Option<Duration>,
 }
 
 impl ProcessRequest {
@@ -69,6 +71,7 @@ impl strop_core::process::ProcessPort for HostProcess {
                 pin: None,
                 env: spec.env,
                 input: spec.input,
+                timeout: spec.timeout,
             },
             limit,
             token,
@@ -194,6 +197,9 @@ pub fn run_bounded(
     limit: usize,
     token: &CancelToken,
 ) -> Outcome<RunOutput> {
+    let deadline = request
+        .timeout
+        .and_then(|d| std::time::Instant::now().checked_add(d));
     let mut command = request.command();
     let input = request.input.take();
     command
@@ -283,6 +289,11 @@ pub fn run_bounded(
                 }
             }
         }
+        if deadline.is_some_and(|d| std::time::Instant::now() >= d) {
+            drain
+                .failure
+                .get_or_insert_with(|| Failure::new(FailureKind::Wait, "process timed out"));
+        }
         // A finished leader must not leave background children holding the
         // readers forever. Its zombie still reserves the PGID here.
         if !signalled && (exited || drain.failure.is_some() || token.is_cancelled()) {
@@ -352,6 +363,7 @@ mod tests {
             pin: None,
             env: Vec::new(),
             input,
+            timeout: None,
         }
     }
     fn run(command: &'static str, input: Option<String>) -> Outcome<RunOutput> {
@@ -449,5 +461,24 @@ mod tests {
         done_rx.recv().unwrap();
         assert!(rx.recv().is_err());
         std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn timeout_kills_slow_process_and_reports_wait_failure() {
+        let mut req = shell("sleep 10", None);
+        req.timeout = Some(Duration::from_millis(80));
+        let start = std::time::Instant::now();
+        let outcome = run_bounded(req, OUTPUT_LIMIT, &CancelToken::fresh());
+        assert!(
+            start.elapsed() < Duration::from_secs(2),
+            "timeout must kill child quickly"
+        );
+        match outcome {
+            Outcome::Failed { failure, .. } => {
+                assert_eq!(failure.kind, FailureKind::Wait);
+                assert!(failure.message.contains("timed out"), "{}", failure.message);
+            }
+            other => panic!("expected timeout failure, got {other:?}"),
+        }
     }
 }

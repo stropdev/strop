@@ -194,7 +194,7 @@ current values.
 ```toml
 theme = "copper"        # see Themes
 mouse = true            # false leaves the mouse to the terminal
-auto_format = true      # format through the language server before :w
+auto_format = true      # format through a languages.toml formatter or LSP before :w
 tab_size = 4            # indent width when the file and its language show none
 indent_style = "spaces" # or "tabs"; the same fallback
 

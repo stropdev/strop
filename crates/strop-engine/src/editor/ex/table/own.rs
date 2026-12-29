@@ -89,9 +89,11 @@ pub(super) const ROWS: &[ExCommand] = &[
     c(
         &[name("format", 6)],
         ":format",
-        "format the buffer through the language server",
+        "format the buffer through a configured formatter or language server",
         |e, _| {
-            e.lsp_format();
+            if !crate::editor::format::request_format(e, None) {
+                e.lsp_format();
+            }
             Ok(())
         },
     ),

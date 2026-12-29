@@ -127,6 +127,15 @@ pub enum IoEvent {
 #[derive(Clone)]
 pub(crate) struct IoTx(crate::effect::EngineSender<super::events::EngineEvent>);
 
+impl IoTx {
+    pub(crate) fn deliver_format(&self, result: super::format::FormatResult) {
+        let _ = strop_core::shutdown::ShutdownSender::deliver(
+            &self.0,
+            super::events::EngineEvent::Format(Box::new(result)),
+        );
+    }
+}
+
 impl strop_core::shutdown::ShutdownSender<IoEvent> for IoTx {
     fn deliver(&self, event: IoEvent) -> bool {
         strop_core::shutdown::ShutdownSender::deliver(
@@ -159,6 +168,8 @@ pub(crate) struct IoState {
     native: HashMap<WorkerId, native::NativeKey>,
     pub session_error: Option<String>,
     pub(crate) format_warnings: HashMap<DocumentId, String>,
+    pub(crate) external_format: Option<super::format::PendingExternalFormat>,
+    pub(crate) format_deadline: std::time::Duration,
     /// `strop -`: the scratch document stdin streams into, until EOF.
     stdin: Option<DocumentId>,
 }
@@ -179,6 +190,8 @@ impl IoState {
             native: HashMap::new(),
             session_error: None,
             format_warnings: HashMap::new(),
+            external_format: None,
+            format_deadline: strop_lsp::FORMAT_DEADLINE,
             stdin: None,
         }
     }
@@ -259,6 +272,7 @@ impl Editor {
         self.io_channel_pending()
             || self.files.recovery.pending()
             || self.collect.review.preparing.is_some()
+            || self.files.io.external_format.is_some()
     }
 
     /// Work whose result arrives on the io channel (recovery rides the

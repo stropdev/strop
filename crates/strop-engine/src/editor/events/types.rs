@@ -79,6 +79,7 @@ pub enum Completion {
     Lsp(strop_lsp::LspEvent),
     LspAttach(Box<crate::editor::lsp::attach::AttachRecord>),
     Shell(ShellResult),
+    Format(Box<crate::editor::format::FormatResult>),
     Io(crate::editor::io::IoEvent),
     RemoteCompletion(Box<crate::editor::ex::complete::paths::RemoteCompletionEvent>),
     Git(Box<crate::editor::GitJob>),
@@ -142,6 +143,7 @@ pub(crate) enum EngineEvent {
     Recovery(Box<crate::editor::recovery::RecoveryDone>),
     Io(Box<crate::editor::io::IoEvent>),
     Shell(Box<ShellResult>),
+    Format(Box<crate::editor::format::FormatResult>),
     LspAttach(Box<crate::editor::lsp::attach::AttachRecord>),
     /// A language server's own event, posted by its client.
     Lsp(strop_lsp::LspEvent),
@@ -198,6 +200,10 @@ impl EngineEvent {
     pub(crate) fn is_review(&self) -> bool {
         matches!(self, Self::Review(_))
     }
+
+    pub(crate) fn is_format(&self) -> bool {
+        matches!(self, Self::Format(_))
+    }
 }
 
 /// The scheduler's delivery, with the engine's families filled in.
@@ -220,6 +226,7 @@ impl From<Delivery> for Completion {
             crate::effect::Delivery::Engine(EngineEvent::Recovery(done)) => Self::Recovery(done),
             crate::effect::Delivery::Engine(EngineEvent::Io(event)) => Self::Io(*event),
             crate::effect::Delivery::Engine(EngineEvent::Shell(result)) => Self::Shell(*result),
+            crate::effect::Delivery::Engine(EngineEvent::Format(result)) => Self::Format(result),
             crate::effect::Delivery::Engine(EngineEvent::LspAttach(record)) => {
                 Self::LspAttach(record)
             }

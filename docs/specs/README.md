@@ -44,6 +44,7 @@ Status: adopted on 2026-12-09 with the foundation plan ([RFC](../rfcs/2026-12-09
 | [replace-result.md](replace-result.md) | Project replacement return and undo | #1041 |
 | [syntax.md](syntax.md) | Highlight capture precedence and semantic classes | #1037 |
 | [wrap.md](wrap.md) | Soft line-wrap layout, `:set wrap`/`linebreak`/`breakindent`, and display-line motions | #1183 |
+| [external-formatter.md](external-formatter.md) | External per-language formatters in `languages.toml` and shared 3s formatting deadline | #1106 |
 | [bridge.md](bridge.md) | Protocol 2: handshake, capabilities, frames, facts, the typed end, the wire log | #461 |
 
 Language servers, the rest of Git and layout get a spec when those services are split (#532).

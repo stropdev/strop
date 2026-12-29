@@ -1891,7 +1891,7 @@
       }
     },
     "strop_engine::editor::events::types::Completion": {
-      "sha256": "57f653417cecf84c74694c7a93e87b988a53019a5f2e841f8229362882d4aad0",
+      "sha256": "e9679861b5fae110d6832f4bf3ede9629870ea8d804d09e2c6d384a856810695",
       "covered_adts": {
         "strop_core::fs::batch::PreparedBatch": {
           "kind": "struct",
@@ -3651,6 +3651,20 @@
               ]
             },
             {
+              "name": "Format",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "std::boxed::Box<editor::format::FormatResult>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::boxed::Box",
+                    "strop_engine::editor::format::FormatResult"
+                  ]
+                }
+              ]
+            },
+            {
               "name": "Io",
               "fields": [
                 {
@@ -3817,6 +3831,90 @@
                   "adt_paths": [
                     "std::option::Option",
                     "std::string::String"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::editor::format::FormatOutcome": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "NoExternalFormatter",
+              "fields": []
+            },
+            {
+              "name": "Formatted",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Untrusted",
+              "fields": [
+                {
+                  "name": "project_root",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Failed",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::editor::format::FormatResult": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "FormatResult",
+              "fields": [
+                {
+                  "name": "ticket",
+                  "ty": "strop_core::worker::WorkerId",
+                  "adt_paths": [
+                    "strop_core::worker::WorkerId"
+                  ]
+                },
+                {
+                  "name": "document",
+                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
+                  "adt_paths": [
+                    "strop_core::id::DocumentKind",
+                    "strop_core::id::Id"
+                  ]
+                },
+                {
+                  "name": "revision",
+                  "ty": "strop_core::id::BufferRevision",
+                  "adt_paths": [
+                    "strop_core::id::BufferRevision"
+                  ]
+                },
+                {
+                  "name": "outcome",
+                  "ty": "editor::format::FormatOutcome",
+                  "adt_paths": [
+                    "strop_engine::editor::format::FormatOutcome"
                   ]
                 }
               ]
@@ -10649,7 +10747,7 @@
       ]
     },
     "strop_engine::editor::events::types::Event": {
-      "sha256": "0f774bf1520240c1cb7472f17000b107501f3c582603eb9aef70761ca7f74d7e",
+      "sha256": "58688e8192d5625957e7361af5f98a6de6b756927760f7873556e01a67b82b05",
       "covered_adts": {
         "strop_core::frontend_input::Input": {
           "kind": "enum",
@@ -12957,6 +13055,20 @@
               ]
             },
             {
+              "name": "Format",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "std::boxed::Box<editor::format::FormatResult>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::boxed::Box",
+                    "strop_engine::editor::format::FormatResult"
+                  ]
+                }
+              ]
+            },
+            {
               "name": "Io",
               "fields": [
                 {
@@ -13236,6 +13348,90 @@
                   "ty": "std::string::String",
                   "adt_paths": [
                     "std::string::String"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::editor::format::FormatOutcome": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "NoExternalFormatter",
+              "fields": []
+            },
+            {
+              "name": "Formatted",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Untrusted",
+              "fields": [
+                {
+                  "name": "project_root",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Failed",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::editor::format::FormatResult": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "FormatResult",
+              "fields": [
+                {
+                  "name": "ticket",
+                  "ty": "strop_core::worker::WorkerId",
+                  "adt_paths": [
+                    "strop_core::worker::WorkerId"
+                  ]
+                },
+                {
+                  "name": "document",
+                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
+                  "adt_paths": [
+                    "strop_core::id::DocumentKind",
+                    "strop_core::id::Id"
+                  ]
+                },
+                {
+                  "name": "revision",
+                  "ty": "strop_core::id::BufferRevision",
+                  "adt_paths": [
+                    "strop_core::id::BufferRevision"
+                  ]
+                },
+                {
+                  "name": "outcome",
+                  "ty": "editor::format::FormatOutcome",
+                  "adt_paths": [
+                    "strop_engine::editor::format::FormatOutcome"
                   ]
                 }
               ]
@@ -21237,7 +21433,7 @@
       ]
     },
     "strop_engine::editor::trace::drive::Action": {
-      "sha256": "36ce47b5d989be8b669f87c8c9c26bf6817b3205de712d299fb2082b43419a52",
+      "sha256": "772620bc7c2b3398f0741067659b8ac17c552260e85d7db085056ce05c3dc6e2",
       "covered_adts": {
         "strop_core::frontend_input::Input": {
           "kind": "enum",
@@ -23545,6 +23741,20 @@
               ]
             },
             {
+              "name": "Format",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "std::boxed::Box<editor::format::FormatResult>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::boxed::Box",
+                    "strop_engine::editor::format::FormatResult"
+                  ]
+                }
+              ]
+            },
+            {
               "name": "Io",
               "fields": [
                 {
@@ -23824,6 +24034,90 @@
                   "ty": "std::string::String",
                   "adt_paths": [
                     "std::string::String"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::editor::format::FormatOutcome": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "NoExternalFormatter",
+              "fields": []
+            },
+            {
+              "name": "Formatted",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Untrusted",
+              "fields": [
+                {
+                  "name": "project_root",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Failed",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::editor::format::FormatResult": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "FormatResult",
+              "fields": [
+                {
+                  "name": "ticket",
+                  "ty": "strop_core::worker::WorkerId",
+                  "adt_paths": [
+                    "strop_core::worker::WorkerId"
+                  ]
+                },
+                {
+                  "name": "document",
+                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
+                  "adt_paths": [
+                    "strop_core::id::DocumentKind",
+                    "strop_core::id::Id"
+                  ]
+                },
+                {
+                  "name": "revision",
+                  "ty": "strop_core::id::BufferRevision",
+                  "adt_paths": [
+                    "strop_core::id::BufferRevision"
+                  ]
+                },
+                {
+                  "name": "outcome",
+                  "ty": "editor::format::FormatOutcome",
+                  "adt_paths": [
+                    "strop_engine::editor::format::FormatOutcome"
                   ]
                 }
               ]

@@ -1157,7 +1157,7 @@ fn is_clipboard(delivery: &super::events::Delivery) -> bool {
 }
 
 fn is_recovery(delivery: &super::events::Delivery) -> bool {
-    matches!(delivery, crate::effect::Delivery::Engine(event) if event.is_recovery() || event.is_review())
+    matches!(delivery, crate::effect::Delivery::Engine(event) if event.is_recovery() || event.is_review() || event.is_format())
 }
 
 fn is_remote_completion(delivery: &super::events::Delivery) -> bool {
