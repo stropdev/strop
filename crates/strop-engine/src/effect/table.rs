@@ -23,13 +23,20 @@ pub type Owed = Arc<dyn Fn() -> bool + Send + Sync>;
 
 struct Entry {
     ticket: Ticket,
-    /// The reducer cancelled it (`cancel`, or `finish` for a `Read`).
-    cancelled: bool,
+    /// Pure kernel ticket lifecycle state (`strop_kernel::tickets::TicketState`, #1144).
+    state: strop_kernel::tickets::TicketState,
     /// The picker whose ranking pass this ticket is.
     ranking: Option<PickerId>,
     /// A service-lifetime ticket (scheduler.md, "Long-lived services"): open from the service's
     /// start to its end, pending only while it owes something.
     owed: Option<Owed>,
+}
+
+fn kernel_class(class: Class) -> strop_kernel::tickets::TicketClass {
+    match class {
+        Class::Read => strop_kernel::tickets::TicketClass::Read,
+        Class::Write => strop_kernel::tickets::TicketClass::Write,
+    }
 }
 
 /// Reducer state: a replay launches nothing yet must reject and settle
@@ -50,7 +57,8 @@ impl TicketTable {
         scope: Scope,
         class: Class,
     ) -> Result<Ticket, Failure> {
-        if self.finishing && class == Class::Read {
+        let kclass = kernel_class(class);
+        if !strop_kernel::tickets::can_issue(self.finishing, kclass) {
             return Err(Failure::new(
                 FailureKind::Unavailable,
                 "shutting down: no new reads",
@@ -65,7 +73,11 @@ impl TicketTable {
             ticket.id,
             Entry {
                 ticket,
-                cancelled: false,
+                state: strop_kernel::tickets::TicketState {
+                    class: kclass,
+                    open: true,
+                    cancelled: false,
+                },
                 ranking: None,
                 owed: None,
             },
@@ -105,8 +117,9 @@ impl TicketTable {
     /// end is the outcome's. `false` when the ticket is not open.
     pub(crate) fn cancel(&mut self, id: TicketId) -> bool {
         self.open.get_mut(&id).is_some_and(|entry| {
-            entry.cancelled = true;
-            true
+            let (next, was_open) = strop_kernel::tickets::cancel_ticket(entry.state);
+            entry.state = next;
+            was_open
         })
     }
 
@@ -117,8 +130,9 @@ impl TicketTable {
         self.finishing = true;
         let mut cancelled = Vec::new();
         for entry in self.open.values_mut() {
-            if entry.ticket.class == Class::Read && !entry.cancelled {
-                entry.cancelled = true;
+            let (next, notify) = strop_kernel::tickets::finish_ticket(entry.state);
+            entry.state = next;
+            if notify {
                 cancelled.push(entry.ticket.id);
             }
         }
@@ -135,16 +149,25 @@ impl TicketTable {
         outcome: &Outcome<T>,
         holds: impl FnOnce(&Scope) -> bool,
     ) -> Option<End> {
+        use strop_kernel::tickets::{end_ticket, OutcomeKind, TicketEnd};
         let Some(entry) = self.open.remove(&id) else {
             self.unknown = self.unknown.saturating_add(1);
             return None;
         };
-        Some(match (entry.ticket.class, outcome) {
-            (_, Outcome::Cancelled(_)) => End::Cancelled,
-            (Class::Write, _) => End::Finished,
-            (Class::Read, _) if entry.cancelled => End::Cancelled,
-            (Class::Read, _) if holds(&entry.ticket.scope) => End::Finished,
-            (Class::Read, _) => End::Rejected,
+        let kind = match outcome {
+            Outcome::Success(_) => OutcomeKind::Success,
+            Outcome::Failed { .. } => OutcomeKind::Failed,
+            Outcome::Cancelled(_) => OutcomeKind::Cancelled,
+        };
+        let scope_holds = matches!(entry.ticket.class, Class::Read)
+            && !entry.state.cancelled
+            && !matches!(outcome, Outcome::Cancelled(_))
+            && holds(&entry.ticket.scope);
+        let (_closed, end) = end_ticket(entry.state, kind, scope_holds);
+        end.map(|end| match end {
+            TicketEnd::Finished => End::Finished,
+            TicketEnd::Rejected => End::Rejected,
+            TicketEnd::Cancelled => End::Cancelled,
         })
     }
 
@@ -153,7 +176,13 @@ impl TicketTable {
     /// counted, like an outcome for a ticket not in the table. The cancelled
     /// ticket still ends on its `Finished`. `true` when the chunk may be applied.
     pub(crate) fn chunk(&mut self, id: TicketId) -> bool {
-        let live = self.open.get(&id).is_some_and(|entry| !entry.cancelled);
+        let closed = strop_kernel::tickets::TicketState {
+            class: strop_kernel::tickets::TicketClass::Read,
+            open: false,
+            cancelled: false,
+        };
+        let state = self.open.get(&id).map_or(closed, |entry| entry.state);
+        let live = strop_kernel::tickets::accept_chunk(state);
         if !live {
             self.unknown = self.unknown.saturating_add(1);
         }

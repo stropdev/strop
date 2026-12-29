@@ -1754,7 +1754,7 @@ def edit.step_geometry
   ok (start, old_end, i)
 
 /-- [strop_kernel::roomy]:
-    Source: 'crates/strop-kernel/src/lib.rs', lines 40:0-43:1 -/
+    Source: 'crates/strop-kernel/src/lib.rs', lines 41:0-44:1 -/
 def roomy
   (out_len : Std.Usize) (a : Std.Usize) (b : Std.Usize) : Result Bool := do
   let bound ← core.num.Usize.MAX >>> 3#i32
@@ -6069,6 +6069,608 @@ def selections.innermost
   if best1 < i
   then ok (some best1)
   else ok none
+
+/-- [strop_kernel::tickets::TicketClass]
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 9:0-14:1
+    Visibility: public -/
+@[discriminant isize]
+inductive tickets.TicketClass where
+| Read : tickets.TicketClass
+| Write : tickets.TicketClass
+
+/-- [strop_kernel::tickets::{impl core::clone::Clone for strop_kernel::tickets::TicketClass}::clone]:
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 8:9-8:14
+    Visibility: public -/
+def tickets.TicketClass.Insts.CoreCloneClone.clone
+  (self : tickets.TicketClass) : Result tickets.TicketClass := do
+  ok self
+
+/-- Trait implementation: [strop_kernel::tickets::{impl core::clone::Clone for strop_kernel::tickets::TicketClass}]
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 8:9-8:14 -/
+@[reducible]
+def tickets.TicketClass.Insts.CoreCloneClone : core.clone.Clone
+  tickets.TicketClass := {
+  clone := tickets.TicketClass.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [strop_kernel::tickets::{impl core::marker::Copy for strop_kernel::tickets::TicketClass}]
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 8:16-8:20 -/
+@[reducible]
+def tickets.TicketClass.Insts.CoreMarkerCopy : core.marker.Copy
+  tickets.TicketClass := {
+  cloneInst := tickets.TicketClass.Insts.CoreCloneClone
+}
+
+/-- [strop_kernel::tickets::{impl core::fmt::Debug for strop_kernel::tickets::TicketClass}::fmt]:
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 8:22-8:27
+    Visibility: public -/
+def tickets.TicketClass.Insts.CoreFmtDebug.fmt
+  (self : tickets.TicketClass) (f : core.fmt.Formatter) :
+  Result ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
+  := do
+  match self with
+  | tickets.TicketClass.Read => core.fmt.Formatter.write_str f (toStr "Read")
+  | tickets.TicketClass.Write => core.fmt.Formatter.write_str f (toStr "Write")
+
+/-- Trait implementation: [strop_kernel::tickets::{impl core::fmt::Debug for strop_kernel::tickets::TicketClass}]
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 8:22-8:27 -/
+@[reducible]
+def tickets.TicketClass.Insts.CoreFmtDebug : core.fmt.Debug tickets.TicketClass
+  := {
+  fmt := tickets.TicketClass.Insts.CoreFmtDebug.fmt
+}
+
+/-- Trait implementation: [strop_kernel::tickets::{impl core::marker::StructuralPartialEq for strop_kernel::tickets::TicketClass}]
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 8:29-8:38 -/
+@[reducible]
+def tickets.TicketClass.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq tickets.TicketClass := {
+}
+
+/-- [strop_kernel::tickets::{impl core::cmp::PartialEq<strop_kernel::tickets::TicketClass> for strop_kernel::tickets::TicketClass}::eq]:
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 8:29-8:38
+    Visibility: public -/
+def tickets.TicketClass.Insts.CoreCmpPartialEqTicketClass.eq
+  (self : tickets.TicketClass) (other : tickets.TicketClass) :
+  Result Bool
+  := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- Trait implementation: [strop_kernel::tickets::{impl core::cmp::PartialEq<strop_kernel::tickets::TicketClass> for strop_kernel::tickets::TicketClass}]
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 8:29-8:38 -/
+@[reducible]
+def tickets.TicketClass.Insts.CoreCmpPartialEqTicketClass : core.cmp.PartialEq
+  tickets.TicketClass tickets.TicketClass := {
+  eq := tickets.TicketClass.Insts.CoreCmpPartialEqTicketClass.eq
+}
+
+/-- Trait implementation: [strop_kernel::tickets::{impl core::cmp::Eq for strop_kernel::tickets::TicketClass}]
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 8:40-8:42 -/
+@[reducible]
+impl_def tickets.TicketClass.Insts.CoreCmpEq : core.cmp.Eq tickets.TicketClass
+  := {
+  partialEqInst := tickets.TicketClass.Insts.CoreCmpPartialEqTicketClass
+  assert_fields_are_eq := core.cmp.Eq.assert_fields_are_eq.default
+    tickets.TicketClass.Insts.CoreCmpEq
+}
+
+/-- [strop_kernel::tickets::OutcomeKind]
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 18:0-22:1
+    Visibility: public -/
+@[discriminant isize]
+inductive tickets.OutcomeKind where
+| Success : tickets.OutcomeKind
+| Failed : tickets.OutcomeKind
+| Cancelled : tickets.OutcomeKind
+
+/-- [strop_kernel::tickets::{impl core::clone::Clone for strop_kernel::tickets::OutcomeKind}::clone]:
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 17:9-17:14
+    Visibility: public -/
+def tickets.OutcomeKind.Insts.CoreCloneClone.clone
+  (self : tickets.OutcomeKind) : Result tickets.OutcomeKind := do
+  ok self
+
+/-- Trait implementation: [strop_kernel::tickets::{impl core::clone::Clone for strop_kernel::tickets::OutcomeKind}]
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 17:9-17:14 -/
+@[reducible]
+def tickets.OutcomeKind.Insts.CoreCloneClone : core.clone.Clone
+  tickets.OutcomeKind := {
+  clone := tickets.OutcomeKind.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [strop_kernel::tickets::{impl core::marker::Copy for strop_kernel::tickets::OutcomeKind}]
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 17:16-17:20 -/
+@[reducible]
+def tickets.OutcomeKind.Insts.CoreMarkerCopy : core.marker.Copy
+  tickets.OutcomeKind := {
+  cloneInst := tickets.OutcomeKind.Insts.CoreCloneClone
+}
+
+/-- [strop_kernel::tickets::{impl core::fmt::Debug for strop_kernel::tickets::OutcomeKind}::fmt]:
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 17:22-17:27
+    Visibility: public -/
+def tickets.OutcomeKind.Insts.CoreFmtDebug.fmt
+  (self : tickets.OutcomeKind) (f : core.fmt.Formatter) :
+  Result ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
+  := do
+  match self with
+  | tickets.OutcomeKind.Success =>
+    core.fmt.Formatter.write_str f (toStr "Success")
+  | tickets.OutcomeKind.Failed =>
+    core.fmt.Formatter.write_str f (toStr "Failed")
+  | tickets.OutcomeKind.Cancelled =>
+    core.fmt.Formatter.write_str f (toStr "Cancelled")
+
+/-- Trait implementation: [strop_kernel::tickets::{impl core::fmt::Debug for strop_kernel::tickets::OutcomeKind}]
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 17:22-17:27 -/
+@[reducible]
+def tickets.OutcomeKind.Insts.CoreFmtDebug : core.fmt.Debug tickets.OutcomeKind
+  := {
+  fmt := tickets.OutcomeKind.Insts.CoreFmtDebug.fmt
+}
+
+/-- Trait implementation: [strop_kernel::tickets::{impl core::marker::StructuralPartialEq for strop_kernel::tickets::OutcomeKind}]
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 17:29-17:38 -/
+@[reducible]
+def tickets.OutcomeKind.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq tickets.OutcomeKind := {
+}
+
+/-- [strop_kernel::tickets::{impl core::cmp::PartialEq<strop_kernel::tickets::OutcomeKind> for strop_kernel::tickets::OutcomeKind}::eq]:
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 17:29-17:38
+    Visibility: public -/
+def tickets.OutcomeKind.Insts.CoreCmpPartialEqOutcomeKind.eq
+  (self : tickets.OutcomeKind) (other : tickets.OutcomeKind) :
+  Result Bool
+  := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- Trait implementation: [strop_kernel::tickets::{impl core::cmp::PartialEq<strop_kernel::tickets::OutcomeKind> for strop_kernel::tickets::OutcomeKind}]
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 17:29-17:38 -/
+@[reducible]
+def tickets.OutcomeKind.Insts.CoreCmpPartialEqOutcomeKind : core.cmp.PartialEq
+  tickets.OutcomeKind tickets.OutcomeKind := {
+  eq := tickets.OutcomeKind.Insts.CoreCmpPartialEqOutcomeKind.eq
+}
+
+/-- Trait implementation: [strop_kernel::tickets::{impl core::cmp::Eq for strop_kernel::tickets::OutcomeKind}]
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 17:40-17:42 -/
+@[reducible]
+impl_def tickets.OutcomeKind.Insts.CoreCmpEq : core.cmp.Eq tickets.OutcomeKind
+  := {
+  partialEqInst := tickets.OutcomeKind.Insts.CoreCmpPartialEqOutcomeKind
+  assert_fields_are_eq := core.cmp.Eq.assert_fields_are_eq.default
+    tickets.OutcomeKind.Insts.CoreCmpEq
+}
+
+/-- [strop_kernel::tickets::TicketEnd]
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 26:0-30:1
+    Visibility: public -/
+@[discriminant isize]
+inductive tickets.TicketEnd where
+| Finished : tickets.TicketEnd
+| Rejected : tickets.TicketEnd
+| Cancelled : tickets.TicketEnd
+
+/-- [strop_kernel::tickets::{impl core::clone::Clone for strop_kernel::tickets::TicketEnd}::clone]:
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 25:9-25:14
+    Visibility: public -/
+def tickets.TicketEnd.Insts.CoreCloneClone.clone
+  (self : tickets.TicketEnd) : Result tickets.TicketEnd := do
+  ok self
+
+/-- Trait implementation: [strop_kernel::tickets::{impl core::clone::Clone for strop_kernel::tickets::TicketEnd}]
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 25:9-25:14 -/
+@[reducible]
+def tickets.TicketEnd.Insts.CoreCloneClone : core.clone.Clone tickets.TicketEnd
+  := {
+  clone := tickets.TicketEnd.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [strop_kernel::tickets::{impl core::marker::Copy for strop_kernel::tickets::TicketEnd}]
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 25:16-25:20 -/
+@[reducible]
+def tickets.TicketEnd.Insts.CoreMarkerCopy : core.marker.Copy tickets.TicketEnd
+  := {
+  cloneInst := tickets.TicketEnd.Insts.CoreCloneClone
+}
+
+/-- [strop_kernel::tickets::{impl core::fmt::Debug for strop_kernel::tickets::TicketEnd}::fmt]:
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 25:22-25:27
+    Visibility: public -/
+def tickets.TicketEnd.Insts.CoreFmtDebug.fmt
+  (self : tickets.TicketEnd) (f : core.fmt.Formatter) :
+  Result ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
+  := do
+  match self with
+  | tickets.TicketEnd.Finished =>
+    core.fmt.Formatter.write_str f (toStr "Finished")
+  | tickets.TicketEnd.Rejected =>
+    core.fmt.Formatter.write_str f (toStr "Rejected")
+  | tickets.TicketEnd.Cancelled =>
+    core.fmt.Formatter.write_str f (toStr "Cancelled")
+
+/-- Trait implementation: [strop_kernel::tickets::{impl core::fmt::Debug for strop_kernel::tickets::TicketEnd}]
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 25:22-25:27 -/
+@[reducible]
+def tickets.TicketEnd.Insts.CoreFmtDebug : core.fmt.Debug tickets.TicketEnd
+  := {
+  fmt := tickets.TicketEnd.Insts.CoreFmtDebug.fmt
+}
+
+/-- Trait implementation: [strop_kernel::tickets::{impl core::marker::StructuralPartialEq for strop_kernel::tickets::TicketEnd}]
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 25:29-25:38 -/
+@[reducible]
+def tickets.TicketEnd.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq tickets.TicketEnd := {
+}
+
+/-- [strop_kernel::tickets::{impl core::cmp::PartialEq<strop_kernel::tickets::TicketEnd> for strop_kernel::tickets::TicketEnd}::eq]:
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 25:29-25:38
+    Visibility: public -/
+def tickets.TicketEnd.Insts.CoreCmpPartialEqTicketEnd.eq
+  (self : tickets.TicketEnd) (other : tickets.TicketEnd) : Result Bool := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- Trait implementation: [strop_kernel::tickets::{impl core::cmp::PartialEq<strop_kernel::tickets::TicketEnd> for strop_kernel::tickets::TicketEnd}]
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 25:29-25:38 -/
+@[reducible]
+def tickets.TicketEnd.Insts.CoreCmpPartialEqTicketEnd : core.cmp.PartialEq
+  tickets.TicketEnd tickets.TicketEnd := {
+  eq := tickets.TicketEnd.Insts.CoreCmpPartialEqTicketEnd.eq
+}
+
+/-- Trait implementation: [strop_kernel::tickets::{impl core::cmp::Eq for strop_kernel::tickets::TicketEnd}]
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 25:40-25:42 -/
+@[reducible]
+impl_def tickets.TicketEnd.Insts.CoreCmpEq : core.cmp.Eq tickets.TicketEnd := {
+  partialEqInst := tickets.TicketEnd.Insts.CoreCmpPartialEqTicketEnd
+  assert_fields_are_eq := core.cmp.Eq.assert_fields_are_eq.default
+    tickets.TicketEnd.Insts.CoreCmpEq
+}
+
+/-- [strop_kernel::tickets::TicketState]
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 34:0-38:1
+    Visibility: public -/
+structure tickets.TicketState where
+  «class» : tickets.TicketClass
+  «open» : Bool
+  cancelled : Bool
+
+/-- [strop_kernel::tickets::{impl core::clone::Clone for strop_kernel::tickets::TicketState}::clone]:
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 33:9-33:14
+    Visibility: public -/
+def tickets.TicketState.Insts.CoreCloneClone.clone
+  (self : tickets.TicketState) : Result tickets.TicketState := do
+  ok self
+
+/-- Trait implementation: [strop_kernel::tickets::{impl core::clone::Clone for strop_kernel::tickets::TicketState}]
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 33:9-33:14 -/
+@[reducible]
+def tickets.TicketState.Insts.CoreCloneClone : core.clone.Clone
+  tickets.TicketState := {
+  clone := tickets.TicketState.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [strop_kernel::tickets::{impl core::marker::Copy for strop_kernel::tickets::TicketState}]
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 33:16-33:20 -/
+@[reducible]
+def tickets.TicketState.Insts.CoreMarkerCopy : core.marker.Copy
+  tickets.TicketState := {
+  cloneInst := tickets.TicketState.Insts.CoreCloneClone
+}
+
+/-- [strop_kernel::tickets::{impl core::fmt::Debug for strop_kernel::tickets::TicketState}::fmt]:
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 33:22-33:27
+    Visibility: public -/
+def tickets.TicketState.Insts.CoreFmtDebug.fmt
+  (self : tickets.TicketState) (f : core.fmt.Formatter) :
+  Result ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
+  := do
+  let dyn := Dyn.mk _ tickets.TicketClass.Insts.CoreFmtDebug self.class
+  let dyn1 := Dyn.mk _ core.fmt.DebugBool self.open
+  let dyn2 := Dyn.mk _ (core.fmt.DebugShared core.fmt.DebugBool) self.cancelled
+  core.fmt.Formatter.debug_struct_field3_finish f (toStr "TicketState") (toStr
+    "class") dyn (toStr "open") dyn1 (toStr "cancelled") dyn2
+
+/-- Trait implementation: [strop_kernel::tickets::{impl core::fmt::Debug for strop_kernel::tickets::TicketState}]
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 33:22-33:27 -/
+@[reducible]
+def tickets.TicketState.Insts.CoreFmtDebug : core.fmt.Debug tickets.TicketState
+  := {
+  fmt := tickets.TicketState.Insts.CoreFmtDebug.fmt
+}
+
+/-- Trait implementation: [strop_kernel::tickets::{impl core::marker::StructuralPartialEq for strop_kernel::tickets::TicketState}]
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 33:29-33:38 -/
+@[reducible]
+def tickets.TicketState.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq tickets.TicketState := {
+}
+
+/-- [strop_kernel::tickets::{impl core::cmp::PartialEq<strop_kernel::tickets::TicketState> for strop_kernel::tickets::TicketState}::eq]:
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 33:29-33:38
+    Visibility: public -/
+def tickets.TicketState.Insts.CoreCmpPartialEqTicketState.eq
+  (self : tickets.TicketState) (other : tickets.TicketState) :
+  Result Bool
+  := do
+  if self.open = other.open
+  then
+    if self.cancelled = other.cancelled
+    then
+      tickets.TicketClass.Insts.CoreCmpPartialEqTicketClass.eq self.class
+        other.class
+    else ok false
+  else ok false
+
+/-- Trait implementation: [strop_kernel::tickets::{impl core::cmp::PartialEq<strop_kernel::tickets::TicketState> for strop_kernel::tickets::TicketState}]
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 33:29-33:38 -/
+@[reducible]
+def tickets.TicketState.Insts.CoreCmpPartialEqTicketState : core.cmp.PartialEq
+  tickets.TicketState tickets.TicketState := {
+  eq := tickets.TicketState.Insts.CoreCmpPartialEqTicketState.eq
+}
+
+/-- [strop_kernel::tickets::{impl core::cmp::Eq for strop_kernel::tickets::TicketState}::assert_fields_are_eq]:
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 33:40-33:42
+    Visibility: public -/
+def tickets.TicketState.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : tickets.TicketState) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [strop_kernel::tickets::{impl core::cmp::Eq for strop_kernel::tickets::TicketState}]
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 33:40-33:42 -/
+@[reducible]
+def tickets.TicketState.Insts.CoreCmpEq : core.cmp.Eq tickets.TicketState := {
+  partialEqInst := tickets.TicketState.Insts.CoreCmpPartialEqTicketState
+  assert_fields_are_eq :=
+    tickets.TicketState.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
+/-- [strop_kernel::tickets::TargetSlot]
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 42:0-45:1
+    Visibility: public -/
+structure tickets.TargetSlot where
+  live_request : Option Std.U64
+  deferred : Bool
+
+/-- [strop_kernel::tickets::{impl core::clone::Clone for strop_kernel::tickets::TargetSlot}::clone]:
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 41:9-41:14
+    Visibility: public -/
+def tickets.TargetSlot.Insts.CoreCloneClone.clone
+  (self : tickets.TargetSlot) : Result tickets.TargetSlot := do
+  ok self
+
+/-- Trait implementation: [strop_kernel::tickets::{impl core::clone::Clone for strop_kernel::tickets::TargetSlot}]
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 41:9-41:14 -/
+@[reducible]
+def tickets.TargetSlot.Insts.CoreCloneClone : core.clone.Clone
+  tickets.TargetSlot := {
+  clone := tickets.TargetSlot.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [strop_kernel::tickets::{impl core::marker::Copy for strop_kernel::tickets::TargetSlot}]
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 41:16-41:20 -/
+@[reducible]
+def tickets.TargetSlot.Insts.CoreMarkerCopy : core.marker.Copy
+  tickets.TargetSlot := {
+  cloneInst := tickets.TargetSlot.Insts.CoreCloneClone
+}
+
+/-- [strop_kernel::tickets::{impl core::fmt::Debug for strop_kernel::tickets::TargetSlot}::fmt]:
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 41:22-41:27
+    Visibility: public -/
+def tickets.TargetSlot.Insts.CoreFmtDebug.fmt
+  (self : tickets.TargetSlot) (f : core.fmt.Formatter) :
+  Result ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
+  := do
+  let dyn :=
+    Dyn.mk _ (core.option.Option.Insts.CoreFmtDebug core.fmt.DebugU64)
+      self.live_request
+  let dyn1 := Dyn.mk _ (core.fmt.DebugShared core.fmt.DebugBool) self.deferred
+  core.fmt.Formatter.debug_struct_field2_finish f (toStr "TargetSlot") (toStr
+    "live_request") dyn (toStr "deferred") dyn1
+
+/-- Trait implementation: [strop_kernel::tickets::{impl core::fmt::Debug for strop_kernel::tickets::TargetSlot}]
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 41:22-41:27 -/
+@[reducible]
+def tickets.TargetSlot.Insts.CoreFmtDebug : core.fmt.Debug tickets.TargetSlot
+  := {
+  fmt := tickets.TargetSlot.Insts.CoreFmtDebug.fmt
+}
+
+/-- Trait implementation: [strop_kernel::tickets::{impl core::marker::StructuralPartialEq for strop_kernel::tickets::TargetSlot}]
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 41:29-41:38 -/
+@[reducible]
+def tickets.TargetSlot.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq tickets.TargetSlot := {
+}
+
+/-- [strop_kernel::tickets::{impl core::cmp::PartialEq<strop_kernel::tickets::TargetSlot> for strop_kernel::tickets::TargetSlot}::eq]:
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 41:29-41:38
+    Visibility: public -/
+def tickets.TargetSlot.Insts.CoreCmpPartialEqTargetSlot.eq
+  (self : tickets.TargetSlot) (other : tickets.TargetSlot) : Result Bool := do
+  if self.deferred = other.deferred
+  then
+    core.option.Option.Insts.CoreCmpPartialEqOption.eq core.cmp.PartialEqU64
+      self.live_request other.live_request
+  else ok false
+
+/-- Trait implementation: [strop_kernel::tickets::{impl core::cmp::PartialEq<strop_kernel::tickets::TargetSlot> for strop_kernel::tickets::TargetSlot}]
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 41:29-41:38 -/
+@[reducible]
+def tickets.TargetSlot.Insts.CoreCmpPartialEqTargetSlot : core.cmp.PartialEq
+  tickets.TargetSlot tickets.TargetSlot := {
+  eq := tickets.TargetSlot.Insts.CoreCmpPartialEqTargetSlot.eq
+}
+
+/-- [strop_kernel::tickets::{impl core::cmp::Eq for strop_kernel::tickets::TargetSlot}::assert_fields_are_eq]:
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 41:40-41:42
+    Visibility: public -/
+def tickets.TargetSlot.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : tickets.TargetSlot) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [strop_kernel::tickets::{impl core::cmp::Eq for strop_kernel::tickets::TargetSlot}]
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 41:40-41:42 -/
+@[reducible]
+def tickets.TargetSlot.Insts.CoreCmpEq : core.cmp.Eq tickets.TargetSlot := {
+  partialEqInst := tickets.TargetSlot.Insts.CoreCmpPartialEqTargetSlot
+  assert_fields_are_eq :=
+    tickets.TargetSlot.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
+/-- [strop_kernel::tickets::can_issue]:
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 50:0-55:1
+    Visibility: public -/
+def tickets.can_issue
+  (finishing : Bool) («class» : tickets.TicketClass) : Result Bool := do
+  match «class» with
+  | tickets.TicketClass.Read => ok (¬ finishing)
+  | tickets.TicketClass.Write => ok true
+
+/-- [strop_kernel::tickets::next_ticket_id]:
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 59:0-65:1
+    Visibility: public -/
+def tickets.next_ticket_id (last_id : Std.U64) : Result (Option Std.U64) := do
+  if last_id = core.num.U64.MAX
+  then ok none
+  else let i ← last_id + 1#u64
+       ok (some i)
+
+/-- [strop_kernel::tickets::cancel_ticket]:
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 70:0-83:1
+    Visibility: public -/
+def tickets.cancel_ticket
+  (state : tickets.TicketState) : Result (tickets.TicketState × Bool) := do
+  if state.open
+  then ok ({ state with cancelled := true }, true)
+  else ok (state, false)
+
+/-- [strop_kernel::tickets::finish_ticket]:
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 89:0-105:1
+    Visibility: public -/
+def tickets.finish_ticket
+  (state : tickets.TicketState) : Result (tickets.TicketState × Bool) := do
+  if state.open
+  then
+    if state.cancelled
+    then ok (state, false)
+    else
+      match state.class with
+      | tickets.TicketClass.Read =>
+        ok
+          ({
+             «class» := tickets.TicketClass.Read,
+             «open» := true,
+             cancelled := true
+           }, true)
+      | tickets.TicketClass.Write => ok (state, false)
+  else ok (state, false)
+
+/-- [strop_kernel::tickets::end_ticket]:
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 115:0-147:1
+    Visibility: public -/
+def tickets.end_ticket
+  (state : tickets.TicketState) (outcome : tickets.OutcomeKind) (holds : Bool)
+  :
+  Result (tickets.TicketState × (Option tickets.TicketEnd))
+  := do
+  if state.open
+  then
+    match outcome with
+    | tickets.OutcomeKind.Success =>
+      match state.class with
+      | tickets.TicketClass.Read =>
+        if state.cancelled
+        then
+          ok ({ state with «open» := false }, some
+            tickets.TicketEnd.Cancelled)
+        else
+          if holds
+          then
+            ok ({ state with «open» := false }, some
+              tickets.TicketEnd.Finished)
+          else
+            ok ({ state with «open» := false }, some
+              tickets.TicketEnd.Rejected)
+      | tickets.TicketClass.Write =>
+        ok ({ state with «open» := false }, some tickets.TicketEnd.Finished)
+    | tickets.OutcomeKind.Failed =>
+      match state.class with
+      | tickets.TicketClass.Read =>
+        if state.cancelled
+        then
+          ok ({ state with «open» := false }, some
+            tickets.TicketEnd.Cancelled)
+        else
+          if holds
+          then
+            ok ({ state with «open» := false }, some
+              tickets.TicketEnd.Finished)
+          else
+            ok ({ state with «open» := false }, some
+              tickets.TicketEnd.Rejected)
+      | tickets.TicketClass.Write =>
+        ok ({ state with «open» := false }, some tickets.TicketEnd.Finished)
+    | tickets.OutcomeKind.Cancelled =>
+      ok ({ state with «open» := false }, some tickets.TicketEnd.Cancelled)
+  else ok (state, none)
+
+/-- [strop_kernel::tickets::accept_chunk]:
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 151:0-153:1
+    Visibility: public -/
+def tickets.accept_chunk (state : tickets.TicketState) : Result Bool := do
+  if state.open
+  then ok (¬ state.cancelled)
+  else ok false
+
+/-- [strop_kernel::tickets::admit_slot]:
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 157:0-166:1
+    Visibility: public -/
+def tickets.admit_slot
+  (slot : tickets.TargetSlot) (request : Std.U64) :
+  Result (tickets.TargetSlot × (Option Std.U64))
+  := do
+  ok ({ slot with live_request := (some request) }, slot.live_request)
+
+/-- [strop_kernel::tickets::defer_slot]:
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 170:0-175:1
+    Visibility: public -/
+def tickets.defer_slot
+  (slot : tickets.TargetSlot) : Result tickets.TargetSlot := do
+  ok { slot with deferred := true }
+
+/-- [strop_kernel::tickets::land_slot]:
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 182:0-200:1
+    Visibility: public -/
+def tickets.land_slot
+  (slot : tickets.TargetSlot) (request : Std.U64) :
+  Result (tickets.TargetSlot × (Option Bool))
+  := do
+  match slot.live_request with
+  | none => ok (slot, none)
+  | some current =>
+    if current = request
+    then ok ({ live_request := none, deferred := false }, some slot.deferred)
+    else ok (slot, none)
+
+/-- [strop_kernel::tickets::remove_slot]:
+    Source: 'crates/strop-kernel/src/tickets.rs', lines 204:0-212:1
+    Visibility: public -/
+def tickets.remove_slot
+  (slot : tickets.TargetSlot) :
+  Result (tickets.TargetSlot × (Option Std.U64))
+  := do
+  ok ({ live_request := none, deferred := false }, slot.live_request)
 
 /-- [strop_kernel::viewport::least]:
     Source: 'crates/strop-kernel/src/viewport.rs', lines 34:0-40:1 -/

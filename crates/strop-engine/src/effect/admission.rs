@@ -1,4 +1,4 @@
-//! Per-target admission (SCHED-13, `Tickets-admission.cfg`): one request
+//! Per-target admission (SCHED-13, `strop_kernel::tickets`): one request
 //! holds a target's slot at a time. A request for another window of a held
 //! target is deferred, and the deferral is answered when the slot's result
 //! lands. The slot, the cancel flag and the deferral live here; what the
@@ -10,6 +10,7 @@ use std::sync::{
     Arc,
 };
 use strop_core::worker::{Ticket, WorkerId};
+use strop_kernel::tickets::{admit_slot, defer_slot, land_slot, remove_slot, TargetSlot};
 
 /// The request holding a target's slot: its ticket (with the key it asked
 /// for) and the flag its worker polls to stop early.
@@ -55,21 +56,40 @@ impl<T: Hash + Eq + Clone, K> Admission<T, K> {
         self.slots.values()
     }
 
+    fn target_slot(&self, target: &T) -> TargetSlot {
+        TargetSlot {
+            live_request: self.slots.get(target).map(|slot| slot.ticket.request.get()),
+            deferred: self.deferred.contains(target),
+        }
+    }
+
+    fn sync_deferred(&mut self, target: &T, deferred: bool) {
+        if deferred {
+            self.deferred.insert(target.clone());
+        } else {
+            self.deferred.remove(target);
+        }
+    }
+
     /// Hold the target's slot.
     pub(crate) fn insert(&mut self, target: T, slot: Slot<K>) -> Option<Slot<K>> {
+        let (next, _) = admit_slot(self.target_slot(&target), slot.ticket.request.get());
+        self.sync_deferred(&target, next.deferred);
         self.slots.insert(target, slot)
     }
 
     /// Another window of a held target was asked for: remember to answer it
     /// when the slot's result lands.
     pub(crate) fn defer(&mut self, target: &T) {
-        self.deferred.insert(target.clone());
+        let next = defer_slot(self.target_slot(target));
+        self.sync_deferred(target, next.deferred);
     }
 
     /// Free the slot without a result (the target went away). Its worker is
     /// told to stop.
     pub(crate) fn remove(&mut self, target: &T) -> Option<Slot<K>> {
-        self.deferred.remove(target);
+        let (next, _) = remove_slot(self.target_slot(target));
+        self.sync_deferred(target, next.deferred);
         let slot = self.slots.remove(target)?;
         slot.cancel();
         Some(slot)
@@ -79,15 +99,13 @@ impl<T: Hash + Eq + Clone, K> Admission<T, K> {
     /// the slot (a superseded request's late answer). Otherwise the slot is
     /// free, and the answer says whether a deferral is waiting for it.
     pub(crate) fn land(&mut self, target: &T, request: WorkerId) -> Option<bool> {
-        if !self
-            .slots
-            .get(target)
-            .is_some_and(|slot| slot.ticket.request == request)
-        {
-            return None;
+        let (next, landed) = land_slot(self.target_slot(target), request.get());
+        let deferred = landed?;
+        self.sync_deferred(target, next.deferred);
+        if next.live_request.is_none() {
+            self.slots.remove(target);
         }
-        self.slots.remove(target);
-        Some(self.deferred.remove(target))
+        Some(deferred)
     }
 
     /// Tell every worker holding a slot to stop.

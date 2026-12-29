@@ -31,5 +31,6 @@ start_from = [
     "strop_kernel::lines",
     "strop_kernel::rank",
     "strop_kernel::selections",
+    "strop_kernel::tickets",
     "strop_kernel::viewport",
 ]

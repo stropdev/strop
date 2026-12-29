@@ -29,6 +29,7 @@ pub mod layout;
 pub mod lines;
 pub mod rank;
 pub mod selections;
+pub mod tickets;
 pub mod viewport;
 
 /// Whether a function that appends to a `Vec` may run: the vector holds

@@ -47,7 +47,7 @@ impl WorkerId {
 pub struct WorkerIds(u64);
 impl WorkerIds {
     pub fn allocate(&mut self) -> Result<WorkerId, Failure> {
-        let next = self.0.checked_add(1).ok_or_else(|| {
+        let next = strop_kernel::tickets::next_ticket_id(self.0).ok_or_else(|| {
             Failure::new(
                 FailureKind::IdentityExhausted,
                 "worker request IDs exhausted",
