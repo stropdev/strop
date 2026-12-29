@@ -1,10 +1,8 @@
 # What your terminal needs
 
 strop draws on the terminal you start it in. This page lists what that
-terminal has to do, what is optional and what you lose without it. For
-strop's own built-in terminal (`Space t`), see [terminal.md](terminal.md).
-On Windows, strop runs inside WSL; the native window is described in
-[gui.md](gui.md).
+terminal has to do, what is optional and what you lose without it. On
+Windows, run strop inside WSL.
 
 ## Required
 
