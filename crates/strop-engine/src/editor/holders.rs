@@ -404,10 +404,6 @@ mod tests {
                 "selections are also moved by the command (D-009)",
             ),
             (
-                "structural_indent.rs",
-                "selections are also moved by the command (D-009)",
-            ),
-            (
                 "collections/view_positions.rs",
                 "the collection rebuild is a Change::Snapshot (#497 step 4)",
             ),

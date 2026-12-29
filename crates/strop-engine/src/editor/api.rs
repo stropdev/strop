@@ -353,4 +353,70 @@ impl Editor {
     pub fn fixture_set_hunks(&mut self, hunks: git_memory::HunkSet) {
         self.git.hunk_snapshot.get_or_insert_default().unstaged = hunks;
     }
+
+    /// The editor as an observer sees it. Reads only; builds the buffer's
+    /// text, so a caller on a hot path that does not need it wants
+    /// [`super::state_json`].
+    pub fn observation(&self) -> crate::world::Observation {
+        super::observation::build(self, true)
+    }
+
+    /// The palette every surface renders with right now.
+    pub fn theme(&self) -> strop_core::theme::ThemeId {
+        self.view.theme()
+    }
+
+    /// The startup selection (config or `--theme`).
+    pub fn set_theme(&mut self, id: strop_core::theme::ThemeId) {
+        self.view.set_theme(id);
+    }
+
+    /// Explicit project-open/root-selection boundary for UI and terminal integration.
+    pub fn select_root(
+        &mut self,
+        root: strop_core::workspace::ResourceLocation,
+    ) -> Result<strop_core::id::WorkspaceId, super::WorkspaceRootError> {
+        self.world.workspaces.select_root(root)
+    }
+
+    pub(crate) fn workspace_root_for(
+        &self,
+        resource: &strop_core::workspace::ResourceLocation,
+    ) -> Option<strop_core::workspace::ResourceLocation> {
+        self.world.workspace_root_for(resource)
+    }
+
+    pub(crate) fn workspace_root_path(
+        &self,
+        filesystem: &strop_core::workspace::Filesystem,
+        path: &std::path::Path,
+    ) -> Option<&std::path::Path> {
+        self.world.workspace_root_path(filesystem, path)
+    }
+
+    /// Default scope for Files/Search/terminals: the focused resource's
+    /// selected longest covering project (plan 0092 §2).
+    pub(crate) fn current_workspace_root(&self) -> strop_core::workspace::ResourceLocation {
+        let context = self.directory_context();
+        if let Some(root) = self.workspace_root_for(&context) {
+            return root;
+        }
+        if self.directory().is_none()
+            && context.filesystem == strop_core::workspace::Filesystem::Local
+        {
+            return strop_core::workspace::ResourceLocation::local(self.world.cwd.clone());
+        }
+        context
+    }
+
+    /// Enter a snippet tabstop session at the first placeholder.
+    pub fn snippet_enter(&mut self, stops: Vec<crate::world::snippet::SnippetStop>) {
+        self.editing.insert_session.snippet =
+            crate::world::snippet::SnippetSession::enter(&mut self.world, stops);
+    }
+
+    /// Whether a snippet tabstop session is live.
+    pub fn snippet_active(&self) -> bool {
+        self.editing.insert_session.snippet.is_some()
+    }
 }

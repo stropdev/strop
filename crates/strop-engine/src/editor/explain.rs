@@ -305,11 +305,11 @@ impl Editor {
         // for the current document's target — from the typed classifier,
         // never a restated policy file.
         let policy = self.effect_policy();
-        let target = super::privacy::target_of(&self.cur().source);
+        let target = crate::world::privacy::target_of(&self.cur().source);
         text.push_str("\n[effects]\n");
         let _ = writeln!(text, "  target        {}", target.label());
-        for family in super::privacy::EffectFamily::ALL {
-            let class = super::privacy::classify(&policy, family, target);
+        for family in crate::world::privacy::EffectFamily::ALL {
+            let class = crate::world::privacy::classify(&policy, family, target);
             let capture = match class.capture {
                 strop_core::trace::ContentPolicy::Full => "full content",
                 strop_core::trace::ContentPolicy::Metadata => "metadata only",
@@ -322,7 +322,7 @@ impl Editor {
                 class.reason
             );
         }
-        let admitted = super::privacy::persistence_admitted(&policy, target);
+        let admitted = crate::world::privacy::persistence_admitted(&policy, target);
         text.push_str(if admitted {
             "  persistence   drafts admitted to private state storage\n"
         } else {

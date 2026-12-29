@@ -190,4 +190,23 @@ impl World {
             remote_consent,
         }
     }
+
+    pub(crate) fn workspace_root_for(
+        &self,
+        resource: &strop_core::workspace::ResourceLocation,
+    ) -> Option<strop_core::workspace::ResourceLocation> {
+        self.workspaces
+            .resolve(resource)
+            .map(|(_, context)| context.location())
+    }
+
+    pub(crate) fn workspace_root_path(
+        &self,
+        filesystem: &strop_core::workspace::Filesystem,
+        path: &std::path::Path,
+    ) -> Option<&std::path::Path> {
+        self.workspaces
+            .resolve_path(filesystem, path)
+            .map(|(_, context)| context.root.as_path())
+    }
 }

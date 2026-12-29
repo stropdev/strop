@@ -127,3 +127,77 @@ pub(crate) fn target_of(source: &DocumentSource) -> EffectTarget {
         _ => EffectTarget::Local,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const FAMILIES: [EffectFamily; 5] = EffectFamily::ALL;
+    const TARGETS: [EffectTarget; 2] = [EffectTarget::Local, EffectTarget::Ssh];
+
+    fn policy(content: ContentPolicy) -> EffectPolicy {
+        EffectPolicy {
+            content,
+            remote_consent: false,
+        }
+    }
+
+    #[test]
+    fn decisions_pinned_per_family_and_target() {
+        for family in FAMILIES {
+            for target in TARGETS {
+                let metadata = classify(&policy(ContentPolicy::Metadata), family, target);
+                let full = classify(&policy(ContentPolicy::Full), family, target);
+                assert_eq!(
+                    metadata.capture,
+                    ContentPolicy::Metadata,
+                    "{family:?} × {target:?} must withhold content under the default policy"
+                );
+                let expected_full = match family {
+                    EffectFamily::Clipboard | EffectFamily::Persistence => ContentPolicy::Metadata,
+                    EffectFamily::Process | EffectFamily::Mutation | EffectFamily::Observation => {
+                        ContentPolicy::Full
+                    }
+                };
+                assert_eq!(
+                    full.capture, expected_full,
+                    "{family:?} × {target:?} under full opt-in"
+                );
+                assert!(
+                    !metadata.reason.is_empty() && !full.reason.is_empty(),
+                    "every decision carries its own reason"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn persistence_admission_is_target_aware() {
+        let no_consent = policy(ContentPolicy::Metadata);
+        let consent = EffectPolicy {
+            remote_consent: true,
+            ..no_consent
+        };
+        assert!(persistence_admitted(&no_consent, EffectTarget::Local));
+        assert!(!persistence_admitted(&no_consent, EffectTarget::Ssh));
+        assert!(persistence_admitted(&consent, EffectTarget::Ssh));
+    }
+
+    #[test]
+    fn default_policy_withholds_everything() {
+        let policy = EffectPolicy::default();
+        assert_eq!(policy.content, ContentPolicy::Metadata);
+        assert!(!policy.remote_consent);
+        for family in FAMILIES {
+            for target in TARGETS {
+                assert_eq!(
+                    classify(&policy, family, target).capture,
+                    ContentPolicy::Metadata,
+                    "{family:?} × {target:?} must withhold content by default"
+                );
+            }
+        }
+        assert!(persistence_admitted(&policy, EffectTarget::Local));
+        assert!(!persistence_admitted(&policy, EffectTarget::Ssh));
+    }
+}

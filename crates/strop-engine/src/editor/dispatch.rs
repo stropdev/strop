@@ -367,6 +367,80 @@ impl Editor {
             .handle_result(&mut self.world, &*sink, result, &mut out);
         self.drain_step_out(out);
     }
+
+    pub(crate) fn theme_command(&mut self, arg: &str) {
+        if let Some(picker) = self.view.theme_command(&mut self.world, arg) {
+            self.set_picker(super::picker::PickerGlue::diagnostics(picker));
+        }
+    }
+
+    pub(crate) fn apply_theme(&mut self, id: strop_core::theme::ThemeId) {
+        self.view.apply_theme(&mut self.world, id);
+    }
+
+    pub(crate) fn recording(&self) -> Option<char> {
+        self.editing
+            .repeat
+            .recording
+            .as_ref()
+            .map(|recording| recording.register)
+    }
+
+    pub(crate) fn macro_toggle(&mut self, reg: char) {
+        crate::reducers::editing::macros::start_recording(
+            &mut self.world,
+            &mut self.editing.repeat.recording,
+            reg,
+        );
+    }
+
+    pub(crate) fn macro_stop(&mut self) {
+        crate::reducers::editing::macros::stop_recording(
+            &mut self.world,
+            &mut self.editing.repeat.recording,
+            &mut self.editing.repeat.macros,
+            &mut self.editing.repeat.registers,
+        );
+    }
+
+    pub(crate) fn macro_play(&mut self, reg: char, count: usize) {
+        let keys = crate::reducers::editing::macros::resolve_keys(
+            &self.editing.repeat.macros,
+            reg,
+            || self.register(Some(reg)).text,
+        );
+        if keys.is_empty() {
+            self.world.message = format!("register @{reg} is empty");
+            return;
+        }
+        self.editing.repeat.last_macro = Some(reg);
+        let depth = self.editing.repeat.macro_depth;
+        if depth >= 64 {
+            self.world.message = "macro recursion too deep".into();
+            return;
+        }
+        if self.analysis.resolution.enabled {
+            self.queue_macro(keys, count, depth + 1);
+            return;
+        }
+        for _ in 0..count {
+            for key in &keys {
+                if self.world.should_quit {
+                    return;
+                }
+                self.editing.repeat.macro_depth = depth + 1;
+                self.feed(*key);
+                self.editing.repeat.macro_depth = depth;
+            }
+        }
+    }
+
+    pub(crate) fn macro_again(&mut self, count: usize) {
+        match self.editing.repeat.last_macro {
+            Some(reg) => self.macro_play(reg, count),
+            None => self.world.message = "no macro replayed yet".into(),
+        }
+    }
 }
 
 #[cfg(test)]

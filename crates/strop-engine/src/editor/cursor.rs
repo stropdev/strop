@@ -112,6 +112,44 @@ impl Editor {
         }
     }
 
+    pub(crate) fn apply_indentation(&mut self, edits: &[crate::world::structural_indent::Edit]) {
+        let replacements: Vec<Replacement> = edits
+            .iter()
+            .map(|edit| Replacement::new(Range::charwise(edit.start, edit.end), edit.text.as_str()))
+            .collect();
+        let before = self.sels().clone();
+        let applied = self.apply_here(replacements);
+        *self.sels_mut() = before;
+        if !applied {
+            return;
+        }
+        let mut journal = Vec::with_capacity(edits.len() * 2);
+        for edit in edits.iter().rev() {
+            let (start, end) = (edit.start.get(), edit.end.get());
+            if start != end {
+                journal.push((start, end, start));
+            }
+            if !edit.text.is_empty() {
+                journal.push((start, start, start + edit.text.len()));
+            }
+        }
+        let through = |at: usize| {
+            journal
+                .iter()
+                .fold((at, at), |(left, right), &(s, e, new_end)| {
+                    strop_kernel::editmap::map_span(left, right, s, e, new_end, true)
+                })
+        };
+        let map = |old: usize| match edits.iter().position(|edit| edit.cursor.get() == old) {
+            Some(index) => through(edits[index].start.get()).0 + edits[index].landing,
+            _ => through(old).1,
+        };
+        self.sels_mut().map_positions(map);
+        if self.editing.insert_session.snippet.is_some() {
+            self.snippet_map(map);
+        }
+    }
+
     /// Fixture hook (tests and benches only): a cursor on the same column of
     /// the line below the lowest cursor, how a stack of cursors is built
     /// without driving the multi-cursor commands.

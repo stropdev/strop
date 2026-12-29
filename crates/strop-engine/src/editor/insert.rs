@@ -402,6 +402,116 @@ impl Editor {
             }
         }
     }
+
+    pub(crate) fn closer_needs_alignment(&self) -> bool {
+        self.world.closer_needs_alignment()
+    }
+
+    pub(crate) fn label_needs_alignment(&self) -> bool {
+        self.world.label_needs_alignment()
+    }
+
+    pub(crate) fn indentation_request(
+        &self,
+        trigger: crate::world::structural_indent::Trigger,
+    ) -> Option<crate::world::structural_indent::Batch> {
+        self.world.indentation_request(trigger)
+    }
+
+    pub(crate) fn snippet_selection_ranges(&self) -> crate::world::snippet::SnippetRanges {
+        self.editing.insert_session.snippet.as_ref().map_or_else(
+            || crate::world::snippet::SnippetRanges(None, Vec::new()),
+            crate::world::snippet::SnippetSession::selection_ranges,
+        )
+    }
+
+    pub(crate) fn snippet_map(&mut self, map: impl Fn(usize) -> usize) {
+        if let Some(session) = self.editing.insert_session.snippet.as_mut() {
+            session.remap_stops(map);
+        }
+    }
+
+    pub(crate) fn snippet_key(&mut self, key: Key) -> crate::world::snippet::SnippetKeyOutcome {
+        use crate::world::snippet::SnippetKeyOutcome;
+        let Some(session) = self.editing.insert_session.snippet.as_mut() else {
+            return SnippetKeyOutcome::EndAndForward;
+        };
+        match key {
+            Key::Tab | Key::Backtab => {
+                let next = if key == Key::Tab {
+                    session.active + 1
+                } else {
+                    session.active.saturating_sub(1)
+                };
+                let beyond = session.order.len().saturating_sub(1);
+                if (key == Key::Tab && session.active > beyond)
+                    || (key == Key::Backtab && session.active == 0)
+                {
+                    return SnippetKeyOutcome::EndAndForward;
+                }
+                session.active = next.min(session.order.len() - 1);
+                let final_stop =
+                    session.order[session.active] == 0 && session.active == session.order.len() - 1;
+                if final_stop {
+                    let ranges = session.active_ranges();
+                    self.editing.insert_session.snippet = None;
+                    if let Some(&(start, _)) = ranges.first() {
+                        self.sels_mut().collapse_primary(start);
+                        self.sels_mut().set_extra_selections(Vec::new());
+                    }
+                    return SnippetKeyOutcome::EndAndForward;
+                }
+                session.select(&mut self.world);
+                self.record_insert_key(key);
+                SnippetKeyOutcome::Consumed
+            }
+            Key::Esc => {
+                self.editing.insert_session.snippet = None;
+                SnippetKeyOutcome::EndAndForward
+            }
+            Key::Char(_) | Key::Backspace | Key::Enter => {
+                let mut non_empty: Vec<(usize, usize)> = session
+                    .active_ranges()
+                    .into_iter()
+                    .filter(|(a, b)| a < b)
+                    .collect();
+                non_empty.sort_unstable();
+                if !non_empty.is_empty() {
+                    let edits: Vec<strop_core::Replacement> = non_empty
+                        .iter()
+                        .map(|&(start, end)| {
+                            strop_core::Replacement::new(
+                                strop_core::Range::charwise(start, end),
+                                "",
+                            )
+                        })
+                        .collect();
+                    let _ = self.apply(self.current(), self.buf().revision(), edits, true);
+                    let journal: Vec<(usize, usize, usize)> = non_empty
+                        .iter()
+                        .rev()
+                        .map(|&(start, end)| (start, end, start))
+                        .collect();
+                    self.snippet_map(|offset| {
+                        strop_kernel::editmap::map_through_edits(offset, &journal)
+                    });
+                    if let Some(session) = self.editing.insert_session.snippet.as_ref() {
+                        let collapsed = session.active_ranges();
+                        if let Some(&(first, _)) = collapsed.first() {
+                            self.sels_mut().collapse_primary(first);
+                            self.sels_mut()
+                                .set_extras(collapsed.iter().skip(1).map(|&(start, _)| start));
+                        }
+                    }
+                }
+                SnippetKeyOutcome::PassThrough
+            }
+            _ => {
+                self.editing.insert_session.snippet = None;
+                SnippetKeyOutcome::EndAndForward
+            }
+        }
+    }
 }
 
 #[cfg(test)]

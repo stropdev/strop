@@ -175,3 +175,147 @@ impl WorkspaceRegistry {
         self.arena.iter()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use strop_core::workspace::RemoteEndpoint;
+
+    fn remote(endpoint: &RemoteEndpoint, root: &str) -> ResourceLocation {
+        ResourceLocation::remote(endpoint.clone(), PathBuf::from(root))
+    }
+
+    #[test]
+    fn exact_roots_coexist_on_one_endpoint_and_resolve_longest_covering_root() {
+        let mut registry = WorkspaceRegistry::default();
+        let endpoint = RemoteEndpoint::parse("ssh://dev@example.com:2222").unwrap();
+        let first = registry
+            .select_root(remote(&endpoint, "/work/alpha"))
+            .unwrap();
+        let second = registry
+            .select_root(remote(&endpoint, "/work/beta"))
+            .unwrap();
+        assert_ne!(first, second);
+        assert_eq!(
+            registry
+                .select_root(remote(&endpoint, "/work/alpha"))
+                .unwrap(),
+            first
+        );
+        assert_eq!(registry.iter().count(), 2);
+
+        let nested = registry
+            .select_root(remote(&endpoint, "/work/alpha/nested"))
+            .unwrap();
+        let (_, resolved) = registry
+            .resolve(&remote(&endpoint, "/work/alpha/nested/src/lib.rs"))
+            .unwrap();
+        assert_eq!(resolved.root, PathBuf::from("/work/alpha/nested"));
+        let (resolved_id, _) = registry
+            .resolve(&remote(&endpoint, "/work/alpha/src/lib.rs"))
+            .unwrap();
+        assert_eq!(resolved_id, first);
+        assert!(registry
+            .resolve(&remote(&endpoint, "/work/alphabet/src/lib.rs"))
+            .is_none());
+        let (_, resolved) = registry
+            .resolve(&remote(&endpoint, "/work/beta/src/lib.rs"))
+            .unwrap();
+        assert_eq!(resolved.root, PathBuf::from("/work/beta"));
+        assert_eq!(registry.get(second).unwrap().incarnation, 0);
+        assert_eq!(registry.get(nested).unwrap().incarnation, 0);
+    }
+
+    #[test]
+    fn same_basename_across_namespaces_has_distinct_identity_and_labels() {
+        let mut registry = WorkspaceRegistry::default();
+        let local = registry
+            .select_root(ResourceLocation::local("/work/app".into()))
+            .unwrap();
+        let endpoint = RemoteEndpoint::parse("ssh://example.com").unwrap();
+        let remote_id = registry.select_root(remote(&endpoint, "/srv/app")).unwrap();
+        assert_ne!(local, remote_id);
+        assert_eq!(
+            registry
+                .resolve(&ResourceLocation::local("/work/app/src/lib.rs".into()))
+                .unwrap()
+                .0,
+            local
+        );
+        let (_, context) = registry
+            .resolve(&remote(&endpoint, "/srv/app/src/lib.rs"))
+            .unwrap();
+        assert_eq!(context.location().label(), "ssh://example.com/srv/app");
+        assert!(registry
+            .resolve(&ResourceLocation::local("/srv/app/src/lib.rs".into()))
+            .is_none());
+    }
+
+    #[test]
+    fn selection_requires_absolute_native_paths_without_mutating_registry() {
+        let mut registry = WorkspaceRegistry::default();
+        assert_eq!(
+            registry.select_root(ResourceLocation::local("relative/app".into())),
+            Err(WorkspaceRootError::RelativePath)
+        );
+        assert_eq!(registry.iter().count(), 0);
+    }
+
+    #[test]
+    fn disconnect_bumps_all_endpoint_roots_and_reconnect_keeps_exact_ids() {
+        let mut registry = WorkspaceRegistry::default();
+        let endpoint = RemoteEndpoint::parse("ssh://dev@example.com").unwrap();
+        let filesystem = Filesystem::Remote(endpoint.clone());
+        let first = registry
+            .select_root(remote(&endpoint, "/work/alpha"))
+            .unwrap();
+        let second = registry
+            .select_root(remote(&endpoint, "/work/beta"))
+            .unwrap();
+        let local = registry
+            .select_root(ResourceLocation::local("/work/alpha".into()))
+            .unwrap();
+        registry.note_disconnect(&filesystem);
+        assert_eq!(registry.get(first).unwrap().incarnation, 1);
+        assert_eq!(registry.get(second).unwrap().incarnation, 1);
+        assert_eq!(registry.get(local).unwrap().incarnation, 0);
+        assert_eq!(
+            registry
+                .select_root(remote(&endpoint, "/work/alpha"))
+                .unwrap(),
+            first
+        );
+        assert_eq!(
+            registry
+                .select_root(remote(&endpoint, "/work/beta"))
+                .unwrap(),
+            second
+        );
+        let other = RemoteEndpoint::parse("ssh://other.example.com").unwrap();
+        registry.note_disconnect(&Filesystem::Remote(other));
+        assert_eq!(registry.get(first).unwrap().incarnation, 1);
+    }
+
+    #[test]
+    fn exhausted_incarnation_retires_only_that_root_and_stale_id_stays_dead() {
+        let mut registry = WorkspaceRegistry::default();
+        let endpoint = RemoteEndpoint::parse("ssh://dev@example.com").unwrap();
+        let filesystem = Filesystem::Remote(endpoint.clone());
+        let retired = registry
+            .select_root(remote(&endpoint, "/work/alpha"))
+            .unwrap();
+        let sibling = registry
+            .select_root(remote(&endpoint, "/work/beta"))
+            .unwrap();
+        registry.get_mut(retired).unwrap().incarnation = u64::MAX;
+        registry.note_disconnect(&filesystem);
+        assert!(registry.get(retired).is_none());
+        assert_eq!(registry.get(sibling).unwrap().incarnation, 1);
+        let fresh = registry
+            .select_root(remote(&endpoint, "/work/alpha"))
+            .unwrap();
+        assert_ne!(fresh, retired);
+        assert_eq!(registry.get(fresh).unwrap().incarnation, 0);
+        assert_eq!(registry.iter().count(), 2);
+    }
+}

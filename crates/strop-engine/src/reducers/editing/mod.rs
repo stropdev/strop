@@ -2,5 +2,6 @@
 
 pub(crate) mod ex;
 pub(crate) mod insert;
+pub(crate) mod macros;
 pub(crate) mod repeat;
 pub(crate) mod resolution;

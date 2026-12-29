@@ -219,9 +219,9 @@ impl Editor {
         match &doc.source {
             DocumentSource::File => doc.buf().path.is_some(),
             DocumentSource::Scratch => true,
-            DocumentSource::Remote(_) => super::privacy::persistence_admitted(
+            DocumentSource::Remote(_) => crate::world::privacy::persistence_admitted(
                 &self.effect_policy(),
-                super::privacy::EffectTarget::Ssh,
+                crate::world::privacy::EffectTarget::Ssh,
             ),
             _ => false,
         }

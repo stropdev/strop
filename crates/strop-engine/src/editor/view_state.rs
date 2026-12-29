@@ -41,4 +41,50 @@ impl ViewState {
             cursor_diagnostic: None,
         }
     }
+
+    pub(crate) fn theme(&self) -> strop_core::theme::ThemeId {
+        self.presentation.theme
+    }
+
+    pub(crate) fn set_theme(&mut self, id: strop_core::theme::ThemeId) {
+        self.presentation.theme = id;
+    }
+
+    pub(crate) fn apply_theme(
+        &mut self,
+        world: &mut crate::world::World,
+        id: strop_core::theme::ThemeId,
+    ) {
+        self.presentation.theme = id;
+        world.message = format!("theme: {} palette", id.name());
+    }
+
+    pub(crate) fn theme_command(
+        &mut self,
+        world: &mut crate::world::World,
+        arg: &str,
+    ) -> Option<strop_picker::Picker> {
+        use strop_core::theme::ThemeId;
+        use strop_picker::{Item, Payload, Picker};
+        let arg = arg.trim();
+        if arg.is_empty() {
+            let items: Vec<Item> = ThemeId::ALL
+                .into_iter()
+                .map(|id| Item {
+                    badge: None,
+                    text: format!("{} — {}", id.label(), id.name()),
+                    payload: Payload::ThemeChoice(id),
+                    facts: Default::default(),
+                })
+                .collect();
+            return Some(Picker::new(strop_picker::Kind::Theme, items, false));
+        }
+        match ThemeId::from_name(arg) {
+            Some(id) => self.apply_theme(world, id),
+            None => {
+                world.message = format!("theme takes {} — not {arg:?}", ThemeId::choices());
+            }
+        }
+        None
+    }
 }

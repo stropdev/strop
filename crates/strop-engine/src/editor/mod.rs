@@ -53,7 +53,6 @@ pub mod interrupt;
 pub mod io;
 mod jumps;
 mod lsp;
-pub mod macros;
 pub(crate) mod matching;
 mod mouse;
 pub(crate) mod namespace;
@@ -67,7 +66,6 @@ pub(crate) mod picker;
 mod places;
 pub mod prepare;
 mod presentation;
-mod privacy;
 pub mod recovery;
 mod registers;
 pub mod remote;
@@ -76,16 +74,12 @@ pub mod resolution;
 pub(crate) mod selecting;
 #[cfg(test)]
 mod shell_tests;
-mod snippet;
-mod structural_indent;
 pub(crate) mod symbols;
 pub mod tabs;
-mod theme;
 pub mod transact;
 mod undo;
 pub mod view;
 pub(crate) mod visual;
-mod workspaces;
 
 pub use crate::reducers::completion::{
     CompletionDocumentation, CompletionProviderStatus, CompletionRow,
@@ -119,9 +113,9 @@ pub use crate::world::registers::{
 pub use crate::world::scope::{cells as scope_cells, ScopePath, SCOPE_CAP, SEGMENT_CAP};
 pub use crate::world::search::{checked_hit_range, ReplacementHit, SearchScope};
 pub use crate::world::substitute::{PreviewLine, SubstitutePreviewState, SubstitutionPreview};
+pub use crate::world::workspaces::{WorkspaceKey, WorkspaceRegistry, WorkspaceRootError};
 use std::path::PathBuf;
 use std::time::Duration;
-pub use workspaces::{WorkspaceKey, WorkspaceRegistry, WorkspaceRootError};
 
 use strop_core::frontend_input::Key;
 use strop_core::Buffer;
@@ -232,6 +226,14 @@ impl Editor {
     ) -> Result<strop_core::id::DocumentId, strop_core::id::ArenaExhausted> {
         self.world
             .insert_document(doc, self.scheduler.trace_sink.clone())
+    }
+
+    /// The live policy snapshot a classification consults (0056 AR08).
+    pub(crate) fn effect_policy(&self) -> crate::world::privacy::EffectPolicy {
+        self.world.effect_policy(
+            &*self.scheduler.trace_sink,
+            self.files.recovery.consent_remote,
+        )
     }
 
     /// Install the host local filesystem, watcher, and private-state port (#500).
@@ -481,7 +483,7 @@ pub fn state_json(editor: &Editor) -> String {
     if editor.world.docs.is_empty() {
         return serde_json::json!({"should_quit":editor.world.should_quit,"documents":0,"message":editor.world.message}).to_string();
     }
-    match serde_json::to_string(&editor.observation_with_text(false)) {
+    match serde_json::to_string(&observation::build(editor, false)) {
         Ok(json) => json,
         Err(error) => serde_json::json!({ "error": error.to_string() }).to_string(),
     }

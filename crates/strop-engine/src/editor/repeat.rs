@@ -3,7 +3,8 @@
 //! and `@` (macros) and the register store. One owner, so a command that
 //! repeats reaches one value (#501, `docs/specs/state.md` `E-repeat`).
 
-use super::{dot, macros, LastSearch};
+use super::{dot, LastSearch};
+use crate::reducers::editing::macros;
 use crate::world::registers::RegisterStore;
 use strop_core::frontend_input::Key;
 

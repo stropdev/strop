@@ -18,9 +18,7 @@ impl Editor {
             geometry,
         ))
     }
-}
 
-impl Editor {
     /// A buffer's gutter kind and its width in cells. Ordinary buffers
     /// size to the largest line number (a fixed 5-cell gutter misaligned
     /// the caret past line 999); a diff keeps its two-sided gutter.

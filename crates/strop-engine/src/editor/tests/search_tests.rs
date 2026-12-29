@@ -176,6 +176,52 @@ fn plus_register_yank_takes_a_count() {
 }
 
 #[test]
+fn a_file_outside_the_project_never_re_roots_files_search_or_terminals() {
+    use strop_core::workspace::ResourceLocation;
+    let fixture = tempfile::tempdir().unwrap();
+    let project = fixture.path().join("workspace");
+    let library = fixture.path().join("rustup/library/core/src");
+    std::fs::create_dir_all(project.join("src")).unwrap();
+    std::fs::create_dir_all(&library).unwrap();
+    std::fs::write(project.join("src/main.rs"), "fn main() {}\n").unwrap();
+    std::fs::write(library.join("option.rs"), "pub enum Option<T> {}\n").unwrap();
+    let mut editor = Editor::new_in(
+        crate::editor::test_support::open_buffer(project.join("src/main.rs")).unwrap(),
+        project.clone(),
+    );
+    let pinned = ResourceLocation::local(project.clone());
+    assert_eq!(editor.current_workspace_root(), pinned);
+
+    let outside = editor
+        .world
+        .docs
+        .try_insert(crate::editor::document::Document::new(
+            crate::editor::test_support::open_buffer(library.join("option.rs")).unwrap(),
+        ))
+        .unwrap();
+    editor.switch_to(outside);
+    assert_eq!(editor.current_workspace_root(), pinned);
+    editor.open_picker(strop_picker::Listing::Files);
+    assert_eq!(
+        editor.picker.active.as_ref().unwrap().file_root.as_ref(),
+        Some(&pinned)
+    );
+    editor.close_picker();
+    editor.open_search(false);
+    assert_eq!(editor.search_scope().unwrap().root, pinned);
+    editor.close_picker();
+    editor.feed_text(":pwd<cr>");
+    assert_eq!(editor.world.message, project.display().to_string());
+
+    editor.browse_directory(&library.to_string_lossy()).unwrap();
+    editor.wait_io().unwrap();
+    assert_eq!(
+        editor.current_workspace_root(),
+        ResourceLocation::local(library)
+    );
+}
+
+#[test]
 fn plain_search_and_nonsearch_bodies_never_leak_structural_overlays() {
     for (keys, pattern) in [
         (" |sed s/a/b/", None),

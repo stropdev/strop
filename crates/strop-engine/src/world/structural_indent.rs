@@ -463,3 +463,114 @@ pub(crate) fn plan(
     }
     result
 }
+
+fn request_for(document: &super::document::Document, trigger: Trigger) -> Request {
+    let path = document.syntax_path();
+    let rope = document.buf().text();
+    let first: Option<String> = (rope.get_byte(0) == Some(b'#') && rope.get_byte(1) == Some(b'!'))
+        .then(|| {
+            rope.chars()
+                .take(256)
+                .take_while(|&ch| ch != '\n')
+                .collect()
+        });
+    let detected =
+        strop_syntax::languages::detect(path.unwrap_or(std::path::Path::new("")), first.as_deref());
+    use strop_syntax::languages::LanguageId;
+    let supported = detected.as_ref().is_some_and(|spec| {
+        matches!(
+            spec.id,
+            LanguageId::Rust
+                | LanguageId::Python
+                | LanguageId::JavaScript
+                | LanguageId::TypeScript
+                | LanguageId::Go
+                | LanguageId::C
+                | LanguageId::Cpp
+                | LanguageId::Json
+                | LanguageId::Java
+                | LanguageId::Css
+        )
+    });
+    let language = if supported {
+        detected.as_ref().map(|spec| spec.id)
+    } else if path.is_none() && detected.is_none() && document.directory_metadata_ref().is_none() {
+        Some(LanguageId::Rust)
+    } else {
+        None
+    };
+    let end = document.buf().line_end(0);
+    let newline = if document.buf().byte_at(end) == Some(b'\r')
+        && document.buf().byte_at(end + 1) == Some(b'\n')
+    {
+        "\r\n"
+    } else {
+        "\n"
+    };
+    Request {
+        trigger,
+        language,
+        colons: detected
+            .as_ref()
+            .map_or(strop_syntax::ColonPolicy::None, |spec| {
+                spec.id.colon_policy()
+            }),
+        electric_labels: detected
+            .is_some_and(|spec| matches!(spec.id, LanguageId::C | LanguageId::Cpp)),
+        unit: document.indent.units(1),
+        newline: newline.into(),
+    }
+}
+
+impl super::World {
+    pub(crate) fn closer_needs_alignment(&self) -> bool {
+        self.sels().heads().into_iter().any(|at| {
+            let start = self.buf().line_start(self.buf().line_of(at));
+            self.buf()
+                .text()
+                .byte_slice(start..at)
+                .bytes()
+                .take(4096)
+                .all(|byte| matches!(byte, b' ' | b'\t'))
+        })
+    }
+
+    pub(crate) fn label_needs_alignment(&self) -> bool {
+        self.sels().heads().into_iter().any(|at| {
+            let start = self.buf().line_start(self.buf().line_of(at));
+            electric_label(self.buf(), start, at).is_some()
+        })
+    }
+
+    pub(crate) fn indentation_request(&self, trigger: Trigger) -> Option<Batch> {
+        if self.buf().readonly {
+            return None;
+        }
+        let mut sources: Vec<Source> = Vec::new();
+        for view in self.sels().heads() {
+            let source = self.current();
+            let at = view;
+            let document = self.docs.get(source)?;
+            if document.buf().readonly {
+                return None;
+            }
+            let mapping = Mapping {
+                source: ByteOffset::new(at),
+                view: ByteOffset::new(view),
+                first: ByteOffset::new(0),
+                last: ByteOffset::new(document.buf().len_bytes()),
+            };
+            if let Some(target) = sources.iter_mut().find(|target| target.document == source) {
+                target.mappings.push(mapping);
+            } else {
+                sources.push(Source {
+                    document: source,
+                    revision: document.buf().revision(),
+                    request: request_for(document, trigger),
+                    mappings: vec![mapping],
+                });
+            }
+        }
+        Some(Batch { trigger, sources })
+    }
+}
