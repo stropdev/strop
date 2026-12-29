@@ -22,7 +22,11 @@ fn enter_uses_the_preview_origin_for_every_counted_cursor() {
     e.feed(Key::Enter);
     assert_eq!(e.all_cursors(), vec![8, 14]);
     assert_eq!(
-        e.repeat.last_search.as_ref().map(|s| s.query.source()),
+        e.editing
+            .repeat
+            .last_search
+            .as_ref()
+            .map(|s| s.query.source()),
         Some("hi")
     );
     assert!(!e.cmdline.is_open());
@@ -82,7 +86,7 @@ fn unmatched_and_invalid_queries_do_not_edit_or_leave_jumped_cursors() {
         assert_eq!(e.buf().text().to_string(), "aa foo\nbb\n");
         assert!(!e.message.is_empty());
         if query == "[" {
-            assert!(e.repeat.last_search.is_none());
+            assert!(e.editing.repeat.last_search.is_none());
         }
     }
 }
@@ -168,7 +172,7 @@ fn plus_register_yank_takes_a_count() {
     let mut e = Editor::new(Buffer::from_text("hello world again\n"));
     e.feed_text("\"+2yw");
     assert_eq!(e.register(Some('+')).text, "hello world ");
-    assert!(e.clipboard_write.is_some());
+    assert!(e.clipboard.write.is_some());
 }
 
 #[test]

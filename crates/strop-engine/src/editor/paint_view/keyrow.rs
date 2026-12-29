@@ -75,12 +75,13 @@ fn key_row(editor: &Editor) -> Option<KeyRow> {
         )),
         InputOwner::UndoBrowser
             if editor
+                .editing
                 .places
                 .undo_browser
                 .as_ref()
                 .is_some_and(|u| u.browser == editor.current()) =>
         {
-            let browser = editor.places.undo_browser.as_ref()?;
+            let browser = editor.editing.places.undo_browser.as_ref()?;
             if editor.mode() != Mode::Normal || !editor.walker().idle() {
                 return None;
             }
@@ -175,7 +176,7 @@ fn document(editor: &Editor) -> Option<KeyRow> {
         return Some(shell_output_row(editor));
     }
     let current = editor.current();
-    if let Some(files) = editor.review.search_files(current) {
+    if let Some(files) = editor.collect.review.search_files(current) {
         let mut hints = Vec::new();
         if files != 0 {
             let noun = if files == 1 { "file" } else { "files" };
@@ -194,13 +195,13 @@ fn document(editor: &Editor) -> Option<KeyRow> {
         });
         return Some(surface("REVIEW", hints));
     }
-    if editor.review.completed(current) {
+    if editor.collect.review.completed(current) {
         return Some(surface(
             "REVIEW",
             vec![hint("u", "undo", 0), hint("q", "close", 0)],
         ));
     }
-    if editor.review.live(current) || editor.filesystem.reviews(current) {
+    if editor.collect.review.live(current) || editor.files.filesystem.reviews(current) {
         let mut hints = Vec::new();
         if !editor.review_write_pending(current) {
             for action in editor.review_actions() {

@@ -23,7 +23,13 @@ pub fn cards(editor: &Editor) -> Cards {
                 uncommitted: card.is_uncommitted(),
             }),
         under: (owner == InputOwner::HoverCard)
-            .then(|| editor.hover_card.as_ref().map(|card| card.under.clone()))
+            .then(|| {
+                editor
+                    .lsp_state
+                    .hover_card
+                    .as_ref()
+                    .map(|card| card.under.clone())
+            })
             .flatten(),
         hunk: (owner == InputOwner::HunkCard)
             .then(|| editor.hunk_card())
@@ -35,8 +41,8 @@ pub fn cards(editor: &Editor) -> Cards {
 fn welcome_view(editor: &Editor) -> WelcomeView {
     WelcomeView {
         version: env!("CARGO_PKG_VERSION"),
-        git_summary: editor.git_work.summary.clone(),
-        last_here: editor.places.last_here.as_ref().map(|last| {
+        git_summary: editor.git.work.summary.clone(),
+        last_here: editor.editing.places.last_here.as_ref().map(|last| {
             let relative = last
                 .path
                 .strip_prefix(editor.cwd())

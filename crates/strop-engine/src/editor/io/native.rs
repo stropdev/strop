@@ -37,6 +37,7 @@ pub enum NativeResult {
 impl Editor {
     pub(crate) fn request_trust(&mut self) {
         if self
+            .files
             .io
             .native
             .values()
@@ -89,14 +90,14 @@ impl Editor {
                 operation,
             },
         };
-        self.io.native.insert(request, ticket.key.clone());
+        self.files.io.native.insert(request, ticket.key.clone());
         self.message = match &ticket.key.operation {
             Operation::Trust { .. } => "saving trust".into(),
             Operation::Directory { path } => format!("cd {}", path.display()),
         };
         let operation = ticket.key.operation.clone();
-        let tx = self.io.tx.clone();
-        let local = self.filesystem.local().clone();
+        let tx = self.files.io.tx.clone();
+        let local = self.files.filesystem.local().clone();
         let lsp_host = self.scheduler.lsp_host.clone();
         let recorded = ticket.key.clone();
         let job = crate::effect::EngineJob::worker(
@@ -151,10 +152,10 @@ impl Editor {
         if !self.end_engine_ticket(completion.ticket.request, &completion.outcome) {
             return;
         }
-        if self.io.native.get(&completion.ticket.request) != Some(&completion.ticket.key) {
+        if self.files.io.native.get(&completion.ticket.request) != Some(&completion.ticket.key) {
             return;
         }
-        self.io.native.remove(&completion.ticket.request);
+        self.files.io.native.remove(&completion.ticket.request);
         let key = completion.ticket.key;
         if self.docs.is_empty() || self.current() != key.document || self.focus_epoch != key.focus {
             return;

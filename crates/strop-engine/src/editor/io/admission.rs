@@ -39,7 +39,7 @@ impl Editor {
         self.remember_directory_view();
         if target
             .resource_location()
-            .is_some_and(|location| self.filesystem.blocks(&location))
+            .is_some_and(|location| self.files.filesystem.blocks(&location))
         {
             self.message = "a change to this path is still being applied or checked".into();
             return;
@@ -126,21 +126,21 @@ impl Editor {
             && visit.is_none()
             && !matches!(key.intent, OpenIntent::SearchHit(_) | OpenIntent::Jump(_));
         if !matches!(key.intent, OpenIntent::CollectionSource { .. }) {
-            self.io.navigation = Some(Navigation { request, visit });
+            self.files.io.navigation = Some(Navigation { request, visit });
         }
-        self.io.open.insert(request, key.clone());
+        self.files.io.open.insert(request, key.clone());
         self.message = format!("loading {path}");
-        let tx = self.io.tx.clone();
+        let tx = self.files.io.tx.clone();
         let ticket = Ticket { request, key };
         let work = super::open::OpenRead {
-            local: self.filesystem.local().clone(),
+            local: self.files.filesystem.local().clone(),
             previous_directories: {
                 let mut previous: Vec<_> = self
                     .docs
                     .iter()
                     .filter_map(|(_, doc)| doc.directory_metadata_ref().cloned())
                     .collect();
-                for saved in self.directories.views.values() {
+                for saved in self.files.directories.views.values() {
                     if !previous
                         .iter()
                         .any(|source| source.location == saved.directory.location)
@@ -220,7 +220,8 @@ impl Editor {
         if let OpenIntent::CollectionSource { owner } = key.intent {
             return !self.docs.is_empty()
                 && self
-                    .collection_build
+                    .collect
+                    .build
                     .as_ref()
                     .is_some_and(|build| build.owner == owner);
         }
@@ -348,7 +349,11 @@ impl Editor {
                         encoding,
                         column,
                     } => {
-                        if !self.lsp_servers.iter().any(|s| s.ready && s.id == server)
+                        if !self
+                            .lsp_state
+                            .servers
+                            .iter()
+                            .any(|s| s.ready && s.id == server)
                             || self
                                 .lsp_state
                                 .bindings
@@ -490,13 +495,14 @@ impl Editor {
         if !self.end_engine_ticket(request, &completion.outcome) {
             return;
         }
-        if self.io.open.get(&request) != Some(&completion.ticket.key) {
+        if self.files.io.open.get(&request) != Some(&completion.ticket.key) {
             return;
         }
-        let Some(key) = self.io.open.remove(&request) else {
+        let Some(key) = self.files.io.open.remove(&request) else {
             return;
         };
         let visit = self
+            .files
             .io
             .navigation
             .take_if(|nav| nav.request == request)

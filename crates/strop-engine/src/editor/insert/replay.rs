@@ -6,7 +6,7 @@ use strop_core::{frontend_input::Key, id::ByteOffset};
 
 impl Editor {
     pub(crate) fn record_insert_key(&mut self, key: Key) {
-        if let Some(recording) = &mut self.insert_session.insert_replay {
+        if let Some(recording) = &mut self.editing.insert_session.insert_replay {
             recording.push(InsertStep::Key(key));
         }
     }
@@ -27,7 +27,7 @@ impl Editor {
                 .staged
                 .push_back(DeferredInput::InsertStep {
                     step,
-                    depth: self.repeat.macro_depth,
+                    depth: self.editing.repeat.macro_depth,
                 });
         } else {
             self.apply_insert_step(step);
@@ -62,7 +62,7 @@ impl Editor {
                     self.message = "snippet repeat has no preceding placeholder text".into();
                     return;
                 };
-                if let Some(recording) = &mut self.insert_session.insert_replay {
+                if let Some(recording) = &mut self.editing.insert_session.insert_replay {
                     recording.push(InsertStep::Snippet(stops));
                 }
                 self.snippet_enter(restored);
@@ -91,10 +91,10 @@ impl Editor {
             })
             .collect();
         self.apply_indentation(&edits);
-        if let Some(recording) = &mut self.insert_session.recording_insert {
+        if let Some(recording) = &mut self.editing.insert_session.recording_insert {
             recording.push_str(text);
         }
-        if let Some(recording) = &mut self.insert_session.insert_replay {
+        if let Some(recording) = &mut self.editing.insert_session.insert_replay {
             recording.push(InsertStep::Literal {
                 text: text.to_owned(),
                 targets,
@@ -114,7 +114,7 @@ impl Editor {
                 })
             })
             .collect();
-        if let Some(recording) = &mut self.insert_session.insert_replay {
+        if let Some(recording) = &mut self.editing.insert_session.insert_replay {
             recording.push(InsertStep::Snippet(relative));
         }
     }

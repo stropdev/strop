@@ -146,7 +146,7 @@ pub(in crate::editor) fn deliver(editor: &mut Editor, done: Done) {
     }
     match done.outcome {
         Outcome::Success(card) if !card.content.text.trim().is_empty() => {
-            editor.hover_card = Some(card.into());
+            editor.lsp_state.hover_card = Some(card.into());
         }
         Outcome::Failed { failure, .. } => editor.fail(failure.message),
         Outcome::Success(_) | Outcome::Cancelled(_) => {}

@@ -6,7 +6,7 @@ use strop_core::worker::{self, FailureKind, Outcome};
 
 impl Editor {
     pub(crate) fn request_remote_control(&mut self, operation: RemoteControl) {
-        if !self.remote.controls.is_empty() {
+        if !self.files.remote.controls.is_empty() {
             self.message = "a remote connection command is still pending".into();
             return;
         }
@@ -27,7 +27,7 @@ impl Editor {
             request,
             key: key.clone(),
         };
-        self.remote.controls.insert(request, key);
+        self.files.remote.controls.insert(request, key);
         self.message = "remote connection command pending".into();
         match self.tape.request("remote.control", &ticket) {
             Ok(false) => return,
@@ -41,7 +41,7 @@ impl Editor {
             }
         }
         let client = self.remote_client();
-        let tx = self.io.tx.clone();
+        let tx = self.files.io.tx.clone();
         let runtime = self.scheduler.runtime();
         let handle = strop_core::worker::spawn_with(
             &*runtime,
@@ -97,10 +97,10 @@ impl Editor {
         completion: Completion<ControlKey, ControlResult>,
     ) {
         let request = completion.ticket.request;
-        if self.remote.controls.get(&request) != Some(&completion.ticket.key) {
+        if self.files.remote.controls.get(&request) != Some(&completion.ticket.key) {
             return;
         }
-        self.remote.controls.remove(&request);
+        self.files.remote.controls.remove(&request);
         self.scheduler.handles.remove(&request);
         let key = completion.ticket.key;
         let focused = !self.docs.is_empty()
@@ -110,7 +110,7 @@ impl Editor {
         match completion.outcome {
             Outcome::Success(ControlResult::Connected { endpoint, lease }) => {
                 if let Some(lease) = lease.filter(|_| !self.finishing) {
-                    self.remote.pins.insert(endpoint.clone(), lease);
+                    self.files.remote.pins.insert(endpoint.clone(), lease);
                 }
                 self.note_remote_recovered(&key.operation);
                 if focused {
@@ -141,9 +141,9 @@ impl Editor {
                 }
                 match key.operation {
                     RemoteControl::Disconnect(endpoint) => {
-                        self.remote.pins.remove(&endpoint);
+                        self.files.remote.pins.remove(&endpoint);
                     }
-                    RemoteControl::DisconnectAll => self.remote.pins.clear(),
+                    RemoteControl::DisconnectAll => self.files.remote.pins.clear(),
                     _ => {}
                 }
                 if focused {

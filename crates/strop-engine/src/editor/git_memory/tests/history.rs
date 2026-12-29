@@ -15,7 +15,7 @@ use strop_git::log::LogRow;
 fn surface(e: &mut Editor) -> (DocumentId, Ticket<crate::editor::git_memory::types::LogKey>) {
     e.open_log(false);
     let doc = e.current();
-    let real = e.log_requests[&doc].ticket.clone();
+    let real = e.git.log_requests[&doc].ticket.clone();
     let owner = Ticket {
         request: e
             .scheduler
@@ -24,7 +24,7 @@ fn surface(e: &mut Editor) -> (DocumentId, Ticket<crate::editor::git_memory::typ
             .id,
         key: real.key.clone(),
     };
-    e.log_requests.insert(
+    e.git.log_requests.insert(
         doc,
         LogRequest {
             ticket: owner.clone(),
@@ -88,7 +88,7 @@ fn pages_append_and_nothing_above_the_cursor_moves() {
     assert_eq!(rows(&e, doc), 5);
     assert_eq!(e.buf().len_lines(), 6, "five rows and the final newline");
     assert!(e.buf().text().to_string().ends_with("* dddd  four\n"));
-    assert!(!e.log_requests.contains_key(&doc));
+    assert!(!e.git.log_requests.contains_key(&doc));
 }
 
 /// A page with a wider graph re-pads the rows above it, so the shas
@@ -181,7 +181,7 @@ fn stale_pages_are_dropped() {
     // superseded: a newer request owns the surface
     let (doc, old) = surface(&mut e);
     let (_, newer) = {
-        let real = e.log_requests[&doc].clone();
+        let real = e.git.log_requests[&doc].clone();
         let newer = Ticket {
             request: e
                 .scheduler
@@ -190,7 +190,7 @@ fn stale_pages_are_dropped() {
                 .id,
             key: real.ticket.key.clone(),
         };
-        e.log_requests.insert(
+        e.git.log_requests.insert(
             doc,
             LogRequest {
                 ticket: newer.clone(),

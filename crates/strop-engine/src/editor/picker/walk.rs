@@ -343,9 +343,9 @@ impl Visit {
     pub(crate) fn set_walk_list(self, editor: &mut Editor) {
         let index = self.walk.index.saturating_add(1);
         let total = self.walk.hits.rows.len();
-        editor.changes.walk = Some(self.walk);
+        editor.collect.changes.walk = Some(self.walk);
         match self.reason {
-            Reason::Search(Some(search)) => editor.repeat.last_search = Some(search),
+            Reason::Search(Some(search)) => editor.editing.repeat.last_search = Some(search),
             Reason::Search(None) => {
                 editor.message = "n needs one search term; ]q walks the hits".into();
                 return;

@@ -48,6 +48,7 @@ impl Choice {
     pub(crate) fn invoke(self, editor: &mut Editor) {
         let (Self::Undo(id) | Self::Show(id)) = self;
         if !editor
+            .collect
             .review
             .result
             .as_ref()
@@ -168,7 +169,7 @@ impl Accepted {
             .cloned()
             .filter(|point| editor.docs.get(point.document).is_some());
         let stale = receipt.validate(editor).err();
-        editor.review.result = Some(receipt);
+        editor.collect.review.result = Some(receipt);
         if editor.focus_epoch != focus
             || !editor.has_documents()
             || editor.current() != buffer
@@ -217,7 +218,7 @@ impl Receipt {
     }
 
     fn show(editor: &mut Editor) {
-        let Some(receipt) = editor.review.result.take() else {
+        let Some(receipt) = editor.collect.review.result.take() else {
             return;
         };
         let mut receipt = receipt;
@@ -225,7 +226,7 @@ impl Receipt {
             let mut diff = Buffer::from_snapshot(receipt.diff.clone());
             diff.name = Some("review: replace".into());
             if let Some(buffer) = editor.open_temporary_output(diff) {
-                editor.review.rows.insert(buffer, rows);
+                editor.collect.review.rows.insert(buffer, rows);
                 receipt.buffer = buffer;
             } else {
                 receipt.closed_rows = Some(rows);
@@ -238,7 +239,7 @@ impl Receipt {
             editor.push_jump();
             editor.switch_to(receipt.buffer);
         }
-        editor.review.result = Some(receipt);
+        editor.collect.review.result = Some(receipt);
     }
 
     /// Check *every* history head before the first transaction. Repeat this
@@ -258,9 +259,9 @@ impl Receipt {
             if buf.readonly {
                 return Err(refusal("is read-only"));
             }
-            if editor.io.save_pending_for(applied.document)
-                || editor.io.store_attempt(applied.document).is_some()
-                || editor.filesystem.blocks(&file.location)
+            if editor.files.io.save_pending_for(applied.document)
+                || editor.files.io.store_attempt(applied.document).is_some()
+                || editor.files.filesystem.blocks(&file.location)
             {
                 return Err(refusal("has a pending write"));
             }
@@ -279,10 +280,10 @@ impl Receipt {
     }
 
     fn check(editor: &mut Editor) {
-        let Some(receipt) = &editor.review.result else {
+        let Some(receipt) = &editor.collect.review.result else {
             return;
         };
-        if editor.review.checking_undo.is_some() {
+        if editor.collect.review.checking_undo.is_some() {
             editor.message = "checking replacement files…".into();
             return;
         }
@@ -319,9 +320,9 @@ impl Receipt {
             }
         };
         let ticket = Ticket { request, key: id };
-        editor.review.checking_undo = Some(ticket.clone());
-        let tx = editor.io.tx.clone();
-        let local = editor.filesystem.local().clone();
+        editor.collect.review.checking_undo = Some(ticket.clone());
+        let tx = editor.files.io.tx.clone();
+        let local = editor.files.filesystem.local().clone();
         let job = crate::effect::EngineJob::worker(
             "replace.check",
             &id,
@@ -388,14 +389,15 @@ fn verify(local: &LocalFs, checks: Vec<Check>, cancel: &CancelToken) -> Outcome<
 
 pub(crate) fn checked(editor: &mut Editor, done: Completion<DocumentId, ()>) {
     let live = editor.end_engine_ticket(done.ticket.request, &done.outcome);
-    if editor.review.checking_undo.as_ref() != Some(&done.ticket) {
+    if editor.collect.review.checking_undo.as_ref() != Some(&done.ticket) {
         return;
     }
-    editor.review.checking_undo = None;
+    editor.collect.review.checking_undo = None;
     if !live || editor.finishing {
         return;
     }
     let Some(result) = editor
+        .collect
         .review
         .result
         .as_ref()
@@ -419,7 +421,7 @@ pub(crate) fn checked(editor: &mut Editor, done: Completion<DocumentId, ()>) {
         editor.fail(reason);
         return;
     }
-    let Some(result) = editor.review.result.take() else {
+    let Some(result) = editor.collect.review.result.take() else {
         return;
     };
     let mut rewrite = Vec::new();

@@ -47,11 +47,12 @@ pub(crate) fn take_shown(editor: &mut Editor) {
 /// and the files the build in flight is collecting.
 fn loan_holders(editor: &Editor) -> HashSet<DocumentId> {
     let mut held: HashSet<DocumentId> = editor
+        .collect
         .collections
         .values()
         .flat_map(|collection| collection.excerpts.iter().map(|excerpt| excerpt.source))
         .collect();
-    if let Some(build) = &editor.collection_build {
+    if let Some(build) = &editor.collect.build {
         let sources = editor.collection_sources();
         held.extend(
             build

@@ -153,7 +153,7 @@ impl Editor {
             } else {
                 ContentPolicy::Metadata
             },
-            remote_consent: self.recovery.consent_remote,
+            remote_consent: self.files.recovery.consent_remote,
         }
     }
 }

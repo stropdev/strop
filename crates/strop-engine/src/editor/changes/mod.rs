@@ -74,7 +74,7 @@ impl Editor {
     /// rename/format; command-only or file-operation actions are named
     /// inapplicable, never silently skipped.
     pub(crate) fn accept_code_action(&mut self, index: usize) {
-        let Some(action) = self.changes.pending_actions.get(index) else {
+        let Some(action) = self.collect.changes.pending_actions.get(index) else {
             self.message = "stale code action — re-request".into();
             return;
         };
@@ -90,7 +90,7 @@ impl Editor {
             self.message = "action has no edits".into();
             return;
         }
-        let encoding = self.changes.pending_encoding;
+        let encoding = self.collect.changes.pending_encoding;
         let plan = self.build_change_plan(ChangeProducer::CodeAction, edits, encoding);
         self.present_change_plan(plan);
     }

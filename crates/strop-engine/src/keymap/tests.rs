@@ -464,7 +464,10 @@ fn missing_rows_do_not_dispatch() {
                     e.feed(key);
                 }
                 assert_eq!(e.mode, mode, "{sequence} changed the mode");
-                assert!(e.walker.is_ground(), "{sequence} left a command pending");
+                assert!(
+                    e.editing.walker.is_ground(),
+                    "{sequence} left a command pending"
+                );
                 assert!(!e.cmdline.is_open(), "{sequence} opened a prompt");
                 e.feed(Key::Esc);
             }
@@ -475,7 +478,7 @@ fn missing_rows_do_not_dispatch() {
             );
             assert_eq!(e.buf().line_of(e.head()), 1, "{sequence} moved the cursor");
             assert!(
-                e.repeat.recording.is_none(),
+                e.editing.repeat.recording.is_none(),
                 "{sequence} started a recording"
             );
         }

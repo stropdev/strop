@@ -51,10 +51,19 @@ impl Editor {
             picker: self.picker_open(),
             picker_input: self
                 .picker
+                .active
                 .as_ref()
                 .map(|glue| glue.picker.input.text().to_string()),
-            picker_items: self.picker.as_ref().map(|glue| glue.picker.items.len()),
-            picker_streaming: self.picker.as_ref().map(|glue| glue.picker.streaming),
+            picker_items: self
+                .picker
+                .active
+                .as_ref()
+                .map(|glue| glue.picker.items.len()),
+            picker_streaming: self
+                .picker
+                .active
+                .as_ref()
+                .map(|glue| glue.picker.streaming),
             register: self.register(None).text,
             registers,
             dirty: self.buf().is_dirty(),

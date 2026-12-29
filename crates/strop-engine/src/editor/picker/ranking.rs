@@ -30,6 +30,7 @@ impl Editor {
     /// answers, not the picker's own idea of which pass it wants.
     pub(crate) fn ranking_open(&self) -> bool {
         self.picker
+            .active
             .as_ref()
             .is_some_and(|glue| self.scheduler.table.ranking_open(glue.id))
     }
@@ -38,7 +39,7 @@ impl Editor {
     /// start: it ends once the actor is up or has failed to come up, and
     /// between the start and the stop the service is not pending work.
     pub(super) fn start_picker_ranking(&mut self) {
-        let Some(glue) = self.picker.as_mut() else {
+        let Some(glue) = self.picker.active.as_mut() else {
             return;
         };
         let id = glue.id;
@@ -65,7 +66,7 @@ impl Editor {
             Started::Replayed | Started::Up => Outcome::Success(()),
         };
         self.end_engine_ticket(id.0, &ended);
-        let Some(glue) = self.picker.as_mut() else {
+        let Some(glue) = self.picker.active.as_mut() else {
             return;
         };
         match started {
@@ -83,7 +84,7 @@ impl Editor {
     }
 
     pub(crate) fn request_picker_ranking(&mut self) {
-        let Some(glue) = self.picker.as_mut() else {
+        let Some(glue) = self.picker.active.as_mut() else {
             return;
         };
         if !glue.rank_alive {
@@ -158,11 +159,16 @@ impl Editor {
         }
         if matches!(&event.update, RankingEvent::Stopped) {
             // A retirement's ticket is open from the retire to this stop.
-            if let Some(ticket) = self.picker_ranking.retiring.remove(&event.picker) {
+            if let Some(ticket) = self.picker.ranking.retiring.remove(&event.picker) {
                 self.end_engine_ticket(ticket, &Outcome::Success(()));
             }
         }
-        let Some(glue) = self.picker.as_mut().filter(|glue| glue.id == event.picker) else {
+        let Some(glue) = self
+            .picker
+            .active
+            .as_mut()
+            .filter(|glue| glue.id == event.picker)
+        else {
             return;
         };
         match event.update {

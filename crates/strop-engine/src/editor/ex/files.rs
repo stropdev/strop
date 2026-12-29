@@ -12,7 +12,7 @@ use crate::reducers::files::io::OpenIntent;
 pub(crate) fn ex_write(editor: &mut Editor, call: &ExCall<'_>) -> ExResult {
     let close = matches!(call.name, "wq" | "xit" | "exit");
     let only_modified = matches!(call.name, "xit" | "exit" | "update");
-    if editor.collections.contains_key(&editor.current()) {
+    if editor.collect.collections.contains_key(&editor.current()) {
         // a collection's file is its sources (0094 §3.1)
         editor.collection_save(close);
         return Ok(());
@@ -44,7 +44,7 @@ pub(crate) fn write_all(editor: &mut Editor, force: bool, quit: bool) -> ExResul
     let mut named: Vec<DocumentId> = Vec::new();
     let mut unnamed = 0;
     for (id, document) in editor.docs.iter() {
-        if !document.buf().is_dirty() || editor.collections.contains_key(&id) {
+        if !document.buf().is_dirty() || editor.collect.collections.contains_key(&id) {
             continue;
         }
         match document.source {
@@ -85,7 +85,7 @@ pub(crate) fn write_all(editor: &mut Editor, force: bool, quit: bool) -> ExResul
 pub(crate) fn quit_after_writes(editor: &mut Editor) {
     if !editor.cmdline.ex.quit_after_writes
         || editor.local_write_pending()
-        || editor.remote.writes.pending()
+        || editor.files.remote.writes.pending()
     {
         return;
     }

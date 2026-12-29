@@ -36,6 +36,7 @@ impl Editor {
             return;
         }
         if self
+            .files
             .remote
             .destination_write
             .as_ref()
@@ -43,24 +44,27 @@ impl Editor {
         {
             return;
         }
-        self.remote
+        self.files
+            .remote
             .destination_queue
             .retain(|item| item.endpoint() != directory.endpoint());
-        self.remote.destination_queue.push(directory);
-        if self.remote.destination_queue.len() > crate::session::remotes::RETAINED {
-            self.remote.destination_queue.remove(0);
+        self.files.remote.destination_queue.push(directory);
+        if self.files.remote.destination_queue.len() > crate::session::remotes::RETAINED {
+            self.files.remote.destination_queue.remove(0);
         }
         self.start_destination_write();
     }
 
     fn start_destination_write(&mut self) {
-        if self.remote.destination_write.is_some() || self.remote.destination_queue.is_empty() {
+        if self.files.remote.destination_write.is_some()
+            || self.files.remote.destination_queue.is_empty()
+        {
             return;
         }
         let Some(root) = self.state_dir.clone() else {
             return;
         };
-        let directory = self.remote.destination_queue.remove(0);
+        let directory = self.files.remote.destination_queue.remove(0);
         let request = match self.scheduler.ids.allocate() {
             Ok(request) => request,
             Err(error) => {
@@ -72,7 +76,7 @@ impl Editor {
             request,
             key: directory.clone(),
         };
-        self.remote.destination_write = Some(ticket.clone());
+        self.files.remote.destination_write = Some(ticket.clone());
         match self
             .tape
             .request("remote.destination.remember", &(ticket.clone(), &root))
@@ -87,8 +91,8 @@ impl Editor {
                 return;
             }
         }
-        let tx = self.io.tx.clone();
-        let local = self.filesystem.local().clone();
+        let tx = self.files.io.tx.clone();
+        let local = self.files.filesystem.local().clone();
         let runtime = self.scheduler.runtime();
         let handle = strop_core::worker::spawn_with(
             &*runtime,
@@ -111,17 +115,18 @@ impl Editor {
     }
 
     pub(crate) fn destination_write_pending(&self, request: WorkerId) -> bool {
-        self.remote
+        self.files
+            .remote
             .destination_write
             .as_ref()
             .is_some_and(|ticket| ticket.request == request)
     }
 
     pub(super) fn remote_destination_written(&mut self, completion: Completion<RemoteFile, ()>) {
-        if self.remote.destination_write.as_ref() != Some(&completion.ticket) {
+        if self.files.remote.destination_write.as_ref() != Some(&completion.ticket) {
             return;
         }
-        self.remote.destination_write = None;
+        self.files.remote.destination_write = None;
         self.scheduler.handles.remove(&completion.ticket.request);
         if let Outcome::Failed { failure, .. } = completion.outcome {
             self.message = format!("remote destination was not remembered: {}", failure.message);

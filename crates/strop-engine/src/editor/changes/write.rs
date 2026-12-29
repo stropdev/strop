@@ -55,7 +55,7 @@ impl Editor {
         if batch.pending.is_empty() {
             self.report_batch_write(batch);
         } else {
-            self.changes.writes.push(batch);
+            self.collect.changes.writes.push(batch);
             self.message = format!("{label}: writing {count} file(s)");
         }
     }
@@ -64,6 +64,7 @@ impl Editor {
     /// Returns whether its final report was published.
     pub(crate) fn finish_batch_write(&mut self, request: WorkerId, failure: Option<&str>) -> bool {
         let Some((index, name)) = self
+            .collect
             .changes
             .writes
             .iter_mut()
@@ -72,7 +73,7 @@ impl Editor {
         else {
             return false;
         };
-        let batch = &mut self.changes.writes[index];
+        let batch = &mut self.collect.changes.writes[index];
         match failure {
             None => batch.written.push(name),
             Some(reason) => batch.failed.push(format!("{name} ({reason})")),
@@ -80,14 +81,15 @@ impl Editor {
         if !batch.pending.is_empty() {
             return false;
         }
-        let batch = self.changes.writes.remove(index);
+        let batch = self.collect.changes.writes.remove(index);
         self.report_batch_write(batch);
         true
     }
 
     /// A review's files are still on their way to disk.
     pub(crate) fn review_write_pending(&self, review: DocumentId) -> bool {
-        self.changes
+        self.collect
+            .changes
             .writes
             .iter()
             .any(|batch| batch.review == Some(review))

@@ -80,7 +80,7 @@ impl Editor {
         end: usize,
         text: &str,
     ) -> Result<Option<SourceWrite>, ExcerptRefusal> {
-        let Some(collection) = self.collections.get(&document) else {
+        let Some(collection) = self.collect.collections.get(&document) else {
             return Ok(None);
         };
         if collection.voided {
@@ -107,7 +107,7 @@ impl Editor {
     /// an unterminated last line: the buffer's, or an excerpt's in a
     /// collection view whose body got a terminator from the view.
     pub(crate) fn line_is_unterminated_last(&self, end: usize) -> bool {
-        let Some(collection) = self.collections.get(&self.current()) else {
+        let Some(collection) = self.collect.collections.get(&self.current()) else {
             return end == self.buf().len_bytes();
         };
         collection.excerpts.iter().any(|excerpt| {
@@ -122,14 +122,14 @@ impl Editor {
     /// the rest of the command is refused with it: `J` on a last line must
     /// not keep the space it adds after the join it could not make.
     pub(crate) fn collection_refused(&mut self, document: DocumentId) {
-        if let Some(collection) = self.collections.get_mut(&document) {
+        if let Some(collection) = self.collect.collections.get_mut(&document) {
             collection.voided |= !collection.touched;
         }
     }
 
     /// A command boundary: the next refusal is judged on its own.
     pub(crate) fn collection_command_boundary(&mut self, document: DocumentId) {
-        if let Some(collection) = self.collections.get_mut(&document) {
+        if let Some(collection) = self.collect.collections.get_mut(&document) {
             collection.voided = false;
             collection.touched = false;
         }
@@ -165,6 +165,7 @@ impl Editor {
             });
         }
         let held = self
+            .collect
             .collections
             .get_mut(&view)
             .and_then(|collection| collection.held.take(source));
@@ -182,7 +183,7 @@ impl Editor {
             },
             Origin::Service(&step),
         );
-        match self.collections.get_mut(&view) {
+        match self.collect.collections.get_mut(&view) {
             Some(collection) => collection.held.hold(step),
             None => {
                 self.close_step(step);
@@ -193,7 +194,7 @@ impl Editor {
 
     /// The view is (or stops) writing into its sources (`Collection::writing`).
     fn collection_writing(&mut self, document: DocumentId, writing: bool) {
-        if let Some(collection) = self.collections.get_mut(&document) {
+        if let Some(collection) = self.collect.collections.get_mut(&document) {
             collection.writing = writing;
         }
     }
@@ -203,7 +204,7 @@ impl Editor {
     /// take the same move in their own histories: the exact inverse of what
     /// was written, not a second translation of it.
     pub(crate) fn collection_history_move(&mut self, document: DocumentId, undo: Option<bool>) {
-        if let Some(collection) = self.collections.get_mut(&document) {
+        if let Some(collection) = self.collect.collections.get_mut(&document) {
             collection.history_move = undo;
         }
     }
@@ -217,7 +218,7 @@ impl Editor {
         journal: &[strop_core::Change],
     ) {
         let (changes, writes, moved) = {
-            let Some(collection) = self.collections.get(&document) else {
+            let Some(collection) = self.collect.collections.get(&document) else {
                 return;
             };
             let buffer = &self.doc(document).buf();
@@ -276,7 +277,7 @@ impl Editor {
                 moved,
             )
         };
-        let Some(collection) = self.collections.get_mut(&document) else {
+        let Some(collection) = self.collect.collections.get_mut(&document) else {
             return;
         };
         collection.map_view_changes(&changes);
@@ -297,7 +298,7 @@ impl Editor {
                 }
             }
             if !self.collection_terminators_agree(document) {
-                if let Some(collection) = self.collections.get_mut(&document) {
+                if let Some(collection) = self.collect.collections.get_mut(&document) {
                     collection.rerender = true;
                 }
             }
@@ -340,7 +341,7 @@ impl Editor {
             return;
         }
         if !self.collection_terminators_agree(document) {
-            if let Some(collection) = self.collections.get_mut(&document) {
+            if let Some(collection) = self.collect.collections.get_mut(&document) {
                 collection.rerender = true;
             }
         }
@@ -349,7 +350,7 @@ impl Editor {
     /// Whether every body is its source's text plus at most the terminator
     /// the view adds to an unterminated last line. Clears the pending check.
     fn collection_terminators_agree(&mut self, document: DocumentId) -> bool {
-        let Some(collection) = self.collections.get_mut(&document) else {
+        let Some(collection) = self.collect.collections.get_mut(&document) else {
             return true;
         };
         if !std::mem::take(&mut collection.recheck) {
@@ -371,7 +372,7 @@ impl Editor {
     /// A write the view made did not reach its source: the sources are the
     /// truth, so the view is rendered from them again.
     fn collection_write_failed(&mut self, document: DocumentId, reason: &str) {
-        if let Some(collection) = self.collections.get_mut(&document) {
+        if let Some(collection) = self.collect.collections.get_mut(&document) {
             collection.rerender = true;
         }
         self.message = format!("collection: {reason}; the view was reloaded from its sources");
@@ -380,7 +381,7 @@ impl Editor {
     /// The view's lease is settled: its text is what the sources say, and
     /// its dirty bit is not the story (the sources own unsaved state).
     pub(crate) fn collection_settle(&mut self, document: DocumentId) {
-        let Some(collection) = self.collections.get_mut(&document) else {
+        let Some(collection) = self.collect.collections.get_mut(&document) else {
             return;
         };
         let rerender = std::mem::take(&mut collection.rerender);
@@ -398,7 +399,8 @@ impl Editor {
     /// The excerpt bodies of a collection's view, in order; empty for any
     /// other document.
     pub(crate) fn collection_body_spans(&self, document: DocumentId) -> Vec<(usize, usize)> {
-        self.collections
+        self.collect
+            .collections
             .get(&document)
             .into_iter()
             .flat_map(|collection| collection.excerpts.iter())
@@ -409,6 +411,7 @@ impl Editor {
     /// The distinct sources a collection shows, in block order.
     pub(crate) fn collection_source_documents(&self, document: DocumentId) -> Vec<DocumentId> {
         let mut sources: Vec<DocumentId> = self
+            .collect
             .collections
             .get(&document)
             .into_iter()
@@ -422,6 +425,7 @@ impl Editor {
     /// sources, and one `u` there undoes what one `u` here would.
     pub(crate) fn collection_commit_sources(&mut self, document: DocumentId) {
         while let Some(step) = self
+            .collect
             .collections
             .get_mut(&document)
             .and_then(|collection| collection.held.pop())

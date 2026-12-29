@@ -368,7 +368,10 @@ mod tests {
         );
         picker.open_picker(strop_picker::Listing::Files);
         send_shifted(&mut picker, 'g');
-        assert_eq!(picker.picker.as_ref().unwrap().picker.input.text(), "G");
+        assert_eq!(
+            picker.picker.active.as_ref().unwrap().picker.input.text(),
+            "G"
+        );
 
         let mut normal = Editor::new(strop_core::Buffer::from_text("one\ntwo\nthree\n"));
         send_shifted(&mut normal, 'g');

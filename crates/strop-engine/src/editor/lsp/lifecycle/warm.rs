@@ -18,6 +18,7 @@ impl Editor {
         }
         if self
             .picker
+            .active
             .as_ref()
             .is_none_or(|glue| glue.picker.kind != strop_picker::Kind::WorkspaceSymbols)
         {
@@ -44,6 +45,7 @@ impl Editor {
             // A closed picker stops the queue — warm-up is on demand.
             if self
                 .picker
+                .active
                 .as_ref()
                 .is_none_or(|glue| glue.picker.kind != strop_picker::Kind::WorkspaceSymbols)
             {

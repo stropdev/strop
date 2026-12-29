@@ -15,7 +15,7 @@ fn search(e: &mut Editor, query: &str) {
     e.paste_bracketed(query);
     e.wait_picker();
     assert!(
-        e.picker.as_ref().unwrap().picker.current().is_some(),
+        e.picker.active.as_ref().unwrap().picker.current().is_some(),
         "{query}: {}",
         e.message()
     );
@@ -139,6 +139,6 @@ fn a_cancelled_picker_and_a_later_slash_search_do_not_own_the_walk() {
     search(&mut e, "path:a.txt other");
     e.feed(Key::CtrlO);
     e.wait_io().unwrap();
-    assert!(e.changes.quickfix.is_some());
-    assert!(e.changes.walk.is_none());
+    assert!(e.collect.changes.quickfix.is_some());
+    assert!(e.collect.changes.walk.is_none());
 }

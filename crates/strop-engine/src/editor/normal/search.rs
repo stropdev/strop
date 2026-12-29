@@ -11,19 +11,19 @@ impl Editor {
     pub(crate) fn note_search(&mut self, cmd: &Command) {
         match &cmd.target {
             grammar::Target::Motion(grammar::Motion::Search(query)) => {
-                self.repeat.last_search = Some(LastSearch {
+                self.editing.repeat.last_search = Some(LastSearch {
                     query: query.clone(),
                     backward: false,
                 });
             }
             grammar::Target::Motion(grammar::Motion::SearchBackward(query)) => {
-                self.repeat.last_search = Some(LastSearch {
+                self.editing.repeat.last_search = Some(LastSearch {
                     query: query.clone(),
                     backward: true,
                 });
             }
             grammar::Target::Motion(grammar::Motion::FindChar { ch, till, backward }) => {
-                self.repeat.last_find = Some((*ch, *backward, *till));
+                self.editing.repeat.last_find = Some((*ch, *backward, *till));
             }
             _ => {}
         }
@@ -32,7 +32,7 @@ impl Editor {
     /// `;` / `,`: replay the last f/F/t/T (vim: `,` inverts direction),
     /// line-local like the original find, cascading over cursors.
     pub(crate) fn repeat_find(&mut self, reverse: bool) {
-        let Some((ch, backward, till)) = self.repeat.last_find else {
+        let Some((ch, backward, till)) = self.editing.repeat.last_find else {
             self.message = "no previous find".into();
             return;
         };
@@ -98,7 +98,7 @@ impl Editor {
     /// The query is the one compiled engine — whole-word and the regex
     /// dialect live inside it, never re-filtered here.
     pub(crate) fn repeat_search(&mut self, invert: bool) {
-        let Some(search) = self.repeat.last_search.clone() else {
+        let Some(search) = self.editing.repeat.last_search.clone() else {
             self.message = "no previous search".into();
             return;
         };
@@ -124,7 +124,7 @@ impl Editor {
         }
         self.move_cursor(&command);
         // N reverses this movement, not the saved search's direction.
-        self.repeat.last_search = Some(search);
+        self.editing.repeat.last_search = Some(search);
     }
 
     /// `*` / `#` (vim): search the word under the cursor — whole-word,
@@ -175,7 +175,7 @@ impl Editor {
                 return;
             }
         };
-        self.repeat.last_search = Some(LastSearch { query, backward });
+        self.editing.repeat.last_search = Some(LastSearch { query, backward });
         // `#` seeks from the word's start so the current word isn't its
         // own "previous" match (vim semantics)
         if backward {
@@ -189,7 +189,7 @@ impl Editor {
     /// line's last byte, so any pattern ending in `f`/`t` (`/const`)
     /// lit candidates over the cursor line (issue 13's "stale match").
     pub(crate) fn find_candidates(&self) -> Option<FindPending> {
-        let m = self.walker.pending_motion();
+        let m = self.editing.walker.pending_motion();
         let ch = m.chars().next()?;
         (m.chars().count() == 1 && matches!(ch, 'f' | 'F' | 't' | 'T')).then_some(FindPending {
             ch,
@@ -207,6 +207,7 @@ impl Editor {
             self.cmdline.parsed.search.clone().transpose()
         } else {
             Ok(self
+                .editing
                 .repeat
                 .last_search
                 .as_ref()

@@ -21,7 +21,7 @@ pub(super) fn picker_view(editor: &Editor) -> Option<PickerView<'_>> {
         search_all_files: glue.search_all_files(),
         status_row: glue.status_row.as_str(),
         search_modes: (glue.picker.kind == strop_picker::Kind::Search)
-            .then_some(editor.picker_ranking.modes),
+            .then_some(editor.picker.ranking.modes),
         suggestions: glue.suggestions.as_ref().map(|list| SuggestionsView {
             items: list.items.as_slice(),
             selected: list.selected,

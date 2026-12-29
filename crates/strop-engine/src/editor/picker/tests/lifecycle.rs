@@ -24,7 +24,7 @@ fn item(text: &str) -> Item {
 }
 
 fn rank_fixture(e: &mut Editor) {
-    let picker = &mut e.picker.as_mut().unwrap().picker;
+    let picker = &mut e.picker.active.as_mut().unwrap().picker;
     let ranking = strop_picker::rank::rank(&picker.filter_request(), || false)
         .unwrap()
         .unwrap();
@@ -35,7 +35,7 @@ fn rank_fixture(e: &mut Editor) {
 /// only needs the ticket; events are injected by hand.
 fn register_stream(e: &mut Editor) -> Ticket<PickerKey> {
     e.open_picker(strop_picker::Listing::Search);
-    let picker = e.picker.as_ref().map(|g| g.id).unwrap();
+    let picker = e.picker.active.as_ref().map(|g| g.id).unwrap();
     let request = e.scheduler.issue(Scope::Session, Class::Read).unwrap().id;
     let ticket = Ticket {
         request,
@@ -44,7 +44,7 @@ fn register_stream(e: &mut Editor) -> Ticket<PickerKey> {
             cwd: e.cwd.clone(),
         },
     };
-    let glue = e.picker.as_mut().unwrap();
+    let glue = e.picker.active.as_mut().unwrap();
     glue.active = Some(ticket.clone());
     glue.picker.streaming = true;
     ticket
@@ -56,7 +56,7 @@ fn register_preview(
     rel: &str,
 ) -> (Ticket<PreviewKey>, strop_core::workspace::ResourceLocation) {
     let path = strop_core::workspace::ResourceLocation::local(e.cwd.join(rel));
-    let picker = e.picker.as_ref().map(|g| g.id).unwrap();
+    let picker = e.picker.active.as_ref().map(|g| g.id).unwrap();
     let request = e.scheduler.issue(Scope::Session, Class::Read).unwrap().id;
     let ticket = Ticket {
         request,
@@ -65,7 +65,8 @@ fn register_preview(
             path: path.clone(),
         },
     };
-    e.preview_loads
+    e.picker
+        .preview_loads
         .insert(path.clone(), Load::Running(ticket.clone()));
     (ticket, path)
 }
@@ -74,7 +75,7 @@ fn register_preview(
 fn files_request_registers_before_launch_and_cancels_on_close() {
     let mut e = editor();
     e.open_picker(strop_picker::Listing::Files);
-    let glue = e.picker.as_ref().unwrap();
+    let glue = e.picker.active.as_ref().unwrap();
     assert!(glue.picker.streaming, "the walk streams");
     assert!(
         glue.active.is_some(),
@@ -104,7 +105,7 @@ fn streamed_items_survive_a_terminal_failure_and_error_is_sticky() {
         msg: PickerMsg::Finished(Outcome::failed(FailureKind::Spawn, "rg: not found")),
     });
     e.wait_picker();
-    let glue = e.picker.as_ref().unwrap();
+    let glue = e.picker.active.as_ref().unwrap();
     assert!(!glue.picker.streaming, "terminal failure settles streaming");
     assert_eq!(glue.picker.rows.len(), 2, "useful partial results survive");
     assert_eq!(
@@ -122,7 +123,7 @@ fn streamed_items_survive_a_terminal_failure_and_error_is_sticky() {
         ticket: ticket.clone(),
         msg: PickerMsg::Items(vec![item("late.rs")].into()),
     });
-    let glue = e.picker.as_ref().unwrap();
+    let glue = e.picker.active.as_ref().unwrap();
     assert_eq!(glue.picker.rows.len(), 2, "settled state is immutable");
     assert!(!glue.picker.streaming);
 }
@@ -137,7 +138,7 @@ fn empty_success_settles_the_stream_without_error() {
         ticket,
         msg: PickerMsg::Finished(Outcome::Success(())),
     });
-    let glue = e.picker.as_ref().unwrap();
+    let glue = e.picker.active.as_ref().unwrap();
     assert!(!glue.picker.streaming);
     assert!(glue.picker.error.is_none(), "no fabricated failure");
     assert!(glue.picker.rows.is_empty());
@@ -149,7 +150,7 @@ fn superseded_requests_cannot_touch_the_new_owner() {
     let old = register_stream(&mut e);
     // the next query's registration (no rg: emulated by hand)
     let fresh = {
-        let picker = e.picker.as_ref().unwrap().id;
+        let picker = e.picker.active.as_ref().unwrap().id;
         let request = e
             .scheduler
             .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
@@ -162,7 +163,7 @@ fn superseded_requests_cannot_touch_the_new_owner() {
                 cwd: e.cwd.clone(),
             },
         };
-        e.picker.as_mut().unwrap().active = Some(ticket.clone());
+        e.picker.active.as_mut().unwrap().active = Some(ticket.clone());
         ticket
     };
     // A's late messages in every shape are rejected wholesale
@@ -178,7 +179,7 @@ fn superseded_requests_cannot_touch_the_new_owner() {
             msg,
         });
     }
-    let glue = e.picker.as_ref().unwrap();
+    let glue = e.picker.active.as_ref().unwrap();
     assert!(
         glue.picker.rows.is_empty(),
         "stale streams never touch the model"
@@ -191,7 +192,7 @@ fn superseded_requests_cannot_touch_the_new_owner() {
         ticket: fresh,
         msg: PickerMsg::Finished(Outcome::Success(())),
     });
-    assert!(!e.picker.as_ref().unwrap().picker.streaming);
+    assert!(!e.picker.active.as_ref().unwrap().picker.streaming);
 }
 
 #[test]
@@ -199,6 +200,7 @@ fn preview_cache_evicts_insertion_order_but_keeps_the_selection() {
     let mut e = editor();
     e.open_picker(strop_picker::Listing::Search);
     e.picker
+        .active
         .as_mut()
         .unwrap()
         .picker
@@ -235,6 +237,7 @@ fn preview_failure_is_visible_and_retryable_after_reopen() {
     let mut e = editor();
     e.open_picker(strop_picker::Listing::Search);
     e.picker
+        .active
         .as_mut()
         .unwrap()
         .picker
@@ -246,7 +249,7 @@ fn preview_failure_is_visible_and_retryable_after_reopen() {
         outcome: Reply::preview(Outcome::failed(FailureKind::Io, "no such file")),
     });
     assert!(
-        matches!(e.preview_loads.get(&path), Some(Load::Failed { .. })),
+        matches!(e.picker.preview_loads.get(&path), Some(Load::Failed { .. })),
         "the failure is owned, not a forever-empty success"
     );
     assert!(
@@ -259,7 +262,7 @@ fn preview_failure_is_visible_and_retryable_after_reopen() {
     ));
     // Later frames preserve the terminal error instead of retrying.
     assert!(
-        matches!(e.preview_loads.get(&path), Some(Load::Failed { .. })),
+        matches!(e.picker.preview_loads.get(&path), Some(Load::Failed { .. })),
         "no silent per-frame retry"
     );
     // closing forgets the negative cache…
@@ -268,10 +271,11 @@ fn preview_failure_is_visible_and_retryable_after_reopen() {
         !e.view.previews.contains_key(&path),
         "negative cache forgotten"
     );
-    assert!(!e.preview_loads.contains_key(&path));
+    assert!(!e.picker.preview_loads.contains_key(&path));
     // …so an explicit reopen can retry with a fresh request
     e.open_picker(strop_picker::Listing::Search);
     e.picker
+        .active
         .as_mut()
         .unwrap()
         .picker
@@ -288,7 +292,7 @@ fn preview_failure_is_visible_and_retryable_after_reopen() {
         outcome: Reply::preview(Outcome::Success(String::from("late").into())),
     });
     assert!(
-        matches!(e.preview_loads.get(&path), Some(Load::Running(t)) if *t == fresh),
+        matches!(e.picker.preview_loads.get(&path), Some(Load::Running(t)) if *t == fresh),
         "stale preview results are rejected"
     );
     // the fresh one succeeds and its cache survives the next close
@@ -305,7 +309,10 @@ fn preview_failure_is_visible_and_retryable_after_reopen() {
         e.view.previews.contains_key(&path),
         "positive caches survive reopen"
     );
-    assert!(matches!(e.preview_loads.get(&path), Some(Load::Ready(_))));
+    assert!(matches!(
+        e.picker.preview_loads.get(&path),
+        Some(Load::Ready(_))
+    ));
 }
 
 #[test]
@@ -357,6 +364,7 @@ fn preview_empty_success_is_ready_and_cancel_does_not_resubmit() {
     let mut e = editor();
     e.open_picker(strop_picker::Listing::Search);
     e.picker
+        .active
         .as_mut()
         .unwrap()
         .picker
@@ -368,7 +376,10 @@ fn preview_empty_success_is_ready_and_cancel_does_not_resubmit() {
         ticket: ticket.request,
         outcome: Reply::preview(Outcome::Success(String::new().into())),
     });
-    assert!(matches!(e.preview_loads.get(&path), Some(Load::Ready(_))));
+    assert!(matches!(
+        e.picker.preview_loads.get(&path),
+        Some(Load::Ready(_))
+    ));
     assert!(e.view.previews[&path].rope.to_string().is_empty());
 
     // an explicit cancellation settles the load and frames do not
@@ -379,23 +390,30 @@ fn preview_empty_success_is_ready_and_cancel_does_not_resubmit() {
         outcome: Reply::preview(Outcome::Cancelled(CancelReason::Dismissed)),
     });
     assert!(
-        matches!(e.preview_loads.get(&path), Some(Load::Cancelled { .. })),
+        matches!(
+            e.picker.preview_loads.get(&path),
+            Some(Load::Cancelled { .. })
+        ),
         "cancelled settles terminal"
     );
     e.picker
+        .active
         .as_mut()
         .unwrap()
         .picker
         .append(vec![item("cancelled.txt")]);
     rank_fixture(&mut e);
-    e.picker.as_mut().unwrap().picker.move_by(1);
+    e.picker.active.as_mut().unwrap().picker.move_by(1);
     let preview = e.picker_preview().unwrap();
     assert!(
         matches!(preview.2, PreviewSource::Cancelled(CancelReason::Dismissed)),
         "cancelled previews are terminal, not perpetually loading"
     );
     assert!(
-        matches!(e.preview_loads.get(&path), Some(Load::Cancelled { .. })),
+        matches!(
+            e.picker.preview_loads.get(&path),
+            Some(Load::Cancelled { .. })
+        ),
         "no new request was enqueued"
     );
 }

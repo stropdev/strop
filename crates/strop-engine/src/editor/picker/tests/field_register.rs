@@ -7,7 +7,14 @@ use strop_core::Buffer;
 use strop_picker::Listing;
 
 fn query(e: &Editor) -> String {
-    e.picker.as_ref().unwrap().picker.input.text().to_owned()
+    e.picker
+        .active
+        .as_ref()
+        .unwrap()
+        .picker
+        .input
+        .text()
+        .to_owned()
 }
 
 fn ctrl_r(e: &mut Editor, name: char) {
@@ -52,19 +59,25 @@ fn search_with_field_takes_ctrl_r_and_ctrl_t_toggles_it() {
     e.feed_text("yiw");
     e.open_picker(strop_picker::Listing::Search);
     e.feed(Key::CtrlT);
-    assert!(e.picker.as_ref().unwrap().picker.replacement_visible);
+    assert!(e.picker.active.as_ref().unwrap().picker.replacement_visible);
     assert_eq!(
-        e.picker.as_ref().unwrap().picker.field,
+        e.picker.active.as_ref().unwrap().picker.field,
         strop_picker::Field::Replace
     );
     ctrl_r(&mut e, '0');
     assert_eq!(
-        e.picker.as_ref().unwrap().picker.replace_input.text(),
+        e.picker
+            .active
+            .as_ref()
+            .unwrap()
+            .picker
+            .replace_input
+            .text(),
         "Needle"
     );
     assert_eq!(query(&e), "", "the Find field is untouched");
     e.feed(Key::CtrlT);
-    assert!(!e.picker.as_ref().unwrap().picker.replacement_visible);
+    assert!(!e.picker.active.as_ref().unwrap().picker.replacement_visible);
 }
 
 #[test]

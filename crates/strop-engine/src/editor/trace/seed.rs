@@ -167,11 +167,11 @@ impl Seed {
             .completion
             .seed_generation()
             .ok_or_else(|| io::Error::other("seed must precede completion service startup"))?;
-        if editor.notify.subscribing()
-            || editor.notify.push_coverage()
-            || editor.picker.is_some()
-            || !editor.lsp_servers.is_empty()
-            || matches!(editor.git_discovery, Load::Running(_))
+        if editor.files.notify.subscribing()
+            || editor.files.notify.push_coverage()
+            || editor.picker.active.is_some()
+            || !editor.lsp_state.servers.is_empty()
+            || matches!(editor.git.discovery, Load::Running(_))
             || editor.docs.iter().any(|(_, document)| {
                 !matches!(
                     document.source,
@@ -197,9 +197,9 @@ impl Seed {
             session_policy: editor.session_policy,
             config: editor.config.clone(),
             theme: Some(editor.view.presentation.theme),
-            git: editor.git.clone(),
-            git_view: editor.git_view,
-            git_discovery: editor.git_discovery.clone(),
+            git: editor.git.context.clone(),
+            git_view: editor.git.view,
+            git_discovery: editor.git.discovery.clone(),
             worker_ids: editor.scheduler.ids.clone(),
             focus_epoch: editor.focus_epoch,
             completion_settings_generation,
@@ -334,9 +334,9 @@ impl Seed {
         editor.session_policy = self.session_policy;
         editor.config = self.config;
         editor.view.presentation.theme = self.theme.unwrap_or(editor.config.theme);
-        editor.git = self.git;
-        editor.git_view = self.git_view;
-        editor.git_discovery = self.git_discovery;
+        editor.git.context = self.git;
+        editor.git.view = self.git_view;
+        editor.git.discovery = self.git_discovery;
         editor.scheduler.ids = self.worker_ids;
         editor.focus_epoch = self.focus_epoch;
         editor.completion = crate::editor::completion::CompletionState::from_seed(
@@ -344,7 +344,7 @@ impl Seed {
         );
         editor.generation = self.generation;
         editor.message = self.message;
-        editor.picker_ranking.recent = self.recent;
+        editor.picker.ranking.recent = self.recent;
         editor.tape = tape;
         Ok(editor)
     }

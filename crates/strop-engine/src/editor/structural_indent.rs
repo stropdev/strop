@@ -132,7 +132,7 @@ impl Editor {
             _ => through(old).1,
         };
         self.sels_mut().map_positions(map);
-        if self.insert_session.snippet.is_some() {
+        if self.editing.insert_session.snippet.is_some() {
             self.snippet_map(map);
         }
     }

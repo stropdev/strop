@@ -38,6 +38,7 @@ fn under_cursor(e: &Editor) -> String {
 
 fn collections(e: &Editor) -> Vec<String> {
     let mut names: Vec<String> = e
+        .collect
         .collections
         .keys()
         .map(|id| e.doc(*id).buf().name.clone().unwrap())

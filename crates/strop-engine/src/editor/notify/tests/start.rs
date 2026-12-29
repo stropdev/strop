@@ -57,19 +57,19 @@ fn live_start_before_lane_attachment_and_cd_replay_without_a_watcher() {
             watch: true,
         },
     );
-    let start = editor.notify.starting.unwrap();
+    let start = editor.files.notify.starting.unwrap();
     assert!(editor.scheduler.table.is_open(start));
     // Force the live driver's late-attachment ordering, even on a slow host.
     let deadline = Instant::now() + TIMEOUT;
-    while editor.notify.queue.is_idle() {
+    while editor.files.notify.queue.is_idle() {
         assert!(Instant::now() < deadline, "registration did not answer");
         std::thread::yield_now();
     }
     let (tx, rx) = channel();
     editor.connect_events(TestLane::arc(tx));
     settle(&mut editor, &rx);
-    assert_eq!(editor.notify.root.as_ref(), Some(&root));
-    assert!(editor.notify.actor.is_some());
+    assert_eq!(editor.files.notify.root.as_ref(), Some(&root));
+    assert!(editor.files.notify.actor.is_some());
     assert!(!editor.scheduler.table.is_open(start));
 
     for key in notation::parse(":cd next<cr>") {
@@ -80,15 +80,15 @@ fn live_start_before_lane_attachment_and_cd_replay_without_a_watcher() {
     }
     settle(&mut editor, &rx);
     assert_eq!(
-        editor.notify.root.as_ref(),
+        editor.files.notify.root.as_ref(),
         Some(&next),
         "{}",
         editor.message
     );
-    assert!(editor.notify.actor.is_some());
+    assert!(editor.files.notify.actor.is_some());
     record(&mut editor, Action::Finish);
     settle(&mut editor, &rx);
-    assert!(editor.notify.actor.is_none());
+    assert!(editor.files.notify.actor.is_none());
     editor.tape.finish().unwrap();
     let nodes = capture.0.take();
     let requests: Vec<_> = nodes
@@ -127,12 +127,12 @@ fn live_start_before_lane_attachment_and_cd_replay_without_a_watcher() {
     let mut replay = Editor::replaying(nodes).unwrap();
     let mut roots = Vec::new();
     while replay.replay_step().unwrap() {
-        assert!(replay.notify.actor.is_none());
-        if let Some(id) = replay.notify.starting {
+        assert!(replay.files.notify.actor.is_none());
+        if let Some(id) = replay.files.notify.starting {
             assert!(replay.scheduler.table.is_open(id));
             assert!(!replay.scheduler.handles.contains_key(&id));
         }
-        if let Some(root) = &replay.notify.root {
+        if let Some(root) = &replay.files.notify.root {
             if roots.last() != Some(root) {
                 roots.push(root.clone());
             }
@@ -164,8 +164,8 @@ fn a_disabled_watch_never_starts_even_with_an_attached_lane() {
             watch: false,
         },
     );
-    assert!(!editor.notify.subscribing());
-    assert!(!editor.notify.push_coverage());
+    assert!(!editor.files.notify.subscribing());
+    assert!(!editor.files.notify.push_coverage());
     assert!(rx.try_recv().is_err());
     editor.tape.finish().unwrap();
     let nodes = editor.tape.fixture_nodes();
@@ -173,8 +173,8 @@ fn a_disabled_watch_never_starts_even_with_an_attached_lane() {
         |node| matches!(node, Node::Request { operation, .. } if operation == "notify.start")
     ));
     let replay = replay_nodes(nodes).unwrap();
-    assert!(!replay.notify.subscribing());
-    assert!(!replay.notify.push_coverage());
+    assert!(!replay.files.notify.subscribing());
+    assert!(!replay.files.notify.push_coverage());
 }
 
 #[test]
@@ -183,18 +183,19 @@ fn cd_waits_for_readiness_and_a_retired_queue_cannot_revoke_the_new_watch() {
     let mut editor = fixture();
     let next = editor.cwd.join("other");
     editor.start_notifications();
-    let first = editor.notify.starting.unwrap();
+    let first = editor.files.notify.starting.unwrap();
     assert!(Seed::capture(&editor).is_err());
     change_directory(&mut editor, next.clone());
     assert!(editor.message.contains("file watcher is still starting"));
-    assert_eq!(editor.notify.starting, Some(first));
-    let old = editor.notify.queue.clone();
+    assert_eq!(editor.files.notify.starting, Some(first));
+    let old = editor.files.notify.queue.clone();
     let subscription = Subscription {
         id: 1,
         generation: 1,
     };
     let ready = |editor: &mut Editor| {
         editor
+            .files
             .notify
             .queue
             .push_record(Record::Settled(Outcome::Success(SubscribedScope {
@@ -208,9 +209,9 @@ fn cd_waits_for_readiness_and_a_retired_queue_cannot_revoke_the_new_watch() {
     assert!(!editor.async_pending());
     assert!(Seed::capture(&editor).is_err());
     change_directory(&mut editor, next.clone());
-    let second = editor.notify.starting.unwrap();
+    let second = editor.files.notify.starting.unwrap();
     assert_ne!(first, second);
-    assert!(!editor.notify.push_coverage());
+    assert!(!editor.files.notify.push_coverage());
     let lost = || Record::Settled(Outcome::failed(FailureKind::Io, "watch lost"));
     old.push_record(lost());
     editor.drain_notify();
@@ -219,12 +220,12 @@ fn cd_waits_for_readiness_and_a_retired_queue_cannot_revoke_the_new_watch() {
     old.push_record(lost());
     old.push_hints(subscription, vec![modified("old")]);
     editor.drain_notify();
-    assert_eq!(editor.notify.root, Some(next));
-    assert!(editor.notify.push_coverage());
+    assert_eq!(editor.files.notify.root, Some(next));
+    assert!(editor.files.notify.push_coverage());
     assert!(!editor.scheduler.table.is_open(second));
-    editor.notify.queue.push_record(lost());
+    editor.files.notify.queue.push_record(lost());
     editor.drain_notify();
-    assert!(!editor.notify.push_coverage());
+    assert!(!editor.files.notify.push_coverage());
     assert!(editor.message.contains("watch lost"));
     assert_eq!(editor.scheduler.table.unknown_completions(), 0);
 }
@@ -234,14 +235,14 @@ fn shutdown_ends_an_undelivered_registration_without_waiting_for_a_wake() {
     let dir = tempfile::tempdir().unwrap();
     let mut editor = Editor::new_in(Buffer::from_text(""), dir.path().to_path_buf());
     editor.start_notifications();
-    let start = editor.notify.starting.unwrap();
+    let start = editor.files.notify.starting.unwrap();
     assert!(editor.async_pending());
     editor.finish_background_work();
     assert!(!editor.async_pending());
     assert!(!editor.scheduler.handles.contains_key(&start));
-    assert!(!editor.notify.subscribing());
+    assert!(!editor.files.notify.subscribing());
     editor.handle_completion_event(Completion::Notify);
-    assert!(!editor.notify.push_coverage());
+    assert!(!editor.files.notify.push_coverage());
     assert_eq!(editor.scheduler.table.unknown_completions(), 0);
 }
 
@@ -253,12 +254,12 @@ fn a_refused_registration_wakes_and_releases_its_ticket() {
     let (tx, rx) = channel();
     editor.connect_events(TestLane::arc(tx));
     editor.start_notifications();
-    let start = editor.notify.starting.unwrap();
+    let start = editor.files.notify.starting.unwrap();
     assert!(editor.async_pending());
     editor.handle_app_event(rx.recv_timeout(TIMEOUT).unwrap());
     assert!(editor.message.contains("freshness is on demand"));
-    assert!(!editor.notify.push_coverage());
-    assert!(!editor.notify.subscribing());
+    assert!(!editor.files.notify.push_coverage());
+    assert!(!editor.files.notify.subscribing());
     assert!(!editor.async_pending());
     assert!(!editor.scheduler.handles.contains_key(&start));
     assert_eq!(editor.scheduler.table.unknown_completions(), 0);

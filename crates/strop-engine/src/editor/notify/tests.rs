@@ -22,13 +22,13 @@ fn subscribed_editor(dir: &std::path::Path) -> Editor {
     let mut editor = Editor::new_in(Buffer::from_text(""), dir.to_path_buf());
     editor.start_notifications();
     let deadline = Instant::now() + TIMEOUT;
-    while editor.notify.subscription.is_none() {
+    while editor.files.notify.subscription.is_none() {
         assert!(Instant::now() < deadline, "the subscribe job settles");
         editor.drain_notify();
         std::thread::sleep(Duration::from_millis(5));
     }
     assert!(
-        editor.notify.push_coverage(),
+        editor.files.notify.push_coverage(),
         "test namespaces watch natively"
     );
     editor
@@ -36,7 +36,7 @@ fn subscribed_editor(dir: &std::path::Path) -> Editor {
 
 fn hint(editor: &Editor, relative: &str, kind: NotifyKind) -> Event {
     Event::Notify {
-        subscription: editor.notify.subscription.unwrap(),
+        subscription: editor.files.notify.subscription.unwrap(),
         sequence: 0,
         hints: vec![NotifyHint {
             path: relative.as_bytes().to_vec(),
@@ -60,7 +60,7 @@ fn pump_until(editor: &mut Editor, mut condition: impl FnMut(&Editor) -> bool) {
 /// Let every observation job the last drain started finish and apply.
 fn settle_observations(editor: &mut Editor) {
     let deadline = Instant::now() + TIMEOUT;
-    while !editor.notify.reloading.is_empty() {
+    while !editor.files.notify.reloading.is_empty() {
         assert!(Instant::now() < deadline, "the observations settle");
         let _ = editor.wait_io();
     }
@@ -76,6 +76,7 @@ fn observe_before_receipt(
     let save = editor.recv_io(TIMEOUT).unwrap();
     assert!(matches!(save, IoEvent::Save(_)));
     editor
+        .files
         .notify
         .queue
         .push_hints(subscription, vec![modified("note.txt")]);
@@ -207,6 +208,7 @@ fn the_echo_of_our_own_write_is_not_an_external_change() {
     editor.feed_text("gg0ix <esc>");
     assert!(editor.buf().is_dirty());
     editor
+        .files
         .notify
         .queue
         .push_hints(subscription, vec![modified("note.txt")]);
@@ -241,14 +243,14 @@ fn overflow_rescans_conservatively() {
 
     std::fs::write(&clean, "clean-two\n").unwrap();
     std::fs::write(&dirty, "dirty-two\n").unwrap();
-    let subscription = editor.notify.subscription.unwrap();
-    editor.notify.queue.push_event(Event::NotifyOverflow {
+    let subscription = editor.files.notify.subscription.unwrap();
+    editor.files.notify.queue.push_event(Event::NotifyOverflow {
         subscription,
         sequence: 1,
     });
     editor.handle_notify();
     pump_until(&mut editor, |e| {
-        e.notify.reloads.is_empty()
+        e.files.notify.reloads.is_empty()
             && e.doc(clean_doc).buf().text() == "clean-two\n"
             && e.doc(dirty_doc).external_change == Some(ExternalChange::Changed)
     });
@@ -274,13 +276,13 @@ fn a_dead_generation_never_acts() {
         id: 1,
         generation: 1,
     };
-    editor.notify.subscription = Some(current);
+    editor.files.notify.subscription = Some(current);
     let stale = Subscription {
         id: current.id,
         generation: current.generation + 1,
     };
     std::fs::write(&path, "two\n").unwrap();
-    editor.notify.queue.push_event(Event::Notify {
+    editor.files.notify.queue.push_event(Event::Notify {
         subscription: stale,
         sequence: 99,
         hints: vec![NotifyHint {
@@ -290,7 +292,7 @@ fn a_dead_generation_never_acts() {
     });
     editor.handle_notify();
     assert!(
-        editor.notify.reloads.is_empty(),
+        editor.files.notify.reloads.is_empty(),
         "no reload was spawned for the stale generation"
     );
     assert_eq!(editor.buf().text(), "one\n", "stale events never act");
@@ -309,7 +311,7 @@ fn a_hint_reobserves_an_open_directory() {
     assert!(editor.directory().is_some(), "a directory buffer opened");
     std::fs::write(dir.path().join("after.txt"), "y\n").unwrap();
     let event = hint(&editor, "after.txt", NotifyKind::Created);
-    editor.notify.queue.push_event(event);
+    editor.files.notify.queue.push_event(event);
     editor.handle_notify();
     pump_until(&mut editor, |e| {
         e.directory().is_some() && e.buf().text().to_string().contains("after.txt")
@@ -328,7 +330,7 @@ fn a_removed_file_preserves_the_buffer() {
     editor.open_fixture(&path).unwrap();
     std::fs::remove_file(&path).unwrap();
     let event = hint(&editor, "note.txt", NotifyKind::Removed);
-    editor.notify.queue.push_event(event);
+    editor.files.notify.queue.push_event(event);
     editor.handle_notify();
     pump_until(&mut editor, |e| {
         e.cur().external_change == Some(ExternalChange::Deleted)
@@ -356,7 +358,7 @@ fn close_retires_the_subscription() {
     editor.open_fixture(&path).unwrap();
     editor.finish_background_work();
     assert!(
-        editor.notify.subscription.is_none(),
+        editor.files.notify.subscription.is_none(),
         "unsubscribed at close"
     );
     std::fs::write(&path, "two\n").unwrap();
@@ -420,7 +422,7 @@ fn the_owned_trace_is_known_before_the_settlement_is_visible() {
     let deadline = Instant::now() + TIMEOUT;
     loop {
         assert!(Instant::now() < deadline, "the subscribe job settles");
-        let (records, _) = editor.notify.queue.drain();
+        let (records, _) = editor.files.notify.queue.drain();
         if records
             .iter()
             .any(|record| matches!(record, super::queue::Record::Settled(_)))
@@ -430,6 +432,7 @@ fn the_owned_trace_is_known_before_the_settlement_is_visible() {
         std::thread::sleep(Duration::from_millis(5));
     }
     let (_, owned) = editor
+        .files
         .notify
         .queue
         .owned_trace()
@@ -443,7 +446,7 @@ fn the_owned_trace_is_known_before_the_settlement_is_visible() {
 fn pending_subscription(editor: &mut Editor) {
     use crate::effect::{Class, Scope};
     let ticket = editor.scheduler.issue(Scope::Session, Class::Read).unwrap();
-    editor.notify.starting = Some(ticket.id);
+    editor.files.notify.starting = Some(ticket.id);
 }
 
 #[test]
@@ -454,7 +457,7 @@ fn a_full_notify_queue_cannot_drop_subscription_settlement() {
     // Distinct identities prevent tail coalescing: these records occupy the
     // complete bounded landing zone before the subscribe job settles.
     for id in 0..64 {
-        assert!(editor.notify.queue.push_hints(
+        assert!(editor.files.notify.queue.push_hints(
             Subscription { id, generation: 0 },
             vec![NotifyHint {
                 path: b"queued.txt".to_vec(),
@@ -467,6 +470,7 @@ fn a_full_notify_queue_cannot_drop_subscription_settlement() {
         generation: 1,
     };
     editor
+        .files
         .notify
         .queue
         .push_record(Record::Settled(Outcome::Success(SubscribedScope {
@@ -477,11 +481,11 @@ fn a_full_notify_queue_cannot_drop_subscription_settlement() {
 
     editor.drain_notify();
     assert!(
-        !editor.notify.subscribing(),
+        !editor.files.notify.subscribing(),
         "the settled record must release the in-flight subscription"
     );
     assert_eq!(
-        editor.notify.subscription,
+        editor.files.notify.subscription,
         Some(settled),
         "queue overflow cannot strand subscription establishment"
     );
@@ -497,6 +501,7 @@ fn settled_editor(cwd: &std::path::Path) -> (Editor, Subscription) {
         generation: 1,
     };
     editor
+        .files
         .notify
         .queue
         .push_record(Record::Settled(Outcome::Success(SubscribedScope {
@@ -531,6 +536,7 @@ fn a_dirty_file_warns_again_after_a_forced_refresh() {
             .set_modified(std::time::UNIX_EPOCH + Duration::from_secs(seconds))
             .unwrap();
         editor
+            .files
             .notify
             .queue
             .push_hints(subscription, vec![modified("note.txt")]);
@@ -581,6 +587,7 @@ fn hints_match_through_the_resolved_root_without_resolving_each_hint() {
     editor.feed_text("ix\x1b");
     assert!(editor.buf().is_dirty());
     editor
+        .files
         .notify
         .queue
         .push_hints(subscription, vec![modified("alias")]);
@@ -592,6 +599,7 @@ fn hints_match_through_the_resolved_root_without_resolving_each_hint() {
     );
     std::fs::write(real.join("note.txt"), "changed under us\n").unwrap();
     editor
+        .files
         .notify
         .queue
         .push_hints(subscription, vec![modified("note.txt")]);
@@ -621,7 +629,7 @@ fn a_flood_of_hints_finds_the_one_open_document_it_names() {
             .map(|index| modified(&format!("build/{batch}/{index}.o")))
             .chain((batch == 63).then(|| modified("open7.txt")))
             .collect();
-        editor.notify.queue.push_hints(subscription, hints);
+        editor.files.notify.queue.push_hints(subscription, hints);
     }
     std::fs::write(root.join("open7.txt"), "changed under us\n").unwrap();
     editor.drain_notify();
@@ -643,7 +651,7 @@ fn save_echo_keeps_a_pending_hunk_but_git_changes_refresh_it() {
         id: 1,
         generation: 1,
     };
-    e.notify.subscription = Some(subscription);
+    e.files.notify.subscription = Some(subscription);
     e.feed_text("Gox<esc>:w<cr>");
     e.wait_resolution();
     e.wait_io().unwrap();
@@ -656,11 +664,15 @@ fn save_echo_keeps_a_pending_hunk_but_git_changes_refresh_it() {
     e.feed_text(" gp");
     assert!(e.seam_hunk_loading());
     let admitted = e.admission_probe().hunks;
-    e.notify
+    e.files
+        .notify
         .queue
         .push_hints(subscription, vec![modified("f.rs")]);
     e.drain_notify();
-    assert!(e.notify.reloading_any(), "the disk still gets checked");
+    assert!(
+        e.files.notify.reloading_any(),
+        "the disk still gets checked"
+    );
     e.wait_io().unwrap();
     e.prepare_view(geometry);
     assert_eq!(
@@ -682,7 +694,8 @@ fn save_echo_keeps_a_pending_hunk_but_git_changes_refresh_it() {
     e.prepare_view(geometry);
     assert!(e.seam_hunk_loading());
     e.feed_text(" gp");
-    e.notify
+    e.files
+        .notify
         .queue
         .push_hints(subscription, vec![modified(".git/index")]);
     e.drain_notify();

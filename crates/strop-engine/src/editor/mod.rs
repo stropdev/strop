@@ -31,11 +31,13 @@ mod dive;
 mod document;
 mod documentation;
 mod dot;
+mod editing;
 pub mod events;
 pub(crate) mod ex;
 mod explain;
 pub mod feedback;
 pub(crate) mod field;
+mod files_state;
 mod filesystem;
 pub mod frontend;
 mod git;
@@ -116,7 +118,6 @@ pub use crate::world::registers::{
 pub use crate::world::scope::{cells as scope_cells, ScopePath, SCOPE_CAP, SEGMENT_CAP};
 pub use crate::world::search::{checked_hit_range, ReplacementHit, SearchScope};
 pub use crate::world::substitute::{PreviewLine, SubstitutePreviewState, SubstitutionPreview};
-use std::collections::HashMap;
 use std::path::PathBuf;
 use std::time::Duration;
 pub use workspaces::{WorkspaceKey, WorkspaceRegistry, WorkspaceRootError};
@@ -131,14 +132,7 @@ pub struct Editor {
     /// [`Editor::document`]/[`Editor::has_documents`] and admit new
     /// documents through [`Editor::admit_document`].
     pub(crate) docs: strop_core::id::Arena<strop_core::id::DocumentKind, Document>,
-    pub(crate) remote: remote::RemoteState,
-    pub(crate) directories: directory::DirectoryState,
-    pub(crate) filesystem: filesystem::FsState,
-    /// Filesystem notifications (0058 S7): the scope subscription, its
-    /// bounded landing queue and the guarded-reload state.
-    pub(crate) notify: notify::NotifyState,
-    pub(crate) io: io::IoState,
-    pub(crate) remote_completion: ex::complete::paths::RemoteCompletionState,
+    pub(crate) files: files_state::FileState,
     pub(crate) completion: completion::CompletionState,
     /// Worker numbers, the cancel handles of running jobs and the ticket
     /// table (#499).
@@ -146,32 +140,10 @@ pub struct Editor {
     pub(crate) focus_epoch: u64,
     pub(crate) finishing: bool,
     pub(crate) tape: std::rc::Rc<strop_core::trace::replay::Tape>,
-    pub(crate) git_view: strop_core::worker::WorkerId,
-    pub(crate) git_discovery: strop_core::worker::Load<crate::reducers::git::ContextKey>,
-    pub(crate) hunk_load: strop_core::worker::Load<crate::reducers::git::HunkKey>,
-    pub(crate) hunk_snapshot: Option<crate::reducers::git::HunkData>,
-    pub(crate) log_requests: HashMap<strop_core::id::DocumentId, crate::reducers::git::LogRequest>,
-    pub(crate) card_request: Option<strop_core::worker::Ticket<crate::reducers::git::CardKey>>,
-    pub(crate) dive_requests: HashMap<
-        strop_core::id::DocumentId,
-        strop_core::worker::Ticket<crate::reducers::git::DiveKey>,
-    >,
-    pub(crate) git_work: git_work::GitWork,
+    pub(crate) git: git_work::GitState,
     pub(crate) mode: Mode,
     pub(crate) cmdline: cmdline::Cmdline,
-    /// The input walker (0008 stage 2): typed parser state for
-    /// counts/registers/operators/prefixes — pending stays for the
-    /// free-text lines only.
-    pub(crate) walker: input::Walker,
-    /// What an Insert session keeps: snippet, block insert, replay, count and
-    /// the keys beyond typing (#501, `docs/specs/state.md` E-insert).
-    pub(crate) insert_session: insert_session::InsertSession,
-    /// The places a command goes back to: marks, `gv`, `gi`, the `g;` walk, the
-    /// undo browser and occurrence sessions (#501, `docs/specs/state.md` E-edit).
-    pub(crate) places: places::Places,
-    /// What the repeat keys replay: `.`, `;`, `n`, `@`, and the registers
-    /// they read (#501, `docs/specs/state.md` E-repeat).
-    pub(crate) repeat: repeat::Repeat,
+    pub(crate) editing: editing::EditingState,
     /// What only painting reads (#501 group 2, `docs/specs/state.md`): never
     /// read by a command.
     pub(crate) view: view_state::ViewState,
@@ -185,50 +157,24 @@ pub struct Editor {
     /// attaches forward through it.
     pub(crate) lane: Option<std::sync::Arc<dyn crate::editor::events::Lane>>,
     pub(crate) lsp_state: lsp::state::LspState,
-    pub(crate) picker: Option<picker::PickerGlue>,
-    pub(crate) retained_search: Option<picker::PickerGlue>,
-    pub(crate) picker_ranking: picker::ranking::State,
+    pub(crate) picker: picker::PickerState,
     pub(crate) analysis: analysis::AnalysisState,
     pub(crate) shell: crate::reducers::shell::ShellState,
     pub(crate) cwd: PathBuf,
     /// Selected project contexts, keyed by exact filesystem namespace and root.
     pub(crate) workspaces: workspaces::WorkspaceRegistry,
-    /// Applied change plans and their receipts (0043); grouped undo reads it.
-    pub(crate) changes: changes::ChangeState,
-    pub(crate) review: changes::review::ReviewState,
-    /// Open source-backed collections by their buffer document (0044/0094).
-    pub(crate) collections: HashMap<strop_core::id::DocumentId, collections::Collection>,
-    /// A build waiting on background source loads (0044 v2).
-    pub(crate) collection_build: Option<collections::CollectionBuild>,
+    pub(crate) collect: collections::CollectState,
     /// MRU document order (most recent first); drives `Space b`.
     pub(crate) mru: Vec<strop_core::id::DocumentId>,
-    /// Git working surface state (M2).
-    pub(crate) git: Option<strop_git::GitContext>,
-    /// Preview file reads run on worker threads (0001 §3); results and
-    /// the in-flight set are drained in drain_picker.
-    pub(crate) preview_loads:
-        HashMap<strop_core::workspace::ResourceLocation, strop_core::worker::Load<PreviewKey>>,
-    /// The open blame card, if any.
-    pub(crate) blame_card: Option<strop_git::memory::BlameCard>,
-    /// Each full/range/tail document owns its own revision-checked gutter.
-    pub(crate) blame_gutters: HashMap<strop_core::id::DocumentId, BlameGutter>,
     /// Bumped on every buffer-list mutation; git jobs carry the
     /// generation they were spawned under so results for dead
     /// surfaces are dropped (0011 §2).
     pub(crate) generation: u64,
-    pub(crate) git_tx: git_memory::GitTx,
-    pub(crate) clipboard_write: Option<String>,
-    clipboard_out: Option<String>,
     /// Ctrl-L requests a full repaint (vim's redraw).
     pub(crate) needs_repaint: bool,
-    /// Worker-ticket admission counters (AR01 evidence).
-    clipboard: registers::ClipboardReads,
-    /// LSP server pool (0014 wave 2): one client per (workspace root,
-    /// server) — a rust file and a python file in one session get their
-    /// own servers. Diagnostics by path, hover card, open bookkeeping.
-    pub(crate) lsp_servers: Vec<crate::reducers::lsp::LspServer>,
+    /// Clipboard reads, staged writes, and output queue.
+    pub(crate) clipboard: registers::ClipboardReads,
     pub(crate) diagnostics: crate::world::DiagnosticsState,
-    pub(crate) hover_card: Option<lsp::hover::HoverCard>,
     /// Splits: the current tab page's panes, in reading order.
     /// Frontends read through [`Editor::panes`]/[`Editor::active_pane`]/
     /// [`Editor::layout`] and act through admitted actions (0056 AR02).
@@ -245,9 +191,6 @@ pub struct Editor {
     /// Shared state root for explicit trust and optional session persistence.
     pub(crate) state_dir: Option<PathBuf>,
     pub(crate) session_policy: crate::session::SessionPolicy,
-    /// Draft checkpoint/recovery (0056 AR04): durable dirty/scratch draft
-    /// bytes in private state storage — a different product from session.
-    pub(crate) recovery: recovery::RecoveryState,
 }
 
 /// The compiled query owns matching semantics for repeat, preview and highlighting.
@@ -273,7 +216,7 @@ impl Editor {
 
     pub fn set_clock(&mut self, clock: std::sync::Arc<dyn strop_core::clock::Clock>) {
         self.scheduler.set_clock(clock.clone());
-        self.git_work.clock.set(clock);
+        self.git.work.clock.set(clock);
     }
 
     /// Install the host worker thread runtime (#500).
@@ -332,7 +275,9 @@ impl Editor {
     /// Install the host local filesystem, watcher, and private-state port (#500).
     pub fn set_local_fs(&mut self, port: std::sync::Arc<dyn strop_core::fs::LocalFsPort>) {
         self.scheduler.port().set_local_fs(port.clone());
-        self.filesystem.set_local(namespace::LocalFs::new(port));
+        self.files
+            .filesystem
+            .set_local(namespace::LocalFs::new(port));
     }
 
     /// Install the host LSP config/probe/spawn port (#500).
@@ -347,7 +292,7 @@ impl Editor {
         self.scheduler.process_port = source.scheduler.process_port.clone();
         self.scheduler.lsp_host = source.scheduler.lsp_host.clone();
         self.scheduler.clock = source.scheduler.clock.clone();
-        self.set_local_fs(source.filesystem.local().port());
+        self.set_local_fs(source.files.filesystem.local().port());
         self.set_trace_sink(source.scheduler.trace_sink.clone());
         if !source.tape.is_replay() {
             self.tape = source.tape.clone();
@@ -356,9 +301,9 @@ impl Editor {
 
     /// Install the environment values the editor reads.
     pub fn set_host_env(&mut self, env: crate::effect::HostEnv) {
-        self.io.command_home = env.home.clone();
-        self.io.command_path = env.path;
-        self.filesystem.environment = strop_core::fs::Environment {
+        self.files.io.command_home = env.home.clone();
+        self.files.io.command_path = env.path;
+        self.files.filesystem.environment = strop_core::fs::Environment {
             home: env.home,
             data_home: env.data_home,
         };
@@ -367,7 +312,7 @@ impl Editor {
     /// A replacement headless buffer keeps the workers' roots, not the
     /// previous editor's answers to `env.home` and `env.path`.
     pub fn inherit_worker_roots(&mut self, source: &Self) {
-        self.filesystem.environment = source.filesystem.environment.clone();
+        self.files.filesystem.environment = source.files.filesystem.environment.clone();
     }
 
     /// Pure construction. Native services start explicitly after forensic seeding.
@@ -427,41 +372,20 @@ impl Editor {
         };
         Self {
             docs,
-            io: io::IoState::new(engine_sender.clone()),
-            remote: remote_state,
-            directories: directory::DirectoryState::default(),
-            filesystem: filesystem::FsState::default(),
-            remote_completion: ex::complete::paths::RemoteCompletionState::new(
-                engine_sender.clone(),
-            ),
+            files: files_state::FileState::new(remote_state, engine_sender.clone()),
             completion: completion::CompletionState::default(),
-            notify: notify::NotifyState::default(),
-            picker_ranking: picker::ranking::State::default(),
             analysis: analysis::AnalysisState::new(engine_sender.clone()),
             shell: crate::reducers::shell::ShellState::default(),
             scheduler,
             focus_epoch: 0,
             finishing: false,
             tape,
-            git_view: strop_core::worker::WorkerId::new(0),
-            git_discovery: strop_core::worker::Load::Idle,
-            hunk_load: strop_core::worker::Load::Idle,
-            hunk_snapshot: None,
-            log_requests: HashMap::new(),
-            card_request: None,
-            dive_requests: HashMap::new(),
-            git_work: git_work::GitWork::default(),
+            git: git_work::GitState::new(git_tx),
             mru: vec![current],
-            changes: changes::ChangeState::default(),
-            review: changes::review::ReviewState::new(engine_sender.clone()),
-            collections: HashMap::new(),
-            collection_build: None,
+            collect: collections::CollectState::new(engine_sender.clone()),
             mode: Mode::Normal,
-            insert_session: insert_session::InsertSession::default(),
-            places: places::Places::default(),
-            repeat: repeat::Repeat::default(),
+            editing: editing::EditingState::default(),
             cmdline: cmdline::Cmdline::default(),
-            walker: input::Walker::new(),
             view: view_state::ViewState::new(),
             message: String::new(),
             feedback: feedback::FeedbackStore::default(),
@@ -469,8 +393,7 @@ impl Editor {
             view_rows: 24,
             lane: None,
             lsp_state: lsp::state::LspState::new(engine_sender.clone()),
-            picker: None,
-            retained_search: None,
+            picker: picker::PickerState::default(),
             workspaces: {
                 let mut registry = workspaces::WorkspaceRegistry::default();
                 let Ok(_) = registry
@@ -481,26 +404,16 @@ impl Editor {
                 registry
             },
             cwd,
-            blame_gutters: HashMap::new(),
             generation: 0,
-            git: None,
-            blame_card: None,
-            git_tx,
             needs_repaint: false,
-            clipboard_write: None,
-            clipboard_out: None,
-            preview_loads: HashMap::new(),
-            lsp_servers: Vec::new(),
-            clipboard: registers::ClipboardReads::new(engine_sender.clone()),
+            clipboard: registers::ClipboardReads::new(engine_sender),
             diagnostics: crate::world::DiagnosticsState::default(),
-            hover_card: None,
             panes: vec![Pane::fresh(current, jumps)],
             active_pane: 0,
             tabs: crate::world::tabs::Tabs::default(),
             config: crate::config::Config::default(),
             state_dir: None,
             session_policy: crate::session::SessionPolicy::Automatic,
-            recovery: recovery::RecoveryState::new(engine_sender),
         }
     }
 
@@ -523,7 +436,7 @@ impl Editor {
                 self.analysis.resolution.staged.push_back(
                     resolution::DeferredInput::GeneratedKey {
                         key,
-                        depth: self.repeat.macro_depth,
+                        depth: self.editing.repeat.macro_depth,
                     },
                 );
             } else {
@@ -556,10 +469,10 @@ impl Editor {
         }
         self.check_stage_override(key);
         self.cancel_pending_hover();
-        if let Some(build) = self.collection_build.as_mut() {
+        if let Some(build) = self.collect.build.as_mut() {
             build.focus_on_ready = false;
         }
-        if let Some(preparing) = self.review.preparing.as_mut() {
+        if let Some(preparing) = self.collect.review.preparing.as_mut() {
             preparing.focus_ready = false;
         }
         self.revoke_shell_focus();
@@ -569,7 +482,7 @@ impl Editor {
         if key == Key::Esc
             && self.mode == Mode::Normal
             && !self.cmdline.is_open()
-            && self.review.preparing.is_some()
+            && self.collect.review.preparing.is_some()
         {
             self.review_cancel_pub();
             return;
@@ -585,14 +498,15 @@ impl Editor {
         // replay is exactly the live stream. Keys a macro or `:normal`
         // feeds are its expansion, not typing (Vim): recording them made
         // `@a` inside `qa` replay itself without end.
-        if self.repeat.recording.is_some() && self.repeat.macro_depth == 0 {
-            let at_ground =
-                self.walker.is_ground() && !self.cmdline.is_open() && self.mode != Mode::Insert;
+        if self.editing.repeat.recording.is_some() && self.editing.repeat.macro_depth == 0 {
+            let at_ground = self.editing.walker.is_ground()
+                && !self.cmdline.is_open()
+                && self.mode != Mode::Insert;
             if at_ground && key == Key::Char('q') {
                 self.macro_stop();
                 return;
             }
-            if let Some(recording) = self.repeat.recording.as_mut() {
+            if let Some(recording) = self.editing.repeat.recording.as_mut() {
                 recording.keys.push(key);
             }
         }
@@ -604,6 +518,7 @@ impl Editor {
     /// the block cursor for it. The command line has no Normal mode.
     pub fn input_normal(&self) -> bool {
         self.picker
+            .active
             .as_ref()
             .is_some_and(|g| g.picker.input_normal())
     }
@@ -638,7 +553,7 @@ impl Drop for Editor {
         // One shutdown boundary, including headless errors and terminal failures.
         self.scheduler
             .cancel_all(strop_core::worker::CancelReason::Shutdown);
-        for server in std::mem::take(&mut self.lsp_servers) {
+        for server in std::mem::take(&mut self.lsp_state.servers) {
             if let Some(client) = server.client {
                 client.shutdown();
                 client.wait(Duration::from_millis(500));

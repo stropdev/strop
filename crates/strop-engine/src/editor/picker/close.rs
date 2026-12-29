@@ -17,7 +17,9 @@ pub(super) fn report(editor: &mut Editor, kind: EchoKind, text: String) {
 }
 
 pub(super) fn selected(editor: &mut Editor) {
-    let Some(glue) = &editor.picker else { return };
+    let Some(glue) = &editor.picker.active else {
+        return;
+    };
     let picker = &glue.picker;
     if glue.rank_pending.is_some() || picker.error.is_some() || glue.query_diagnosed() {
         return;
@@ -36,7 +38,7 @@ pub(super) fn selected(editor: &mut Editor) {
         return;
     };
     let name = &item.text;
-    let dirty = doc.buf().is_dirty() && !editor.collections.contains_key(&id);
+    let dirty = doc.buf().is_dirty() && !editor.collect.collections.contains_key(&id);
     if dirty {
         let action = if doc.buf().readonly {
             "open it"
@@ -64,7 +66,7 @@ pub(super) fn selected(editor: &mut Editor) {
     // :bd of the final clean document normally exits. Here the list is a
     // continuing interaction, so give the window a buffer to return to.
     if editor.docs.len() == 1 {
-        if editor.filesystem.unconfirmed() > 0 {
+        if editor.files.filesystem.unconfirmed() > 0 {
             report(
                 editor,
                 EchoKind::Warning,
@@ -93,7 +95,7 @@ pub(super) fn selected(editor: &mut Editor) {
     if editor.docs.get(id).is_some() || editor.should_quit {
         return;
     }
-    let Some(glue) = editor.picker.as_mut() else {
+    let Some(glue) = editor.picker.active.as_mut() else {
         return;
     };
     let mut fresh = Picker::new(kind, Vec::new(), false);
@@ -105,7 +107,7 @@ pub(super) fn selected(editor: &mut Editor) {
     next.file_root = root;
     editor.set_picker(next);
     editor.picker_input_changed();
-    if let Some(glue) = &mut editor.picker {
+    if let Some(glue) = &mut editor.picker.active {
         glue.picker.set_close_index(Some(index));
         report(editor, EchoKind::Message, format!("closed {name}"));
     }

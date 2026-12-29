@@ -167,7 +167,7 @@ impl RemoteCompletionState {
 
 impl Editor {
     fn revoke_path_completion(&mut self) {
-        if let Some(old) = self.remote_completion.pending.take() {
+        if let Some(old) = self.files.remote_completion.pending.take() {
             self.scheduler.cancel(old.request, CancelReason::Superseded);
         }
         self.cmdline.completion.listing = None;
@@ -175,7 +175,7 @@ impl Editor {
 
     pub(crate) fn invalidate_filesystem_completions(&mut self) {
         self.revoke_path_completion();
-        self.remote_completion.cache.clear();
+        self.files.remote_completion.cache.clear();
     }
 
     /// Complete the path argument at `[start, end)` of the body: from the
@@ -277,7 +277,7 @@ impl Editor {
                 ..
             } => match RemoteFile::parse(&format!("ssh://{authority}{directory}")) {
                 Ok(file) => {
-                    let fallback = self.remote_completion.cached(&file.to_string());
+                    let fallback = self.files.remote_completion.cached(&file.to_string());
                     (Some(file), fallback)
                 }
                 Err(error) => {
@@ -316,7 +316,7 @@ impl Editor {
             request,
             key: key.clone(),
         };
-        self.remote_completion.pending = Some(ticket.clone());
+        self.files.remote_completion.pending = Some(ticket.clone());
         self.cmdline.completion.listing = Some(listing);
         self.message = "completing…".into();
         self.trace_record(strop_core::trace::EventKind::JobStarted, || {
@@ -328,8 +328,8 @@ impl Editor {
         let sources = HostSources::discover(self.host_home().as_deref());
         let history = self.remote_history();
         let client = self.remote_client();
-        let local = self.filesystem.local().clone();
-        let tx = self.remote_completion.tx.clone();
+        let local = self.files.filesystem.local().clone();
+        let tx = self.files.remote_completion.tx.clone();
         let key = ticket.key.clone();
         let job = crate::effect::EngineJob::spawning(
             "remote.completion",
@@ -376,7 +376,7 @@ impl Editor {
         if !self.end_engine_ticket(event.ticket.request, &event.outcome) {
             return;
         }
-        if self.remote_completion.pending.as_ref() != Some(&event.ticket) {
+        if self.files.remote_completion.pending.as_ref() != Some(&event.ticket) {
             self.trace_record(
                 strop_core::trace::EventKind::JobRejected,
                 || serde_json::json!({"service":"remote-completion","reason":"superseded"}),
@@ -384,7 +384,7 @@ impl Editor {
             return;
         }
         let ticket = event.ticket;
-        self.remote_completion.pending = None;
+        self.files.remote_completion.pending = None;
         if !self.completion_prompt_fresh(&ticket.key) {
             self.trace_record(
                 strop_core::trace::EventKind::JobRejected,
@@ -400,7 +400,8 @@ impl Editor {
                 listed_directory,
             }) => {
                 if let Some(directory) = &listed_directory {
-                    self.remote_completion
+                    self.files
+                        .remote_completion
                         .store_cache(directory.clone(), items.clone());
                 }
                 if items.is_empty() {

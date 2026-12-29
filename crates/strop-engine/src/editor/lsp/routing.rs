@@ -49,15 +49,20 @@ impl Editor {
         self.lsp_reply_arrived(&event);
         match event {
             LspEvent::Ready { server, name } => {
-                if let Some(index) = self.lsp_servers.iter().position(|owner| owner.id == server) {
+                if let Some(index) = self
+                    .lsp_state
+                    .servers
+                    .iter()
+                    .position(|owner| owner.id == server)
+                {
                     self.clear_lsp_failure(server);
-                    self.lsp_servers[index].ready = true;
+                    self.lsp_state.servers[index].ready = true;
                     self.lsp_initialized(server, &Outcome::Success(()));
                     let capable = self.calls().observe_owned(
                         "lsp.document_symbol_capability",
                         &server,
                         || {
-                            self.lsp_servers[index]
+                            self.lsp_state.servers[index]
                                 .client
                                 .as_ref()
                                 .is_some_and(|c| c.caps().document_symbols())
@@ -101,7 +106,7 @@ impl Editor {
                 }
             }
             LspEvent::NotificationDropped { server, name, .. } => {
-                if self.lsp_servers.iter().any(|s| s.id == server) {
+                if self.lsp_state.servers.iter().any(|s| s.id == server) {
                     self.message = format!(
                         "lsp: {name}: a notification too large to decode (over 512 MiB) was ignored"
                     );
@@ -114,7 +119,7 @@ impl Editor {
                 }
             }
             LspEvent::ServerMessage { server, name, text } => {
-                if self.lsp_servers.iter().any(|s| s.id == server) {
+                if self.lsp_state.servers.iter().any(|s| s.id == server) {
                     self.message = format!("lsp: {name}: {text}");
                 } else {
                     trace::services::rejected(
@@ -275,6 +280,7 @@ impl Editor {
             } => {
                 let owns = self
                     .picker
+                    .active
                     .as_mut()
                     .filter(|g| g.wsymbols_generation == generation)
                     .and_then(|g| g.wsources.get_mut(&server))
@@ -290,6 +296,7 @@ impl Editor {
             } => {
                 let live = self
                     .picker
+                    .active
                     .as_mut()
                     .filter(|g| g.wsymbols_generation == generation)
                     .and_then(|g| g.wsources.get_mut(&server))
@@ -373,7 +380,7 @@ impl Editor {
     }
 
     pub(crate) fn retire_workspace_symbol_source(&mut self, server: strop_lsp::ServerId) {
-        let Some(glue) = self.picker.as_mut() else {
+        let Some(glue) = self.picker.active.as_mut() else {
             return;
         };
         if glue.wsources.remove(&server).is_none() {
@@ -392,7 +399,7 @@ impl Editor {
     /// not-ready servers join on their `Ready` event.
     pub(crate) fn query_workspace_symbols(&mut self) {
         let (generation, query, scope) = {
-            let Some(glue) = self.picker.as_mut() else {
+            let Some(glue) = self.picker.active.as_mut() else {
                 return;
             };
             if glue.picker.kind != strop_picker::Kind::WorkspaceSymbols {
@@ -442,12 +449,12 @@ impl Editor {
                 };
             match admitted {
                 Some(Ok(encoding)) => {
-                    if let Some(glue) = self.picker.as_mut() {
+                    if let Some(glue) = self.picker.active.as_mut() {
                         glue.wsources.insert(attachment.server, (encoding, true));
                     }
                 }
                 Some(Err(refusal)) => {
-                    if let Some(glue) = self.picker.as_mut() {
+                    if let Some(glue) = self.picker.active.as_mut() {
                         glue.partial_coverage = true;
                         if refusal == strop_lsp::RequestRefusal::Unsupported {
                             glue.picker.warning = Some(format!(
@@ -532,6 +539,7 @@ impl Editor {
         // merge — the verified kernel's decision.
         let picker_live = self
             .picker
+            .active
             .as_ref()
             .filter(|glue| glue.picker.kind == strop_picker::Kind::WorkspaceSymbols)
             .is_some_and(|glue| {
@@ -559,7 +567,7 @@ impl Editor {
             return;
         };
         let calls: &dyn crate::effect::Calls = &*self.tape;
-        let Some(glue) = self.picker.as_mut() else {
+        let Some(glue) = self.picker.active.as_mut() else {
             return;
         };
         // Defer an early reply until file eligibility and child ownership
@@ -673,14 +681,14 @@ impl Editor {
                 }))
             })
             .collect::<Vec<_>>();
-        if let Some(glue) = self.picker.as_mut() {
+        if let Some(glue) = self.picker.active.as_mut() {
             glue.picker.append(items);
         }
         self.request_picker_ranking();
     }
 
     pub(crate) fn finish_workspace_symbols(&mut self) {
-        let Some(glue) = self.picker.as_mut() else {
+        let Some(glue) = self.picker.active.as_mut() else {
             return;
         };
         glue.ws_syntax_len = Some(glue.picker.items.len() - glue.picker.pinned_tail);

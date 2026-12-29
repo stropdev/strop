@@ -34,18 +34,25 @@ impl Editor {
                     .into(),
             );
         }
-        if self.filesystem.pending.as_ref().is_some_and(|proposal| {
-            proposal.ticket.key.origin == document && proposal.ticket.key.draft.is_some()
-        }) {
+        if self
+            .files
+            .filesystem
+            .pending
+            .as_ref()
+            .is_some_and(|proposal| {
+                proposal.ticket.key.origin == document && proposal.ticket.key.draft.is_some()
+            })
+        {
             self.retire_filesystem_review("filename draft discarded");
         }
         if self
+            .files
             .filesystem
             .preparing
             .as_ref()
             .is_some_and(|ticket| ticket.key.origin == document && ticket.key.draft.is_some())
         {
-            if let Some(ticket) = self.filesystem.preparing.take() {
+            if let Some(ticket) = self.files.filesystem.preparing.take() {
                 if let Some(handle) = self.scheduler.handles.remove(&ticket.request) {
                     handle.cancel(worker::CancelReason::Dismissed);
                 }
@@ -106,8 +113,8 @@ impl Editor {
             }),
         };
         let text = self.doc(document).buf().snapshot();
-        let environment = self.filesystem.environment.clone();
-        let local = self.filesystem.local().clone();
+        let environment = self.files.filesystem.environment.clone();
+        let local = self.files.filesystem.local().clone();
         let client = self.remote_client();
         self.start_filesystem_preparation(key, move |token| {
             let work = || -> Result<PreparedFilesystem, String> {
@@ -180,6 +187,7 @@ impl Editor {
         unconfirmed: bool,
     ) {
         let published: std::collections::HashSet<_> = self
+            .files
             .filesystem
             .history
             .iter()

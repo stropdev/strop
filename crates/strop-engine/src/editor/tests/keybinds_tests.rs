@@ -242,7 +242,7 @@ fn grep_respawns_reach_the_production_event_source() {
         match rx.recv_timeout(std::time::Duration::from_millis(200)) {
             Ok(ev) => {
                 e.handle_app_event(ev);
-                let glue = e.picker.as_ref().unwrap();
+                let glue = e.picker.active.as_ref().unwrap();
                 saw_hit = saw_hit
                     || glue
                         .picker
@@ -258,11 +258,11 @@ fn grep_respawns_reach_the_production_event_source() {
     assert!(saw_hit, "grep results arrived through Event");
     assert!(done, "the stream completed");
     // a superseded request's messages are dropped at the handler
-    let before = e.picker.as_ref().unwrap().picker.rows.len();
+    let before = e.picker.active.as_ref().unwrap().picker.rows.len();
     let stale = strop_core::worker::Ticket {
         request: strop_core::worker::WorkerId::new(u64::MAX), // never allocated
         key: crate::editor::picker::PickerKey {
-            picker: e.picker.as_ref().unwrap().id,
+            picker: e.picker.active.as_ref().unwrap().id,
             cwd: e.cwd.clone(),
         },
     };
@@ -280,7 +280,7 @@ fn grep_respawns_reach_the_production_event_source() {
             ),
         },
     ));
-    assert_eq!(e.picker.as_ref().unwrap().picker.rows.len(), before);
+    assert_eq!(e.picker.active.as_ref().unwrap().picker.rows.len(), before);
 }
 
 #[test]
@@ -337,7 +337,7 @@ fn edits_map_marks_jumps_and_other_panes() {
     e.feed_text("ggOheader");
     e.feed(strop_core::frontend_input::Key::Esc);
     // the mark moved from line 1 to line 2
-    let (_, mpos) = e.places.marks[&'a'];
+    let (_, mpos) = e.editing.places.marks[&'a'];
     assert_eq!(e.buf().line_of(mpos), 2);
     // pane 2's cursor tracked the edit: still on TARGET (line 2 now)
     let pane2 = &e.panes[1];

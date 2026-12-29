@@ -74,11 +74,13 @@ impl Editor {
             TypedAction::VerifySave { document, revision } => {
                 self.docs.get(*document).is_some()
                     && self
+                        .files
                         .io
                         .store_attempt(*document)
                         .is_some_and(|attempt| attempt.revision == *revision)
-                    && !self.io.save_pending_for(*document)
+                    && !self.files.io.save_pending_for(*document)
                     && !self
+                        .files
                         .filesystem
                         .blocks_namespace(&strop_core::workspace::Filesystem::Local)
             }
@@ -86,7 +88,7 @@ impl Editor {
                 operation,
                 incarnation,
             } => {
-                if self.remote.control_pending() {
+                if self.files.remote.control_pending() {
                     return false;
                 }
                 match operation {
@@ -110,10 +112,10 @@ impl Editor {
         }
         let remote = matches!(&document.source, DocumentSource::Remote(_));
         if remote {
-            !self.remote.writes.pending_for(retry.document)
+            !self.files.remote.writes.pending_for(retry.document)
         } else {
-            !self.io.save_pending_for(retry.document)
-                && self.io.store_attempt(retry.document).is_none()
+            !self.files.io.save_pending_for(retry.document)
+                && self.files.io.store_attempt(retry.document).is_none()
         }
     }
 

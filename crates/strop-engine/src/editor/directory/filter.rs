@@ -61,13 +61,14 @@ impl Editor {
     }
     pub(crate) fn cancel_directory_filter(&mut self, document: DocumentId) {
         let requests: Vec<_> = self
+            .files
             .directories
             .filters
             .iter()
             .filter_map(|(&request, key)| (key.document == document).then_some(request))
             .collect();
         for request in requests {
-            self.directories.filters.remove(&request);
+            self.files.directories.filters.remove(&request);
             if let Some(handle) = self.scheduler.handles.remove(&request) {
                 handle.cancel(CancelReason::Superseded);
             }
@@ -78,10 +79,10 @@ impl Editor {
         if !self.end_engine_ticket(request, &completion.outcome) {
             return;
         }
-        if self.directories.filters.get(&request) != Some(&completion.ticket.key) {
+        if self.files.directories.filters.get(&request) != Some(&completion.ticket.key) {
             return;
         }
-        self.directories.filters.remove(&request);
+        self.files.directories.filters.remove(&request);
         let key = completion.ticket.key;
         if self.finishing
             || self.docs.get(key.document).is_none_or(|doc| {

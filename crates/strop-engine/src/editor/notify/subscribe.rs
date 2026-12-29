@@ -153,7 +153,7 @@ impl Editor {
     /// Only registration is pending. The worker owns the manager from the
     /// recursive registration walk through the last poll.
     pub(crate) fn start_notifications(&mut self) {
-        if self.finishing || self.notify.subscribing() || self.notify.push_coverage() {
+        if self.finishing || self.files.notify.subscribing() || self.files.notify.push_coverage() {
             return;
         }
         let id = match self.scheduler.issue(Scope::Session, Class::Read) {
@@ -163,7 +163,7 @@ impl Editor {
                 return;
             }
         };
-        self.notify.starting = Some(id);
+        self.files.notify.starting = Some(id);
         // A new manager can reuse the same native identity. Give each launch
         // its own queue so late hints, overflow and failures stay retired.
         let trace_sink = self.trace_sink();
@@ -171,11 +171,11 @@ impl Editor {
         if let Some(lane) = &self.lane {
             queue.connect(lane.clone());
         }
-        self.notify.queue = queue.clone();
+        self.files.notify.queue = queue.clone();
         let report = queue.clone();
         let scope = ResourceLocation::local(self.cwd.clone());
         let recorded = scope.clone();
-        let local = self.filesystem.local().clone();
+        let local = self.files.filesystem.local().clone();
         let job = EngineJob::worker(
             "notify.start",
             &recorded,
@@ -199,14 +199,14 @@ impl Editor {
     /// Finish can race registration. No wake is owed once the view closes,
     /// so cancel and end the slot here rather than waiting for a drain.
     pub(crate) fn stop_notifications(&mut self) {
-        if let Some(id) = self.notify.starting.take() {
+        if let Some(id) = self.files.notify.starting.take() {
             debug_assert!(self.finishing);
             self.scheduler.cancel(id, CancelReason::Shutdown);
             let cancelled = Outcome::<()>::Cancelled(CancelReason::Shutdown);
             self.end_engine_ticket(id, &cancelled);
         }
-        self.notify.actor = None;
-        self.notify.subscription = None;
-        self.notify.root = None;
+        self.files.notify.actor = None;
+        self.files.notify.subscription = None;
+        self.files.notify.root = None;
     }
 }

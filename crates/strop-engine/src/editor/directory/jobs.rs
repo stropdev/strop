@@ -34,10 +34,10 @@ impl Editor {
             request,
             key: key.clone(),
         };
-        self.directories.filters.insert(request, key);
+        self.files.directories.filters.insert(request, key);
         let client = self.remote_client();
-        let local = self.filesystem.local().clone();
-        let tx = self.io.tx.clone();
+        let local = self.files.filesystem.local().clone();
+        let tx = self.files.io.tx.clone();
         let recorded = ticket.key.clone();
         let job = crate::effect::EngineJob::worker(
             "directory.update",

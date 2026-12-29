@@ -85,7 +85,7 @@ impl Editor {
         force: bool,
         close: bool,
     ) -> Result<WorkerId, String> {
-        if self.remote.writes.pending.contains_key(&document) {
+        if self.files.remote.writes.pending.contains_key(&document) {
             return Err("write already in progress".into());
         }
         if self.remote_refresh_pending(document) {
@@ -135,17 +135,21 @@ impl Editor {
                 target,
             },
         };
-        self.remote.writes.pending.insert(document, ticket.clone());
+        self.files
+            .remote
+            .writes
+            .pending
+            .insert(document, ticket.clone());
         self.message = "saving".into();
         match self.tape.request("remote.write", &(&ticket, bytes.len())) {
             Ok(false) => return Ok(request),
             Ok(true) => {}
             Err(error) => {
-                self.remote.writes.pending.remove(&document);
+                self.files.remote.writes.pending.remove(&document);
                 return Err(format!("remote write replay diverged: {error}"));
             }
         }
-        let sender = self.io.tx.clone();
+        let sender = self.files.io.tx.clone();
         let client = self.remote_client();
         let destination = ticket.key.file.clone();
         let expect = ticket.key.expect;
@@ -177,10 +181,10 @@ impl Editor {
     ) {
         let key = completion.ticket.key.clone();
         let document = key.document;
-        if self.remote.writes.pending.get(&document) != Some(&completion.ticket) {
+        if self.files.remote.writes.pending.get(&document) != Some(&completion.ticket) {
             return;
         }
-        self.remote.writes.pending.remove(&document);
+        self.files.remote.writes.pending.remove(&document);
         self.scheduler.handles.remove(&completion.ticket.request);
         let result = match completion.outcome {
             Outcome::Success(_) if key.copy => {
@@ -241,11 +245,11 @@ impl Editor {
     }
 
     pub(crate) fn remote_write_blocks_refresh(&self, document: DocumentId) -> bool {
-        self.remote.writes.pending.contains_key(&document)
+        self.files.remote.writes.pending.contains_key(&document)
     }
 
     pub(crate) fn cancel_remote_write(&mut self, document: DocumentId) {
-        if let Some(ticket) = self.remote.writes.pending.get(&document) {
+        if let Some(ticket) = self.files.remote.writes.pending.get(&document) {
             if let Some(handle) = self.scheduler.handles.remove(&ticket.request) {
                 handle.cancel(CancelReason::Dismissed);
             }
@@ -254,7 +258,7 @@ impl Editor {
 
     /// A closed document's save in flight is abandoned with it.
     pub(crate) fn drop_remote_write(&mut self, document: DocumentId) {
-        if let Some(ticket) = self.remote.writes.pending.remove(&document) {
+        if let Some(ticket) = self.files.remote.writes.pending.remove(&document) {
             if let Some(handle) = self.scheduler.handles.remove(&ticket.request) {
                 handle.cancel(CancelReason::OwnerClosed);
             }
@@ -266,7 +270,8 @@ impl Editor {
     }
 
     pub(crate) fn remote_write_pending(&self, request: WorkerId) -> bool {
-        self.remote
+        self.files
+            .remote
             .writes
             .pending
             .values()
@@ -277,7 +282,8 @@ impl Editor {
         if self.docs.is_empty() {
             return None;
         }
-        self.remote
+        self.files
+            .remote
             .writes
             .pending
             .contains_key(&self.current())

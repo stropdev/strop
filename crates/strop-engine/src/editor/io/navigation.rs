@@ -6,6 +6,7 @@ use strop_core::worker::CancelReason;
 impl Editor {
     pub(crate) fn cancel_lsp_open_from(&mut self, document: DocumentId) {
         if self
+            .files
             .io
             .navigation
             .as_ref()
@@ -14,7 +15,7 @@ impl Editor {
                     .as_ref()
                     .is_none_or(|visit| visit.reference_step_root().is_none())
             })
-            .and_then(|nav| self.io.open.get(&nav.request))
+            .and_then(|nav| self.files.io.open.get(&nav.request))
             .is_some_and(|key| {
                 matches!(&key.intent, OpenIntent::LspLocation { context, .. }
                 if context.stamp.document == document)
@@ -73,10 +74,11 @@ impl Editor {
     /// to switch files after the user has moved on to another command.
     pub(in crate::editor) fn cancel_jump_open(&mut self) {
         if self
+            .files
             .io
             .navigation
             .as_ref()
-            .and_then(|nav| self.io.open.get(&nav.request))
+            .and_then(|nav| self.files.io.open.get(&nav.request))
             .is_some_and(|key| matches!(key.intent, OpenIntent::Jump(_)))
         {
             self.cancel_open(CancelReason::Superseded);
@@ -85,10 +87,10 @@ impl Editor {
 
     /// Revoke before signalling; queued success can no longer own navigation.
     pub(crate) fn cancel_open(&mut self, reason: CancelReason) -> bool {
-        let Some(super::Navigation { request, .. }) = self.io.navigation.take() else {
+        let Some(super::Navigation { request, .. }) = self.files.io.navigation.take() else {
             return false;
         };
-        self.io.open.remove(&request);
+        self.files.io.open.remove(&request);
         if let Some(handle) = self.scheduler.handles.remove(&request) {
             handle.cancel(reason);
         }

@@ -46,11 +46,11 @@ CYCLE_LINES = 138
 CYCLE_MEMBERS: list[str] = [
     "config",
 ]
-LONG_FUNCTIONS = 119
+LONG_FUNCTIONS = 118
 LONG_FUNCTION_LINES = 100
 PANIC_SITES = 16  # unwrap() / expect( / panic!
 UNREACHABLE_SITES = 12
-EDITOR_FIELDS = 65
+EDITOR_FIELDS = 35
 EDITOR_IMPL_BLOCKS = 141
 # ---------------------------------------------------------------------------------
 

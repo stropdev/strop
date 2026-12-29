@@ -109,7 +109,7 @@ fn moving_the_cursor_revokes_a_pending_hover() {
     let context = arm(&mut editor, 0, RequestKind::Hover, PositionEncoding::Utf8);
     editor.feed(Key::Char('l'));
     hover(&mut editor, context, "old cursor documentation");
-    assert!(editor.hover_card.is_none());
+    assert!(editor.lsp_state.hover_card.is_none());
 }
 
 #[test]
@@ -139,7 +139,7 @@ fn equal_revision_documents_do_not_share_hover_ownership() {
     assert_eq!(old.stamp.revision, new.stamp.revision);
     assert_ne!(old.stamp.document, new.stamp.document);
     hover(&mut e, old, "wrong document");
-    assert!(e.hover_card.is_none());
+    assert!(e.lsp_state.hover_card.is_none());
     hover(&mut e, new, "right document");
     assert_eq!(e.hover_card(), Some("right document"));
 }
@@ -155,7 +155,7 @@ fn a_hover_card_arriving_mid_insert_swallows_no_keystroke() {
     e.fixture_set_hover_card(Some("late answer".into()))
         .unwrap();
     e.feed(Key::Esc);
-    assert!(e.hover_card.is_none(), "card dismissed");
+    assert!(e.lsp_state.hover_card.is_none(), "card dismissed");
     assert_eq!(
         e.mode,
         crate::editor::Mode::Normal,
@@ -166,7 +166,7 @@ fn a_hover_card_arriving_mid_insert_swallows_no_keystroke() {
     e.fixture_set_hover_card(Some("late again".into())).unwrap();
     e.feed_text("z");
     assert_eq!(e.buf().text().to_string(), "za\n");
-    assert!(e.hover_card.is_none());
+    assert!(e.lsp_state.hover_card.is_none());
 }
 
 #[test]
@@ -207,7 +207,7 @@ fn close_reopen_same_path_rejects_old_incarnation_reply() {
     assert_ne!(old.stamp.document, new.stamp.document);
     assert_eq!(old.stamp.revision, new.stamp.revision);
     hover(&mut e, old, "closed document");
-    assert!(e.hover_card.is_none());
+    assert!(e.lsp_state.hover_card.is_none());
     hover(&mut e, new, "fresh document");
     assert_eq!(e.hover_card(), Some("fresh document"));
     assert_eq!(e.buf().text().to_string(), "externally replaced content\n");
@@ -223,7 +223,7 @@ fn old_server_reply_is_not_accepted_by_replacement_binding() {
         .unwrap()
         .server = ServerId::new(8);
     hover(&mut e, old, "dead connection");
-    assert!(e.hover_card.is_none());
+    assert!(e.lsp_state.hover_card.is_none());
 }
 
 /// A cpp binding at a custom root, mirroring arm().
@@ -283,7 +283,7 @@ fn server_message_reaches_the_modeline_from_its_owner() {
     let mut e = editor("a\n");
     e.fixture_path(Some(PathBuf::from("/workspace/origin.rs")));
     let server = ServerId::new(6);
-    e.lsp_servers.push(LspServer {
+    e.lsp_state.servers.push(LspServer {
         id: server,
         name: "pyright".into(),
         language: "python".into(),
@@ -311,7 +311,7 @@ fn server_message_reaches_the_modeline_from_its_owner() {
 fn a_dropped_notification_is_said_for_its_owner_only() {
     let mut e = editor("a\n");
     let server = ServerId::new(6);
-    e.lsp_servers.push(LspServer {
+    e.lsp_state.servers.push(LspServer {
         id: server,
         name: "pyright".into(),
         language: "python".into(),
@@ -367,7 +367,7 @@ mod warm_up;
 
 fn owned_server(e: &mut Editor, id: u64) -> ServerId {
     let server = ServerId::new(id);
-    e.lsp_servers.push(LspServer {
+    e.lsp_state.servers.push(LspServer {
         id: server,
         name: "pyright".into(),
         language: "python".into(),

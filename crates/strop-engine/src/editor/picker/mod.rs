@@ -51,6 +51,18 @@ pub use crate::effect::{PickerEvent, PickerId, PickerKey};
 
 pub(crate) use status::ProjectStatus;
 
+/// Consolidated Picker feature state (`#501`, RFC D3).
+#[derive(Default)]
+pub(crate) struct PickerState {
+    pub(crate) active: Option<PickerGlue>,
+    pub(crate) retained_search: Option<PickerGlue>,
+    pub(crate) ranking: ranking::State,
+    pub(crate) preview_loads: std::collections::HashMap<
+        strop_core::workspace::ResourceLocation,
+        Load<crate::reducers::picker::PreviewKey>,
+    >,
+}
+
 pub struct PickerGlue {
     pub picker: Picker,
     /// Normal-mode key sequences on the picker fields: counts, pending
@@ -347,9 +359,10 @@ impl Editor {
                 "kind":glue.picker.kind.title().trim(),"streaming":glue.picker.streaming,
             })
         });
-        self.picker = Some(glue);
+        self.picker.active = Some(glue);
         if self
             .picker
+            .active
             .as_ref()
             .is_some_and(|glue| glue.picker.kind != Kind::RemoteAddress)
         {
@@ -363,7 +376,7 @@ impl Editor {
     /// and cancel/forget the previews it owns (failed reads become
     /// retryable on reopen; retained successful bytes must be revalidated).
     pub fn close_picker(&mut self) {
-        let Some(mut glue) = self.picker.take() else {
+        let Some(mut glue) = self.picker.active.take() else {
             return;
         };
         glue.revoke(&mut self.scheduler, CancelReason::OwnerClosed);
@@ -380,7 +393,7 @@ impl Editor {
     }
 
     pub fn picker_open(&self) -> bool {
-        self.picker.is_some()
+        self.picker.active.is_some()
     }
 
     /// Cancel/forget every preview this picker instance owns. Running
@@ -390,7 +403,7 @@ impl Editor {
     fn revoke_picker_previews(&mut self, picker: PickerId) {
         let mut cancelled = Vec::new();
         let mut forgotten = Vec::new();
-        self.preview_loads.retain(|path, load| match load {
+        self.picker.preview_loads.retain(|path, load| match load {
             Load::Running(ticket) if ticket.key.picker == picker => {
                 cancelled.push(ticket.request);
                 false
@@ -414,7 +427,7 @@ impl Editor {
     /// A queued or already ranked row can outlive the inventory that
     /// supplied it. Check again at the action, not just on delivery.
     pub(crate) fn picker_inventory_retired(&mut self) -> bool {
-        let Some(glue) = self.picker.as_mut() else {
+        let Some(glue) = self.picker.active.as_mut() else {
             return false;
         };
         let current = match self
@@ -440,7 +453,11 @@ impl Editor {
         // Recheck on deferred delivery: the newly ranked row may be an
         // action rather than a place, or the query may have no results.
         if destination != OpenDestination::Current
-            && !self.picker.as_ref().is_some_and(PickerGlue::can_split)
+            && !self
+                .picker
+                .active
+                .as_ref()
+                .is_some_and(PickerGlue::can_split)
         {
             return;
         }
@@ -449,13 +466,14 @@ impl Editor {
         }
         if self
             .picker
+            .active
             .as_ref()
             .is_some_and(|glue| glue.picker.kind == Kind::RemoteAddress)
         {
             self.accept_remote_address();
             return;
         }
-        let Some(glue) = self.picker.as_mut() else {
+        let Some(glue) = self.picker.active.as_mut() else {
             return;
         };
         if matches!(glue.picker.kind, Kind::Files | Kind::Search) {
@@ -488,7 +506,7 @@ impl Editor {
         if glue.search_all_files() {
             let query = glue.picker.input.text().to_owned();
             self.open_picker(strop_picker::Listing::Files);
-            if let Some(glue) = self.picker.as_mut() {
+            if let Some(glue) = self.picker.active.as_mut() {
                 glue.picker.input.set_text(query);
                 self.picker_input_changed();
             }
@@ -520,7 +538,7 @@ impl Editor {
             self.close_picker();
             self.open_remote_address();
             if let Some(draft) = draft.filter(|draft| !draft.is_empty()) {
-                if let Some(glue) = self.picker.as_mut() {
+                if let Some(glue) = self.picker.active.as_mut() {
                     glue.picker.paste(&draft);
                 }
             }
@@ -699,7 +717,7 @@ impl Editor {
 
     /// The list settled: run what a key asked for while it was not.
     pub(crate) fn finish_pending_picker_accept(&mut self) {
-        let Some(glue) = self.picker.as_mut() else {
+        let Some(glue) = self.picker.active.as_mut() else {
             return;
         };
         if glue.rank_pending.is_some() {

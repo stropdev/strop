@@ -133,12 +133,12 @@ fn point(editor: &mut Editor, column: u16, row: u16) -> Option<hit::Hit> {
     if index != editor.active_pane {
         editor.focus_pane(index);
     }
-    editor.walker.clear();
+    editor.editing.walker.clear();
     if visual(editor) {
         editor.mode = Mode::Normal;
     }
     // a click is one cursor again (many-selections RFC, as built)
-    editor.places.selecting.occurrence = None;
+    editor.editing.places.selecting.occurrence = None;
     editor.sels_mut().collapse_extras();
     Some(hit)
 }
@@ -148,12 +148,12 @@ fn point(editor: &mut Editor, column: u16, row: u16) -> Option<hit::Hit> {
 /// neither.
 fn chrome_press(editor: &mut Editor, column: u16, row: u16) -> bool {
     if let Some(tab) = hit::tab_at(editor, column, row) {
-        editor.walker.clear();
+        editor.editing.walker.clear();
         super::tabs::go(editor, tab);
         return true;
     }
     if let Some(pane) = hit::title_at(editor, column, row) {
-        editor.walker.clear();
+        editor.editing.walker.clear();
         if visual(editor) {
             editor.mode = Mode::Normal;
         }
@@ -233,7 +233,7 @@ fn alt_press(editor: &mut Editor, column: u16, row: u16, clicks: u8) {
     ) else {
         return;
     };
-    editor.walker.clear();
+    editor.editing.walker.clear();
     let there = editor
         .sels()
         .extra_heads()
@@ -309,7 +309,7 @@ fn extend_to(editor: &mut Editor, column: u16, row: u16) {
     let Some(hit) = hit::hit_in(editor, index, column, row, top, true) else {
         return;
     };
-    editor.walker.clear();
+    editor.editing.walker.clear();
     select_to(editor, hit.byte);
 }
 

@@ -33,7 +33,11 @@ fn modal_names_review_cancel_and_apply_one_shared_filesystem_plan() {
     let draft_text = editor.buf().text().to_string();
     let draft_head = editor.head();
     command(&mut editor, ":w<cr>");
-    assert!(editor.filesystem.pending.is_some(), "{}", editor.message);
+    assert!(
+        editor.files.filesystem.pending.is_some(),
+        "{}",
+        editor.message
+    );
     command(&mut editor, "q");
     assert_eq!(editor.current(), document);
     assert!(editor.filename_draft(document).is_some_and(Draft::editable));
@@ -100,7 +104,14 @@ fn whole_entry_yank_paste_keeps_copy_provenance_without_text_inference() {
     );
     command(&mut editor, ":w<cr>");
     assert_eq!(
-        editor.filesystem.pending.as_ref().unwrap().batch.steps[0]
+        editor
+            .files
+            .filesystem
+            .pending
+            .as_ref()
+            .unwrap()
+            .batch
+            .steps[0]
             .intent
             .kind,
         OperationKind::Copy
@@ -124,11 +135,15 @@ fn delete_paste_and_history_restore_the_original_entry_identity() {
     let document = open_draft(&mut editor);
     editor.feed_text("ddp");
     command(&mut editor, ":w<cr>");
-    assert!(editor.filesystem.pending.is_none(), "{}", editor.message);
+    assert!(
+        editor.files.filesystem.pending.is_none(),
+        "{}",
+        editor.message
+    );
     assert_eq!(editor.current(), document);
     editor.feed_text("ccmoved.txt<esc>u<c-r>");
     command(&mut editor, ":w<cr>");
-    let proposal = editor.filesystem.pending.as_ref().unwrap();
+    let proposal = editor.files.filesystem.pending.as_ref().unwrap();
     assert_eq!(proposal.batch.steps.len(), 1);
     assert_eq!(proposal.batch.steps[0].intent.kind, OperationKind::Rename);
     command(&mut editor, "y");
@@ -150,12 +165,12 @@ fn ambiguous_join_refuses_then_undo_recovers_source_provenance() {
     let document = open_draft(&mut editor);
     editor.feed_text("J");
     command(&mut editor, ":w<cr>");
-    assert!(editor.filesystem.pending.is_none());
+    assert!(editor.files.filesystem.pending.is_none());
     assert!(editor.filename_draft(document).unwrap().error().is_some());
     editor.feed_text("u");
     assert!(editor.filename_draft(document).unwrap().error().is_none());
     command(&mut editor, ":w<cr>");
-    assert!(editor.filesystem.pending.is_none());
+    assert!(editor.files.filesystem.pending.is_none());
     assert_eq!(
         std::fs::read_to_string(root.path().join("a.txt")).unwrap(),
         "A\n"
@@ -180,7 +195,7 @@ fn refresh_keeps_edited_names_and_records_new_source_observations() {
     assert_eq!(editor.buf().text(), &before);
     assert!(editor.filename_draft(document).unwrap().latest.is_some());
     command(&mut editor, ":w<cr>");
-    assert!(editor.filesystem.pending.is_none());
+    assert!(editor.files.filesystem.pending.is_none());
     assert_eq!(editor.buf().text(), &before);
     assert_eq!(
         std::fs::read_to_string(root.path().join("a.txt")).unwrap(),
@@ -196,7 +211,14 @@ fn external_text_creates_a_name_not_a_copied_source() {
     editor.paste_bracketed("new.txt\n");
     command(&mut editor, ":w<cr>");
     assert_eq!(
-        editor.filesystem.pending.as_ref().unwrap().batch.steps[0]
+        editor
+            .files
+            .filesystem
+            .pending
+            .as_ref()
+            .unwrap()
+            .batch
+            .steps[0]
             .intent
             .kind,
         OperationKind::CreateFile
@@ -218,7 +240,7 @@ fn changing_several_whole_entries_refuses_then_undo_recovers_provenance() {
     editor.feed_text("2ccmerged.txt<esc>");
     assert!(editor.filename_draft(document).unwrap().error().is_some());
     command(&mut editor, ":w<cr>");
-    assert!(editor.filesystem.pending.is_none());
+    assert!(editor.files.filesystem.pending.is_none());
     editor.feed_text("u");
     assert!(editor.filename_draft(document).unwrap().error().is_none());
 }
@@ -231,7 +253,7 @@ fn changing_one_whole_entry_keeps_its_identity() {
     editor.feed_text("ccrenamed.txt<esc>");
     assert!(editor.filename_draft(document).unwrap().error().is_none());
     command(&mut editor, ":w<cr>");
-    let proposal = editor.filesystem.pending.as_ref().unwrap();
+    let proposal = editor.files.filesystem.pending.as_ref().unwrap();
     assert_eq!(proposal.batch.steps[0].intent.kind, OperationKind::Rename);
 }
 
@@ -251,6 +273,7 @@ fn ex_delete_and_a_counted_delete_keep_identity_through_a_put() {
     command(&mut editor, ":w<cr>");
     assert!(
         editor
+            .files
             .filesystem
             .pending
             .as_ref()
@@ -282,7 +305,7 @@ fn multi_cursor_put_of_file_rows_keeps_copy_provenance_per_cursor() {
     command(&mut editor, ":5s/a.txt/y.txt/<cr>");
     assert!(editor.filename_draft(document).unwrap().error().is_none());
     command(&mut editor, ":w<cr>");
-    let proposal = editor.filesystem.pending.as_ref().expect("a plan");
+    let proposal = editor.files.filesystem.pending.as_ref().expect("a plan");
     let copies = proposal
         .batch
         .steps

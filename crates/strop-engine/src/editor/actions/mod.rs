@@ -85,13 +85,14 @@ impl Editor {
         let code = self.lsp_serves(self.current());
         if entries.is_empty() && !code {
             if self
-                .git_work
+                .git
+                .work
                 .unmerged_hint
                 .as_ref()
                 .is_some_and(|path| self.buf().path.as_ref() == Some(path))
             {
                 self.refresh_hunks();
-                if matches!(&self.hunk_load, strop_core::worker::Load::Running(ticket) if self.hunk_key_current(&ticket.key))
+                if matches!(&self.git.hunk_load, strop_core::worker::Load::Running(ticket) if self.hunk_key_current(&ticket.key))
                 {
                     self.message =
                         "checking conflicts… reopen actions when the diff is ready".into();
@@ -116,7 +117,7 @@ impl Editor {
             .map(Entry::Review)
             .collect();
         if entries.is_empty() {
-            if let Some(result) = &self.review.result {
+            if let Some(result) = &self.collect.review.result {
                 entries.extend(result.choices(self).into_iter().map(Entry::Replacement));
             }
         }
@@ -175,6 +176,7 @@ impl Editor {
             Entry::Replacement(action) => action.title().into(),
             Entry::Folder(action) => action.title().into(),
             Entry::Code(index) => self
+                .collect
                 .changes
                 .pending_actions
                 .get(*index)
@@ -229,6 +231,7 @@ impl Editor {
         self.set_picker(super::picker::PickerGlue::diagnostics(picker));
         let Some(glue) = self
             .picker
+            .active
             .as_mut()
             .filter(|glue| glue.picker.kind == Kind::Actions)
         else {
@@ -249,6 +252,7 @@ impl Editor {
         let current = self.current();
         let Some(mut owner) = self
             .picker
+            .active
             .as_mut()
             .filter(|glue| {
                 glue.picker.kind == Kind::Actions
@@ -264,11 +268,11 @@ impl Editor {
         owner.awaiting_code = false;
         owner.entries.extend((0..actions.len()).map(Entry::Code));
         owner.entries.sort_by_key(Entry::rank);
-        self.changes.pending_actions = actions;
-        self.changes.pending_encoding = encoding;
+        self.collect.changes.pending_actions = actions;
+        self.collect.changes.pending_encoding = encoding;
         let items = self.action_items(&owner.entries);
         let empty = owner.entries.is_empty();
-        if let Some(glue) = self.picker.as_mut() {
+        if let Some(glue) = self.picker.active.as_mut() {
             glue.picker.streaming = false;
             glue.picker.clear_items();
             glue.picker.append(items);
@@ -284,7 +288,11 @@ impl Editor {
 
     /// Enter on a row: run it through its owner's own revalidation.
     pub(crate) fn accept_action(&mut self, index: usize) {
-        let owner = self.picker.as_mut().and_then(|glue| glue.actions.take());
+        let owner = self
+            .picker
+            .active
+            .as_mut()
+            .and_then(|glue| glue.actions.take());
         let fresh = owner.as_ref().is_some_and(|owner| {
             owner.document == self.current() && owner.stamp == self.action_stamp()
         });

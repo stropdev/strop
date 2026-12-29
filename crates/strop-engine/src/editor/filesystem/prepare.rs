@@ -6,7 +6,7 @@ impl Editor {
         key: FsKey,
         work: impl FnOnce(worker::CancelToken) -> Outcome<PreparedFilesystem> + Send + 'static,
     ) -> Result<(), String> {
-        if self.filesystem.pending() || self.filesystem.pending.is_some() {
+        if self.files.filesystem.pending() || self.files.filesystem.pending.is_some() {
             return Err("finish the current filesystem request or review first".into());
         }
         let request = self
@@ -15,9 +15,9 @@ impl Editor {
             .map_err(|error| error.message)?
             .id;
         let ticket = Ticket { request, key };
-        self.filesystem.preparing = Some(ticket.clone());
+        self.files.filesystem.preparing = Some(ticket.clone());
         self.message = "preparing the changes; nothing applied yet".into();
-        let tx = self.io.tx.clone();
+        let tx = self.files.io.tx.clone();
         let recorded = ticket.key.clone();
         let job = crate::effect::EngineJob::worker(
             "filesystem.prepare",

@@ -21,6 +21,7 @@ fn collecting_a_filtered_location_list_uses_only_its_visible_workset() {
     let (mut editor, _, _) = fixture();
     let items = editor
         .picker
+        .active
         .as_ref()
         .unwrap()
         .picker
@@ -50,7 +51,7 @@ fn stale_source_load_cannot_complete_a_newer_collection() {
     editor.open_picker(strop_picker::Listing::Search);
     editor.picker_items_fixture(vec![hit(&old, "OLD_SOURCE")]);
     editor.feed(strop_core::frontend_input::Key::CtrlO);
-    let old_owner = editor.collection_build.as_ref().unwrap().owner;
+    let old_owner = editor.collect.build.as_ref().unwrap().owner;
     editor.open_picker(strop_picker::Listing::Search);
     editor.picker_items_fixture(vec![hit(&new, "NEW_SOURCE")]);
     editor.feed(strop_core::frontend_input::Key::CtrlO);
@@ -69,7 +70,7 @@ fn stale_source_load_cannot_complete_a_newer_collection() {
         }
     }
     editor.handle_io(old_event.unwrap());
-    assert!(editor.collections.is_empty());
+    assert!(editor.collect.collections.is_empty());
     assert_eq!(
         editor.docs.len(),
         1,
@@ -96,7 +97,7 @@ fn a_collection_finishing_after_typing_does_not_steal_the_view() {
     assert_eq!(editor.current(), origin);
     assert_eq!(current_text(&editor), "user origin\n");
     assert_eq!(
-        editor.collections.len(),
+        editor.collect.collections.len(),
         1,
         "the requested collection is ready in buffers"
     );

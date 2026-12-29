@@ -46,7 +46,7 @@ fn stale_attach_completion_is_refused() {
         outcome: AttachDecision::Attached,
         layers: Vec::new(),
     });
-    assert!(e.lsp_servers.is_empty());
+    assert!(e.lsp_state.servers.is_empty());
     assert_eq!(
         e.lsp_state.attach.pending.get(&attach_key(&e, "rust")),
         Some(&current)
@@ -157,7 +157,7 @@ fn attach_skips_unknown_languages_without_discovery() {
     let mut e = editor("plain text\n");
     e.lsp_attach_document(e.current());
     assert!(e.lsp_state.attach.pending.is_empty());
-    assert!(e.lsp_servers.is_empty());
+    assert!(e.lsp_state.servers.is_empty());
 }
 
 #[test]
@@ -214,7 +214,7 @@ fn layer_diagnostic_survives_a_healthy_attach_and_ready() {
     });
     // the fallback server attached and the warning is visible with the
     // actual path
-    assert_eq!(e.lsp_servers.len(), 1);
+    assert_eq!(e.lsp_state.servers.len(), 1);
     assert_eq!(e.lsp_state.attach.attached.len(), 1);
     assert!(
         e.message.contains("/home/u/.config/strop/languages.toml"),
@@ -351,7 +351,7 @@ fn failed_server_event_names_the_command_and_removes_the_server() {
     let mut e = editor("a\n");
     e.fixture_path(Some(PathBuf::from("/workspace/origin.rs")));
     let server = ServerId::new(6);
-    e.lsp_servers.push(LspServer {
+    e.lsp_state.servers.push(LspServer {
         id: server,
         name: "pyright".into(),
         language: "python".into(),
@@ -370,7 +370,7 @@ fn failed_server_event_names_the_command_and_removes_the_server() {
     assert!(e.message.contains("failed"), "{}", e.message);
     assert!(e.message.contains(":explain"), "{}", e.message);
     assert!(!e.message.contains("npm i -g pyright"), "{}", e.message);
-    assert!(e.lsp_servers.is_empty());
+    assert!(e.lsp_state.servers.is_empty());
     assert_eq!(e.lsp_state.failures.len(), 1);
     assert!(e.lsp_state.failures[0]
         .reason
@@ -474,7 +474,7 @@ fn recovery_clears_only_its_owned_failure_scope() {
 
     // An owned Ready for the other scope clears its older server failure,
     // independently of the readiness cleanup exercised above.
-    e.lsp_servers.push(LspServer {
+    e.lsp_state.servers.push(LspServer {
         id: ServerId::new(33),
         name: "rust-two-new".into(),
         language: "rust".into(),

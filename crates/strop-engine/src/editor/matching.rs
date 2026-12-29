@@ -118,10 +118,10 @@ impl Editor {
         source: DocumentId,
         byte: usize,
     ) -> Option<usize> {
-        if !self.collections.contains_key(&doc) {
+        if !self.collect.collections.contains_key(&doc) {
             return (source == doc).then_some(byte);
         }
-        let collection = self.collections.get(&doc)?;
+        let collection = self.collect.collections.get(&doc)?;
         let source_buf = &self.docs.get(source)?.buf();
         let view_buf = &self.docs.get(doc)?.buf();
         let target_line = source_buf.line_of(byte.min(source_buf.len_bytes()));

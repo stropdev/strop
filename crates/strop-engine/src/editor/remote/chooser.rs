@@ -28,13 +28,13 @@ impl Editor {
         // Keep `Add a host…` visible under filtering.
         picker.pinned_tail = 1;
         self.set_picker(PickerGlue::diagnostics(picker));
-        let Some(picker) = self.picker.as_ref().map(|glue| glue.id) else {
+        let Some(picker) = self.picker.active.as_ref().map(|glue| glue.id) else {
             return;
         };
         let request = match self.scheduler.ids.allocate() {
             Ok(request) => request,
             Err(error) => {
-                if let Some(glue) = self.picker.as_mut() {
+                if let Some(glue) = self.picker.active.as_mut() {
                     glue.picker.streaming = false;
                     glue.picker.error = Some(error.message);
                 }
@@ -45,7 +45,7 @@ impl Editor {
             request,
             key: picker,
         };
-        self.remote.choices = Some(ticket.clone());
+        self.files.remote.choices = Some(ticket.clone());
         let state_dir = self.state_dir.clone();
         match self
             .tape
@@ -62,10 +62,10 @@ impl Editor {
             }
         }
         // The tape records the choices, not a separate `env.home` call.
-        let home = self.filesystem.environment.home.clone();
-        let local = self.filesystem.local().clone();
+        let home = self.files.filesystem.environment.home.clone();
+        let local = self.files.filesystem.local().clone();
         let client = self.remote_client();
-        let tx = self.io.tx.clone();
+        let tx = self.files.io.tx.clone();
         let runtime = self.scheduler.runtime();
         let handle = strop_core::worker::spawn_with(
             &*runtime,
@@ -84,13 +84,14 @@ impl Editor {
     }
 
     pub(super) fn remote_choices_done(&mut self, completion: Completion<PickerId, RemoteChoices>) {
-        if self.remote.choices.as_ref() != Some(&completion.ticket) {
+        if self.files.remote.choices.as_ref() != Some(&completion.ticket) {
             return;
         }
-        self.remote.choices = None;
+        self.files.remote.choices = None;
         self.scheduler.handles.remove(&completion.ticket.request);
         let Some(glue) = self
             .picker
+            .active
             .as_mut()
             .filter(|glue| glue.id == completion.ticket.key)
         else {
@@ -99,7 +100,7 @@ impl Editor {
         glue.picker.streaming = false;
         match completion.outcome {
             Outcome::Success(choices) => {
-                self.remote.discovery = HostDiscoverySummary {
+                self.files.remote.discovery = HostDiscoverySummary {
                     rejected_count: choices.rejected_count,
                     rejected: choices.rejected,
                     notes: choices.notes,
@@ -121,13 +122,14 @@ impl Editor {
     /// the typed query: absent when empty, absent when unparseable, and absent
     /// when it already matches a configured host row.
     pub(crate) fn sync_remote_connect_row(&mut self) {
-        if let Some(glue) = self.picker.as_mut() {
+        if let Some(glue) = self.picker.active.as_mut() {
             sync_remote_connect_row_in(&mut glue.picker);
         }
     }
 
     pub(crate) fn revoke_remote_chooser(&mut self, picker: PickerId) {
         if !self
+            .files
             .remote
             .choices
             .as_ref()
@@ -135,7 +137,7 @@ impl Editor {
         {
             return;
         }
-        if let Some(ticket) = self.remote.choices.take() {
+        if let Some(ticket) = self.files.remote.choices.take() {
             if let Some(handle) = self.scheduler.handles.remove(&ticket.request) {
                 handle.cancel(CancelReason::OwnerClosed);
             }
@@ -151,7 +153,7 @@ impl Editor {
     }
 
     pub(crate) fn accept_remote_address(&mut self) {
-        let Some(glue) = self.picker.as_mut() else {
+        let Some(glue) = self.picker.active.as_mut() else {
             return;
         };
         let text = glue.picker.input.text().trim();

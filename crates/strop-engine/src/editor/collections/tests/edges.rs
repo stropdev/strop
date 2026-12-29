@@ -28,12 +28,12 @@ fn one_excerpt() -> (Editor, DocumentId, DocumentId) {
     }]);
     e.feed(strop_core::frontend_input::Key::CtrlO);
     let view = e.current();
-    assert!(e.collections.contains_key(&view));
+    assert!(e.collect.collections.contains_key(&view));
     (e, view, source)
 }
 
 fn span(e: &Editor, view: DocumentId) -> (usize, usize) {
-    let excerpt = &e.collections[&view].excerpts[0];
+    let excerpt = &e.collect.collections[&view].excerpts[0];
     (excerpt.start, excerpt.end)
 }
 

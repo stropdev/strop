@@ -16,13 +16,13 @@ fn plus_register_yank_stages_a_clipboard_write() {
     e.feed_text("\"+yw");
     assert_eq!(e.register(Some('+')).text, "hello ");
     assert!(
-        e.clipboard_write.is_some(),
+        e.clipboard.write.is_some(),
         "clipboard write staged for the frontend"
     );
     let mut e = Editor::new(Buffer::from_text("hello world\n"));
     e.feed_text("vl\"+y");
     assert_eq!(e.register(Some('+')).text, "he");
-    assert!(e.clipboard_write.is_some());
+    assert!(e.clipboard.write.is_some());
 }
 
 #[test]
@@ -103,9 +103,9 @@ fn visual_line_deletes_whole_lines() {
 fn noh_clears_search_highlight() {
     let mut e = Editor::new(Buffer::from_text("foo bar\n"));
     e.feed_text("/foo\r");
-    assert!(e.repeat.last_search.is_some());
+    assert!(e.editing.repeat.last_search.is_some());
     e.feed_text(":noh\r");
-    assert!(e.repeat.last_search.is_none());
+    assert!(e.editing.repeat.last_search.is_none());
 }
 
 #[test]

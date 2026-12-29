@@ -18,6 +18,7 @@ fn staged_rename(
     document: DocumentId,
 ) -> RequestStamp {
     let proposal = editor
+        .files
         .filesystem
         .pending
         .take()
@@ -41,7 +42,7 @@ fn staged_rename(
         document,
         revision,
     };
-    editor.filesystem.will_rename = Some(WillRenameStage {
+    editor.files.filesystem.will_rename = Some(WillRenameStage {
         proposal,
         stamps: vec![stamp],
         servers: vec![(server, Vec::new())],
@@ -82,7 +83,7 @@ fn will_rename_reply_applies_preparation_edits_then_commits_the_rename() {
     // The reply both applied the preparation edit and resumed the
     // parked filesystem apply (focus sits on the confirm buffer).
     assert_eq!(editor.doc(document).buf().text().to_string(), "import b;\n");
-    assert!(editor.filesystem.will_rename.is_none());
+    assert!(editor.files.filesystem.will_rename.is_none());
     editor.wait_io().unwrap();
     assert!(!original.exists());
     assert_eq!(std::fs::read_to_string(&renamed).unwrap(), "import a;\n");
@@ -101,8 +102,8 @@ fn cancelling_a_staged_will_rename_applies_nothing() {
     let stamp = staged_rename(&root, &mut editor, document);
     // No wait: the fake server bound above never answers.
     editor.feed_text("q");
-    assert!(editor.filesystem.will_rename.is_none());
-    assert!(editor.filesystem.pending.is_none());
+    assert!(editor.files.filesystem.will_rename.is_none());
+    assert!(editor.files.filesystem.pending.is_none());
     assert!(original.exists());
     assert!(!root.path().join("renamed.txt").exists());
     // The late reply is dead weight: no edit, no dispatch, no panic.

@@ -19,13 +19,13 @@ fn files_walk_and_accept_in_the_focused_documents_selected_root() {
 
     editor.open_picker(strop_picker::Listing::Files);
     assert_eq!(
-        editor.picker.as_ref().unwrap().file_root,
+        editor.picker.active.as_ref().unwrap().file_root,
         Some(strop_core::workspace::ResourceLocation::local(two.clone()))
     );
     editor.paste_bracketed("two.txt");
     editor.wait_picker();
-    assert_eq!(editor.picker.as_ref().unwrap().picker.rows.len(), 1);
-    assert_eq!(editor.picker.as_ref().unwrap().active, None);
+    assert_eq!(editor.picker.active.as_ref().unwrap().picker.rows.len(), 1);
+    assert_eq!(editor.picker.active.as_ref().unwrap().active, None);
     editor.feed(Key::Enter);
     editor.wait_io().unwrap();
     assert!(editor
@@ -62,7 +62,7 @@ fn file_marks_belong_to_the_walk_root_not_a_namesake_in_the_cwd() {
     editor.open_fixture(&selected.join("here.rs")).unwrap();
     editor.open_picker(strop_picker::Listing::Files);
     editor.wait_picker();
-    let picker = &editor.picker.as_ref().unwrap().picker;
+    let picker = &editor.picker.active.as_ref().unwrap().picker;
     let marks: Vec<_> = picker
         .rows
         .iter()
@@ -111,24 +111,31 @@ fn selecting_another_root_cannot_retarget_an_open_files_surface() {
     let source = second.join("second.txt");
     editor.open_fixture(&source).unwrap();
     editor.open_picker(strop_picker::Listing::Files);
-    let owner = editor.picker.as_ref().unwrap().active.clone().unwrap();
+    let owner = editor
+        .picker
+        .active
+        .as_ref()
+        .unwrap()
+        .active
+        .clone()
+        .unwrap();
     assert_eq!(owner.key.cwd, second);
 
     editor
         .select_root(strop_core::workspace::ResourceLocation::local(third))
         .unwrap();
     assert_eq!(
-        editor.picker.as_ref().unwrap().file_root,
+        editor.picker.active.as_ref().unwrap().file_root,
         Some(strop_core::workspace::ResourceLocation::local(
             second.clone()
         ))
     );
     assert_eq!(
-        editor.picker.as_ref().unwrap().active.as_ref(),
+        editor.picker.active.as_ref().unwrap().active.as_ref(),
         Some(&owner)
     );
     editor.wait_picker();
-    let picker = &editor.picker.as_ref().unwrap().picker;
+    let picker = &editor.picker.active.as_ref().unwrap().picker;
     assert_eq!(picker.items.len(), 1);
     let item = picker.current().unwrap();
     assert_eq!(item.text, "second.txt");
@@ -158,7 +165,7 @@ fn directory_browsing_uses_its_selected_parent_root_without_chdir() {
 
     editor.open_picker(strop_picker::Listing::Files);
     assert_eq!(
-        editor.picker.as_ref().unwrap().file_root,
+        editor.picker.active.as_ref().unwrap().file_root,
         Some(strop_core::workspace::ResourceLocation::local(
             project.clone()
         ))

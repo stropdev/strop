@@ -38,11 +38,11 @@ pub(crate) fn ex_cd(editor: &mut Editor, call: &ExCall<'_>) -> ExResult {
 /// Why the root cannot move right now, if anything is mid-flight
 /// that was admitted against the present one.
 fn directory_busy(editor: &Editor) -> Option<&'static str> {
-    if editor.local_write_pending() || editor.remote.writes.pending() {
+    if editor.local_write_pending() || editor.files.remote.writes.pending() {
         Some("a file is still being written")
     } else if !editor.recovery_can_move() {
         Some("the draft checkpoint is still being written")
-    } else if editor.notify.subscribing() {
+    } else if editor.files.notify.subscribing() {
         Some("the file watcher is still starting")
     } else {
         None
@@ -55,7 +55,7 @@ pub(crate) fn change_directory(editor: &mut Editor, directory: PathBuf) {
         editor.retire_warm_discovery();
         let port = editor.scheduler.port();
         port.retire_root(&directory);
-        port.watching(&directory, editor.notify.push_coverage());
+        port.watching(&directory, editor.files.notify.push_coverage());
         editor.message = editor.cwd.display().to_string();
         return;
     }
@@ -98,7 +98,7 @@ pub(crate) fn change_directory(editor: &mut Editor, directory: PathBuf) {
     // The watcher covered the old root; hints from it would be read
     // against the new one.
     editor.scheduler.port().retire_root(&old);
-    let watching = editor.notify.push_coverage();
+    let watching = editor.files.notify.push_coverage();
     editor.stop_notifications();
     editor.close_picker();
     editor

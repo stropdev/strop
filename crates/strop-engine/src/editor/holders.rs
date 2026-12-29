@@ -82,87 +82,65 @@ pub(super) fn remap(
     editor.map_navigation_records(id, map);
     let Editor {
         // moved here
-        places:
-            places::Places {
-                marks,
-                last_visual,
-                last_insert_pos,
-                // no position of a document's text, or derived state
-                undo_browser: _,
-                selecting: _,
-                change_idx: _,
-                last_here: _,
+        editing:
+            super::editing::EditingState {
+                places:
+                    places::Places {
+                        marks,
+                        last_visual,
+                        last_insert_pos,
+                        // no position of a document's text, or derived state
+                        undo_browser: _,
+                        selecting: _,
+                        change_idx: _,
+                        last_here: _,
+                    },
+                walker: _,
+                insert_session: _,
+                repeat: _,
             },
         panes,
         tabs,
-        collections,
+        collect:
+            super::collections::CollectState {
+                collections,
+                changes: _,
+                review: _,
+                build: _,
+            },
         docs,
         cmdline,
         active_pane: _,
         // moved by `map_navigation_records`, above
         picker: _,
-        retained_search: _,
-        directories: _,
         // hold no position of a document's text, or are derived state
         // keyed by revision, or are moved by their own service
-        remote: _,
-        filesystem: _,
-        notify: _,
-        io: _,
-        remote_completion: _,
+        files: _,
         completion: _,
         scheduler: _,
         focus_epoch: _,
         finishing: _,
         tape: _,
-        git_view: _,
-        git_discovery: _,
-        hunk_load: _,
-        hunk_snapshot: _,
-        log_requests: _,
-        card_request: _,
-        dive_requests: _,
-        git_work: _,
+        git: _,
         mode: _,
-        walker: _,
-        // snippet, block insert and replay state: text and keys, no position
-        // of a document held across an edit
-        insert_session: _,
-        // registers, macros and the last find, search and change: text and
-        // keys, no position of a document
-        repeat: _,
         message: _,
         feedback: _,
         should_quit: _,
         view_rows: _,
         lane: _,
         lsp_state: _,
-        picker_ranking: _,
         analysis: _,
         shell: _,
         cwd: _,
         workspaces: _,
-        changes: _,
-        review: _,
-        collection_build: _,
         mru: _,
-        git: _,
-        preview_loads: _,
-        blame_card: _,
-        blame_gutters: _,
         generation: _,
-        git_tx: _,
-        clipboard_write: _,
-        clipboard_out: _,
         needs_repaint: _,
         clipboard: _,
-        lsp_servers: _,
         diagnostics: _,
-        hover_card: _,
         config: _,
         state_dir: _,
         session_policy: _,
-        recovery: _,
         view: _,
     } = editor;
     // Vim: a mark goes with its line. A deletion that starts in
@@ -298,9 +276,9 @@ mod tests {
         editor.feed_text("Ggg"); // jump records
         let held = |editor: &Editor| {
             (
-                editor.places.marks[&'a'],
-                format!("{:?}", editor.places.last_visual),
-                format!("{:?}", editor.places.last_insert_pos),
+                editor.editing.places.marks[&'a'],
+                format!("{:?}", editor.editing.places.last_visual),
+                format!("{:?}", editor.editing.places.last_insert_pos),
             )
         };
         let jumps = |editor: &Editor| -> Vec<usize> {

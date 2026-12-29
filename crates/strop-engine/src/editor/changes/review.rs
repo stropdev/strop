@@ -174,12 +174,12 @@ impl Editor {
             self.message = "already applied; q returns to the folder".into();
             return;
         }
-        let Some(mut proposal) = self.review.pending.take() else {
+        let Some(mut proposal) = self.collect.review.pending.take() else {
             self.message = "no review to apply".into();
             return;
         };
         if let Some(refusal) = proposal.refusal(self) {
-            self.review.pending = Some(proposal);
+            self.collect.review.pending = Some(proposal);
             self.message = refusal.into();
             return;
         }
@@ -239,16 +239,16 @@ impl Editor {
             "writing the files…"
         };
         let fresh = proposal.plan.refused[known..].to_vec();
-        self.review.pending = Some(proposal);
+        self.collect.review.pending = Some(proposal);
         self.review_name_refusals(buffer, &fresh, known > 0);
         self.review_heading(buffer, &heading, next, refused > 0);
         if count == 0 {
             self.message = heading;
             return;
         }
-        if let Some(proposal) = self.review.pending.take_if(|p| p.search.is_some()) {
+        if let Some(proposal) = self.collect.review.pending.take_if(|p| p.search.is_some()) {
             let accepted = result::Accepted::new(self, proposal);
-            self.review.writing.insert(buffer, accepted);
+            self.collect.review.writing.insert(buffer, accepted);
         }
         self.write_documents(producer, changed, Some(buffer));
         if self.review_write_pending(buffer) {
@@ -264,12 +264,18 @@ impl Editor {
         failed: &[String],
         focus: u64,
     ) {
-        if let Some(accepted) = self.review.writing.remove(&buffer) {
+        if let Some(accepted) = self.collect.review.writing.remove(&buffer) {
             accepted.finish(self, written, failed, focus);
             return;
         }
         let wrote = written.len();
-        let Some(proposal) = self.review.pending.as_ref().filter(|p| p.buffer == buffer) else {
+        let Some(proposal) = self
+            .collect
+            .review
+            .pending
+            .as_ref()
+            .filter(|p| p.buffer == buffer)
+        else {
             return;
         };
         let producer = proposal.plan.producer.label();
@@ -295,17 +301,17 @@ impl Editor {
     /// `u` in a review: revert each buffer whose history still sits where
     /// the apply left it, write it again, and name every one it could not.
     pub(crate) fn review_revert(&mut self) {
-        let Some(mut proposal) = self.review.pending.take() else {
+        let Some(mut proposal) = self.collect.review.pending.take() else {
             self.message = "no review here".into();
             return;
         };
         if proposal.applied.is_empty() {
-            self.review.pending = Some(proposal);
+            self.collect.review.pending = Some(proposal);
             self.message = "nothing applied to revert — Enter applies and writes".into();
             return;
         }
         if self.review_write_pending(proposal.buffer) {
-            self.review.pending = Some(proposal);
+            self.collect.review.pending = Some(proposal);
             self.message = "the files are still being written; u again when they land".into();
             return;
         }
@@ -364,7 +370,7 @@ impl Editor {
         let count = reverted.len();
         let refused = proposal.plan.refused.len();
         proposal.unreverted = kept.clone();
-        self.review.pending = Some(proposal);
+        self.collect.review.pending = Some(proposal);
         let heading = refused_suffix(format!("{producer}: reverted {count} file(s)"), refused);
         let next = if kept.is_empty() {
             "Enter applies again · q closes".to_owned()
@@ -400,6 +406,7 @@ impl Editor {
             return;
         }
         if let Some(stamp) = self
+            .collect
             .review
             .preparing
             .as_ref()
@@ -411,6 +418,7 @@ impl Editor {
             return;
         }
         let Some(proposal) = self
+            .collect
             .review
             .pending
             .take_if(|proposal| proposal.applied.is_empty())
@@ -420,7 +428,7 @@ impl Editor {
         };
         if proposal.buffer == self.current() {
             // Closing the buffer is the cancel (`review_closed`).
-            self.review.pending = Some(proposal);
+            self.collect.review.pending = Some(proposal);
             self.close_buffer(true);
             return;
         }
@@ -449,10 +457,16 @@ impl Editor {
     pub(crate) fn review_actions(&self) -> Vec<crate::reducers::collect::ReviewAction> {
         use crate::reducers::collect::ReviewAction;
         let current = self.current();
-        if self.filesystem.reviews(current) {
+        if self.files.filesystem.reviews(current) {
             return vec![ReviewAction::Apply, ReviewAction::Cancel];
         }
-        match self.review.pending.as_ref().filter(|p| p.buffer == current) {
+        match self
+            .collect
+            .review
+            .pending
+            .as_ref()
+            .filter(|p| p.buffer == current)
+        {
             Some(proposal) if !proposal.applied.is_empty() => vec![ReviewAction::Revert],
             Some(proposal) if !proposal.plan.documents.is_empty() => {
                 vec![ReviewAction::Apply, ReviewAction::Cancel]
@@ -466,7 +480,7 @@ impl Editor {
     pub(crate) fn review_key(&mut self, key: strop_core::frontend_input::Key) -> bool {
         use strop_core::frontend_input::Key;
         let current = self.current();
-        let filesystem = self.filesystem.reviews(current);
+        let filesystem = self.files.filesystem.reviews(current);
         match key {
             // The folder's confirm buffer (0102): y or Enter applies, q or
             // n cancels.
@@ -474,11 +488,13 @@ impl Editor {
             Key::Char('q' | 'n') if filesystem => {
                 self.review_cancel_pub();
             }
-            Key::Enter if filesystem || self.review.live(current) => self.review_apply_pub(),
-            Key::Char('u') if self.review.completed(current) => {
+            Key::Enter if filesystem || self.collect.review.live(current) => {
+                self.review_apply_pub()
+            }
+            Key::Char('u') if self.collect.review.completed(current) => {
                 result::Choice::Undo(current).invoke(self)
             }
-            Key::Char('u') if self.review.live(current) => self.review_revert(),
+            Key::Char('u') if self.collect.review.live(current) => self.review_revert(),
             _ => return false,
         }
         true
@@ -490,29 +506,35 @@ impl Editor {
         rows: Vec<ReviewRow>,
     ) {
         self.filesystem_report_opened(document);
-        self.review.rows.insert(document, rows);
+        self.collect.review.rows.insert(document, rows);
     }
 
     pub(crate) fn retire_text_review_for_filesystem(&mut self) {
-        if let Some(proposal) = self.review.pending.take() {
+        if let Some(proposal) = self.collect.review.pending.take() {
             self.retire_review(&proposal, "superseded by a filesystem review");
         }
     }
 
     pub(crate) fn invalidate_filesystem_text_review(&mut self, documents: &[DocumentId]) {
         self.cancel_review_preparation();
-        if self.review.pending.as_ref().is_some_and(|proposal| {
-            proposal
-                .plan
-                .documents
-                .iter()
-                .any(|target| documents.contains(&target.document))
-        }) {
+        if self
+            .collect
+            .review
+            .pending
+            .as_ref()
+            .is_some_and(|proposal| {
+                proposal
+                    .plan
+                    .documents
+                    .iter()
+                    .any(|target| documents.contains(&target.document))
+            })
+        {
             self.retire_text_review_for_filesystem();
         }
     }
     pub(crate) fn review_rows(&self, document: DocumentId) -> Option<&[ReviewRow]> {
-        self.review.rows.get(&document).map(Vec::as_slice)
+        self.collect.review.rows.get(&document).map(Vec::as_slice)
     }
 
     pub(crate) fn review_row(&self, document: DocumentId, row: usize) -> Option<&ReviewRow> {

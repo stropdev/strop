@@ -48,7 +48,7 @@ impl Editor {
 
     /// This project's frecent files (0093 §3.4).
     pub(crate) fn recent_files(&self) -> &super::RecentFiles {
-        &self.picker_ranking.recent
+        &self.picker.ranking.recent
     }
 
     /// Startup: read this project's frecent files from the state
@@ -58,11 +58,11 @@ impl Editor {
     pub fn load_recent_files(&mut self) {
         if self.session_policy == crate::session::SessionPolicy::Automatic {
             match crate::session::recent::load(
-                self.filesystem.local().as_port(),
+                self.files.filesystem.local().as_port(),
                 self.state_dir.as_deref(),
                 &self.cwd,
             ) {
-                Ok(recent) => self.picker_ranking.recent = recent,
+                Ok(recent) => self.picker.ranking.recent = recent,
                 Err(error) => self.message = format!("recent files unavailable: {error}"),
             }
         }
@@ -90,7 +90,7 @@ impl Editor {
 
     /// The open picker, when one is up (readonly; AR02).
     pub fn picker(&self) -> Option<&super::picker::PickerGlue> {
-        self.picker.as_ref()
+        self.picker.active.as_ref()
     }
 
     /// The picker preview file cache (readonly; AR02).
@@ -100,7 +100,7 @@ impl Editor {
 
     /// The working-tree hunk set (readonly; AR02).
     pub fn hunks(&self) -> &git_memory::HunkSet {
-        match &self.hunk_snapshot {
+        match &self.git.hunk_snapshot {
             Some(data) => &data.unstaged,
             None => git_memory::HunkSet::empty(),
         }
@@ -108,7 +108,7 @@ impl Editor {
 
     /// The staged (HEAD↔index) hunk set (readonly; AR02).
     pub fn staged_hunks(&self) -> &git_memory::HunkSet {
-        match &self.hunk_snapshot {
+        match &self.git.hunk_snapshot {
             Some(data) => &data.staged,
             None => git_memory::HunkSet::empty(),
         }
@@ -116,29 +116,33 @@ impl Editor {
 
     /// Whether untracked files exist beside the hunk sets (readonly; AR02).
     pub(crate) fn hunks_untracked(&self) -> bool {
-        self.hunk_snapshot
+        self.git
+            .hunk_snapshot
             .as_ref()
             .is_some_and(|data| data.untracked)
     }
 
     /// The blame card under the cursor, when one is up (readonly; AR02).
     pub fn blame_card(&self) -> Option<&strop_git::memory::BlameCard> {
-        self.blame_card.as_ref()
+        self.git.blame_card.as_ref()
     }
 
     /// The git working-surface context, when discovered (readonly; AR02).
     pub fn git(&self) -> Option<&strop_git::GitContext> {
-        self.git.as_ref()
+        self.git.context.as_ref()
     }
 
     /// The LSP hover card text, when one is up (readonly; AR02).
     pub fn hover_card(&self) -> Option<&str> {
-        self.hover_card.as_ref().map(|card| card.page.as_str())
+        self.lsp_state
+            .hover_card
+            .as_ref()
+            .map(|card| card.page.as_str())
     }
 
     /// The Git hunk preview card under the cursor line, when one is up (readonly; AR02).
     pub fn hunk_card(&self) -> Option<std::sync::Arc<crate::view::HunkCard>> {
-        let card = self.git_work.hunk_card.as_ref()?;
+        let card = self.git.work.hunk_card.as_ref()?;
         (card.origin.buffer == self.current())
             .then(|| card.paint(self.left_inset(self.current()), self.cur().indent.tab))
     }
@@ -184,7 +188,7 @@ impl Editor {
     /// (a repaint request coalesces until taken), the state outputs are read.
     pub fn host_outputs(&mut self) -> frontend::HostOutputs {
         frontend::HostOutputs {
-            set_clipboard: self.clipboard_out.take(),
+            set_clipboard: self.clipboard.out.take(),
             repaint: std::mem::take(&mut self.needs_repaint),
             cursor_style: self.cursor_style(),
             mouse_capture: self.mouse_capture(),
@@ -235,7 +239,7 @@ impl Editor {
     /// The input walker (readonly; AR02): typed count/register/operator
     /// prefix state for the which-key and statusline hints.
     pub fn walker(&self) -> &input::Walker {
-        &self.walker
+        &self.editing.walker
     }
 
     /// MRU document order, most recent first (readonly; AR02).
@@ -246,19 +250,19 @@ impl Editor {
     /// Fixture hook (tests only): plant a git context without discovery.
     #[cfg(any(test, feature = "test-support"))]
     pub fn fixture_set_git(&mut self, git: Option<strop_git::GitContext>) {
-        self.git = git;
+        self.git.context = git;
     }
 
     /// Fixture hook (tests only): plant the untracked-files flag.
     #[cfg(any(test, feature = "test-support"))]
     pub fn fixture_set_hunks_untracked(&mut self, untracked: bool) {
-        self.hunk_snapshot.get_or_insert_default().untracked = untracked;
+        self.git.hunk_snapshot.get_or_insert_default().untracked = untracked;
     }
 
     /// Supply Markdown to the real preparer for grid fixtures.
     #[cfg(any(test, feature = "test-support"))]
     pub fn fixture_set_hover_card(&mut self, page: Option<String>) -> Result<(), String> {
-        self.hover_card = page
+        self.lsp_state.hover_card = page
             .map(|page| lsp::hover::fixture(self.analysis.queries.clone(), page))
             .transpose()?;
         Ok(())
@@ -267,7 +271,7 @@ impl Editor {
     /// The armed search, when `n`/`N` have something to replay
     /// (readonly; AR02).
     pub fn last_search(&self) -> Option<&LastSearch> {
-        self.repeat.last_search.as_ref()
+        self.editing.repeat.last_search.as_ref()
     }
 
     /// Fixture hook (tests only): admit an attach completion through its real
@@ -310,7 +314,7 @@ impl Editor {
 
     /// Supply the "Last here" destination shown on the welcome screen.
     pub fn set_last_here(&mut self, path: PathBuf, line: usize, more_buffers: usize) {
-        self.places.last_here = Some(places::LastHere {
+        self.editing.places.last_here = Some(places::LastHere {
             path,
             line,
             more_buffers,
@@ -319,17 +323,17 @@ impl Editor {
 
     /// Clear any "Last here" destination shown on the welcome screen.
     pub fn clear_last_here(&mut self) {
-        self.places.last_here = None;
+        self.editing.places.last_here = None;
     }
 
     /// Populate "Last here" from the project's most recently visited file when
     /// starting on the welcome screen without an active session.
     pub fn populate_welcome_last_here(&mut self) {
-        if !self.welcome_shown() || self.places.last_here.is_some() {
+        if !self.welcome_shown() || self.editing.places.last_here.is_some() {
             return;
         }
         if let Some(path) = self.recent_files().latest().map(PathBuf::from) {
-            self.places.last_here = Some(places::LastHere {
+            self.editing.places.last_here = Some(places::LastHere {
                 path,
                 line: 1,
                 more_buffers: 0,
@@ -340,13 +344,13 @@ impl Editor {
     /// Fixture hook (tests only): plant the welcome screen's git status summary.
     #[cfg(any(test, feature = "test-support"))]
     pub fn fixture_set_welcome_git_summary(&mut self, summary: Option<String>) {
-        self.git_work.summary = summary;
+        self.git.work.summary = summary;
     }
 
     /// Fixture hook (tests only): plant the working-tree hunk set
     /// without a git worker round-trip.
     #[cfg(any(test, feature = "test-support"))]
     pub fn fixture_set_hunks(&mut self, hunks: git_memory::HunkSet) {
-        self.hunk_snapshot.get_or_insert_default().unstaged = hunks;
+        self.git.hunk_snapshot.get_or_insert_default().unstaged = hunks;
     }
 }

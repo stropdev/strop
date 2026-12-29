@@ -15,14 +15,14 @@ impl FsState {
 }
 impl Editor {
     pub(crate) fn filesystem_shutdown_error(&self) -> Option<String> {
-        let stores = self.io.store_attempts().count();
-        if self.filesystem.unconfirmed() == 0 && stores == 0 {
+        let stores = self.files.io.store_attempts().count();
+        if self.files.filesystem.unconfirmed() == 0 && stores == 0 {
             return None;
         }
         let mut text = String::from(
             "filesystem outcomes remain unconfirmed; in-memory receipts are not persisted:",
         );
-        for attempt in &self.filesystem.history {
+        for attempt in &self.files.filesystem.history {
             for receipt in attempt
                 .receipts
                 .iter()
@@ -48,7 +48,7 @@ impl Editor {
         }
         // Unconfirmed document stores hold the same in-memory-only
         // evidence (0058 WK09): report them rather than dying silently.
-        for (_document, attempt) in self.io.store_attempts() {
+        for (_document, attempt) in self.files.io.store_attempts() {
             text.push_str(&format!(
                 "\n  document save: {} — {}",
                 attempt.receipt.operation.intent.kind.label(),

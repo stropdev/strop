@@ -105,7 +105,10 @@ fn files_search_and_new_terminals_scope_to_the_new_root() {
     let root = ResourceLocation::local(two.clone());
     assert_eq!(e.current_workspace_root(), root);
     e.open_picker(strop_picker::Listing::Files);
-    assert_eq!(e.picker.as_ref().unwrap().file_root.as_ref(), Some(&root));
+    assert_eq!(
+        e.picker.active.as_ref().unwrap().file_root.as_ref(),
+        Some(&root)
+    );
     e.close_picker();
     e.open_search(false);
     assert_eq!(e.search_scope().unwrap().root, root);

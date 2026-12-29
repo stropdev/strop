@@ -278,7 +278,7 @@ impl Editor {
         let Some(prepared) = self.view.prepared.picker else {
             return;
         };
-        let Some(glue) = self.picker.as_mut() else {
+        let Some(glue) = self.picker.active.as_mut() else {
             return;
         };
         let list = prepared.layout.list;
@@ -429,6 +429,7 @@ impl Editor {
             pane.hscroll.get().hash(&mut stamp);
         }
         self.picker
+            .active
             .as_ref()
             .map(|glue| {
                 (
@@ -447,12 +448,12 @@ impl Editor {
         self.hunks().identity().hash(&mut stamp);
         // Git discovery and repository identity: the first hunk load is
         // admitted when discovery lands, not one edit later.
-        self.git.is_some().hash(&mut stamp);
-        if let Some(context) = &self.git {
+        self.git.context.is_some().hash(&mut stamp);
+        if let Some(context) = &self.git.context {
             context.head_sha.hash(&mut stamp);
             context.repo.workdir().hash(&mut stamp);
         }
-        self.git_view.get().hash(&mut stamp);
+        self.git.view.get().hash(&mut stamp);
         // The search the analysis summarises: a request is keyed on it, so a search that changed
         // with the caret and revision unmoved (the pattern typed, then committed) must admit
         // its own window (#672: the search count that never came).

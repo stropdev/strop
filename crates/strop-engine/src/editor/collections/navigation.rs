@@ -11,7 +11,8 @@ impl Editor {
             return Some(source);
         }
         let line = self.buf().line_of(self.head());
-        self.collections
+        self.collect
+            .collections
             .get(&self.current())?
             .excerpts
             .iter()
@@ -27,7 +28,7 @@ impl Editor {
 
     pub(crate) fn collection_file_step(&mut self, forward: bool) {
         let id = self.current();
-        let Some(collection) = self.collections.get(&id) else {
+        let Some(collection) = self.collect.collections.get(&id) else {
             self.message = "]f and [f move between the files of a collection".into();
             return;
         };

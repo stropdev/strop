@@ -224,7 +224,7 @@ impl Editor {
     /// real close path (leases, sessions, remote permits all settle). vim:
     /// refuses while any buffer is dirty; `:qa!` discards.
     pub(crate) fn quit_all(&mut self, force: bool) {
-        if !force && self.filesystem.unconfirmed() > 0 {
+        if !force && self.files.filesystem.unconfirmed() > 0 {
             self.message =
                 "some file changes are still unconfirmed; wait for the check, or :qa! to force"
                     .into();

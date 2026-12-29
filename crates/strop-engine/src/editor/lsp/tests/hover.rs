@@ -61,7 +61,7 @@ fn markup_is_for_the_overlay_but_enter_opens_the_original_page() {
         "```rust\nfn café() {}\n```\n\n# Examples\n\n- Use `café()` here.\n\n<b>literal HTML</b>";
     request(&mut e, 1, page);
     e.wait_analysis();
-    let card = &e.hover_card.as_ref().unwrap().under;
+    let card = &e.lsp_state.hover_card.as_ref().unwrap().under;
     assert_eq!(card.signature_end, Some("fn café() {}\n".len()));
     let body = &card.content.text;
     assert!(body.contains("• Use café() here."), "{body}");

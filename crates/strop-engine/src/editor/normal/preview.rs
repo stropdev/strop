@@ -69,10 +69,10 @@ impl Editor {
     /// cursor will replace, from the same `Resolved::pair` execute edits;
     /// after `ms` and a motion, what every cursor will wrap.
     fn surround_preview(&self) -> Result<Option<(Vec<Range>, String)>, String> {
-        if self.cmdline.line().is_some() || self.walker.state.op.is_some() {
+        if self.cmdline.line().is_some() || self.editing.walker.state.op.is_some() {
             return Ok(None);
         }
-        let typed = self.walker.prefix_display();
+        let typed = self.editing.walker.prefix_display();
         let keys = match typed.strip_prefix("mr") {
             Some(from) if from.chars().count() == 1 => format!("md{from}"),
             _ => match typed.strip_prefix("ms") {
@@ -85,7 +85,7 @@ impl Editor {
         let Parse::Complete(mut command) = grammar::parse(&keys) else {
             return Ok(None);
         };
-        command.count = self.walker.state.count();
+        command.count = self.editing.walker.state.count();
         let cursors = self.all_cursors();
         let resolved = self.resolved_many(&command, &cursors)?;
         let mut ranges = Vec::with_capacity(2 * resolved.len());
@@ -163,7 +163,7 @@ impl Editor {
             };
             Ok(Some((command, origin.pane.sels.heads())))
         } else {
-            let Some((operator, motion)) = self.walker.op_motion() else {
+            let Some((operator, motion)) = self.editing.walker.op_motion() else {
                 return Ok(None);
             };
             let keys = operator.key().to_string() + motion;
@@ -172,8 +172,8 @@ impl Editor {
                 Parse::QueryError(error) => return Err(error.to_string()),
                 Parse::Incomplete | Parse::Invalid => return Ok(None),
             };
-            command.count = self.walker.state.count();
-            command.register = self.walker.state.register;
+            command.count = self.editing.walker.state.count();
+            command.register = self.editing.walker.state.register;
             if let std::borrow::Cow::Owned(bound) = super::bind::bind_command(self, &command)? {
                 command = bound;
             }

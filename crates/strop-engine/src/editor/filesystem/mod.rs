@@ -139,28 +139,30 @@ impl FsState {
 }
 impl Editor {
     pub(crate) fn filesystem_report_opened(&mut self, document: DocumentId) {
-        self.filesystem.reports.insert(document);
+        self.files.filesystem.reports.insert(document);
     }
     pub(crate) fn is_filesystem_report(&self, document: DocumentId) -> bool {
-        self.filesystem.reports.contains(&document)
+        self.files.filesystem.reports.contains(&document)
     }
     pub(crate) fn filesystem_forget_view(&mut self, document: DocumentId) {
-        self.filesystem.reports.remove(&document);
+        self.files.filesystem.reports.remove(&document);
         if self
+            .files
             .filesystem
             .pending
             .as_ref()
             .is_some_and(|proposal| proposal.report == document)
         {
-            self.filesystem.pending = None;
+            self.files.filesystem.pending = None;
         }
         if self
+            .files
             .filesystem
             .preparing
             .as_ref()
             .is_some_and(|ticket| ticket.key.origin == document)
         {
-            if let Some(ticket) = self.filesystem.preparing.take() {
+            if let Some(ticket) = self.files.filesystem.preparing.take() {
                 if let Some(handle) = self.scheduler.handles.remove(&ticket.request) {
                     handle.cancel(worker::CancelReason::OwnerClosed);
                 }
@@ -168,7 +170,7 @@ impl Editor {
         }
     }
     pub(crate) fn retire_filesystem_review(&mut self, reason: &str) {
-        if let Some(proposal) = self.filesystem.pending.take() {
+        if let Some(proposal) = self.files.filesystem.pending.take() {
             if self.docs.get(proposal.report).is_some() {
                 let text = format!("{reason}\nnothing changed\n");
                 if let Err(error) = self.replace_system(proposal.report, &text) {
@@ -182,34 +184,19 @@ impl Editor {
             .get(document)
             .and_then(|document| document.file_target(&self.cwd))
             .and_then(|target| target.resource_location())
-            .is_some_and(|location| self.filesystem.blocks(&location))
+            .is_some_and(|location| self.files.filesystem.blocks(&location))
     }
 
-    pub(crate) fn apply_filesystem_review(&mut self) -> bool {
-        if self
-            .filesystem
-            .pending
-            .as_ref()
-            .is_none_or(|proposal| proposal.report != self.current())
-        {
-            return false;
-        }
-        let Some(proposal) = self.filesystem.pending.take() else {
-            return false;
-        };
-        if self.filesystem.will_rename.is_some() {
-            self.filesystem.pending = Some(proposal);
-            self.message = "language-server rename preparation is still in flight".into();
-            return true;
+    fn validate_filesystem_review(&self, proposal: &Proposal) -> Result<(), String> {
+        if self.files.filesystem.will_rename.is_some() {
+            return Err("language-server rename preparation is still in flight".into());
         }
         if self
             .docs
             .get(proposal.report)
             .is_none_or(|document| document.buf().revision() != proposal.view_revision)
         {
-            self.filesystem.pending = Some(proposal);
-            self.message = "these changes went stale; :w in the folder again".into();
-            return true;
+            return Err("these changes went stale; :w in the folder again".into());
         }
         if proposal.ticket.key.draft.as_ref().is_some_and(|stamp| {
             !self.filename_draft_fresh(
@@ -218,9 +205,7 @@ impl Editor {
                 stamp,
             )
         }) {
-            self.filesystem.pending = Some(proposal);
-            self.message = "the folder changed since :w; q, then :w again".into();
-            return true;
+            return Err("the folder changed since :w; q, then :w again".into());
         }
         let intents: Vec<_> = proposal
             .batch
@@ -238,7 +223,7 @@ impl Editor {
                 store: step.intent.store,
             })
             .collect();
-        if let Err(error) = self.filesystem_admission(
+        self.filesystem_admission(
             &intents,
             proposal
                 .ticket
@@ -246,12 +231,9 @@ impl Editor {
                 .draft
                 .as_ref()
                 .map(|_| proposal.ticket.key.origin),
-        ) {
-            self.filesystem.pending = Some(proposal);
-            self.message = error;
-            return true;
-        }
-        let unresolved = self
+        )?;
+        let unresolved: usize = self
+            .files
             .filesystem
             .history
             .iter()
@@ -262,19 +244,36 @@ impl Editor {
                     .any(|receipt| receipt.outcome.is_unconfirmed())
             })
             .map(|attempt| attempt.batch.steps.len())
-            .sum::<usize>();
+            .sum();
         if unresolved + proposal.batch.steps.len() > 1024 {
-            self.filesystem.pending = Some(proposal);
-            self.message = "too many unconfirmed changes; reopen the folders they touched".into();
-            return true;
+            return Err("too many unconfirmed changes; reopen the folders they touched".into());
         }
         if proposal.batch.steps.is_empty() {
-            self.message = "nothing to apply".into();
-            self.filesystem.pending = Some(proposal);
+            return Err("nothing to apply".into());
+        }
+        Ok(())
+    }
+
+    pub(crate) fn apply_filesystem_review(&mut self) -> bool {
+        if self
+            .files
+            .filesystem
+            .pending
+            .as_ref()
+            .is_none_or(|proposal| proposal.report != self.current())
+        {
+            return false;
+        }
+        let Some(proposal) = self.files.filesystem.pending.take() else {
+            return false;
+        };
+        if let Err(error) = self.validate_filesystem_review(&proposal) {
+            self.files.filesystem.pending = Some(proposal);
+            self.message = error;
             return true;
         }
         if let Some((stamps, servers)) = self.admit_will_rename(&proposal) {
-            self.filesystem.will_rename = Some(WillRenameStage {
+            self.files.filesystem.will_rename = Some(WillRenameStage {
                 proposal,
                 stamps,
                 servers,
@@ -304,7 +303,7 @@ impl Editor {
             Ok(issued) => issued,
             Err(error) => {
                 self.message = error.message;
-                self.filesystem.pending = Some(proposal);
+                self.files.filesystem.pending = Some(proposal);
                 return;
             }
         };
@@ -316,8 +315,8 @@ impl Editor {
         if let Some(stamp) = &ticket.key.draft {
             self.freeze_filename_draft(ticket.key.origin, stamp, request);
         }
-        self.filesystem.running = Some(request);
-        self.filesystem.history.push_back(Attempt {
+        self.files.filesystem.running = Some(request);
+        self.files.filesystem.history.push_back(Attempt {
             ticket: ticket.clone(),
             batch: proposal.batch.clone(),
             report: proposal.report,
@@ -326,8 +325,9 @@ impl Editor {
             warning: None,
             lsp_renames,
         });
-        while self.filesystem.history.len() > 32
+        while self.files.filesystem.history.len() > 32
             || self
+                .files
                 .filesystem
                 .history
                 .iter()
@@ -335,7 +335,7 @@ impl Editor {
                 .sum::<usize>()
                 > 1024
         {
-            let removable = self.filesystem.history.iter().position(|attempt| {
+            let removable = self.files.filesystem.history.iter().position(|attempt| {
                 attempt.ticket.request != request
                     && attempt
                         .receipts
@@ -343,14 +343,14 @@ impl Editor {
                         .all(|receipt| !receipt.outcome.is_unconfirmed())
             });
             if let Some(index) = removable {
-                self.filesystem.history.remove(index);
+                self.files.filesystem.history.remove(index);
             } else {
                 break;
             }
         }
         self.message = format!("applying {}", changes(proposal.batch.steps.len()));
-        let tx = self.io.tx.clone();
-        let local = self.filesystem.local().clone();
+        let tx = self.files.io.tx.clone();
+        let local = self.files.filesystem.local().clone();
         let client = self.remote_client();
         let recorded = ticket.key.clone();
         let job = crate::effect::EngineJob::effect_worker(
@@ -382,11 +382,11 @@ impl Editor {
     pub(crate) fn cancel_filesystem_review(&mut self) -> bool {
         // A staged will-rename proposal demotes back to pending so the
         // ordinary cancel path renders it; late replies find no stage.
-        if let Some(stage) = self.filesystem.will_rename.take() {
-            self.filesystem.pending = Some(stage.proposal);
+        if let Some(stage) = self.files.filesystem.will_rename.take() {
+            self.files.filesystem.pending = Some(stage.proposal);
         }
-        if let Some(request) = self.filesystem.running.filter(|request| {
-            self.filesystem.history.iter().any(|attempt| {
+        if let Some(request) = self.files.filesystem.running.filter(|request| {
+            self.files.filesystem.history.iter().any(|attempt| {
                 attempt.ticket.request == *request && attempt.report == self.current()
             })
         }) {
@@ -397,6 +397,7 @@ impl Editor {
             return true;
         }
         if self
+            .files
             .filesystem
             .pending
             .as_ref()
@@ -404,7 +405,7 @@ impl Editor {
         {
             return false;
         }
-        let Some(proposal) = self.filesystem.pending.take() else {
+        let Some(proposal) = self.files.filesystem.pending.take() else {
             return false;
         };
         // Cancelling is closing the confirm buffer: the folder comes back
@@ -423,10 +424,10 @@ impl Editor {
                 if !self.end_engine_ticket(ticket.request, &outcome) {
                     return;
                 }
-                if self.filesystem.preparing.as_ref() != Some(&ticket) {
+                if self.files.filesystem.preparing.as_ref() != Some(&ticket) {
                     return;
                 }
-                self.filesystem.preparing = None;
+                self.files.filesystem.preparing = None;
                 match outcome {
                     Outcome::Success(PreparedFilesystem {
                         batch,
@@ -477,7 +478,7 @@ impl Editor {
                         };
                         self.set_filesystem_review_rows(report, rows);
                         let count = batch.steps.len();
-                        self.filesystem.pending = Some(Proposal {
+                        self.files.filesystem.pending = Some(Proposal {
                             ticket,
                             batch,
                             report,
@@ -494,10 +495,11 @@ impl Editor {
                 if !self.end_engine_ticket(ticket.request, &outcome) {
                     return;
                 }
-                if self.filesystem.running != Some(ticket.request) {
+                if self.files.filesystem.running != Some(ticket.request) {
                     return;
                 }
                 let Some(index) = self
+                    .files
                     .filesystem
                     .history
                     .iter()
@@ -505,7 +507,7 @@ impl Editor {
                 else {
                     return;
                 };
-                self.filesystem.history[index].warning = match &outcome {
+                self.files.filesystem.history[index].warning = match &outcome {
                     Outcome::Failed {
                         failure,
                         partial: Some(_),
@@ -517,11 +519,12 @@ impl Editor {
                     | Outcome::Failed {
                         partial: Some(receipts),
                         ..
-                    } if receipts.len() == self.filesystem.history[index].batch.steps.len()
+                    } if receipts.len()
+                        == self.files.filesystem.history[index].batch.steps.len()
                         && receipts.iter().enumerate().all(|(step, receipt)| {
                             receipt.step == step
                                 && receipt.operation
-                                    == self.filesystem.history[index].batch.steps[step]
+                                    == self.files.filesystem.history[index].batch.steps[step]
                         }) =>
                     {
                         receipts
@@ -531,7 +534,7 @@ impl Editor {
                             Outcome::Failed { failure, .. } => failure.message,
                             _ => "filesystem worker ended without its mutation receipt".into(),
                         };
-                        self.filesystem.history[index]
+                        self.files.filesystem.history[index]
                             .batch
                             .steps
                             .iter()
@@ -549,8 +552,8 @@ impl Editor {
                             .collect()
                     }
                 };
-                self.filesystem.running = None;
-                self.filesystem.history[index].publication = receipts
+                self.files.filesystem.running = None;
+                self.files.filesystem.history[index].publication = receipts
                     .iter()
                     .map(|receipt| match &receipt.outcome {
                         StepOutcome::Committed {
@@ -563,9 +566,9 @@ impl Editor {
                         _ => None,
                     })
                     .collect();
-                self.filesystem.history[index].receipts = receipts;
-                for step in 0..self.filesystem.history[index].receipts.len() {
-                    let receipt = self.filesystem.history[index].receipts[step].clone();
+                self.files.filesystem.history[index].receipts = receipts;
+                for step in 0..self.files.filesystem.history[index].receipts.len() {
+                    let receipt = self.files.filesystem.history[index].receipts[step].clone();
                     self.reconcile_filesystem_step(&receipt);
                 }
                 self.notify_did_rename(index);
@@ -577,7 +580,7 @@ impl Editor {
     }
 
     fn finish_filesystem_draft_attempt(&mut self, index: usize) {
-        let attempt = &self.filesystem.history[index];
+        let attempt = &self.files.filesystem.history[index];
         let Some(stamp) = attempt.ticket.key.draft.clone() else {
             return;
         };
@@ -599,7 +602,7 @@ impl Editor {
     /// change's result, and an unconfirmed change is checked against the
     /// disk — no change is ever retried.
     pub(super) fn settle_filesystem_attempt(&mut self, index: usize) {
-        let attempt = &self.filesystem.history[index];
+        let attempt = &self.files.filesystem.history[index];
         let report = attempt.report;
         let total = attempt.receipts.len();
         let done = attempt

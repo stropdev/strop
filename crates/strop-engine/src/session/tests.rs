@@ -8,7 +8,7 @@ fn local_fs() -> crate::editor::namespace::LocalFs {
 fn save(editor: &Editor) {
     capture_save(editor)
         .unwrap()
-        .persist(editor.filesystem.local().as_port())
+        .persist(editor.files.filesystem.local().as_port())
         .unwrap();
 }
 
@@ -174,7 +174,7 @@ fn quit_all_persists_every_buffer_and_the_complete_jump_history() {
     e.wait_io().unwrap();
 
     let session = load(
-        e.filesystem.local().as_port(),
+        e.files.filesystem.local().as_port(),
         e.state_dir.as_deref(),
         &e.cwd,
     )
@@ -286,7 +286,7 @@ fn native_paths_roundtrip_without_loss() {
     e.cwd = dir.path().to_owned();
     e.state_dir = Some(dir.path().join("state"));
     let request = capture_save(&e).unwrap();
-    let fs = e.filesystem.local().clone();
+    let fs = e.files.filesystem.local().clone();
     drop(e);
     std::thread::spawn(move || request.persist(fs.as_port()))
         .join()

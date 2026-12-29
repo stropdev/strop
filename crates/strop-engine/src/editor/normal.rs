@@ -30,16 +30,17 @@ impl Editor {
         // ground the machine (0013 §3) — it never walks the trie
         if key == Key::Esc {
             self.cancel_remote_write(self.current());
-            if self.review.preparing.is_some() {
+            if self.collect.review.preparing.is_some() {
                 self.review_cancel_pub();
             }
             self.collapse_cursors();
-            self.walker.clear();
+            self.editing.walker.clear();
             return;
         }
         // A collection's context keys: `+`/`-` widen and narrow the excerpt
         // under the caret (they are line motions everywhere else).
-        if self.walker.is_ground() && self.collections.contains_key(&self.current()) {
+        if self.editing.walker.is_ground() && self.collect.collections.contains_key(&self.current())
+        {
             self.collection_command_boundary(self.current());
             match key {
                 Key::Char('+') => return self.collection_context_step(true),
@@ -48,13 +49,13 @@ impl Editor {
             }
         }
         // A folder's `-` is its parent (0102); a line motion elsewhere.
-        if self.walker.is_ground() && key == Key::Char('-') && self.directory_key(key) {
+        if self.editing.walker.is_ground() && key == Key::Char('-') && self.directory_key(key) {
             return;
         }
         // Welcome screen: Enter opens "Last here" when present and does nothing
         // when absent (#451).
-        if self.walker.is_ground() && key == Key::Enter && self.welcome_shown() {
-            if let Some(last) = self.places.last_here.clone() {
+        if self.editing.walker.is_ground() && key == Key::Enter && self.welcome_shown() {
+            if let Some(last) = self.editing.places.last_here.clone() {
                 let path = if last.path.is_absolute() {
                     last.path
                 } else {
@@ -78,13 +79,13 @@ impl Editor {
     /// Shared Walker dispatch: normal mode, readonly surfaces, and any
     /// surface mid-composition all reduce typed actions here.
     pub(crate) fn feed_command(&mut self, key: Key) {
-        if self.walker.is_ground() {
+        if self.editing.walker.is_ground() {
             if let Some(notice) = super::feedback::Notice::newcomer_exit(key) {
                 self.say(notice);
                 return;
             }
         }
-        let action = self.walker.feed(key);
+        let action = self.editing.walker.feed(key);
         match action {
             super::input::Action::Pending => {}
             super::input::Action::Invalid(keys) => {
@@ -107,7 +108,7 @@ impl Editor {
     pub(crate) fn refuse_readonly(&mut self) {
         self.message = if self.directory().is_some() {
             crate::editor::filesystem::draft::OVER_LIMIT.into()
-        } else if self.review.live(self.current()) {
+        } else if self.collect.review.live(self.current()) {
             "a review is read-only — Enter applies and writes, u reverts, q closes".into()
         } else {
             "readonly buffer".into()
@@ -187,7 +188,7 @@ impl Editor {
                     "jumplist" => self.walk_jumps(false, n),
                     "jump-forward" => self.walk_jumps(true, n),
                     "insert-entries" => {
-                        self.insert_session.insert_count = n;
+                        self.editing.insert_session.insert_count = n;
                         f(self, last);
                     }
                     "paste" | "paste-after" | "paste-indent-after" | "paste-indent-before" => {
@@ -219,9 +220,11 @@ impl Editor {
                     // Space y: the clipboard yank is typed operator
                     // state in the Walker — `2 yw` yanks two words to
                     // `+`, no synthetic grammar text (R7)
-                    "clip-yank" => self
-                        .walker
-                        .begin_operator(grammar::Op::Yank, Some('+'), count),
+                    "clip-yank" => {
+                        self.editing
+                            .walker
+                            .begin_operator(grammar::Op::Yank, Some('+'), count)
+                    }
                     _ => self.run_counted_leaf(f, last, n),
                 }
             }

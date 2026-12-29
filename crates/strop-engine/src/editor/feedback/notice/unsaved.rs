@@ -21,7 +21,7 @@ impl Notice {
         let mut writable = true;
         for (id, doc) in editor.docs.iter() {
             // As for :wa, count the edited sources, not their collection view.
-            if !doc.buf().is_dirty() || editor.collections.contains_key(&id) {
+            if !doc.buf().is_dirty() || editor.collect.collections.contains_key(&id) {
                 continue;
             }
             if names.len() < 3 {

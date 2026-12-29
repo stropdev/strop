@@ -39,7 +39,7 @@ fn own_files_stream(editor: &mut Editor) -> Ticket<PickerKey> {
         .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
         .unwrap()
         .id;
-    let glue = editor.picker.as_mut().unwrap();
+    let glue = editor.picker.active.as_mut().unwrap();
     glue.revoke(&mut editor.scheduler, CancelReason::Superseded);
     let ticket = Ticket {
         request,
@@ -56,6 +56,7 @@ fn own_files_stream(editor: &mut Editor) -> Ticket<PickerKey> {
 fn settle_ranking(editor: &mut Editor) {
     while editor
         .picker
+        .active
         .as_ref()
         .is_some_and(|glue| glue.rank_pending.is_some())
     {
@@ -70,7 +71,7 @@ fn settle_ranking(editor: &mut Editor) {
 }
 
 fn rows(editor: &Editor) -> Vec<String> {
-    let picker = &editor.picker.as_ref().unwrap().picker;
+    let picker = &editor.picker.active.as_ref().unwrap().picker;
     picker
         .rows
         .iter()
@@ -81,6 +82,7 @@ fn rows(editor: &Editor) -> Vec<String> {
 fn selected(editor: &Editor) -> String {
     editor
         .picker
+        .active
         .as_ref()
         .unwrap()
         .picker
@@ -128,7 +130,7 @@ fn a_burst_typed_query_opens_the_top_ranked_file_of_a_streaming_catalog() {
             msg: PickerMsg::Items(batch.into()),
         });
         settle_ranking(&mut editor);
-        let picker = &editor.picker.as_ref().unwrap().picker;
+        let picker = &editor.picker.active.as_ref().unwrap().picker;
         assert_eq!(picker.selected, 0, "the bar is row 0 at every drain");
         assert_eq!(picker.scroll_top, 0);
     }
@@ -165,7 +167,13 @@ fn enter_ahead_of_the_ranking_opens_what_the_ranking_puts_first() {
         msg: PickerMsg::Items(vec![file("Makefile")].into()),
     });
     // the new batch is in the catalog, its ranking is still in flight
-    assert!(editor.picker.as_ref().unwrap().rank_pending.is_some());
+    assert!(editor
+        .picker
+        .active
+        .as_ref()
+        .unwrap()
+        .rank_pending
+        .is_some());
     editor.feed(Key::Enter);
     assert!(editor.picker_open(), "the accept waits for the ranking");
     settle_ranking(&mut editor);
@@ -274,7 +282,7 @@ fn the_buffer_list_rests_on_the_alternate_buffer() {
     editor.open_picker(strop_picker::Listing::Buffers);
     editor.feed_text("rs");
     editor.wait_picker();
-    assert_eq!(editor.picker.as_ref().unwrap().picker.selected, 0);
+    assert_eq!(editor.picker.active.as_ref().unwrap().picker.selected, 0);
 }
 
 #[test]
@@ -308,7 +316,10 @@ fn ctrl_u_clears_the_query_back_to_the_start() {
     assert_eq!(rows(&editor), ["alpha.rs"]);
     editor.feed(Key::CtrlU);
     editor.wait_picker();
-    assert_eq!(editor.picker.as_ref().unwrap().picker.input.text(), "");
+    assert_eq!(
+        editor.picker.active.as_ref().unwrap().picker.input.text(),
+        ""
+    );
     assert_eq!(
         rows(&editor),
         ["alpha.rs", "beta.rs", "[scratch]"],
@@ -319,7 +330,10 @@ fn ctrl_u_clears_the_query_back_to_the_start() {
     editor.feed(Key::Left);
     editor.feed(Key::Left);
     editor.feed(Key::CtrlU);
-    assert_eq!(editor.picker.as_ref().unwrap().picker.input.text(), "ha");
+    assert_eq!(
+        editor.picker.active.as_ref().unwrap().picker.input.text(),
+        "ha"
+    );
 }
 
 #[test]
@@ -334,13 +348,13 @@ fn alt_h_and_alt_i_toggle_hidden_and_ignored_files_in_the_finder() {
         rows(&editor),
         [".env", ".gitignore", "src/main.rs", "[scratch]"]
     );
-    assert_eq!(editor.picker.as_ref().unwrap().status_row, "");
+    assert_eq!(editor.picker.active.as_ref().unwrap().status_row, "");
 
     editor.handle_frontend_input(alt('i'));
     editor.wait_picker();
     assert!(rows(&editor).contains(&"target/out.rs".to_string()));
     assert_eq!(
-        editor.picker.as_ref().unwrap().status_row,
+        editor.picker.active.as_ref().unwrap().status_row,
         "ignored files shown"
     );
 
@@ -348,7 +362,7 @@ fn alt_h_and_alt_i_toggle_hidden_and_ignored_files_in_the_finder() {
     editor.wait_picker();
     assert_eq!(rows(&editor), ["src/main.rs", "target/out.rs", "[scratch]"]);
     assert_eq!(
-        editor.picker.as_ref().unwrap().status_row,
+        editor.picker.active.as_ref().unwrap().status_row,
         "hidden files skipped · ignored files shown"
     );
 
@@ -361,14 +375,14 @@ fn alt_h_and_alt_i_toggle_hidden_and_ignored_files_in_the_finder() {
     editor.handle_frontend_input(alt('h'));
     editor.handle_frontend_input(alt('i'));
     editor.wait_picker();
-    assert_eq!(editor.picker.as_ref().unwrap().status_row, "");
+    assert_eq!(editor.picker.active.as_ref().unwrap().status_row, "");
     // the finder has no expression: its other chords stay Escape + letter
     // (single Escape closes the picker without toggling expression modes)
     editor.handle_frontend_input(alt('c'));
     assert!(!editor.picker_open());
     editor.open_picker(strop_picker::Listing::Files);
     editor.wait_picker();
-    assert_eq!(editor.picker.as_ref().unwrap().status_row, "");
+    assert_eq!(editor.picker.active.as_ref().unwrap().status_row, "");
 }
 
 #[test]
@@ -382,7 +396,7 @@ fn search_toggles_change_what_matches_and_name_themselves() {
     .unwrap();
     let hits = |editor: &mut Editor| -> Vec<String> {
         editor.wait_picker();
-        let picker = &editor.picker.as_ref().unwrap().picker;
+        let picker = &editor.picker.active.as_ref().unwrap().picker;
         assert!(picker.error.is_none(), "{:?}", picker.error);
         picker
             .rows
@@ -396,16 +410,19 @@ fn search_toggles_change_what_matches_and_name_themselves() {
     editor.open_search(false);
     editor.feed_text("edge");
     assert_eq!(hits(&mut editor), ["edge", "Edge", "hedgerow", "edges"]);
-    assert_eq!(editor.picker.as_ref().unwrap().status_row, "");
+    assert_eq!(editor.picker.active.as_ref().unwrap().status_row, "");
 
     editor.handle_frontend_input(alt('c'));
     assert_eq!(hits(&mut editor), ["edge", "hedgerow", "edges"]);
-    assert_eq!(editor.picker.as_ref().unwrap().status_row, "match case");
+    assert_eq!(
+        editor.picker.active.as_ref().unwrap().status_row,
+        "match case"
+    );
 
     editor.handle_frontend_input(alt('w'));
     assert_eq!(hits(&mut editor), ["edge"]);
     assert_eq!(
-        editor.picker.as_ref().unwrap().status_row,
+        editor.picker.active.as_ref().unwrap().status_row,
         "match case · whole word"
     );
     editor.handle_frontend_input(alt('c'));
@@ -417,9 +434,12 @@ fn search_toggles_change_what_matches_and_name_themselves() {
     assert_eq!(hits(&mut editor), ["fo+ literal"], "literal by default");
     editor.handle_frontend_input(alt('r'));
     assert_eq!(hits(&mut editor), ["fo+ literal", "fooo"]);
-    assert_eq!(editor.picker.as_ref().unwrap().status_row, "regex");
+    assert_eq!(editor.picker.active.as_ref().unwrap().status_row, "regex");
     // the query text is the user's: no toggle rewrites the field
-    assert_eq!(editor.picker.as_ref().unwrap().picker.input.text(), "fo+");
+    assert_eq!(
+        editor.picker.active.as_ref().unwrap().picker.input.text(),
+        "fo+"
+    );
     editor.handle_frontend_input(alt('r'));
     assert_eq!(hits(&mut editor), ["fo+ literal"]);
 }
@@ -432,7 +452,7 @@ fn project_search_is_smart_case() {
         editor.feed(Key::CtrlU);
         editor.feed_text(query);
         editor.wait_picker();
-        editor.picker.as_ref().unwrap().picker.rows.len()
+        editor.picker.active.as_ref().unwrap().picker.rows.len()
     };
     editor.open_search(false);
     assert_eq!(
@@ -455,18 +475,32 @@ fn a_toggle_supersedes_the_running_search_and_the_new_one_settles() {
     std::fs::write(editor.cwd.join("a.txt"), "Edge\nedge\n").unwrap();
     editor.open_search(false);
     editor.feed_text("edge");
-    let first = editor.picker.as_ref().unwrap().active.clone().unwrap();
+    let first = editor
+        .picker
+        .active
+        .as_ref()
+        .unwrap()
+        .active
+        .clone()
+        .unwrap();
     editor.handle_frontend_input(alt('c'));
-    let second = editor.picker.as_ref().unwrap().active.clone().unwrap();
+    let second = editor
+        .picker
+        .active
+        .as_ref()
+        .unwrap()
+        .active
+        .clone()
+        .unwrap();
     assert_ne!(first, second, "the toggle launched a new request");
     // the superseded request's rows can no longer publish
     editor.handle_picker_event(PickerEvent {
         ticket: first,
         msg: PickerMsg::Finished(Outcome::Success(())),
     });
-    assert!(editor.picker.as_ref().unwrap().picker.streaming);
+    assert!(editor.picker.active.as_ref().unwrap().picker.streaming);
     editor.wait_picker();
-    assert_eq!(editor.picker.as_ref().unwrap().picker.rows.len(), 1);
+    assert_eq!(editor.picker.active.as_ref().unwrap().picker.rows.len(), 1);
 }
 
 #[test]
@@ -480,18 +514,18 @@ fn tab_toggles_between_files_and_buffers_preserving_query() {
     editor.paste_bracketed("main");
     editor.wait_picker();
     assert_eq!(
-        editor.picker.as_ref().unwrap().picker.kind,
+        editor.picker.active.as_ref().unwrap().picker.kind,
         strop_picker::Kind::Files
     );
     editor.feed(Key::Tab);
     editor.wait_picker();
-    let glue = editor.picker.as_ref().unwrap();
+    let glue = editor.picker.active.as_ref().unwrap();
     assert_eq!(glue.picker.kind, strop_picker::Kind::Buffers);
     assert_eq!(glue.picker.input.text(), "main");
     assert_eq!(rows(&editor), ["src/main.rs"]);
     editor.feed(Key::Backtab);
     editor.wait_picker();
-    let glue = editor.picker.as_ref().unwrap();
+    let glue = editor.picker.active.as_ref().unwrap();
     assert_eq!(glue.picker.kind, strop_picker::Kind::Files);
     assert_eq!(glue.picker.input.text(), "main");
 }

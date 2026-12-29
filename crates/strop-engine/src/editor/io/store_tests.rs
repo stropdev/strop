@@ -45,12 +45,13 @@ fn inject_unconfirmed(
 ) -> PreparedOperation {
     let (token, _handle) = strop_core::worker::CancelToken::standalone();
     let operation = editor
+        .files
         .filesystem
         .local()
         .prepare_store(
             &token,
             store_intent(editor, path),
-            &editor.filesystem.environment,
+            &editor.files.filesystem.environment,
         )
         .expect("the store prepares");
     let attempt = StoreAttempt {
@@ -73,7 +74,7 @@ fn inject_unconfirmed(
             },
         },
     };
-    editor.io.store_attempts.insert(document, attempt);
+    editor.files.io.store_attempts.insert(document, attempt);
     let revision = editor.buf().revision();
     editor.note_unconfirmed_save(
         document,
@@ -252,7 +253,7 @@ fn unconfirmed_save_verifies_before_any_rewrite() {
     assert!(editor.buf().is_dirty());
     assert_eq!(std::fs::read_to_string(&path).unwrap(), "before\n");
     assert!(
-        editor.io.store_attempts.is_empty(),
+        editor.files.io.store_attempts.is_empty(),
         "a verified-unchanged attempt clears"
     );
     // The explicit retry writes fresh.
@@ -277,11 +278,11 @@ fn dismissed_unconfirmed_save_still_offers_verification_and_resolves() {
         editor.feedback()[0].lifecycle(),
         crate::editor::feedback::FeedbackLifecycle::Dismissed
     );
-    assert!(editor.io.store_attempt(document).is_some());
+    assert!(editor.files.io.store_attempt(document).is_some());
 
     editor.feed_text("gg/unrelated<esc>");
     editor.context_actions();
-    let picker = &editor.picker.as_ref().unwrap().picker;
+    let picker = &editor.picker.active.as_ref().unwrap().picker;
     assert!(picker
         .items
         .iter()
@@ -315,7 +316,7 @@ fn a_late_committed_store_reconciles_the_source_once() {
     editor.feed_text("Omine<esc>");
     let operation = inject_unconfirmed(&mut editor, document, &path);
     let (token, _handle) = strop_core::worker::CancelToken::standalone();
-    let receipt = editor.filesystem.local().apply_store(
+    let receipt = editor.files.filesystem.local().apply_store(
         &token,
         operation,
         ropey::Rope::from_str("mine\nbefore\n"),
@@ -332,7 +333,7 @@ fn a_late_committed_store_reconciles_the_source_once() {
         !editor.buf().is_dirty(),
         "the late committed receipt retires the saved revision"
     );
-    assert!(editor.io.store_attempts.is_empty());
+    assert!(editor.files.io.store_attempts.is_empty());
 }
 
 #[test]

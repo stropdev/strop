@@ -240,14 +240,16 @@ impl Editor {
 
     /// The last Visual area, when it is in the current document.
     pub(crate) fn last_visual_here(&self) -> Option<super::visual::LastVisual> {
-        self.places
+        self.editing
+            .places
             .last_visual
             .filter(|last| last.document == self.current())
     }
 
     /// Where the last insert ended, when it was in the current document.
     pub(crate) fn last_insert_here(&self) -> Option<crate::world::LinePos> {
-        self.places
+        self.editing
+            .places
             .last_insert_pos
             .filter(|(document, _)| *document == self.current())
             .map(|(_, at)| at)
@@ -293,7 +295,7 @@ impl Editor {
         // newer. A new commit invalidates the walk (the idx is only
         // meaningful against the depth it was taken at).
         let depth = self.buf().history().depth();
-        let idx = match self.places.change_idx.filter(|(_, d)| *d == depth) {
+        let idx = match self.editing.places.change_idx.filter(|(_, d)| *d == depth) {
             None => {
                 if back {
                     0
@@ -310,7 +312,7 @@ impl Editor {
                 }
             }
         };
-        self.places.change_idx = Some((idx, depth));
+        self.editing.places.change_idx = Some((idx, depth));
         let pos = positions[idx];
         let pos = self.buf().clamp_boundary(pos.min(self.buf().len_bytes()));
         self.set_head(pos);

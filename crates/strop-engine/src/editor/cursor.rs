@@ -138,7 +138,7 @@ impl Editor {
         // insert's new start comes from one pass (kernel
         // `selections::offsets`, proved equal to folding `map_through_edits`
         // over the inserts before it); right affinity.
-        if self.insert_session.snippet.is_some() {
+        if self.editing.insert_session.snippet.is_some() {
             let applied: Vec<(usize, usize, usize)> =
                 positions.iter().map(|&at| (at, at, text.len())).collect();
             let mut starts = vec![0; applied.len()];
@@ -178,7 +178,7 @@ impl Editor {
     /// end any occurrence session (0049 §7) — the stretched seed
     /// collapses with it.
     pub(crate) fn collapse_cursors(&mut self) {
-        let occurrence = self.places.selecting.occurrence.take().is_some();
+        let occurrence = self.editing.places.selecting.occurrence.take().is_some();
         if occurrence {
             let head = self.head();
             self.sels_mut().collapse_primary(head);
@@ -209,7 +209,8 @@ impl Editor {
 
     /// `gm{a}`: set mark a at the cursor.
     pub(crate) fn set_mark(&mut self, mark: char) {
-        self.places
+        self.editing
+            .places
             .marks
             .insert(mark, (self.current(), self.head()));
         self.message = format!("mark {mark} set");
@@ -248,6 +249,7 @@ impl Editor {
                 .last_insert_here()
                 .map(|at| clamp(at.offset(self.buf()))),
             name => self
+                .editing
                 .places
                 .marks
                 .get(&name)
@@ -260,6 +262,7 @@ impl Editor {
     /// the which-key mark cards' live rows (0047 §3).
     pub(crate) fn mark_rows(&self) -> Vec<(char, usize, String)> {
         let mut rows: Vec<_> = self
+            .editing
             .places
             .marks
             .iter()
@@ -278,7 +281,7 @@ impl Editor {
     /// `` `{a} `` (`exact`) / `'{a}` (the line's first non-blank): jump to
     /// a mark, switching buffer if a letter mark lives in another one.
     pub(crate) fn jump_mark(&mut self, mark: char, exact: bool) {
-        let target = match self.places.marks.get(&mark).copied() {
+        let target = match self.editing.places.marks.get(&mark).copied() {
             Some(target) => Some(target),
             None => self
                 .mark_offset(mark)

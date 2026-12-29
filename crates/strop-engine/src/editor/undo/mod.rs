@@ -99,7 +99,7 @@ impl Editor {
             return; // message set; the browser must not bind another document
         }
         self.set_head(self.buf().line_start(landing));
-        self.places.undo_browser = Some(UndoBrowser {
+        self.editing.places.undo_browser = Some(UndoBrowser {
             browser: self.current(),
             origin,
             origin_label,
@@ -138,7 +138,7 @@ impl Editor {
     /// True while the undo tree browser is the active, visible surface.
     pub(crate) fn undo_browser_active(&self) -> bool {
         !self.picker_open()
-            && self.places.undo_browser.as_ref().is_some_and(|ub| {
+            && self.editing.places.undo_browser.as_ref().is_some_and(|ub| {
                 ub.browser == self.current()
                     && self
                         .docs
@@ -154,7 +154,7 @@ impl Editor {
         }
         let head = self.head();
         let (origin, selected, rows_len, row_target, cached_ok) = {
-            let ub = self.places.undo_browser.as_ref()?;
+            let ub = self.editing.places.undo_browser.as_ref()?;
             let browser_buf = self.docs.get(ub.browser)?.buf();
             let selected = ub.selected_line(browser_buf, head);
             let origin_rev = self.docs.get(ub.origin).map(|d| d.buf().revision());
@@ -167,14 +167,14 @@ impl Editor {
             (ub.origin, selected, ub.rows.len(), row_target, cached_ok)
         };
         let layout = prepare_undo(rows_len, geometry);
-        if let Some(ub) = self.places.undo_browser.as_mut() {
+        if let Some(ub) = self.editing.places.undo_browser.as_mut() {
             ub.reveal(selected, usize::from(layout.list.height));
         }
         if !cached_ok && layout.preview.is_some() {
             if let (Some(doc), Some((rev_idx, is_current))) = (self.docs.get(origin), row_target) {
                 let preview = diff::preview(doc.buf(), rev_idx, is_current);
                 let origin_rev = doc.buf().revision();
-                if let Some(ub) = self.places.undo_browser.as_mut() {
+                if let Some(ub) = self.editing.places.undo_browser.as_mut() {
                     ub.preview = Some((selected, origin_rev, preview));
                 }
             }
@@ -187,7 +187,7 @@ impl Editor {
         if !self.undo_browser_active() {
             return None;
         }
-        let ub = self.places.undo_browser.as_ref()?;
+        let ub = self.editing.places.undo_browser.as_ref()?;
         let browser_buf = self.docs.get(ub.browser)?.buf();
         let selected = ub.selected_line(browser_buf, self.head());
         let layout = self
@@ -214,7 +214,7 @@ impl Editor {
     /// Enter in the browser: restore the row's revision into the origin
     /// buffer, then close back to it.
     fn undo_tree_jump(&mut self) {
-        let Some(ub) = &self.places.undo_browser else {
+        let Some(ub) = &self.editing.places.undo_browser else {
             return;
         };
         let line = self.buf().line_of(self.head());
@@ -227,7 +227,7 @@ impl Editor {
             return;
         }
         if self.doc(origin).buf().history().committed_position() == Some(rev) {
-            self.places.undo_browser = None;
+            self.editing.places.undo_browser = None;
             self.view_mut().doc = browser;
             self.close_buffer(true);
             self.view_mut().doc = origin;
@@ -250,7 +250,7 @@ impl Editor {
                 return;
             }
         };
-        self.places.undo_browser = None;
+        self.editing.places.undo_browser = None;
         self.view_mut().doc = browser;
         self.close_buffer(true); // browser closes; origin keeps its id
         self.view_mut().doc = origin;
@@ -265,7 +265,7 @@ impl Editor {
     /// through to the readonly-surface motions. Returns true when the
     /// browser consumed the key.
     pub(crate) fn feed_undo_browser(&mut self, key: Key) -> bool {
-        let Some(ub) = &self.places.undo_browser else {
+        let Some(ub) = &self.editing.places.undo_browser else {
             return false;
         };
         // stale state guard: the browser buffer must still be current
@@ -274,7 +274,7 @@ impl Editor {
             .get(ub.browser)
             .is_some_and(|d| d.buf().name.as_deref() == Some("undo tree"));
         if !alive {
-            self.places.undo_browser = None;
+            self.editing.places.undo_browser = None;
             return false;
         }
         if self.current() != ub.browser {
@@ -295,7 +295,7 @@ impl Editor {
         let Some(layout) = self.prepared_view().undo else {
             return true;
         };
-        let Some(ub) = self.places.undo_browser.as_ref() else {
+        let Some(ub) = self.editing.places.undo_browser.as_ref() else {
             return false;
         };
         let (rows_len, scroll_top) = (ub.rows.len(), ub.scroll_top);
@@ -458,7 +458,12 @@ mod tests {
         e.feed_text("u");
         e.feed_text("oc\x1b"); // revision 2: fork — append line "c"
         e.feed_text(" u");
-        let br = e.places.undo_browser.as_ref().expect("browser open");
+        let br = e
+            .editing
+            .places
+            .undo_browser
+            .as_ref()
+            .expect("browser open");
         assert_eq!(e.buf().name.as_deref(), Some("undo tree"));
         assert_eq!(br.rows.len(), 2);
         assert_eq!(br.rows[0].distance, Distance::Here);
@@ -478,7 +483,7 @@ mod tests {
         let mut e = Editor::new(Buffer::from_text("a\n"));
         e.feed_text("ob\x1b");
         e.feed_text(" u");
-        assert!(e.places.undo_browser.is_some());
+        assert!(e.editing.places.undo_browser.is_some());
         e.feed_text("q");
         assert_eq!(e.buf().name.as_deref(), None);
         assert_eq!(e.buf().text().to_string(), "a\nb\n");

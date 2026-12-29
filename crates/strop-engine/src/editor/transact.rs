@@ -220,6 +220,7 @@ impl super::Editor {
         // A collection view is a holder with a rule of its own: its excerpt
         // table decides where a position lands.
         let rule = match self
+            .collect
             .collections
             .get(&document)
             .and_then(|collection| collection.projecting.as_ref())
@@ -470,6 +471,7 @@ impl super::Editor {
         // Snapshot clean views before the mutable document borrow: source
         // refreshes never overwrite an in-flight system projection update.
         let clean_views: std::collections::HashSet<DocumentId> = self
+            .collect
             .collections
             .iter()
             .filter(|(cid, collection)| {
@@ -482,7 +484,7 @@ impl super::Editor {
         // A view that did not make this edit can no longer undo into this
         // source: its recorded steps are not the source's newest ones.
         for view in &clean_views {
-            if self.collections[view]
+            if self.collect.collections[view]
                 .excerpts
                 .iter()
                 .any(|excerpt| excerpt.source == id)

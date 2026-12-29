@@ -42,7 +42,7 @@ fn buffers(count: usize) -> (Editor, tempfile::TempDir) {
 }
 
 fn selected(editor: &Editor) -> usize {
-    editor.picker.as_ref().unwrap().picker.selected
+    editor.picker.active.as_ref().unwrap().picker.selected
 }
 
 fn results(editor: &Editor) -> crate::view::CellRect {
@@ -61,6 +61,7 @@ fn a_click_on_a_row_selects_it_and_a_double_click_accepts_it() {
     let name = |editor: &Editor| {
         editor
             .picker
+            .active
             .as_ref()
             .unwrap()
             .picker

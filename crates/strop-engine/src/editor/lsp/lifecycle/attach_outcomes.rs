@@ -213,7 +213,7 @@ impl Editor {
                     .and_then(|mut table| table.remove(&server));
                 match transport {
                     Some(attach::LiveTransport { client, events }) => {
-                        self.lsp_servers.push(LspServer {
+                        self.lsp_state.servers.push(LspServer {
                             id: server,
                             name: name.clone(),
                             language: language.clone(),
@@ -229,7 +229,7 @@ impl Editor {
                     None => {
                         // Replayed server: identity only, replies arrive
                         // through the injected event stream.
-                        self.lsp_servers.push(LspServer {
+                        self.lsp_state.servers.push(LspServer {
                             id: server,
                             name: name.clone(),
                             language: language.clone(),
@@ -451,7 +451,7 @@ mod tests {
             layers: Vec::new(),
         });
         assert!(!editor.scheduler.table.is_open(ticket));
-        assert!(editor.lsp_servers.is_empty());
+        assert!(editor.lsp_state.servers.is_empty());
         assert!(editor.lsp_state.attach.transport.lock().unwrap().is_empty());
         assert!(
             !held.post(LspEvent::Ready {
@@ -526,7 +526,7 @@ mod tests {
             outcome: attach::AttachDecision::Attached,
             layers: Vec::new(),
         });
-        assert_eq!(editor.lsp_servers.len(), 1);
+        assert_eq!(editor.lsp_state.servers.len(), 1);
 
         for _ in 0..MAX_SEMANTIC_EVENTS {
             tx.send(Request::Quit).unwrap();
@@ -571,8 +571,8 @@ mod tests {
         ));
 
         editor.handle_app_event(ready);
-        assert!(editor.lsp_servers[0].ready);
+        assert!(editor.lsp_state.servers[0].ready);
         editor.handle_app_event(failed);
-        assert!(editor.lsp_servers.is_empty());
+        assert!(editor.lsp_state.servers.is_empty());
     }
 }

@@ -168,7 +168,8 @@ fn outline_language(editor: &Editor, document: DocumentId) -> Option<LanguageId>
 fn source(editor: &Editor, document: DocumentId) -> Option<Producer> {
     if let Some(binding) = editor.lsp_state.bindings.get(&document) {
         let ready = editor
-            .lsp_servers
+            .lsp_state
+            .servers
             .iter()
             .any(|server| server.id == binding.server && server.ready);
         if ready && !editor.analysis.symbols.incapable.contains(&binding.server) {
@@ -294,7 +295,12 @@ pub(crate) fn warm(editor: &mut Editor) {
 /// otherwise drop an index for another document or source, and build one
 /// when the store holds the list for the text as it is. Starts no job.
 pub(crate) fn follow(editor: &mut Editor) {
-    if let Some(owner) = editor.picker.as_ref().and_then(|g| g.document_symbols) {
+    if let Some(owner) = editor
+        .picker
+        .active
+        .as_ref()
+        .and_then(|g| g.document_symbols)
+    {
         if editor.docs.is_empty()
             || editor.current() != owner.document
             || current_of(editor, owner.document) != Some(owner)

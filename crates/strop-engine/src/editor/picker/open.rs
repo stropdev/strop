@@ -24,13 +24,13 @@ impl Editor {
     /// Files is rebuilt on walk-scope changes. Only the captured root, not
     /// a subsequent root selection, can join these documents to the walk.
     pub(super) fn refresh_open_files(&mut self) {
-        let Some(mut glue) = self.picker.take() else {
+        let Some(mut glue) = self.picker.active.take() else {
             return;
         };
         if let Some(root) = &glue.file_root {
             self.populate_open(&mut glue.picker, root);
         }
-        self.picker = Some(glue);
+        self.picker.active = Some(glue);
         self.request_picker_ranking();
     }
 
@@ -130,7 +130,7 @@ impl Editor {
         open: impl Iterator<Item = DocumentId>,
     ) -> strop_picker::rank::Priors {
         let history = if files && !root.filesystem.is_remote() {
-            self.picker_ranking.recent.ranked()
+            self.picker.ranking.recent.ranked()
         } else {
             vec![]
         };
@@ -167,7 +167,7 @@ impl Editor {
     /// Toggle between `Files` and `Buffers` (`Tab` in V2-02, #1190),
     /// preserving the current query text.
     pub(super) fn toggle_files_buffers_scope(&mut self) {
-        let Some(glue) = self.picker.as_ref() else {
+        let Some(glue) = self.picker.active.as_ref() else {
             return;
         };
         let target = match glue.picker.kind {
@@ -178,7 +178,7 @@ impl Editor {
         let query = glue.picker.input.text().to_owned();
         self.open_picker(target);
         if !query.is_empty() {
-            if let Some(glue) = &mut self.picker {
+            if let Some(glue) = &mut self.picker.active {
                 glue.picker.input.insert_str(&query);
             }
             self.picker_input_changed();

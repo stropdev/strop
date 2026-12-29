@@ -107,7 +107,7 @@ fn open(kind: Kind, root: &std::path::Path) -> Editor {
 }
 
 fn visible(e: &Editor) -> Vec<String> {
-    let picker = &e.picker.as_ref().unwrap().picker;
+    let picker = &e.picker.active.as_ref().unwrap().picker;
     picker
         .rows
         .iter()
@@ -116,10 +116,16 @@ fn visible(e: &Editor) -> Vec<String> {
 }
 
 fn query(e: &mut Editor, input: &str) -> Vec<String> {
-    e.picker.as_mut().unwrap().picker.input.set_text(input);
+    e.picker
+        .active
+        .as_mut()
+        .unwrap()
+        .picker
+        .input
+        .set_text(input);
     e.picker_input_changed();
     e.wait_picker();
-    let error = e.picker.as_ref().unwrap().picker.error.clone();
+    let error = e.picker.active.as_ref().unwrap().picker.error.clone();
     assert_eq!(error, None, "{input}");
     visible(e)
 }
@@ -210,10 +216,16 @@ fn a_key_a_list_does_not_take_is_an_error_and_the_list_stays() {
         let mut e = open(kind, root.path());
         let before = query(&mut e, "");
         let input = format!("{}:x", field.key());
-        e.picker.as_mut().unwrap().picker.input.set_text(&input);
+        e.picker
+            .active
+            .as_mut()
+            .unwrap()
+            .picker
+            .input
+            .set_text(&input);
         e.picker_input_changed();
         e.wait_picker();
-        let glue = e.picker.as_ref().unwrap();
+        let glue = e.picker.active.as_ref().unwrap();
         let error = glue.picker.error.clone().unwrap_or_default();
         assert!(
             error.starts_with(&format!("{}: does not filter {}", field.key(), schema.noun)),
@@ -254,14 +266,22 @@ fn symbols_kind_typed_one_key_at_a_time() {
     for c in ":f".chars() {
         e.feed(Key::Char(c));
         e.wait_picker();
-        assert!(e.picker.as_ref().unwrap().query_diagnosed());
+        assert!(e.picker.active.as_ref().unwrap().query_diagnosed());
         assert_eq!(visible(&e), word, "the list stays while typing");
     }
-    let error = e.picker.as_ref().unwrap().picker.error.clone().unwrap();
+    let error = e
+        .picker
+        .active
+        .as_ref()
+        .unwrap()
+        .picker
+        .error
+        .clone()
+        .unwrap();
     assert!(error.starts_with("kind:f could be"), "{error}");
     e.feed(Key::Char('u'));
     e.wait_picker();
-    assert_eq!(e.picker.as_ref().unwrap().picker.error, None);
+    assert_eq!(e.picker.active.as_ref().unwrap().picker.error, None);
     assert_eq!(visible(&e), ["parse_config  · :2", "wrap  · :3"]);
     for c in "nction".chars() {
         e.feed(Key::Char(c));
@@ -331,7 +351,7 @@ fn search_metadata_only_query_asks_for_text() {
     e.open_search(false);
     e.paste_bracketed("kind:function");
     e.wait_picker();
-    let picker = &e.picker.as_ref().unwrap().picker;
+    let picker = &e.picker.active.as_ref().unwrap().picker;
     assert_eq!(
         picker.error.as_deref(),
         Some("content search needs a text or regex expression")
@@ -346,16 +366,16 @@ fn plain_lists_read_the_field_as_text() {
     let mut e = Editor::new(Buffer::from_text("x\n"));
     e.feed_text(":theme\r");
     e.wait_picker();
-    assert_eq!(e.picker.as_ref().unwrap().picker.kind, Kind::Theme);
+    assert_eq!(e.picker.active.as_ref().unwrap().picker.kind, Kind::Theme);
     e.paste_bracketed("kind:x");
     e.wait_picker();
-    let glue = e.picker.as_ref().unwrap();
+    let glue = e.picker.active.as_ref().unwrap();
     assert_eq!(glue.picker.error, None);
     assert!(!glue.query_diagnosed());
     assert!(glue.picker.rows.is_empty(), "matched as text, not a filter");
     e.feed(Key::CtrlSpace);
     assert!(
-        e.picker.as_ref().unwrap().suggestions.is_none(),
+        e.picker.active.as_ref().unwrap().suggestions.is_none(),
         "no filters to suggest"
     );
 }

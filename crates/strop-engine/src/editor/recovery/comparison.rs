@@ -15,6 +15,7 @@ pub(super) fn start(
     index: usize,
 ) -> Comparison {
     let Some(draft) = editor
+        .files
         .recovery
         .prior
         .get(index)
@@ -33,7 +34,7 @@ pub(super) fn start(
             return Comparison::Ready(DraftComparison::Unavailable);
         }
     };
-    let tx = editor.recovery.tx.clone();
+    let tx = editor.files.recovery.tx.clone();
     let job = EngineJob::worker(
         "recovery.compare",
         &(document, revision, index),
@@ -59,7 +60,7 @@ pub(super) fn deliver(editor: &mut Editor, done: RecoveryDone) {
         .settle(done.request, &done.outcome, |scope| {
             scope.holds(|id| editor.docs.get(id).map(|doc| doc.buf().revision()))
         });
-    let Some(offer) = editor.recovery.offer.as_mut() else {
+    let Some(offer) = editor.files.recovery.offer.as_mut() else {
         return;
     };
     debug_assert_eq!(offer.comparison.request(), Some(done.request));

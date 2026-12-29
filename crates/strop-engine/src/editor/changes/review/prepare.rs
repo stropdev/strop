@@ -87,7 +87,7 @@ impl Editor {
         if self.picker_inventory_retired() {
             return;
         }
-        let Some(glue) = self.picker.as_ref() else {
+        let Some(glue) = self.picker.active.as_ref() else {
             return;
         };
         let Some(context) = glue.search.as_ref() else {
@@ -180,11 +180,11 @@ impl Editor {
             key: PreparationKey {
                 stamp,
                 scope: scope.clone(),
-                proposal_epoch: self.review.seq,
+                proposal_epoch: self.collect.review.seq,
                 versions,
             },
         };
-        self.review.preparing = Some(Preparation {
+        self.collect.review.preparing = Some(Preparation {
             ticket: ticket.clone(),
             focus_ready: true,
             focus_epoch: self.focus_epoch,
@@ -197,9 +197,9 @@ impl Editor {
             replacement,
             target,
             snapshots,
-            local: self.filesystem.local().clone(),
+            local: self.files.filesystem.local().clone(),
         };
-        let tx = self.review.tx.clone();
+        let tx = self.collect.review.tx.clone();
         let key = ticket.key.clone();
         let job =
             crate::effect::EngineJob::spawning("search.review", &key, move |runtime, failure| {
@@ -227,7 +227,7 @@ impl Editor {
     }
 
     pub(crate) fn cancel_review_preparation(&mut self) {
-        if let Some(pending) = self.review.preparing.take() {
+        if let Some(pending) = self.collect.review.preparing.take() {
             self.scheduler
                 .cancel(pending.ticket.request, CancelReason::Superseded);
         }
@@ -239,6 +239,7 @@ impl Editor {
     ) {
         crate::editor::trace::services::review(&*self.scheduler.trace_sink, &completion);
         if self
+            .collect
             .review
             .preparing
             .as_ref()
@@ -250,12 +251,12 @@ impl Editor {
         if !self.end_engine_ticket(completion.ticket.request, &completion.outcome) {
             return;
         }
-        let focus = self.review.preparing.take().is_some_and(|pending| {
+        let focus = self.collect.review.preparing.take().is_some_and(|pending| {
             pending.focus_ready && pending.focus_epoch == self.focus_epoch && !self.picker_open()
         });
         let key = completion.ticket.key;
         if self.search_stamp(key.stamp.session) != Some(key.stamp)
-            || self.review.seq != key.proposal_epoch
+            || self.collect.review.seq != key.proposal_epoch
         {
             return;
         }

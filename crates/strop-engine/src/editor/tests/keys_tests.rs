@@ -28,7 +28,7 @@ fn an_operator_strop_lacks_takes_its_motion_and_says_so() {
             "{keys}: {}",
             e.message
         );
-        assert!(e.walker.is_ground());
+        assert!(e.editing.walker.is_ground());
     }
 }
 
@@ -51,10 +51,10 @@ fn the_alternate_file_register() {
 fn q_records_only_into_a_register() {
     let mut e = editor_with("one\n");
     e.feed_text("q-");
-    assert!(e.repeat.recording.is_none());
+    assert!(e.editing.repeat.recording.is_none());
     assert!(e.message.contains("not a register"));
     // `q:` is the command-line window, never a recording
     e.feed_text("q:");
-    assert!(e.repeat.recording.is_none());
+    assert!(e.editing.repeat.recording.is_none());
     assert_eq!(e.buf().name.as_deref(), Some("command line"));
 }

@@ -210,22 +210,22 @@ impl Editor {
         let column = self.head() - self.buf().line_start(line);
         let opened = page.tabs.get(page.tab_at(0, column)).map(|tab| tab.heading);
         let headings: Vec<usize> = page.tabs.iter().map(|tab| tab.heading).collect();
-        let count = self.walker.state.count().unwrap_or(1);
+        let count = self.editing.walker.state.count().unwrap_or(1);
         let target = match key {
-            Key::Char(']') if self.walker.at_prefix(&["]"]) => {
+            Key::Char(']') if self.editing.walker.at_prefix(&["]"]) => {
                 // the count-th heading below the line, or nothing
                 let below = headings.iter().filter(|&&heading| heading > line);
                 below.take(count).last().copied()
             }
-            Key::Char('[') if self.walker.at_prefix(&["["]) => {
+            Key::Char('[') if self.editing.walker.at_prefix(&["["]) => {
                 // above the first heading is the top of the page
                 let above = headings.iter().filter(|&&heading| heading < line).count();
                 Some(above.checked_sub(count).map_or(0, |at| headings[at]))
             }
-            Key::Enter if line == 0 && self.walker.is_ground() => opened,
+            Key::Enter if line == 0 && self.editing.walker.is_ground() => opened,
             _ => return false,
         };
-        self.walker.clear();
+        self.editing.walker.clear();
         if let Some(target) = target.filter(|&target| target != line) {
             self.push_jump();
             self.help_land(target);

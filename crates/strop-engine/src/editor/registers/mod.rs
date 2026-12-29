@@ -40,10 +40,14 @@ impl Editor {
     /// `Ctrl-R "` in a picker uses the same single-line text as delivery,
     /// without cloning the register just to decide whether to offer it.
     pub(crate) fn can_paste_picker_yank(&self) -> bool {
-        self.repeat.registers.get(None).is_ok_and(|register| {
-            let text = field_text(register);
-            !text.is_empty() && !text.contains(['\r', '\n'])
-        })
+        self.editing
+            .repeat
+            .registers
+            .get(None)
+            .is_ok_and(|register| {
+                let text = field_text(register);
+                !text.is_empty() && !text.contains(['\r', '\n'])
+            })
     }
 
     /// The register's current content. Total: an invalid name reads
@@ -53,6 +57,7 @@ impl Editor {
         match self.read_register(name) {
             Ok(RegisterRead::Text(register)) => register,
             Ok(RegisterRead::Clipboard) => self
+                .editing
                 .repeat
                 .registers
                 .get(Some('+'))
@@ -71,10 +76,11 @@ impl Editor {
         match name {
             Some('+' | '*') => Ok(RegisterRead::Clipboard),
             // vim's read-only registers are views of editor state
-            Some('.') => computed(self.repeat.dot.insert.clone()),
+            Some('.') => computed(self.editing.repeat.dot.insert.clone()),
             Some(':') => computed(self.cmdline.last_command_line().map(str::to_owned)),
             Some('/') => computed(
-                self.repeat
+                self.editing
+                    .repeat
                     .last_search
                     .as_ref()
                     .map(|search| search.query.source().to_owned()),
@@ -95,6 +101,7 @@ impl Editor {
                     .map(|path| path.to_string_lossy().into_owned()),
             ),
             name => self
+                .editing
                 .repeat
                 .registers
                 .get(name)
@@ -131,7 +138,7 @@ impl Editor {
     }
 
     fn write_register(&mut self, name: Option<char>, register: Register, origin: Origin) {
-        match self.repeat.registers.write(name, register, origin) {
+        match self.editing.repeat.registers.write(name, register, origin) {
             // A plain yank is a copy (0092 §1.4), but only an explicit
             // `"+y` may push megabytes through the terminal.
             Ok(Some(clipboard))
@@ -143,14 +150,17 @@ impl Editor {
                 );
             }
             // Stage the write for the recorded frontend-effect boundary.
-            Ok(Some(clipboard)) => self.clipboard_write = Some(clipboard),
+            Ok(Some(clipboard)) => self.clipboard.write = Some(clipboard),
             Ok(None) => {}
             Err(error) => self.message = error.to_string(),
         }
         // the register is no longer the recording: `@a` replays what
         // `"a` now holds (vim executes register content)
         if let Some(name) = name.filter(char::is_ascii_alphabetic) {
-            self.repeat.macros.remove(&name.to_ascii_lowercase());
+            self.editing
+                .repeat
+                .macros
+                .remove(&name.to_ascii_lowercase());
         }
     }
 

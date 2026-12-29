@@ -21,7 +21,7 @@ fn jumps_picker_walks_history_and_ctrl_o_returns() {
     let history = e.view().jumps.clone();
     e.open_jumps_picker();
     e.wait_picker();
-    let picker = &e.picker.as_ref().unwrap().picker;
+    let picker = &e.picker.active.as_ref().unwrap().picker;
     assert_eq!(rows(picker), [("here", 1), ("1 back", 4)]);
     assert_eq!(picker.selected, 1);
     assert_eq!(e.view().jumps, history, "opening does not snapshot");
@@ -47,7 +47,7 @@ fn search_repeat_three_back_one_ahead_lists_here_once() {
     let mut e = witness();
     e.feed_text(" j");
     e.wait_picker();
-    let picker = &e.picker.as_ref().unwrap().picker;
+    let picker = &e.picker.active.as_ref().unwrap().picker;
     assert_eq!(
         rows(picker),
         [("2 ahead", 4), ("1 ahead", 3), ("here", 2), ("1 back", 1)]
@@ -57,7 +57,7 @@ fn search_repeat_three_back_one_ahead_lists_here_once() {
     e.feed_text("l");
     e.open_jumps_picker();
     e.wait_picker();
-    let picker = &e.picker.as_ref().unwrap().picker;
+    let picker = &e.picker.active.as_ref().unwrap().picker;
     assert_eq!(rows(picker).len(), 4, "moving inside a step adds no jump");
     assert!(matches!(
         picker.items[2].payload,
@@ -109,7 +109,7 @@ fn place_2_enter_matches_each_displayed_distance_in_both_directions() {
         let mut e = witness();
         e.open_jumps_picker();
         e.wait_picker();
-        e.picker.as_mut().unwrap().picker.select(index);
+        e.picker.active.as_mut().unwrap().picker.select(index);
         e.feed(Key::Enter);
         assert_eq!((e.current(), e.head()), (walk.current(), walk.head()));
     }
@@ -123,7 +123,7 @@ fn moving_onto_an_older_origin_hides_the_duplicate_without_renumbering_steps() {
     e.feed_text("k");
     e.open_jumps_picker();
     e.wait_picker();
-    let picker = &e.picker.as_ref().unwrap().picker;
+    let picker = &e.picker.active.as_ref().unwrap().picker;
     assert_eq!(rows(picker), [("1 ahead", 4), ("here", 2), ("2 back", 1)]);
     assert_eq!(picker.selected, 1);
     e.feed(Key::CtrlC);
@@ -141,7 +141,7 @@ fn two_stored_offsets_on_a_joined_line_still_take_separate_steps() {
     e.feed_text("J0");
     e.open_jumps_picker();
     e.wait_picker();
-    let picker = &e.picker.as_ref().unwrap().picker;
+    let picker = &e.picker.active.as_ref().unwrap().picker;
     assert_eq!(rows(picker), [("1 ahead", 1), ("here", 2), ("1 back", 2)]);
     let here = e.head();
     e.feed(Key::Enter);
@@ -156,7 +156,7 @@ fn preview_of_first_back_obeys_the_same_cap_as_the_snapshot() {
     }
     e.open_jumps_picker();
     e.wait_picker();
-    let picker = &e.picker.as_ref().unwrap().picker;
+    let picker = &e.picker.active.as_ref().unwrap().picker;
     assert_eq!(rows(picker).len(), 100);
     assert_eq!(rows(picker).last(), Some(&("99 back", 2)));
     e.feed(Key::CtrlC);
@@ -185,14 +185,14 @@ fn jumps_picker_speaks_the_query_language() {
     e.open_jumps_picker();
     e.wait_picker();
     fn texts(e: &Editor) -> Vec<&str> {
-        let picker = &e.picker.as_ref().unwrap().picker;
+        let picker = &e.picker.active.as_ref().unwrap().picker;
         picker
             .rows
             .iter()
             .map(|row| picker.items[row.item].text.as_str())
             .collect()
     }
-    let picker = &e.picker.as_ref().unwrap().picker;
+    let picker = &e.picker.active.as_ref().unwrap().picker;
     let current = &picker.rows[0];
     let row = picker.jump_row(current.item).unwrap();
     assert_eq!(
@@ -236,7 +236,7 @@ fn jumps_picker_speaks_the_query_language() {
     );
 
     // The Boolean grammar narrows through line evidence too.
-    e.picker.as_mut().unwrap().picker.input.set_text("");
+    e.picker.active.as_mut().unwrap().picker.input.set_text("");
     e.paste_bracketed("language:rust AND helper");
     e.wait_picker();
     let narrowed = texts(&e);
@@ -246,10 +246,10 @@ fn jumps_picker_speaks_the_query_language() {
     );
 
     // The kept list is never rebuilt: plain text ranks it.
-    e.picker.as_mut().unwrap().picker.input.set_text("");
+    e.picker.active.as_mut().unwrap().picker.input.set_text("");
     e.paste_bracketed("helper");
     e.wait_picker();
-    let picker = &e.picker.as_ref().unwrap().picker;
+    let picker = &e.picker.active.as_ref().unwrap().picker;
     assert!(
         picker.items.iter().any(|item| item.text.contains("app.py")),
         "the kept list stays whole"
@@ -257,10 +257,10 @@ fn jumps_picker_speaks_the_query_language() {
     assert!(texts(&e).iter().all(|row| row.contains("tests/widget.rs")));
 
     // kind: is not a filter the jumps carry (0109 decision 4).
-    e.picker.as_mut().unwrap().picker.input.set_text("");
+    e.picker.active.as_mut().unwrap().picker.input.set_text("");
     e.paste_bracketed("kind:fn");
     e.wait_picker();
-    let error = e.picker.as_ref().unwrap().picker.error.clone();
+    let error = e.picker.active.as_ref().unwrap().picker.error.clone();
     assert!(
         error
             .as_deref()
@@ -269,10 +269,10 @@ fn jumps_picker_speaks_the_query_language() {
     );
 
     // An incomplete query keeps the rows and explains itself.
-    e.picker.as_mut().unwrap().picker.input.set_text("");
+    e.picker.active.as_mut().unwrap().picker.input.set_text("");
     e.paste_bracketed("language:");
     e.wait_picker();
-    let glue = e.picker.as_ref().unwrap();
+    let glue = e.picker.active.as_ref().unwrap();
     assert!(
         glue.picker
             .error

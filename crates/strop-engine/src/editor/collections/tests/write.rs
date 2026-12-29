@@ -23,10 +23,10 @@ fn at(e: &mut Editor, needle: &str) {
 
 /// The view is what a fresh rendering of its sources would be.
 pub(super) fn assert_view_is_its_sources(e: &Editor, view: DocumentId) {
-    let mut fresh = e.collections[&view].clone();
+    let mut fresh = e.collect.collections[&view].clone();
     let rendered = super::super::projection::render(&e.docs, &e.cwd, &mut fresh);
     assert_eq!(text(e, view), rendered, "the view drifted from its sources");
-    let live = &e.collections[&view];
+    let live = &e.collect.collections[&view];
     for (now, expected) in live.excerpts.iter().zip(&fresh.excerpts) {
         assert_eq!(
             (now.view_start, now.view_end, now.view_line, now.view_lines),
@@ -93,7 +93,7 @@ fn borders_gaps_and_the_title_are_not_text() {
     let before = (current_text(&e), text(&e, a), text(&e, b));
     let rows = current_text(&e).lines().count();
     for row in 0..rows {
-        if e.collections[&view].rows[row] == crate::editor::CollectionRow::Body {
+        if e.collect.collections[&view].rows[row] == crate::editor::CollectionRow::Body {
             continue;
         }
         for keys in ["x", "ix<esc>", "rZ", "D", "~"] {
@@ -227,7 +227,7 @@ fn two_collections_of_one_source_stay_in_step() {
     let first = e.current();
     // a second collection, of another search, over one of the same lines
     e.open_picker(strop_picker::Listing::Search);
-    e.picker.as_mut().unwrap().picker.paste("two");
+    e.picker.active.as_mut().unwrap().picker.paste("two");
     e.picker_items_fixture(vec![Item {
         badge: None,
         text: "a.txt:2".into(),
@@ -384,7 +384,10 @@ fn a_sync_that_changed_nothing_leaves_a_clean_views_history_alone() {
         e.doc(view).buf().history().can_undo(),
         "the view has history"
     );
-    assert_eq!(e.doc(view).buf().revision(), e.collections[&view].revision);
+    assert_eq!(
+        e.doc(view).buf().revision(),
+        e.collect.collections[&view].revision
+    );
     // nothing was journaled for the source: no view may lose its history
     e.sync_document(a, &crate::editor::transact::EditIntent::Plain);
     assert!(

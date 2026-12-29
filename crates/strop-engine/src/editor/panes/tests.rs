@@ -95,7 +95,10 @@ fn every_ctrl_w_key_is_a_window_command_or_reports_unbound() {
         );
         e.feed(Key::CtrlW);
         e.feed(Key::Char(key));
-        assert!(e.walker.is_ground(), "ctrl-w {key} leaves nothing pending");
+        assert!(
+            e.editing.walker.is_ground(),
+            "ctrl-w {key} leaves nothing pending"
+        );
         if BOUND.contains(key) {
             assert!(
                 !e.message().contains("not bound") && !e.message().contains("not an editor"),
@@ -159,7 +162,7 @@ fn ctrl_w_commands_drive_the_pane_machinery() {
     // ctrl-c cancels the prefix; the next key is an ordinary one
     e.feed(Key::CtrlW);
     e.feed(Key::CtrlC);
-    assert!(e.walker.is_ground());
+    assert!(e.editing.walker.is_ground());
     // the prefix is consumed in Visual mode too
     e.feed_text(":e!<cr>");
     let mut e = Editor::new(Buffer::from_text("alpha\nbeta\n"));

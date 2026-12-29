@@ -672,6 +672,33 @@ impl Editor {
         true
     }
 
+    fn accept_analysis_frame(
+        &mut self,
+        key: &AnalysisKey,
+        mut frame: FrameAnalysis,
+    ) -> Option<Arc<FrameAnalysis>> {
+        if let (AnalysisTarget::Document(document), Some(tree)) = (&key.target, frame.tree.take()) {
+            self.analysis.trees.insert(*document, tree);
+        }
+        if let AnalysisTarget::Document(document) = key.target {
+            if let Some(document) = self.docs.get_mut(document) {
+                if !document
+                    .meta()
+                    .install_line_layouts(key.revision, &frame.layouts)
+                {
+                    self.message = "invalid layout publication".into();
+                    return None;
+                }
+            }
+            self.analysis
+                .presentations
+                .entry(key.target.clone())
+                .or_default()
+                .accept(key, &frame);
+        }
+        Some(Arc::new(frame))
+    }
+
     pub(crate) fn handle_analysis(&mut self, event: AnalysisEvent) {
         let completion = match event {
             AnalysisEvent::Stopped => {
@@ -731,31 +758,11 @@ impl Editor {
             return;
         }
         let value = match completion.outcome {
-            Outcome::Success(mut frame) => {
-                if let (AnalysisTarget::Document(document), Some(tree)) =
-                    (&key.target, frame.tree.take())
-                {
-                    self.analysis.trees.insert(*document, tree);
-                }
-                if let AnalysisTarget::Document(document) = key.target {
-                    if let Some(document) = self.docs.get_mut(document) {
-                        if !document
-                            .meta()
-                            .install_line_layouts(key.revision, &frame.layouts)
-                        {
-                            self.message = "invalid layout publication".into();
-                            return;
-                        }
-                    }
-                }
-                if let AnalysisTarget::Document(_) = key.target {
-                    self.analysis
-                        .presentations
-                        .entry(key.target.clone())
-                        .or_default()
-                        .accept(&key, &frame);
-                }
-                Some(Arc::new(frame))
+            Outcome::Success(frame) => {
+                let Some(frame) = self.accept_analysis_frame(&key, frame) else {
+                    return;
+                };
+                Some(frame)
             }
             Outcome::Failed { failure, .. } => {
                 self.message = format!("analysis: {}", failure.message);

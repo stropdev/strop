@@ -131,7 +131,7 @@ fn remote_diagnostics_never_alias_local_paths() {
     e.feed_text("[q");
     assert_eq!((e.current(), e.head()), (local, here));
     assert_eq!(e.message(), "first hit", "the closed endpoint has no seed");
-    assert!(e.io.open.is_empty());
+    assert!(e.files.io.open.is_empty());
 }
 
 /// A goto on a remote server routes to the endpoint's file identity —
@@ -251,7 +251,7 @@ fn closing_the_last_remote_document_retires_its_server() {
         outcome: AttachDecision::Attached,
         layers: Vec::new(),
     });
-    assert_eq!(e.lsp_servers.len(), 1);
+    assert_eq!(e.lsp_state.servers.len(), 1);
     let status = e.lsp_statuses().next().unwrap();
     assert_eq!(status.phase, LspPhase::Starting);
     assert_eq!(status.resource, PathBuf::from("/w/proj"));
@@ -261,7 +261,7 @@ fn closing_the_last_remote_document_retires_its_server() {
     e.docs.remove(remote);
     e.lsp_retire_workspace_servers();
     assert!(
-        e.lsp_servers.is_empty(),
+        e.lsp_state.servers.is_empty(),
         "the last owning remote workspace retires its server"
     );
     assert!(e.lsp_state.attach.attached.is_empty());

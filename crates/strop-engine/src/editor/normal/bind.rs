@@ -15,6 +15,7 @@ use crate::editor::Editor;
 /// The search `n` and `N` repeat.
 fn previous_search(editor: &Editor) -> Result<&super::super::LastSearch, &'static str> {
     editor
+        .editing
         .repeat
         .last_search
         .as_ref()
@@ -80,7 +81,7 @@ pub(crate) fn bind_command<'a>(
             })
         }
         Target::Motion(Motion::RepeatFind { reverse }) => {
-            let (ch, backward, till) = editor.repeat.last_find.ok_or("no previous find")?;
+            let (ch, backward, till) = editor.editing.repeat.last_find.ok_or("no previous find")?;
             let backward = backward ^ reverse;
             let mut bound = command.clone();
             bound.target = Target::Motion(Motion::FindChar { ch, till, backward });

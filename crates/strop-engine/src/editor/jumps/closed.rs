@@ -111,7 +111,7 @@ impl JumpRequest {
             && editor.docs.get(self.document).is_none()
             && target
                 .resource_location()
-                .is_some_and(|location| !editor.filesystem.blocks(&location))
+                .is_some_and(|location| !editor.files.filesystem.blocks(&location))
             && editor
                 .view()
                 .jumps

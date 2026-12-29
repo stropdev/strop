@@ -75,6 +75,7 @@ impl HitWitness {
 impl Editor {
     pub(crate) fn search_scope(&self) -> Option<&SearchScope> {
         self.picker
+            .active
             .as_ref()?
             .search
             .as_ref()
@@ -82,7 +83,7 @@ impl Editor {
     }
 
     fn captured_picker_root(&self) -> Option<&ResourceLocation> {
-        self.picker.as_ref().and_then(|glue| {
+        self.picker.active.as_ref().and_then(|glue| {
             glue.search
                 .as_ref()
                 .map(|context| &context.scope.root)
@@ -126,8 +127,9 @@ impl Editor {
 
     pub(crate) fn search_stamp(&self, session: WorkerId) -> Option<SearchStamp> {
         self.picker
+            .active
             .iter()
-            .chain(self.retained_search.iter())
+            .chain(self.picker.retained_search.iter())
             .filter_map(|glue| glue.search.as_ref())
             .find(|context| context.stamp.session == session)
             .map(|context| context.stamp)
@@ -163,8 +165,9 @@ impl Editor {
     pub fn open_search(&mut self, replacement: bool) {
         let scope = self
             .picker
+            .active
             .iter()
-            .chain(self.retained_search.iter())
+            .chain(self.picker.retained_search.iter())
             .find_map(|glue| glue.search.as_ref().map(|context| context.scope.clone()))
             .unwrap_or_else(|| SearchScope {
                 root: self.current_workspace_root(),
@@ -182,7 +185,7 @@ impl Editor {
             return;
         }
         self.cancel_open(CancelReason::Superseded);
-        if let Some(glue) = self.picker.as_mut().filter(|glue| {
+        if let Some(glue) = self.picker.active.as_mut().filter(|glue| {
             glue.search
                 .as_ref()
                 .is_some_and(|context| context.scope == scope)
@@ -198,7 +201,7 @@ impl Editor {
             return;
         }
         self.close_picker();
-        let mut glue = match self.retained_search.take() {
+        let mut glue = match self.picker.retained_search.take() {
             Some(mut glue)
                 if glue
                     .search
@@ -262,7 +265,7 @@ impl Editor {
         glue.rank_alive = false;
         glue.deferred = None;
         glue.suggestions = None;
-        if let Some(old) = self.retained_search.replace(glue) {
+        if let Some(old) = self.picker.retained_search.replace(glue) {
             self.retire_picker_model(old.picker);
         }
     }
@@ -286,7 +289,7 @@ impl Editor {
             }
         };
         let id = actor.unwrap_or(PickerId(issued.id));
-        self.picker_ranking.retiring.insert(id, issued.id);
+        self.picker.ranking.retiring.insert(id, issued.id);
         let start = self.scheduler.rank_starter();
         let port = self.scheduler.port().clone();
         let sent = std::sync::Arc::new(parking_lot::Mutex::new(None::<String>));
@@ -308,7 +311,7 @@ impl Editor {
         // `Stopped`; a launch that failed ends it here.
         let error = sent.lock().take();
         if let Some(error) = error {
-            self.picker_ranking.retiring.remove(&id);
+            self.picker.ranking.retiring.remove(&id);
             self.message = format!("search retirement failed: {error}");
             self.end_engine_ticket(
                 issued.id,
@@ -318,7 +321,7 @@ impl Editor {
     }
 
     pub(super) fn search_intent_changed(&mut self) {
-        let session = if let Some(glue) = self.picker.as_mut() {
+        let session = if let Some(glue) = self.picker.active.as_mut() {
             glue.deferred = None;
             let Some(context) = glue.search.as_mut() else {
                 return;
@@ -338,6 +341,7 @@ impl Editor {
     pub(super) fn toggle_search_replacement(&mut self) {
         if let Some(glue) = self
             .picker
+            .active
             .as_mut()
             .filter(|glue| glue.picker.kind == Kind::Search)
         {
@@ -356,7 +360,7 @@ impl Editor {
     }
 
     pub(super) fn observe_search_items(&mut self, items: &[Item]) {
-        let Some(glue) = self.picker.as_mut() else {
+        let Some(glue) = self.picker.active.as_mut() else {
             return;
         };
         let Some(restore) = glue
@@ -386,7 +390,7 @@ impl Editor {
     }
 
     pub(super) fn finish_search_refresh(&mut self) {
-        let Some(glue) = self.picker.as_mut().filter(|glue| {
+        let Some(glue) = self.picker.active.as_mut().filter(|glue| {
             glue.picker.kind == Kind::Search
                 && !glue.picker.streaming
                 && glue.active.is_none()
@@ -427,7 +431,7 @@ impl Editor {
     }
 
     pub(crate) fn resume_search_after_review(&mut self, stamp: SearchStamp) {
-        let Some(glue) = self.retained_search.as_ref().filter(|glue| {
+        let Some(glue) = self.picker.retained_search.as_ref().filter(|glue| {
             glue.search
                 .as_ref()
                 .is_some_and(|context| context.stamp.session == stamp.session)

@@ -23,7 +23,7 @@ fn list_area(editor: &Editor) -> Option<CellRect> {
 /// The picker row under the cell, if the cell is on one of the list's lines.
 fn row_under(editor: &Editor, column: u16, row: u16) -> Option<usize> {
     let area = list_area(editor).filter(|&area| inside(area, column, row))?;
-    let glue = editor.picker.as_ref()?;
+    let glue = editor.picker.active.as_ref()?;
     if glue.picker.kind == Kind::RemoteAddress {
         return None;
     }
@@ -39,6 +39,7 @@ pub(super) fn apply(editor: &mut Editor, event: MouseEvent) {
     // the suggestion list owns the keys while it is open
     if editor
         .picker
+        .active
         .as_ref()
         .is_none_or(|glue| glue.suggestions.is_some())
     {
@@ -55,7 +56,7 @@ pub(super) fn apply(editor: &mut Editor, event: MouseEvent) {
             let Some(index) = row_under(editor, column, row) else {
                 return;
             };
-            if let Some(glue) = editor.picker.as_mut() {
+            if let Some(glue) = editor.picker.active.as_mut() {
                 glue.picker.select(index);
             }
             if clicks >= 2 {
@@ -75,7 +76,7 @@ pub(super) fn apply(editor: &mut Editor, event: MouseEvent) {
 fn scroll(editor: &mut Editor, wheel: Wheel, column: u16, row: u16) {
     let down = wheel == Wheel::Down;
     if list_area(editor).is_some_and(|area| inside(area, column, row)) {
-        let Some(glue) = editor.picker.as_mut() else {
+        let Some(glue) = editor.picker.active.as_mut() else {
             return;
         };
         let last = glue.picker.rows.len().saturating_sub(1);

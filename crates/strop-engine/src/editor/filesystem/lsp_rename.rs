@@ -49,7 +49,7 @@ impl Editor {
         }
         let mut stamps = Vec::new();
         let mut servers: RenameServers = Vec::new();
-        for server in &self.lsp_servers {
+        for server in &self.lsp_state.servers {
             if !server.ready {
                 continue;
             }
@@ -122,6 +122,7 @@ impl Editor {
         edits: Vec<(ResourceLocation, Vec<ServerEdit>)>,
     ) {
         let admitted = self
+            .files
             .filesystem
             .will_rename
             .as_ref()
@@ -149,14 +150,14 @@ impl Editor {
             self.apply_change_plan(plan);
         }
         let complete = {
-            let Some(stage) = self.filesystem.will_rename.as_mut() else {
+            let Some(stage) = self.files.filesystem.will_rename.as_mut() else {
                 return;
             };
             stage.stamps.retain(|stamp| *stamp != context.stamp);
             stage.stamps.is_empty()
         };
         if complete {
-            if let Some(stage) = self.filesystem.will_rename.take() {
+            if let Some(stage) = self.files.filesystem.will_rename.take() {
                 self.dispatch_filesystem_apply(stage.proposal, stage.servers);
             }
         }
@@ -165,7 +166,7 @@ impl Editor {
     /// `workspace/didRenameFiles` for the rename receipts that committed,
     /// limited to the pairs each server was asked to prepare.
     pub(crate) fn notify_did_rename(&mut self, index: usize) {
-        let attempt = &self.filesystem.history[index];
+        let attempt = &self.files.filesystem.history[index];
         if attempt.lsp_renames.is_empty() {
             return;
         }

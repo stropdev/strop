@@ -254,7 +254,7 @@ fn ranking_records_the_requests_it_recorded_before_the_actors_moved() {
     let mut editor = Editor::new(Buffer::from_text("x\n"));
     editor.tape = std::rc::Rc::new(Tape::fixture(|_, _| Ok(serde_json::Value::Null)));
     editor.open_picker(strop_picker::Listing::Files);
-    let id = editor.picker.as_ref().unwrap().id;
+    let id = editor.picker.active.as_ref().unwrap().id;
     let mut retired = Editor::new(Buffer::from_text("x\n"));
     retired.tape = std::rc::Rc::new(Tape::fixture(|_, _| Ok(serde_json::Value::Null)));
     let model = strop_picker::Picker::new(strop_picker::Kind::Files, Vec::new(), false);
@@ -324,7 +324,7 @@ mod rank_tickets {
     fn settle_waits_for_a_pass_the_picker_stopped_looking_for() {
         let mut editor = editor();
         editor.request_picker_ranking();
-        editor.picker.as_mut().unwrap().rank_pending = None;
+        editor.picker.active.as_mut().unwrap().rank_pending = None;
         assert!(editor.scheduler.table.pending(), "the pass is out");
         assert!(editor.picker_settling(), "settle sees the open ticket");
         assert!(editor.async_pending());
@@ -338,7 +338,7 @@ mod rank_tickets {
     #[test]
     fn an_open_picker_holds_no_ticket_for_its_ranking_actor() {
         let editor = editor();
-        let glue = editor.picker.as_ref().unwrap();
+        let glue = editor.picker.active.as_ref().unwrap();
         assert!(glue.rank_alive, "the actor is up");
         assert!(
             !editor.scheduler.table.is_open(glue.id.0),
@@ -356,21 +356,21 @@ mod rank_tickets {
             Vec::new(),
             false,
         ));
-        assert!(!editor.picker_ranking.retiring.is_empty());
-        let retiring = *editor.picker_ranking.retiring.values().next().unwrap();
+        assert!(!editor.picker.ranking.retiring.is_empty());
+        let retiring = *editor.picker.ranking.retiring.values().next().unwrap();
         assert!(
             editor.scheduler.table.is_open(retiring),
             "the retirement is a ticket until the stop"
         );
         settle(&mut editor);
-        assert!(editor.picker_ranking.retiring.is_empty());
+        assert!(editor.picker.ranking.retiring.is_empty());
         assert!(!editor.scheduler.table.is_open(retiring));
     }
 
     /// Launch one ranking pass the way the editor does.
     fn launch(editor: &mut Editor) -> crate::effect::TicketId {
         let issued = editor.scheduler.issue(Scope::Session, Class::Read).unwrap();
-        let glue = editor.picker.as_ref().unwrap();
+        let glue = editor.picker.active.as_ref().unwrap();
         let filter = glue.picker.filter_request();
         let key = RankKey {
             picker: glue.id,
@@ -413,7 +413,7 @@ mod rank_tickets {
     fn a_cancelled_pass_ends() {
         let mut editor = editor();
         let id = launch(&mut editor);
-        let picker = editor.picker.as_ref().unwrap().id;
+        let picker = editor.picker.active.as_ref().unwrap().id;
         editor.scheduler.port().rank_cancel_pending(picker);
         editor
             .scheduler
@@ -428,7 +428,7 @@ mod rank_tickets {
         editor.close_picker();
         settle(&mut editor);
         let deadline = std::time::Instant::now() + Duration::from_secs(20);
-        while !editor.picker_ranking.retiring.is_empty() {
+        while !editor.picker.ranking.retiring.is_empty() {
             let left = deadline.saturating_duration_since(std::time::Instant::now());
             let delivery = editor
                 .scheduler
@@ -462,7 +462,7 @@ mod rank_tickets {
                 (state % bound as u64) as usize
             };
             let mut editor = editor();
-            let picker = editor.picker.as_ref().unwrap().id;
+            let picker = editor.picker.active.as_ref().unwrap().id;
             let mut issued = Vec::new();
             let mut retired = false;
             for _ in 0..24 {
@@ -495,7 +495,7 @@ mod rank_tickets {
             }
             settle(&mut editor);
             let deadline = std::time::Instant::now() + Duration::from_secs(20);
-            while !editor.picker_ranking.retiring.is_empty() {
+            while !editor.picker.ranking.retiring.is_empty() {
                 let left = deadline.saturating_duration_since(std::time::Instant::now());
                 let delivery = editor
                     .scheduler
@@ -518,7 +518,7 @@ mod rank_tickets {
     }
 
     fn shown(editor: &Editor) -> (Option<String>, Vec<usize>) {
-        let glue = editor.picker.as_ref().unwrap();
+        let glue = editor.picker.active.as_ref().unwrap();
         (
             glue.ranked_query.clone(),
             glue.picker.rows.iter().map(|row| row.item).collect(),
@@ -532,10 +532,11 @@ mod rank_tickets {
     fn a_late_completed_for_a_superseded_request_installs_nothing() {
         let mut editor = editor_of(strop_picker::Listing::Buffers);
         let before = shown(&editor);
-        editor.picker.as_mut().unwrap().picker.push_char('9');
+        editor.picker.active.as_mut().unwrap().picker.push_char('9');
         editor.request_picker_ranking();
         let a = editor
             .picker
+            .active
             .as_ref()
             .unwrap()
             .rank_pending
@@ -566,11 +567,12 @@ mod rank_tickets {
             }
         };
         // the reducer moved on: B is what it waits for now
-        editor.picker.as_mut().unwrap().rank_pending = None;
-        editor.picker.as_mut().unwrap().picker.push_char('8');
+        editor.picker.active.as_mut().unwrap().rank_pending = None;
+        editor.picker.active.as_mut().unwrap().picker.push_char('8');
         editor.request_picker_ranking();
         let b = editor
             .picker
+            .active
             .as_ref()
             .unwrap()
             .rank_pending
@@ -587,7 +589,7 @@ mod rank_tickets {
             "A's late result installed nothing"
         );
         assert_eq!(
-            editor.picker.as_ref().unwrap().rank_pending.as_ref(),
+            editor.picker.active.as_ref().unwrap().rank_pending.as_ref(),
             Some(&b),
             "B is still what the picker waits for"
         );

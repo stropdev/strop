@@ -204,6 +204,7 @@ fn tab_size_selector_applies_and_validates() {
     e.tab_size_command("");
     let glue = e
         .picker
+        .active
         .as_ref()
         .expect("bare :tab-size opens the selector");
     assert_eq!(glue.picker.kind, strop_picker::Kind::TabSize);
@@ -248,7 +249,11 @@ fn indent_style_ex_command_sets_the_style() {
     // as Vim's set_indent: the whole indentation is rewritten in the style
     assert_eq!(e.buf().line_text(1), "\t\tx;");
     e.feed_text(":indent-style\r");
-    let selector = e.picker.as_ref().expect("no argument opens the selector");
+    let selector = e
+        .picker
+        .active
+        .as_ref()
+        .expect("no argument opens the selector");
     assert_eq!(selector.picker.kind, strop_picker::Kind::TabSize);
 }
 

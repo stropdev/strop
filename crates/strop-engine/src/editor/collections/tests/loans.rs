@@ -72,11 +72,11 @@ fn files_never_visited_close_with_the_collection() {
     keys(&mut e, "j");
     let pressed_at = e.head();
     collect(&mut e, "needle");
-    assert!(e.collections.contains_key(&e.current()));
+    assert!(e.collect.collections.contains_key(&e.current()));
     assert_eq!(open_files(&e), ["one.txt", "three.txt", "two.txt"]);
     keys(&mut e, ":q<cr>");
     assert!(open_files(&e).is_empty(), "{:?}", open_files(&e));
-    assert!(e.collections.is_empty());
+    assert!(e.collect.collections.is_empty());
     assert_eq!(e.current(), origin);
     assert_eq!(e.head(), pressed_at, "back where Ctrl-O was pressed");
     assert!(!e.should_quit);
@@ -91,7 +91,7 @@ fn a_visited_file_stays_and_the_others_close() {
     keys(&mut e, "<cr>");
     let visited = e.buf().path.clone().unwrap();
     keys(&mut e, "<c-o>");
-    assert!(e.collections.contains_key(&e.current()));
+    assert!(e.collect.collections.contains_key(&e.current()));
     keys(&mut e, ":q<cr>");
     let name = visited.file_name().unwrap().to_string_lossy().into_owned();
     assert_eq!(open_files(&e), [name]);
@@ -162,8 +162,8 @@ fn a_shared_source_closes_with_the_last_collection_holding_it() {
     let second = e.current();
     assert_ne!(first, second);
     keys(&mut e, ":q<cr>");
-    assert!(!e.collections.contains_key(&second));
-    assert!(e.collections.contains_key(&first));
+    assert!(!e.collect.collections.contains_key(&second));
+    assert!(e.collect.collections.contains_key(&first));
     assert_eq!(open_files(&e), ["one.txt", "three.txt", "two.txt"]);
     e.switch_to(first);
     keys(&mut e, ":q<cr>");

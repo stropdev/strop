@@ -387,7 +387,8 @@ fn readonly_code_action_is_refused_at_apply() {
         e.picker().map(|glue| glue.picker.kind),
         Some(strop_picker::Kind::Actions)
     );
-    e.changes.pending_actions[0].edits = Some(vec![(location, vec![edit(0, 0, 0, 3, "two")])]);
+    e.collect.changes.pending_actions[0].edits =
+        Some(vec![(location, vec![edit(0, 0, 0, 3, "two")])]);
     e.accept_action(0);
     assert!(!e.picker_open());
     assert_eq!(e.buf().text(), "one\n");

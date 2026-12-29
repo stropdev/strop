@@ -293,7 +293,7 @@ fn shutdown_settles_owned_work_without_waiting_for_service_liveness() {
     let mut e = Editor::new(strop_core::Buffer::from_text("x\n"));
     e.session_policy = crate::session::SessionPolicy::Disabled;
     // A server stuck in start/handshake is finite owned work...
-    e.lsp_servers.push(crate::editor::lsp::LspServer {
+    e.lsp_state.servers.push(crate::editor::lsp::LspServer {
         id: strop_lsp::ServerId::new(6),
         name: "fixture-lsp".into(),
         language: "rust".into(),

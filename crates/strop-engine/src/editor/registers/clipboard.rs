@@ -15,6 +15,8 @@ pub(crate) struct ClipboardReads {
     pub(super) source: Arc<dyn ClipboardSource>,
     pub(crate) tx: ClipboardTx,
     pub(crate) pending: Option<(PasteDestination, Ticket<ClipboardKey>)>,
+    pub(crate) write: Option<String>,
+    pub(crate) out: Option<String>,
 }
 
 /// The clipboard reads' way onto the scheduler's channel.
@@ -37,6 +39,8 @@ impl ClipboardReads {
             source: Arc::new(UnavailableClipboard),
             tx: ClipboardTx(events),
             pending: None,
+            write: None,
+            out: None,
         }
     }
 }

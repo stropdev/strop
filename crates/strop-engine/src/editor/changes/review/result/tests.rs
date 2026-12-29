@@ -68,7 +68,7 @@ fn show_reopens_the_same_diff_after_close_and_an_abandoned_proposal() {
     assert!(editor.review_has_hunks(editor.current()));
     editor.feed_text("u");
     editor.wait_io().unwrap();
-    assert!(editor.review.result.is_none());
+    assert!(editor.collect.review.result.is_none());
     assert_eq!(
         std::fs::read_to_string(dir.path().join("b.txt")).unwrap(),
         "foo last\n"
@@ -99,13 +99,13 @@ fn a_late_receipt_cannot_move_an_active_prompt_to_the_origin() {
     editor.feed_text(":echo");
     editor.wait_io().unwrap();
     assert_eq!(editor.current(), diff);
-    assert!(editor.review.completed(diff));
+    assert!(editor.collect.review.completed(diff));
 }
 
 #[test]
 fn stale_action_cannot_undo_a_reopened_or_newer_diff() {
     let (mut editor, dir) = written();
-    let old = editor.review.result.as_ref().unwrap().buffer;
+    let old = editor.collect.review.result.as_ref().unwrap().buffer;
     Choice::Show(old).invoke(&mut editor);
     editor.close_buffer(true);
     Choice::Show(old).invoke(&mut editor);
@@ -139,9 +139,9 @@ fn changed_last_file_refuses_the_entire_undo_even_without_a_watcher_hint() {
 #[test]
 fn undo_checks_every_history_head_again_after_the_worker_returns() {
     let (mut editor, dir) = written();
-    let id = editor.review.result.as_ref().unwrap().buffer;
+    let id = editor.collect.review.result.as_ref().unwrap().buffer;
     Choice::Undo(id).invoke(&mut editor);
-    assert!(editor.review.checking_undo.is_some());
+    assert!(editor.collect.review.checking_undo.is_some());
     let second = file(&editor, "b.txt");
     editor.switch_to(second);
     editor.feed_text("Imine <esc>");
@@ -167,7 +167,7 @@ fn partial_write_names_success_and_failure_and_offers_no_group_undo() {
     editor.review_apply_pub();
     editor.wait_io().unwrap();
     assert_eq!(editor.current(), diff);
-    assert!(editor.review.result.is_none());
+    assert!(editor.collect.review.result.is_none());
     assert!(
         editor
             .message()

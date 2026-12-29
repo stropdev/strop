@@ -107,7 +107,7 @@ impl Editor {
 
     /// The current log surface is still reading: more pages may come.
     pub fn log_loading(&self) -> bool {
-        self.log_requests.contains_key(&self.current())
+        self.git.log_requests.contains_key(&self.current())
     }
 
     /// `Space g l`: commit browser. `Space g h`: log scoped to the file.
@@ -127,7 +127,7 @@ impl Editor {
     /// lines map to HEAD lines first (#291) — refused when the range holds
     /// an uncommitted change, held while the hunk snapshot is in flight.
     pub(crate) fn open_line_history(&mut self, start: usize, end: usize) {
-        self.hunk_load.retry_failed();
+        self.git.hunk_load.retry_failed();
         self.refresh_hunks();
         let rows = (start.saturating_sub(1), end.saturating_sub(1));
         match self.head_lines(rows) {
@@ -147,41 +147,41 @@ impl Editor {
     pub(crate) fn feed_readonly(&mut self, key: Key) {
         if key == Key::Esc {
             self.cancel_remote_write(self.current());
-            if self.review.preparing.is_some() {
+            if self.collect.review.preparing.is_some() {
                 self.review_cancel_pub();
             }
             self.cancel_directory_filter(self.current());
-            self.git_work.clear_pending_keys();
-            self.walker.clear();
+            self.git.work.clear_pending_keys();
+            self.editing.walker.clear();
             return;
         }
-        if self.walker.at_prefix(&["space", "w"]) && key == Key::Char('q') {
-            self.walker.clear();
+        if self.editing.walker.at_prefix(&["space", "w"]) && key == Key::Char('q') {
+            self.editing.walker.clear();
             self.close_surface();
             return;
         }
         if key == Key::Char('c')
-            && (self.walker.at_prefix(&["]"]) || self.walker.at_prefix(&["["]))
+            && (self.editing.walker.at_prefix(&["]"]) || self.editing.walker.at_prefix(&["["]))
             && self.step_diff_hunks(
-                self.walker.at_prefix(&["]"]),
-                self.walker.state.count().unwrap_or(1),
+                self.editing.walker.at_prefix(&["]"]),
+                self.editing.walker.state.count().unwrap_or(1),
             )
         {
-            self.walker.clear();
+            self.editing.walker.clear();
             return;
         }
-        if self.walker.at_prefix(&["g"])
+        if self.editing.walker.at_prefix(&["g"])
             && key == Key::Char('f')
             && self.current_shell_output().is_some()
         {
-            self.walker.clear();
+            self.editing.walker.clear();
             self.jump_shell_target();
             return;
         }
         if self.help_key(key) {
             return;
         }
-        if !self.walker.is_ground() {
+        if !self.editing.walker.is_ground() {
             return self.feed_command(key);
         }
         if self.status_key(key) || self.directory_key(key) || self.review_key(key) {

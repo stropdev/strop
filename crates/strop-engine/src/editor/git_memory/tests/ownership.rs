@@ -16,7 +16,7 @@ fn editor_with_context() -> (tempfile::TempDir, Editor) {
             .unwrap(),
     );
     e.cwd = dir.path().to_path_buf();
-    e.git = Some(strop_git::GitContext {
+    e.git.context = Some(strop_git::GitContext {
         repo: strop_git::RepoTarget::Local {
             workdir: dir.path().to_path_buf(),
         },
@@ -48,7 +48,7 @@ fn install_running_hunk(e: &mut Editor, view: strop_core::worker::WorkerId) -> T
             .id,
         key,
     };
-    e.hunk_load = Load::Running(ticket.clone());
+    e.git.hunk_load = Load::Running(ticket.clone());
     ticket
 }
 
@@ -61,7 +61,7 @@ fn inject_hunks(e: &mut Editor, ticket: Ticket<HunkKey>, outcome: Outcome<HunkDa
 #[test]
 fn stale_hunk_results_never_clear_the_newer_owner() {
     let (_d, mut e) = editor_with_context();
-    let view = e.git_view;
+    let view = e.git.view;
     let stale = install_running_hunk(&mut e, view);
     let owner = install_running_hunk(&mut e, view);
     let data = || HunkData {
@@ -85,7 +85,7 @@ fn stale_hunk_results_never_clear_the_newer_owner() {
         stale,
         Outcome::Cancelled(strop_core::worker::CancelReason::Superseded),
     );
-    assert!(e.hunk_snapshot.is_none());
+    assert!(e.git.hunk_snapshot.is_none());
     inject_hunks(
         &mut e,
         owner,
@@ -110,7 +110,7 @@ fn stale_hunk_results_never_clear_the_newer_owner() {
 #[test]
 fn hunk_failures_are_terminal_and_retry_gets_a_new_request() {
     let (_d, mut e) = editor_with_context();
-    let view = e.git_view;
+    let view = e.git.view;
     for (kind, message) in [
         (FailureKind::Panic, "worker panicked"),
         (FailureKind::ThreadStart, "too many threads"),
@@ -125,20 +125,20 @@ fn hunk_failures_are_terminal_and_retry_gets_a_new_request() {
             },
         );
         assert!(
-            matches!(&e.hunk_load, Load::Failed { key, .. } if key == &ticket.key),
+            matches!(&e.git.hunk_load, Load::Failed { key, .. } if key == &ticket.key),
             "{message:?} settles Failed"
         );
         assert!(e.message.contains("git diff failed"), "{}", e.message);
         // frames never retry: a refresh at the same key is covered
         e.refresh_hunks();
         assert!(
-            matches!(&e.hunk_load, Load::Failed { .. }),
+            matches!(&e.git.hunk_load, Load::Failed { .. }),
             "render does not retry a failed diff"
         );
         // the explicit command path retries and gets a NEW request
-        e.hunk_load.retry_failed();
+        e.git.hunk_load.retry_failed();
         e.refresh_hunks();
-        let new = match &e.hunk_load {
+        let new = match &e.git.hunk_load {
             Load::Running(current) => current.clone(),
             other => panic!("retry re-registered: {other:?}"),
         };
@@ -157,7 +157,7 @@ fn hunk_failures_are_terminal_and_retry_gets_a_new_request() {
             unmerged: None,
         }),
     );
-    assert!(matches!(&e.hunk_load, Load::Ready(key) if key == &ticket.key));
+    assert!(matches!(&e.git.hunk_load, Load::Ready(key) if key == &ticket.key));
 }
 
 /// A successful index mutation invalidates the git view: the
@@ -165,7 +165,7 @@ fn hunk_failures_are_terminal_and_retry_gets_a_new_request() {
 #[test]
 fn mutation_success_invalidates_view_and_rejects_preindex_results() {
     let (_d, mut e) = editor_with_context();
-    let view = e.git_view;
+    let view = e.git.view;
     let hunk_ticket = install_running_hunk(&mut e, view);
     let key = MutationKey {
         document: e.current(),
@@ -178,7 +178,7 @@ fn mutation_success_invalidates_view_and_rejects_preindex_results() {
         git_view: view,
     };
     let mutation_ticket = e.git_ticket(key).unwrap();
-    e.git_work.mutation = Some((
+    e.git.work.mutation = Some((
         mutation_ticket.clone(),
         MutationOp::Stage {
             hunk: all_add_hunk().into(),
@@ -188,14 +188,14 @@ fn mutation_success_invalidates_view_and_rejects_preindex_results() {
         ticket: mutation_ticket,
         outcome: Outcome::Success(()),
     }));
-    assert!(e.git_work.mutation.is_none(), "mutation settled");
+    assert!(e.git.work.mutation.is_none(), "mutation settled");
     assert!(e.message.contains("staged"), "{}", e.message);
-    assert_ne!(e.git_view, view, "a new git view was allocated");
+    assert_ne!(e.git.view, view, "a new git view was allocated");
     assert!(
-        matches!(e.hunk_load, Load::Idle),
+        matches!(e.git.hunk_load, Load::Idle),
         "the pre-index hunk owner died with the view"
     );
-    assert!(e.hunk_snapshot.is_none());
+    assert!(e.git.hunk_snapshot.is_none());
     // the old view's result cannot repopulate anything
     inject_hunks(
         &mut e,
@@ -208,7 +208,7 @@ fn mutation_success_invalidates_view_and_rejects_preindex_results() {
             unmerged: None,
         }),
     );
-    assert!(e.hunk_snapshot.is_none(), "pre-index hunks refused");
+    assert!(e.git.hunk_snapshot.is_none(), "pre-index hunks refused");
 }
 
 /// The mutation queue is strictly FIFO and one-at-a-time; a
@@ -220,7 +220,7 @@ fn queued_mutations_are_serial_and_failure_keeps_the_queue_live() {
     let document = e.current();
     let revision = e.buf().revision();
     let workdir = e.cwd.clone();
-    let view = e.git_view;
+    let view = e.git.view;
     let key = |kind| MutationKey {
         document,
         revision,
@@ -234,18 +234,18 @@ fn queued_mutations_are_serial_and_failure_keeps_the_queue_live() {
     let op = MutationOp::Stage {
         hunk: all_add_hunk().into(),
     };
-    e.git_work.mutations.push_back(GitMutation {
+    e.git.work.mutations.push_back(GitMutation {
         key: key(MutationKind::Stage),
         op: op.clone(),
     });
-    e.git_work.mutations.push_back(GitMutation {
+    e.git.work.mutations.push_back(GitMutation {
         key: key(MutationKind::Unstage),
         op: MutationOp::Unstage {
             hunk: all_add_hunk().into(),
         },
     });
     e.pump_git_mutations();
-    let (first, _) = e.git_work.mutation.clone().expect("exactly one running");
+    let (first, _) = e.git.work.mutation.clone().expect("exactly one running");
     assert_eq!(first.key.kind, MutationKind::Stage, "FIFO head first");
     // the first fails: the second (same view) may launch
     e.handle_git_job(GitJob::Mutation(Completion {
@@ -260,7 +260,7 @@ fn queued_mutations_are_serial_and_failure_keeps_the_queue_live() {
         "the initiating view sees the failure: {}",
         e.message
     );
-    let (second, _) = e.git_work.mutation.clone().expect("baton passed");
+    let (second, _) = e.git.work.mutation.clone().expect("baton passed");
     assert_eq!(second.key.kind, MutationKind::Unstage);
     assert_ne!(second.request, first.request);
     // success settles and drains the queue
@@ -268,20 +268,20 @@ fn queued_mutations_are_serial_and_failure_keeps_the_queue_live() {
         ticket: second,
         outcome: Outcome::Success(()),
     }));
-    assert!(e.git_work.mutation.is_none() && e.git_work.mutations.is_empty());
+    assert!(e.git.work.mutation.is_none() && e.git.work.mutations.is_empty());
     // now the invalidated-view variant: a queued mutation computed
     // against the pre-success view is refused at launch
-    e.git_work.mutations.push_back(GitMutation {
+    e.git.work.mutations.push_back(GitMutation {
         key: key(MutationKind::Stage),
         op,
     });
     e.pump_git_mutations();
     assert!(
-        e.git_work.mutation.is_none(),
+        e.git.work.mutation.is_none(),
         "a stale-view mutation never launches"
     );
     assert!(
-        e.git_work.mutations.is_empty(),
+        e.git.work.mutations.is_empty(),
         "and is dropped from the queue"
     );
 }
@@ -293,7 +293,7 @@ fn log_results_need_the_registered_request() {
     let (_directory, mut e) = editor_with_context();
     e.open_log(false);
     let doc = e.current();
-    let real = e.log_requests[&doc].ticket.clone();
+    let real = e.git.log_requests[&doc].ticket.clone();
     let owner = Ticket {
         request: e
             .scheduler
@@ -302,7 +302,7 @@ fn log_results_need_the_registered_request() {
             .id,
         key: real.key.clone(),
     };
-    e.log_requests.insert(
+    e.git.log_requests.insert(
         doc,
         crate::editor::git_memory::LogRequest {
             ticket: owner.clone(),
@@ -341,7 +341,7 @@ fn log_results_need_the_registered_request() {
     }));
     let text = e.doc(doc).buf().text().to_string();
     assert!(text.contains("row a") && text.contains("row b"), "{text}");
-    assert!(!e.log_requests.contains_key(&doc), "request consumed");
+    assert!(!e.git.log_requests.contains_key(&doc), "request consumed");
     // a duplicate delivery cannot double-publish
 }
 
@@ -350,15 +350,15 @@ fn disk_blame_delivery_rejects_a_newly_dirty_buffer() {
     let (_d, mut e) = editor_with_context();
     e.toggle_blame_gutter();
     let doc = e.current();
-    let ticket = e.blame_gutters[&doc].request.clone().unwrap();
-    let card = e.card_request.clone().unwrap();
+    let ticket = e.git.blame_gutters[&doc].request.clone().unwrap();
+    let card = e.git.card_request.clone().unwrap();
     // Losing the saved reference need not change the text revision.
     e.doc_mut(doc).test_buf_mut().mark_dirty();
     e.handle_git_job(GitJob::Gutter(Completion {
         ticket,
         outcome: Outcome::Success(vec![blame_line("aa"), blame_line("bb")]),
     }));
-    assert!(e.blame_gutters[&doc].lines.is_empty());
+    assert!(e.git.blame_gutters[&doc].lines.is_empty());
     assert!(e.blame_gutter_for(doc).is_none());
     e.handle_git_job(GitJob::Card(Completion {
         ticket: card,
@@ -371,7 +371,7 @@ fn disk_blame_delivery_rejects_a_newly_dirty_buffer() {
             line: 1,
         })),
     }));
-    assert!(e.blame_card.is_none());
+    assert!(e.git.blame_card.is_none());
 }
 
 /// Gutter markers are incarnation-safe: a toggle-off/on cycle at
@@ -383,6 +383,7 @@ fn gutter_incarnations_are_ticket_owned() {
     e.toggle_blame_gutter();
     let path = e.current();
     let first = e
+        .git
         .blame_gutters
         .get(&path)
         .and_then(|g| g.request.clone())
@@ -391,6 +392,7 @@ fn gutter_incarnations_are_ticket_owned() {
     e.toggle_blame_gutter();
     e.toggle_blame_gutter();
     let second = e
+        .git
         .blame_gutters
         .get(&path)
         .and_then(|g| g.request.clone())
@@ -402,7 +404,8 @@ fn gutter_incarnations_are_ticket_owned() {
         outcome: Outcome::Success(vec![blame_line("oldsha")]),
     }));
     assert!(
-        e.blame_gutters
+        e.git
+            .blame_gutters
             .get(&path)
             .is_some_and(|g| g.lines.is_empty()),
         "the new marker stays a loading marker"
@@ -415,11 +418,15 @@ fn gutter_incarnations_are_ticket_owned() {
             partial: None,
         },
     }));
-    assert!(!e.blame_gutters.contains_key(&path), "failed load removed");
+    assert!(
+        !e.git.blame_gutters.contains_key(&path),
+        "failed load removed"
+    );
     assert!(e.message.contains("blame failed"), "{}", e.message);
     // …so the next toggle starts yet another request
     e.toggle_blame_gutter();
     let third = e
+        .git
         .blame_gutters
         .get(&path)
         .and_then(|g| g.request.clone())
@@ -427,13 +434,13 @@ fn gutter_incarnations_are_ticket_owned() {
     assert_ne!(third.request, second.request);
     // a successful load supersedes the interim card: its late
     // success cannot reappear
-    let card = e.card_request.clone().expect("interim card pending");
+    let card = e.git.card_request.clone().expect("interim card pending");
     e.handle_git_job(GitJob::Gutter(Completion {
         ticket: third,
         outcome: Outcome::Success(vec![blame_line("aa"), blame_line("bb")]),
     }));
-    assert!(e.card_request.is_none(), "interim card cancelled");
-    assert!(e.blame_card.is_none());
+    assert!(e.git.card_request.is_none(), "interim card cancelled");
+    assert!(e.git.blame_card.is_none());
     e.handle_git_job(GitJob::Card(Completion {
         ticket: card,
         outcome: Outcome::Success(Box::new(strop_git::memory::BlameCard {
@@ -445,7 +452,7 @@ fn gutter_incarnations_are_ticket_owned() {
             line: 1,
         })),
     }));
-    assert!(e.blame_card.is_none(), "the late card stays dismissed");
+    assert!(e.git.blame_card.is_none(), "the late card stays dismissed");
 }
 
 /// Card replies belong to the exact line they were asked about;
@@ -472,8 +479,8 @@ fn card_results_follow_their_line_and_dismissal() {
             line: 2, // not the cursor's line
         },
     };
-    let owner = e.card_request.clone().expect("card registered");
-    e.card_request = Some(foreign.clone());
+    let owner = e.git.card_request.clone().expect("card registered");
+    e.git.card_request = Some(foreign.clone());
     e.handle_git_job(GitJob::Card(Completion {
         ticket: foreign,
         outcome: Outcome::Success(Box::new(strop_git::memory::BlameCard {
@@ -485,9 +492,9 @@ fn card_results_follow_their_line_and_dismissal() {
             line: 2,
         })),
     }));
-    assert!(e.blame_card.is_none(), "a wrong-line card is refused");
+    assert!(e.git.blame_card.is_none(), "a wrong-line card is refused");
     // restore the real owner: its result lands on the right line
-    e.card_request = Some(owner.clone());
+    e.git.card_request = Some(owner.clone());
     e.handle_git_job(GitJob::Card(Completion {
         ticket: owner.clone(),
         outcome: Outcome::Success(Box::new(strop_git::memory::BlameCard {
@@ -499,12 +506,12 @@ fn card_results_follow_their_line_and_dismissal() {
             line: 1,
         })),
     }));
-    assert!(e.blame_card.as_ref().is_some_and(|c| c.line == 1));
+    assert!(e.git.blame_card.as_ref().is_some_and(|c| c.line == 1));
     // a visible card + pending authority: dismissal takes both
-    e.card_request = Some(owner.clone());
+    e.git.card_request = Some(owner.clone());
     let taken = e.dismiss_card_authority();
     assert!(taken.is_some(), "the visible card was taken");
-    assert!(e.card_request.is_none() && e.blame_card.is_none());
+    assert!(e.git.card_request.is_none() && e.git.blame_card.is_none());
     e.handle_git_job(GitJob::Card(Completion {
         ticket: owner,
         outcome: Outcome::Success(Box::new(strop_git::memory::BlameCard {
@@ -516,7 +523,7 @@ fn card_results_follow_their_line_and_dismissal() {
             line: 1,
         })),
     }));
-    assert!(e.blame_card.is_none(), "a dismissed card cannot return");
+    assert!(e.git.blame_card.is_none(), "a dismissed card cannot return");
 }
 
 /// A dive surface changed underneath its request: the data lands
@@ -566,7 +573,7 @@ fn dive_results_need_their_surface() {
             },
         })
         .unwrap();
-    e.dive_requests.insert(doc, owner.clone());
+    e.git.dive_requests.insert(doc, owner.clone());
     // a foreign ticket lands nothing
     e.handle_git_job(GitJob::Dive(Completion {
         ticket: foreign,
@@ -616,6 +623,7 @@ fn failed_log_settles_the_surface() {
     e.open_log(false);
     let doc = e.current();
     let owner = e
+        .git
         .log_requests
         .get(&doc)
         .map(|request| request.ticket.clone())
@@ -680,22 +688,22 @@ fn first_row_added() -> HunkData {
 #[test]
 fn a_known_unmerged_file_reports_a_pending_check_and_never_uses_old_blocks() {
     let (_directory, mut e) = editor_with_context();
-    let view = e.git_view;
+    let view = e.git.view;
     let ticket = install_running_hunk(&mut e, view);
-    e.git_work.unmerged_hint = e.buf().path.clone();
+    e.git.work.unmerged_hint = e.buf().path.clone();
     e.feed_text(" a");
     assert!(e.picker().is_none());
     assert!(e.message().contains("checking conflicts"));
-    assert!(e.hunk_load.owns(&ticket));
+    assert!(e.git.hunk_load.owns(&ticket));
     inject_hunks(&mut e, ticket, Outcome::Success(first_row_added()));
-    assert!(e.git_work.unmerged_hint.is_none());
+    assert!(e.git.work.unmerged_hint.is_none());
 }
 
 #[test]
 fn a_moved_target_cannot_resume_a_hunk_command() {
     for change in ["column", "focus", "revision", "view", "shutdown"] {
         let (_dir, mut e) = editor_with_context();
-        let view = e.git_view;
+        let view = e.git.view;
         let ticket = install_running_hunk(&mut e, view);
         e.feed_text(" gX");
         match change {
@@ -714,7 +722,7 @@ fn a_moved_target_cannot_resume_a_hunk_command() {
 #[test]
 fn a_failed_hunk_command_reports_the_error_not_a_miss() {
     let (_dir, mut e) = editor_with_context();
-    let view = e.git_view;
+    let view = e.git.view;
     let ticket = install_running_hunk(&mut e, view);
     e.feed_text(" gX");
     inject_hunks(
@@ -732,7 +740,7 @@ fn a_failed_hunk_command_reports_the_error_not_a_miss() {
 fn a_pending_hunk_preview_needs_the_live_request_and_cursor() {
     for change in ["none", "key", "movement", "revision", "view", "insert"] {
         let (_dir, mut e) = editor_with_context();
-        let view = e.git_view;
+        let view = e.git.view;
         let ticket = install_running_hunk(&mut e, view);
         e.feed_text(" gp");
         let job = GitJob::Hunks(Completion {
@@ -758,7 +766,7 @@ fn a_pending_hunk_preview_needs_the_live_request_and_cursor() {
 fn hunk_card_sits_after_hover_and_forwards_in_insert() {
     use crate::world::InputOwner;
     let (_dir, mut e) = editor_with_context();
-    let view = e.git_view;
+    let view = e.git.view;
     let ticket = install_running_hunk(&mut e, view);
     inject_hunks(&mut e, ticket, Outcome::Success(first_row_added()));
 
@@ -775,7 +783,7 @@ fn hunk_card_sits_after_hover_and_forwards_in_insert() {
     // HoverCard takes precedence over HunkCard; modal Picker takes precedence over both.
     e.fixture_set_hover_card(Some("docs".into())).unwrap();
     assert_eq!(e.input_owner(), InputOwner::HoverCard);
-    e.hover_card = None;
+    e.lsp_state.hover_card = None;
     assert_eq!(e.input_owner(), InputOwner::HunkCard);
     e.open_remote_address();
     assert_eq!(e.input_owner(), InputOwner::Picker);
@@ -793,7 +801,7 @@ fn hunk_card_sits_after_hover_and_forwards_in_insert() {
 fn hunk_card_direct_single_keys_and_space_shell_binding() {
     use crate::world::InputOwner;
     let (_dir, mut e) = editor_with_context();
-    let view = e.git_view;
+    let view = e.git.view;
     let ticket = install_running_hunk(&mut e, view);
     inject_hunks(&mut e, ticket, Outcome::Success(first_row_added()));
 

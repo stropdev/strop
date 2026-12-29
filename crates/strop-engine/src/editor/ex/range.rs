@@ -31,7 +31,7 @@ pub(super) enum ExPattern {
 
 impl ExPattern {
     pub(super) fn last_search(editor: &Editor) -> Option<Self> {
-        let query = &editor.repeat.last_search.as_ref()?.query;
+        let query = &editor.editing.repeat.last_search.as_ref()?.query;
         Some(Self::from_query(query, query.source()))
     }
 

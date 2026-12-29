@@ -54,7 +54,11 @@ fn deliver(e: &mut Editor, ticket: Ticket<RemoteCompletionKey>, result: RemoteCo
 }
 
 fn ticket_for(e: &Editor, text: &str, query: RemoteCompletionQuery) -> Ticket<RemoteCompletionKey> {
-    let pending = e.remote_completion.ticket().expect("request in flight");
+    let pending = e
+        .files
+        .remote_completion
+        .ticket()
+        .expect("request in flight");
     assert_eq!(pending.key.text, text);
     assert_eq!(pending.key.query, query);
     pending
@@ -139,7 +143,7 @@ fn host_candidates_apply_then_cycle_without_new_requests() {
     assert_eq!(e.cmdline_menu().unwrap().title(), "hosts");
     // The second Tab cycles the landed list; no new request exists.
     e.feed_text("<tab>");
-    assert!(e.remote_completion.ticket().is_none());
+    assert!(e.files.remote_completion.ticket().is_none());
     assert_eq!(e.cmdline.text(), ":e ssh://alpine.example.com");
     // …past the last row back to what was typed, then round again.
     e.feed_text("<tab>");
@@ -148,7 +152,7 @@ fn host_candidates_apply_then_cycle_without_new_requests() {
     assert_eq!(e.cmdline.text(), ":e ssh://alpha.example.com");
     // Typing refilters the landed list with no new job.
     e.feed_text("<c-e>pi");
-    assert!(e.remote_completion.ticket().is_none());
+    assert!(e.files.remote_completion.ticket().is_none());
     assert_eq!(labels(&e), ["alpine.example.com"]);
 }
 
@@ -158,7 +162,11 @@ fn late_results_cannot_replace_edited_input() {
     suppress(&mut e);
     e.feed_text(":e ssh://al");
     e.feed_text("<tab>");
-    let ticket = e.remote_completion.ticket().expect("request in flight");
+    let ticket = e
+        .files
+        .remote_completion
+        .ticket()
+        .expect("request in flight");
     e.feed_text("x"); // the user kept typing after the request
     deliver(
         &mut e,
@@ -179,7 +187,11 @@ fn late_results_after_cancel_are_dropped_not_applied() {
     suppress(&mut e);
     e.feed_text(":e ssh://al");
     e.feed_text("<tab>");
-    let ticket = e.remote_completion.ticket().expect("request in flight");
+    let ticket = e
+        .files
+        .remote_completion
+        .ticket()
+        .expect("request in flight");
     e.feed_text("<esc>"); // Esc closes the line
     assert!(!e.cmdline.is_open());
     deliver(&mut e, ticket, hosts_result(&["ssh://alpha.example.com"]));
@@ -193,7 +205,11 @@ fn focus_change_rejects_delivery() {
     suppress(&mut e);
     e.feed_text(":e ssh://al");
     e.feed_text("<tab>");
-    let ticket = e.remote_completion.ticket().expect("request in flight");
+    let ticket = e
+        .files
+        .remote_completion
+        .ticket()
+        .expect("request in flight");
     e.focus_epoch += 1; // a pane switch happened after the request
     deliver(&mut e, ticket, hosts_result(&["ssh://alpha.example.com"]));
     assert_eq!(e.cmdline.text(), ":e ssh://al");
@@ -206,10 +222,18 @@ fn superseded_tickets_are_rejected() {
     suppress(&mut e);
     e.feed_text(":e ssh://al");
     e.feed_text("<tab>");
-    let stale = e.remote_completion.ticket().expect("request in flight");
+    let stale = e
+        .files
+        .remote_completion
+        .ticket()
+        .expect("request in flight");
     e.feed_text("p");
     e.feed_text("<tab>"); // replaces the request
-    let current = e.remote_completion.ticket().expect("request in flight");
+    let current = e
+        .files
+        .remote_completion
+        .ticket()
+        .expect("request in flight");
     assert_ne!(stale.request, current.request);
     deliver(&mut e, stale, hosts_result(&["ssh://stale.example.com"]));
     assert_eq!(e.cmdline.text(), ":e ssh://alp");
@@ -251,7 +275,11 @@ fn directories_route_as_prefixes_files_as_full_uris() {
     suppress(&mut e);
     e.feed_text(":e ssh://build/var/l");
     e.feed_text("<tab>");
-    let ticket = e.remote_completion.ticket().expect("request in flight");
+    let ticket = e
+        .files
+        .remote_completion
+        .ticket()
+        .expect("request in flight");
     // Worker-sorted order: directories first, each group by URI.
     deliver(
         &mut e,
@@ -281,6 +309,7 @@ fn directories_route_as_prefixes_files_as_full_uris() {
     assert_eq!(e.cmdline.text(), ":e ssh://build/var/log/");
     // …and the live listing feeds the fallback cache.
     assert!(e
+        .files
         .remote_completion
         .cached("ssh://build/var")
         .is_some_and(|items| items.len() == 2));
@@ -344,7 +373,11 @@ fn applied_uris_keep_native_path_identity() {
     suppress(&mut e);
     e.feed_text(":e ssh://build/d");
     e.feed_text("<tab>");
-    let ticket = e.remote_completion.ticket().expect("request in flight");
+    let ticket = e
+        .files
+        .remote_completion
+        .ticket()
+        .expect("request in flight");
     deliver(
         &mut e,
         ticket,
@@ -369,12 +402,12 @@ fn home_paths_are_refused_not_guessed() {
     e.feed_text(":e ssh://build/~");
     e.feed_text("<tab>");
     assert!(e.message.contains("home"));
-    assert!(e.remote_completion.ticket().is_none());
+    assert!(e.files.remote_completion.ticket().is_none());
     e.feed_text("<esc>");
     e.feed_text(":e ssh://~/notes");
     e.feed_text("<tab>");
     assert!(e.message.contains("home"));
-    assert!(e.remote_completion.ticket().is_none());
+    assert!(e.files.remote_completion.ticket().is_none());
 }
 
 #[test]
@@ -382,9 +415,9 @@ fn only_file_commands_complete_paths_and_the_write_family_refuses_remote() {
     let mut e = editor();
     e.feed_text(":help ssh://x/y");
     e.feed_text("<tab>");
-    assert!(e.remote_completion.ticket().is_none());
+    assert!(e.files.remote_completion.ticket().is_none());
     e.feed_text("<esc>:w ssh://build/x<tab>");
-    assert!(e.remote_completion.ticket().is_none());
+    assert!(e.files.remote_completion.ticket().is_none());
     assert_eq!(e.message, "remote save-as completion is unsupported");
     e.feed_text("<esc>:he");
     e.feed_text("<tab>");
@@ -439,5 +472,5 @@ fn a_finished_local_completion_leaves_nothing_in_the_ticket_table() {
     complete_worker(&mut editor);
     assert!(editor.scheduler.table.is_empty());
     assert!(editor.scheduler.handles.is_empty());
-    assert!(editor.remote_completion.ticket().is_none());
+    assert!(editor.files.remote_completion.ticket().is_none());
 }

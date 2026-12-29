@@ -218,7 +218,7 @@ impl Editor {
             return;
         };
         let relative = strop_picker::display_path(relative).into_owned();
-        self.picker_ranking.recent.visit(&relative);
+        self.picker.ranking.recent.visit(&relative);
     }
 
     /// Open a temporary readonly output surface — help, explain, the

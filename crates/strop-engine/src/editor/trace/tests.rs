@@ -128,9 +128,23 @@ fn stale_picker_terminal_cannot_end_recorded_new_query() {
     use strop_picker::{Item, Payload, PickerMsg};
     let mut editor = fixture();
     keys(&mut editor, " /a");
-    let first = editor.picker.as_ref().unwrap().active.clone().unwrap();
+    let first = editor
+        .picker
+        .active
+        .as_ref()
+        .unwrap()
+        .active
+        .clone()
+        .unwrap();
     keys(&mut editor, "b");
-    let second = editor.picker.as_ref().unwrap().active.clone().unwrap();
+    let second = editor
+        .picker
+        .active
+        .as_ref()
+        .unwrap()
+        .active
+        .clone()
+        .unwrap();
     action(
         &mut editor,
         events::Completion::Stream(PickerEvent {
@@ -138,7 +152,7 @@ fn stale_picker_terminal_cannot_end_recorded_new_query() {
             msg: PickerMsg::Finished(Outcome::Success(())),
         }),
     );
-    assert!(editor.picker.as_ref().unwrap().picker.streaming);
+    assert!(editor.picker.active.as_ref().unwrap().picker.streaming);
     action(
         &mut editor,
         events::Completion::Stream(PickerEvent {
@@ -162,7 +176,7 @@ fn stale_picker_terminal_cannot_end_recorded_new_query() {
         }),
     );
     let replayed = replay_fixture(&editor);
-    let picker = &replayed.picker.as_ref().unwrap().picker;
+    let picker = &replayed.picker.active.as_ref().unwrap().picker;
     assert!(!picker.streaming);
     assert_eq!(picker.items[0].text, "matching row");
 }
@@ -178,6 +192,7 @@ fn recorded_picker_field_dw_replays() {
     keys(&mut editor, "0dw");
     let live = editor
         .picker
+        .active
         .as_ref()
         .unwrap()
         .picker
@@ -187,7 +202,7 @@ fn recorded_picker_field_dw_replays() {
     assert_eq!(live, "two");
     let replayed = replay_fixture(&editor);
     assert_eq!(
-        replayed.picker.as_ref().unwrap().picker.input.text(),
+        replayed.picker.active.as_ref().unwrap().picker.input.text(),
         live,
         "the recorded field dw round-trips through replay"
     );
@@ -255,8 +270,9 @@ fn replay_preserves_rejected_filesystem_notification_status() {
             editor.tape.now(),
         )
         .unwrap();
-    assert!(editor.notify.subscribing());
+    assert!(editor.files.notify.subscribing());
     editor
+        .files
         .notify
         .queue
         .push_record(Record::Settled(Outcome::<SubscribedScope>::failed(
@@ -265,10 +281,10 @@ fn replay_preserves_rejected_filesystem_notification_status() {
         )));
     action(&mut editor, events::Completion::Notify);
     assert!(editor.message.contains("freshness is on demand"));
-    assert!(!editor.notify.subscribing());
-    assert!(!editor.notify.push_coverage());
+    assert!(!editor.files.notify.subscribing());
+    assert!(!editor.files.notify.push_coverage());
     let replayed = replay_fixture(&editor);
-    assert!(!replayed.notify.subscribing());
+    assert!(!replayed.files.notify.subscribing());
     assert_eq!(replayed.message, editor.message);
 }
 
@@ -284,6 +300,7 @@ fn queued_notification_after_last_pane_close_replays_to_quit() {
         generation: 1,
     };
     editor
+        .files
         .notify
         .queue
         .push_record(Record::Settled(Outcome::Success(SubscribedScope {
@@ -291,7 +308,7 @@ fn queued_notification_after_last_pane_close_replays_to_quit() {
             root: editor.cwd.clone(),
             owned_trace: None,
         })));
-    editor.notify.queue.push_hints(
+    editor.files.notify.queue.push_hints(
         subscription,
         vec![NotifyHint {
             path: b"file".to_vec(),

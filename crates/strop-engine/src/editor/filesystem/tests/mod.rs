@@ -41,7 +41,7 @@ pub(super) fn rename(editor: &mut Editor, folder: &std::path::Path, from: &str, 
     editor.feed_text(&format!("cc{to}<esc>"));
     command(editor, ":w<cr>");
     assert!(
-        editor.filesystem.pending.is_some(),
+        editor.files.filesystem.pending.is_some(),
         "no confirm buffer; message: {:?}",
         editor.message
     );
@@ -62,6 +62,7 @@ fn a_folder_delete_without_a_supplied_home_is_refused() {
         "{review}"
     );
     assert!(editor
+        .files
         .filesystem
         .pending
         .as_ref()
@@ -194,7 +195,7 @@ fn a_copy_of_a_file_with_unsaved_changes_is_refused() {
     folder_at(&mut editor, root.path(), "main.rs");
     editor.feed_text("yypcccopy.rs<esc>");
     command(&mut editor, ":w<cr>");
-    assert!(editor.filesystem.pending.is_none());
+    assert!(editor.files.filesystem.pending.is_none());
     assert_eq!(
         editor.message,
         "main.rs has unsaved changes; write it first"
@@ -310,7 +311,7 @@ fn committed_rename_retires_completion_candidates_for_the_old_name() {
             prefix_body: "e ".into(),
         },
     };
-    editor.remote_completion.pending = Some(ticket.clone());
+    editor.files.remote_completion.pending = Some(ticket.clone());
     editor.wait_io().unwrap();
     assert!(!original.exists());
     assert_eq!(std::fs::read_to_string(&renamed).unwrap(), "source\n");
@@ -339,6 +340,7 @@ fn a_nested_new_name_creates_every_parent_on_write() {
     assert!(!root.path().join("one").exists());
     assert_eq!(
         editor
+            .files
             .filesystem
             .pending
             .as_ref()

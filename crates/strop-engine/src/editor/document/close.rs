@@ -71,10 +71,14 @@ impl Editor {
         }
         self.retain_file_jumps(closed);
         debug_assert!(
-            !self.collections.values().any(|collection| collection
-                .excerpts
-                .iter()
-                .any(|excerpt| excerpt.source == closed)),
+            !self
+                .collect
+                .collections
+                .values()
+                .any(|collection| collection
+                    .excerpts
+                    .iter()
+                    .any(|excerpt| excerpt.source == closed)),
             "a released file held no excerpt"
         );
         self.drop_remote_write(closed);
@@ -84,9 +88,9 @@ impl Editor {
         self.lsp_close_document(closed);
         self.shell_document_closed(closed);
         self.revoke_git_requests_for(closed);
-        self.blame_gutters.remove(&closed);
-        self.collections.remove(&closed);
-        let review = self.review.forget(closed);
+        self.git.blame_gutters.remove(&closed);
+        self.collect.collections.remove(&closed);
+        let review = self.collect.review.forget(closed);
         self.filesystem_forget_view(closed);
         let return_to = self
             .docs
@@ -110,7 +114,7 @@ impl Editor {
         intent: CloseIntent,
     ) -> bool {
         self.remember_directory_view();
-        if !force && self.docs.len() == 1 && self.filesystem.unconfirmed() > 0 {
+        if !force && self.docs.len() == 1 && self.files.filesystem.unconfirmed() > 0 {
             self.message =
                 "some file changes are still unconfirmed; wait for the check, or :q! to force"
                     .into();
@@ -118,7 +122,7 @@ impl Editor {
         }
         // A collection's dirty bit is presentation state (0049 §5): the
         // sources hold the real unsaved edits — the view always closes.
-        let view_only = self.collections.contains_key(&self.current());
+        let view_only = self.collect.collections.contains_key(&self.current());
         if self.buf().is_dirty() && !force && !view_only {
             self.say(Notice::unsaved_buffer(self, intent));
             return false;
@@ -132,7 +136,7 @@ impl Editor {
         self.remove_collection_source(closed);
         let released = self.release_document(closed);
         if self.docs.is_empty() {
-            self.collection_build = None;
+            self.collect.build = None;
             self.panes.clear();
             self.active_pane = 0;
             self.tabs = Default::default();

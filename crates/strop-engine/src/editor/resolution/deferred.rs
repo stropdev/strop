@@ -154,16 +154,16 @@ impl DeferredInput {
         match self {
             DeferredInput::Key(key) => editor.feed_inner(key),
             DeferredInput::GeneratedKey { key, depth } => {
-                let saved = editor.repeat.macro_depth;
-                editor.repeat.macro_depth = depth;
+                let saved = editor.editing.repeat.macro_depth;
+                editor.editing.repeat.macro_depth = depth;
                 editor.feed_inner(key);
-                editor.repeat.macro_depth = saved;
+                editor.editing.repeat.macro_depth = saved;
             }
             DeferredInput::InsertStep { step, depth } => {
-                let saved = editor.repeat.macro_depth;
-                editor.repeat.macro_depth = depth;
+                let saved = editor.editing.repeat.macro_depth;
+                editor.editing.repeat.macro_depth = depth;
                 editor.apply_insert_step(step);
-                editor.repeat.macro_depth = saved;
+                editor.editing.repeat.macro_depth = saved;
             }
             DeferredInput::Paste(text) => editor.paste_bracketed(&text),
             DeferredInput::Mouse(event) => crate::editor::mouse::apply(editor, event),
@@ -173,10 +173,10 @@ impl DeferredInput {
                 remaining,
                 depth,
             } => {
-                let saved = editor.repeat.macro_depth;
-                editor.repeat.macro_depth = depth;
+                let saved = editor.editing.repeat.macro_depth;
+                editor.editing.repeat.macro_depth = depth;
                 editor.run_counted_leaf(handler, key, remaining);
-                editor.repeat.macro_depth = saved;
+                editor.editing.repeat.macro_depth = saved;
             }
             DeferredInput::Macro {
                 keys,
@@ -226,8 +226,8 @@ fn run_macro_step(
                 depth,
             });
     }
-    let saved = editor.repeat.macro_depth;
-    editor.repeat.macro_depth = depth;
+    let saved = editor.editing.repeat.macro_depth;
+    editor.editing.repeat.macro_depth = depth;
     editor.feed_inner(key);
-    editor.repeat.macro_depth = saved;
+    editor.editing.repeat.macro_depth = saved;
 }

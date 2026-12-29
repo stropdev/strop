@@ -488,6 +488,7 @@ fn a_suppressed_tape_never_launches_recovery_natively() {
     editor.recovery_after_event();
     assert!(editor.buf().is_dirty(), "the draft itself is untouched");
     let pending = editor
+        .files
         .recovery
         .in_flight
         .expect("the publication was admitted onto the tape");
@@ -496,7 +497,7 @@ fn a_suppressed_tape_never_launches_recovery_natively() {
         "suppressed: no native worker holds the request"
     );
     assert!(
-        editor.recovery.queued.is_none(),
+        editor.files.recovery.queued.is_none(),
         "nothing pretends to be in progress"
     );
     assert!(
@@ -597,6 +598,7 @@ fn a_finished_publication_leaves_nothing_in_the_ticket_table() {
     editor.feed_text("x");
     editor.recovery_after_event();
     let request = editor
+        .files
         .recovery
         .in_flight
         .expect("a publication was admitted");

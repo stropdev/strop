@@ -9,9 +9,9 @@ impl Editor {
         let Some(work) = crate::session::capture_save(self) else {
             return;
         };
-        if self.io.session.is_some() {
+        if self.files.io.session.is_some() {
             // Serialized writes; newest queued capture replaces an unwritten one.
-            self.io.queued_session = Some(work);
+            self.files.io.queued_session = Some(work);
         } else {
             self.start_session_save(work);
         }
@@ -28,9 +28,9 @@ impl Editor {
                 return;
             }
         };
-        self.io.session = Some(request);
-        let tx = self.io.tx.clone();
-        let local = self.filesystem.local().clone();
+        self.files.io.session = Some(request);
+        let tx = self.files.io.tx.clone();
+        let local = self.files.filesystem.local().clone();
         let job = crate::effect::EngineJob::worker(
             "io.session",
             &request,
@@ -54,15 +54,15 @@ impl Editor {
         if !self.end_engine_ticket(request, &outcome) {
             return;
         }
-        if self.io.session != Some(request) {
+        if self.files.io.session != Some(request) {
             return;
         }
-        self.io.session = None;
+        self.files.io.session = None;
         if let Outcome::Failed { failure, .. } = outcome {
             self.message = format!("session save failed: {}", failure.message);
-            self.io.session_error = Some(self.message.clone());
+            self.files.io.session_error = Some(self.message.clone());
         }
-        if let Some(work) = self.io.queued_session.take() {
+        if let Some(work) = self.files.io.queued_session.take() {
             self.start_session_save(work);
         }
     }

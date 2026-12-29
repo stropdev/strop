@@ -391,7 +391,7 @@ mod tests {
         assert_eq!(editor.current_workspace_root(), pinned);
         editor.open_picker(strop_picker::Listing::Files);
         assert_eq!(
-            editor.picker.as_ref().unwrap().file_root.as_ref(),
+            editor.picker.active.as_ref().unwrap().file_root.as_ref(),
             Some(&pinned)
         );
         editor.close_picker();

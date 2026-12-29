@@ -14,7 +14,7 @@ fn workspace_symbols_lists_and_jump_lands_on_the_declaration() {
     let mut editor = Editor::new_in(Buffer::from_text(""), dir.path().to_path_buf());
     editor.open_picker(strop_picker::Listing::WorkspaceSymbols);
     editor.wait_picker();
-    let picker = &editor.picker.as_ref().unwrap().picker;
+    let picker = &editor.picker.active.as_ref().unwrap().picker;
     let texts: Vec<&str> = picker.items.iter().map(|item| item.text.as_str()).collect();
     assert_eq!(
         texts,
@@ -63,6 +63,7 @@ pub(in crate::editor::picker) fn arm_workspace_reply(editor: &mut Editor, root: 
     }
     editor
         .picker
+        .active
         .as_mut()
         .unwrap()
         .wsources
@@ -83,7 +84,7 @@ fn workspace_reply_cannot_claim_a_nested_or_same_basename_sibling_project() {
     editor.open_picker(strop_picker::Listing::WorkspaceSymbols);
     editor.wait_picker();
     arm_workspace_reply(&mut editor, &root.join("team-a/service"));
-    let generation = editor.picker.as_ref().unwrap().wsymbols_generation;
+    let generation = editor.picker.active.as_ref().unwrap().wsymbols_generation;
     let symbols = ["team-a/service", "team-a/service/nested", "team-b/service"].map(|child| {
         strop_lsp::ProtoSymbol {
             name: "semantic_render".into(),
@@ -108,7 +109,7 @@ fn workspace_reply_cannot_claim_a_nested_or_same_basename_sibling_project() {
         symbols: symbols.into(),
     });
     editor.wait_picker();
-    let items = &editor.picker.as_ref().unwrap().picker.items;
+    let items = &editor.picker.active.as_ref().unwrap().picker.items;
     assert_eq!(
         items
             .iter()
@@ -169,7 +170,7 @@ fn warm_server_workspace_symbols_merge_dedup_and_supersede() {
     editor.wait_picker();
     arm_workspace_reply(&mut editor, dir.path());
     // The syntax tier listed both declarations; the live generation is 1.
-    let generation = editor.picker.as_ref().unwrap().wsymbols_generation;
+    let generation = editor.picker.active.as_ref().unwrap().wsymbols_generation;
     assert_eq!(generation, 1);
     let symbol = |name: &str, line: usize| ProtoSymbol {
         name: name.into(),
@@ -192,7 +193,7 @@ fn warm_server_workspace_symbols_merge_dedup_and_supersede() {
         symbols: vec![symbol("semantic_only", 0), symbol("wrap", 1)],
     });
     editor.wait_picker();
-    let picker = &editor.picker.as_ref().unwrap().picker;
+    let picker = &editor.picker.active.as_ref().unwrap().picker;
     let texts: Vec<&str> = picker.items.iter().map(|item| item.text.as_str()).collect();
     assert!(texts.contains(&"semantic_only  lib.rs · :1"));
     assert_eq!(
@@ -210,7 +211,7 @@ fn warm_server_workspace_symbols_merge_dedup_and_supersede() {
         generation: generation - 1,
         symbols: vec![symbol("stale", 0)],
     });
-    let picker = &editor.picker.as_ref().unwrap().picker;
+    let picker = &editor.picker.active.as_ref().unwrap().picker;
     assert!(!picker
         .items
         .iter()
@@ -218,7 +219,7 @@ fn warm_server_workspace_symbols_merge_dedup_and_supersede() {
 }
 /// The rows the list shows, in order.
 fn visible(editor: &Editor) -> Vec<String> {
-    let picker = &editor.picker.as_ref().unwrap().picker;
+    let picker = &editor.picker.active.as_ref().unwrap().picker;
     picker
         .rows
         .iter()
@@ -245,7 +246,7 @@ fn workspace_symbols_server_rows_are_filtered_like_syntax_rows() {
     editor.open_picker(strop_picker::Listing::WorkspaceSymbols);
     editor.wait_picker();
     assert_eq!(
-        editor.picker.as_ref().unwrap().picker.items.len(),
+        editor.picker.active.as_ref().unwrap().picker.items.len(),
         3,
         "the full declaration list"
     );
@@ -259,9 +260,9 @@ fn workspace_symbols_server_rows_are_filtered_like_syntax_rows() {
     }
     editor.paste_bracketed("parse");
     editor.wait_picker();
-    let generation = editor.picker.as_ref().unwrap().wsymbols_generation;
+    let generation = editor.picker.active.as_ref().unwrap().wsymbols_generation;
     {
-        let picker = &editor.picker.as_ref().unwrap().picker;
+        let picker = &editor.picker.active.as_ref().unwrap().picker;
         assert!(picker.error.is_none(), "{:?}", picker.error);
         assert_eq!(picker.items.len(), 3, "the walk was not repeated");
         assert_eq!(visible(&editor), vec!["parse_config  lib.rs · :2"]);
@@ -305,7 +306,7 @@ fn workspace_symbols_server_rows_are_filtered_like_syntax_rows() {
         ],
         "the servers' rows are filtered like the syntax rows: {texts:?}"
     );
-    let picker = &editor.picker.as_ref().unwrap().picker;
+    let picker = &editor.picker.active.as_ref().unwrap().picker;
     assert_eq!(
         picker
             .items
@@ -330,7 +331,7 @@ fn workspace_symbols_operator_free_keeps_static_list_fuzzy_narrowing() {
     editor.wait_picker();
     editor.paste_bracketed("wrap");
     editor.wait_picker();
-    let picker = &editor.picker.as_ref().unwrap().picker;
+    let picker = &editor.picker.active.as_ref().unwrap().picker;
     assert!(picker.error.is_none(), "{:?}", picker.error);
     // Literal compatibility (0063 §3): the syntax tier does not
     // respawn per keystroke — the catalog stays whole and the local
@@ -388,6 +389,7 @@ fn workspace_symbols_wire_probe_never_carries_qualifiers() {
     // A qualifier-only query probes empty — never the raw input.
     editor
         .picker
+        .active
         .as_mut()
         .unwrap()
         .picker
@@ -454,7 +456,10 @@ fn workspace_symbols_field_edits_notify_exactly_once_per_completed_command() {
     // Linewise clears the field's one line — one notification.
     editor.feed_text("dd");
     assert_eq!(probes().len(), 4, "dd notifies once");
-    assert_eq!(editor.picker.as_ref().unwrap().picker.input.text(), "");
+    assert_eq!(
+        editor.picker.active.as_ref().unwrap().picker.input.text(),
+        ""
+    );
 }
 
 #[test]
@@ -473,16 +478,16 @@ fn workspace_symbols_invalid_query_keeps_the_list_and_retires_replies() {
     assert_eq!(visible(&editor), vec!["St  lib.rs · :1"]);
     // An unknown value is an error (0109): the list stays as it was,
     // and in-flight LSP replies for the left-behind query are retired.
-    let generation = editor.picker.as_ref().unwrap().wsymbols_generation;
+    let generation = editor.picker.active.as_ref().unwrap().wsymbols_generation;
     editor.paste_bracketed(" kind:bogus");
     {
-        let picker = &editor.picker.as_ref().unwrap().picker;
+        let picker = &editor.picker.active.as_ref().unwrap().picker;
         let error = picker.error.as_deref().unwrap_or_default();
         assert!(error.starts_with("unknown kind: bogus"), "{error}");
     }
     assert_eq!(visible(&editor), vec!["St  lib.rs · :1"], "the list stays");
     assert_eq!(
-        editor.picker.as_ref().unwrap().wsymbols_generation,
+        editor.picker.active.as_ref().unwrap().wsymbols_generation,
         generation + 1,
         "in-flight replies for the previous query are retired"
     );
@@ -504,6 +509,7 @@ fn workspace_symbols_status_rows_survive_ast_relaunch_unconsumed() {
     editor.wait_picker();
     assert!(editor
         .picker
+        .active
         .as_ref()
         .unwrap()
         .picker
@@ -515,7 +521,7 @@ fn workspace_symbols_status_rows_survive_ast_relaunch_unconsumed() {
     // ranked into the results — it stays the pinned tail.
     editor.paste_bracketed("kind:function hidden:include");
     editor.wait_picker();
-    let picker = &editor.picker.as_ref().unwrap().picker;
+    let picker = &editor.picker.active.as_ref().unwrap().picker;
     let texts = visible(&editor);
     assert!(
         texts.iter().any(|text| text.starts_with("wrap  ")),

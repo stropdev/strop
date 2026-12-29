@@ -64,12 +64,12 @@ impl Editor {
                     anchor: range.0,
                     head,
                 });
-                self.places.selecting.occurrence = Some(state);
+                self.editing.places.selecting.occurrence = Some(state);
                 self.occurrence_message();
             }
             Candidate::Exhausted => {
                 let message = format!("no more occurrences of {}", quoted(&state.needle));
-                self.places.selecting.occurrence = Some(state);
+                self.editing.places.selecting.occurrence = Some(state);
                 self.message = message;
             }
         }
@@ -85,7 +85,7 @@ impl Editor {
                 // no session: seed the caret's word, then enumerate —
                 // seeding IS half of select-all's job
                 self.occurrence_seed();
-                let Some(state) = self.places.selecting.occurrence.take() else {
+                let Some(state) = self.editing.places.selecting.occurrence.take() else {
                     return;
                 };
                 state
@@ -115,7 +115,7 @@ impl Editor {
             let head = self.buf().clamp_boundary(end - 1);
             self.sels_mut().plant_extra_selection(start, head);
         }
-        self.places.selecting.occurrence = Some(state);
+        self.editing.places.selecting.occurrence = Some(state);
         self.occurrence_message();
     }
 
@@ -166,7 +166,7 @@ impl Editor {
                 state.added.retain(|range| *range != span);
                 state.skipped.push(span);
                 state.next_from = span.1;
-                self.places.selecting.occurrence = Some(state);
+                self.editing.places.selecting.occurrence = Some(state);
                 self.occurrence_message();
             }
             None => {
@@ -181,15 +181,16 @@ impl Editor {
     /// stale (the caller decides between seeding and refusing).
     fn occurrence_session(&mut self) -> Option<OccurrenceState> {
         if self
+            .editing
             .places
             .selecting
             .occurrence
             .as_ref()
             .is_some_and(|state| self.occurrence_fresh(state))
         {
-            return self.places.selecting.occurrence.take();
+            return self.editing.places.selecting.occurrence.take();
         }
-        self.places.selecting.occurrence = None;
+        self.editing.places.selecting.occurrence = None;
         None
     }
 
@@ -238,7 +239,7 @@ impl Editor {
         let range = (range.start.get(), range.end.get());
         // 0049 §7.2: in a collection the seed must land in a source
         // excerpt body — generated chrome rows can't seed a selection.
-        if let Some(collection) = self.collections.get(&self.current()) {
+        if let Some(collection) = self.collect.collections.get(&self.current()) {
             let inside = collection
                 .excerpts
                 .iter()
@@ -255,7 +256,7 @@ impl Editor {
         // the session owns the whole selection set
         self.sels_mut().collapse_extras();
         self.mode = Mode::Visual;
-        self.places.selecting.occurrence = Some(OccurrenceState {
+        self.editing.places.selecting.occurrence = Some(OccurrenceState {
             document: self.current(),
             revision: self.buf().revision(),
             needle: needle.clone(),
@@ -292,7 +293,7 @@ impl Editor {
 
     /// The selection-count message every session mutation leaves behind.
     fn occurrence_message(&mut self) {
-        let Some(state) = &self.places.selecting.occurrence else {
+        let Some(state) = &self.editing.places.selecting.occurrence else {
             return;
         };
         let n = state.added.len();
@@ -310,7 +311,7 @@ impl Editor {
     /// chrome, never selection targets.
     fn occurrence_literal_from(&self, from: usize, needle: &[u8]) -> Option<(usize, usize)> {
         let id = self.current();
-        let Some(collection) = self.collections.get(&id) else {
+        let Some(collection) = self.collect.collections.get(&id) else {
             return strop_grammar::literal_from(self.buf(), from, needle);
         };
         let mut from = from;

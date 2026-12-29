@@ -52,15 +52,16 @@ impl Editor {
     /// one last in view or last made. `None` leaves the reason in the
     /// message.
     fn hit_list(&mut self) -> Option<DocumentId> {
-        if self.collections.contains_key(&self.current()) {
-            self.changes.quickfix = Some(self.current());
+        if self.collect.collections.contains_key(&self.current()) {
+            self.collect.changes.quickfix = Some(self.current());
         }
         let list = self
+            .collect
             .changes
             .quickfix
-            .filter(|id| self.collections.contains_key(id));
+            .filter(|id| self.collect.collections.contains_key(id));
         if list.is_none() {
-            self.changes.quickfix = None;
+            self.collect.changes.quickfix = None;
             self.message =
                 "nothing collected yet — Ctrl-O in search results, references or diagnostics collects them"
                     .into();
@@ -70,7 +71,7 @@ impl Editor {
 
     /// Every hit of a collection, in list order.
     pub(crate) fn collection_hits(&self, list: DocumentId) -> Vec<Hit> {
-        let Some(collection) = self.collections.get(&list) else {
+        let Some(collection) = self.collect.collections.get(&list) else {
             return Vec::new();
         };
         let mut hits = Vec::new();
@@ -101,7 +102,7 @@ impl Editor {
     }
 
     fn set_current_hit(&mut self, list: DocumentId, index: usize) {
-        if let Some(collection) = self.collections.get_mut(&list) {
+        if let Some(collection) = self.collect.collections.get_mut(&list) {
             collection.cursor = Some(index);
         }
     }
@@ -132,7 +133,7 @@ impl Editor {
         if self.current() != list {
             self.push_jump();
             self.switch_to(list);
-            let current = self.collections[&list].cursor.unwrap_or(0);
+            let current = self.collect.collections[&list].cursor.unwrap_or(0);
             if let Some(hit) = hits.get(current) {
                 self.set_head(hit.view);
                 self.clamp_cursor();
@@ -147,14 +148,15 @@ impl Editor {
 
     /// Only the bracket keys share a walk with uncollected picker results.
     pub(crate) fn step_hit(&mut self, forward: bool) {
-        if self.collections.contains_key(&self.current()) {
+        if self.collect.collections.contains_key(&self.current()) {
             self.quickfix_step(forward);
-        } else if let Some(walk) = &self.changes.walk {
+        } else if let Some(walk) = &self.collect.changes.walk {
             walk.step(forward).next(self);
         } else if self
+            .collect
             .changes
             .quickfix
-            .is_some_and(|id| self.collections.contains_key(&id))
+            .is_some_and(|id| self.collect.collections.contains_key(&id))
         {
             self.quickfix_step(forward);
         } else {
@@ -177,7 +179,7 @@ impl Editor {
                 false => hits.iter().rposition(|hit| hit.view < head),
             }
         } else {
-            match (self.collections[&list].cursor, forward) {
+            match (self.collect.collections[&list].cursor, forward) {
                 (None, true) => Some(0),
                 (None, false) => None,
                 (Some(at), true) => Some(at + 1),
@@ -198,7 +200,7 @@ impl Editor {
         };
         let hits = self.collection_hits(list);
         let index = match argument.trim() {
-            "" => self.collections[&list].cursor.unwrap_or(0),
+            "" => self.collect.collections[&list].cursor.unwrap_or(0),
             number => match number.parse::<usize>() {
                 Ok(number) if number > 0 => number - 1,
                 _ => {
@@ -236,7 +238,7 @@ impl Editor {
     /// row that shows no file (the title, a gap, a blank row).
     pub(crate) fn collection_enter(&mut self) -> bool {
         let list = self.current();
-        if !self.collections.contains_key(&list) {
+        if !self.collect.collections.contains_key(&list) {
             return false;
         }
         let Some((source, at)) = self.navigation_source() else {
@@ -252,8 +254,8 @@ impl Editor {
             .iter()
             .rposition(|hit| hit.view <= line_end)
             .unwrap_or(0);
-        self.changes.quickfix = Some(list);
-        self.changes.walk = None;
+        self.collect.changes.quickfix = Some(list);
+        self.collect.changes.walk = None;
         self.set_current_hit(list, current);
         self.push_jump();
         self.jump_land(source, at);

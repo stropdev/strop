@@ -169,16 +169,16 @@ fn a_view_keeps_its_positions_through_a_splice_and_a_rebuild() {
     e.generate(a_id, strop_core::Range::charwise(0, 1), "X")
         .unwrap();
     write::assert_view_is_its_sources(&e, view);
-    assert_eq!(word_at(&e, e.places.marks[&'b'].1), "eta ");
-    assert_eq!(word_at(&e, e.places.marks[&'a'].1), "pha ");
+    assert_eq!(word_at(&e, e.editing.places.marks[&'b'].1), "eta ");
+    assert_eq!(word_at(&e, e.editing.places.marks[&'a'].1), "pha ");
     assert_eq!(word_at(&e, e.head()), "pha ");
     // rebuild: text typed after the last line of an excerpt
     let end = e.doc(b_id).buf().len_bytes();
     e.generate(b_id, strop_core::Range::charwise(end, end), "tail\n")
         .unwrap();
     write::assert_view_is_its_sources(&e, view);
-    assert_eq!(word_at(&e, e.places.marks[&'b'].1), "eta ");
-    assert_eq!(word_at(&e, e.places.marks[&'a'].1), "pha ");
+    assert_eq!(word_at(&e, e.editing.places.marks[&'b'].1), "eta ");
+    assert_eq!(word_at(&e, e.editing.places.marks[&'a'].1), "pha ");
     let extra = e.view().sels.extra_heads()[0].head;
     assert_eq!(word_at(&e, extra), "two\n");
 }
@@ -201,7 +201,7 @@ fn a_refused_projection_leaves_no_rule_set() {
     ] {
         let got = e.transact_projected(view, stale, change(), projection);
         assert!(got.is_err(), "a stale base was accepted");
-        assert!(e.collections[&view].projecting.is_none());
+        assert!(e.collect.collections[&view].projecting.is_none());
     }
 }
 
@@ -274,9 +274,9 @@ fn unopened_sources_load_in_the_background_and_assemble() {
     }]);
     e.feed(strop_core::frontend_input::Key::CtrlO);
     assert!(e.message.contains("loading"), "{}", e.message);
-    assert!(e.collections.is_empty(), "not yet");
+    assert!(e.collect.collections.is_empty(), "not yet");
     e.wait_io().unwrap();
-    assert!(e.collections.len() == 1, "assembled after the load");
+    assert!(e.collect.collections.len() == 1, "assembled after the load");
     assert!(e.buf().text().to_string().contains("late one"));
     let text = e.buf().text().to_string();
     assert!(text.contains("late one"), "{text}");
@@ -539,7 +539,13 @@ fn one_card_per_file_with_gap_rows() {
     ]);
     e.feed(strop_core::frontend_input::Key::CtrlO);
     let text = current_text(&e);
-    let rows = e.collections.get(&e.current()).unwrap().rows.clone();
+    let rows = e
+        .collect
+        .collections
+        .get(&e.current())
+        .unwrap()
+        .rows
+        .clone();
     assert_eq!(
         rows.iter()
             .filter(|row| matches!(row, crate::editor::CollectionRow::Heading(_)))
@@ -593,6 +599,7 @@ fn file_card_navigation_steps_between_cards() {
     let (mut e, _, _) = fixture();
     e.feed(strop_core::frontend_input::Key::CtrlO);
     let tops: Vec<usize> = e
+        .collect
         .collections
         .get(&e.current())
         .unwrap()

@@ -35,7 +35,7 @@ impl Editor {
             Filesystem::Local => attach::DiscoverPlace::Local {
                 directory: directory.clone(),
                 cwd: self.cwd.clone(),
-                git_workdir: self.git.as_ref().map(|g| g.workdir().to_path_buf()),
+                git_workdir: self.git.context.as_ref().map(|g| g.workdir().to_path_buf()),
                 member,
             },
             // The remote client is a cheap clone routed to the owned
@@ -60,7 +60,7 @@ impl Editor {
             path: self.host_path(),
             transport: self.lsp_state.attach.transport.clone(),
             git: self.git_service(),
-            local: self.filesystem.local().clone(),
+            local: self.files.filesystem.local().clone(),
             host: self.scheduler.lsp_host.clone(),
         };
         let cancelled = attach::AttachRecord {

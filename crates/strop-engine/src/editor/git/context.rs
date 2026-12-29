@@ -17,17 +17,17 @@ impl Editor {
             return;
         }
         if let Some(context) = self.cur().git_context().cloned() {
-            if let Load::Running(ticket) = &self.git_discovery {
+            if let Load::Running(ticket) = &self.git.discovery {
                 self.cancel_git_worker(ticket.request, CancelReason::Superseded);
             }
-            self.git_discovery = Load::Idle;
-            if self.git.as_ref() != Some(&context) {
-                self.git = Some(context);
+            self.git.discovery = Load::Idle;
+            if self.git.context.as_ref() != Some(&context) {
+                self.git.context = Some(context);
                 self.invalidate_git_view();
             }
             return;
         }
-        self.git_discovery.retry_failed();
+        self.git.discovery.retry_failed();
         let directory = self.directory().map(|source| source.location.clone());
         if let Some(directory) = &directory {
             match &directory.filesystem {
@@ -54,11 +54,11 @@ impl Editor {
             .unwrap_or_else(|| self.cwd.clone());
         // one request per origin while running; a resolved (Ready)
         // discovery is re-derivable, so explicit switches refresh it
-        if matches!(&self.git_discovery, Load::Running(current) if current.key.from == FileTarget::Local(from.clone()))
+        if matches!(&self.git.discovery, Load::Running(current) if current.key.from == FileTarget::Local(from.clone()))
         {
             return;
         }
-        let running = match &self.git_discovery {
+        let running = match &self.git.discovery {
             Load::Running(current) => Some(current.request),
             _ => None,
         };
@@ -70,7 +70,7 @@ impl Editor {
         }) else {
             return;
         };
-        self.git_discovery = Load::Running(ticket.clone());
+        self.git.discovery = Load::Running(ticket.clone());
         self.trace_record(strop_core::trace::EventKind::JobStarted, || {
             serde_json::json!({
                 "service":"git","request":"discover","target":"local","from":from.to_string_lossy(),
@@ -107,10 +107,10 @@ impl Editor {
                 .to_owned()
         };
         let from = FileTarget::Remote(file.into());
-        if matches!(&self.git_discovery, Load::Running(current) if current.key.from == from) {
+        if matches!(&self.git.discovery, Load::Running(current) if current.key.from == from) {
             return;
         }
-        let running = match &self.git_discovery {
+        let running = match &self.git.discovery {
             Load::Running(current) => Some(current.request),
             _ => None,
         };
@@ -120,7 +120,7 @@ impl Editor {
         let Some(ticket) = self.git_ticket(ContextKey { from }) else {
             return;
         };
-        self.git_discovery = Load::Running(ticket.clone());
+        self.git.discovery = Load::Running(ticket.clone());
         self.trace_record(strop_core::trace::EventKind::JobStarted, || {
             serde_json::json!({
                 "service":"git","request":"discover","target":"remote",
@@ -182,6 +182,6 @@ impl Editor {
             .get(self.active_pane)
             .and_then(|pane| self.docs.get(pane.doc))
             .and_then(crate::editor::Document::git_context)
-            .or(self.git.as_ref())
+            .or(self.git.context.as_ref())
     }
 }

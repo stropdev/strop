@@ -17,13 +17,13 @@ impl Editor {
                 if location.filesystem == Filesystem::Local && local_write_pending {
                     return Err("local save/save-as is still in progress; wait before preparing filesystem mutations".into());
                 }
-                if self.filesystem.blocks(location) {
+                if self.files.filesystem.blocks(location) {
                     return Err(format!(
                         "a change to {} is still being applied or checked",
                         location.label()
                     ));
                 }
-                for key in self.io.open.values() {
+                for key in self.files.io.open.values() {
                     if key
                         .path
                         .resource_location()
@@ -85,7 +85,7 @@ impl Editor {
                     ));
                 }
                 if affected
-                    && (self.io.save_pending_for(document)
+                    && (self.files.io.save_pending_for(document)
                         || matches!(self.lsp_state.after_format.as_ref(),
                             Some(super::super::lsp::state::AfterFormat::Save { document: owner, .. }) if *owner == document)
                         || self.remote_write_blocks_refresh(document))
@@ -176,7 +176,7 @@ impl Editor {
             self.cancel_directory_filter(*document);
             self.lsp_close_document(*document);
             self.revoke_git_requests_for(*document);
-            self.blame_gutters.remove(document);
+            self.git.blame_gutters.remove(document);
             self.analysis
                 .forget(super::super::analysis::AnalysisTarget::Document(*document));
             if let Some(destination) = destination {
@@ -269,6 +269,7 @@ impl Editor {
         let documents: Vec<_> = affected.iter().map(|(document, _, _)| *document).collect();
         self.invalidate_filesystem_text_review(&documents);
         let collections: Vec<_> = self
+            .collect
             .collections
             .iter()
             .filter(|(_, collection)| {
@@ -308,7 +309,7 @@ impl Editor {
             .collect();
         for path in previews {
             self.view.previews.remove(&path);
-            if let Some(worker::Load::Running(ticket)) = self.preview_loads.remove(&path) {
+            if let Some(worker::Load::Running(ticket)) = self.picker.preview_loads.remove(&path) {
                 self.scheduler
                     .cancel(ticket.request, worker::CancelReason::Superseded);
             }
@@ -378,8 +379,9 @@ impl Editor {
         }
         for glue in self
             .picker
+            .active
             .iter_mut()
-            .chain(self.retained_search.iter_mut())
+            .chain(self.picker.retained_search.iter_mut())
         {
             if let Some(context) = glue.search.as_mut() {
                 context.refresh_requested = true;

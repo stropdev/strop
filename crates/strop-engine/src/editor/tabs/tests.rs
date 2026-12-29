@@ -453,7 +453,7 @@ fn a_loan_shown_in_a_parked_pane_is_not_released() {
     e.feed(strop_core::frontend_input::Key::CtrlO);
     e.wait_io().unwrap();
     let collection = e.current();
-    assert!(e.collections.contains_key(&collection));
+    assert!(e.collect.collections.contains_key(&collection));
     let loaned = e
         .docs
         .iter()
@@ -519,7 +519,7 @@ fn tab_pages_survive_the_seed_and_a_dead_parked_document_is_refused() {
     go(&mut e, 1);
     // the seed boundary precedes services; switching tab pages started
     // git discovery, which is not what is under test here
-    e.git_discovery = strop_core::worker::Load::Idle;
+    e.git.discovery = strop_core::worker::Load::Idle;
     let tape = || std::rc::Rc::new(strop_core::trace::replay::Tape::replay(Vec::new()));
     let replayed = Seed::capture(&e).unwrap().into_editor(tape()).unwrap();
     assert_eq!(

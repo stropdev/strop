@@ -6,6 +6,7 @@ fn workspace_picker_selects_the_exact_remote_project_root() {
     e.open_remote_picker();
     let root = e
         .picker
+        .active
         .as_ref()
         .unwrap()
         .picker
@@ -41,7 +42,7 @@ fn refresh_clamps_the_column_within_the_original_line() {
 fn same_path_snapshots_never_share_cached_gutters() {
     let mut e = editor("abcdef\n");
     let full = e.current();
-    e.blame_gutters.insert(
+    e.git.blame_gutters.insert(
         full,
         crate::editor::BlameGutter {
             lines: vec![strop_git::memory::BlameLine {
@@ -113,7 +114,7 @@ fn remote_picker_filters_patterns_hides_rejections_and_reports_them_in_explain()
     e.wait_io().unwrap();
     e.wait_picker();
 
-    let picker = &e.picker.as_ref().unwrap().picker;
+    let picker = &e.picker.active.as_ref().unwrap().picker;
     assert_eq!(
         picker.error, None,
         "rejected SSH config entries must never become the picker title/error"
@@ -173,7 +174,7 @@ fn remote_picker_connects_to_typed_target_without_duplicating_configured_hosts()
     // Typing a new host puts `Connect to ssh://<host>` first.
     e.feed_text("build.example");
     e.wait_picker();
-    let picker = &e.picker.as_ref().unwrap().picker;
+    let picker = &e.picker.active.as_ref().unwrap().picker;
     assert_eq!(picker.error, None);
     let rows: Vec<&str> = picker
         .rows
@@ -193,7 +194,7 @@ fn remote_picker_connects_to_typed_target_without_duplicating_configured_hosts()
     e.feed(strop_core::frontend_input::Key::CtrlU);
     e.feed_text("devbox");
     e.wait_picker();
-    let picker = &e.picker.as_ref().unwrap().picker;
+    let picker = &e.picker.active.as_ref().unwrap().picker;
     let rows: Vec<&str> = picker
         .rows
         .iter()
@@ -209,7 +210,7 @@ fn remote_picker_connects_to_typed_target_without_duplicating_configured_hosts()
     e.feed(strop_core::frontend_input::Key::CtrlU);
     e.feed_text("alpha");
     e.wait_picker();
-    let picker = &e.picker.as_ref().unwrap().picker;
+    let picker = &e.picker.active.as_ref().unwrap().picker;
     let rows: Vec<&str> = picker
         .rows
         .iter()
@@ -225,7 +226,7 @@ fn remote_picker_connects_to_typed_target_without_duplicating_configured_hosts()
     e.feed(strop_core::frontend_input::Key::CtrlU);
     e.feed_text("alice@build.example:2222");
     e.wait_picker();
-    let picker = &e.picker.as_ref().unwrap().picker;
+    let picker = &e.picker.active.as_ref().unwrap().picker;
     assert_eq!(
         picker.current().map(|item| item.text.as_str()),
         Some("Connect to ssh://alice@build.example:2222")
@@ -235,7 +236,7 @@ fn remote_picker_connects_to_typed_target_without_duplicating_configured_hosts()
     e.feed(strop_core::frontend_input::Key::CtrlU);
     e.feed_text("ssh://alice@build.example:2222/var/log/app.log");
     e.wait_picker();
-    let picker = &e.picker.as_ref().unwrap().picker;
+    let picker = &e.picker.active.as_ref().unwrap().picker;
     assert_eq!(
         picker.current().map(|item| item.text.as_str()),
         Some("Connect to ssh://alice@build.example:2222/var/log/app.log")
@@ -244,7 +245,7 @@ fn remote_picker_connects_to_typed_target_without_duplicating_configured_hosts()
     // Clearing returns to configured hosts only (no synthetic row).
     e.feed(strop_core::frontend_input::Key::CtrlU);
     e.wait_picker();
-    let picker = &e.picker.as_ref().unwrap().picker;
+    let picker = &e.picker.active.as_ref().unwrap().picker;
     assert!(
         !picker
             .rows

@@ -19,7 +19,7 @@ impl Editor {
             self.message = format!("job results unavailable: {}", failure.message);
         }
         self.completion.connect_events(std::sync::Arc::clone(&lane));
-        self.notify.queue.connect(lane.clone());
+        self.files.notify.queue.connect(lane.clone());
         self.lane = Some(lane);
     }
 
@@ -214,10 +214,11 @@ impl Editor {
     /// see settles on this first (the conformance suite's oracle, #621's sibling).
     pub fn picker_settling(&self) -> bool {
         self.picker
+            .active
             .as_ref()
             .is_some_and(|glue| glue.picker.streaming)
             || self.ranking_open()
-            || !self.picker_ranking.retiring.is_empty()
+            || !self.picker.ranking.retiring.is_empty()
     }
 
     /// Deferred input is covered by its blocker or its resume ticket.
@@ -242,7 +243,7 @@ impl Editor {
         self.stop_analysis();
         self.stop_completion();
         self.stop_resolution();
-        self.git_work.mutations.clear();
+        self.git.work.mutations.clear();
         self.request_session_save();
         self.recovery_on_finish();
         // A request waiting for a server's reply has no job to cancel, so
@@ -272,9 +273,9 @@ impl Editor {
     /// Report admitted effects that did not reach a confirmed shutdown outcome.
     pub fn take_shutdown_error(&mut self) -> Option<String> {
         let mut errors: Vec<String> = [
-            self.io.session_error.take(),
+            self.files.io.session_error.take(),
             self.filesystem_shutdown_error(),
-            self.recovery.last_error.take(),
+            self.files.recovery.last_error.take(),
         ]
         .into_iter()
         .flatten()

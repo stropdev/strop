@@ -35,7 +35,7 @@ impl Editor {
             );
             return;
         }
-        let Some(glue) = self.picker.as_mut() else {
+        let Some(glue) = self.picker.active.as_mut() else {
             return;
         };
         // RowsCurrent (0063 §6.6): the delivering ticket may touch the
@@ -90,7 +90,7 @@ impl Editor {
             PickerMsg::Items(items) => {
                 let items = items.into_items();
                 self.observe_search_items(&items);
-                if let Some(glue) = self.picker.as_mut() {
+                if let Some(glue) = self.picker.active.as_mut() {
                     if glue.picker.kind == strop_picker::Kind::Files {
                         glue.picker.append_inventory(items);
                     } else {
@@ -223,7 +223,7 @@ impl Editor {
     /// before) but stay owned — a reopen retries instead of caching
     /// the miss forever.
     fn handle_preview(&mut self, request: TicketId, outcome: Outcome<PreparedPreview>) {
-        let Some((path, key)) = self.preview_loads.iter().find_map(|(path, load)| {
+        let Some((path, key)) = self.picker.preview_loads.iter().find_map(|(path, load)| {
             let Load::Running(ticket) = load else {
                 return None;
             };
@@ -236,9 +236,10 @@ impl Editor {
             );
             return;
         };
-        self.preview_loads.remove(&path);
+        self.picker.preview_loads.remove(&path);
         if !self
             .picker
+            .active
             .as_ref()
             .is_some_and(|glue| glue.id == key.picker)
         {
@@ -282,7 +283,7 @@ impl Editor {
                             .preview_cache_order
                             .retain(|cached| cached != &old);
                         self.view.previews.remove(&old);
-                        self.preview_loads.remove(&old);
+                        self.picker.preview_loads.remove(&old);
                         self.analysis
                             .forget(super::super::analysis::AnalysisTarget::Preview(old));
                     }
@@ -304,15 +305,17 @@ impl Editor {
                         language,
                     },
                 );
-                self.preview_loads.insert(path, Load::Ready(key));
+                self.picker.preview_loads.insert(path, Load::Ready(key));
             }
             Outcome::Failed { failure, .. } => {
                 self.message = format!("preview: {}", failure.message);
-                self.preview_loads
+                self.picker
+                    .preview_loads
                     .insert(path, Load::Failed { key, failure });
             }
             Outcome::Cancelled(reason) => {
-                self.preview_loads
+                self.picker
+                    .preview_loads
                     .insert(path, Load::Cancelled { key, reason });
             }
         }

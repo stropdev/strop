@@ -130,6 +130,30 @@ struct SourceHit {
     span: Option<(usize, usize)>,
 }
 
+/// Consolidated multi-file collection & change-review feature state (`#501`, RFC D3).
+pub(crate) struct CollectState {
+    /// Applied change plans and their receipts (0043); grouped undo reads it.
+    pub(crate) changes: super::changes::ChangeState,
+    pub(crate) review: super::changes::review::ReviewState,
+    /// Open source-backed collections by their buffer document (0044/0094).
+    pub(crate) collections: std::collections::HashMap<DocumentId, Collection>,
+    /// A build waiting on background source loads (0044 v2).
+    pub(crate) build: Option<CollectionBuild>,
+}
+
+impl CollectState {
+    pub(crate) fn new(
+        events: crate::effect::EngineSender<crate::editor::events::EngineEvent>,
+    ) -> Self {
+        Self {
+            changes: super::changes::ChangeState::default(),
+            review: super::changes::review::ReviewState::new(events),
+            collections: std::collections::HashMap::new(),
+            build: None,
+        }
+    }
+}
+
 /// An in-flight collection build: hits plus the count of background
 /// source loads still outstanding (0044 v2 async source loading).
 #[derive(Debug)]

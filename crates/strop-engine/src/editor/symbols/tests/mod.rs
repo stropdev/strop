@@ -46,7 +46,7 @@ fn type_keys(editor: &mut Editor, keys: &str) {
 
 /// The picker's rows, or `None` when no symbols picker is open.
 fn rows(editor: &Editor) -> Option<Vec<String>> {
-    let glue = editor.picker.as_ref()?;
+    let glue = editor.picker.active.as_ref()?;
     (glue.picker.kind == Kind::Symbols).then(|| {
         glue.picker
             .items
@@ -88,14 +88,14 @@ fn repeated_presses_share_the_worker_prepared_listing() {
     e.wait_analysis();
     open(&mut e);
     let prepared = |editor: &Editor| {
-        let picker = &editor.picker.as_ref().unwrap().picker;
+        let picker = &editor.picker.active.as_ref().unwrap().picker;
         let strop_picker::Rows::Prepared(list) = &picker.rows else {
             panic!("not prepared")
         };
         std::sync::Arc::clone(list)
     };
     let first = prepared(&e);
-    assert!(e.picker.as_ref().unwrap().rank_pending.is_none());
+    assert!(e.picker.active.as_ref().unwrap().rank_pending.is_none());
     e.close_picker();
     open(&mut e);
     assert!(std::sync::Arc::ptr_eq(&first, &prepared(&e)));
@@ -153,6 +153,7 @@ fn a_retained_shard_requires_the_frozen_ropes_exact_bytes_and_grammar() {
     e.wait_picker();
     let shard = e
         .picker
+        .active
         .as_ref()
         .unwrap()
         .inventory
@@ -293,6 +294,7 @@ fn nothing_waits_for_a_build_that_is_stuck() {
     e.wait_picker();
     let listed: Vec<String> = e
         .picker
+        .active
         .as_ref()
         .unwrap()
         .picker
@@ -348,7 +350,7 @@ const SERVER: ServerId = ServerId::new(7);
 
 /// The current document open on a ready server, as after `didOpen`.
 fn serve(e: &mut Editor) {
-    e.lsp_servers.push(LspServer {
+    e.lsp_state.servers.push(LspServer {
         id: SERVER,
         name: "fake".into(),
         language: "rust".into(),
@@ -443,7 +445,7 @@ fn the_servers_reply_opens_the_picker_and_accepting_jumps() {
         "the prepared list ended its ticket"
     );
     assert_eq!(e.scheduler.table.unknown_completions(), 0);
-    let glue = e.picker.as_ref().expect("the symbols picker opened");
+    let glue = e.picker.active.as_ref().expect("the symbols picker opened");
     assert_eq!(glue.picker.kind, Kind::Symbols);
     let items = &glue.picker.items;
     assert_eq!(items.len(), 2);

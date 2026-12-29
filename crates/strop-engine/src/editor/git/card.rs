@@ -51,10 +51,10 @@ impl HunkCard {
 pub(in crate::editor) fn feed_hunk_card(editor: &mut Editor, key: Key) {
     if key == Key::Esc {
         editor.close_hunk_card();
-        editor.walker.clear();
+        editor.editing.walker.clear();
         return;
     }
-    if editor.walker.is_ground() {
+    if editor.editing.walker.is_ground() {
         if key == Key::Char('q') {
             editor.close_hunk_card();
         } else if key == Key::Enter {
@@ -75,18 +75,20 @@ pub(in crate::editor) fn feed_hunk_card(editor: &mut Editor, key: Key) {
         }
         return;
     }
-    if (editor.walker.at_prefix(&["]"]) || editor.walker.at_prefix(&["["])) && key == Key::Char('c')
+    if (editor.editing.walker.at_prefix(&["]"]) || editor.editing.walker.at_prefix(&["["]))
+        && key == Key::Char('c')
     {
         editor.close_hunk_card();
         editor.feed_document(key);
         editor.preview_hunk();
         return;
     }
-    if editor.walker.at_prefix(&["space"]) && key == Key::Char('g') {
+    if editor.editing.walker.at_prefix(&["space"]) && key == Key::Char('g') {
         editor.feed_document(key);
         return;
     }
-    if editor.walker.at_prefix(&["space", "g"]) && matches!(key, Key::Char('s' | 'X' | 'u')) {
+    if editor.editing.walker.at_prefix(&["space", "g"]) && matches!(key, Key::Char('s' | 'X' | 'u'))
+    {
         editor.feed_document(key);
         return;
     }
@@ -97,7 +99,7 @@ pub(in crate::editor) fn feed_hunk_card(editor: &mut Editor, key: Key) {
 /// Promote an open hunk card to today's full read-only `git hunk` buffer,
 /// checking that its pinned origin is still current.
 fn open_hunk_card_full_view(editor: &mut Editor) {
-    let Some(card) = editor.git_work.hunk_card.take() else {
+    let Some(card) = editor.git.work.hunk_card.take() else {
         return;
     };
     let same_doc = card.origin.buffer == editor.current()
@@ -112,7 +114,7 @@ fn open_hunk_card_full_view(editor: &mut Editor) {
     let same_git = editor
         .git_context()
         .is_some_and(|context| context.repo == card.repo)
-        && editor.git_view == card.git_view;
+        && editor.git.view == card.git_view;
     if !same_git {
         editor.message = "git state changed — reopen the hunk preview".into();
         return;

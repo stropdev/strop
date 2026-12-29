@@ -15,14 +15,21 @@ fn toggling_a_live_query_keeps_its_producer_and_parked_editors() {
     let (_root, mut editor) = fixture();
     editor.open_search(false);
     editor.paste_bracketed("needle");
-    let owner = editor.picker.as_ref().unwrap().active.clone().unwrap();
+    let owner = editor
+        .picker
+        .active
+        .as_ref()
+        .unwrap()
+        .active
+        .clone()
+        .unwrap();
     editor.feed(Key::CtrlT);
     editor.paste_bracketed("literal $1");
     editor.feed(Key::Left);
     editor.feed(Key::Alt('n'));
     editor.feed(Key::CtrlT);
     editor.feed(Key::CtrlT);
-    let glue = editor.picker.as_ref().unwrap();
+    let glue = editor.picker.active.as_ref().unwrap();
     assert_eq!(
         glue.active.as_ref(),
         Some(&owner),
@@ -33,7 +40,17 @@ fn toggling_a_live_query_keeps_its_producer_and_parked_editors() {
     assert_eq!(glue.picker.replace_input.cursor(), 9);
     assert!(glue.picker.replace_input.normal);
     editor.wait_picker();
-    assert_eq!(editor.picker.as_ref().unwrap().picker.accepted().count(), 4);
+    assert_eq!(
+        editor
+            .picker
+            .active
+            .as_ref()
+            .unwrap()
+            .picker
+            .accepted()
+            .count(),
+        4
+    );
 }
 
 #[test]
@@ -47,6 +64,7 @@ fn find_enter_opens_sources_in_both_presentations_and_resume_keeps_scope() {
         editor.feed(Key::CtrlX);
         let chosen = editor
             .picker
+            .active
             .as_ref()
             .unwrap()
             .picker
@@ -76,7 +94,7 @@ fn find_enter_opens_sources_in_both_presentations_and_resume_keeps_scope() {
         editor.open_search(false);
         editor.wait_picker();
         assert_eq!(editor.search_scope().unwrap().root.path, root.path());
-        let picker = &editor.picker.as_ref().unwrap().picker;
+        let picker = &editor.picker.active.as_ref().unwrap().picker;
         assert_eq!(picker.input.text(), "needle");
         let Payload::Grep {
             location: current_path,
@@ -107,7 +125,7 @@ fn reopening_search_restores_both_row_witnesses_in_tree_order() {
     editor.wait_picker();
     editor.feed(Key::Down);
     editor.feed(Key::Down);
-    let picker = &mut editor.picker.as_mut().unwrap().picker;
+    let picker = &mut editor.picker.active.as_mut().unwrap().picker;
     picker.scroll_top = 1;
     let witnesses = |picker: &Picker| {
         [picker.selected, picker.scroll_top].map(|row| {
@@ -131,7 +149,10 @@ fn reopening_search_restores_both_row_witnesses_in_tree_order() {
     std::fs::write(root.path().join("0.txt"), "needle\n").unwrap();
     editor.open_search(false);
     editor.wait_picker();
-    assert_eq!(witnesses(&editor.picker.as_ref().unwrap().picker), saved);
+    assert_eq!(
+        witnesses(&editor.picker.active.as_ref().unwrap().picker),
+        saved
+    );
 }
 
 #[test]
@@ -144,14 +165,24 @@ fn included_same_line_matches_drive_both_collect_and_review() {
     editor.feed(Key::CtrlD); // whole file masks the row decision
     editor.feed(Key::CtrlO);
     assert!(editor.picker_open());
-    assert!(editor.collections.is_empty());
+    assert!(editor.collect.collections.is_empty());
     editor.feed(Key::CtrlT);
     editor.paste_bracketed("new");
     editor.feed(Key::Enter);
     assert!(editor.picker_open());
     assert!(!editor.io_pending());
     editor.feed(Key::CtrlD); // restoring file retains the first-match exclusion
-    assert_eq!(editor.picker.as_ref().unwrap().picker.accepted().count(), 2);
+    assert_eq!(
+        editor
+            .picker
+            .active
+            .as_ref()
+            .unwrap()
+            .picker
+            .accepted()
+            .count(),
+        2
+    );
     editor.feed(Key::CtrlT); // collecting with replacement hidden sees the same workset
     editor.feed(Key::CtrlO);
     editor.wait_io().unwrap();
@@ -229,7 +260,7 @@ fn refreshed_source_witness_does_not_transfer_an_exclusion_to_new_text() {
     std::fs::write(root.path().join("a.txt"), "needle CHANGED\nsecond needle\n").unwrap();
     editor.open_search(false);
     editor.wait_picker();
-    let picker = &editor.picker.as_ref().unwrap().picker;
+    let picker = &editor.picker.active.as_ref().unwrap().picker;
     assert_eq!(picker.accepted().count(), 2);
     assert_eq!(picker.excluded_count(), 0);
     assert!(picker.warning.is_some());
@@ -291,7 +322,7 @@ fn late_review_does_not_steal_typing_and_stale_collect_refuses() {
     std::fs::write(root.path().join("b.txt"), "not the old match\n").unwrap();
     editor.feed(Key::CtrlO);
     editor.wait_io().unwrap();
-    assert!(editor.collections.is_empty());
+    assert!(editor.collect.collections.is_empty());
     assert_eq!(editor.buf().text(), "origin\n");
 }
 
@@ -393,7 +424,17 @@ fn dirty_source_identity_survives_cwd_and_relative_display_spelling() {
     editor.open_search(false);
     editor.paste_bracketed("unsaved");
     editor.wait_picker();
-    assert_eq!(editor.picker.as_ref().unwrap().picker.accepted().count(), 1);
+    assert_eq!(
+        editor
+            .picker
+            .active
+            .as_ref()
+            .unwrap()
+            .picker
+            .accepted()
+            .count(),
+        1
+    );
     editor.close_picker();
     let other = tempfile::tempdir().unwrap();
     editor.cwd = other.path().to_path_buf();
@@ -401,6 +442,7 @@ fn dirty_source_identity_survives_cwd_and_relative_display_spelling() {
     editor.wait_picker();
     let hit = &editor
         .picker
+        .active
         .as_ref()
         .unwrap()
         .picker
@@ -430,7 +472,7 @@ fn search_defaults_to_the_focused_documents_selected_root_not_cwd() {
     assert_eq!(editor.search_scope().unwrap().root.path, two);
     editor.paste_bracketed("needle");
     editor.wait_picker();
-    let items = &editor.picker.as_ref().unwrap().picker.items;
+    let items = &editor.picker.active.as_ref().unwrap().picker.items;
     assert_eq!(items.len(), 1);
     assert!(matches!(
         &items[0].payload,
@@ -460,6 +502,7 @@ fn remote_search_reentry_keeps_root_and_explicit_scope_stays_authoritative() {
     assert_eq!(editor.search_scope().unwrap().root, first);
     assert!(editor
         .picker
+        .active
         .as_ref()
         .unwrap()
         .status_row
@@ -481,6 +524,7 @@ fn remote_search_reentry_keeps_root_and_explicit_scope_stays_authoritative() {
     assert_eq!(editor.search_scope().unwrap().root, second);
     assert!(editor
         .picker
+        .active
         .as_ref()
         .unwrap()
         .status_row
@@ -492,7 +536,14 @@ fn stale_search_results_cannot_publish_after_disconnect_and_new_query() {
     let (root, mut editor) = fixture();
     editor.open_search(false);
     editor.paste_bracketed("needle");
-    let stale = editor.picker.as_ref().unwrap().active.clone().unwrap();
+    let stale = editor
+        .picker
+        .active
+        .as_ref()
+        .unwrap()
+        .active
+        .clone()
+        .unwrap();
     let workspace = editor
         .workspaces
         .resolve(&strop_core::workspace::ResourceLocation::local(
@@ -514,10 +565,17 @@ fn stale_search_results_cannot_publish_after_disconnect_and_new_query() {
     );
 
     editor.paste_bracketed("second");
-    let live = editor.picker.as_ref().unwrap().active.clone().unwrap();
+    let live = editor
+        .picker
+        .active
+        .as_ref()
+        .unwrap()
+        .active
+        .clone()
+        .unwrap();
     assert_ne!(live, stale);
     editor.wait_picker();
-    let item_count = editor.picker.as_ref().unwrap().picker.items.len();
+    let item_count = editor.picker.active.as_ref().unwrap().picker.items.len();
     editor.handle_picker_event(PickerEvent {
         ticket: stale,
         msg: PickerMsg::Items(
@@ -538,7 +596,7 @@ fn stale_search_results_cannot_publish_after_disconnect_and_new_query() {
             .into(),
         ),
     });
-    let picker = &editor.picker.as_ref().unwrap().picker;
+    let picker = &editor.picker.active.as_ref().unwrap().picker;
     assert_eq!(picker.items.len(), item_count);
     assert!(!picker.items.iter().any(|item| item.text.contains("STALE")));
 }
@@ -552,7 +610,7 @@ fn ctrl_o_before_the_search_finishes_collects_when_it_does() {
     editor.paste_bracketed("needle");
     editor.feed(Key::CtrlO);
     assert!(editor.picker_open(), "the list is not complete yet");
-    assert!(editor.collections.is_empty());
+    assert!(editor.collect.collections.is_empty());
     assert_eq!(editor.message, "collecting when the list is complete…");
     editor.wait_picker();
     editor.wait_io().unwrap();
@@ -574,7 +632,7 @@ fn a_key_after_an_early_ctrl_o_takes_it_back() {
     editor.feed(Key::Down);
     editor.wait_picker();
     assert!(editor.picker_open());
-    assert!(editor.collections.is_empty());
+    assert!(editor.collect.collections.is_empty());
 }
 
 #[test]
@@ -587,6 +645,7 @@ fn a_finished_review_preparation_leaves_nothing_in_the_ticket_table() {
     editor.paste_bracketed("new");
     editor.feed(Key::Enter);
     let request = editor
+        .collect
         .review
         .preparing
         .as_ref()

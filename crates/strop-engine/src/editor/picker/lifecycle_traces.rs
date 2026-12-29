@@ -35,7 +35,7 @@ mod tests {
     /// purge is its own action, covered by the query tests; the seam
     /// under replay here is the publication guard).
     fn arm_stream(e: &mut Editor) -> Ticket<PickerKey> {
-        let picker = e.picker.as_ref().map(|glue| glue.id).unwrap();
+        let picker = e.picker.active.as_ref().map(|glue| glue.id).unwrap();
         let request = e
             .scheduler
             .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
@@ -48,7 +48,7 @@ mod tests {
                 cwd: e.cwd.clone(),
             },
         };
-        let glue = e.picker.as_mut().unwrap();
+        let glue = e.picker.active.as_mut().unwrap();
         glue.active = Some(ticket.clone());
         glue.picker.streaming = true;
         ticket
@@ -72,13 +72,14 @@ mod tests {
 
     fn row_texts(e: &Editor) -> Vec<String> {
         e.picker
+            .active
             .as_ref()
             .unwrap()
             .picker
             .rows
             .iter()
             .map(|row| {
-                e.picker.as_ref().unwrap().picker.items[row.item]
+                e.picker.active.as_ref().unwrap().picker.items[row.item]
                     .text
                     .clone()
             })
@@ -91,6 +92,7 @@ mod tests {
     /// match — the mutant survives there).
     fn item_texts(e: &Editor) -> Vec<String> {
         e.picker
+            .active
             .as_ref()
             .unwrap()
             .picker
@@ -136,7 +138,7 @@ mod tests {
             });
         }
         settle_ranking(&mut e);
-        let glue = e.picker.as_ref().unwrap();
+        let glue = e.picker.active.as_ref().unwrap();
         assert_eq!(
             row_texts(&e),
             vec!["gen1.rs".to_string()],
@@ -161,7 +163,7 @@ mod tests {
             msg: PickerMsg::Finished(Outcome::Success(())),
         });
         settle_ranking(&mut e);
-        let glue = e.picker.as_ref().unwrap();
+        let glue = e.picker.active.as_ref().unwrap();
         assert_eq!(
             row_texts(&e),
             vec!["gen1.rs".to_string(), "gen2.rs".to_string()],
@@ -189,7 +191,7 @@ mod tests {
         e.open_picker(strop_picker::Listing::WorkspaceSymbols);
         e.wait_picker();
         super::super::query_tests::workspace_symbols::arm_workspace_reply(&mut e, dir.path());
-        let g = e.picker.as_ref().unwrap().wsymbols_generation;
+        let g = e.picker.active.as_ref().unwrap().wsymbols_generation;
         let symbol = |name: &str| ProtoSymbol {
             name: name.into(),
             container: String::new(),
@@ -222,7 +224,7 @@ mod tests {
         e.wait_picker();
         super::super::query_tests::workspace_symbols::arm_workspace_reply(&mut e, dir.path());
         let retired = g;
-        let g = e.picker.as_ref().unwrap().wsymbols_generation;
+        let g = e.picker.active.as_ref().unwrap().wsymbols_generation;
         assert_eq!(g, retired + 1, "the query change bumped the generation");
         // ProviderPartial(retired) landing late: the model rejects it.
         e.handle_lsp_event(LspEvent::WorkspaceSymbols {
@@ -293,7 +295,7 @@ mod tests {
             ticket: g1.clone(),
             msg: PickerMsg::Finished(Outcome::Success(())),
         });
-        let glue = e.picker.as_ref().unwrap();
+        let glue = e.picker.active.as_ref().unwrap();
         assert!(!glue.picker.streaming, "the terminal settles the stream");
         assert!(
             glue.picker.warning.is_some(),

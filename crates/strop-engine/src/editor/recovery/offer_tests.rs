@@ -202,7 +202,7 @@ fn a_revision_change_invalidates_both_the_counts_and_the_recover_choice() {
     e.feed_text("r");
     assert_eq!(e.buf().text(), "new original\n");
     assert!(e.recovery_offer().is_none());
-    assert_eq!(e.recovery.prior[0].text.as_ref().unwrap(), "draft\n");
+    assert_eq!(e.files.recovery.prior[0].text.as_ref().unwrap(), "draft\n");
     assert!(e.message().contains("draft is kept"));
 }
 
@@ -291,7 +291,7 @@ fn offer_age_and_comparison_replay_after_the_checkpoint_is_gone() {
             .into(),
         )
     };
-    let request = e.recovery.loading.unwrap();
+    let request = e.files.recovery.loading.unwrap();
     e.recorded_action(
         deliver(
             request,
@@ -300,10 +300,17 @@ fn offer_age_and_comparison_replay_after_the_checkpoint_is_gone() {
         tick,
     )
     .unwrap();
-    let request = e.recovery.offer.unwrap().comparison.request().unwrap();
+    let request = e
+        .files
+        .recovery
+        .offer
+        .unwrap()
+        .comparison
+        .request()
+        .unwrap();
     let counts = super::difference::count(
         e.buf().text(),
-        e.recovery.prior[0].text.as_ref().unwrap(),
+        e.files.recovery.prior[0].text.as_ref().unwrap(),
         || false,
     );
     e.recorded_action(

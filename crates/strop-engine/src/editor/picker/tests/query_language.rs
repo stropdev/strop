@@ -15,7 +15,7 @@ fn grep_query_language_end_to_end() {
     e.open_picker(strop_picker::Listing::Search);
     e.feed_text("language:rust send");
     e.wait_picker();
-    let p = &e.picker.as_ref().unwrap().picker;
+    let p = &e.picker.active.as_ref().unwrap().picker;
     assert_eq!(p.items.len(), 2, "rust-only hits: {:?}", p.items.len());
     assert_eq!(p.rows.len(), 2, "rows install for grep hits");
     assert!(
@@ -36,7 +36,7 @@ fn invalid_query_never_launches() {
     e.cwd = dir.path().to_path_buf();
     e.open_picker(strop_picker::Listing::Search);
     e.feed_text("langauge:rust send");
-    let p = &e.picker.as_ref().unwrap().picker;
+    let p = &e.picker.active.as_ref().unwrap().picker;
     assert!(
         p.error
             .as_ref()
@@ -55,13 +55,13 @@ fn ctrl_space_suggests_and_enter_completes() {
     e.open_picker(strop_picker::Listing::Search);
     e.feed_text("lang");
     e.feed(strop_core::frontend_input::Key::CtrlSpace);
-    let glue = e.picker.as_ref().unwrap();
+    let glue = e.picker.active.as_ref().unwrap();
     let list = glue.suggestions.as_ref().expect("suggestions open");
     assert_eq!(list.items.len(), 1);
     assert_eq!(list.items[0].insert, "language:");
     e.feed(strop_core::frontend_input::Key::Enter);
     assert_eq!(
-        e.picker.as_ref().unwrap().picker.input.text(),
+        e.picker.active.as_ref().unwrap().picker.input.text(),
         "language:",
         "the span replaced"
     );
@@ -69,7 +69,7 @@ fn ctrl_space_suggests_and_enter_completes() {
     e.feed(strop_core::frontend_input::Key::CtrlSpace);
     e.feed(strop_core::frontend_input::Key::Esc);
     assert!(e.picker_open(), "esc dismissed only the list");
-    assert!(e.picker.as_ref().unwrap().suggestions.is_none());
+    assert!(e.picker.active.as_ref().unwrap().suggestions.is_none());
 }
 
 /// The replacement With field and non-query fields keep literal
@@ -83,7 +83,7 @@ fn suggestions_stay_out_of_literal_fields() {
     e.feed_text("lang");
     e.feed(strop_core::frontend_input::Key::CtrlSpace);
     assert!(
-        e.picker.as_ref().unwrap().suggestions.is_none(),
+        e.picker.active.as_ref().unwrap().suggestions.is_none(),
         "no suggestions in the With field"
     );
 }

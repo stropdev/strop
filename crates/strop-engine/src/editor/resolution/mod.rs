@@ -457,7 +457,7 @@ impl Editor {
             ticket: ticket.clone(),
             purpose,
             cancel: cancel.clone(),
-            macro_depth: self.repeat.macro_depth,
+            macro_depth: self.editing.repeat.macro_depth,
         });
         let start: Box<dyn FnOnce(Option<strop_core::worker::Failure>) + Send> =
             match &ticket.key.operation {
@@ -598,8 +598,8 @@ impl Editor {
         }
         self.analysis.resolution.ready = Some((key.clone(), ready));
         if succeeded {
-            let saved_depth = self.repeat.macro_depth;
-            self.repeat.macro_depth = pending.macro_depth;
+            let saved_depth = self.editing.repeat.macro_depth;
+            self.editing.repeat.macro_depth = pending.macro_depth;
             // This delivery can take one queued input itself, before posting a wake.
             deferred::action(self, |editor| {
                 if let Operation::Indentation(request) = &key.operation {
@@ -639,7 +639,7 @@ impl Editor {
                     ResolutionPurpose::Indentation => {}
                 }
             });
-            self.repeat.macro_depth = saved_depth;
+            self.editing.repeat.macro_depth = saved_depth;
         }
         deferred::advance(self, deferred::Delivery::Resolution);
     }
@@ -677,7 +677,7 @@ impl Editor {
                     handler,
                     key,
                     remaining: count - 1,
-                    depth: self.repeat.macro_depth,
+                    depth: self.editing.repeat.macro_depth,
                 });
             deferred::schedule(self);
         }

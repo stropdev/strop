@@ -32,7 +32,7 @@ fn rejected_commands_report_and_leave_input_reusable() {
             "{keys} must report its rejection"
         );
         assert!(
-            editor.walker.is_ground(),
+            editor.editing.walker.is_ground(),
             "{keys} must release input ownership"
         );
         assert_eq!(editor.buf().text(), "abc\n");

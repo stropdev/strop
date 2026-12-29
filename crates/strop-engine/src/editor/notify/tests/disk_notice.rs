@@ -28,6 +28,7 @@ fn dirty_external_change_emits_typed_notice_survives_unrelated_message_and_expla
 
     std::fs::write(&path, "theirs\n").unwrap();
     editor
+        .files
         .notify
         .queue
         .push_hints(subscription, vec![modified("src/ledger.rs")]);
@@ -132,7 +133,7 @@ fn deleted_on_disk_names_its_own_ways_out_and_allows_write_back() {
     editor.feed_text("Omine<esc>");
 
     std::fs::remove_file(&path).unwrap();
-    editor.notify.queue.push_hints(
+    editor.files.notify.queue.push_hints(
         subscription,
         vec![NotifyHint {
             path: b"note.txt".to_vec(),
@@ -195,6 +196,7 @@ fn background_external_change_records_state_without_hijacking_current_buffer() {
 
     std::fs::write(&a, "theirs\n").unwrap();
     editor
+        .files
         .notify
         .queue
         .push_hints(subscription, vec![modified("a.txt")]);

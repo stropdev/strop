@@ -106,7 +106,10 @@ mod tests {
         e.feed_text("language:rust");
         e.prepare_search_review();
         assert!(!e.message.is_empty());
-        assert!(e.picker.is_some(), "the picker stays open to fix the query");
+        assert!(
+            e.picker.active.is_some(),
+            "the picker stays open to fix the query"
+        );
         assert_eq!(e.buf().text(), "x\n");
     }
 
@@ -118,7 +121,7 @@ mod tests {
         e.feed_text("foo");
         e.wait_picker();
         e.prepare_search_review();
-        assert!(e.picker.is_some());
+        assert!(e.picker.active.is_some());
         assert_eq!(e.buf().text(), "x\n");
     }
 
@@ -148,7 +151,7 @@ mod tests {
 
         e.feed_text(" Rfoo");
         e.wait_picker();
-        assert_eq!(e.picker.as_ref().unwrap().picker.items.len(), 3);
+        assert_eq!(e.picker.active.as_ref().unwrap().picker.items.len(), 3);
         e.feed(strop_core::frontend_input::Key::Tab);
         e.feed_text("bar");
         e.feed(strop_core::frontend_input::Key::Enter);
@@ -220,7 +223,7 @@ mod tests {
         e.open_search(true);
         e.paste_bracketed("regex:\"get_(\\w+)\"");
         e.wait_picker();
-        assert_eq!(e.picker.as_ref().unwrap().picker.items.len(), 2);
+        assert_eq!(e.picker.active.as_ref().unwrap().picker.items.len(), 2);
         e.feed(strop_core::frontend_input::Key::Tab);
         e.paste_bracketed("fetch_$1_\\1");
         e.feed(strop_core::frontend_input::Key::Enter);
@@ -247,7 +250,7 @@ mod tests {
         e.feed(strop_core::frontend_input::Key::Alt('r'));
         e.paste_bracketed("get_(\\w+)");
         e.wait_picker();
-        assert_eq!(e.picker.as_ref().unwrap().picker.items.len(), 2);
+        assert_eq!(e.picker.active.as_ref().unwrap().picker.items.len(), 2);
         e.feed(strop_core::frontend_input::Key::Tab);
         e.paste_bracketed("fetch_$1");
         e.feed(strop_core::frontend_input::Key::Enter);
@@ -268,7 +271,7 @@ mod tests {
         let a_doc = e.open_fixture(&a).unwrap();
         e.feed_text(" Rfoo");
         e.wait_picker();
-        assert_eq!(e.picker.as_ref().unwrap().picker.items.len(), 2);
+        assert_eq!(e.picker.active.as_ref().unwrap().picker.items.len(), 2);
         // the buffer drifts from the searched disk text (unsaved) —
         // the picker must be closed for keys to reach the buffer
         e.close_picker();
@@ -296,7 +299,7 @@ mod tests {
         e.fixture_readonly(true);
         e.feed_text(" Rfoo");
         e.wait_picker();
-        assert_eq!(e.picker.as_ref().unwrap().picker.items.len(), 1);
+        assert_eq!(e.picker.active.as_ref().unwrap().picker.items.len(), 1);
         e.feed(strop_core::frontend_input::Key::Tab);
         e.feed_text("bar");
         e.prepare_search_review();
@@ -319,7 +322,7 @@ mod tests {
         e.doc_mut(a_doc).test_buf_mut().readonly = true;
         e.feed_text(" Rfoo");
         e.wait_picker();
-        assert_eq!(e.picker.as_ref().unwrap().picker.items.len(), 1);
+        assert_eq!(e.picker.active.as_ref().unwrap().picker.items.len(), 1);
         e.feed(strop_core::frontend_input::Key::Tab);
         e.feed_text("bar");
         e.prepare_search_review();
@@ -487,7 +490,7 @@ mod tests {
         // 0051: the qualifier language, not rg passthrough flags
         e.feed_text("foo -glob:\"*.py\"");
         e.wait_picker();
-        let p = &e.picker.as_ref().unwrap().picker;
+        let p = &e.picker.active.as_ref().unwrap().picker;
         assert_eq!(p.items.len(), 2, "py excluded via -glob:");
         assert!(p.items.iter().all(|i| !format!("{i:?}").contains("c.py")));
     }
@@ -506,7 +509,7 @@ mod tests {
 
         e.feed_text(" Rsword NOT broken");
         e.wait_picker();
-        let p = &e.picker.as_ref().unwrap().picker;
+        let p = &e.picker.active.as_ref().unwrap().picker;
         assert_eq!(p.items.len(), 2, "the guard drops the broken line");
         e.feed(strop_core::frontend_input::Key::Tab);
         e.feed_text("blade");
@@ -545,7 +548,7 @@ mod tests {
         e.feed_text(" Rretry AND request");
         e.wait_picker();
         // One admitted line, one item per matching positive span.
-        assert_eq!(e.picker.as_ref().unwrap().picker.items.len(), 2);
+        assert_eq!(e.picker.active.as_ref().unwrap().picker.items.len(), 2);
         e.feed(strop_core::frontend_input::Key::Tab);
         e.feed_text("again");
         e.feed(strop_core::frontend_input::Key::Enter);
@@ -558,6 +561,9 @@ mod tests {
             e.message
         );
         assert_eq!(text_of(&e, a_doc), "retry request\n");
-        assert!(e.picker.is_some(), "a refused With keeps the search open");
+        assert!(
+            e.picker.active.is_some(),
+            "a refused With keeps the search open"
+        );
     }
 }

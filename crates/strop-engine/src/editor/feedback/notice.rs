@@ -85,9 +85,9 @@ mod tests {
         let mut editor = Editor::new(Buffer::from_text("count 5\n"));
         for prefix in ["d", "2", "g", " ", "\""] {
             editor.feed_text(prefix);
-            assert!(!editor.walker.is_ground(), "pending for {prefix:?}");
+            assert!(!editor.editing.walker.is_ground(), "pending for {prefix:?}");
             editor.feed(Key::CtrlC);
-            assert!(editor.walker.is_ground(), "cancelled {prefix:?}");
+            assert!(editor.editing.walker.is_ground(), "cancelled {prefix:?}");
             assert!(
                 editor.message().is_empty(),
                 "pending ctrl-c after {prefix:?} is silent, got {:?}",
@@ -96,7 +96,7 @@ mod tests {
         }
         editor.feed(Key::CtrlW);
         editor.feed(Key::CtrlC);
-        assert!(editor.walker.is_ground());
+        assert!(editor.editing.walker.is_ground());
         assert!(editor.message().is_empty());
 
         // Insert mode: Ctrl-S and Ctrl-Q are silent; Ctrl-C exits to Normal silently.

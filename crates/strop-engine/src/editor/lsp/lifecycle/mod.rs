@@ -228,10 +228,11 @@ impl Editor {
             .attached
             .retain(|a| a.server != server);
         let connection = self
-            .lsp_servers
+            .lsp_state
+            .servers
             .iter()
             .position(|s| s.id == server)
-            .map(|index| self.lsp_servers.remove(index));
+            .map(|index| self.lsp_state.servers.remove(index));
         let mut documents: Vec<_> = self
             .lsp_state
             .bindings
@@ -271,7 +272,7 @@ impl Editor {
                 return;
             }
         };
-        let tx = self.io.tx.clone();
+        let tx = self.files.io.tx.clone();
         let job = crate::effect::EngineJob::worker(
             "lsp.retire",
             &server,

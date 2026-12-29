@@ -130,7 +130,7 @@ fn context_actions_drop_retry_after_revision_changes() {
     let mut editor = Editor::new(Buffer::from_text("scratch\n"));
     failed_scratch_save(&mut editor);
     editor.context_actions();
-    let picker = &editor.picker.as_ref().unwrap().picker;
+    let picker = &editor.picker.active.as_ref().unwrap().picker;
     assert!(picker
         .items
         .iter()
@@ -140,7 +140,7 @@ fn context_actions_drop_retry_after_revision_changes() {
 
     editor.feed_text("ichanged<esc>");
     editor.context_actions();
-    let picker = &editor.picker.as_ref().unwrap().picker;
+    let picker = &editor.picker.active.as_ref().unwrap().picker;
     assert!(!picker
         .items
         .iter()
@@ -172,7 +172,7 @@ fn stale_document_action_cannot_affect_replacement() {
     editor.invoke_feedback_action(id, retry);
     assert_eq!(editor.buf().text(), "replacement\n");
     assert!(editor.message.contains("stale"));
-    assert!(editor.io.store_attempt(replacement).is_none());
+    assert!(editor.files.io.store_attempt(replacement).is_none());
 }
 
 #[test]

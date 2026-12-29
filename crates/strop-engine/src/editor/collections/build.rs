@@ -67,7 +67,7 @@ impl Editor {
         if self.picker_inventory_retired() {
             return;
         }
-        let Some(glue) = self.picker.as_mut() else {
+        let Some(glue) = self.picker.active.as_mut() else {
             return;
         };
         glue.deferred = None;
@@ -188,7 +188,7 @@ impl Editor {
             self.build_collection(build);
             return;
         }
-        let abandoned = self.collection_build.replace(build).is_some();
+        let abandoned = self.collect.build.replace(build).is_some();
         if abandoned {
             // What the abandoned build loaded and this one does not use.
             crate::editor::collections::loans::release_unheld(self);
@@ -206,7 +206,8 @@ impl Editor {
     /// counts down and assembles when its sources are all in.
     pub(crate) fn collection_source_ready(&mut self, owner: strop_core::worker::WorkerId) {
         let Some(build) = self
-            .collection_build
+            .collect
+            .build
             .as_mut()
             .filter(|build| build.owner == owner)
         else {
@@ -224,7 +225,7 @@ impl Editor {
             || serde_json::json!({"service":"collection","result":"source-ready","waiting":build.waiting}),
         );
         if build.waiting == 0 {
-            let build = self.collection_build.take().unwrap();
+            let build = self.collect.build.take().unwrap();
             self.build_collection(build);
         }
     }
@@ -342,7 +343,7 @@ impl Editor {
         let name = format!("collection: {title}");
         // Collecting the same thing again refreshes its collection (0097
         // §3.1): same buffer, new hits, history started over.
-        let existing = self.collections.keys().copied().find(|id| {
+        let existing = self.collect.collections.keys().copied().find(|id| {
             self.docs
                 .get(*id)
                 .is_some_and(|document| document.buf().name.as_deref() == Some(name.as_str()))
@@ -380,14 +381,14 @@ impl Editor {
             held: Default::default(),
         };
         let text = render(&self.docs, &self.cwd, &mut collection);
-        self.collections.insert(id, collection);
+        self.collect.collections.insert(id, collection);
         // A failed publication leaves the view as it was; the revision read
         // below is whatever the document holds.
         let _ = self.replace_system(id, &text);
         let Some(revision) = self.docs.get(id).map(|document| document.buf().revision()) else {
             return; // the id was minted above; a miss is impossible
         };
-        if let Some(collection) = self.collections.get_mut(&id) {
+        if let Some(collection) = self.collect.collections.get_mut(&id) {
             collection.revision = revision;
             collection.mapped = revision;
         }
@@ -401,8 +402,8 @@ impl Editor {
                 pane.view_top = 0;
             }
         }
-        self.changes.quickfix = Some(id);
-        self.changes.walk = None;
+        self.collect.changes.quickfix = Some(id);
+        self.collect.changes.walk = None;
         self.trace_record(strop_core::trace::EventKind::JobFinished, || {
             serde_json::json!({
                 "service":"collection","result":"built","excerpts":excerpt_count,
@@ -427,7 +428,7 @@ impl Editor {
                     })
             })
             .unwrap_or(0);
-        if let Some(collection) = self.collections.get_mut(&id) {
+        if let Some(collection) = self.collect.collections.get_mut(&id) {
             collection.cursor = Some(landing);
         }
         if take_focus {

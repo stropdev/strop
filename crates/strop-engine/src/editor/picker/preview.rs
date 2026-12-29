@@ -50,7 +50,7 @@ struct PreviewPlan {
 
 impl Editor {
     pub(super) fn selected_preview_path(&self) -> Option<strop_core::workspace::ResourceLocation> {
-        let item = self.picker.as_ref()?.picker.current()?;
+        let item = self.picker.active.as_ref()?.picker.current()?;
         self.preview_item_source(item).map(|(path, _)| path)
     }
 
@@ -60,7 +60,7 @@ impl Editor {
     /// Lines the wheel scrolled the current item's preview from where it
     /// opens; another item opens at its own place.
     pub(crate) fn picker_preview_shift(&self) -> isize {
-        let Some(glue) = self.picker.as_ref() else {
+        let Some(glue) = self.picker.active.as_ref() else {
             return 0;
         };
         let item = glue
@@ -109,7 +109,7 @@ impl Editor {
             .picker_preview_shift()
             .saturating_add(step)
             .clamp(lowest, highest);
-        if let Some(glue) = self.picker.as_mut() {
+        if let Some(glue) = self.picker.active.as_mut() {
             let of = glue
                 .picker
                 .rows
@@ -132,7 +132,7 @@ impl Editor {
     pub(crate) fn picker_preview(
         &mut self,
     ) -> Option<(PreviewTitle, Option<usize>, PreviewSource)> {
-        let picker = self.picker.as_ref()?.id;
+        let picker = self.picker.active.as_ref()?.id;
         let plan = self.preview_plan()?;
         self.cancel_other_previews(picker, plan.resource.as_ref());
         match (plan.preview, plan.resource) {
@@ -149,7 +149,7 @@ impl Editor {
 
     /// `None` without a picker or a current item; otherwise the plan.
     fn preview_plan(&self) -> Option<PreviewPlan> {
-        let item = self.picker.as_ref()?.picker.current()?;
+        let item = self.picker.active.as_ref()?.picker.current()?;
         let document = |document: strop_core::id::DocumentId, offset: Option<usize>| {
             let doc = self.docs.get(document)?;
             let line =
@@ -197,7 +197,7 @@ impl Editor {
                 .find(|(_, document)| document.matches_target(&target))
             {
                 Some((document, _)) => PreviewSource::Buffer(document),
-                None => match self.preview_loads.get(&full) {
+                None => match self.picker.preview_loads.get(&full) {
                     Some(Load::Failed { failure, .. }) => {
                         PreviewSource::Failed(failure.message.clone())
                     }
@@ -216,7 +216,7 @@ impl Editor {
     /// The cache serves only a preview this picker instance owns (0050):
     /// a respawned search never paints the previous instance's rows.
     fn preview_load_ready(&self, full: &strop_core::workspace::ResourceLocation) -> bool {
-        let Some(picker) = self.picker.as_ref().map(|glue| glue.id) else {
+        let Some(picker) = self.picker.active.as_ref().map(|glue| glue.id) else {
             return false;
         };
         let key = PreviewKey {
@@ -225,7 +225,7 @@ impl Editor {
         };
         self.view.previews.contains_key(full)
             && matches!(
-                self.preview_loads.get(full),
+                self.picker.preview_loads.get(full),
                 Some(Load::Ready(owner)) if *owner == key
             )
     }
@@ -295,7 +295,7 @@ impl Editor {
             RangeResolution::Answer(range) => Ok(range),
             RangeResolution::Checked(check) => {
                 let answer = check.answer();
-                if let Some(glue) = self.picker.as_mut() {
+                if let Some(glue) = self.picker.active.as_mut() {
                     glue.preview_witness = Some(check);
                 }
                 answer
@@ -310,6 +310,7 @@ impl Editor {
         let none = Ok(RangeResolution::Answer(None));
         let Some(glue) = self
             .picker
+            .active
             .as_ref()
             .filter(|glue| glue.picker.kind == strop_picker::Kind::Search)
         else {
@@ -428,6 +429,7 @@ impl Editor {
         current: Option<&strop_core::workspace::ResourceLocation>,
     ) {
         let stale: Vec<_> = self
+            .picker
             .preview_loads
             .iter()
             .filter_map(|(path, load)| match load {
@@ -438,7 +440,7 @@ impl Editor {
             })
             .collect();
         for (path, request) in stale {
-            self.preview_loads.remove(&path);
+            self.picker.preview_loads.remove(&path);
             self.scheduler.cancel(request, CancelReason::Superseded);
         }
     }
@@ -447,7 +449,7 @@ impl Editor {
     /// request for this picker instance (cancelling any stale one) and
     /// launches the bounded read; the next tick picks the result up.
     fn preview_ready(&mut self, path: &strop_core::workspace::ResourceLocation) -> bool {
-        let Some(picker) = self.picker.as_ref().map(|glue| glue.id) else {
+        let Some(picker) = self.picker.active.as_ref().map(|glue| glue.id) else {
             return false;
         };
         self.cancel_other_previews(picker, Some(path));
@@ -456,13 +458,14 @@ impl Editor {
             path: path.clone(),
         };
         if self.view.previews.contains_key(path)
-            && matches!(self.preview_loads.get(path), Some(Load::Ready(owner)) if owner == &key)
+            && matches!(self.picker.preview_loads.get(path), Some(Load::Ready(owner)) if owner == &key)
         {
             return true;
         }
         // a request from this instance — running, failed or cancelled —
         // owns the path: frames never silently retry
         if self
+            .picker
             .preview_loads
             .get(path)
             .is_some_and(|load| load.covers(&key))
@@ -470,7 +473,7 @@ impl Editor {
             return false;
         }
         // a stale Running ticket (older instance) must not block
-        if let Some(Load::Running(old)) = self.preview_loads.get(path).cloned() {
+        if let Some(Load::Running(old)) = self.picker.preview_loads.get(path).cloned() {
             self.scheduler.cancel(old.request, CancelReason::Superseded);
         }
         let issued = match self.scheduler.issue(Scope::Session, Class::Read) {
@@ -484,7 +487,7 @@ impl Editor {
         self.scheduler.admitted.previews += 1;
         // registration precedes launch — replay mode stops at the tape and
         // only the recorded outcome populates the cache
-        self.preview_loads.insert(
+        self.picker.preview_loads.insert(
             path.clone(),
             Load::Running(Ticket {
                 request,

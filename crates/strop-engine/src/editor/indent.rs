@@ -126,7 +126,7 @@ impl Editor {
             return Some(source);
         }
         let view = self.docs.get(document)?;
-        let collection = self.collections.get(&document)?;
+        let collection = self.collect.collections.get(&document)?;
         match collection.rows.get(view.buf().line_of(byte)) {
             Some(super::collections::CollectionRow::Heading(index)) => collection
                 .excerpts

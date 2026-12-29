@@ -38,7 +38,8 @@ impl Editor {
             self.message = format!("review update failed: {error}");
             return;
         }
-        self.review
+        self.collect
+            .review
             .rows
             .entry(buffer)
             .or_default()
@@ -67,7 +68,7 @@ impl Editor {
             self.message = format!("review heading update failed: {error}");
             return;
         }
-        if let Some(rows) = self.review.rows.get_mut(&buffer) {
+        if let Some(rows) = self.collect.review.rows.get_mut(&buffer) {
             if let Some(first) = rows.first_mut() {
                 if let ReviewRow::SearchHeading { title, .. } = first {
                     *title = SearchTitle::Report { warning };
@@ -81,7 +82,13 @@ impl Editor {
             }
         }
         let revision = self.doc(buffer).buf().revision();
-        if let Some(proposal) = self.review.pending.as_mut().filter(|p| p.buffer == buffer) {
+        if let Some(proposal) = self
+            .collect
+            .review
+            .pending
+            .as_mut()
+            .filter(|p| p.buffer == buffer)
+        {
             proposal.view_revision = revision;
         }
     }
@@ -128,7 +135,7 @@ impl Editor {
     }
 
     pub(super) fn next_review_id(&mut self) -> Option<usize> {
-        match self.review.seq.checked_add(1) {
+        match self.collect.review.seq.checked_add(1) {
             Some(id) => Some(id),
             None => {
                 self.message = "review identity exhausted".into();
@@ -183,8 +190,9 @@ impl Editor {
         };
         let Some(glue) = self
             .picker
+            .active
             .iter()
-            .chain(self.retained_search.iter())
+            .chain(self.picker.retained_search.iter())
             .find(|glue| {
                 glue.search
                     .as_ref()
@@ -274,10 +282,10 @@ impl Editor {
             return;
         }
         self.retire_filesystem_review("superseded by a text review");
-        if let Some(old) = self.review.pending.take() {
+        if let Some(old) = self.collect.review.pending.take() {
             self.retire_review(&old, "superseded by a newer review");
         }
-        self.review.seq = id;
+        self.collect.review.seq = id;
         let producer = plan.producer.label();
         let files = plan.documents.len();
         let refused = plan.refused.len();
@@ -289,6 +297,7 @@ impl Editor {
         } else {
             let mut document = crate::editor::Document::output(buf);
             if let Some(origin) = self
+                .picker
                 .retained_search
                 .as_ref()
                 .and_then(|glue| glue.search.as_ref())
@@ -318,8 +327,8 @@ impl Editor {
                 self.set_head(self.buf().line_start(first));
             }
         }
-        self.review.rows.insert(buffer, text.rows);
-        self.review.pending = Some(ChangeProposal {
+        self.collect.review.rows.insert(buffer, text.rows);
+        self.collect.review.pending = Some(ChangeProposal {
             plan,
             buffer,
             view_revision,
@@ -352,13 +361,15 @@ impl Editor {
         if let Err(error) = self.replace_system(old.buffer, &note) {
             self.message = format!("could not retire the review: {error}");
         }
-        self.review
+        self.collect
+            .review
             .rows
             .insert(old.buffer, vec![ReviewRow::Warning, ReviewRow::Context]);
     }
 
     pub(crate) fn invalidate_search_review(&mut self, session: strop_core::worker::WorkerId) {
         if self
+            .collect
             .review
             .preparing
             .as_ref()
@@ -366,7 +377,7 @@ impl Editor {
         {
             self.cancel_review_preparation();
         }
-        let stale = self.review.pending.take_if(|proposal| {
+        let stale = self.collect.review.pending.take_if(|proposal| {
             proposal.applied.is_empty()
                 && proposal
                     .search

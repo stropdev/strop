@@ -165,7 +165,7 @@ fn doc_symbol(
 
 fn symbols_picker(e: &mut Editor, symbols: Vec<strop_lsp::protocol::ProtoSymbol>) {
     let context = arm(e, 0, RequestKind::DocumentSymbols, PositionEncoding::Utf8);
-    e.lsp_servers.push(LspServer {
+    e.lsp_state.servers.push(LspServer {
         id: context.stamp.server,
         name: "fixture".into(),
         language: "rust".into(),
@@ -220,7 +220,7 @@ fn mixed_symbols() -> Vec<strop_lsp::protocol::ProtoSymbol> {
 /// The rows the list shows, in order: the ranking pass applies the
 /// query's filters to the kept rows (0109 §3.2d).
 fn picker_texts(e: &Editor) -> Vec<String> {
-    let picker = &e.picker.as_ref().unwrap().picker;
+    let picker = &e.picker.active.as_ref().unwrap().picker;
     picker
         .rows
         .iter()
@@ -239,7 +239,7 @@ fn document_symbols_kind_narrows_the_retained_tree() {
     symbols_picker(&mut e, mixed_symbols());
     e.paste_bracketed("kind:function");
     e.wait_picker();
-    let picker = &e.picker.as_ref().unwrap().picker;
+    let picker = &e.picker.active.as_ref().unwrap().picker;
     assert!(picker.error.is_none(), "{:?}", picker.error);
     let texts = picker_texts(&e);
     assert_eq!(
@@ -268,7 +268,7 @@ fn document_symbols_boolean_content_and_kind_narrow() {
     );
     e.paste_bracketed("kind:method Foo");
     e.wait_picker();
-    let picker = &e.picker.as_ref().unwrap().picker;
+    let picker = &e.picker.active.as_ref().unwrap().picker;
     assert!(picker.error.is_none(), "{:?}", picker.error);
     let texts = picker_texts(&e);
     assert_eq!(
@@ -305,13 +305,13 @@ fn document_symbols_flat_qualifiers_narrow_like_file_find() {
         ],
     );
     assert_eq!(
-        e.picker.as_ref().unwrap().picker.items.len(),
+        e.picker.active.as_ref().unwrap().picker.items.len(),
         1,
         "an unrelated URI in a flat documentSymbol response is not this document"
     );
     e.paste_bracketed("language:rust");
     e.wait_picker();
-    let picker = &e.picker.as_ref().unwrap().picker;
+    let picker = &e.picker.active.as_ref().unwrap().picker;
     assert!(picker.error.is_none(), "{:?}", picker.error);
     let texts = picker_texts(&e);
     assert_eq!(
@@ -331,7 +331,7 @@ fn document_symbols_operator_free_keeps_static_list_fuzzy_narrowing() {
     symbols_picker(&mut e, mixed_symbols());
     e.paste_bracketed("wrap");
     e.wait_picker();
-    let picker = &e.picker.as_ref().unwrap().picker;
+    let picker = &e.picker.active.as_ref().unwrap().picker;
     assert!(picker.error.is_none(), "{:?}", picker.error);
     assert_eq!(picker.items.len(), 5, "the static list is untouched");
     let visible: Vec<&str> = picker
@@ -360,7 +360,7 @@ fn document_symbols_unknown_kind_is_an_error_and_the_list_stays() {
     e.paste_bracketed("bogus");
     e.wait_picker();
     {
-        let glue = e.picker.as_ref().unwrap();
+        let glue = e.picker.active.as_ref().unwrap();
         let error = glue.picker.error.as_deref().unwrap_or_default();
         assert!(error.starts_with("unknown kind: bogus"), "{error}");
         assert!(glue.query_diagnosed());
@@ -372,12 +372,20 @@ fn document_symbols_unknown_kind_is_an_error_and_the_list_stays() {
     }
     e.paste_bracketed("fnc");
     e.wait_picker();
-    let error = e.picker.as_ref().unwrap().picker.error.clone().unwrap();
+    let error = e
+        .picker
+        .active
+        .as_ref()
+        .unwrap()
+        .picker
+        .error
+        .clone()
+        .unwrap();
     assert!(error.contains("did you mean kind:fn?"), "{error}");
     // and fixing it filters
     e.feed(Key::Backspace);
     e.wait_picker();
-    assert!(e.picker.as_ref().unwrap().picker.error.is_none());
+    assert!(e.picker.active.as_ref().unwrap().picker.error.is_none());
     assert_eq!(
         picker_texts(&e),
         vec!["bar  Foo · :2", "parse_config  · :3", "wrap  · :4"]
@@ -586,7 +594,7 @@ while True:
     let origin = e.current();
     e.lsp_start_services();
     pump_until(&mut e, "the first fake server to become ready", |e| {
-        e.lsp_servers.iter().any(|server| server.ready)
+        e.lsp_state.servers.iter().any(|server| server.ready)
     });
 
     e.feed_text("gd");
@@ -605,7 +613,7 @@ while True:
     pump_until(&mut e, "the fake server exit", |e| {
         !e.lsp_state.failures.is_empty()
     });
-    assert!(e.lsp_servers.is_empty());
+    assert!(e.lsp_state.servers.is_empty());
     assert!(!e.lsp_state.bindings.contains_key(&origin));
     assert!(!e.lsp_state.bindings.contains_key(&external_document));
     let retained = e
@@ -625,7 +633,7 @@ while True:
     // cleared by this workspace's replacement becoming ready.
     let unrelated_root = directory.path().join("unrelated");
     let unrelated = ServerId::new(900);
-    e.lsp_servers.push(LspServer {
+    e.lsp_state.servers.push(LspServer {
         id: unrelated,
         name: "other-server".into(),
         language: "rust".into(),
@@ -654,7 +662,7 @@ while True:
         vec![(root.clone(), 1)]
     );
     pump_until(&mut e, "the replacement attachment", |e| {
-        e.lsp_servers.len() == 1
+        e.lsp_state.servers.len() == 1
     });
     assert!(
         e.lsp_state
@@ -664,9 +672,9 @@ while True:
         "spawning alone does not erase the retained failure"
     );
     pump_until(&mut e, "the replacement server to become ready", |e| {
-        e.lsp_servers.iter().any(|server| server.ready)
+        e.lsp_state.servers.iter().any(|server| server.ready)
     });
-    let replacement = e.lsp_servers[0].id;
+    let replacement = e.lsp_state.servers[0].id;
     assert_eq!(e.lsp_state.failures.len(), 1);
     assert_eq!(e.lsp_state.failures[0].root, unrelated_root);
     assert_eq!(e.lsp_state.failures[0].reason, "unrelated failure");
@@ -691,7 +699,7 @@ while True:
     e.feed(Key::Tab);
     assert_eq!(e.current(), external_document);
     assert!(e.lsp_state.attach.pending.is_empty());
-    assert_eq!(e.lsp_servers.len(), 1);
+    assert_eq!(e.lsp_state.servers.len(), 1);
 
     // The server logs `external-open` when it handles the didOpen, which
     // may land after the editor's side is already settled: wait for the

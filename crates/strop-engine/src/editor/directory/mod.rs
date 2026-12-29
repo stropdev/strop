@@ -51,7 +51,7 @@ impl Editor {
             }
             Some(location.clone())
         };
-        let previous = std::mem::take(&mut self.directories.views);
+        let previous = std::mem::take(&mut self.files.directories.views);
         let mut moved = Vec::new();
         for (location, mut view) in previous {
             let Some(target) = map(&location) else {
@@ -73,12 +73,12 @@ impl Editor {
             if target != location {
                 moved.push((target, view));
             } else {
-                self.directories.views.insert(target, view);
+                self.files.directories.views.insert(target, view);
             }
         }
-        self.directories.views.extend(moved);
+        self.files.directories.views.extend(moved);
         let mut seen = std::collections::HashSet::new();
-        self.directories.order = std::mem::take(&mut self.directories.order)
+        self.files.directories.order = std::mem::take(&mut self.files.directories.order)
             .into_iter()
             .filter_map(|location| map(&location))
             .filter(|location| seen.insert(location.clone()))
@@ -188,11 +188,12 @@ impl Editor {
             top: self.view_top(),
             column: self.buf().col_of(self.head()),
         };
-        self.directories.views.insert(location.clone(), saved);
-        self.directories.order.retain(|old| old != &location);
-        self.directories.order.push_back(location);
-        while self.directories.order.len() > 16
+        self.files.directories.views.insert(location.clone(), saved);
+        self.files.directories.order.retain(|old| old != &location);
+        self.files.directories.order.push_back(location);
+        while self.files.directories.order.len() > 16
             || self
+                .files
                 .directories
                 .views
                 .values()
@@ -200,10 +201,10 @@ impl Editor {
                 .sum::<usize>()
                 > 200_000
         {
-            let Some(old) = self.directories.order.pop_front() else {
+            let Some(old) = self.files.directories.order.pop_front() else {
                 break;
             };
-            self.directories.views.remove(&old);
+            self.files.directories.views.remove(&old);
         }
     }
     pub(crate) fn restore_directory_view(&mut self, document: DocumentId) {
@@ -214,7 +215,7 @@ impl Editor {
         else {
             return;
         };
-        if let Some(saved) = self.directories.views.get(&source.location).cloned() {
+        if let Some(saved) = self.files.directories.views.get(&source.location).cloned() {
             let mut view = saved.record;
             if view.document != document {
                 let locate = |line| {

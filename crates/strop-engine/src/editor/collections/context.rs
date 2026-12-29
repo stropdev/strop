@@ -6,7 +6,7 @@ impl Editor {
         let id = self.current();
         let head = self.head();
         let line = self.buf().line_of(head);
-        let Some(collection) = self.collections.get(&id) else {
+        let Some(collection) = self.collect.collections.get(&id) else {
             return;
         };
         let Some(index) = collection.excerpts.iter().position(|excerpt| {
@@ -61,7 +61,7 @@ impl Editor {
                 .collect();
         }
         let previous = self.capture_rebuild_positions(id, None);
-        let collection = self.collections.get_mut(&id).unwrap();
+        let collection = self.collect.collections.get_mut(&id).unwrap();
         collection.excerpts.splice(index..=index, resized);
         let mut at = 0;
         while at + 1 < collection.excerpts.len() {

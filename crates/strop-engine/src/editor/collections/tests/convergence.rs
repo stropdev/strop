@@ -99,7 +99,7 @@ fn twin(seed: u64) -> Twin {
     through.picker_items_fixture(items);
     through.feed(Key::CtrlO);
     let view = through.current();
-    assert!(through.collections.contains_key(&view));
+    assert!(through.collect.collections.contains_key(&view));
     Twin {
         through,
         view,
@@ -123,7 +123,7 @@ impl Twin {
     fn edit_through(&mut self, rng: &mut Rng) {
         let keys = EDITS[rng.below(EDITS.len())];
         let (start, end) = {
-            let excerpts = &self.through.collections[&self.view].excerpts;
+            let excerpts = &self.through.collect.collections[&self.view].excerpts;
             let excerpt = &excerpts[rng.below(excerpts.len())];
             (excerpt.view_start, excerpt.view_end)
         };

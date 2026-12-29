@@ -364,6 +364,7 @@ impl Put {
         };
         if put {
             editor
+                .editing
                 .repeat
                 .dot
                 .record(crate::reducers::editing::repeat::Change::Put(self));
@@ -428,6 +429,7 @@ fn paste_indented(editor: &mut Editor, name: Option<char>, count: usize, before:
 /// A direct (non-grammar) command's dot-repeat record.
 pub(crate) fn record_keys(editor: &mut Editor, keys: String) {
     editor
+        .editing
         .repeat
         .dot
         .record(crate::reducers::editing::repeat::Change::Keys(keys));

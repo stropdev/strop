@@ -199,7 +199,7 @@ impl Editor {
     /// Persistence is real only when policy, session mode and a private
     /// state directory all allow it; anything else is memory-only.
     pub(crate) fn recovery_persistent(&self) -> bool {
-        self.recovery.policy == Policy::Automatic
+        self.files.recovery.policy == Policy::Automatic
             && self.session_policy == crate::session::SessionPolicy::Automatic
             && self.state_dir.is_some()
     }
@@ -230,7 +230,7 @@ impl Editor {
     /// The latest capture is stale when an eligible draft moved past it or
     /// a captured draft left eligibility (saved, closed, consent revoked).
     fn recovery_stale(&self) -> bool {
-        if self.recovery.prior_changed {
+        if self.files.recovery.prior_changed {
             return true;
         }
         // The verified staleness decisions (0057 VF18,
@@ -241,7 +241,8 @@ impl Editor {
         for (id, doc) in self.docs.iter() {
             if self.recovery_doc_eligible(doc)
                 && !strop_core::cohortguard::capture_is_current(
-                    self.recovery
+                    self.files
+                        .recovery
                         .captured
                         .get(&id)
                         .map(|revision| revision.get()),
@@ -251,7 +252,7 @@ impl Editor {
                 return true;
             }
         }
-        self.recovery.captured.keys().any(|id| {
+        self.files.recovery.captured.keys().any(|id| {
             let doc = self.docs.get(*id);
             strop_core::cohortguard::retained_is_stale(
                 doc.is_some(),
@@ -263,7 +264,10 @@ impl Editor {
     /// Coalesced capture trigger after input and job events. Cheap when
     /// nothing changed: a revision comparison per open document.
     pub(crate) fn recovery_after_event(&mut self) {
-        if !self.recovery_persistent() || self.recovery.reading_prior || !self.recovery_stale() {
+        if !self.recovery_persistent()
+            || self.files.recovery.reading_prior
+            || !self.recovery_stale()
+        {
             return;
         }
         let publication = self.build_capture();
@@ -290,7 +294,9 @@ impl Editor {
     /// `:cd` moves the session to another project's checkpoint file; it
     /// waits for the present file's reads and writes to finish.
     pub(crate) fn recovery_can_move(&self) -> bool {
-        !self.recovery.pending() && self.recovery.queued.is_none() && !self.recovery.reading_prior
+        !self.files.recovery.pending()
+            && self.files.recovery.queued.is_none()
+            && !self.files.recovery.reading_prior
     }
 
     /// Before the root changes: take this session's drafts out of the old
@@ -299,12 +305,14 @@ impl Editor {
     /// there stay.
     pub(crate) fn recovery_leave_project(&mut self) {
         if !self.recovery_persistent()
-            || (self.recovery.captured.is_empty() && self.recovery.durable.is_empty())
+            || (self.files.recovery.captured.is_empty() && self.files.recovery.durable.is_empty())
         {
             return;
         }
-        self.recovery.cohort = strop_core::cohortguard::next_cohort(self.recovery.cohort);
+        self.files.recovery.cohort =
+            strop_core::cohortguard::next_cohort(self.files.recovery.cohort);
         let records = self
+            .files
             .recovery
             .prior
             .iter()
@@ -319,7 +327,7 @@ impl Editor {
             })
             .collect();
         let publication = Publication::Capture {
-            cohort: self.recovery.cohort,
+            cohort: self.files.recovery.cohort,
             captured_ms: self.tape.now().unix_ms(),
             workspace: self.recovery_workspace(),
             records,
@@ -333,7 +341,7 @@ impl Editor {
     /// session's into it (the read's completion republishes).
     pub(crate) fn recovery_enter_project(&mut self) {
         self.dismiss_recovery_offer();
-        let recovery = &mut self.recovery;
+        let recovery = &mut self.files.recovery;
         recovery.captured.clear();
         recovery.durable.clear();
         recovery.durable_cohort = None;
@@ -348,8 +356,9 @@ impl Editor {
 
     fn build_capture(&mut self) -> Publication {
         // The verified watermark step (0057 VF18): cohorts strictly increase.
-        self.recovery.cohort = strop_core::cohortguard::next_cohort(self.recovery.cohort);
-        let cohort = self.recovery.cohort;
+        self.files.recovery.cohort =
+            strop_core::cohortguard::next_cohort(self.files.recovery.cohort);
+        let cohort = self.files.recovery.cohort;
         let eligible: Vec<(DocumentId, BufferRevision)> = self
             .docs
             .iter()
@@ -376,10 +385,10 @@ impl Editor {
                     label: source.file.to_string(),
                 },
                 _ => {
-                    let next = self.recovery.next_scratch;
-                    let scratch = *self.recovery.scratch_ids.entry(id).or_insert(next);
+                    let next = self.files.recovery.next_scratch;
+                    let scratch = *self.files.recovery.scratch_ids.entry(id).or_insert(next);
                     if scratch == next {
-                        self.recovery.next_scratch += 1;
+                        self.files.recovery.next_scratch += 1;
                     }
                     DraftOrigin::Scratch { id: scratch }
                 }
@@ -399,7 +408,7 @@ impl Editor {
         }
         // An earlier session's drafts ride along until resolved; a rope
         // clone, never a copy of the text.
-        for inherited in &self.recovery.prior {
+        for inherited in &self.files.recovery.prior {
             let Some(text) = &inherited.text else {
                 continue;
             };
@@ -411,8 +420,8 @@ impl Editor {
                 text: text.clone(),
             });
         }
-        self.recovery.prior_changed = false;
-        self.recovery.captured = captured;
+        self.files.recovery.prior_changed = false;
+        self.files.recovery.captured = captured;
         Publication::Capture {
             cohort,
             captured_ms: self.tape.now().unix_ms(),
@@ -439,8 +448,8 @@ impl Editor {
     /// The bounded queue: one publication in flight, one queued, and the
     /// newest capture replaces the unwritten queued one.
     fn recovery_publish(&mut self, publication: Publication) {
-        if self.recovery.in_flight.is_some() {
-            self.recovery.queued = Some(publication);
+        if self.files.recovery.in_flight.is_some() {
+            self.files.recovery.queued = Some(publication);
         } else {
             self.start_recovery_publication(publication);
         }
@@ -461,10 +470,10 @@ impl Editor {
             }
         };
         let request = issued.id;
-        self.recovery.in_flight = Some(request);
+        self.files.recovery.in_flight = Some(request);
         let path = store::checkpoint_path(&base, &self.cwd);
-        let local = self.filesystem.local().clone();
-        let tx = self.recovery.tx.clone();
+        let local = self.files.filesystem.local().clone();
+        let tx = self.files.recovery.tx.clone();
         let job =
             crate::effect::EngineJob::spawning("io.recovery", &request, move |runtime, failure| {
                 if let Some(failure) = failure {
@@ -523,13 +532,13 @@ impl Editor {
     /// Recovery store reads: explicit surface/restore/discard requests.
     /// The newest intent replaces an unanswered one.
     pub(crate) fn request_recovery_load(&mut self, intent: SurfaceIntent) {
-        self.recovery.intent = Some(intent);
+        self.files.recovery.intent = Some(intent);
         if !self.recovery_persistent() {
             // Memory-only is honest: there is no store to read.
             self.finish_recovery_load(None);
             return;
         }
-        if self.recovery.loading.is_some() {
+        if self.files.recovery.loading.is_some() {
             return;
         }
         let Some(base) = self.state_dir.clone() else {
@@ -547,10 +556,10 @@ impl Editor {
             }
         };
         let request = issued.id;
-        self.recovery.loading = Some(request);
+        self.files.recovery.loading = Some(request);
         let path = store::checkpoint_path(&base, &self.cwd);
-        let local = self.filesystem.local().clone();
-        let tx = self.recovery.tx.clone();
+        let local = self.files.filesystem.local().clone();
+        let tx = self.files.recovery.tx.clone();
         let job = crate::effect::EngineJob::spawning(
             "io.recovery.load",
             &request,
@@ -590,6 +599,7 @@ impl Editor {
     pub(crate) fn handle_recovery(&mut self, done: RecoveryDone) {
         super::trace::services::recovery(&*self.scheduler.trace_sink, &done);
         if self
+            .files
             .recovery
             .offer
             .and_then(|offer| offer.comparison.request())
@@ -602,26 +612,26 @@ impl Editor {
         if !self.end_engine_ticket(request, &outcome) {
             return;
         }
-        if self.recovery.in_flight == Some(request) {
+        if self.files.recovery.in_flight == Some(request) {
             self.finish_publication(outcome);
             return;
         }
-        if self.recovery.loading == Some(request) {
-            self.recovery.loading = None;
+        if self.files.recovery.loading == Some(request) {
+            self.files.recovery.loading = None;
             match outcome {
                 Outcome::Success(RecoveryReport::Loaded(stored)) => {
                     self.finish_recovery_load(stored.map(|stored| *stored))
                 }
                 Outcome::Failed { failure, .. } => {
-                    self.recovery.last_error = Some(failure.message.clone());
+                    self.files.recovery.last_error = Some(failure.message.clone());
                     // An unreadable earlier checkpoint must not stall
                     // this session's own publications.
-                    if std::mem::take(&mut self.recovery.reading_prior) {
+                    if std::mem::take(&mut self.files.recovery.reading_prior) {
                         self.recovery_after_event();
                     }
                     // A failed read must not replay a stale restore/discard
                     // intent against the next successful load.
-                    self.recovery.intent = None;
+                    self.files.recovery.intent = None;
                     self.message = format!("recovery read failed: {}", failure.message);
                 }
                 _ => {}
@@ -630,22 +640,23 @@ impl Editor {
     }
 
     fn finish_publication(&mut self, outcome: Outcome<RecoveryReport>) {
-        self.recovery.in_flight = None;
+        self.files.recovery.in_flight = None;
         match outcome {
             Outcome::Success(RecoveryReport::Checkpoint(published)) => {
-                self.recovery.durable = published
+                self.files.recovery.durable = published
                     .records
                     .iter()
                     .filter(|record| record.captured)
                     .map(|record| (record.document, record.revision))
                     .collect();
-                self.recovery.durable_cohort = Some((published.cohort, published.captured_ms));
-                self.recovery.over_bound = published.over_bound;
-                self.recovery.last_error = None;
-                if self.recovery.over_bound.is_empty() {
-                    self.recovery.announced = false;
-                } else if !self.recovery.announced {
-                    self.recovery.announced = true;
+                self.files.recovery.durable_cohort =
+                    Some((published.cohort, published.captured_ms));
+                self.files.recovery.over_bound = published.over_bound;
+                self.files.recovery.last_error = None;
+                if self.files.recovery.over_bound.is_empty() {
+                    self.files.recovery.announced = false;
+                } else if !self.files.recovery.announced {
+                    self.files.recovery.announced = true;
                     self.message =
                         "a draft exceeds the 16 MiB recovery limit — not durable (see :recover)"
                             .into();
@@ -655,37 +666,37 @@ impl Editor {
                 // a deliberately discarded earlier-session draft must not
                 // ride back in with the next publication
                 self.dismiss_recovery_offer();
-                self.recovery.prior.retain(|draft| {
+                self.files.recovery.prior.retain(|draft| {
                     kept.header
                         .records
                         .iter()
                         .any(|record| draft.same_draft(record))
                 });
-                self.recovery.durable.retain(|document, _| {
+                self.files.recovery.durable.retain(|document, _| {
                     kept.header
                         .records
                         .iter()
                         .any(|record| record.document == *document)
                 });
-                self.recovery.loaded = Some(*kept);
-                self.recovery.announced = false;
+                self.files.recovery.loaded = Some(*kept);
+                self.files.recovery.announced = false;
                 self.message = "discarded the recovery record — its draft bytes are gone".into();
                 self.reopen_recovery_surface();
             }
             Outcome::Failed { failure, .. } => {
-                self.recovery.last_error = Some(failure.message.clone());
+                self.files.recovery.last_error = Some(failure.message.clone());
                 // The failed capture is not durable: rewind the captured
                 // clock to the durable one so the next event retries
                 // instead of believing unsaved bytes are safe.
-                self.recovery.captured = self.recovery.durable.clone();
-                if !self.recovery.announced {
-                    self.recovery.announced = true;
+                self.files.recovery.captured = self.files.recovery.durable.clone();
+                if !self.files.recovery.announced {
+                    self.files.recovery.announced = true;
                     self.message = format!("draft checkpoint failed: {}", failure.message);
                 }
             }
             _ => {}
         }
-        if let Some(queued) = self.recovery.queued.take() {
+        if let Some(queued) = self.files.recovery.queued.take() {
             self.start_recovery_publication(queued);
         }
     }
@@ -698,7 +709,7 @@ impl Editor {
     }
 
     pub(crate) fn recovery_set_remote_consent(&mut self, granted: bool) {
-        self.recovery.consent_remote = granted;
+        self.files.recovery.consent_remote = granted;
         // Granting makes remote drafts eligible; revoking retires them
         // from the next published cohort.
         self.recovery_after_event();
@@ -707,13 +718,13 @@ impl Editor {
     pub(crate) fn recovery_status(&self) -> RecoveryStatus {
         RecoveryStatus {
             memory_only: self.recovery_memory_only(),
-            durable_cohort: self.recovery.durable_cohort,
-            durable_records: self.recovery.durable.len(),
-            in_flight: self.recovery.in_flight.is_some(),
-            queued: self.recovery.queued.is_some(),
-            consent_remote: self.recovery.consent_remote,
-            over_bound: self.recovery.over_bound.clone(),
-            last_error: self.recovery.last_error.clone(),
+            durable_cohort: self.files.recovery.durable_cohort,
+            durable_records: self.files.recovery.durable.len(),
+            in_flight: self.files.recovery.in_flight.is_some(),
+            queued: self.files.recovery.queued.is_some(),
+            consent_remote: self.files.recovery.consent_remote,
+            over_bound: self.files.recovery.over_bound.clone(),
+            last_error: self.files.recovery.last_error.clone(),
         }
     }
 }

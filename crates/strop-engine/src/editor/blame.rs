@@ -43,7 +43,7 @@ impl Editor {
             }
         }
         let key = self.current();
-        if let Some(mut gutter) = self.blame_gutters.remove(&key) {
+        if let Some(mut gutter) = self.git.blame_gutters.remove(&key) {
             // toggle off: revoke the pending request — its late result
             // cannot repopulate a newer incarnation of this entry
             if let Some(ticket) = gutter.request.take() {
@@ -70,7 +70,7 @@ impl Editor {
         }) else {
             return;
         };
-        self.blame_gutters.insert(
+        self.git.blame_gutters.insert(
             key,
             BlameGutter {
                 lines: Vec::new(),
@@ -157,7 +157,7 @@ impl Editor {
     pub fn blame_gutter_for(&self, buffer: strop_core::id::DocumentId) -> Option<&BlameGutter> {
         let document = self.docs.get(buffer)?;
         let buf = &document.buf();
-        let gutter = self.blame_gutters.get(&buffer)?;
+        let gutter = self.git.blame_gutters.get(&buffer)?;
         // len_lines counts the trailing newline's phantom line — the
         // content count is what blame rows pair with
         (!buf.is_dirty()
@@ -207,7 +207,7 @@ impl Editor {
             self.message = "buffer's repository is not the current context".into();
             return;
         }
-        if let Some(ticket) = self.card_request.take() {
+        if let Some(ticket) = self.git.card_request.take() {
             self.cancel_git_worker(ticket.request, CancelReason::Superseded);
         }
         let doc = self.current();
@@ -227,7 +227,7 @@ impl Editor {
         }) else {
             return;
         };
-        self.card_request = Some(ticket.clone());
+        self.git.card_request = Some(ticket.clone());
         self.trace_record(strop_core::trace::EventKind::JobStarted, || {
             serde_json::json!({
                 "service":"git","request":"blame_line",
@@ -263,7 +263,7 @@ impl Editor {
             self.message = "buffer's repository is not the current context".into();
             return;
         }
-        if let Some(ticket) = self.card_request.take() {
+        if let Some(ticket) = self.git.card_request.take() {
             self.cancel_git_worker(ticket.request, CancelReason::Superseded);
         }
         let doc = self.current();
@@ -280,7 +280,7 @@ impl Editor {
         }) else {
             return;
         };
-        self.card_request = Some(ticket.clone());
+        self.git.card_request = Some(ticket.clone());
         self.trace_record(strop_core::trace::EventKind::JobStarted, || {
             serde_json::json!({
                 "service":"git","request":"blame_line",
@@ -352,9 +352,9 @@ impl Editor {
     /// whether the key also acts), and any pending request is revoked —
     /// a late card can never reappear after its dismissal.
     pub(crate) fn dismiss_card_authority(&mut self) -> Option<strop_git::memory::BlameCard> {
-        if let Some(ticket) = self.card_request.take() {
+        if let Some(ticket) = self.git.card_request.take() {
             self.cancel_git_worker(ticket.request, CancelReason::Dismissed);
         }
-        self.blame_card.take()
+        self.git.blame_card.take()
     }
 }

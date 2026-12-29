@@ -43,7 +43,7 @@ fn preview_apply_and_cancel_share_one_plan_without_composition_effects() {
     assert_eq!(editor.buf().text().to_string(), original);
     assert_eq!(editor.buf().revision(), revision);
     assert!(!editor.buf().is_dirty());
-    assert!(editor.repeat.last_search.is_none());
+    assert!(editor.editing.repeat.last_search.is_none());
     assert!(editor.register(None).text.is_empty());
     let preview = ready(&editor);
     assert_eq!(preview.count(), 3);
@@ -63,7 +63,7 @@ fn preview_apply_and_cancel_share_one_plan_without_composition_effects() {
     assert!(!editor.cmdline.is_open());
     assert_eq!(editor.buf().text().to_string(), original);
     assert_eq!(editor.buf().revision(), revision);
-    assert!(editor.repeat.last_search.is_none());
+    assert!(editor.editing.repeat.last_search.is_none());
     assert!(editor.register(None).text.is_empty());
 
     editor.feed_text(":%s/alpha/omega/g\r");
@@ -93,7 +93,7 @@ fn project_captures_and_case_survive_preview_apply_and_substitute_repeats() {
     let mut editor = Editor::new(Buffer::from_text(
         "skip\nrequest_x REQUEST_ID request_name\nrequest_id REQUEST_NAME\nrequest_name\n",
     ));
-    editor.repeat.last_search = Some(crate::editor::LastSearch {
+    editor.editing.repeat.last_search = Some(crate::editor::LastSearch {
         query: query.clone(),
         backward: false,
     });
@@ -101,7 +101,10 @@ fn project_captures_and_case_survive_preview_apply_and_substitute_repeats() {
     assert_eq!(previewed(&ready(&editor), 1), "request_x [ID] [name]");
     editor.feed(Key::Enter);
     assert_eq!(editor.buf().line_text(1), "request_x [ID] [name]");
-    assert_eq!(editor.repeat.last_search.as_ref().unwrap().query, query);
+    assert_eq!(
+        editor.editing.repeat.last_search.as_ref().unwrap().query,
+        query
+    );
 
     // :~ takes the last search. :&& and :& must keep the substitute's
     // matcher even if the search register is subsequently overwritten.
@@ -110,7 +113,10 @@ fn project_captures_and_case_survive_preview_apply_and_substitute_repeats() {
     assert_eq!(editor.buf().line_text(2), "[id] REQUEST_NAME");
     editor.feed_text(":3&<cr>");
     assert_eq!(editor.buf().line_text(2), "[id] [NAME]");
-    assert_eq!(editor.repeat.last_search.as_ref().unwrap().query, query);
+    assert_eq!(
+        editor.editing.repeat.last_search.as_ref().unwrap().query,
+        query
+    );
 }
 
 #[test]
@@ -118,7 +124,7 @@ fn project_case_overrides_are_refused_before_edits_or_history_changes() {
     let query = strop_grammar::compile_project("a.b", r"a\.b", false).unwrap();
     let mut editor = Editor::new(Buffer::from_text("seed seed a.b axb\n"));
     editor.feed_text(":s/seed/old/i<cr>");
-    editor.repeat.last_search = Some(crate::editor::LastSearch {
+    editor.editing.repeat.last_search = Some(crate::editor::LastSearch {
         query: query.clone(),
         backward: false,
     });
@@ -136,7 +142,10 @@ fn project_case_overrides_are_refused_before_edits_or_history_changes() {
         assert!(editor.message_failed(), "{keys}");
         assert!(editor.message().contains("omit i/I"), "{keys}");
         assert_eq!(editor.buf().revision(), revision);
-        assert_eq!(editor.repeat.last_search.as_ref().unwrap().query, query);
+        assert_eq!(
+            editor.editing.repeat.last_search.as_ref().unwrap().query,
+            query
+        );
     }
     editor.feed_text(":&<cr>");
     assert_eq!(editor.buf().line_text(0), "old old a.b axb");
@@ -147,7 +156,7 @@ fn project_case_overrides_are_refused_before_edits_or_history_changes() {
 #[test]
 fn global_and_its_substitutes_reuse_one_literal_up_to_the_crlf_boundary() {
     let mut editor = Editor::new(Buffer::from_text("axb A.B\r\naxb\r\na.b\r\n"));
-    editor.repeat.last_search = Some(crate::editor::LastSearch {
+    editor.editing.repeat.last_search = Some(crate::editor::LastSearch {
         query: strop_grammar::compile_project("a.b", r"a\.b", true).unwrap(),
         backward: false,
     });
@@ -160,7 +169,7 @@ fn a_project_match_splitting_crlf_refuses_the_whole_plan() {
     let original = "ok\nsafe\r\n";
     for pattern in [r"ok|\r", r"ok|\z"] {
         let mut editor = Editor::new(Buffer::from_text(original));
-        editor.repeat.last_search = Some(crate::editor::LastSearch {
+        editor.editing.repeat.last_search = Some(crate::editor::LastSearch {
             query: strop_grammar::compile_project(pattern, pattern, false).unwrap(),
             backward: false,
         });
@@ -377,7 +386,7 @@ fn one_escape_cancels_ex_and_search_lines_with_an_outer_operator() {
         editor.feed(Key::Esc);
         assert!(!editor.cmdline.is_open());
         assert!(
-            editor.walker.is_ground(),
+            editor.editing.walker.is_ground(),
             "{prompt}: the operator is gone too"
         );
         assert_eq!(editor.buf().text().to_string(), "alpha\n");

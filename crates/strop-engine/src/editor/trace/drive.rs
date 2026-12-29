@@ -92,10 +92,10 @@ impl Editor {
                     crate::editor::symbols::follow(self);
                     crate::editor::collections::loans::take_shown(self);
                 }
-                if let Some(text) = self.clipboard_write.take() {
+                if let Some(text) = self.clipboard.write.take() {
                     // The tape key is a recorded format name; old traces must still replay.
                     if self.tape.request("terminal.osc52", &text)? {
-                        self.clipboard_out = Some(text);
+                        self.clipboard.out = Some(text);
                     }
                 }
             }
@@ -148,7 +148,7 @@ impl Editor {
             "hover": self.hover_card(),
             "hunks": self.hunks(),
             "staged_hunks": self.staged_hunks(),
-            "picker_items": self.picker.as_ref().map(|glue| &glue.picker.items),
+            "picker_items": self.picker.active.as_ref().map(|glue| &glue.picker.items),
         })
     }
 }

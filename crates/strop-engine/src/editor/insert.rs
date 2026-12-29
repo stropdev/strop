@@ -37,17 +37,20 @@ impl Editor {
     pub(crate) fn enter_insert_from(&mut self, keys: &str, step: Option<Step>) {
         self.own_insert_step(step);
         if !matches!(keys, "o" | "O") {
-            self.insert_session.insert_open = None;
+            self.editing.insert_session.insert_open = None;
         }
         self.mode = Mode::Insert;
-        self.insert_session.insert_keys.origin = None;
-        self.insert_session.insert_keys.replaced = None;
-        self.insert_session.recording_insert = Some(String::new());
-        self.insert_session.insert_replay = Some(Vec::new());
+        self.editing.insert_session.insert_keys.origin = None;
+        self.editing.insert_session.insert_keys.replaced = None;
+        self.editing.insert_session.recording_insert = Some(String::new());
+        self.editing.insert_session.insert_replay = Some(Vec::new());
         // plain entries remember their own key; a change recorded itself
         // before it opened Insert
         if matches!(keys, "i" | "a" | "A" | "o" | "O") {
-            self.repeat.dot.enter(super::dot::Change::Keys(keys.into()));
+            self.editing
+                .repeat
+                .dot
+                .enter(super::dot::Change::Keys(keys.into()));
         }
     }
 
@@ -56,8 +59,8 @@ impl Editor {
     pub(crate) fn own_insert_step(&mut self, step: Option<Step>) {
         let document = self.current();
         let step = step.unwrap_or_else(|| self.open_step(document));
-        if self.insert_session.insert_keys.step.is_none() {
-            if let Some(previous) = self.insert_session.insert_keys.step.replace(step) {
+        if self.editing.insert_session.insert_keys.step.is_none() {
+            if let Some(previous) = self.editing.insert_session.insert_keys.step.replace(step) {
                 self.close_step(previous);
             }
         } else {
@@ -87,7 +90,7 @@ impl Editor {
                 .buf()
                 .text()
                 .byte_slice(edit.start.get()..edit.cursor.get());
-            let Some(recording) = self.insert_session.recording_insert.as_deref() else {
+            let Some(recording) = self.editing.insert_session.recording_insert.as_deref() else {
                 return 0;
             };
             let recorded = recording.as_bytes();
@@ -98,19 +101,21 @@ impl Editor {
                 })
                 .unwrap_or(0)
         });
-        if let (Some(recording), Some(edit)) = (&mut self.insert_session.recording_insert, primary)
+        if let (Some(recording), Some(edit)) =
+            (&mut self.editing.insert_session.recording_insert, primary)
         {
             recording.truncate(recording.len() - removed);
             recording.push_str(&edit.text[..edit.landing]);
         }
         self.record_insert_key(key);
         self.apply_indentation(&edits);
-        self.places.last_insert_pos = Some((self.current(), LinePos::at(self.buf(), self.head())));
+        self.editing.places.last_insert_pos =
+            Some((self.current(), LinePos::at(self.buf(), self.head())));
     }
 
     pub(crate) fn feed_insert(&mut self, key: Key) {
-        if self.insert_session.insert_keys.register {
-            self.insert_session.insert_keys.register = false;
+        if self.editing.insert_session.insert_keys.register {
+            self.editing.insert_session.insert_keys.register = false;
             return match key {
                 Key::Char('"') => self.insert_register(None),
                 Key::Char(name) => self.insert_register(Some(name)),
@@ -120,7 +125,7 @@ impl Editor {
         // 0069 D05: a live snippet tabstop session owns Tab/Esc/etc.
         // first; printable keys fall through with the placeholder
         // replaced (see snippet.rs).
-        if self.insert_session.snippet.is_some() {
+        if self.editing.insert_session.snippet.is_some() {
             use crate::world::snippet::SnippetKeyOutcome;
             match self.snippet_key(key) {
                 SnippetKeyOutcome::Consumed => return,
@@ -169,9 +174,10 @@ impl Editor {
             self.record_insert_key(key);
         }
         // gi remembers the insert caret; Esc leaves the final position behind.
-        self.places.last_insert_pos = Some((self.current(), LinePos::at(self.buf(), self.head())));
-        if self.insert_session.insert_keys.origin.is_none() {
-            self.insert_session.insert_keys.origin = Some(self.head());
+        self.editing.places.last_insert_pos =
+            Some((self.current(), LinePos::at(self.buf(), self.head())));
+        if self.editing.insert_session.insert_keys.origin.is_none() {
+            self.editing.insert_session.insert_keys.origin = Some(self.head());
         }
         match key {
             Key::CtrlC => self.feed_insert(Key::Esc),
@@ -182,17 +188,17 @@ impl Editor {
             Key::CtrlO => crate::editor::insert::keys::insert_one_command(self),
             Key::CtrlL => self.needs_repaint = true, // desync recovery
             Key::CtrlX | Key::CtrlA | Key::CtrlSpace | Key::CtrlZ => {}
-            Key::Backspace if self.insert_session.insert_keys.replaced.is_some() => {
+            Key::Backspace if self.editing.insert_session.insert_keys.replaced.is_some() => {
                 crate::editor::insert::keys::replace_backspace(self)
             }
-            Key::Char(c) if self.insert_session.insert_keys.replaced.is_some() => {
+            Key::Char(c) if self.editing.insert_session.insert_keys.replaced.is_some() => {
                 crate::editor::insert::keys::replace_typed(self, c)
             }
             Key::Esc => {
-                let count = std::mem::replace(&mut self.insert_session.insert_count, 1);
+                let count = std::mem::replace(&mut self.editing.insert_session.insert_count, 1);
                 if count > 1 {
-                    let keys = self.insert_session.insert_replay.clone().unwrap_or_default();
-                    let open = self.insert_session.insert_open.is_some();
+                    let keys = self.editing.insert_session.insert_replay.clone().unwrap_or_default();
+                    let open = self.editing.insert_session.insert_open.is_some();
                     for _ in 1..count {
                         if open {
                             self.replay_insert_key(Key::Enter);
@@ -204,10 +210,10 @@ impl Editor {
                     self.replay_insert_key(Key::Esc);
                     return;
                 }
-                self.insert_session.last_insert_replay = self.insert_session.insert_replay.take().unwrap_or_default();
+                self.editing.insert_session.last_insert_replay = self.editing.insert_session.insert_replay.take().unwrap_or_default();
                 self.mode = Mode::Normal;
-                self.insert_session.insert_keys.replaced = None;
-                self.insert_session.insert_keys.origin = None;
+                self.editing.insert_session.insert_keys.replaced = None;
+                self.editing.insert_session.insert_keys.origin = None;
                 self.apply_pending_diagnostics();
                 self.set_head(self.head().saturating_sub(1));
                 let extras: Vec<strop_core::selection::Selection> = self
@@ -216,18 +222,18 @@ impl Editor {
                     .map(|s| s.with_head(s.head.saturating_sub(1)))
                     .collect();
                 self.sels_mut().set_extra_selections(extras);
-                if let Some(rec) = self.insert_session.recording_insert.take() {
-                    if self.insert_session.block_insert_state.is_some() {
+                if let Some(rec) = self.editing.insert_session.recording_insert.take() {
+                    if self.editing.insert_session.block_insert_state.is_some() {
                         self.block_replicate(&rec);
                     }
-                    self.repeat.dot.insert = Some(rec);
+                    self.editing.repeat.dot.insert = Some(rec);
                 } else {
-                    self.insert_session.insert_open = None;
+                    self.editing.insert_session.insert_open = None;
                 }
                 self.clamp_cursor();
                 self.merge_cursors();
                 // the insert session is one undo unit
-                if let Some(step) = self.insert_session.insert_keys.step.take() {
+                if let Some(step) = self.editing.insert_session.insert_keys.step.take() {
                     self.close_step(step);
                 }
             }
@@ -269,7 +275,7 @@ impl Editor {
                     });
                 if !edits.is_empty() {
                     self.apply_indentation(&edits);
-                    if let Some(rec) = &mut self.insert_session.recording_insert {
+                    if let Some(rec) = &mut self.editing.insert_session.recording_insert {
                         for _ in 0..removed_chars {
                             rec.pop();
                         }
@@ -280,12 +286,12 @@ impl Editor {
             // vim's <Home>/<End>: the line's start and end; like an
             // arrow, the moved caret starts a new insert
             Key::Home => {
-                self.insert_session.insert_keys.origin = None;
+                self.editing.insert_session.insert_keys.origin = None;
                 let start = self.buf().line_start(self.buf().line_of(self.head()));
                 self.set_head(start);
             }
             Key::End => {
-                self.insert_session.insert_keys.origin = None;
+                self.editing.insert_session.insert_keys.origin = None;
                 let end = self.buf().line_end(self.buf().line_of(self.head()));
                 self.set_head(end);
             }
@@ -324,21 +330,21 @@ impl Editor {
             // moved caret starts a new insert where it lands (vim's
             // start_arrow): the next key records a fresh origin.
             Key::Left => {
-                self.insert_session.insert_keys.origin = None;
+                self.editing.insert_session.insert_keys.origin = None;
                 let start = self.buf().line_start(self.buf().line_of(self.head()));
                 if self.head() > start {
                     self.set_head(self.buf().clamp_boundary(self.head() - 1));
                 }
             }
             Key::Right => {
-                self.insert_session.insert_keys.origin = None;
+                self.editing.insert_session.insert_keys.origin = None;
                 let end = self.buf().line_end(self.buf().line_of(self.head()));
                 if self.head() < end {
                     self.set_head(self.buf().ceil_boundary(self.head() + 1));
                 }
             }
             Key::Up | Key::Down => {
-                self.insert_session.insert_keys.origin = None;
+                self.editing.insert_session.insert_keys.origin = None;
                 let line = self.buf().line_of(self.head());
                 let target = if key == Key::Up {
                     line.saturating_sub(1)
@@ -354,7 +360,7 @@ impl Editor {
                         .clamp_boundary(self.buf().line_start(target) + col),
                 );
             }
-            Key::CtrlR => self.insert_session.insert_keys.register = true,
+            Key::CtrlR => self.editing.insert_session.insert_keys.register = true,
             Key::CtrlF
             | Key::CtrlB
             | Key::PageUp
@@ -379,7 +385,7 @@ impl Editor {
                 positions.sort_unstable();
                 positions.dedup();
                 self.mirror_insert(&positions, &unit);
-                if let Some(rec) = &mut self.insert_session.recording_insert {
+                if let Some(rec) = &mut self.editing.insert_session.recording_insert {
                     rec.push_str(&unit);
                 }
             }
@@ -390,7 +396,7 @@ impl Editor {
                 positions.sort_unstable();
                 positions.dedup(); // stacked cursors edit once
                 self.mirror_insert(&positions, encoded);
-                if let Some(rec) = &mut self.insert_session.recording_insert {
+                if let Some(rec) = &mut self.editing.insert_session.recording_insert {
                     rec.push(c);
                 }
             }

@@ -126,7 +126,7 @@ impl Editor {
     /// never bury them, and nothing consumes them as symbol candidates.
     pub(crate) fn record_project_status(&mut self, root: PathBuf, status: ProjectStatus) {
         {
-            let Some(glue) = self.picker.as_mut() else {
+            let Some(glue) = self.picker.active.as_mut() else {
                 return;
             };
             if glue.picker.kind != Kind::WorkspaceSymbols {
@@ -143,6 +143,7 @@ impl Editor {
         }
         let rows = self
             .picker
+            .active
             .as_ref()
             .map(|glue| {
                 glue.project_statuses
@@ -152,7 +153,7 @@ impl Editor {
                     .collect::<Vec<_>>()
             })
             .unwrap_or_default();
-        if let Some(glue) = self.picker.as_mut() {
+        if let Some(glue) = self.picker.active.as_mut() {
             glue.picker.set_pinned(rows);
         }
         self.request_picker_ranking();

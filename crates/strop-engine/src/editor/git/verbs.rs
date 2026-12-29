@@ -235,7 +235,7 @@ fn stage_hunk_in(
         editor.message = "unsaved changes — :w first, then stage".into();
         return;
     }
-    let Some(context) = editor.git.clone() else {
+    let Some(context) = editor.git.context.clone() else {
         editor.message = "not a git repo".into();
         return;
     };
@@ -250,9 +250,9 @@ fn stage_hunk_in(
         kind: op.kind(),
         rel,
         repo: context.repo.clone(),
-        git_view: editor.git_view,
+        git_view: editor.git.view,
     };
-    editor.git_work.mutations.push_back(GitMutation { key, op });
+    editor.git.work.mutations.push_back(GitMutation { key, op });
     editor.pump_git_mutations();
 }
 
@@ -301,7 +301,7 @@ fn unstage_hunk_in(
         editor.message = "unsaved changes — :w first".into();
         return;
     }
-    let Some(context) = editor.git.clone() else {
+    let Some(context) = editor.git.context.clone() else {
         editor.message = "not a git repo".into();
         return;
     };
@@ -316,9 +316,9 @@ fn unstage_hunk_in(
         kind: op.kind(),
         rel,
         repo: context.repo.clone(),
-        git_view: editor.git_view,
+        git_view: editor.git.view,
     };
-    editor.git_work.mutations.push_back(GitMutation { key, op });
+    editor.git.work.mutations.push_back(GitMutation { key, op });
     editor.pump_git_mutations();
 }
 
@@ -359,10 +359,10 @@ pub(super) fn preview_hunk(editor: &mut Editor) {
         staged,
         maps,
     };
-    editor.git_work.hunk_card = Some(HunkCard {
+    editor.git.work.hunk_card = Some(HunkCard {
         origin,
         repo,
-        git_view: editor.git_view,
+        git_view: editor.git.view,
         hunk,
         staged,
         index: index.saturating_add(1),
@@ -376,7 +376,7 @@ pub(super) fn preview_hunk(editor: &mut Editor) {
 /// (consuming it), else a full `git hunk` surface's origin, else the
 /// cursor's own buffer.
 fn take_hunk_target(editor: &mut Editor) -> HunkTarget {
-    if let Some(card) = editor.git_work.hunk_card.take() {
+    if let Some(card) = editor.git.work.hunk_card.take() {
         let same_doc = card.origin.buffer == editor.current()
             && editor
                 .docs
@@ -390,7 +390,7 @@ fn take_hunk_target(editor: &mut Editor) -> HunkTarget {
         let same_git = editor
             .git_context()
             .is_some_and(|context| context.repo == card.repo)
-            && editor.git_view == card.git_view;
+            && editor.git.view == card.git_view;
         if !same_git {
             return HunkTarget::Stale {
                 message: "git state changed — reopen the hunk preview",

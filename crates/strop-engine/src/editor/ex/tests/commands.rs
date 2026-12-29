@@ -122,14 +122,14 @@ fn empty_addresses_and_global_keep_the_project_literal_and_case() {
         (":/a.b/d<cr>", "start\nA.B first\nA.B last\nayb\n"),
     ] {
         let mut e = editor(original);
-        e.repeat.last_search = Some(crate::editor::LastSearch {
+        e.editing.repeat.last_search = Some(crate::editor::LastSearch {
             query: query.clone(),
             backward: false,
         });
         e.feed_text(keys);
         assert_eq!(text(&e), expected, "{keys}");
         assert_eq!(
-            e.repeat.last_search.as_ref().unwrap().query,
+            e.editing.repeat.last_search.as_ref().unwrap().query,
             query,
             "{keys}"
         );
@@ -165,7 +165,7 @@ fn ex_normal_abandons_what_the_keys_leave_open() {
         let mut e = editor("one\n");
         e.ex_normal(None, keys);
         assert_eq!(e.mode, Mode::Normal, "{keys}");
-        assert!(e.walker.is_ground(), "{keys}");
+        assert!(e.editing.walker.is_ground(), "{keys}");
         assert!(!e.cmdline.is_open(), "{keys}");
     }
 }

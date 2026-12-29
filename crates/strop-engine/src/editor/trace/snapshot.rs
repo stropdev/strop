@@ -33,11 +33,13 @@ impl Editor {
             return;
         }
         let capture_content = self.scheduler.trace_sink.capture_content();
-        self.io
+        self.files
+            .io
             .trace_documents
             .retain(|id, _| self.docs.get(*id).is_some());
         for (id, document) in self.docs.iter() {
             if self
+                .files
                 .io
                 .trace_documents
                 .insert(id, document.buf().trace_id())
@@ -91,14 +93,14 @@ impl Editor {
             &*self.scheduler.trace_sink,
             EventKind::State,
             &json!({
-                "mode":self.mode.chip(),"pending":pending_state(self),"walker":self.walker.display(),
-                "last_search":self.repeat.last_search.as_ref().map(|search|json!({
+                "mode":self.mode.chip(),"pending":pending_state(self),"walker":self.editing.walker.display(),
+                "last_search":self.editing.repeat.last_search.as_ref().map(|search|json!({
                     "pattern":capture_content.then(||search.query.source()),"backward":search.backward,
                     "whole_word":search.query.whole_word(),
                     "project":search.query.is_project()})),
                 "cursor":cursor,"documents":documents,"panes":self.panes,"layout":self.tabs.layout,"active_pane":self.active_pane,"tabs":self.tabs,
                 "view_rows":self.view_rows,"message":Some(self.message.as_str()),"should_quit":self.should_quit,
-                "picker":self.picker.as_ref().map(|glue|json!({"id":glue.id.0.get(),
+                "picker":self.picker.active.as_ref().map(|glue|json!({"id":glue.id.0.get(),
                     "request":glue.active.as_ref().map(|ticket|ticket.request.get()),"query":Some(glue.picker.input.text()),
                     "items":glue.picker.items.len(),"streaming":glue.picker.streaming})),
                 "config":self.config,

@@ -16,6 +16,7 @@ fn file_queries_are_smart_case_by_default_with_overrides() {
     ] {
         editor
             .picker
+            .active
             .as_mut()
             .unwrap()
             .picker
@@ -23,11 +24,12 @@ fn file_queries_are_smart_case_by_default_with_overrides() {
             .set_text(needle);
         editor.picker_input_changed();
         editor.wait_picker();
-        let picker = &editor.picker.as_ref().unwrap().picker;
+        let picker = &editor.picker.active.as_ref().unwrap().picker;
         assert_eq!(picker.rows.len(), rows, "{needle}: {:?}", picker.items);
     }
     editor
         .picker
+        .active
         .as_mut()
         .unwrap()
         .picker
@@ -35,7 +37,7 @@ fn file_queries_are_smart_case_by_default_with_overrides() {
         .set_text("case:sensitive MIXEDCASE");
     editor.picker_input_changed();
     editor.wait_picker();
-    let picker = &editor.picker.as_ref().unwrap().picker;
+    let picker = &editor.picker.active.as_ref().unwrap().picker;
     assert_eq!(picker.rows.len(), 1);
     assert_eq!(picker.current().unwrap().text, "MIXEDCASE.rs");
 }

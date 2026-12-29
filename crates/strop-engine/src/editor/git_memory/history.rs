@@ -103,7 +103,7 @@ pub(super) fn open(
     let Some(ticket) = editor.git_ticket(key) else {
         return;
     };
-    editor.log_requests.insert(
+    editor.git.log_requests.insert(
         doc,
         LogRequest {
             ticket: ticket.clone(),
@@ -122,8 +122,8 @@ pub(super) fn open(
     });
     let args = (ticket.clone(), file.clone().map(trace::NativePath), range);
     let client = editor.remote_client();
-    let tx = editor.git_tx.clone();
-    let clock = editor.git_work.clock.clone();
+    let tx = editor.git.tx.clone();
+    let clock = editor.git.work.clock.clone();
     let git = editor.git_service();
     let pager_ticket = ticket.clone();
     editor.launch_git_job(
@@ -172,6 +172,7 @@ pub(super) fn open(
 fn live_request(editor: &Editor, ticket: &Ticket<LogKey>) -> Option<LogRequest> {
     let doc = ticket.key.document;
     let request = editor
+        .git
         .log_requests
         .get(&doc)
         .filter(|request| request.ticket == *ticket)?;
@@ -201,7 +202,7 @@ pub(super) fn handle_page(editor: &mut Editor, ticket: Ticket<LogKey>, rows: Vec
         return;
     }
     let expected = editor.doc(doc).buf().revision();
-    if let Some(request) = editor.log_requests.get_mut(&doc) {
+    if let Some(request) = editor.git.log_requests.get_mut(&doc) {
         request.expected = expected;
         request.published = true;
     }
@@ -314,11 +315,12 @@ pub(super) fn handle_completion(editor: &mut Editor, completion: Completion<LogK
     let doc = completion.ticket.key.document;
     let live = live_request(editor, &completion.ticket);
     if editor
+        .git
         .log_requests
         .get(&doc)
         .is_some_and(|request| request.ticket == completion.ticket)
     {
-        editor.log_requests.remove(&doc);
+        editor.git.log_requests.remove(&doc);
         editor.scheduler.handles.remove(&completion.ticket.request);
     }
     let Some(request) = live else {

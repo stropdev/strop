@@ -69,6 +69,41 @@ struct Pending {
     step: Step,
 }
 
+/// Consolidated Git feature state (`#501`, RFC D3).
+pub(crate) struct GitState {
+    pub(crate) context: Option<strop_git::GitContext>,
+    pub(crate) view: strop_core::worker::WorkerId,
+    pub(crate) discovery: strop_core::worker::Load<crate::reducers::git::ContextKey>,
+    pub(crate) hunk_load: strop_core::worker::Load<crate::reducers::git::HunkKey>,
+    pub(crate) hunk_snapshot: Option<crate::reducers::git::HunkData>,
+    pub(crate) log_requests: HashMap<DocumentId, crate::reducers::git::LogRequest>,
+    pub(crate) card_request: Option<Ticket<crate::reducers::git::CardKey>>,
+    pub(crate) dive_requests: HashMap<DocumentId, Ticket<crate::reducers::git::DiveKey>>,
+    pub(crate) work: GitWork,
+    pub(crate) blame_card: Option<strop_git::memory::BlameCard>,
+    pub(crate) blame_gutters: HashMap<DocumentId, crate::reducers::git::BlameGutter>,
+    pub(crate) tx: super::git_memory::GitTx,
+}
+
+impl GitState {
+    pub(crate) fn new(tx: super::git_memory::GitTx) -> Self {
+        Self {
+            context: None,
+            view: strop_core::worker::WorkerId::new(0),
+            discovery: strop_core::worker::Load::Idle,
+            hunk_load: strop_core::worker::Load::Idle,
+            hunk_snapshot: None,
+            log_requests: HashMap::new(),
+            card_request: None,
+            dive_requests: HashMap::new(),
+            work: GitWork::default(),
+            blame_card: None,
+            blame_gutters: HashMap::new(),
+            tx,
+        }
+    }
+}
+
 /// The working tree's owned state: the mutation queue every git verb
 /// writes through, and request ownership for the status, commit and
 /// branch flows.
@@ -155,13 +190,13 @@ impl Editor {
     /// The Git service repositories are reached through (a replacement editor carries it
     /// over).
     pub fn git_service(&self) -> std::sync::Arc<dyn strop_git::port::Git> {
-        self.git_work.service.0.clone()
+        self.git.work.service.0.clone()
     }
 
     /// Install the Git service: the presentation passes the I/O crate's. Without one, no
     /// repository is found and every Git read is refused.
     pub fn set_git_service(&mut self, service: std::sync::Arc<dyn strop_git::port::Git>) {
-        self.git_work.service = Service(service);
+        self.git.work.service = Service(service);
     }
 
     /// The current buffer's status payload, when it is a status buffer.
@@ -185,7 +220,7 @@ impl Editor {
     fn working_repo(&mut self, what: &str) -> Option<RepoTarget> {
         let Some(context) = self.git_context() else {
             // discovery is a job: right after opening, it may not be back
-            self.message = if matches!(self.git_discovery, strop_core::worker::Load::Running(_)) {
+            self.message = if matches!(self.git.discovery, strop_core::worker::Load::Running(_)) {
                 "still looking for the repository — try again"
             } else {
                 "not a git repository"
@@ -256,7 +291,7 @@ impl Editor {
         if self.finishing {
             return;
         }
-        if let Some(running) = self.git_work.status.get_mut(&document) {
+        if let Some(running) = self.git.work.status.get_mut(&document) {
             running.again = true;
             return;
         }
@@ -276,7 +311,7 @@ impl Editor {
         }) else {
             return;
         };
-        self.git_work.status.insert(
+        self.git.work.status.insert(
             document,
             StatusRequest {
                 ticket: ticket.clone(),
@@ -293,7 +328,7 @@ impl Editor {
         let args = (ticket.clone(), expanded.clone());
         let workdir = repo.workdir().to_path_buf();
         let git = self.git_service();
-        let tx = self.git_tx.clone();
+        let tx = self.git.tx.clone();
         let snapshot_ticket = ticket.clone();
         self.launch_git_job(
             "git-status",
@@ -355,7 +390,8 @@ impl Editor {
     pub(crate) fn handle_status_snapshot(&mut self, ticket: Ticket<StatusKey>, data: StatusData) {
         let document = ticket.key.document;
         let owned = self
-            .git_work
+            .git
+            .work
             .status
             .get(&document)
             .is_some_and(|running| running.ticket == ticket);
@@ -376,7 +412,8 @@ impl Editor {
     ) {
         let document = completion.ticket.key.document;
         let Some(again) = self
-            .git_work
+            .git
+            .work
             .status
             .get(&document)
             .filter(|running| running.ticket == completion.ticket)
@@ -389,7 +426,7 @@ impl Editor {
             );
             return;
         };
-        self.git_work.status.remove(&document);
+        self.git.work.status.remove(&document);
         self.scheduler.handles.remove(&completion.ticket.request);
         if self.status_view_mut(document).is_none() {
             trace::services::rejected(&*self.scheduler.trace_sink, "git", "status buffer closed");
@@ -454,7 +491,7 @@ impl Editor {
         } else {
             anchor.land(view)
         };
-        self.git_work.summary = summary;
+        self.git.work.summary = summary;
         if let Err(error) = self.replace_system(document, &text) {
             trace::services::rejected(&*self.scheduler.trace_sink, "git", "status publish failed");
             self.message = format!("git status publish failed: {error}");
@@ -488,24 +525,26 @@ impl Editor {
 
     /// A closing document releases the status request it owned.
     pub(crate) fn revoke_git_work_for(&mut self, document: DocumentId) {
-        if let Some(running) = self.git_work.status.remove(&document) {
+        if let Some(running) = self.git.work.status.remove(&document) {
             self.cancel_git_worker(running.ticket.request, CancelReason::Dismissed);
         }
         if self
-            .git_work
+            .git
+            .work
             .pending
             .as_ref()
             .is_some_and(|pending| pending.document == document)
         {
-            self.git_work.pending = None;
+            self.git.work.pending = None;
         }
         if self
-            .git_work
+            .git
+            .work
             .hunk_card
             .as_ref()
             .is_some_and(|card| card.origin.buffer == document)
         {
-            self.git_work.hunk_card = None;
+            self.git.work.hunk_card = None;
         }
         self.commit_document_closing(document);
     }
@@ -516,17 +555,17 @@ impl Editor {
         let Some(Pending {
             document,
             step: Step::StageMarked { .. },
-        }) = &self.git_work.pending
+        }) = &self.git.work.pending
         else {
             return;
         };
         if key != Key::Char('s')
             || self.current() != *document
             || self.mode != super::Mode::Normal
-            || !self.walker.is_ground()
+            || !self.editing.walker.is_ground()
             || self.input_owner() != super::InputOwner::Document
         {
-            self.git_work.clear_pending_keys();
+            self.git.work.clear_pending_keys();
         }
     }
 
@@ -536,7 +575,7 @@ impl Editor {
         let Pending {
             document,
             step: Step::StageMarked { rel, prompt },
-        } = self.git_work.pending.as_ref()?
+        } = self.git.work.pending.as_ref()?
         else {
             return None;
         };
@@ -557,7 +596,8 @@ impl Editor {
     pub(crate) fn status_key(&mut self, key: Key) -> bool {
         let document = self.current();
         let pending = self
-            .git_work
+            .git
+            .work
             .pending
             .take()
             .filter(|pending| pending.document == document)
@@ -581,13 +621,13 @@ impl Editor {
             Action::Mutate { rel, op } => self.queue_status_mutation(rel, op),
             Action::Ask { prompt, step } => {
                 self.message = prompt;
-                self.git_work.pending = wait(step);
+                self.git.work.pending = wait(step);
             }
             Action::Await(step) => {
                 if let Step::StageMarked { prompt, .. } = &step {
                     self.message.clone_from(prompt);
                 }
-                self.git_work.pending = wait(step);
+                self.git.work.pending = wait(step);
             }
             Action::Commit { amend } => self.begin_commit(amend),
             Action::ToggleDiff(entry) => {
@@ -615,7 +655,7 @@ impl Editor {
                     None => OpenIntent::Switch { readonly: false },
                 };
                 let path = repo.workdir().join(&entry.rel);
-                self.git_work.unmerged_hint =
+                self.git.work.unmerged_hint =
                     (entry.section == strop_git::Section::Conflicts).then(|| path.clone());
                 self.push_jump();
                 self.request_open(path, intent);
@@ -635,7 +675,7 @@ impl Editor {
             kind: op.kind(),
             rel,
             repo,
-            git_view: self.git_view,
+            git_view: self.git.view,
         };
         if let MutationOp::StageFiles {
             skipped: Some(message),
@@ -644,7 +684,7 @@ impl Editor {
         {
             self.message.clone_from(message);
         }
-        self.git_work.mutations.push_back(GitMutation { key, op });
+        self.git.work.mutations.push_back(GitMutation { key, op });
         self.pump_git_mutations();
     }
 

@@ -24,7 +24,7 @@ impl Editor {
     /// tape is replay-safe: the tape then holds neither the wake nor its drain, and replay never
     /// reads the live queue to decide (it has no watcher).
     pub fn notify_wake_is_noop(&self) -> bool {
-        !self.tape.is_replay() && self.notify.queue.is_idle()
+        !self.tape.is_replay() && self.files.notify.queue.is_idle()
     }
 
     /// Apply registration before hints from the same drain. A hint
@@ -36,7 +36,7 @@ impl Editor {
         // modes rather than guessing from Completion::Notify.
         let (records, queue_rescan) = match self
             .tape
-            .observe_owned("notify.drain", &(), || self.notify.queue.drain())
+            .observe_owned("notify.drain", &(), || self.files.notify.queue.drain())
         {
             Ok(drained) => drained,
             Err(error) => {
@@ -70,7 +70,7 @@ impl Editor {
                 Record::Boundary { subscription, .. } => *subscription,
                 Record::Settled(_) => continue,
             };
-            if Some(record_subscription) == self.notify.subscription {
+            if Some(record_subscription) == self.files.notify.subscription {
                 match record {
                     Record::Hints { hints: batch, .. } => hints.extend(batch),
                     Record::Overflow { .. } => rescan = true,
@@ -82,7 +82,7 @@ impl Editor {
                 }
                 continue;
             }
-            if self.notify.subscribing() {
+            if self.files.notify.subscribing() {
                 // The local subscribe settle has not landed yet; defer so
                 // the raced hints apply in order once identity exists.
                 deferred.push(record);
@@ -90,7 +90,7 @@ impl Editor {
             // Otherwise: a dead generation's late events never act.
         }
         if !deferred.is_empty() {
-            self.notify.queue.requeue_front(deferred);
+            self.files.notify.queue.requeue_front(deferred);
         }
         if hints.iter().any(|hint| hint.path.is_empty()) {
             // A replacement at the same root name is a new incarnation,
@@ -98,7 +98,7 @@ impl Editor {
             self.retire_warm_discovery();
             let port = self.scheduler.port();
             port.retire_root(&self.cwd);
-            port.watching(&self.cwd, self.notify.push_coverage());
+            port.watching(&self.cwd, self.files.notify.push_coverage());
             rescan = true;
         }
         if rescan {
@@ -113,7 +113,7 @@ impl Editor {
     /// Only the first outcome ends the ticket. A later failure is the
     /// loss of a running service: drop coverage and rescan.
     fn notify_settled(&mut self, outcome: Outcome<SubscribedScope>) {
-        if let Some(id) = self.notify.starting.take() {
+        if let Some(id) = self.files.notify.starting.take() {
             // settle drops a job's handle. On readiness the service still
             // needs it; dropping it now would stop the poll loop.
             let actor = self.scheduler.handles.remove(&id);
@@ -121,24 +121,25 @@ impl Editor {
                 return;
             }
             if matches!(outcome, Outcome::Success(_)) {
-                self.notify.actor = actor;
+                self.files.notify.actor = actor;
             }
-        } else if !self.notify.push_coverage() || !matches!(outcome, Outcome::Failed { .. }) {
+        } else if !self.files.notify.push_coverage() || !matches!(outcome, Outcome::Failed { .. }) {
             return; // Only loss of a live watch can follow a settlement.
         }
         match outcome {
             Outcome::Success(settled) => {
-                self.notify.subscription = Some(settled.subscription);
-                self.notify.root = Some(settled.root);
-                self.notify
+                self.files.notify.subscription = Some(settled.subscription);
+                self.files.notify.root = Some(settled.root);
+                self.files
+                    .notify
                     .queue
                     .set_owned_trace(settled.owned_trace.map(|path| (settled.subscription, path)));
             }
             Outcome::Failed { failure, .. } => {
-                self.notify.actor = None;
-                let watched = self.notify.subscription.take().is_some();
-                self.notify.root = None;
-                self.notify.queue.set_owned_trace(None);
+                self.files.notify.actor = None;
+                let watched = self.files.notify.subscription.take().is_some();
+                self.files.notify.root = None;
+                self.files.notify.queue.set_owned_trace(None);
                 self.message = format!(
                     "filesystem notifications unavailable: {}; freshness is on demand",
                     failure.message
@@ -151,7 +152,7 @@ impl Editor {
         }
         self.scheduler
             .port()
-            .watching(&self.cwd, self.notify.push_coverage());
+            .watching(&self.cwd, self.files.notify.push_coverage());
     }
 
     /// Hints against open state: every named document is observed by the
@@ -208,7 +209,12 @@ impl Editor {
             {
                 git_touched = true;
             }
-            let canonical = self.notify.root.as_ref().map(|root| root.join(&relative));
+            let canonical = self
+                .files
+                .notify
+                .root
+                .as_ref()
+                .map(|root| root.join(&relative));
             let bound = [Some(absolute.as_path()), canonical.as_deref()]
                 .into_iter()
                 .flatten()
@@ -346,8 +352,8 @@ impl Editor {
     /// An observation can beat the receipt for the rename it observed. Once
     /// that store has settled, read afresh against the resulting baseline.
     pub(in crate::editor) fn notify_save_settled(&mut self, document: DocumentId) {
-        if !self.notify.reloading.contains_key(&document)
-            && self.notify.reload_again.remove(&document)
+        if !self.files.notify.reloading.contains_key(&document)
+            && self.files.notify.reload_again.remove(&document)
         {
             self.request_notify_reload(document);
         }
@@ -359,8 +365,8 @@ impl Editor {
         if self.finishing {
             return;
         }
-        if self.notify.reloading.contains_key(&document) {
-            self.notify.reload_again.insert(document);
+        if self.files.notify.reloading.contains_key(&document) {
+            self.files.notify.reload_again.insert(document);
             return;
         }
         let Some(document_ref) = self.docs.get(document) else {
@@ -398,10 +404,10 @@ impl Editor {
             key: key.clone(),
         };
         let path = key.path.clone();
-        self.notify.reloads.insert(request, key);
-        self.notify.reloading.insert(document, request);
-        let local = self.filesystem.local().clone();
-        let tx = self.io.tx.clone();
+        self.files.notify.reloads.insert(request, key);
+        self.files.notify.reloading.insert(document, request);
+        let local = self.files.filesystem.local().clone();
+        let tx = self.files.io.tx.clone();
         let recorded = ticket.key.clone();
         let job = crate::effect::EngineJob::worker(
             "notify.reload",
@@ -428,19 +434,19 @@ impl Editor {
         if !self.end_engine_ticket(request, &completion.outcome) {
             return;
         }
-        if self.notify.reloads.get(&request) != Some(&completion.ticket.key) {
+        if self.files.notify.reloads.get(&request) != Some(&completion.ticket.key) {
             return;
         }
-        self.notify.reloads.remove(&request);
+        self.files.notify.reloads.remove(&request);
         let key = completion.ticket.key;
-        self.notify.reloading.remove(&key.document);
-        if self.io.save_pending_for(key.document) {
+        self.files.notify.reloading.remove(&key.document);
+        if self.files.io.save_pending_for(key.document) {
             // The file may already be ours, but the buffer still has the old
             // stamp. Publishing now would advance its revision under :wq.
-            self.notify.reload_again.insert(key.document);
+            self.files.notify.reload_again.insert(key.document);
             return;
         }
-        let reobserve = self.notify.reload_again.remove(&key.document);
+        let reobserve = self.files.notify.reload_again.remove(&key.document);
         let Some(document) = self.docs.get(key.document) else {
             return;
         };

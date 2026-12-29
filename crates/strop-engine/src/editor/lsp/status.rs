@@ -71,7 +71,7 @@ impl Editor {
             resource: &key.path,
             target: &key.target,
         });
-        let servers = self.lsp_servers.iter().map(|server| LspStatus {
+        let servers = self.lsp_state.servers.iter().map(|server| LspStatus {
             phase: if server.ready {
                 LspPhase::Ready
             } else {
@@ -110,7 +110,12 @@ impl Editor {
         name: &str,
         reason: &str,
     ) -> bool {
-        let Some(owner) = self.lsp_servers.iter().find(|owner| owner.id == server) else {
+        let Some(owner) = self
+            .lsp_state
+            .servers
+            .iter()
+            .find(|owner| owner.id == server)
+        else {
             return false;
         };
         let failure = LspFailure {
@@ -132,7 +137,12 @@ impl Editor {
     /// A Ready event retires both this server's failure and an older server
     /// failure for the same resource. Other workspaces keep their failures.
     pub(super) fn clear_lsp_failure(&mut self, server: ServerId) {
-        let Some(owner) = self.lsp_servers.iter().find(|owner| owner.id == server) else {
+        let Some(owner) = self
+            .lsp_state
+            .servers
+            .iter()
+            .find(|owner| owner.id == server)
+        else {
             return;
         };
         let language = owner.language.clone();
@@ -149,7 +159,11 @@ impl Editor {
     /// fail the same way again: its refusal stands until the user acts.
     /// Remote servers ride their connection's own recovery.
     pub(super) fn lsp_restart_plan(&self, server: ServerId) -> Option<RestartPlan> {
-        let owner = self.lsp_servers.iter().find(|owner| owner.id == server)?;
+        let owner = self
+            .lsp_state
+            .servers
+            .iter()
+            .find(|owner| owner.id == server)?;
         if !owner.ready || owner.target != Filesystem::Local {
             return None;
         }

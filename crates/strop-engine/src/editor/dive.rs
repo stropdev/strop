@@ -24,11 +24,16 @@ impl Editor {
     /// off, Enter stays inert in normal mode.
     pub(crate) fn dive_from_blame(&mut self) -> bool {
         let key = self.current();
-        match self.blame_gutters.get(&key) {
+        match self.git.blame_gutters.get(&key) {
             None => false,
             Some(_) if self.blame_gutter_for(self.current()).is_some() => {
                 let line = self.buf().line_of(self.head());
-                match self.blame_gutters.get(&key).and_then(|g| g.lines.get(line)) {
+                match self
+                    .git
+                    .blame_gutters
+                    .get(&key)
+                    .and_then(|g| g.lines.get(line))
+                {
                     Some(bl) => {
                         let commit = (!bl.is_uncommitted()).then(|| bl.sha.clone());
                         self.navigate_blame(commit);
@@ -87,13 +92,13 @@ impl Editor {
     /// (and cancelling) any earlier one, then launch the native fetch.
     pub(super) fn register_dive(&mut self, key: DiveKey) {
         let doc = key.document;
-        if let Some(old) = self.dive_requests.remove(&doc) {
+        if let Some(old) = self.git.dive_requests.remove(&doc) {
             self.cancel_git_worker(old.request, CancelReason::Superseded);
         }
         let Some(ticket) = self.git_ticket(key) else {
             return;
         };
-        self.dive_requests.insert(doc, ticket.clone());
+        self.git.dive_requests.insert(doc, ticket.clone());
         self.trace_record(strop_core::trace::EventKind::JobStarted, || {
             serde_json::json!({
                 "service":"git","request":"dive",

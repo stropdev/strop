@@ -12,7 +12,7 @@ use super::{Editor, PreparedPicker, Surface};
 impl Editor {
     /// Commit the picker's layout at the admitted view boundary.
     pub(super) fn prepare_picker(&self, geometry: ViewGeometry) -> Option<PreparedPicker> {
-        let glue = self.picker.as_ref()?;
+        let glue = self.picker.active.as_ref()?;
         Some(crate::view::geometry::prepare_picker(
             &glue.picker,
             geometry,

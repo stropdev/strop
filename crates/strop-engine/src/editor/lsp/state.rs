@@ -104,6 +104,9 @@ pub(crate) struct LspState {
     pub failures: Vec<super::status::LspFailure>,
     /// Automatic restarts per workspace scope (plan 0092 §2.4).
     pub restarts: Vec<super::status::Restart>,
+    /// LSP server pool (0014 wave 2): one client per (workspace root, server).
+    pub servers: Vec<crate::reducers::lsp::LspServer>,
+    pub hover_card: Option<super::hover::HoverCard>,
 }
 
 impl LspState {
@@ -121,6 +124,8 @@ impl LspState {
             attach: AttachState::new(events),
             failures: Vec::new(),
             restarts: Vec::new(),
+            servers: Vec::new(),
+            hover_card: None,
         }
     }
 }
@@ -130,7 +135,8 @@ impl Editor {
         &self,
         server: ServerId,
     ) -> Option<Arc<dyn LspClient>> {
-        self.lsp_servers
+        self.lsp_state
+            .servers
             .iter()
             .find(|s| s.id == server)
             .and_then(|s| s.client.clone())
@@ -275,7 +281,7 @@ impl Editor {
         self.lsp_state.jump_contexts.remove(&document);
         self.diagnostics.remove(document);
         if !self.docs.is_empty() && document == self.current() {
-            self.hover_card = None;
+            self.lsp_state.hover_card = None;
         }
         // Model owner removal happens in both modes; only the native
         // didClose notification is gated.
@@ -283,6 +289,7 @@ impl Editor {
             self.analysis.symbols.closed(document);
             if self
                 .picker
+                .active
                 .as_ref()
                 .and_then(|glue| glue.document_symbols)
                 .is_some_and(|owner| owner.document == document)
@@ -298,7 +305,7 @@ impl Editor {
         }
         if self.lsp_state.hover.is_some_and(|r| r.document == document) {
             self.cancel_pending_hover();
-            self.hover_card = None;
+            self.lsp_state.hover_card = None;
         }
         if self
             .lsp_state
@@ -309,6 +316,7 @@ impl Editor {
         }
         if self
             .picker
+            .active
             .as_ref()
             .and_then(|p| p.lsp_context)
             .is_some_and(|c| c.stamp.document == document)
@@ -759,8 +767,8 @@ impl Editor {
         self.lsp_state
             .jump_contexts
             .retain(|_, context| context.server != server);
-        if let Some(index) = self.lsp_servers.iter().position(|s| s.id == server) {
-            let connection = self.lsp_servers.remove(index);
+        if let Some(index) = self.lsp_state.servers.iter().position(|s| s.id == server) {
+            let connection = self.lsp_state.servers.remove(index);
             if let Some(client) = connection.client {
                 self.lsp_retire_client(server, client);
             }

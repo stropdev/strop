@@ -61,7 +61,10 @@ fn command_and_picker_fields_paste_from_the_installed_source() {
     let mut e = editor_with(Outcome::Success("clip".into()));
     e.open_picker(strop_picker::Listing::Buffers);
     paste(&mut e, "<c-r>+");
-    assert_eq!(e.picker.as_ref().unwrap().picker.input.text(), "clip");
+    assert_eq!(
+        e.picker.active.as_ref().unwrap().picker.input.text(),
+        "clip"
+    );
     assert_eq!(e.buf().text(), "doc\n");
 }
 

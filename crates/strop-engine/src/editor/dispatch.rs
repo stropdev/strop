@@ -20,21 +20,21 @@ impl Editor {
         if self.picker_open() {
             return InputOwner::Picker;
         }
-        if self.recovery.offer.is_some() {
+        if self.files.recovery.offer.is_some() {
             return InputOwner::RecoveryOffer;
         }
-        if self.hover_card.is_some() {
+        if self.lsp_state.hover_card.is_some() {
             return InputOwner::HoverCard;
         }
-        if self.git_work.hunk_card.is_some() {
+        if self.git.work.hunk_card.is_some() {
             return InputOwner::HunkCard;
         }
-        if self.blame_card.is_some() || self.card_request.is_some() {
+        if self.git.blame_card.is_some() || self.git.card_request.is_some() {
             return InputOwner::BlameCard;
         }
         // The undo browser owns keys only while its buffer is live and
         // current (the stale-state guard stays in feed_undo_browser).
-        if self.places.undo_browser.as_ref().is_some_and(|ub| {
+        if self.editing.places.undo_browser.as_ref().is_some_and(|ub| {
             self.docs
                 .get(ub.browser)
                 .is_some_and(|d| d.buf().name.as_deref() == Some("undo tree"))
@@ -61,7 +61,7 @@ impl Editor {
                 if key == Key::Enter {
                     self.open_hover_document();
                 } else {
-                    self.hover_card = None;
+                    self.lsp_state.hover_card = None;
                 }
             }
             InputOwner::HunkCard => super::git::feed_hunk_card(self, key),
@@ -97,7 +97,7 @@ impl Editor {
     /// forwarding path).
     fn dismiss_overlay(&mut self, owner: InputOwner) {
         match owner {
-            InputOwner::HoverCard => self.hover_card = None,
+            InputOwner::HoverCard => self.lsp_state.hover_card = None,
             InputOwner::HunkCard => self.close_hunk_card(),
             InputOwner::BlameCard => {
                 let _ = self.dismiss_card_authority();
@@ -129,7 +129,10 @@ mod tests {
             .fixture_set_hover_card(Some("late docs".into()))
             .unwrap();
         editor.feed_text("host");
-        assert_eq!(editor.picker.as_ref().unwrap().picker.input.text(), "host");
+        assert_eq!(
+            editor.picker.active.as_ref().unwrap().picker.input.text(),
+            "host"
+        );
     }
 
     #[test]
@@ -139,9 +142,12 @@ mod tests {
         e.fixture_set_hover_card(Some("late docs".into())).unwrap();
         e.feed(strop_core::frontend_input::Key::Esc);
         assert_eq!(e.mode, Mode::Normal, "esc landed through the overlay");
-        assert!(e.hover_card.is_none());
+        assert!(e.lsp_state.hover_card.is_none());
         e.fixture_set_hover_card(Some("docs".into())).unwrap();
         e.feed(strop_core::frontend_input::Key::Char('j'));
-        assert!(e.hover_card.is_none(), "normal mode: the key dismisses");
+        assert!(
+            e.lsp_state.hover_card.is_none(),
+            "normal mode: the key dismisses"
+        );
     }
 }

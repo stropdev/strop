@@ -32,7 +32,7 @@ fn named_delete_keeps_a_reopenable_jump_not_a_remembered_view() {
     );
     e.open_jumps_picker();
     e.wait_picker();
-    let picker = &e.picker.as_ref().unwrap().picker;
+    let picker = &e.picker.active.as_ref().unwrap().picker;
     let row = picker.jump_row(picker.rows[picker.selected].item).unwrap();
     assert_eq!(
         (&*row.lead, &*row.name, row.line),

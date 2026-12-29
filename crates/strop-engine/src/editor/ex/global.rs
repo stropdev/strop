@@ -294,7 +294,7 @@ pub(crate) fn ex_global(editor: &mut Editor, call: &ExCall<'_>) {
         .filter(|line| matching[line - first] != invert)
         .map(|line| (buf.line_start(line), buf.line_end(line)))
         .collect();
-    editor.repeat.last_search = Some(crate::editor::LastSearch {
+    editor.editing.repeat.last_search = Some(crate::editor::LastSearch {
         query,
         backward: false,
     });
@@ -397,23 +397,23 @@ pub(crate) fn ex_normal(editor: &mut Editor, range: Option<(usize, usize)>, keys
 
 /// One run of typed keys, grounded afterwards.
 fn type_normal(editor: &mut Editor, keys: &[Key]) {
-    let depth = editor.repeat.macro_depth;
+    let depth = editor.editing.repeat.macro_depth;
     if depth >= 64 {
         editor.message = ":normal recursion too deep".into();
         return;
     }
-    editor.repeat.macro_depth = depth + 1;
+    editor.editing.repeat.macro_depth = depth + 1;
     for key in keys {
         if editor.should_quit {
             break;
         }
         editor.feed(*key);
     }
-    editor.repeat.macro_depth = depth;
+    editor.editing.repeat.macro_depth = depth;
     if editor.cmdline.is_open() {
         editor.cancel_cmdline();
     }
-    if editor.mode != Mode::Normal || !editor.walker.is_ground() {
+    if editor.mode != Mode::Normal || !editor.editing.walker.is_ground() {
         let message = std::mem::take(&mut editor.message);
         editor.feed(Key::Esc);
         if editor.mode != Mode::Normal {

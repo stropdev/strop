@@ -32,14 +32,14 @@ pub(crate) use routing::document_symbol_items;
 
 impl Editor {
     pub(crate) fn open_hover_document(&mut self) {
-        let Some(card) = self.hover_card.take() else {
+        let Some(card) = self.lsp_state.hover_card.take() else {
             return;
         };
         let mut document =
             super::Document::documentation(strop_core::Buffer::from_text(&card.page));
         document.set_return_point(self.jump_record());
         let Ok(id) = self.insert_document(document) else {
-            self.hover_card = Some(card);
+            self.lsp_state.hover_card = Some(card);
             self.message = "document identity space exhausted".into();
             return;
         };
@@ -156,7 +156,7 @@ impl Editor {
         let admitted = self.request_save_document(document, None, force, close);
         if let Some(warning) = warning {
             if admitted {
-                self.io.format_warnings.insert(document, warning);
+                self.files.io.format_warnings.insert(document, warning);
             } else {
                 self.message
                     .push_str(&format!(" — format warning: {warning}"));

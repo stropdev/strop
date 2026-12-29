@@ -227,7 +227,7 @@ fn keys_step_through_tab_pages() {
     assert_eq!(current(&e), 2);
     e.feed_text("9gt");
     assert_eq!(e.message(), "no tab 9");
-    assert!(e.walker.is_ground());
+    assert!(e.editing.walker.is_ground());
 }
 
 #[test]

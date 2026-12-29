@@ -37,7 +37,7 @@ impl Editor {
         if self.docs.is_empty() || self.finishing {
             return;
         }
-        let Some(context) = self.git.clone() else {
+        let Some(context) = self.git.context.clone() else {
             return; // discovery pending (or honestly not a repo)
         };
         let doc = self.current();
@@ -100,9 +100,9 @@ impl Editor {
             revision,
             file: file.clone(),
             repo: context.repo.clone(),
-            git_view: self.git_view,
+            git_view: self.git.view,
         };
-        if self.hunk_load.covers(&key) {
+        if self.git.hunk_load.covers(&key) {
             return; // running for this key, or a settled snapshot for it
         }
         let snapshot = document.buf().snapshot();
@@ -115,7 +115,7 @@ impl Editor {
         let Some(ticket) = self.git_ticket(key) else {
             return;
         };
-        self.hunk_load = Load::Running(ticket.clone());
+        self.git.hunk_load = Load::Running(ticket.clone());
         self.scheduler.admitted.hunks += 1;
         self.trace_record(strop_core::trace::EventKind::JobStarted, || {
             serde_json::json!({
@@ -223,7 +223,7 @@ impl Editor {
     /// worker's late result — success, failure or the synthetic
     /// `Cancelled` — is rejected: it no longer owns the view.
     pub(crate) fn cancel_hunk_owner(&mut self) {
-        let running = match &self.hunk_load {
+        let running = match &self.git.hunk_load {
             Load::Running(ticket) => Some(ticket.request),
             _ => None,
         };
@@ -231,8 +231,8 @@ impl Editor {
             self.cancel_git_worker(request, CancelReason::Superseded);
         }
         self.cancel_hunk_command();
-        self.hunk_load = Load::Idle;
-        self.hunk_snapshot = None;
+        self.git.hunk_load = Load::Idle;
+        self.git.hunk_snapshot = None;
         // A watcher can revoke even an empty or in-flight diff without
         // changing any stamped input. Preparation owes the gutter a retry.
         self.view.frame_stamp = None;
@@ -240,7 +240,8 @@ impl Editor {
 
     pub(super) fn take_hunk_command(&mut self, request: WorkerId) -> Option<PendingHunk> {
         let pending = self
-            .git_work
+            .git
+            .work
             .pending_hunk
             .take_if(|p| p.request == request)?;
         (self.view_is_live()
@@ -252,11 +253,11 @@ impl Editor {
     }
 
     pub(super) fn cancel_hunk_command(&mut self) {
-        self.git_work.pending_hunk = None;
+        self.git.work.pending_hunk = None;
     }
 
     pub(super) fn close_hunk_card(&mut self) {
-        self.git_work.hunk_card = None;
+        self.git.work.hunk_card = None;
     }
 
     /// Sparse iteration of the live document's changed lines with
@@ -290,7 +291,7 @@ impl Editor {
         use strop_core::worker::Load;
         let current = self.current();
         let revision = self.buf().revision();
-        match (&self.hunk_load, &self.hunk_snapshot) {
+        match (&self.git.hunk_load, &self.git.hunk_snapshot) {
             (Load::Ready(key), Some(data))
                 if key.document == current && key.revision == revision =>
             {
@@ -313,7 +314,7 @@ impl Editor {
 
     /// Hold a line history until the hunk snapshot of this revision lands.
     pub(crate) fn hold_lines(&mut self, rows: (usize, usize)) {
-        self.git_work.held = Some(git_memory::HeldLines {
+        self.git.work.held = Some(git_memory::HeldLines {
             document: self.current(),
             revision: self.buf().revision(),
             rows,
@@ -324,48 +325,48 @@ impl Editor {
     /// A hunk snapshot settled: finish the held request when it is for this
     /// buffer revision, drop it with a message when the buffer moved on.
     pub(crate) fn release_held_lines(&mut self) {
-        let Some(held) = self.git_work.held else {
+        let Some(held) = self.git.work.held else {
             return;
         };
         let same = !self.docs.is_empty()
             && self.current() == held.document
             && self.buf().revision() == held.revision;
         if !same {
-            self.git_work.held = None;
+            self.git.work.held = None;
             self.message = "buffer changed — line history dropped".into();
             return;
         }
         let lines = match self.head_lines(held.rows) {
             git_memory::HeadLines::Pending => return,
             git_memory::HeadLines::Refused(reason) => {
-                self.git_work.held = None;
+                self.git.work.held = None;
                 self.message = reason;
                 return;
             }
             git_memory::HeadLines::Ready(lines) => lines,
         };
-        self.git_work.held = None;
+        self.git.work.held = None;
         git_memory::open_history_at(self, lines);
     }
 
     /// A ready result is not necessarily current between an edit and the
     /// next view preparation. Never lend stale blocks to actions or paint.
     pub(super) fn unmerged(&self) -> Option<&Arc<git_memory::Unmerged>> {
-        let Load::Ready(key) = &self.hunk_load else {
+        let Load::Ready(key) = &self.git.hunk_load else {
             return None;
         };
         if !self.hunk_key_current(key) || key.repo.is_remote() {
             return None;
         }
-        self.hunk_snapshot.as_ref()?.unmerged.as_ref()
+        self.git.hunk_snapshot.as_ref()?.unmerged.as_ref()
     }
 
     /// `]c` / `[c`: walk changed rows, or hunk starts and conflict openers
     /// in an unmerged file. An explicit command retries a failed diff.
     pub(crate) fn jump_hunk(&mut self, forward: bool) {
-        self.hunk_load.retry_failed();
+        self.git.hunk_load.retry_failed();
         self.refresh_hunks();
-        if let Load::Running(ticket) = &self.hunk_load {
+        if let Load::Running(ticket) = &self.git.hunk_load {
             let request = ticket.request;
             AfterDiff::Jump { forward }.hold(self, request);
             return;

@@ -68,13 +68,15 @@ impl Editor {
             )
             .chain(
                 self.picker
+                    .active
                     .iter_mut()
-                    .chain(self.retained_search.iter_mut())
+                    .chain(self.picker.retained_search.iter_mut())
                     .filter_map(|glue| glue.search.as_mut())
                     .map(|context| &mut context.origin),
             )
             .chain(
-                self.directories
+                self.files
+                    .directories
                     .views
                     .values_mut()
                     .map(|saved| &mut saved.record),

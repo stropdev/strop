@@ -78,20 +78,25 @@ impl Editor {
     /// The load worker's completion hands the fresh store contents here;
     /// every surface action is read-before-act.
     pub(crate) fn finish_recovery_load(&mut self, stored: Option<super::StoredCohort>) {
-        let intent = self.recovery.intent.take().unwrap_or(SurfaceIntent::List);
+        let intent = self
+            .files
+            .recovery
+            .intent
+            .take()
+            .unwrap_or(SurfaceIntent::List);
         // the read can land after the last document closed (`:q` while
         // the startup read is in flight): there is no file to offer a
         // draft for and no pane to show a surface in
         let live = !self.docs.is_empty();
-        if std::mem::take(&mut self.recovery.reading_prior) {
-            self.recovery.prior = stored.clone().map(Inherited::adopt).unwrap_or_default();
+        if std::mem::take(&mut self.files.recovery.reading_prior) {
+            self.files.recovery.prior = stored.clone().map(Inherited::adopt).unwrap_or_default();
             // the file the session opened with may have been waiting
             if live {
                 self.recovery_offer_for(self.current());
             }
             self.recovery_after_event();
         }
-        self.recovery.loaded = stored;
+        self.files.recovery.loaded = stored;
         if !live {
             return;
         }
@@ -108,6 +113,7 @@ impl Editor {
         let mut notes = Vec::new();
         // an earlier session's document ids name nothing live here
         let inherited = self
+            .files
             .recovery
             .prior
             .iter()
@@ -135,7 +141,7 @@ impl Editor {
         let state = match &record.origin {
             DraftOrigin::Scratch { .. } => RowState::Scratch,
             DraftOrigin::RemoteFile { .. } => RowState::Remote,
-            DraftOrigin::LocalFile { path, .. } => match self.filesystem.local().stat(path) {
+            DraftOrigin::LocalFile { path, .. } => match self.files.filesystem.local().stat(path) {
                 Ok(stat) => {
                     let observed = record.source;
                     let now = super::record::SourceObservation {
@@ -163,7 +169,7 @@ impl Editor {
     /// explicit act through `:w {path}` and its existing conflict rules;
     /// nothing here writes, recreates or reconnects anything.
     fn recovery_restore(&mut self, index: usize) {
-        let restored = self.recovery.loaded.as_ref().and_then(|cohort| {
+        let restored = self.files.recovery.loaded.as_ref().and_then(|cohort| {
             let record = cohort.header.records.get(index)?;
             match &record.snapshot {
                 Snapshot::OverBound { bytes } => {
@@ -224,13 +230,13 @@ impl Editor {
     /// A deliberate discard (0056 AR04 §5): explicit user intent, not
     /// transport/window loss — the republication drops the record's bytes.
     fn recovery_discard(&mut self, index: usize) {
-        let Some(cohort) = self.recovery.loaded.take() else {
+        let Some(cohort) = self.files.recovery.loaded.take() else {
             self.message = "no durable recovery checkpoint to discard from".into();
             return;
         };
         if index >= cohort.header.records.len() {
             let total = cohort.header.records.len();
-            self.recovery.loaded = Some(cohort);
+            self.files.recovery.loaded = Some(cohort);
             self.message = format!(
                 "no recovery record #{} — the durable checkpoint has {total} record(s)",
                 index + 1
@@ -285,7 +291,7 @@ impl Editor {
         }
 
         text.push_str("\n[records]\n");
-        match &self.recovery.loaded {
+        match &self.files.recovery.loaded {
             None => text.push_str("  no durable checkpoint\n"),
             Some(cohort) if cohort.header.records.is_empty() => {
                 text.push_str("  the durable checkpoint holds no drafts\n")
@@ -319,7 +325,7 @@ impl Editor {
             .iter()
             .filter(|(id, doc)| {
                 self.recovery_doc_eligible(doc)
-                    && self.recovery.durable.get(id) != Some(&doc.buf().revision())
+                    && self.files.recovery.durable.get(id) != Some(&doc.buf().revision())
             })
             .map(|(_, doc)| {
                 format!(
@@ -359,14 +365,15 @@ impl Editor {
         if !self.recovery_persistent() {
             return;
         }
-        self.recovery.reading_prior = true;
+        self.files.recovery.reading_prior = true;
         self.request_recovery_load(SurfaceIntent::Startup);
     }
 
     /// A file just opened (or the startup read just landed): offer its
     /// earlier-session draft, vim `ATTENTION` style.
     pub(crate) fn recovery_offer_for(&mut self, document: strop_core::id::DocumentId) {
-        if self.recovery.offer.is_some() || self.docs.is_empty() || self.current() != document {
+        if self.files.recovery.offer.is_some() || self.docs.is_empty() || self.current() != document
+        {
             return;
         }
         let doc = self.doc(document);
@@ -377,14 +384,14 @@ impl Editor {
             return;
         };
         let canonical = doc.buf().file_identity();
-        let Some(draft) = self.recovery.prior.iter().position(|draft| {
+        let Some(draft) = self.files.recovery.prior.iter().position(|draft| {
             !draft.declined && draft.text.is_some() && draft.is_for(path, canonical)
         }) else {
             return;
         };
         // Compare the observation the draft's session made with the bytes
         // just read — no extra stat on the input path.
-        let observed = self.recovery.prior[draft].record.source;
+        let observed = self.files.recovery.prior[draft].record.source;
         let source_changed = observed.is_none_or(|observed| {
             observed.len != doc.buf().len_bytes() as u64
                 || doc
@@ -395,7 +402,7 @@ impl Editor {
         });
         let revision = doc.buf().revision();
         let comparison = super::comparison::start(self, document, revision, draft);
-        self.recovery.offer = Some(Offer {
+        self.files.recovery.offer = Some(Offer {
             document,
             draft,
             revision,
@@ -406,8 +413,8 @@ impl Editor {
 
     /// The offer card's content, while one is open.
     pub fn recovery_offer(&self) -> Option<RecoveryOffer> {
-        let offer = self.recovery.offer?;
-        let draft = self.recovery.prior.get(offer.draft)?;
+        let offer = self.files.recovery.offer?;
+        let draft = self.files.recovery.prior.get(offer.draft)?;
         let path = match &draft.record.origin {
             DraftOrigin::LocalFile { path, .. } => path
                 .strip_prefix(&self.cwd)
@@ -434,6 +441,7 @@ impl Editor {
     /// A pending comparison cannot outlive the draft index it describes.
     pub(super) fn dismiss_recovery_offer(&mut self) {
         if let Some(request) = self
+            .files
             .recovery
             .offer
             .take()
@@ -447,7 +455,7 @@ impl Editor {
     /// The offer owns every key until answered; other keys are refused
     /// with the choices, so nothing edits the file behind the question.
     pub(crate) fn feed_recovery_offer(&mut self, key: strop_core::frontend_input::Key) {
-        let Some(offer) = self.recovery.offer else {
+        let Some(offer) = self.files.recovery.offer else {
             return;
         };
         let Some(choice) = Choice::from_key(key) else {
@@ -468,7 +476,7 @@ impl Editor {
         match choice {
             Choice::Recover => self.recover_into(offer),
             Choice::ReadOnly => {
-                self.recovery.prior[offer.draft].declined = true;
+                self.files.recovery.prior[offer.draft].declined = true;
                 if let Some(doc) = self.docs.get_mut(offer.document) {
                     doc.meta().set_readonly(strop_core::ReadonlyReason::Command);
                 }
@@ -477,12 +485,12 @@ impl Editor {
                         .into();
             }
             Choice::Delete => {
-                let record = self.recovery.prior[offer.draft].record.clone();
+                let record = self.files.recovery.prior[offer.draft].record.clone();
                 self.forget_prior_draft(&record);
                 self.message = "deleted the recovery draft — its bytes are gone".into();
             }
             Choice::EditAnyway => {
-                self.recovery.prior[offer.draft].declined = true;
+                self.files.recovery.prior[offer.draft].declined = true;
                 self.message =
                     "editing the file on disk — the draft is kept; :recover lists it".into();
             }
@@ -493,10 +501,10 @@ impl Editor {
     /// so `u` returns to the file on disk. Nothing is written; `:w` saves
     /// through the normal admission path.
     fn recover_into(&mut self, offer: Offer) {
-        let Some(text) = self.recovery.prior[offer.draft].text.clone() else {
+        let Some(text) = self.files.recovery.prior[offer.draft].text.clone() else {
             return;
         };
-        let record = self.recovery.prior[offer.draft].record.clone();
+        let record = self.files.recovery.prior[offer.draft].record.clone();
         self.switch_to(offer.document);
         let current = self.current();
         self.step(current, |editor, _step| {
@@ -522,12 +530,13 @@ impl Editor {
     /// real even if nothing else changes this session.
     fn forget_prior_draft(&mut self, record: &DraftRecord) {
         self.dismiss_recovery_offer();
-        let before = self.recovery.prior.len();
-        self.recovery
+        let before = self.files.recovery.prior.len();
+        self.files
+            .recovery
             .prior
             .retain(|draft| !draft.same_draft(record));
-        if self.recovery.prior.len() != before {
-            self.recovery.prior_changed = true;
+        if self.files.recovery.prior.len() != before {
+            self.files.recovery.prior_changed = true;
             self.recovery_after_event();
         }
     }

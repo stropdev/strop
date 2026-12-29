@@ -99,21 +99,21 @@ impl Editor {
     }
 
     pub fn seam_git_mutation_idle(&self) -> bool {
-        self.git_work.mutation.is_none()
+        self.git.work.mutation.is_none()
     }
 
     pub fn seam_git_draft_idle(&self) -> bool {
-        self.git_work.draft.is_none()
+        self.git.work.draft.is_none()
     }
 
     /// Whether a gutter load is still in flight.
     pub fn seam_hunk_loading(&self) -> bool {
-        matches!(self.hunk_load, strop_core::worker::Load::Running(_))
+        matches!(self.git.hunk_load, strop_core::worker::Load::Running(_))
     }
 
     /// The revision the settled hunk load is for; `None` while it is not settled.
     pub fn seam_hunk_revision(&self) -> Option<strop_core::id::BufferRevision> {
-        match &self.hunk_load {
+        match &self.git.hunk_load {
             strop_core::worker::Load::Ready(key) => Some(key.revision),
             _ => None,
         }
@@ -121,30 +121,31 @@ impl Editor {
 
     /// Whether the hunk snapshot is of an untracked file named `name`.
     pub fn seam_snapshot_untracked(&self, name: &str) -> bool {
-        self.hunk_snapshot
+        self.git
+            .hunk_snapshot
             .as_ref()
             .is_some_and(|data| data.untracked && data.rel.ends_with(name))
     }
 
     pub fn seam_dives_idle(&self) -> bool {
-        self.dive_requests.is_empty()
+        self.git.dive_requests.is_empty()
     }
 
     /// The blame card's line, once one is shown.
     pub fn seam_blame_card(&self) -> Option<&strop_git::memory::BlameCard> {
-        self.blame_card.as_ref()
+        self.git.blame_card.as_ref()
     }
 
     pub fn seam_clear_blame_card(&mut self) {
-        self.blame_card = None;
+        self.git.blame_card = None;
     }
 
     pub fn seam_card_idle(&self) -> bool {
-        self.card_request.is_none()
+        self.git.card_request.is_none()
     }
 
     pub fn seam_blame_gutter_count(&self) -> usize {
-        self.blame_gutters.len()
+        self.git.blame_gutters.len()
     }
 
     /// The request the blame gutter of `document` is waiting on.
@@ -152,7 +153,7 @@ impl Editor {
         &self,
         document: strop_core::id::DocumentId,
     ) -> Option<strop_core::worker::Ticket<git_memory::BlameKey>> {
-        self.blame_gutters.get(&document)?.request.clone()
+        self.git.blame_gutters.get(&document)?.request.clone()
     }
 
     /// The request the history surface `document` is waiting on.
@@ -160,7 +161,8 @@ impl Editor {
         &self,
         document: strop_core::id::DocumentId,
     ) -> Option<strop_core::worker::Ticket<git_memory::LogKey>> {
-        self.log_requests
+        self.git
+            .log_requests
             .get(&document)
             .map(|request| request.ticket.clone())
     }
@@ -205,7 +207,7 @@ impl Editor {
     }
 
     pub fn seam_set_git_context(&mut self, context: strop_git::GitContext) {
-        self.git = Some(context);
+        self.git.context = Some(context);
     }
 
     pub fn seam_replace_system(&mut self, document: strop_core::id::DocumentId, text: &str) {
@@ -229,7 +231,7 @@ impl Editor {
 
     /// How many index reads and blob reads the gutter worker's kept bases have made.
     pub fn seam_gutter_reads(&self) -> (usize, usize) {
-        match &self.git_work.gutter {
+        match &self.git.work.gutter {
             Some(git_memory::gutter::Gutter::Running(worker)) => {
                 let reads = worker.reads();
                 (reads.index, reads.blobs)
@@ -253,14 +255,15 @@ impl Editor {
     /// adopt it; opening `path` then offers it.
     pub fn fixture_recovery_draft(&mut self, path: &std::path::Path, text: &str) {
         let document = self.current();
-        self.recovery
+        self.files
+            .recovery
             .prior
             .push(super::recovery::fixture_inherited(path, text, document));
     }
 
     /// A named local repository for pure surface fixtures; no discovery or I/O.
     pub fn fixture_git_context(&mut self) {
-        self.git = Some(strop_git::GitContext {
+        self.git.context = Some(strop_git::GitContext {
             repo: strop_git::RepoTarget::Local {
                 workdir: self.cwd.clone(),
             },
@@ -324,7 +327,7 @@ impl Editor {
 
     /// The command line's path listing lands (local-channel fixture).
     pub fn wait_path_completion(&mut self) {
-        while self.remote_completion.pending.is_some() {
+        while self.files.remote_completion.pending.is_some() {
             let Some(delivery) = self
                 .scheduler
                 .recv_matching(std::time::Duration::from_secs(60), is_remote_completion)
@@ -353,6 +356,7 @@ impl Editor {
     pub fn wait_picker(&mut self) {
         while self
             .picker
+            .active
             .as_ref()
             .is_some_and(|glue| glue.picker.streaming)
             || self.ranking_open()
@@ -370,7 +374,7 @@ impl Editor {
 
     /// Clear live source/status rows before installing an isolated fixture.
     pub fn picker_reset_fixture(&mut self) {
-        if let Some(glue) = self.picker.as_mut() {
+        if let Some(glue) = self.picker.active.as_mut() {
             glue.picker.clear_items();
             glue.picker.set_pinned(Vec::new());
         }
@@ -378,7 +382,7 @@ impl Editor {
 
     /// Publish fixture candidates through the real owned ranking actor.
     pub fn picker_items_fixture(&mut self, items: Vec<strop_picker::Item>) {
-        if let Some(glue) = self.picker.as_mut() {
+        if let Some(glue) = self.picker.active.as_mut() {
             glue.picker.append(items);
         }
         self.request_picker_ranking();
@@ -519,6 +523,7 @@ impl Editor {
     /// fixture's publication barrier.
     pub fn wait_previews(&mut self) {
         while self
+            .picker
             .preview_loads
             .values()
             .any(|load| matches!(load, Load::Running(_)))
@@ -839,7 +844,7 @@ pub mod git {
         e.set_git_service(Arc::new(FakeGit));
         e.cwd = root.to_path_buf();
         e.discover_git();
-        settle(&mut e, |editor| editor.git.is_some());
+        settle(&mut e, |editor| editor.git.context.is_some());
         (dir, e)
     }
 
@@ -874,7 +879,7 @@ pub mod git {
         );
         e.cwd = root.to_path_buf();
         e.discover_git();
-        settle(&mut e, |editor| editor.git.is_some());
+        settle(&mut e, |editor| editor.git.context.is_some());
         (dir, e)
     }
 
@@ -900,7 +905,7 @@ pub mod git {
         );
         e.cwd = root.to_path_buf();
         e.discover_git();
-        settle(&mut e, |editor| editor.git.is_some());
+        settle(&mut e, |editor| editor.git.context.is_some());
         (dir, e)
     }
 
@@ -935,7 +940,7 @@ pub mod git {
         );
         e.cwd = root.to_path_buf();
         e.discover_git();
-        settle(&mut e, |editor| editor.git.is_some());
+        settle(&mut e, |editor| editor.git.context.is_some());
         e
     }
 
@@ -945,7 +950,7 @@ pub mod git {
     /// a minute, so a loaded machine is slow rather than red.
     pub fn settle_work(e: &mut Editor) {
         settle_within(std::time::Duration::from_secs(60), e, |e| {
-            !e.git_work.pending() && !e.io_pending()
+            !e.git.work.pending() && !e.io_pending()
         });
     }
 
@@ -982,12 +987,12 @@ pub mod git {
     /// Settle discovery, then the open log surface's rows — every page,
     /// up to the read's end.
     pub fn pump(e: &mut Editor) {
-        settle(e, |e| e.git.is_some());
+        settle(e, |e| e.git.context.is_some());
         settle(e, |e| {
             matches!(
                 e.surface(),
                 Some(Surface::CommitLog { rows, .. }) if !rows.is_empty()
-            ) && !e.log_requests.contains_key(&e.current())
+            ) && !e.git.log_requests.contains_key(&e.current())
         });
     }
 
@@ -998,9 +1003,10 @@ pub mod git {
     /// The gutter is async: settle discovery, then refresh and settle
     /// the diff to a terminal Load state.
     pub fn pump_hunks(e: &mut Editor) {
-        settle(e, |e| e.git.is_some());
+        settle(e, |e| e.git.context.is_some());
         e.refresh_hunks();
-        let terminal = |e: &Editor| !matches!(e.hunk_load, strop_core::worker::Load::Running(_));
+        let terminal =
+            |e: &Editor| !matches!(e.git.hunk_load, strop_core::worker::Load::Running(_));
         settle(e, terminal);
         e.refresh_hunks(); // a failed load re-enqueues only via commands
         settle(e, terminal);
@@ -1008,7 +1014,7 @@ pub mod git {
 
     /// Settle every dive the surfaces asked for (files, deltas, hunks).
     pub fn settle_dives(e: &mut Editor) {
-        settle(e, |e| e.dive_requests.is_empty());
+        settle(e, |e| e.git.dive_requests.is_empty());
     }
 
     /// Put fixed rows in the open log surface, as a finished `git log`
@@ -1083,7 +1089,7 @@ pub mod remote {
     }
 
     pub fn ticket(editor: &Editor) -> Ticket<OpenKey> {
-        let (&request, key) = editor.io.open.iter().next().unwrap();
+        let (&request, key) = editor.files.io.open.iter().next().unwrap();
         Ticket {
             request,
             key: key.clone(),

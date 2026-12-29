@@ -24,7 +24,7 @@ fn filter_only_files_and_literal_content_share_scope() {
             "language:rust hidden:exclude text:\"request.id()\""
         });
         editor.wait_picker();
-        let picker = &editor.picker.as_ref().unwrap().picker;
+        let picker = &editor.picker.active.as_ref().unwrap().picker;
         assert_eq!(
             picker.rows.len(),
             if kind == Listing::Files { 1 } else { 2 },
@@ -60,7 +60,7 @@ fn invalid_file_query_cannot_accept_the_previous_ranked_result() {
     editor.feed(Key::Enter);
     assert!(editor.picker_open());
     assert_eq!(editor.current(), origin);
-    let picker = &editor.picker.as_ref().unwrap().picker;
+    let picker = &editor.picker.active.as_ref().unwrap().picker;
     assert!(picker.error.is_some());
     assert!(!picker.streaming);
 }
@@ -87,7 +87,7 @@ fn dirty_source_search_and_cancelled_replace_preserve_working_context() {
         "unsaved disk old\n"
     );
     editor.feed(Key::Esc);
-    let picker = &editor.picker.as_ref().unwrap().picker;
+    let picker = &editor.picker.active.as_ref().unwrap().picker;
     assert_eq!(picker.input.text(), "text:unsaved");
     assert_eq!(picker.replace_input.text(), "changed");
     assert_eq!(std::fs::read_to_string(&path).unwrap(), "disk old\n");
@@ -103,7 +103,7 @@ fn relative_spelling_keeps_the_dirty_live_preview() {
     editor.feed_text("iunsaved <esc>");
     editor.open_picker(strop_picker::Listing::Files);
     editor.wait_picker();
-    let picker = &editor.picker.as_ref().unwrap().picker;
+    let picker = &editor.picker.active.as_ref().unwrap().picker;
     assert!(picker.open_row(picker.current().unwrap()).unwrap().dirty);
     let (_, _, preview) = editor.picker_preview().unwrap();
     assert!(matches!(preview, PreviewSource::Buffer(document) if document == source));
@@ -151,6 +151,7 @@ fn a_source_warning_keeps_results_acceptable() {
     // just like a worker's. Opening its hit must also set the last search.
     editor
         .picker
+        .active
         .as_mut()
         .unwrap()
         .picker
@@ -160,7 +161,7 @@ fn a_source_warning_keeps_results_acceptable() {
         .picker_query_eval(strop_picker::Kind::Search)
         .unwrap();
     // register a stream by hand (the worker_lifecycle pattern: no real rg)
-    let picker = editor.picker.as_ref().unwrap().id;
+    let picker = editor.picker.active.as_ref().unwrap().id;
     let request = editor
         .scheduler
         .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
@@ -173,7 +174,7 @@ fn a_source_warning_keeps_results_acceptable() {
             cwd: editor.cwd.clone(),
         },
     };
-    editor.picker.as_mut().unwrap().active = Some(ticket.clone());
+    editor.picker.active.as_mut().unwrap().active = Some(ticket.clone());
     editor.handle_picker_event(PickerEvent {
         ticket: ticket.clone(),
         msg: PickerMsg::Items(
@@ -203,7 +204,7 @@ fn a_source_warning_keeps_results_acceptable() {
         msg: PickerMsg::Finished(Outcome::Success(())),
     });
     editor.wait_picker();
-    let glue = editor.picker.as_ref().unwrap();
+    let glue = editor.picker.active.as_ref().unwrap();
     assert!(glue.picker.error.is_none(), "a warning is not an error");
     assert_eq!(
         glue.picker.warning.as_deref(),
@@ -224,7 +225,7 @@ fn a_source_warning_keeps_results_acceptable() {
 fn qualifier_edits_do_not_clear_ranked_results() {
     let mut editor = Editor::new(Buffer::from_text("x\n"));
     editor.open_picker(strop_picker::Listing::Search);
-    let glue = editor.picker.as_mut().unwrap();
+    let glue = editor.picker.active.as_mut().unwrap();
     glue.picker.append(vec![Item {
         badge: None,
         text: "src/a.rs:1 · hit".into(),
@@ -248,7 +249,7 @@ fn qualifier_edits_do_not_clear_ranked_results() {
     // typing another qualifier leaves the needle unchanged
     glue.picker.input.set_text("language:rust path:src/");
     editor.request_picker_ranking();
-    let glue = editor.picker.as_ref().unwrap();
+    let glue = editor.picker.active.as_ref().unwrap();
     assert_eq!(
         glue.picker.rows.len(),
         1,
@@ -267,14 +268,14 @@ fn boolean_queries_search_through_the_engine_surface() {
     editor.open_search(false);
     editor.paste_bracketed("retry AND request");
     editor.wait_picker();
-    let picker = &editor.picker.as_ref().unwrap().picker;
+    let picker = &editor.picker.active.as_ref().unwrap().picker;
     assert!(picker.error.is_none(), "{:?}", picker.error);
     assert!(
         !picker.items.is_empty(),
         "the conjunction matches its line: {:?}",
         picker.items.iter().map(|i| &i.text).collect::<Vec<_>>()
     );
-    let glue = editor.picker.as_ref().unwrap();
+    let glue = editor.picker.active.as_ref().unwrap();
     assert!(glue.query.as_ref().unwrap().boolean.is_some());
     assert_eq!(glue.status_row, "", "a default search draws no status row");
 }
@@ -287,7 +288,7 @@ fn boolean_negative_guards_narrow_the_engine_surface() {
     editor.open_search(false);
     editor.paste_bracketed("retry NOT request");
     editor.wait_picker();
-    let picker = &editor.picker.as_ref().unwrap().picker;
+    let picker = &editor.picker.active.as_ref().unwrap().picker;
     assert!(picker.error.is_none(), "{:?}", picker.error);
     assert_eq!(picker.items.len(), 1, "only the unguarded line survives");
 }

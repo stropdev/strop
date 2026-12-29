@@ -60,7 +60,7 @@ fn none_waiting(rx: &Receiver<crate::editor::events::Delivery>) -> bool {
 }
 
 fn running(editor: &Editor, path: &ResourceLocation) -> strop_core::worker::Ticket<PreviewKey> {
-    match editor.preview_loads.get(path) {
+    match editor.picker.preview_loads.get(path) {
         Some(Load::Running(ticket)) => ticket.clone(),
         load => panic!("preview was not registered: {load:?}"),
     }
@@ -102,7 +102,7 @@ fn stalled_preview_recovers_after_physical_reader_returns() {
     ));
     editor.handle_ended(result);
     assert!(matches!(
-        editor.preview_loads.get(&first),
+        editor.picker.preview_loads.get(&first),
         Some(Load::Failed { failure, .. }) if failure.kind == FailureKind::Unavailable
     ));
 
@@ -165,7 +165,7 @@ fn moving_paths_cancels_the_previous_preview_before_launch() {
 
     let second = location(&editor, "second.txt");
     assert!(!editor.preview_ready(&second));
-    assert!(!editor.preview_loads.contains_key(&first));
+    assert!(!editor.picker.preview_loads.contains_key(&first));
     assert!(!editor.scheduler.handles.contains_key(&first_ticket.request));
     let cancelled = next(&editor);
     assert_eq!(cancelled.ticket, first_ticket.request);

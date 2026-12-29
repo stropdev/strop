@@ -107,6 +107,7 @@ impl Editor {
     /// still addresses the old view (before close rebinds panes or jumps).
     pub(crate) fn remove_collection_source(&mut self, source: DocumentId) {
         let affected: Vec<_> = self
+            .collect
             .collections
             .iter()
             .filter(|(_, c)| c.excerpts.iter().any(|e| e.source == source))
@@ -114,7 +115,7 @@ impl Editor {
             .collect();
         for id in affected {
             let previous = self.capture_rebuild_positions(id, None);
-            if let Some(collection) = self.collections.get_mut(&id) {
+            if let Some(collection) = self.collect.collections.get_mut(&id) {
                 collection.excerpts.retain(|e| e.source != source);
             }
             self.rebuild_collection_sources(id, previous);
@@ -132,7 +133,7 @@ impl Editor {
         doc: strop_core::id::DocumentId,
         line: usize,
     ) -> Option<CollectionRowInfo> {
-        let collection = self.collections.get(&doc)?;
+        let collection = self.collect.collections.get(&doc)?;
         let kind = *collection.rows.get(line)?;
         let caret_line = if doc == self.current() {
             self.buf().line_of(self.head())
@@ -214,7 +215,7 @@ impl Editor {
         doc: strop_core::id::DocumentId,
         line: usize,
     ) -> Option<CollectionRow> {
-        self.collections.get(&doc)?.rows.get(line).copied()
+        self.collect.collections.get(&doc)?.rows.get(line).copied()
     }
 
     /// The SOURCE line number for a collection view row (0049 §6):
@@ -226,7 +227,7 @@ impl Editor {
         doc: strop_core::id::DocumentId,
         line: usize,
     ) -> Option<Option<usize>> {
-        let collection = self.collections.get(&doc)?;
+        let collection = self.collect.collections.get(&doc)?;
         let index = collection
             .excerpts
             .partition_point(|excerpt| excerpt.view_line < line);
@@ -247,7 +248,8 @@ impl Editor {
     /// What a collection was made from (`search token`): the subject at
     /// the start of its title row.
     pub(crate) fn collection_title(&self, doc: DocumentId) -> Option<&str> {
-        self.collections
+        self.collect
+            .collections
             .get(&doc)
             .map(|collection| collection.title.as_str())
     }
@@ -255,7 +257,7 @@ impl Editor {
     /// The largest source line number a collection's gutter shows (its
     /// width follows the files' numbers, not the view's row count).
     pub(crate) fn collection_largest_source_line(&self, doc: DocumentId) -> Option<usize> {
-        let collection = self.collections.get(&doc)?;
+        let collection = self.collect.collections.get(&doc)?;
         let mut largest = 1;
         for excerpt in &collection.excerpts {
             if let Some(source) = self.docs.get(excerpt.source) {
@@ -267,13 +269,16 @@ impl Editor {
     }
 
     pub(crate) fn collection_unsaved(&self, document: DocumentId) -> bool {
-        self.collections.get(&document).is_some_and(|collection| {
-            collection.excerpts.iter().any(|excerpt| {
-                self.docs
-                    .get(excerpt.source)
-                    .is_some_and(|source| source.buf().is_dirty())
+        self.collect
+            .collections
+            .get(&document)
+            .is_some_and(|collection| {
+                collection.excerpts.iter().any(|excerpt| {
+                    self.docs
+                        .get(excerpt.source)
+                        .is_some_and(|source| source.buf().is_dirty())
+                })
             })
-        })
     }
 
     /// Map a real buffer byte to its authoritative source; chrome has no source byte.
@@ -283,7 +288,7 @@ impl Editor {
         byte: usize,
     ) -> Option<(DocumentId, usize)> {
         let view = self.docs.get(document)?;
-        let Some(collection) = self.collections.get(&document) else {
+        let Some(collection) = self.collect.collections.get(&document) else {
             return Some((
                 document,
                 view.buf().clamp_boundary(byte.min(view.buf().len_bytes())),

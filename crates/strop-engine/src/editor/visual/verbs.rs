@@ -131,7 +131,7 @@ fn perform(
         }
     };
     if let (true, Some(repeat)) = (applied, repeat) {
-        editor.repeat.dot.record(Change::Visual(repeat));
+        editor.editing.repeat.dot.record(Change::Visual(repeat));
     }
 }
 
@@ -474,7 +474,7 @@ fn visual_search(editor: &mut Editor, backward: bool) {
     };
     editor.mode = Mode::Normal;
     editor.set_head(range.start.get());
-    editor.repeat.last_search = Some(LastSearch { query, backward });
+    editor.editing.repeat.last_search = Some(LastSearch { query, backward });
     editor.repeat_search(false);
 }
 

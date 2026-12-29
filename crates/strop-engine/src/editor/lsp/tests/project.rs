@@ -69,7 +69,7 @@ fn a_crashed_server_restarts_within_its_budget_and_says_so() {
             server,
             target: strop_core::workspace::Filesystem::Local,
         });
-        e.lsp_servers.push(LspServer {
+        e.lsp_state.servers.push(LspServer {
             id: server,
             name: "rust-analyzer".into(),
             language: "rust".into(),
@@ -125,7 +125,7 @@ fn a_crashed_server_restarts_within_its_budget_and_says_so() {
     // not a crash: restarting it would only fail the same way.
     let (mut e, origin, _) = library_editor();
     let server = ServerId::new(7);
-    e.lsp_servers.push(LspServer {
+    e.lsp_state.servers.push(LspServer {
         id: server,
         name: "rust-analyzer".into(),
         language: "rust".into(),

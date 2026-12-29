@@ -246,7 +246,7 @@ pub(super) const ROWS: &[ExCommand] = &[
         "clear the persistent search highlight",
         |e, _| {
             // nohlsearch: the persistent highlight drops (0001 §5.8)
-            e.repeat.last_search = None;
+            e.editing.repeat.last_search = None;
             Ok(())
         },
     ),

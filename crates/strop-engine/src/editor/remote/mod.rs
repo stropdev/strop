@@ -67,16 +67,16 @@ pub use crate::reducers::files::remote::{ControlKey, ControlResult, RemoteContro
 impl Editor {
     /// Install the live SSH/SFTP remote transport port (wired by `strop-server`).
     pub fn set_remote_port(&mut self, client: RemoteClient) {
-        self.remote.client = client;
+        self.files.remote.client = client;
     }
 
     /// Borrow a clone of the wired remote transport port (for headless buffer replacement).
     pub fn remote_port(&self) -> RemoteClient {
-        self.remote.client.clone()
+        self.files.remote.client.clone()
     }
 
     pub(crate) fn remote_client(&self) -> RemoteClient {
-        self.remote.client.clone()
+        self.files.remote.client.clone()
     }
     pub(crate) fn remote_file(&self) -> Option<&RemoteFile> {
         match &self.cur().source {
@@ -98,11 +98,11 @@ impl Editor {
             })
     }
     pub(crate) fn remote_work_pending(&self) -> bool {
-        !self.remote.controls.is_empty()
-            || self.remote.choices.is_some()
-            || self.remote.destination_write.is_some()
-            || !self.remote.destination_queue.is_empty()
-            || self.remote.writes.pending()
+        !self.files.remote.controls.is_empty()
+            || self.files.remote.choices.is_some()
+            || self.files.remote.destination_write.is_some()
+            || !self.files.remote.destination_queue.is_empty()
+            || self.files.remote.writes.pending()
     }
     pub(crate) fn handle_remote_event(&mut self, event: RemoteEvent) {
         match event {
@@ -115,6 +115,6 @@ impl Editor {
         }
     }
     pub(crate) fn stop_remote_work(&mut self) {
-        self.remote.pins.clear();
+        self.files.remote.pins.clear();
     }
 }

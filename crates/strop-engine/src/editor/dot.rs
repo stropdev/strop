@@ -12,18 +12,18 @@ use strop_core::frontend_input::Key;
 /// keeps its own count and extent, and a numbered put takes the next
 /// register, as Vim's do.
 pub(crate) fn repeat(editor: &mut Editor, count: Option<usize>) {
-    let insert = editor.repeat.dot.insert.clone();
-    let change = editor.repeat.dot.change.clone();
+    let insert = editor.editing.repeat.dot.insert.clone();
+    let change = editor.editing.repeat.dot.change.clone();
     if change.is_none() && insert.is_none() {
         return;
     }
-    let replay = editor.insert_session.last_insert_replay.clone();
+    let replay = editor.editing.insert_session.last_insert_replay.clone();
     match &change {
         Some(Change::Command(command)) => {
             let mut command = command.clone();
             if let Some(count) = count {
                 command.count = Some(count);
-                editor.repeat.dot.change = Some(Change::Command(command.clone()));
+                editor.editing.repeat.dot.change = Some(Change::Command(command.clone()));
             }
             if editor.defer_resolution(
                 &command,

@@ -80,7 +80,8 @@ impl Editor {
 
     /// The document is the commit message being edited.
     pub(crate) fn is_commit_message(&self, document: DocumentId) -> bool {
-        self.git_work
+        self.git
+            .work
             .commit
             .as_ref()
             .is_some_and(|session| self.commit_message_document(&session.path) == Some(document))
@@ -93,7 +94,7 @@ impl Editor {
         let Some(repo) = self.working_repo("commit") else {
             return;
         };
-        if let Some(session) = &self.git_work.commit {
+        if let Some(session) = &self.git.work.commit {
             if let Some(document) = self.commit_message_document(&session.path) {
                 if self.current() != document {
                     self.push_jump();
@@ -102,9 +103,9 @@ impl Editor {
                 self.message = "a commit message is already open — :wq commits, :q! aborts".into();
                 return;
             }
-            self.git_work.commit = None;
+            self.git.work.commit = None;
         }
-        if self.git_work.draft.is_some() || self.git_work.porcelain.is_some() {
+        if self.git.work.draft.is_some() || self.git.work.porcelain.is_some() {
             self.message = "git is still running the previous command".into();
             return;
         }
@@ -114,7 +115,7 @@ impl Editor {
         }) else {
             return;
         };
-        self.git_work.draft = Some(ticket.clone());
+        self.git.work.draft = Some(ticket.clone());
         let args = ticket.clone();
         let workdir = repo.workdir().to_path_buf();
         let git = self.git_service();
@@ -145,7 +146,7 @@ impl Editor {
     }
 
     pub(crate) fn handle_commit_draft(&mut self, completion: Completion<DraftKey, CommitDraft>) {
-        if self.git_work.draft.as_ref() != Some(&completion.ticket) {
+        if self.git.work.draft.as_ref() != Some(&completion.ticket) {
             trace::services::rejected(
                 &*self.scheduler.trace_sink,
                 "git",
@@ -153,12 +154,12 @@ impl Editor {
             );
             return;
         }
-        self.git_work.draft = None;
+        self.git.work.draft = None;
         self.scheduler.handles.remove(&completion.ticket.request);
         let key = completion.ticket.key;
         match completion.outcome {
             Outcome::Success(draft) => {
-                self.git_work.commit = Some(CommitSession {
+                self.git.work.commit = Some(CommitSession {
                     path: draft.path.clone(),
                     repo: key.repo,
                     amend: key.amend,
@@ -182,7 +183,7 @@ impl Editor {
     /// file's may have changed the tree a status buffer shows.
     pub(crate) fn git_work_saved(&mut self, document: DocumentId) {
         if self.is_commit_message(document) {
-            if let Some(session) = self.git_work.commit.as_mut() {
+            if let Some(session) = self.git.work.commit.as_mut() {
                 session.written = true;
             }
         } else {
@@ -196,7 +197,7 @@ impl Editor {
         if !self.is_commit_message(document) {
             return;
         }
-        let Some(session) = self.git_work.commit.take() else {
+        let Some(session) = self.git.work.commit.take() else {
             return;
         };
         if !session.written {
@@ -215,7 +216,7 @@ impl Editor {
     /// Run one `git` CLI command as a job. One at a time: git's own
     /// index lock would refuse a second anyway.
     pub(super) fn run_porcelain(&mut self, repo: RepoTarget, command: Porcelain) {
-        if self.git_work.porcelain.is_some() {
+        if self.git.work.porcelain.is_some() {
             self.message = "git is still running the previous command".into();
             return;
         }
@@ -228,7 +229,7 @@ impl Editor {
         ) else {
             return;
         };
-        self.git_work.porcelain = Some(ticket.clone());
+        self.git.work.porcelain = Some(ticket.clone());
         let word = |text: &str| OsString::from(text);
         let argv: Vec<OsString> = match &command {
             Porcelain::Commit { amend, message } => {
@@ -298,7 +299,7 @@ impl Editor {
         &mut self,
         completion: Completion<PorcelainKey, PorcelainDone>,
     ) {
-        if self.git_work.porcelain.as_ref() != Some(&completion.ticket) {
+        if self.git.work.porcelain.as_ref() != Some(&completion.ticket) {
             trace::services::rejected(
                 &*self.scheduler.trace_sink,
                 "git",
@@ -306,7 +307,7 @@ impl Editor {
             );
             return;
         }
-        self.git_work.porcelain = None;
+        self.git.work.porcelain = None;
         self.scheduler.handles.remove(&completion.ticket.request);
         let key = completion.ticket.key;
         match completion.outcome {
@@ -333,10 +334,11 @@ impl Editor {
     fn adopt_git_context(&mut self, context: strop_git::GitContext) {
         if self
             .git
+            .context
             .as_ref()
             .is_some_and(|current| current.repo == context.repo)
         {
-            self.git = Some(context.clone());
+            self.git.context = Some(context.clone());
         }
         let surfaces: Vec<DocumentId> = self
             .docs
@@ -362,7 +364,7 @@ impl Editor {
         let Some(repo) = self.working_repo("branches") else {
             return;
         };
-        if let Some(previous) = self.git_work.branches.take() {
+        if let Some(previous) = self.git.work.branches.take() {
             self.cancel_git_worker(previous.request, CancelReason::Superseded);
         }
         let Some(ticket) = self.git_ticket(BranchKey {
@@ -371,7 +373,7 @@ impl Editor {
         }) else {
             return;
         };
-        self.git_work.branches = Some(ticket.clone());
+        self.git.work.branches = Some(ticket.clone());
         let args = ticket.clone();
         let workdir = repo.workdir().to_path_buf();
         let git = self.git_service();
@@ -404,11 +406,11 @@ impl Editor {
         &mut self,
         completion: Completion<BranchKey, Vec<Branch>>,
     ) {
-        if self.git_work.branches.as_ref() != Some(&completion.ticket) {
+        if self.git.work.branches.as_ref() != Some(&completion.ticket) {
             trace::services::rejected(&*self.scheduler.trace_sink, "git", "branch list superseded");
             return;
         }
-        self.git_work.branches = None;
+        self.git.work.branches = None;
         self.scheduler.handles.remove(&completion.ticket.request);
         // the list belongs to the view that asked: a picker or a
         // command line opened since then keeps the keyboard

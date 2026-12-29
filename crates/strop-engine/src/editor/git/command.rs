@@ -47,7 +47,7 @@ impl PendingHunk {
 
 impl AfterDiff {
     pub(super) fn hold(self, editor: &mut Editor, request: WorkerId) {
-        editor.git_work.pending_hunk = Some(PendingHunk {
+        editor.git.work.pending_hunk = Some(PendingHunk {
             command: self,
             request,
             document: editor.current(),
@@ -59,8 +59,8 @@ impl AfterDiff {
 
 impl HunkCommand {
     pub(super) fn under_cursor(self, editor: &mut Editor) -> Option<SelectedHunk<'_>> {
-        if editor.git.is_none() {
-            editor.message = if matches!(editor.git_discovery, Load::Running(_)) {
+        if editor.git.context.is_none() {
+            editor.message = if matches!(editor.git.discovery, Load::Running(_)) {
                 "still looking for the repository — try again"
             } else {
                 "not a git repository"
@@ -68,9 +68,9 @@ impl HunkCommand {
             .into();
             return None;
         }
-        editor.hunk_load.retry_failed();
+        editor.git.hunk_load.retry_failed();
         editor.refresh_hunks();
-        match &editor.hunk_load {
+        match &editor.git.hunk_load {
             Load::Running(ticket) => {
                 let request = ticket.request;
                 AfterDiff::UnderCursor(self).hold(editor, request);
@@ -85,10 +85,10 @@ impl HunkCommand {
             }
         }
         debug_assert!(
-            editor.hunk_snapshot.is_some(),
+            editor.git.hunk_snapshot.is_some(),
             "a ready diff owns its snapshot"
         );
-        let data = editor.hunk_snapshot.as_ref()?;
+        let data = editor.git.hunk_snapshot.as_ref()?;
         let line = editor.buf().line_of(editor.head()).saturating_add(1);
         match self {
             Self::Unstage => match data.staged.at_line(line) {

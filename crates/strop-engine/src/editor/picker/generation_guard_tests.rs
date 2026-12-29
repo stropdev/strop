@@ -79,7 +79,7 @@ fn editor(root: &std::path::Path) -> Editor {
 impl<'a> Run<'a> {
     fn start(editor: &'a mut Editor) -> Self {
         editor.close_picker();
-        editor.retained_search = None;
+        editor.picker.retained_search = None;
         editor.open_search(false);
         let mut run = Self {
             editor,
@@ -104,6 +104,7 @@ impl<'a> Run<'a> {
         let ticket = self
             .editor
             .picker
+            .active
             .as_ref()
             .and_then(|glue| glue.active.clone())
             .expect("a query restart registers its generation");
@@ -189,7 +190,7 @@ impl<'a> Run<'a> {
             self.model.open,
             "picker presence after {trace:?}"
         );
-        let Some(glue) = self.editor.picker.as_ref() else {
+        let Some(glue) = self.editor.picker.active.as_ref() else {
             return;
         };
         let rows: Vec<String> = glue

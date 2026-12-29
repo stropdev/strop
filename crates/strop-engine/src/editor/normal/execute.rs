@@ -67,7 +67,8 @@ impl Editor {
         // the new position — it never replays a stale key string through
         // a changed keymap. Only a command that found its target is kept.
         if !matches!(op, Op::Yank | Op::Filter) && !op.missing() {
-            self.repeat
+            self.editing
+                .repeat
                 .dot
                 .record(crate::editor::dot::Change::Command(typed.clone()));
         }
@@ -192,7 +193,7 @@ impl Editor {
         else {
             return;
         };
-        self.insert_session.insert_open = edits
+        self.editing.insert_session.insert_open = edits
             .iter()
             .find(|edit| edit.cursor.get() == self.head())
             .map(|edit| edit.text.clone());
@@ -206,7 +207,7 @@ impl Editor {
         else {
             return;
         };
-        self.insert_session.insert_open = edits
+        self.editing.insert_session.insert_open = edits
             .iter()
             .find(|edit| edit.cursor.get() == self.head())
             .map(|edit| edit.text.clone());

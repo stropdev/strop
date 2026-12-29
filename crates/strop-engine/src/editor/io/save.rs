@@ -4,9 +4,9 @@ use strop_core::worker::{self, FailureKind};
 
 impl Editor {
     pub(crate) fn local_write_pending(&self) -> bool {
-        !self.io.saves.is_empty()
+        !self.files.io.saves.is_empty()
             // An unconfirmed store holds its binding until verified.
-            || !self.io.store_attempts.is_empty()
+            || !self.files.io.store_attempts.is_empty()
             || matches!(self.lsp_state.after_format.as_ref(),
                 Some(crate::editor::lsp::state::AfterFormat::Save { document, .. })
                     if self.docs.get(*document).is_some_and(|doc| matches!(doc.source, crate::editor::document::DocumentSource::File)))
@@ -66,7 +66,8 @@ impl Editor {
         close: bool,
     ) -> Result<Option<WorkerId>, String> {
         let blocked = if let Some(target) = target.as_ref() {
-            self.filesystem
+            self.files
+                .filesystem
                 .blocks(&strop_core::workspace::ResourceLocation::local(
                     self.cwd.join(target),
                 ))
@@ -110,18 +111,19 @@ impl Editor {
             return Err("remote save-as is unsupported; no local fallback".into());
         }
         if self
+            .files
             .filesystem
             .blocks_namespace(&strop_core::workspace::Filesystem::Local)
         {
             return Err("local filesystem mutation is pending or unconfirmed; settle or verify its receipt before saving".into());
         }
-        if self.io.saves.contains_key(&document) {
+        if self.files.io.saves.contains_key(&document) {
             return Err("write already in progress".into());
         }
         // An unconfirmed store blocks rewrites: `:w` now verifies the
         // frozen attempt against fresh evidence, never a blind rewrite
         // (0058 WK09 — the write may have committed).
-        if self.io.store_attempts.contains_key(&document) {
+        if self.files.io.store_attempts.contains_key(&document) {
             return self.request_store_verification(document).map(Some);
         }
         let Some(buffer) = self.docs.get(document).map(|doc| doc.buf()) else {
@@ -179,10 +181,10 @@ impl Editor {
         };
         self.message = "saving".into();
         self.register_save_ticket(&ticket);
-        let tx = self.io.tx.clone();
+        let tx = self.files.io.tx.clone();
         // Store protects the same native Trash destinations as folder edits.
-        let environment = self.filesystem.environment.clone();
-        let local = self.filesystem.local().clone();
+        let environment = self.files.filesystem.environment.clone();
+        let local = self.files.filesystem.local().clone();
         let plan = {
             let mut plan = work.into_plan();
             // A plain `:w` names the buffer's own path; a CLI-opened
@@ -221,6 +223,7 @@ impl Editor {
         document: DocumentId,
     ) -> Result<WorkerId, String> {
         let attempt = self
+            .files
             .io
             .store_attempts
             .get(&document)
@@ -244,8 +247,8 @@ impl Editor {
         };
         self.message = "verifying the unconfirmed write; nothing rewrites".into();
         self.register_save_ticket(&ticket);
-        let tx = self.io.tx.clone();
-        let local = self.filesystem.local().clone();
+        let tx = self.files.io.tx.clone();
+        let local = self.files.filesystem.local().clone();
         let recorded = ticket.key.clone();
         let job = crate::effect::EngineJob::worker(
             "io.save",
@@ -277,7 +280,10 @@ impl Editor {
     /// The save in flight for its document: the launch itself is the
     /// scheduler's (replay withholds it and supplies the receipt).
     fn register_save_ticket(&mut self, ticket: &Ticket<SaveKey>) {
-        self.io.saves.insert(ticket.key.document, ticket.clone());
+        self.files
+            .io
+            .saves
+            .insert(ticket.key.document, ticket.clone());
     }
 
     /// A committed store receipt — direct or proven by verification —
@@ -357,12 +363,12 @@ impl Editor {
                     attempt.revision,
                     stamp,
                 );
-                self.io.store_attempts.remove(&key.document);
+                self.files.io.store_attempts.remove(&key.document);
                 self.accept_store_receipt(key, receipt);
                 Ok(())
             }
             VerifiedOutcome::Unchanged => {
-                self.io.store_attempts.remove(&key.document);
+                self.files.io.store_attempts.remove(&key.document);
                 self.resolve_save_feedback(key.document, false);
                 Err("the original is unchanged on disk; :w writes again".into())
             }
@@ -381,11 +387,11 @@ impl Editor {
         if !self.end_engine_ticket(request, &completion.outcome) {
             return;
         }
-        if self.io.saves.get(&completion.ticket.key.document) != Some(&completion.ticket) {
+        if self.files.io.saves.get(&completion.ticket.key.document) != Some(&completion.ticket) {
             return;
         }
         let key = completion.ticket.key;
-        self.io.saves.remove(&key.document);
+        self.files.io.saves.remove(&key.document);
         let result = match completion.outcome {
             Outcome::Success(SaveOutcome::Written(receipt)) => {
                 self.accept_store_receipt(&key, receipt);
@@ -414,7 +420,7 @@ impl Editor {
                 // Frozen evidence, dirty text preserved; the next
                 // :w verifies against fresh evidence (0058 WK09).
                 let revision = attempt.revision;
-                self.io.store_attempts.insert(key.document, *attempt);
+                self.files.io.store_attempts.insert(key.document, *attempt);
                 let reason =
                     format!("write outcome unconfirmed: {detail}; :w verifies before any rewrite");
                 self.note_unconfirmed_save(key.document, revision, reason.clone());
@@ -426,6 +432,7 @@ impl Editor {
             Outcome::Failed { failure, .. } => {
                 let reason = format!("write failed: {}", failure.message);
                 if let Some(revision) = self
+                    .files
                     .io
                     .store_attempt(key.document)
                     .map(|attempt| attempt.revision)
@@ -468,7 +475,7 @@ impl Editor {
         change: crate::world::document::ExternalChange,
         reason: &str,
     ) {
-        let warning = self.io.format_warnings.remove(&document);
+        let warning = self.files.io.format_warnings.remove(&document);
         if self.finish_batch_write(request, Some(reason)) {
             return;
         }
@@ -494,7 +501,7 @@ impl Editor {
         document: DocumentId,
         result: Result<(), String>,
     ) {
-        let warning = self.io.format_warnings.remove(&document);
+        let warning = self.files.io.format_warnings.remove(&document);
         if self.finish_batch_write(request, result.as_ref().err().map(String::as_str)) {
             return;
         }

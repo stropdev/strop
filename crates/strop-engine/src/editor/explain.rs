@@ -84,14 +84,14 @@ impl Editor {
         }
 
         text.push_str("\n[language servers]\n");
-        if self.lsp_servers.is_empty()
+        if self.lsp_state.servers.is_empty()
             && self.lsp_state.attach.pending.is_empty()
             && self.lsp_state.attach.refused.is_empty()
             && self.lsp_state.failures.is_empty()
         {
             text.push_str("  none attached or attempted\n");
         }
-        for server in &self.lsp_servers {
+        for server in &self.lsp_state.servers {
             let _ = writeln!(
                 text,
                 "  server {}  {}  {}",
@@ -340,7 +340,7 @@ impl Editor {
     }
 
     fn explain_remote_hosts(&self, text: &mut String) {
-        let discovery = self.remote.discovery();
+        let discovery = self.files.remote.discovery();
         if discovery.rejected_count == 0 && discovery.notes.is_empty() {
             return;
         }

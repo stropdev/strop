@@ -6,10 +6,11 @@ impl Editor {
         operation: WorkerId,
         step: usize,
     ) -> Result<(), String> {
-        if self.filesystem.pending() {
+        if self.files.filesystem.pending() {
             return Err("another filesystem request is still running".into());
         }
         let receipt = self
+            .files
             .filesystem
             .history
             .iter()
@@ -26,9 +27,9 @@ impl Editor {
             request,
             key: VerifyKey { operation, step },
         };
-        self.filesystem.verifying = Some(ticket.clone());
-        let tx = self.io.tx.clone();
-        let local = self.filesystem.local().clone();
+        self.files.filesystem.verifying = Some(ticket.clone());
+        let tx = self.files.io.tx.clone();
+        let local = self.files.filesystem.local().clone();
         let client = self.remote_client();
         let recorded = ticket.key.clone();
         let job = crate::effect::EngineJob::worker(
@@ -61,12 +62,13 @@ impl Editor {
         if !self.end_engine_ticket(completion.ticket.request, &completion.outcome) {
             return;
         }
-        if self.filesystem.verifying.as_ref() != Some(&completion.ticket) {
+        if self.files.filesystem.verifying.as_ref() != Some(&completion.ticket) {
             return;
         }
-        self.filesystem.verifying = None;
+        self.files.filesystem.verifying = None;
         let key = completion.ticket.key;
         let Some(index) = self
+            .files
             .filesystem
             .history
             .iter()
@@ -74,7 +76,10 @@ impl Editor {
         else {
             return;
         };
-        let Some(receipt) = self.filesystem.history[index].receipts.get_mut(key.step) else {
+        let Some(receipt) = self.files.filesystem.history[index]
+            .receipts
+            .get_mut(key.step)
+        else {
             return;
         };
         if !receipt.outcome.is_unconfirmed() {

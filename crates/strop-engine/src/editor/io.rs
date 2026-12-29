@@ -194,7 +194,7 @@ impl Editor {
     pub(crate) fn host_home(&self) -> Option<PathBuf> {
         let calls = self.calls();
         let read = || {
-            let home = self.io.command_home.clone();
+            let home = self.files.io.command_home.clone();
             home.map(crate::editor::trace::services::NativePath)
         };
         let home = calls.call("env.home", &(), read).ok().flatten();
@@ -205,7 +205,7 @@ impl Editor {
     pub(crate) fn host_path(&self) -> Option<std::ffi::OsString> {
         let calls = self.calls();
         let read = || {
-            let path = self.io.command_path.clone();
+            let path = self.files.io.command_path.clone();
             path.map(|path| crate::editor::trace::services::NativePath(path.into()))
         };
         let path = calls.call("env.path", &(), read).ok().flatten();
@@ -256,22 +256,24 @@ impl Editor {
 
     #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn io_pending(&self) -> bool {
-        self.io_channel_pending() || self.recovery.pending() || self.review.preparing.is_some()
+        self.io_channel_pending()
+            || self.files.recovery.pending()
+            || self.collect.review.preparing.is_some()
     }
 
     /// Work whose result arrives on the io channel (recovery rides the
     /// scheduler's).
     #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn io_channel_pending(&self) -> bool {
-        !self.io.open.is_empty()
-            || self.review.checking_undo.is_some()
-            || !self.directories.filters.is_empty()
-            || self.filesystem.pending()
-            || !self.io.saves.is_empty()
-            || self.io.session.is_some()
-            || !self.io.native.is_empty()
+        !self.files.io.open.is_empty()
+            || self.collect.review.checking_undo.is_some()
+            || !self.files.directories.filters.is_empty()
+            || self.files.filesystem.pending()
+            || !self.files.io.saves.is_empty()
+            || self.files.io.session.is_some()
+            || !self.files.io.native.is_empty()
             || self.remote_work_pending()
-            || self.notify.reloading_any()
+            || self.files.notify.reloading_any()
     }
 
     /// `strop -`: the current scratch buffer receives stdin. It reads as
@@ -283,25 +285,29 @@ impl Editor {
             doc.meta().set_name(Some("stdin".into()));
             doc.meta().set_readonly(strop_core::ReadonlyReason::Stdin);
         }
-        self.io.stdin = Some(document);
+        self.files.io.stdin = Some(document);
     }
 
     /// Whether a stdin reader must be started (frontends ask once).
     pub fn stdin_streaming(&self) -> bool {
-        self.io.stdin.is_some()
+        self.files.io.stdin.is_some()
     }
 
     /// One read of stdin (`Some`) or its end (`None`). Text appends at
     /// the end as a system edit — never undo history, never dirty; a
     /// cursor on the last line follows the stream like `tail -f`.
     pub(crate) fn handle_stdin(&mut self, chunk: Option<String>) {
-        let live = self.io.stdin.filter(|id| self.docs.get(*id).is_some());
+        let live = self
+            .files
+            .io
+            .stdin
+            .filter(|id| self.docs.get(*id).is_some());
         let Some(document) = live else {
-            self.io.stdin = None;
+            self.files.io.stdin = None;
             return;
         };
         let Some(text) = chunk else {
-            self.io.stdin = None;
+            self.files.io.stdin = None;
             let lines = self.docs.get_mut(document).map_or(1, |doc| {
                 if doc.buf().readonly_reason == Some(strop_core::ReadonlyReason::Stdin) {
                     doc.meta().clear_readonly();
@@ -327,18 +333,20 @@ impl Editor {
     }
 
     pub(crate) fn io_write_pending(&self, request: WorkerId) -> bool {
-        self.io.session == Some(request)
-            || self.recovery.write_pending(request)
+        self.files.io.session == Some(request)
+            || self.files.recovery.write_pending(request)
             || self.remote_write_pending(request)
             || self.destination_write_pending(request)
-            || self.filesystem.mutation_pending(request)
-            || self.git_work.write_pending(request)
+            || self.files.filesystem.mutation_pending(request)
+            || self.git.work.write_pending(request)
             || self
+                .files
                 .io
                 .saves
                 .values()
                 .any(|ticket| ticket.request == request)
             || self
+                .files
                 .io
                 .native
                 .get(&request)
@@ -348,9 +356,9 @@ impl Editor {
         if let Some(status) = self.remote_write_status() {
             return Some(status);
         }
-        if !self.io.saves.is_empty() {
+        if !self.files.io.saves.is_empty() {
             Some("saving")
-        } else if !self.io.open.is_empty() {
+        } else if !self.files.io.open.is_empty() {
             Some("loading")
         } else {
             None
@@ -358,7 +366,8 @@ impl Editor {
     }
 
     pub(crate) fn remote_refresh_pending(&self, document: DocumentId) -> bool {
-        self.io
+        self.files
+            .io
             .open
             .values()
             .any(|key| key.origin == document && matches!(key.intent, OpenIntent::Refresh))

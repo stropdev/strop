@@ -17,7 +17,7 @@ fn editor(text: &str) -> Editor {
     let mut buffer = Buffer::from_text(text);
     buffer.path = Some("/workspace/file".into());
     let mut editor = Editor::new(buffer);
-    editor.git = Some(GitContext {
+    editor.git.context = Some(GitContext {
         repo: RepoTarget::Local {
             workdir: "/workspace".into(),
         },
@@ -30,13 +30,13 @@ fn editor(text: &str) -> Editor {
 
 /// A ready gutter, including the round trip a recorded completion makes.
 fn publish(editor: &mut Editor) {
-    let context = editor.git.as_ref().unwrap();
+    let context = editor.git.context.as_ref().unwrap();
     let key = HunkKey {
         document: editor.current(),
         file: FileTarget::Local(editor.buf().path.clone().unwrap()),
         revision: editor.buf().revision(),
         repo: context.repo.clone(),
-        git_view: editor.git_view,
+        git_view: editor.git.view,
     };
     let mut data = HunkData::new(
         "file".into(),
@@ -51,8 +51,8 @@ fn publish(editor: &mut Editor) {
         &data.unstaged,
     )));
     let recorded = serde_json::to_vec(&data).unwrap();
-    editor.hunk_load = Load::Ready(key);
-    editor.hunk_snapshot = Some(serde_json::from_slice(&recorded).unwrap());
+    editor.git.hunk_load = Load::Ready(key);
+    editor.git.hunk_snapshot = Some(serde_json::from_slice(&recorded).unwrap());
 }
 
 #[test]
@@ -161,7 +161,7 @@ fn keeping_both_moves_marks_in_the_surviving_lines_and_preserves_the_next_line()
     assert_eq!(e.buf().text(), "before\nleft\nright\nafter\n");
     assert_eq!(e.head(), e.buf().line_start(1));
     for (mark, line) in [('a', 1), ('b', 2), ('c', 3)] {
-        let (doc, pos) = e.places.marks[&mark];
+        let (doc, pos) = e.editing.places.marks[&mark];
         assert_eq!(doc, e.current());
         assert_eq!(pos, e.buf().line_start(line) + 1);
     }
@@ -186,7 +186,7 @@ fn partial_marker_and_non_conflicted_file_offer_no_resolution() {
     e.feed_text(" a");
     assert!(e.picker().is_none());
     let mut e = editor(TWO);
-    e.hunk_snapshot.as_mut().unwrap().unmerged = None;
+    e.git.hunk_snapshot.as_mut().unwrap().unmerged = None;
     e.feed_text(" a");
     assert!(e.picker().is_none());
     assert!(pane_body(&e, e.current()).unwrap().conflicts.is_empty());
@@ -195,7 +195,7 @@ fn partial_marker_and_non_conflicted_file_offer_no_resolution() {
 #[test]
 fn rebase_uses_detached_head_and_the_replayed_marker_not_a_branch_guess() {
     let mut e = editor(&TWO.replace("voided", "fedcba9 (topic commit)"));
-    e.git.as_mut().unwrap().head_branch = Some("HEAD".into());
+    e.git.context.as_mut().unwrap().head_branch = Some("HEAD".into());
     publish(&mut e);
     e.feed_text(" a");
     assert_eq!(
@@ -235,7 +235,7 @@ fn the_walk_skips_hunk_interiors_and_signs_inside_a_complete_block() {
         e.git().unwrap(),
         &data.unstaged,
     )));
-    e.hunk_snapshot = Some(data);
+    e.git.hunk_snapshot = Some(data);
     for (keys, line) in [
         ("]c", 1),
         ("]c", 4),
@@ -248,7 +248,7 @@ fn the_walk_skips_hunk_interiors_and_signs_inside_a_complete_block() {
         e.feed_text(keys);
         assert_eq!(e.head(), e.buf().line_start(line));
     }
-    e.hunk_snapshot.as_mut().unwrap().unmerged = None;
+    e.git.hunk_snapshot.as_mut().unwrap().unmerged = None;
     e.feed_text("]c");
     assert_eq!(
         e.head(),

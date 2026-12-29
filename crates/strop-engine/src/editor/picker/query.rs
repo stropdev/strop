@@ -7,11 +7,11 @@ use strop_picker::query::SearchQuery;
 impl Editor {
     /// What a source worker created by the next run inherits.
     fn source_coverage(&self) -> (std::path::PathBuf, bool) {
-        (self.cwd.clone(), self.notify.push_coverage())
+        (self.cwd.clone(), self.files.notify.push_coverage())
     }
 
     fn query_policy(&self) -> strop_picker::SelectionPolicy {
-        modes::policy(self.picker_ranking.modes)
+        modes::policy(self.picker.ranking.modes)
     }
 
     /// Parse the field for its surface (0109): one parse per revision,
@@ -20,8 +20,8 @@ impl Editor {
     /// puts its located diagnostic on the card and leaves the list as it
     /// was (`None`).
     pub(super) fn picker_query_eval(&mut self, kind: Kind) -> Option<Arc<SearchQuery>> {
-        let session = self.picker_ranking.modes;
-        let glue = self.picker.as_mut()?;
+        let session = self.picker.ranking.modes;
+        let glue = self.picker.active.as_mut()?;
         // The toggles re-read a content expression; the other surfaces'
         // fuzzy needles have no expression to re-read.
         let modes = if kind == Kind::Search {
@@ -108,13 +108,14 @@ impl Editor {
     fn launch_files_request(&mut self, parsed: Arc<SearchQuery>) {
         let Some((picker, root)) = self
             .picker
+            .active
             .as_ref()
             .and_then(|glue| Some((glue.id, glue.file_root.clone()?)))
         else {
             return;
         };
         if root.filesystem != strop_core::workspace::Filesystem::Local || !root.path.is_absolute() {
-            if let Some(glue) = self.picker.as_mut() {
+            if let Some(glue) = self.picker.active.as_mut() {
                 glue.picker.error = Some(
                     "Files requires an absolute local selected root; no filesystem fallback".into(),
                 );
@@ -138,7 +139,7 @@ impl Editor {
                 cwd: root.path.clone(),
             },
         };
-        if let Some(glue) = self.picker.as_mut() {
+        if let Some(glue) = self.picker.active.as_mut() {
             glue.active = Some(ticket.clone());
             glue.partial_coverage = false;
             glue.picker.streaming = true;
@@ -168,6 +169,7 @@ impl Editor {
     pub(super) fn launch_workspace_symbols_request(&mut self, parsed: Arc<SearchQuery>) {
         let Some((picker, scope)) = self
             .picker
+            .active
             .as_ref()
             .and_then(|g| Some((g.id, g.file_root.clone()?)))
         else {
@@ -188,7 +190,7 @@ impl Editor {
                 cwd: scope.path.clone(),
             },
         };
-        if let Some(glue) = self.picker.as_mut() {
+        if let Some(glue) = self.picker.active.as_mut() {
             glue.active = Some(ticket.clone());
             glue.partial_coverage = false;
             glue.picker.streaming = true;
@@ -217,7 +219,7 @@ impl Editor {
                 })
             })
             .collect();
-        if let Some(glue) = self.picker.as_mut() {
+        if let Some(glue) = self.picker.active.as_mut() {
             glue.ws_buffers = buffers;
             glue.ws_syntax_len = None;
             if scope.filesystem != strop_core::workspace::Filesystem::Local {
@@ -251,10 +253,10 @@ impl Editor {
     }
 
     pub(super) fn picker_input_changed(&mut self) {
-        let Some(kind) = self.picker.as_ref().map(|glue| glue.picker.kind) else {
+        let Some(kind) = self.picker.active.as_ref().map(|glue| glue.picker.kind) else {
             return;
         };
-        if let Some(glue) = self.picker.as_mut() {
+        if let Some(glue) = self.picker.active.as_mut() {
             glue.suggestions = None;
             glue.deferred = None;
             glue.picker.set_close_index(None);
@@ -272,7 +274,7 @@ impl Editor {
                 self.request_picker_ranking();
             }
             Kind::RemoteAddress => {
-                if let Some(glue) = self.picker.as_mut() {
+                if let Some(glue) = self.picker.active.as_mut() {
                     glue.picker.error = None;
                 }
             }
@@ -292,7 +294,7 @@ impl Editor {
 
     fn files_query_changed(&mut self) {
         let Some(plans) = self.picker_query_eval(Kind::Files) else {
-            if let Some(glue) = self.picker.as_mut() {
+            if let Some(glue) = self.picker.active.as_mut() {
                 glue.revoke(&mut self.scheduler, CancelReason::Superseded);
                 glue.picker.streaming = false;
                 glue.rank_pending = None;
@@ -302,13 +304,14 @@ impl Editor {
         };
         let same_scope = self
             .picker
+            .active
             .as_ref()
             .and_then(|glue| glue.file_scope.as_ref())
             .is_some_and(|scope| scope.same_scope(&plans));
         if same_scope {
             self.request_picker_ranking();
         } else {
-            if let Some(glue) = self.picker.as_mut() {
+            if let Some(glue) = self.picker.active.as_mut() {
                 glue.revoke(&mut self.scheduler, CancelReason::Superseded);
                 glue.picker.clear_items();
                 glue.file_scope = Some(plans.clone());
@@ -323,6 +326,7 @@ impl Editor {
     fn workspace_symbols_query_changed(&mut self) {
         let previous = self
             .picker
+            .active
             .as_ref()
             .and_then(|glue| glue.query.as_ref().cloned());
         let Some(parsed) = self.picker_query_eval(Kind::WorkspaceSymbols) else {
@@ -337,7 +341,7 @@ impl Editor {
         // every other filter, and the needle, apply in the ranking pass.
         let relaunch = previous.is_none_or(|previous| !previous.same_scope(&parsed));
         if relaunch {
-            if let Some(glue) = self.picker.as_mut() {
+            if let Some(glue) = self.picker.active.as_mut() {
                 glue.revoke(&mut self.scheduler, CancelReason::Superseded);
                 glue.picker.clear_items();
                 glue.rank_pending = None;
@@ -352,9 +356,9 @@ impl Editor {
     }
 
     pub(crate) fn filesystem_picker_changed(&mut self) {
-        match self.picker.as_ref().map(|glue| glue.picker.kind) {
+        match self.picker.active.as_ref().map(|glue| glue.picker.kind) {
             Some(Kind::Files) => {
-                if let Some(glue) = self.picker.as_mut() {
+                if let Some(glue) = self.picker.active.as_mut() {
                     glue.file_scope = None;
                 }
                 self.picker_input_changed();
@@ -367,7 +371,7 @@ impl Editor {
     pub(super) fn restart_search_query(&mut self) {
         let plans = self.picker_query_eval(Kind::Search);
         let (query, picker, root, session) = {
-            let Some(glue) = self.picker.as_mut() else {
+            let Some(glue) = self.picker.active.as_mut() else {
                 return;
             };
             glue.suggestions = None;
@@ -382,7 +386,7 @@ impl Editor {
                 glue.picker.error = Some("Search has no captured workspace scope".into());
                 return;
             };
-            let session = modes::policy(self.picker_ranking.modes);
+            let session = modes::policy(self.picker.ranking.modes);
             let query = glue.query.as_deref();
             let policy = (
                 query
@@ -421,7 +425,7 @@ impl Editor {
         // (`kind:fn`, `path:src NOT x`) explain themselves instead of
         // listing every line (0109 inconsistency 7).
         if !plans.has_positive_content() {
-            if let Some(glue) = self.picker.as_mut() {
+            if let Some(glue) = self.picker.active.as_mut() {
                 if !query.is_empty() {
                     glue.picker.error =
                         Some("content search needs a text or regex expression".into());
@@ -437,7 +441,7 @@ impl Editor {
             Err(error) => {
                 // no identity: settle as not streaming; the next
                 // keystroke retries with a fresh allocation
-                if let Some(glue) = self.picker.as_mut() {
+                if let Some(glue) = self.picker.active.as_mut() {
                     glue.picker.streaming = false;
                 }
                 self.message = error.message;
@@ -453,7 +457,7 @@ impl Editor {
             },
         };
         // registration precedes launch (replay stops here)
-        if let Some(glue) = self.picker.as_mut() {
+        if let Some(glue) = self.picker.active.as_mut() {
             glue.active = Some(ticket.clone());
             glue.partial_coverage = false;
             glue.picker.streaming = true;
@@ -518,7 +522,7 @@ impl Editor {
             job: Job::Search(job),
         };
         let launched = self.scheduler.launch(effect, &self.tape);
-        if let (Some(glue), Some(inventory)) = (self.picker.as_mut(), launched.inventory) {
+        if let (Some(glue), Some(inventory)) = (self.picker.active.as_mut(), launched.inventory) {
             glue.inventory = inventory;
         }
     }
@@ -530,7 +534,7 @@ impl Editor {
     /// (0109). Plain lists, the replacement value and the remote address
     /// keep literal semantics.
     pub(crate) fn open_suggestions(&mut self) {
-        let Some(glue) = self.picker.as_mut() else {
+        let Some(glue) = self.picker.active.as_mut() else {
             return;
         };
         let schema = glue.picker.kind.schema();
@@ -555,7 +559,7 @@ impl Editor {
     /// Accept the selected suggestion: replace its exact token span,
     /// never text after the caret or the rest of the query (0051 §4).
     pub(crate) fn accept_suggestion(&mut self) {
-        let Some(glue) = self.picker.as_mut() else {
+        let Some(glue) = self.picker.active.as_mut() else {
             return;
         };
         let Some(list) = glue.suggestions.take() else {

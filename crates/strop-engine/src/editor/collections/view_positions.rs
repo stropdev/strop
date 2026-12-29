@@ -41,7 +41,7 @@ impl Editor {
                 source,
                 journal: changes.iter().map(Journaled::extent).collect(),
             }),
-            excerpts: positions(&self.collections[&document]),
+            excerpts: positions(&self.collect.collections[&document]),
             title_end: buffer.line_start(1),
         }
     }
@@ -71,7 +71,7 @@ impl Editor {
         document: DocumentId,
         previous: RebuildPositions,
     ) {
-        let Some(collection) = self.collections.get_mut(&document) else {
+        let Some(collection) = self.collect.collections.get_mut(&document) else {
             return;
         };
         let text = ropey::Rope::from_str(&super::projection::render(
@@ -136,7 +136,7 @@ struct Projecting<'a> {
 
 impl<'a> Projecting<'a> {
     fn set(editor: &'a mut Editor, document: DocumentId, projection: Projection) -> Self {
-        if let Some(collection) = editor.collections.get_mut(&document) {
+        if let Some(collection) = editor.collect.collections.get_mut(&document) {
             collection.projecting = Some(projection);
         }
         Self { editor, document }
@@ -145,7 +145,7 @@ impl<'a> Projecting<'a> {
 
 impl Drop for Projecting<'_> {
     fn drop(&mut self) {
-        if let Some(collection) = self.editor.collections.get_mut(&self.document) {
+        if let Some(collection) = self.editor.collect.collections.get_mut(&self.document) {
             collection.projecting = None;
         }
     }
@@ -172,7 +172,7 @@ pub(crate) struct RebuildMap {
 /// A rule that maps the view's positions to themselves, for tests.
 #[cfg(test)]
 pub(super) fn identity_rule(editor: &Editor, view: DocumentId) -> RebuildMap {
-    let collection = &editor.collections[&view];
+    let collection = &editor.collect.collections[&view];
     RebuildMap {
         previous: editor.capture_rebuild_positions(view, None),
         next: positions(collection),

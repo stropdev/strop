@@ -68,7 +68,7 @@ impl Editor {
         changes: &[strop_core::Change],
         clean: &HashSet<DocumentId>,
     ) -> Vec<ProjectionUpdate> {
-        if !self.collections.iter().any(|(id, collection)| {
+        if !self.collect.collections.iter().any(|(id, collection)| {
             clean.contains(id)
                 && collection
                     .excerpts
@@ -83,7 +83,7 @@ impl Editor {
             .iter()
             .any(|change| change.edit.old_end_point.0 != change.edit.new_end_point.0);
         let mut updates = Vec::new();
-        for (id, collection) in &self.collections {
+        for (id, collection) in &self.collect.collections {
             if !clean.contains(id) {
                 continue;
             }
@@ -169,7 +169,7 @@ impl Editor {
             }
             for edit in &mut update.edits {
                 if let Some(index) = edit.terminal_excerpt {
-                    let excerpt = &self.collections[&id].excerpts[index];
+                    let excerpt = &self.collect.collections[&id].excerpts[index];
                     let source = &self.doc(excerpt.source).buf();
                     if excerpt.start != excerpt.end && source.text().byte(excerpt.end - 1) != b'\n'
                     {
@@ -215,7 +215,7 @@ impl Editor {
                 .meta()
                 .set_name(Some("stale collection — projection failed".into()));
         }
-        self.collections.remove(&id);
+        self.collect.collections.remove(&id);
         self.message = format!("collection projection failed: {error}; source edits are retained");
         crate::editor::collections::loans::release_unheld(self);
     }

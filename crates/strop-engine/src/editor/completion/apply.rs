@@ -140,6 +140,7 @@ impl Editor {
             return;
         };
         let recorded_chars = self
+            .editing
             .insert_session
             .recording_insert
             .as_ref()
@@ -373,13 +374,13 @@ impl Editor {
             self.sels_mut()
                 .set_extras(plan.caret_bytes.into_iter().skip(1));
         }
-        if let Some(recording) = &mut self.insert_session.recording_insert {
+        if let Some(recording) = &mut self.editing.insert_session.recording_insert {
             for _ in 0..plan.recording.remove_chars {
                 recording.pop();
             }
             recording.push_str(&plan.recording.append);
         }
-        if let Some(replay) = &mut self.insert_session.insert_replay {
+        if let Some(replay) = &mut self.editing.insert_session.insert_replay {
             use crate::reducers::editing::insert::{InsertStep, InsertTargets};
             replay.extend(std::iter::repeat_n(
                 InsertStep::Key(Key::Backspace),

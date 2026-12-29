@@ -18,7 +18,7 @@ impl Editor {
     /// such a chord arrives whole; any other Alt key keeps its terminal
     /// meaning of Escape-then-letter.
     pub(crate) fn picker_alt_chord(&self, key: &KeyEvent) -> Option<char> {
-        let kind = self.picker.as_ref()?.picker.kind;
+        let kind = self.picker.active.as_ref()?.picker.kind;
         match key.code {
             KeyCode::Char(letter) if key.modifiers.alt && !key.modifiers.control => {
                 // Consume split chords, Alt-N normal-mode query entry (#1190),
@@ -37,17 +37,18 @@ impl Editor {
     fn toggle_search_mode(&mut self, letter: char) {
         let Some(toggle) = self
             .picker
+            .active
             .as_ref()
             .and_then(|glue| Toggle::bound(glue.picker.kind, letter))
         else {
             return;
         };
-        toggle.flip(&mut self.picker_ranking.modes);
+        toggle.flip(&mut self.picker.ranking.modes);
         self.filesystem_picker_changed();
     }
 
     pub(crate) fn feed_picker(&mut self, key: Key) {
-        let Some(glue) = &mut self.picker else {
+        let Some(glue) = &mut self.picker.active else {
             return;
         };
         if let Key::Alt(letter) = key {
@@ -223,7 +224,7 @@ impl Editor {
                     if let Some(write) = write {
                         self.store_field_write(write);
                     }
-                    let Some(glue) = self.picker.as_mut() else {
+                    let Some(glue) = self.picker.active.as_mut() else {
                         return;
                     };
                     match reply {
@@ -266,7 +267,7 @@ impl Editor {
         if text.is_empty() {
             return;
         }
-        let Some(glue) = &mut self.picker else {
+        let Some(glue) = &mut self.picker.active else {
             return;
         };
         if text.contains(['\r', '\n']) {

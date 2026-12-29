@@ -49,7 +49,7 @@ fn unavailable_hint_cannot_launch_or_hide_a_supported_binding() {
     ]);
     assert_eq!(editor.lsp_state.attach.pending.len(), 1);
     assert!(editor.lsp_state.attach.pending.contains_key(&key));
-    let glue = editor.picker.as_ref().unwrap();
+    let glue = editor.picker.active.as_ref().unwrap();
     assert_eq!(glue.picker.pinned_tail, 1);
     assert!(glue
         .picker
@@ -138,7 +138,7 @@ fn ambiguous_marker_records_a_cold_status_row() {
     let mut editor = warm_editor(dir.path());
     let web = dir.path().join("web");
     editor.lsp_warm_scope_projects(vec![ambiguous(web.clone())]);
-    let glue = editor.picker.as_ref().unwrap();
+    let glue = editor.picker.active.as_ref().unwrap();
     assert_eq!(
         glue.project_statuses,
         vec![(
@@ -183,7 +183,7 @@ fn sticky_refusal_records_its_status_row() {
         AttachDecision::NoServer,
     );
     editor.lsp_warm_scope_projects(vec![candidate(root.clone(), "rust")]);
-    let glue = editor.picker.as_ref().unwrap();
+    let glue = editor.picker.active.as_ref().unwrap();
     assert_eq!(glue.project_statuses.len(), 1);
     assert_eq!(glue.project_statuses[0].0, root);
     assert_eq!(glue.project_statuses[0].1.kind, ProjectStatusKind::NoServer);
@@ -202,7 +202,16 @@ fn surface_change_clears_project_statuses() {
     let dir = tempfile::tempdir().unwrap();
     let mut editor = warm_editor(dir.path());
     editor.lsp_warm_scope_projects(vec![ambiguous(dir.path().join("web"))]);
-    assert_eq!(editor.picker.as_ref().unwrap().project_statuses.len(), 1);
+    assert_eq!(
+        editor
+            .picker
+            .active
+            .as_ref()
+            .unwrap()
+            .project_statuses
+            .len(),
+        1
+    );
     // An in-flight warm attempt's tracking dies with the surface too.
     let key = AttachKey {
         target: Filesystem::Local,
@@ -218,7 +227,7 @@ fn surface_change_clears_project_statuses() {
     editor.open_picker(strop_picker::Listing::Files);
     assert!(editor.lsp_state.attach.warm_queue.is_empty());
     assert!(editor.lsp_state.attach.warm_attempts.is_empty());
-    let glue = editor.picker.as_ref().unwrap();
+    let glue = editor.picker.active.as_ref().unwrap();
     assert!(glue.project_statuses.is_empty());
     assert!(glue
         .picker
@@ -255,7 +264,7 @@ fn warm_completion_records_no_server_status_row() {
     });
     // The transient status line keeps its exact behavior.
     assert_eq!(editor.message, "no language server for nosuchlanguage");
-    let glue = editor.picker.as_ref().unwrap();
+    let glue = editor.picker.active.as_ref().unwrap();
     assert_eq!(glue.project_statuses.len(), 1);
     assert_eq!(glue.project_statuses[0].0, root);
     assert_eq!(glue.project_statuses[0].1.kind, ProjectStatusKind::NoServer);
@@ -283,7 +292,13 @@ fn warm_completion_records_no_server_status_row() {
         layers: Vec::new(),
     });
     assert_eq!(
-        editor.picker.as_ref().unwrap().project_statuses.len(),
+        editor
+            .picker
+            .active
+            .as_ref()
+            .unwrap()
+            .project_statuses
+            .len(),
         1,
         "only warm-up completions record project statuses"
     );
@@ -298,7 +313,7 @@ fn status_row_accepts_as_directory_never_a_symbol() {
     editor.lsp_warm_scope_projects(vec![ambiguous(web.clone())]);
     editor.wait_picker();
     {
-        let glue = editor.picker.as_ref().unwrap();
+        let glue = editor.picker.active.as_ref().unwrap();
         let row = glue
             .picker
             .current()

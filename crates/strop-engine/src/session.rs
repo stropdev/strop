@@ -375,7 +375,7 @@ impl Session {
                 editor.cwd.join(&b.path)
             };
             let mut buf = crate::editor::io::open_startup_file(
-                editor.filesystem.local().port(),
+                editor.files.filesystem.local().port(),
                 path.clone(),
             )
             .map_err(SessionError::Open)?;
@@ -501,7 +501,7 @@ fn restore_jumps(
 
 pub fn restore(editor: &mut Editor) -> Result<bool, SessionError> {
     let Some(session) = load(
-        editor.filesystem.local().as_port(),
+        editor.files.filesystem.local().as_port(),
         editor.state_dir.as_deref(),
         &editor.cwd,
     )?

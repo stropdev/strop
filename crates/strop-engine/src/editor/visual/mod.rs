@@ -39,7 +39,7 @@ impl Editor {
         // gv's memory: the live visual range, refreshed per key — any
         // exit path (Esc, operator, yank) leaves the last range behind
         let p = self.sels().primary();
-        self.places.last_visual = Some(LastVisual {
+        self.editing.places.last_visual = Some(LastVisual {
             document: self.current(),
             anchor: LinePos::at(self.buf(), p.anchor),
             head: LinePos::at(self.buf(), p.head),
@@ -48,16 +48,16 @@ impl Editor {
         // A status range is a batch of file rows, not Visual's normal
         // select-by-pattern `s`. Never steal a pending motion's argument.
         let stage = key == Key::Char('s')
-            && self.walker.is_ground()
+            && self.editing.walker.is_ground()
             && self.status_view().is_some()
             && self.status_key(key);
         if key == Key::Esc || stage {
             self.mode = Mode::Normal;
-            self.walker.clear();
+            self.editing.walker.clear();
             self.leave_visual_at_heads();
             self.clamp_cursor();
         } else {
-            let action = self.walker.feed_visual(key);
+            let action = self.editing.walker.feed_visual(key);
             self.dispatch_visual_action(action);
         }
         self.finish_visual_action();

@@ -193,7 +193,7 @@ pub(crate) fn remember_substitute(editor: &mut Editor, spec: &SubstituteSpec) {
     // Vim remembers the pattern without the substitute's i/I override.
     let pattern = ExPattern::from_query(&spec.query, &spec.pattern);
     if let Ok(query) = pattern.compile(None) {
-        editor.repeat.last_search = Some(crate::editor::LastSearch {
+        editor.editing.repeat.last_search = Some(crate::editor::LastSearch {
             query,
             backward: false,
         });
