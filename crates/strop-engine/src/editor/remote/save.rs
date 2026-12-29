@@ -10,9 +10,9 @@ use crate::editor::Editor;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use strop_core::id::{BufferRevision, DocumentId};
+use strop_core::remote::{Expect, Stamp};
 use strop_core::worker::{CancelReason, Completion, FailureKind, Outcome, Ticket, WorkerId};
 use strop_core::workspace::{RemoteFile, RemoteLocation};
-use strop_remote::{Expect, Stamp};
 
 use super::RemoteEvent;
 

@@ -7,12 +7,12 @@ use crate::editor::{
 };
 use crate::files::FileTarget;
 use std::path::PathBuf;
+use strop_core::remote::{RejectedHost, RemoteClient};
 use strop_core::worker::{CancelReason, CancelToken, Completion, FailureKind, Outcome, Ticket};
 use strop_core::workspace::{
     Filesystem, RemoteEndpoint, RemoteFile, RemoteLocation, ResourceLocation,
 };
 use strop_picker::{Catalog, Item, Kind, Payload, Picker};
-use strop_remote::{RejectedHost, RemoteClient};
 
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct RemoteChoices {
@@ -245,8 +245,8 @@ fn build_remote_choices(
         },
         None => Vec::new(),
     };
-    let sources = strop_remote::HostSources::discover(home.as_deref());
-    let enumeration = strop_remote::enumerate_hosts(&sources, &[]);
+    let sources = strop_core::remote::HostSources::discover(home.as_deref());
+    let enumeration = client.enumerate_hosts(&sources, &[]);
     if token.is_cancelled() {
         return Outcome::Cancelled(CancelReason::OwnerClosed);
     }

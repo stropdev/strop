@@ -9,8 +9,8 @@
 use super::error::{Fault, RemoteFailureKind};
 use super::save::stamp;
 use super::wire::{Attrs, Sftp};
-use crate::RemoteEntryKind;
 use std::path::Path;
+pub use strop_core::remote::{Mutation, RemoteAttrs};
 use tokio::io::{AsyncRead, AsyncWrite};
 
 /// Permission bits for a created file or directory; the server's umask
@@ -18,55 +18,13 @@ use tokio::io::{AsyncRead, AsyncWrite};
 const NEW_FILE_MODE: u32 = 0o644;
 const NEW_DIRECTORY_MODE: u32 = 0o755;
 
-/// What an LSTAT of one name observed.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct RemoteAttrs {
-    pub kind: RemoteEntryKind,
-    pub size: Option<u64>,
-    /// Seconds since the epoch.
-    pub mtime: Option<u32>,
-    /// The full mode word, kind bits included.
-    pub permissions: Option<u32>,
-}
-
-impl RemoteAttrs {
-    fn from_attrs(attrs: &Attrs) -> Self {
-        Self {
-            kind: super::session::kind_of(attrs.permissions),
-            size: attrs.size,
-            mtime: attrs.mtime,
-            permissions: attrs.permissions,
-        }
+fn attrs_from_wire(attrs: &Attrs) -> RemoteAttrs {
+    RemoteAttrs {
+        kind: super::session::kind_of(attrs.permissions),
+        size: attrs.size,
+        mtime: attrs.mtime,
+        permissions: attrs.permissions,
     }
-}
-
-/// One file-management request. Every variant leaves an existing name
-/// untouched.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Mutation {
-    /// A new regular file holding `bytes`.
-    CreateFile {
-        path: std::path::PathBuf,
-        bytes: Vec<u8>,
-    },
-    CreateDirectory {
-        path: std::path::PathBuf,
-    },
-    Rename {
-        from: std::path::PathBuf,
-        to: std::path::PathBuf,
-    },
-    /// A new regular file with `from`'s bytes and permission bits.
-    Copy {
-        from: std::path::PathBuf,
-        to: std::path::PathBuf,
-        max: u64,
-    },
-    /// A file, a symlink (not its target) or an empty directory.
-    Remove {
-        path: std::path::PathBuf,
-        directory: bool,
-    },
 }
 
 /// The LSTAT of `path`, `None` when nothing is there.
@@ -79,7 +37,7 @@ where
     R: AsyncRead + Unpin,
 {
     match session.lstat(path).await {
-        Ok(attrs) => Ok(Some(RemoteAttrs::from_attrs(&attrs))),
+        Ok(attrs) => Ok(Some(attrs_from_wire(&attrs))),
         Err(fault) if fault.disposition().0 == RemoteFailureKind::NotFound => Ok(None),
         Err(fault) => Err(fault),
     }

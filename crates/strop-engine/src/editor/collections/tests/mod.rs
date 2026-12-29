@@ -295,7 +295,7 @@ fn remote_sources_join_collections() {
         Buffer::from_text(remote_text),
         crate::editor::document::RemoteDocument {
             file: strop_core::workspace::RemoteFile::parse("ssh://fixture/repo/app.log").unwrap(),
-            stamp: strop_remote::Stamp { size: 1, mtime: 1 },
+            stamp: strop_core::remote::Stamp { size: 1, mtime: 1 },
             connection: None,
             return_to: None,
         },

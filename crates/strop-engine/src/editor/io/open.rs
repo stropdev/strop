@@ -12,7 +12,7 @@ pub(super) struct OpenRead {
     pub browse: bool,
     pub requires_file: bool,
     pub allow_new: bool,
-    pub client: strop_remote::RemoteClient,
+    pub client: strop_core::remote::RemoteClient,
     pub local: crate::editor::namespace::LocalFs,
     pub previous_directories: Vec<super::super::Directory>,
     pub reveal: Option<ResourceLocation>,
@@ -69,19 +69,19 @@ impl OpenRead {
                 let result = if self.browse {
                     self.client
                         .list(location, cancel)
-                        .map(strop_remote::RemoteResource::Directory)
+                        .map(strop_core::remote::RemoteResource::Directory)
                 } else {
                     self.client.open(location, cancel)
                 };
                 match result {
-                    Ok(strop_remote::RemoteResource::File(snapshot)) => {
+                    Ok(strop_core::remote::RemoteResource::File(snapshot)) => {
                         let canonical = FileTarget::Remote(snapshot.file.clone().into());
                         Outcome::Success(Opened {
                             document: Document::remote_snapshot(*snapshot),
                             canonical,
                         })
                     }
-                    Ok(strop_remote::RemoteResource::Directory(snapshot)) => {
+                    Ok(strop_core::remote::RemoteResource::Directory(snapshot)) => {
                         if self.requires_file {
                             return file_required();
                         }

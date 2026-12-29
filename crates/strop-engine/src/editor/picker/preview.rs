@@ -535,12 +535,12 @@ impl Editor {
 
 /// Runs the scheduler's jobs in this process.
 pub(crate) struct LocalPort {
-    client: strop_remote::RemoteClient,
+    client: strop_core::remote::RemoteClient,
     sources: super::sources::Sources,
     rankers: super::rankers::Rankers,
 }
 impl LocalPort {
-    pub(crate) fn new(client: strop_remote::RemoteClient) -> Self {
+    pub(crate) fn new(client: strop_core::remote::RemoteClient) -> Self {
         Self {
             client,
             sources: Default::default(),
@@ -633,7 +633,7 @@ impl Port for LocalPort {
 
 fn read_resource_preview(
     location: &strop_core::workspace::ResourceLocation,
-    client: &strop_remote::RemoteClient,
+    client: &strop_core::remote::RemoteClient,
     token: &worker::CancelToken,
 ) -> Outcome<PreparedPreview> {
     match crate::files::FileTarget::from_location(location) {
@@ -643,7 +643,7 @@ fn read_resource_preview(
                 Ok(snapshot) => Outcome::Success(PreparedPreview {
                     rope: snapshot.buffer.text().clone(),
                 }),
-                Err(error) if error.kind() == strop_remote::RemoteFailureKind::TooLarge => {
+                Err(error) if error.kind() == strop_core::remote::RemoteFailureKind::TooLarge => {
                     Outcome::failed(FailureKind::Unavailable, "preview too large")
                 }
                 Err(_) if token.is_cancelled() => Outcome::Cancelled(CancelReason::Superseded),

@@ -1,13 +1,28 @@
-//! Pure remote execution host identity and OpenSSH argv/quoting rules
+//! Pure remote execution host identity, SFTP value types, error taxonomy,
+//! SSH host-candidate model, and the [`RemotePort`] boundary
 //! (`docs/rfcs/2026-12-28-workspace-consolidation-and-reducer-architecture.md`).
 //!
 //! Nothing here spawns a process or touches the filesystem: `strop-host` and
-//! `strop-remote` turn these pure argument vectors into OS processes.
+//! `strop-remote` turn these pure types into OS processes and SFTP channels.
+pub mod error;
+pub mod hosts;
+pub mod port;
+
 use std::ffi::{OsStr, OsString};
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 
-use crate::workspace::RemoteEndpoint;
+use crate::workspace::{RemoteEndpoint, RemoteFile};
+
+pub use error::{RemoteError, RemoteFailureKind, RemoteStage};
+pub use hosts::{CandidateOrigin, HostCandidate, HostEnumeration, HostSources, RejectedHost};
+pub use port::{
+    unavailable_client, ConnectionLease, ConnectionLeasePort, RemoteClient,
+    RemoteDirectorySnapshot, RemotePort, RemoteResource, RemoteSnapshot, UnavailableRemote,
+};
+
+/// In-memory text snapshot ceiling for remote files (256 MiB).
+pub const MAX_TEXT: u64 = 256 * 1024 * 1024;
 
 /// `sun_path` is 108 bytes on Linux; OpenSSH appends a 17-byte
 /// temporary suffix while it binds.
@@ -16,21 +31,177 @@ pub const MAX_SOCKET_PATH: usize = 90;
 /// Hex digits in a socket name.
 pub const SOCKET_NAME_LEN: usize = 16;
 
+/// What a load observed: the identity a later save compares against.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Stamp {
+    pub size: u64,
+    /// Seconds since the epoch.
+    pub mtime: u32,
+}
+
+impl std::fmt::Display for Stamp {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(formatter, "{} bytes, mtime {}", self.size, self.mtime)
+    }
+}
+
+/// What a save expects to find at the destination.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Expect {
+    /// Save-as: refuse to replace an existing file.
+    Absent,
+    /// The file as it was loaded. A file deleted since is recreated
+    /// (vim's `:w` does the same).
+    Unchanged(Stamp),
+    /// `:w!`: replace whatever is there.
+    Any,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct RemoteEntry {
+    pub file: RemoteFile,
+    pub kind: RemoteEntryKind,
+    pub permissions: Option<RemotePermissions>,
+    /// Server-reported bytes, never a recursively computed directory total.
+    pub size: Option<u64>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum RemoteEntryKind {
+    File,
+    Directory,
+    SymbolicLink,
+    Fifo,
+    Socket,
+    BlockDevice,
+    CharacterDevice,
+    Unknown,
+}
+
+impl RemoteEntryKind {
+    pub const fn marker(self) -> char {
+        match self {
+            Self::File => '-',
+            Self::Directory => 'd',
+            Self::SymbolicLink => 'l',
+            Self::Fifo => 'p',
+            Self::Socket => 's',
+            Self::BlockDevice => 'b',
+            Self::CharacterDevice => 'c',
+            Self::Unknown => '?',
+        }
+    }
+}
+
+/// Only the POSIX access/special bits; file kind is a separate typed value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(try_from = "u16", into = "u16")]
+pub struct RemotePermissions(u16);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("permission bits exceed POSIX access and special bits")]
+pub struct PermissionBitsError;
+
+impl RemotePermissions {
+    pub const fn new(bits: u16) -> Result<Self, PermissionBitsError> {
+        if bits & !0o7777 != 0 {
+            Err(PermissionBitsError)
+        } else {
+            Ok(Self(bits))
+        }
+    }
+    pub const fn from_mode(mode: u32) -> Self {
+        Self((mode & 0o7777) as u16)
+    }
+    pub const fn bits(self) -> u16 {
+        self.0
+    }
+}
+
+impl TryFrom<u16> for RemotePermissions {
+    type Error = PermissionBitsError;
+    fn try_from(bits: u16) -> Result<Self, Self::Error> {
+        Self::new(bits)
+    }
+}
+
+impl From<RemotePermissions> for u16 {
+    fn from(value: RemotePermissions) -> Self {
+        value.bits()
+    }
+}
+
+impl std::fmt::Display for RemotePermissions {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        for (read, write, execute, special, lower, upper) in [
+            (0o400, 0o200, 0o100, 0o4000, 's', 'S'),
+            (0o040, 0o020, 0o010, 0o2000, 's', 'S'),
+            (0o004, 0o002, 0o001, 0o1000, 't', 'T'),
+        ] {
+            let r = if self.0 & read != 0 { 'r' } else { '-' };
+            let w = if self.0 & write != 0 { 'w' } else { '-' };
+            let x = match (self.0 & execute != 0, self.0 & special != 0) {
+                (true, true) => lower,
+                (false, true) => upper,
+                (true, false) => 'x',
+                (false, false) => '-',
+            };
+            write!(formatter, "{r}{w}{x}")?;
+        }
+        Ok(())
+    }
+}
+
+/// What an LSTAT of one name observed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct RemoteAttrs {
+    pub kind: RemoteEntryKind,
+    pub size: Option<u64>,
+    /// Seconds since the epoch.
+    pub mtime: Option<u32>,
+    /// The full mode word, kind bits included.
+    pub permissions: Option<u32>,
+}
+
+/// One file-management request. Every variant leaves an existing name
+/// untouched.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Mutation {
+    /// A new regular file holding `bytes`.
+    CreateFile {
+        path: PathBuf,
+        bytes: Vec<u8>,
+    },
+    CreateDirectory {
+        path: PathBuf,
+    },
+    Rename {
+        from: PathBuf,
+        to: PathBuf,
+    },
+    /// A new regular file with `from`'s bytes and permission bits.
+    Copy {
+        from: PathBuf,
+        to: PathBuf,
+        max: u64,
+    },
+    /// A file, a symlink (not its target) or an empty directory.
+    Remove {
+        path: PathBuf,
+        directory: bool,
+    },
+}
+
 /// One invocation's role on a per-endpoint multiplexed connection
 /// (plan 0090 §5): the master that authenticates once, or a client that
 /// opens one channel on it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mux<'a> {
-    /// `ssh -M -N -f`: authenticate, then fork into the background and
-    /// serve channels on `socket` until idle for `persist`. ssh's own
-    /// diagnostics go to `log`, never to an inherited pipe.
     Master {
         socket: &'a Path,
         persist: &'a str,
         log: &'a Path,
     },
-    /// One channel on an existing master. `tty` forces a remote PTY
-    /// (`-tt`) for terminals; otherwise none (`-T`).
     Client {
         socket: &'a Path,
         log: &'a Path,
@@ -38,8 +209,6 @@ pub enum Mux<'a> {
     },
 }
 
-/// The safety options every invocation carries: no prompt, no unknown host key,
-/// no forwarding, no user `RemoteCommand`, plus the endpoint's own user and port.
 fn policy_argv(endpoint: &RemoteEndpoint, argv: &mut Vec<OsString>) {
     for option in [
         "-a",
@@ -98,7 +267,6 @@ pub fn multiplexed_argv(endpoint: &RemoteEndpoint, mux: &Mux<'_>) -> Vec<OsStrin
     argv
 }
 
-/// Append `word` single-quoted for POSIX `$SHELL -c`.
 fn push_quoted(line: &mut Vec<u8>, word: &[u8]) {
     line.push(b'\'');
     for &byte in word {
@@ -157,7 +325,6 @@ pub struct ExecHost {
 }
 
 impl ExecHost {
-    /// Construct from resolved paths under a validated control directory.
     pub fn from_parts(endpoint: RemoteEndpoint, socket: PathBuf, log: PathBuf) -> Self {
         Self {
             endpoint,
@@ -166,8 +333,6 @@ impl ExecHost {
         }
     }
 
-    /// A host for `endpoint` with no master behind it: it names the endpoint
-    /// (so routing decisions can be tested) and runs nothing.
     #[cfg(any(test, feature = "test-support"))]
     pub fn detached(endpoint: &RemoteEndpoint, control_dir: &Path) -> Self {
         let name = socket_name(endpoint);
@@ -190,7 +355,6 @@ impl ExecHost {
         &self.log
     }
 
-    /// Pure `ssh(1)` argument vector for an existing-master channel.
     pub fn client_argv(&self, tty: bool) -> Vec<OsString> {
         multiplexed_argv(
             &self.endpoint,
@@ -202,7 +366,6 @@ impl ExecHost {
         )
     }
 
-    /// Pure `ssh(1)` argument vector running `argv` in `cwd` on this host.
     pub fn channel_argv(&self, tty: bool, argv: &[&OsStr], cwd: Option<&Path>) -> Vec<OsString> {
         let words: Vec<&[u8]> = argv.iter().map(|word| word.as_bytes()).collect();
         let line = remote_line(&words, cwd.map(|cwd| cwd.as_os_str().as_bytes()));

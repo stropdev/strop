@@ -24,7 +24,7 @@ pub struct Directory {
     #[serde(with = "entry_map")]
     restoration: OrdMap<EntryName, Option<ResourceLocation>>,
     #[serde(skip)]
-    pub connection: Option<strop_remote::ConnectionLease>,
+    pub connection: Option<strop_core::remote::ConnectionLease>,
     pub return_to: Option<JumpRecord>,
     pub draft: Option<crate::editor::filesystem::draft::Draft>,
 }
@@ -32,7 +32,7 @@ pub struct Directory {
 impl Directory {
     pub(crate) fn from_listing(
         listed: strop_core::fs::ListedDirectory,
-        connection: Option<strop_remote::ConnectionLease>,
+        connection: Option<strop_core::remote::ConnectionLease>,
     ) -> Self {
         let mut source = Self::new(listed.snapshot);
         source.connection = connection;

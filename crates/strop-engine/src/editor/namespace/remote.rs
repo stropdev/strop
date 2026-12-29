@@ -6,6 +6,7 @@
 //! destination must still be free — nothing is ever replaced. There is
 //! no Trash on a host (removal is permanent), no lock against other
 //! programs, and no atomicity across steps.
+use strop_core::remote::{Mutation, RemoteAttrs, RemoteClient, RemoteError, RemoteFailureKind};
 use strop_core::worker::CancelToken;
 use strop_core::workspace::operation::{
     CopyVersion, FsFailure, FsFailureKind, LocatedObservation, OperationCapability,
@@ -18,10 +19,9 @@ use strop_core::workspace::{
 };
 use strop_host::fs::batch::StepKernel;
 use strop_host::fs::Environment;
-use strop_remote::{Mutation, RemoteAttrs, RemoteClient, RemoteError, RemoteFailureKind};
 
 /// The largest file a copy reads into memory.
-const COPY_LIMIT: u64 = strop_remote::MAX_TEXT;
+const COPY_LIMIT: u64 = strop_core::remote::MAX_TEXT;
 
 /// One host's step executor for one batch.
 pub(crate) struct RemoteKernel<'a> {

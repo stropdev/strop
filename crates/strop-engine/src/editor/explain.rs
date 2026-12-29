@@ -513,7 +513,7 @@ mod tests {
                 Buffer::from_text("before\n"),
                 RemoteDocument {
                     file,
-                    stamp: strop_remote::Stamp { size: 1, mtime: 1 },
+                    stamp: strop_core::remote::Stamp { size: 1, mtime: 1 },
                     connection: None,
                     return_to: None,
                 },

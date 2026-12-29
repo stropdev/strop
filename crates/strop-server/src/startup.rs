@@ -208,6 +208,8 @@ pub(crate) fn editor_in_process_cwd(buffer: Buffer) -> editor::Editor {
     });
     // Git's libgit2 and `git` process live in the I/O crate; the engine only knows the port.
     crate::git::install_with_caps(&mut editor, caps.wall_clock, caps.git_subprocess);
+    // Remote OpenSSH/SFTP transport lives in `strop-remote` behind `RemotePort` (#1177).
+    editor.set_remote_port(strop_remote::RemoteClient::new().into_port());
     editor
 }
 

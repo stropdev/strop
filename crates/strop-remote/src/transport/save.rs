@@ -13,38 +13,13 @@ use super::error::{Fault, RemoteFailureKind, RemoteStage};
 use super::wire::{Attrs, Sftp};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+pub use strop_core::remote::{Expect, Stamp};
 use tokio::io::{AsyncRead, AsyncWrite};
 
 /// Mode for a file the save creates (no original to copy from).
 const NEW_FILE_MODE: u32 = 0o644;
 const S_IFMT: u32 = 0o170_000;
 const S_IFLNK: u32 = 0o120_000;
-
-/// What a load observed: the identity a later save compares against.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct Stamp {
-    pub size: u64,
-    /// Seconds since the epoch.
-    pub mtime: u32,
-}
-
-impl std::fmt::Display for Stamp {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(formatter, "{} bytes, mtime {}", self.size, self.mtime)
-    }
-}
-
-/// What a save expects to find at the destination.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub enum Expect {
-    /// Save-as: refuse to replace an existing file.
-    Absent,
-    /// The file as it was loaded. A file deleted since is recreated
-    /// (vim's `:w` does the same).
-    Unchanged(Stamp),
-    /// `:w!`: replace whatever is there.
-    Any,
-}
 
 static TEMPORARY: AtomicU64 = AtomicU64::new(0);
 

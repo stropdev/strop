@@ -20,6 +20,9 @@ use std::io::Read;
 use std::num::NonZeroU16;
 use std::path::{Path, PathBuf};
 
+pub use strop_core::remote::{
+    CandidateOrigin, HostCandidate, HostEnumeration, HostSources, RejectedHost,
+};
 use strop_core::workspace::RemoteEndpoint;
 
 #[cfg(test)]
@@ -36,257 +39,12 @@ const MAX_CANDIDATES: usize = 1000;
 const MAX_REJECTED: usize = 32;
 const MAX_NOTES: usize = 16;
 
-/// Where a candidate came from — shown so users can tell config data
-/// from hosts they actually connected to.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum CandidateOrigin {
-    /// A literal `Host` alias in a read ssh_config file.
-    Config,
-    /// A literal host pattern in a read known_hosts file.
-    KnownHosts,
-    /// An endpoint the caller already opened (editor documents).
-    History,
-}
-
-/// One completion candidate: the endpoint local data knows about.
-/// `token()` renders exactly what can be typed after `ssh://`; the
-/// constructor is pure and `admissible()` is judged by the address
-/// grammar alone.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct HostCandidate {
-    host: String,
-    user: Option<String>,
-    port: Option<NonZeroU16>,
-    origin: CandidateOrigin,
-}
-
-impl HostCandidate {
-    pub fn new(
-        host: String,
-        user: Option<String>,
-        port: Option<NonZeroU16>,
-        origin: CandidateOrigin,
-    ) -> Self {
-        Self {
-            host,
-            user,
-            port,
-            origin,
-        }
-    }
-
-    pub fn host(&self) -> &str {
-        &self.host
-    }
-
-    pub fn user(&self) -> Option<&str> {
-        self.user.as_deref()
-    }
-
-    pub fn port(&self) -> Option<NonZeroU16> {
-        self.port
-    }
-
-    pub fn origin(&self) -> CandidateOrigin {
-        self.origin
-    }
-
-    /// The endpoint as typed into an `ssh://` URI (`user@host:port`,
-    /// IPv6 bracketed). Display spelling of identity data.
-    pub fn token(&self) -> String {
-        let mut out = self.host_port_token();
-        if let Some(user) = &self.user {
-            out.insert_str(0, &format!("{user}@"));
-        }
-        out
-    }
-
-    /// The `host[:port]` region without a user — what a typed port
-    /// prefix must extend.
-    fn host_port_token(&self) -> String {
-        use std::fmt::Write as _;
-        let mut out = String::with_capacity(self.host.len() + 8);
-        if self.host.contains(':') {
-            out.push('[');
-            out.push_str(&self.host);
-            out.push(']');
-        } else {
-            out.push_str(&self.host);
-        }
-        if let Some(port) = self.port {
-            let _ = write!(out, ":{port}");
-        }
-        out
-    }
-
-    /// Validate this candidate as a connectable SSH endpoint. This is the
-    /// only validity notion in the crate — a path-shaped token such as
-    /// `machine/.host` or a leading-dot special token such as `.host` is
-    /// rejected rather than misread as a file path.
-    pub fn validate(&self) -> Result<RemoteEndpoint, String> {
-        if self.host.starts_with('.') {
-            return Err("host starts with `.` (not a remote destination)".into());
-        }
-        RemoteEndpoint::parse(&format!("ssh://{}", self.token())).map_err(|error| error.to_string())
-    }
-
-    /// True when the one address grammar admits this endpoint.
-    pub fn admissible(&self) -> bool {
-        self.validate().is_ok()
-    }
-
-    /// The completed endpoint token for a typed prefix, or None when
-    /// this candidate does not extend what the user typed. Typing a
-    /// user wins over a configured one; typing past `:` must extend
-    /// the candidate's port, never reset it.
-    pub fn matches_typed(&self, typed: &str) -> Option<String> {
-        if let Some((typed_user, typed_rest)) = typed.split_once('@') {
-            if !self.host.starts_with(host_prefix_of(typed_rest)) {
-                return None;
-            }
-            let mut token = format!("{typed_user}@");
-            token.push_str(&self.host_port_token());
-            return Some(token);
-        }
-        if !self.host.starts_with(host_prefix_of(typed)) {
-            return None;
-        }
-        if typed.contains(':') {
-            let bare = self.host_port_token();
-            return bare.starts_with(typed).then(|| self.token());
-        }
-        Some(self.token())
-    }
-}
-
-/// The host region of a typed authority: text before an explicit port.
-fn host_prefix_of(typed: &str) -> &str {
-    match typed.rsplit_once(':') {
-        Some((host, digits))
-            if !digits.is_empty()
-                && digits.bytes().all(|b| b.is_ascii_digit())
-                && !host.contains(':')
-                && !host.is_empty() =>
-        {
-            host
-        }
-        _ => typed,
-    }
-}
-
-/// Explicit enumeration inputs. The caller owns path resolution, so
-/// enumeration itself is isolated from ambient state.
-#[derive(Debug, Clone, Default)]
-pub struct HostSources {
-    config: Vec<PathBuf>,
-    known_hosts: Vec<PathBuf>,
-    include_base: Option<PathBuf>,
-}
-
-impl HostSources {
-    pub fn push_config(&mut self, path: PathBuf) -> &mut Self {
-        self.config.push(path);
-        self
-    }
-
-    #[cfg(test)]
-    pub fn push_known_hosts(&mut self, path: PathBuf) -> &mut Self {
-        self.known_hosts.push(path);
-        self
-    }
-
-    #[cfg(test)]
-    /// Relative `Include` arguments resolve against this directory
-    /// (ssh_config(5) resolves them against `~/.ssh`).
-    pub fn set_include_base(&mut self, base: PathBuf) -> &mut Self {
-        self.include_base = Some(base);
-        self
-    }
-
-    /// The standard locations for one home directory. Pure: nothing is
-    /// read here; unreadable or missing files become notes (or
-    /// silence) at enumeration time.
-    pub fn discover(home: Option<&Path>) -> Self {
-        let mut sources = Self::default();
-        if let Some(home) = home {
-            let ssh = home.join(".ssh");
-            sources.config.push(ssh.join("config"));
-            sources.known_hosts.push(ssh.join("known_hosts"));
-            sources.include_base = Some(ssh);
-        }
-        sources.config.push(PathBuf::from("/etc/ssh/ssh_config"));
-        sources
-            .known_hosts
-            .push(PathBuf::from("/etc/ssh/ssh_known_hosts"));
-        sources
-    }
-}
-
-/// One SSH config or `known_hosts` entry that was not admitted as a
-/// connectable endpoint. Recorded for `:explain`, never shown as a
-/// destination row or picker title.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct RejectedHost {
-    pub entry: String,
-    pub source: Option<String>,
-    pub reason: String,
-}
-
-/// Everything enumeration found: valid candidates, rejected entries
-/// (bounded details plus exact count), and operational notes. Notes and
-/// rejections are diagnostics for `:explain`, never failures — an
-/// unreadable config still completes from the remaining sources.
-#[derive(Debug, Clone, Default)]
-pub struct HostEnumeration {
+/// Shared state of one enumeration walk.
+struct Walk<'a> {
     candidates: Vec<HostCandidate>,
     rejected: Vec<RejectedHost>,
     rejected_count: usize,
     notes: Vec<String>,
-}
-
-impl HostEnumeration {
-    pub fn candidates(&self) -> &[HostCandidate] {
-        &self.candidates
-    }
-
-    pub fn rejected(&self) -> &[RejectedHost] {
-        &self.rejected
-    }
-
-    pub fn rejected_count(&self) -> usize {
-        self.rejected_count
-    }
-
-    /// Structured results: admitted hosts (`Ok`) and rejected entries (`Err`).
-    pub fn results(&self) -> Vec<Result<&HostCandidate, &RejectedHost>> {
-        self.candidates
-            .iter()
-            .map(Ok)
-            .chain(self.rejected.iter().map(Err))
-            .collect()
-    }
-
-    pub fn notes(&self) -> &[String] {
-        &self.notes
-    }
-
-    /// The sorted, deduplicated endpoint tokens extending `typed`
-    /// (`""` lists every candidate).
-    pub fn complete(&self, typed: &str) -> Vec<String> {
-        let mut tokens: Vec<String> = self
-            .candidates
-            .iter()
-            .filter_map(|candidate| candidate.matches_typed(typed))
-            .collect();
-        tokens.sort();
-        tokens.dedup();
-        tokens
-    }
-}
-
-/// Shared state of one enumeration walk.
-struct Walk<'a> {
-    out: HostEnumeration,
     sources: &'a HostSources,
     seen_files: HashSet<PathBuf>,
     seen_tokens: HashSet<String>,
@@ -299,15 +57,15 @@ struct Walk<'a> {
 
 impl Walk<'_> {
     fn note(&mut self, message: String) {
-        if self.out.notes.len() < MAX_NOTES {
-            self.out.notes.push(message);
+        if self.notes.len() < MAX_NOTES {
+            self.notes.push(message);
         }
     }
 
     fn reject(&mut self, entry: &str, source: Option<&Path>, reason: String) {
-        self.out.rejected_count = self.out.rejected_count.saturating_add(1);
-        if self.out.rejected.len() < MAX_REJECTED {
-            self.out.rejected.push(RejectedHost {
+        self.rejected_count = self.rejected_count.saturating_add(1);
+        if self.rejected.len() < MAX_REJECTED {
+            self.rejected.push(RejectedHost {
                 entry: entry.to_owned(),
                 source: source.map(|path| path.display().to_string()),
                 reason,
@@ -322,7 +80,10 @@ impl Walk<'_> {
 /// user actually opens), then config files in order, then known_hosts.
 pub fn enumerate_hosts(sources: &HostSources, history: &[HostCandidate]) -> HostEnumeration {
     let mut walk = Walk {
-        out: HostEnumeration::default(),
+        candidates: Vec::new(),
+        rejected: Vec::new(),
+        rejected_count: 0,
+        notes: Vec::new(),
         sources,
         seen_files: HashSet::new(),
         seen_tokens: HashSet::new(),
@@ -335,19 +96,24 @@ pub fn enumerate_hosts(sources: &HostSources, history: &[HostCandidate]) -> Host
     for candidate in history {
         admit(&mut walk, candidate.clone(), None);
     }
-    for path in &sources.config {
+    for path in sources.config() {
         parse_config(&mut walk, path, 0);
     }
-    for path in &sources.known_hosts {
+    for path in sources.known_hosts() {
         parse_known_hosts(&mut walk, path);
     }
-    if walk.out.rejected_count > 0 {
+    if walk.rejected_count > 0 {
         walk.note(format!(
             "{} host names are not valid endpoints and were skipped",
-            walk.out.rejected_count
+            walk.rejected_count
         ));
     }
-    walk.out
+    HostEnumeration::from_parts(
+        walk.candidates,
+        walk.rejected,
+        walk.rejected_count,
+        walk.notes,
+    )
 }
 
 /// Admit one candidate: deduplicated by token, validated by the
@@ -361,15 +127,15 @@ fn admit(walk: &mut Walk, candidate: HostCandidate, source: Option<&Path>) -> Op
     if !walk.seen_tokens.insert(token) {
         return None;
     }
-    if walk.out.candidates.len() >= MAX_CANDIDATES {
+    if walk.candidates.len() >= MAX_CANDIDATES {
         if !walk.capped {
             walk.capped = true;
             walk.note(format!("candidate list capped at {MAX_CANDIDATES}"));
         }
         return None;
     }
-    walk.out.candidates.push(candidate);
-    Some(walk.out.candidates.len() - 1)
+    walk.candidates.push(candidate);
+    Some(walk.candidates.len() - 1)
 }
 /// Read one file, bounded; a missing file is silence, anything else is
 /// a note. Returns None when the file contributes nothing.
@@ -498,8 +264,7 @@ fn parse_config_text(walk: &mut Walk, text: &str, source: &Path, depth: usize) {
                     global_user.get_or_insert_with(|| value.clone());
                 } else {
                     for &index in &open_block {
-                        let candidate = &mut walk.out.candidates[index];
-                        candidate.user.get_or_insert_with(|| value.clone());
+                        walk.candidates[index].set_user_if_unset(value);
                     }
                 }
             }
@@ -515,8 +280,7 @@ fn parse_config_text(walk: &mut Walk, text: &str, source: &Path, depth: usize) {
                     global_port.get_or_insert(port);
                 } else {
                     for &index in &open_block {
-                        let candidate = &mut walk.out.candidates[index];
-                        candidate.port.get_or_insert(port);
+                        walk.candidates[index].set_port_if_unset(port);
                     }
                 }
             }
@@ -535,12 +299,12 @@ fn parse_config_text(walk: &mut Walk, text: &str, source: &Path, depth: usize) {
     // File-level defaults qualify this file's candidates that lack a
     // block-level value.
     for index in file_candidates {
-        let candidate = &mut walk.out.candidates[index];
-        if candidate.user.is_none() {
-            candidate.user.clone_from(&global_user);
+        let candidate = &mut walk.candidates[index];
+        if let Some(user) = &global_user {
+            candidate.set_user_if_unset(user);
         }
-        if candidate.port.is_none() {
-            candidate.port = global_port;
+        if let Some(port) = global_port {
+            candidate.set_port_if_unset(port);
         }
     }
 }
@@ -563,7 +327,7 @@ fn expand_include(walk: &mut Walk, argument: &str) -> Vec<PathBuf> {
     let resolved = if literal.is_absolute() {
         literal.to_path_buf()
     } else {
-        match &walk.sources.include_base {
+        match walk.sources.include_base() {
             Some(base) => base.join(literal),
             None => {
                 walk.note(format!(

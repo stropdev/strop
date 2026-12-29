@@ -67,10 +67,10 @@ pub(crate) fn repo_or_unavailable(
 /// The host a repository's Git runs on: none for a local worktree, the
 /// endpoint's connection (made on this job when there is none) for SSH.
 pub(crate) fn repo_host(
-    client: &strop_remote::RemoteClient,
+    client: &strop_core::remote::RemoteClient,
     repo: &RepoTarget,
     cancel: &strop_core::worker::CancelToken,
-) -> Result<Option<strop_remote::exec::ExecHost>, String> {
+) -> Result<Option<strop_core::remote::ExecHost>, String> {
     match repo {
         RepoTarget::Remote { endpoint, .. } => client
             .host(endpoint, cancel)

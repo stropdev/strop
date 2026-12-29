@@ -35,7 +35,7 @@ pub(super) fn run_completion(
             &cancel,
         ),
         RemoteCompletionQuery::Hosts { partial } => {
-            let enumeration = strop_remote::enumerate_hosts(&sources, &history);
+            let enumeration = client.enumerate_hosts(&sources, &history);
             let items = enumeration
                 .complete(&partial)
                 .into_iter()

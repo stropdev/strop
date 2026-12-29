@@ -21,7 +21,6 @@ strop-picker = { path = "../strop-picker" }
 strop-git = { path = "../strop-git" }
 strop-syntax = { path = "../strop-syntax" }
 strop-lsp = { path = "../strop-lsp" }
-strop-remote = { path = "../strop-remote" }
 imbl = { version = "7", features = ["serde"] }
 unicode-segmentation = "1"
 unicode-width = "0.2"
@@ -39,6 +38,7 @@ rustix = { version = "1", features = ["fs", "process"] }
 
 [dev-dependencies]
 strop-host = { path = "../strop-host", features = ["test-support"] }
+strop-remote = { path = "../strop-remote" }
 strop-core = { path = "../strop-core", features = ["test-support"] }
 strop-syntax = { path = "../strop-syntax", features = ["test-support"] }
 ratatui = "0.29"

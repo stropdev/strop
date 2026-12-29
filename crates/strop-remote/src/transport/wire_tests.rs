@@ -6,7 +6,6 @@ use super::super::mutate::{mutate, Mutation};
 use super::super::save::{save, Expect, Stamp};
 use super::super::session::read_text;
 use super::*;
-use crate::RemoteError;
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 use strop_core::workspace::RemoteFile;
@@ -57,7 +56,7 @@ fn data(id: u32, bytes: &[u8]) -> Vec<u8> {
 }
 fn kind<T>(result: Result<T, Fault>) -> RemoteFailureKind {
     match result {
-        Err(fault) => RemoteError::fault("ssh://fixture/log", fault).kind(),
+        Err(fault) => fault.into_error("ssh://fixture/log").kind(),
         Ok(_) => panic!("malformed response accepted"),
     }
 }

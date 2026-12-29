@@ -8,6 +8,7 @@ publish = false
 
 [dependencies]
 strop-host = { path = "../strop-host" }
+strop-remote = { path = "../strop-remote" }
 strop-bridge = { path = "../strop-bridge" }
 strop-engine = { path = "../strop-engine", default-features = false }
 strop-view = { path = "../strop-view" }

@@ -743,7 +743,7 @@ pub mod git {
             &self,
             _: &strop_core::workspace::RemoteEndpoint,
             _: &std::path::Path,
-            _: &strop_remote::exec::ExecHost,
+            _: &strop_core::remote::ExecHost,
             _: &CancelToken,
         ) -> Result<Option<std::path::PathBuf>, strop_git::RemoteGitError> {
             Ok(None)
@@ -752,7 +752,7 @@ pub mod git {
             &self,
             _: &strop_core::workspace::RemoteEndpoint,
             _: &std::path::Path,
-            _: &strop_remote::exec::ExecHost,
+            _: &strop_core::remote::ExecHost,
             _: &CancelToken,
         ) -> Result<strop_git::GitContext, strop_git::RemoteGitError> {
             Err(strop_git::RemoteGitError::Capability(
@@ -765,7 +765,7 @@ pub mod git {
             _: Option<&str>,
             _: &std::path::Path,
             _: &str,
-            _: &strop_remote::exec::ExecHost,
+            _: &strop_core::remote::ExecHost,
             _: &CancelToken,
         ) -> Result<strop_git::port::RemoteGutter, strop_git::RemoteGitError> {
             Err(strop_git::RemoteGitError::Capability(
@@ -778,7 +778,7 @@ pub mod git {
             _: &std::path::Path,
             _: &str,
             _: &std::path::Path,
-            _: &strop_remote::exec::ExecHost,
+            _: &strop_core::remote::ExecHost,
             _: &CancelToken,
         ) -> Result<strop_git::FileDiff, strop_git::RemoteGitError> {
             Err(strop_git::RemoteGitError::Capability(
@@ -1000,11 +1000,11 @@ pub mod remote {
     use super::super::{Document, Editor};
     use crate::files::FileTarget;
     use std::rc::Rc;
+    use strop_core::remote::Stamp;
     use strop_core::trace::replay::Tape;
     use strop_core::worker::{Completion, Outcome, Ticket};
     use strop_core::workspace::RemoteFile;
     use strop_core::Buffer;
-    use strop_remote::Stamp;
 
     /// An isolated editor whose tape answers analysis start and forbids
     /// every other native observation.

@@ -535,7 +535,7 @@ fn dispatch(
                     fault
                 };
                 status.set(SessionState::Disconnected);
-                refuse(job, RemoteError::fault(&remote, fault));
+                refuse(job, fault.into_error(&remote));
             } else {
                 strop_core::shutdown::send_or_shutdown(&job.reply, Ok(reply));
             }
@@ -555,7 +555,7 @@ fn dispatch(
                 }
                 status.set(SessionState::Disconnected);
             }
-            refuse(job, RemoteError::fault(&remote, fault).stderr(diagnostics));
+            refuse(job, fault.into_error(&remote).stderr(diagnostics));
         }
     }
 }
@@ -592,14 +592,14 @@ fn execute(physical: &mut Physical, job: &Job, stop: &Arc<StopSignal>) -> Result
             file,
             buffer: strop_core::Buffer::from_text(&text),
             stamp,
-            connection: lease.clone(),
+            connection: Arc::new(lease.clone()),
         }))
     };
     let directory = |directory, entries| {
         Reply::Directory(RemoteDirectorySnapshot {
             directory,
             entries,
-            connection: lease.clone(),
+            connection: Arc::new(lease.clone()),
         })
     };
     match &job.request {

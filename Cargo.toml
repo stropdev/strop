@@ -30,7 +30,7 @@ edge_deps = ["strop-server", "strop-bridge"]
 # tier, checked from `cargo metadata` by gate-levels.py. `closed` pins
 # `strop-host` and `strop-remote` to foundation/service models so they never
 # depend on `strop-engine` or `strop-view` (ARCH-4).
-tiers = { strop-kernel = 0, strop-bridge = 0, strop-core = 1, strop-grammar = 2, strop-syntax = 2, strop-git = 3, strop-lsp = 3, strop-picker = 4, strop-host = 5, strop-remote = 6, strop-engine = 7, strop-view = 8, strop-server = 9, strop-editor = 10 }
+tiers = { strop-kernel = 0, strop-bridge = 0, strop-core = 1, strop-grammar = 2, strop-syntax = 2, strop-git = 3, strop-lsp = 3, strop-picker = 4, strop-host = 5, strop-engine = 6, strop-view = 7, strop-remote = 8, strop-server = 9, strop-editor = 10 }
 closed = { strop-host = ["strop-kernel", "strop-core", "strop-syntax", "strop-git", "strop-lsp", "strop-picker"], strop-remote = ["strop-core", "strop-host"] }
 
 [workspace.dependencies]

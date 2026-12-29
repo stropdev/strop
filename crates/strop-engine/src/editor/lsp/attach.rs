@@ -217,7 +217,7 @@ pub(crate) enum DiscoverPlace {
     },
     Remote {
         file: strop_core::workspace::RemoteFile,
-        client: strop_remote::RemoteClient,
+        client: strop_core::remote::RemoteClient,
     },
 }
 

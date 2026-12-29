@@ -14,23 +14,23 @@ mod local;
 mod remote;
 pub(crate) use local::LocalFs;
 use remote::RemoteKernel;
-use strop_remote::RemoteClient;
+use strop_core::remote::RemoteClient;
 
 fn failure(kind: FsFailureKind, detail: impl Into<String>) -> FsFailure {
     FsFailure::new(kind, detail)
 }
 
 /// The workspace kind of one remote entry kind.
-pub(crate) fn entry_kind(kind: strop_remote::RemoteEntryKind) -> EntryKind {
+pub(crate) fn entry_kind(kind: strop_core::remote::RemoteEntryKind) -> EntryKind {
     match kind {
-        strop_remote::RemoteEntryKind::File => EntryKind::File,
-        strop_remote::RemoteEntryKind::Directory => EntryKind::Directory,
-        strop_remote::RemoteEntryKind::SymbolicLink => EntryKind::SymbolicLink,
-        strop_remote::RemoteEntryKind::Fifo => EntryKind::Fifo,
-        strop_remote::RemoteEntryKind::Socket => EntryKind::Socket,
-        strop_remote::RemoteEntryKind::BlockDevice => EntryKind::BlockDevice,
-        strop_remote::RemoteEntryKind::CharacterDevice => EntryKind::CharacterDevice,
-        strop_remote::RemoteEntryKind::Unknown => EntryKind::Unknown,
+        strop_core::remote::RemoteEntryKind::File => EntryKind::File,
+        strop_core::remote::RemoteEntryKind::Directory => EntryKind::Directory,
+        strop_core::remote::RemoteEntryKind::SymbolicLink => EntryKind::SymbolicLink,
+        strop_core::remote::RemoteEntryKind::Fifo => EntryKind::Fifo,
+        strop_core::remote::RemoteEntryKind::Socket => EntryKind::Socket,
+        strop_core::remote::RemoteEntryKind::BlockDevice => EntryKind::BlockDevice,
+        strop_core::remote::RemoteEntryKind::CharacterDevice => EntryKind::CharacterDevice,
+        strop_core::remote::RemoteEntryKind::Unknown => EntryKind::Unknown,
     }
 }
 
@@ -39,14 +39,14 @@ pub(crate) fn entry_kind(kind: strop_remote::RemoteEntryKind) -> EntryKind {
 /// kernel never holds transport handles.
 pub(crate) struct Listed {
     pub directory: strop_core::fs::ListedDirectory,
-    pub connection: Option<strop_remote::ConnectionLease>,
+    pub connection: Option<strop_core::remote::ConnectionLease>,
 }
 
 /// List one directory in whichever namespace owns it.
 pub(crate) fn list(
     local: &LocalFs,
     location: &ResourceLocation,
-    client: &strop_remote::RemoteClient,
+    client: &strop_core::remote::RemoteClient,
     token: &CancelToken,
 ) -> Result<Listed, FsFailure> {
     if !location.path.is_absolute() {
@@ -87,7 +87,7 @@ pub(crate) fn list(
 /// Decode one owned remote listing into kernel-validated data. Children that
 /// escaped their captured parent are a protocol failure, not a listing.
 pub(crate) fn from_remote(
-    listed: strop_remote::RemoteDirectorySnapshot,
+    listed: strop_core::remote::RemoteDirectorySnapshot,
 ) -> Result<Listed, FsFailure> {
     let location = ResourceLocation::remote(
         listed.directory.endpoint().clone(),

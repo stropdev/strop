@@ -9,7 +9,7 @@ fn remote_doc(e: &mut Editor, uri: &str, text: &str) -> strop_core::id::Document
             strop_core::Buffer::from_text(text),
             crate::editor::document::RemoteDocument {
                 file,
-                stamp: strop_remote::Stamp { size: 1, mtime: 1 },
+                stamp: strop_core::remote::Stamp { size: 1, mtime: 1 },
                 connection: None,
                 return_to: None,
             },

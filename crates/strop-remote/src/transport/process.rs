@@ -224,7 +224,8 @@ fn diagnose(
     }
     drop(child);
     drop(runtime);
-    let mut error = RemoteError::fault(remote, fault)
+    let mut error = fault
+        .into_error(remote)
         .stderr(log.lock().render())
         .exit(exit);
     if error.kind() == RemoteFailureKind::Connect {

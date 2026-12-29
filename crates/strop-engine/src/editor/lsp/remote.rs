@@ -5,10 +5,10 @@
 //! discovery job.
 use std::path::{Path, PathBuf};
 
+use strop_core::remote::ExecHost;
+use strop_core::remote::{RemoteClient, RemoteFailureKind};
 use strop_core::worker::CancelToken;
 use strop_core::workspace::{RemoteEndpoint, RemoteFile, RemoteLocation};
-use strop_remote::exec::ExecHost;
-use strop_remote::{RemoteClient, RemoteFailureKind};
 
 use super::attach::{AttachDecision, AttachRecord, DiscoverInput, LiveTransport};
 use strop_host::lsp::Client;

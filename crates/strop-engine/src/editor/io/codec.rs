@@ -4,7 +4,7 @@ use crate::editor::document::{Directory, DocumentSource, JumpRecord, RemoteDocum
 use crate::editor::Document;
 use crate::files::FileTarget;
 use serde::{Deserialize, Serialize};
-use strop_remote::Stamp;
+use strop_core::remote::Stamp;
 
 #[derive(Deserialize)]
 struct RemoteRecord {

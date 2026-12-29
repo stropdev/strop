@@ -1652,6 +1652,7 @@ dependencies = [
  "strop-git",
  "strop-host",
  "strop-picker",
+ "strop-remote",
  "strop-view",
  "tauten",
  "tempfile",

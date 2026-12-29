@@ -12,9 +12,9 @@
 use std::collections::VecDeque;
 
 use strop_core::id::{BufferRevision, DocumentId};
+use strop_core::remote::{HostCandidate, HostSources, RemoteClient, RemoteEntryKind};
 use strop_core::worker::{self, CancelReason, Completion, FailureKind, Outcome, Ticket};
 use strop_core::workspace::RemoteFile;
-use strop_remote::{HostCandidate, HostSources, RemoteClient, RemoteEntryKind};
 
 use super::super::table::ExCommand;
 use super::{rank, Row, Text};
@@ -586,7 +586,7 @@ impl Editor {
                         endpoint.host().to_owned(),
                         endpoint.user().map(str::to_owned),
                         endpoint.port(),
-                        strop_remote::CandidateOrigin::History,
+                        strop_core::remote::CandidateOrigin::History,
                     ))
                 }
                 _ => None,

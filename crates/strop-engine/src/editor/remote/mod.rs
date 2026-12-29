@@ -13,14 +13,14 @@ use super::document::DocumentSource;
 use super::Editor;
 use std::collections::HashMap;
 use strop_core::id::DocumentId;
+use strop_core::remote::{ConnectionLease, RemoteClient};
 use strop_core::worker::{Completion, Ticket, WorkerId};
 use strop_core::workspace::{RemoteEndpoint, RemoteFile};
-use strop_remote::{ConnectionLease, RemoteClient};
 
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct HostDiscoverySummary {
     pub(crate) rejected_count: usize,
-    pub(crate) rejected: Vec<strop_remote::RejectedHost>,
+    pub(crate) rejected: Vec<strop_core::remote::RejectedHost>,
     pub(crate) notes: Vec<String>,
 }
 
@@ -45,7 +45,7 @@ impl RemoteState {
 impl Default for RemoteState {
     fn default() -> Self {
         Self {
-            client: RemoteClient::new(),
+            client: strop_core::remote::unavailable_client(),
             controls: HashMap::new(),
             pins: HashMap::new(),
             choices: None,
@@ -91,10 +91,20 @@ pub enum RemoteEvent {
     Control(Completion<ControlKey, ControlResult>),
     Choices(Completion<super::picker::PickerId, chooser::RemoteChoices>),
     DestinationWritten(Completion<RemoteFile, ()>),
-    Write(Box<Completion<save::RemoteWriteKey, strop_remote::Stamp>>),
+    Write(Box<Completion<save::RemoteWriteKey, strop_core::remote::Stamp>>),
 }
 
 impl Editor {
+    /// Install the live SSH/SFTP remote transport port (wired by `strop-server`).
+    pub fn set_remote_port(&mut self, client: RemoteClient) {
+        self.remote.client = client;
+    }
+
+    /// Borrow a clone of the wired remote transport port (for headless buffer replacement).
+    pub fn remote_port(&self) -> RemoteClient {
+        self.remote.client.clone()
+    }
+
     pub(crate) fn remote_client(&self) -> RemoteClient {
         self.remote.client.clone()
     }

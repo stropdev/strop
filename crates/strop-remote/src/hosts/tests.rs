@@ -270,25 +270,25 @@ fn discover_lists_standard_locations_and_survives_no_home() {
     let home = Path::new("/home/nobody");
     let sources = HostSources::discover(Some(home));
     assert_eq!(
-        sources.config,
-        vec![
+        sources.config(),
+        [
             home.join(".ssh/config"),
             PathBuf::from("/etc/ssh/ssh_config"),
         ]
     );
     assert_eq!(
-        sources.known_hosts,
-        vec![
+        sources.known_hosts(),
+        [
             home.join(".ssh/known_hosts"),
             PathBuf::from("/etc/ssh/ssh_known_hosts"),
         ]
     );
-    assert_eq!(sources.include_base, Some(home.join(".ssh")));
+    assert_eq!(sources.include_base(), Some(home.join(".ssh").as_path()));
     // Pure construction: a nonexistent home (or none at all) reads
     // nothing and still names the system files.
     let no_home = HostSources::discover(None);
-    assert_eq!(no_home.config, vec![PathBuf::from("/etc/ssh/ssh_config")]);
-    assert!(no_home.include_base.is_none());
+    assert_eq!(no_home.config(), [PathBuf::from("/etc/ssh/ssh_config")]);
+    assert!(no_home.include_base().is_none());
 }
 
 #[test]

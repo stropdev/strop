@@ -1891,7 +1891,7 @@
       }
     },
     "strop_engine::editor::events::types::Completion": {
-      "sha256": "e75f6924ae13568c8ddbc38e677cb43f0e8356d7280e18c08dbc79b4d0e3d4cd",
+      "sha256": "7258f670b2e46fa5a24b7eda8b08b78d7d08a35e83e9935800f2f94c03715d7d",
       "covered_adts": {
         "strop_core::id::BufferRevision": {
           "kind": "struct",
@@ -2061,6 +2061,49 @@
               "fields": [
                 {
                   "name": "width",
+                  "ty": "u32"
+                }
+              ]
+            }
+          ]
+        },
+        "strop_core::remote::Expect": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Absent",
+              "fields": []
+            },
+            {
+              "name": "Unchanged",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "remote::Stamp",
+                  "adt_paths": [
+                    "strop_core::remote::Stamp"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Any",
+              "fields": []
+            }
+          ]
+        },
+        "strop_core::remote::Stamp": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Stamp",
+              "fields": [
+                {
+                  "name": "size",
+                  "ty": "u64"
+                },
+                {
+                  "name": "mtime",
                   "ty": "u32"
                 }
               ]
@@ -3778,10 +3821,12 @@
                 },
                 {
                   "name": "connection",
-                  "ty": "std::option::Option<strop_remote::ConnectionLease>",
+                  "ty": "std::option::Option<std::sync::Arc<(dyn strop_core::remote::ConnectionLeasePort + 'static)>>",
                   "adt_paths": [
+                    "std::alloc::Global",
                     "std::option::Option",
-                    "strop_remote::ConnectionLease"
+                    "std::sync::Arc",
+                    "strop_core::remote::ConnectionLeasePort"
                   ]
                 },
                 {
@@ -3935,17 +3980,19 @@
                 },
                 {
                   "name": "stamp",
-                  "ty": "strop_remote::Stamp",
+                  "ty": "strop_core::remote::Stamp",
                   "adt_paths": [
-                    "strop_remote::Stamp"
+                    "strop_core::remote::Stamp"
                   ]
                 },
                 {
                   "name": "connection",
-                  "ty": "std::option::Option<strop_remote::ConnectionLease>",
+                  "ty": "std::option::Option<std::sync::Arc<(dyn strop_core::remote::ConnectionLeasePort + 'static)>>",
                   "adt_paths": [
+                    "std::alloc::Global",
                     "std::option::Option",
-                    "strop_remote::ConnectionLease"
+                    "std::sync::Arc",
+                    "strop_core::remote::ConnectionLeasePort"
                   ]
                 },
                 {
@@ -7946,10 +7993,12 @@
                 },
                 {
                   "name": "lease",
-                  "ty": "std::option::Option<strop_remote::ConnectionLease>",
+                  "ty": "std::option::Option<std::sync::Arc<(dyn strop_core::remote::ConnectionLeasePort + 'static)>>",
                   "adt_paths": [
+                    "std::alloc::Global",
                     "std::option::Option",
-                    "strop_remote::ConnectionLease"
+                    "std::sync::Arc",
+                    "strop_core::remote::ConnectionLeasePort"
                   ]
                 }
               ]
@@ -8058,13 +8107,13 @@
               "fields": [
                 {
                   "name": "0",
-                  "ty": "std::boxed::Box<strop_core::worker::Completion<editor::remote::save::RemoteWriteKey, strop_remote::Stamp>>",
+                  "ty": "std::boxed::Box<strop_core::worker::Completion<editor::remote::save::RemoteWriteKey, strop_core::remote::Stamp>>",
                   "adt_paths": [
                     "std::alloc::Global",
                     "std::boxed::Box",
+                    "strop_core::remote::Stamp",
                     "strop_core::worker::Completion",
-                    "strop_engine::editor::remote::save::RemoteWriteKey",
-                    "strop_remote::Stamp"
+                    "strop_engine::editor::remote::save::RemoteWriteKey"
                   ]
                 }
               ]
@@ -8090,11 +8139,11 @@
                 },
                 {
                   "name": "rejected",
-                  "ty": "std::vec::Vec<strop_remote::RejectedHost>",
+                  "ty": "std::vec::Vec<strop_core::remote::RejectedHost>",
                   "adt_paths": [
                     "std::alloc::Global",
                     "std::vec::Vec",
-                    "strop_remote::RejectedHost"
+                    "strop_core::remote::RejectedHost"
                   ]
                 },
                 {
@@ -8144,9 +8193,9 @@
                 },
                 {
                   "name": "expect",
-                  "ty": "strop_remote::Expect",
+                  "ty": "strop_core::remote::Expect",
                   "adt_paths": [
-                    "strop_remote::Expect"
+                    "strop_core::remote::Expect"
                   ]
                 },
                 {
@@ -10547,6 +10596,8 @@
         "strop_core::Replacement",
         "strop_core::SaveReceipt",
         "strop_core::layout::PreparedLineLayout",
+        "strop_core::remote::ConnectionLeasePort",
+        "strop_core::remote::RejectedHost",
         "strop_core::workspace::DirectoryEntry",
         "strop_core::workspace::DirectorySnapshot",
         "strop_core::workspace::EntryName",
@@ -10583,10 +10634,6 @@
         "strop_picker::PickerMsg",
         "strop_picker::RankingEvent",
         "strop_picker::Row",
-        "strop_remote::ConnectionLease",
-        "strop_remote::Expect",
-        "strop_remote::RejectedHost",
-        "strop_remote::Stamp",
         "strop_syntax::ColonPolicy",
         "strop_syntax::DelimiterKind",
         "strop_syntax::GuideFrame",
@@ -10602,7 +10649,7 @@
       ]
     },
     "strop_engine::editor::events::types::Event": {
-      "sha256": "9455fcfa5abbc27cd7f43c4931736673a402df967061b648eaf82317b50b50e6",
+      "sha256": "c0dcefdadb8fb17552ca2546a6edb40568d27b6f88238159b6cc89431d5e7c2a",
       "covered_adts": {
         "strop_core::frontend_input::Input": {
           "kind": "enum",
@@ -11320,6 +11367,49 @@
               "fields": [
                 {
                   "name": "width",
+                  "ty": "u32"
+                }
+              ]
+            }
+          ]
+        },
+        "strop_core::remote::Expect": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Absent",
+              "fields": []
+            },
+            {
+              "name": "Unchanged",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "remote::Stamp",
+                  "adt_paths": [
+                    "strop_core::remote::Stamp"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Any",
+              "fields": []
+            }
+          ]
+        },
+        "strop_core::remote::Stamp": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Stamp",
+              "fields": [
+                {
+                  "name": "size",
+                  "ty": "u64"
+                },
+                {
+                  "name": "mtime",
                   "ty": "u32"
                 }
               ]
@@ -13037,10 +13127,12 @@
                 },
                 {
                   "name": "connection",
-                  "ty": "std::option::Option<strop_remote::ConnectionLease>",
+                  "ty": "std::option::Option<std::sync::Arc<(dyn strop_core::remote::ConnectionLeasePort + 'static)>>",
                   "adt_paths": [
+                    "std::alloc::Global",
                     "std::option::Option",
-                    "strop_remote::ConnectionLease"
+                    "std::sync::Arc",
+                    "strop_core::remote::ConnectionLeasePort"
                   ]
                 },
                 {
@@ -13194,17 +13286,19 @@
                 },
                 {
                   "name": "stamp",
-                  "ty": "strop_remote::Stamp",
+                  "ty": "strop_core::remote::Stamp",
                   "adt_paths": [
-                    "strop_remote::Stamp"
+                    "strop_core::remote::Stamp"
                   ]
                 },
                 {
                   "name": "connection",
-                  "ty": "std::option::Option<strop_remote::ConnectionLease>",
+                  "ty": "std::option::Option<std::sync::Arc<(dyn strop_core::remote::ConnectionLeasePort + 'static)>>",
                   "adt_paths": [
+                    "std::alloc::Global",
                     "std::option::Option",
-                    "strop_remote::ConnectionLease"
+                    "std::sync::Arc",
+                    "strop_core::remote::ConnectionLeasePort"
                   ]
                 },
                 {
@@ -17318,10 +17412,12 @@
                 },
                 {
                   "name": "lease",
-                  "ty": "std::option::Option<strop_remote::ConnectionLease>",
+                  "ty": "std::option::Option<std::sync::Arc<(dyn strop_core::remote::ConnectionLeasePort + 'static)>>",
                   "adt_paths": [
+                    "std::alloc::Global",
                     "std::option::Option",
-                    "strop_remote::ConnectionLease"
+                    "std::sync::Arc",
+                    "strop_core::remote::ConnectionLeasePort"
                   ]
                 }
               ]
@@ -17430,13 +17526,13 @@
               "fields": [
                 {
                   "name": "0",
-                  "ty": "std::boxed::Box<strop_core::worker::Completion<editor::remote::save::RemoteWriteKey, strop_remote::Stamp>>",
+                  "ty": "std::boxed::Box<strop_core::worker::Completion<editor::remote::save::RemoteWriteKey, strop_core::remote::Stamp>>",
                   "adt_paths": [
                     "std::alloc::Global",
                     "std::boxed::Box",
+                    "strop_core::remote::Stamp",
                     "strop_core::worker::Completion",
-                    "strop_engine::editor::remote::save::RemoteWriteKey",
-                    "strop_remote::Stamp"
+                    "strop_engine::editor::remote::save::RemoteWriteKey"
                   ]
                 }
               ]
@@ -17462,11 +17558,11 @@
                 },
                 {
                   "name": "rejected",
-                  "ty": "std::vec::Vec<strop_remote::RejectedHost>",
+                  "ty": "std::vec::Vec<strop_core::remote::RejectedHost>",
                   "adt_paths": [
                     "std::alloc::Global",
                     "std::vec::Vec",
-                    "strop_remote::RejectedHost"
+                    "strop_core::remote::RejectedHost"
                   ]
                 },
                 {
@@ -17516,9 +17612,9 @@
                 },
                 {
                   "name": "expect",
-                  "ty": "strop_remote::Expect",
+                  "ty": "strop_core::remote::Expect",
                   "adt_paths": [
-                    "strop_remote::Expect"
+                    "strop_core::remote::Expect"
                   ]
                 },
                 {
@@ -19919,6 +20015,8 @@
         "strop_core::Replacement",
         "strop_core::SaveReceipt",
         "strop_core::layout::PreparedLineLayout",
+        "strop_core::remote::ConnectionLeasePort",
+        "strop_core::remote::RejectedHost",
         "strop_core::workspace::DirectoryEntry",
         "strop_core::workspace::DirectorySnapshot",
         "strop_core::workspace::EntryName",
@@ -19955,10 +20053,6 @@
         "strop_picker::PickerMsg",
         "strop_picker::RankingEvent",
         "strop_picker::Row",
-        "strop_remote::ConnectionLease",
-        "strop_remote::Expect",
-        "strop_remote::RejectedHost",
-        "strop_remote::Stamp",
         "strop_syntax::ColonPolicy",
         "strop_syntax::DelimiterKind",
         "strop_syntax::GuideFrame",
@@ -21234,7 +21328,7 @@
       ]
     },
     "strop_engine::editor::trace::drive::Action": {
-      "sha256": "dc4da3ce464e91529a2f75e4b15a230eb084962366ea5cb729cf1825c38d3324",
+      "sha256": "09a1c274ce94c3a4c62fda573f53baddaab00ad94b71b9bd6bad8fdc84a893ff",
       "covered_adts": {
         "strop_core::frontend_input::Input": {
           "kind": "enum",
@@ -21952,6 +22046,49 @@
               "fields": [
                 {
                   "name": "width",
+                  "ty": "u32"
+                }
+              ]
+            }
+          ]
+        },
+        "strop_core::remote::Expect": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Absent",
+              "fields": []
+            },
+            {
+              "name": "Unchanged",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "remote::Stamp",
+                  "adt_paths": [
+                    "strop_core::remote::Stamp"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Any",
+              "fields": []
+            }
+          ]
+        },
+        "strop_core::remote::Stamp": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Stamp",
+              "fields": [
+                {
+                  "name": "size",
+                  "ty": "u64"
+                },
+                {
+                  "name": "mtime",
                   "ty": "u32"
                 }
               ]
@@ -23669,10 +23806,12 @@
                 },
                 {
                   "name": "connection",
-                  "ty": "std::option::Option<strop_remote::ConnectionLease>",
+                  "ty": "std::option::Option<std::sync::Arc<(dyn strop_core::remote::ConnectionLeasePort + 'static)>>",
                   "adt_paths": [
+                    "std::alloc::Global",
                     "std::option::Option",
-                    "strop_remote::ConnectionLease"
+                    "std::sync::Arc",
+                    "strop_core::remote::ConnectionLeasePort"
                   ]
                 },
                 {
@@ -23826,17 +23965,19 @@
                 },
                 {
                   "name": "stamp",
-                  "ty": "strop_remote::Stamp",
+                  "ty": "strop_core::remote::Stamp",
                   "adt_paths": [
-                    "strop_remote::Stamp"
+                    "strop_core::remote::Stamp"
                   ]
                 },
                 {
                   "name": "connection",
-                  "ty": "std::option::Option<strop_remote::ConnectionLease>",
+                  "ty": "std::option::Option<std::sync::Arc<(dyn strop_core::remote::ConnectionLeasePort + 'static)>>",
                   "adt_paths": [
+                    "std::alloc::Global",
                     "std::option::Option",
-                    "strop_remote::ConnectionLease"
+                    "std::sync::Arc",
+                    "strop_core::remote::ConnectionLeasePort"
                   ]
                 },
                 {
@@ -27950,10 +28091,12 @@
                 },
                 {
                   "name": "lease",
-                  "ty": "std::option::Option<strop_remote::ConnectionLease>",
+                  "ty": "std::option::Option<std::sync::Arc<(dyn strop_core::remote::ConnectionLeasePort + 'static)>>",
                   "adt_paths": [
+                    "std::alloc::Global",
                     "std::option::Option",
-                    "strop_remote::ConnectionLease"
+                    "std::sync::Arc",
+                    "strop_core::remote::ConnectionLeasePort"
                   ]
                 }
               ]
@@ -28062,13 +28205,13 @@
               "fields": [
                 {
                   "name": "0",
-                  "ty": "std::boxed::Box<strop_core::worker::Completion<editor::remote::save::RemoteWriteKey, strop_remote::Stamp>>",
+                  "ty": "std::boxed::Box<strop_core::worker::Completion<editor::remote::save::RemoteWriteKey, strop_core::remote::Stamp>>",
                   "adt_paths": [
                     "std::alloc::Global",
                     "std::boxed::Box",
+                    "strop_core::remote::Stamp",
                     "strop_core::worker::Completion",
-                    "strop_engine::editor::remote::save::RemoteWriteKey",
-                    "strop_remote::Stamp"
+                    "strop_engine::editor::remote::save::RemoteWriteKey"
                   ]
                 }
               ]
@@ -28094,11 +28237,11 @@
                 },
                 {
                   "name": "rejected",
-                  "ty": "std::vec::Vec<strop_remote::RejectedHost>",
+                  "ty": "std::vec::Vec<strop_core::remote::RejectedHost>",
                   "adt_paths": [
                     "std::alloc::Global",
                     "std::vec::Vec",
-                    "strop_remote::RejectedHost"
+                    "strop_core::remote::RejectedHost"
                   ]
                 },
                 {
@@ -28148,9 +28291,9 @@
                 },
                 {
                   "name": "expect",
-                  "ty": "strop_remote::Expect",
+                  "ty": "strop_core::remote::Expect",
                   "adt_paths": [
-                    "strop_remote::Expect"
+                    "strop_core::remote::Expect"
                   ]
                 },
                 {
@@ -30626,6 +30769,8 @@
         "strop_core::Replacement",
         "strop_core::SaveReceipt",
         "strop_core::layout::PreparedLineLayout",
+        "strop_core::remote::ConnectionLeasePort",
+        "strop_core::remote::RejectedHost",
         "strop_core::workspace::DirectoryEntry",
         "strop_core::workspace::DirectorySnapshot",
         "strop_core::workspace::EntryName",
@@ -30662,10 +30807,6 @@
         "strop_picker::PickerMsg",
         "strop_picker::RankingEvent",
         "strop_picker::Row",
-        "strop_remote::ConnectionLease",
-        "strop_remote::Expect",
-        "strop_remote::RejectedHost",
-        "strop_remote::Stamp",
         "strop_syntax::ColonPolicy",
         "strop_syntax::DelimiterKind",
         "strop_syntax::GuideFrame",
