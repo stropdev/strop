@@ -26,7 +26,7 @@ pub struct Directory {
     #[serde(skip)]
     pub connection: Option<strop_core::remote::ConnectionLease>,
     pub return_to: Option<JumpRecord>,
-    pub draft: Option<crate::editor::filesystem::draft::Draft>,
+    pub draft: Option<crate::world::draft::Draft>,
 }
 
 impl Directory {
@@ -114,8 +114,8 @@ impl Directory {
     /// The buffer for this listing: editable (with its filename draft)
     /// when the visible rows fit one batch, read-only otherwise.
     pub fn into_document(mut self, id: strop_core::worker::WorkerId) -> Result<Document, String> {
-        let text = if self.visible.len() <= crate::editor::filesystem::draft::ROW_LIMIT {
-            let (draft, rope) = crate::editor::filesystem::draft::Draft::new(id, &self)?;
+        let text = if self.visible.len() <= crate::world::draft::ROW_LIMIT {
+            let (draft, rope) = crate::world::draft::Draft::new(id, &self)?;
             self.draft = Some(draft);
             rope
         } else {
@@ -199,7 +199,7 @@ impl Directory {
     }
     pub(crate) fn line_for(&self, location: &ResourceLocation) -> Option<LineIndex> {
         if let Some(draft) = &self.draft {
-            return (0..=super::super::filesystem::draft::ROW_LIMIT)
+            return (0..=crate::world::draft::ROW_LIMIT)
                 .find(|row| draft.location(*row).as_ref() == Some(location))
                 .map(LineIndex::new);
         }

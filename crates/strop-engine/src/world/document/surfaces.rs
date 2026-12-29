@@ -4,7 +4,7 @@
 //! surface bookkeeping reads one place.
 
 use super::JumpRecord;
-use crate::editor::git_memory::{CommitFile, HunkOrigin};
+use crate::world::git::{CommitFile, HunkOrigin};
 use strop_git::log::LogRow;
 
 /// What backs a document. Derived facts (readonly, save refusal) come

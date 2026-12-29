@@ -1,12 +1,8 @@
 //! One bounded retained Search investigation, independent of its visible card.
 use super::*;
+pub use crate::world::search::SearchScope;
 use strop_core::worker::Outcome;
 use strop_core::workspace::{Filesystem, ResourceLocation};
-
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct SearchScope {
-    pub root: ResourceLocation,
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct SearchStamp {

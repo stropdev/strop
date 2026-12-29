@@ -7,7 +7,7 @@ fn remote_doc(e: &mut Editor, uri: &str, text: &str) -> strop_core::id::Document
     e.docs
         .try_insert(Document::remote(
             strop_core::Buffer::from_text(text),
-            crate::editor::document::RemoteDocument {
+            crate::world::document::RemoteDocument {
                 file,
                 stamp: strop_core::remote::Stamp { size: 1, mtime: 1 },
                 connection: None,

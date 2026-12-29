@@ -4,8 +4,8 @@
 use strop_core::id::DocumentId;
 
 use super::{ExCall, ExResult};
-use crate::editor::io::OpenIntent;
 use crate::editor::{Document, DocumentSource, Editor};
+use crate::reducers::files::io::OpenIntent;
 
 /// `:w[!] [file]`, `:wq[!] [file]`, `:x[!]` / `:exit`, `:up[!]`. The
 /// last two write only a modified buffer.

@@ -39,20 +39,12 @@ import sys
 from pathlib import Path
 
 # --- the ratchets: lower them, never raise them --------------------------------
-CYCLE_MODULES = 9
+CYCLE_MODULES = 1
 # Advisory: printed and warned on growth, never blocking (it moves with every
 # unrelated edit inside the cycle). Refresh it with --report when convenient.
-CYCLE_LINES = 25000
+CYCLE_LINES = 138
 CYCLE_MEMBERS: list[str] = [
-    "editor",
-    "editor::completion",
-    "editor::document",
-    "editor::ex",
-    "editor::git_memory",
-    "editor::io",
-    "editor::picker",
-    "editor::resolution",
-    "editor::tabs",
+    "config",
 ]
 LONG_FUNCTIONS = 119
 LONG_FUNCTION_LINES = 100

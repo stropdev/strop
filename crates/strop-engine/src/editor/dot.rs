@@ -2,64 +2,10 @@
 //! here as one typed value; `repeat` is a `match` on it, so no
 //! branch order decides what repeats.
 
-use strop_grammar::{Command, Op};
+pub(crate) use crate::reducers::editing::repeat::{Change, Dot};
 
-use super::normal::edits::Put;
-use super::visual::repeat::VisualRepeat;
 use super::{Editor, Mode};
-use crate::keymap::VisualVerb;
 use strop_core::frontend_input::Key;
-
-/// What `.` does again.
-#[derive(Debug, Clone)]
-pub(crate) enum Change {
-    /// A grammar command, resolved afresh from the cursor (0014): `.`
-    /// never replays a stale key string through a changed keymap.
-    Command(Command),
-    /// A direct command's keys (`J`, `gp`, `R`, an Insert entry, …).
-    Keys(String),
-    /// A Visual verb over the same extent from the cursor.
-    Visual(VisualRepeat),
-    /// A Normal put, with its register and count.
-    Put(Put),
-}
-
-impl Change {
-    /// A change that opens Insert: when it finds nothing to change,
-    /// there is no Insert to type the recorded text into.
-    fn opens_insert(&self) -> bool {
-        match self {
-            Change::Command(command) => command.op == Some(Op::Change),
-            Change::Visual(repeat) => matches!(
-                repeat.verb,
-                VisualVerb::Operator(Op::Change) | VisualVerb::Lines(Op::Change)
-            ),
-            Change::Keys(_) | Change::Put(_) => false,
-        }
-    }
-}
-
-/// The last change and the text its Insert session typed.
-#[derive(Debug, Clone, Default)]
-pub(crate) struct Dot {
-    change: Option<Change>,
-    /// What the last Insert session typed: replayed after the change,
-    /// and the `".` register.
-    pub(crate) insert: Option<String>,
-}
-
-impl Dot {
-    /// A new change: an earlier Insert's text is not part of it.
-    pub(crate) fn record(&mut self, change: Change) {
-        self.change = Some(change);
-        self.insert = None;
-    }
-
-    /// An Insert entry (`i`, `A`, `o`, …): Esc adds the typed text.
-    pub(crate) fn enter(&mut self, change: Change) {
-        self.change = Some(change);
-    }
-}
 
 /// `.`: the last change again. A count replaces the count a Normal
 /// change was made with, and sticks for later repeats; a Visual repeat

@@ -61,8 +61,7 @@ impl Draft {
             }
         }
         self.revision = buffer.revision();
-        self.pending_notice =
-            crate::editor::feedback::Notice::folder_pending(self.pending_changes(buffer));
+        self.pending_notice = Notice::folder_pending(self.pending_changes(buffer));
         if self.geometry.error.is_none() {
             debug_assert_eq!(
                 self.geometry.rows.len(),

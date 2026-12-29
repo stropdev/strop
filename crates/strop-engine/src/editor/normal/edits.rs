@@ -345,23 +345,7 @@ pub(crate) fn add_to_number(editor: &mut Editor, delta: i64) {
 }
 
 /// Which put: `p`/`P`, `gp`/`gP` or `]p`/`[p`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum PutKind {
-    Plain,
-    /// The cursor passes the new text.
-    Pass,
-    /// Lines take the current line's indent.
-    Indented,
-}
-
-/// A Normal put, as `.` repeats it: with its register and its count.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Put {
-    pub(crate) kind: PutKind,
-    pub(crate) before: bool,
-    pub(crate) register: Option<char>,
-    pub(crate) count: usize,
-}
+pub(crate) use crate::reducers::editing::repeat::{Put, PutKind};
 
 impl Put {
     /// Put, then record the put for `.`.
@@ -382,21 +366,7 @@ impl Put {
             editor
                 .repeat
                 .dot
-                .record(crate::editor::dot::Change::Put(self));
-        }
-    }
-
-    /// The put `.` makes: a count replaces the count, and a numbered
-    /// register gives way to the next one (Vim's `"1p...`).
-    pub(crate) fn again(self, count: Option<usize>) -> Self {
-        let register = match self.register {
-            Some(digit @ '1'..='8') => Some(char::from(digit as u8 + 1)),
-            register => register,
-        };
-        Self {
-            register,
-            count: count.unwrap_or(self.count),
-            ..self
+                .record(crate::reducers::editing::repeat::Change::Put(self));
         }
     }
 }
@@ -460,5 +430,5 @@ pub(crate) fn record_keys(editor: &mut Editor, keys: String) {
     editor
         .repeat
         .dot
-        .record(crate::editor::dot::Change::Keys(keys));
+        .record(crate::reducers::editing::repeat::Change::Keys(keys));
 }

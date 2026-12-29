@@ -173,7 +173,7 @@ impl<'de> Deserialize<'de> for HunkSet {
 impl crate::view::hunks::SignLines for HunkSet {
     fn each(&self, each: &mut dyn FnMut(usize, crate::view::hunks::Sign)) {
         for (line, sign) in self.sign_lines() {
-            each(line, crate::editor::git::paint_sign(sign));
+            each(line, crate::world::git::paint_sign(sign));
         }
     }
 }

@@ -25,7 +25,7 @@ impl Editor {
         mut replacement: Document,
     ) -> Result<(), SnapshotError> {
         // Pending edits survive a reload; a clean listing is replaced.
-        let retain_draft = self.doc(document).buf.is_dirty()
+        let retain_draft = self.doc(document).buf().is_dirty()
             && self
                 .doc(document)
                 .directory_metadata_ref()
@@ -60,10 +60,10 @@ impl Editor {
             source.stale = Some("the folder changed on disk under pending edits".into());
             return Ok(());
         }
-        let before = self.doc(document).buf.snapshot();
+        let before = self.doc(document).buf().snapshot();
         let old_directory = self.doc(document).directory_metadata_ref().cloned();
         let new_directory = replacement.directory_metadata_ref().cloned();
-        let after = replacement.buf.snapshot();
+        let after = replacement.buf().snapshot();
         let map = match (&old_directory, &new_directory) {
             (Some(old), Some(new)) => strop_core::SnapshotMap::Lines(
                 (0..before.len_lines())
@@ -94,7 +94,7 @@ impl Editor {
                 replacement.set_return_point(point);
             }
         }
-        let base = self.doc(document).buf.revision();
+        let base = self.doc(document).buf().revision();
         self.transact(
             document,
             base,
@@ -106,16 +106,18 @@ impl Editor {
         )?;
         if let Some(doc) = self.docs.get_mut(document) {
             if matches!(replacement.source, super::DocumentSource::File) {
-                doc.buf.adopt_file_binding(&replacement.buf);
+                doc.meta().adopt_file_binding(replacement.buf());
             }
+            let new_name = replacement.buf().name.clone();
+            let new_readonly = replacement.buf().readonly;
             doc.source = replacement.source;
-            doc.buf.name = replacement.buf.name;
-            doc.buf.readonly = replacement.buf.readonly;
-            doc.buf.mark_clean();
+            doc.meta().set_name(new_name);
+            doc.meta().set_readonly_flag(new_readonly);
+            doc.meta().mark_clean();
             doc.external_change = None;
             doc.redetect_syntax();
             doc.redetect_indent();
-            let revision = doc.buf.revision();
+            let revision = doc.buf().revision();
             if let Some(draft) = doc
                 .directory_metadata_mut()
                 .and_then(|source| source.draft.as_mut())

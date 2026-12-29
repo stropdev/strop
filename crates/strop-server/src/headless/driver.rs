@@ -78,7 +78,7 @@ impl WaitTarget {
             Self::Jobs => editor.async_pending() || editor.completion_worker_busy(),
             Self::Analysis => editor.analysis_owed(),
             Self::Picker => editor.picker_settling(),
-            Self::Input => editor.resolution().pending(),
+            Self::Input => editor.resolution_pending(),
         }
     }
 }
@@ -270,7 +270,7 @@ pub(crate) fn run_script(
                         break;
                     }
                 }
-                if driver.session.editor().resolution().pending() {
+                if driver.session.editor().resolution_pending() {
                     driver.wait(Duration::from_secs(30), WaitTarget::Input, true)?;
                 }
             }
@@ -278,7 +278,7 @@ pub(crate) fn run_script(
                 driver.input(Request::Input(
                     serde_json::from_str(arguments).map_err(io::Error::other)?,
                 ))?;
-                if driver.session.editor().resolution().pending() {
+                if driver.session.editor().resolution_pending() {
                     driver.wait(Duration::from_secs(30), WaitTarget::Input, true)?;
                 }
             }
@@ -286,7 +286,7 @@ pub(crate) fn run_script(
                 driver.input(Request::key(
                     serde_json::from_str(arguments).map_err(io::Error::other)?,
                 ))?;
-                if driver.session.editor().resolution().pending() {
+                if driver.session.editor().resolution_pending() {
                     driver.wait(Duration::from_secs(30), WaitTarget::Input, true)?;
                 }
             }
@@ -295,7 +295,7 @@ pub(crate) fn run_script(
                 driver.input(Request::Input(strop_core::frontend_input::Input::Paste(
                     serde_json::from_str(arguments).map_err(io::Error::other)?,
                 )))?;
-                if driver.session.editor().resolution().pending() {
+                if driver.session.editor().resolution_pending() {
                     driver.wait(Duration::from_secs(30), WaitTarget::Input, true)?;
                 }
             }

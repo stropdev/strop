@@ -1,8 +1,9 @@
 //! A successful landing owns a walk independent of the editable picker.
 //! Share its catalog and row order, not a second list of paths and lines.
 use super::{Kind, OpenDestination, Payload, PickerGlue, ReplacementHit, SearchScope};
-use crate::editor::{io::OpenIntent, Editor, LastSearch};
+use crate::editor::{Editor, LastSearch};
 use crate::files::FileTarget;
+use crate::reducers::files::io::OpenIntent;
 use crate::reducers::lsp::Binding;
 use crate::view::{EchoKind, KeyHint};
 use crate::world::status::Notice;

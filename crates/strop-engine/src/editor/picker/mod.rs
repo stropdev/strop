@@ -3,13 +3,13 @@
 //! request settles exactly once, and stale streams die at the handler
 //! instead of against the model (0020 §2).
 
-use std::collections::HashMap;
 use std::path::PathBuf;
 
 use strop_core::worker::{CancelReason, Load, Outcome, Ticket, WorkerId};
 use strop_picker::{Item, Kind, Payload, Picker};
 
-use super::{io::OpenDestination, Editor};
+use super::Editor;
+use crate::reducers::files::io::OpenDestination;
 
 mod accept;
 mod close;
@@ -30,34 +30,24 @@ mod rankers;
 mod sources;
 #[cfg(test)]
 mod sources_tests;
-pub use preview::PreparedPreview;
+pub use crate::reducers::picker::{PreparedPreview, PreviewEntry, RecentFiles};
+#[cfg(test)]
+pub(crate) use crate::reducers::picker::{PreviewKey, PreviewSource, PreviewTitle};
+pub use crate::world::search::{checked_hit_range, ReplacementHit, SearchScope};
 mod query;
 #[cfg(test)]
 mod query_tests;
 pub(crate) mod ranking;
-pub(crate) mod recent;
-pub use recent::RecentFiles;
 mod replace;
-pub(crate) mod status;
-pub use replace::checked_hit_range;
-pub use replace::ReplacementHit;
 pub(crate) mod search;
-pub use search::SearchScope;
 #[cfg(test)]
 mod search_tests;
+pub(crate) mod status;
 #[cfg(test)]
 mod tests;
 pub(crate) mod walk;
 
 pub use crate::effect::{PickerEvent, PickerId, PickerKey};
-
-/// One supervised preview read: the picker instance it serves and the
-/// namespace-qualified resource being read.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct PreviewKey {
-    pub picker: PickerId,
-    pub path: strop_core::workspace::ResourceLocation,
-}
 
 pub(crate) use status::ProjectStatus;
 
@@ -734,57 +724,3 @@ pub(crate) enum Deferred {
     Open(OpenDestination),
     Collect,
 }
-
-pub struct PreviewEntry {
-    pub rope: ropey::Rope,
-    /// Detected once at load: the path, else the rope's shebang.
-    pub language: Option<strop_syntax::languages::LanguageId>,
-}
-
-pub enum PreviewSource {
-    Buffer(strop_core::id::DocumentId),
-    Cached(strop_core::workspace::ResourceLocation),
-    Loading,
-    Failed(String),
-    Cancelled(CancelReason),
-}
-
-/// What the preview header names (0088 §2 "File names"): the resource's
-/// authority — `ssh:host` — as its own segment, then its path (absolute
-/// locally; the renderer makes it workspace-relative) or a document's
-/// label when it has no path. The focused line travels beside it.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct PreviewTitle {
-    pub authority: Option<String>,
-    pub path: String,
-}
-
-impl PreviewTitle {
-    pub(crate) fn local(path: impl Into<String>) -> Self {
-        Self {
-            authority: None,
-            path: path.into(),
-        }
-    }
-
-    pub(crate) fn remote(
-        endpoint: &strop_core::workspace::RemoteEndpoint,
-        path: &std::path::Path,
-    ) -> Self {
-        Self {
-            authority: Some(format!("ssh:{}", endpoint.host())),
-            path: strop_core::workspace::directory::display_path(path),
-        }
-    }
-
-    pub(crate) fn of(location: &strop_core::workspace::ResourceLocation) -> Self {
-        match location.filesystem.endpoint() {
-            Some(endpoint) => Self::remote(endpoint, &location.path),
-            None => Self::local(strop_core::workspace::directory::display_path(
-                &location.path,
-            )),
-        }
-    }
-}
-
-pub type Previews = HashMap<strop_core::workspace::ResourceLocation, PreviewEntry>;

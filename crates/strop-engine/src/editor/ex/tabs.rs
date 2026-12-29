@@ -4,9 +4,9 @@
 
 use super::table::{self, optional};
 use super::{ExCall, ExResult};
-use crate::editor::io::OpenIntent;
 use crate::editor::tabs;
 use crate::editor::{Document, Editor, Pane};
+use crate::reducers::files::io::OpenIntent;
 
 /// No tab page changes while the command-line window is open (Vim's E11).
 fn admitted(editor: &Editor) -> ExResult {

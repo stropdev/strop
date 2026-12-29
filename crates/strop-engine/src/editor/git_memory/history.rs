@@ -14,9 +14,9 @@ use strop_git::log::LogRow;
 use strop_git::{GitExec, HistoryRead};
 
 use super::log_text::{self, LogColumns};
-use super::types::{GitJob, LogDone, LogKey, LogRequest};
 use super::{jobs, Surface};
 use crate::editor::Editor;
+use crate::reducers::git::types::{GitJob, LogDone, LogKey, LogRequest};
 use crate::world::trace;
 
 /// The most commits a history surface lists.

@@ -4,9 +4,13 @@
 pub(super) mod deferred;
 mod indentation;
 mod worker;
-use super::ex::substitute::{self, SubstituteSpec, SubstitutionPlan};
 use super::Editor;
-use crate::world::structural_indent::{Batch as IndentRequest, Edit as IndentEdit, Trigger};
+pub use crate::reducers::editing::resolution::ResolutionEvent;
+pub(crate) use crate::reducers::editing::resolution::{
+    Operation, ResolutionData, ResolutionKey, ResolutionPurpose,
+};
+use crate::world::structural_indent::Trigger;
+use crate::world::substitute::{self, SubstituteSpec, SubstitutionPlan};
 pub use deferred::DeferredInput;
 use std::collections::VecDeque;
 use std::sync::{
@@ -14,66 +18,9 @@ use std::sync::{
     Arc,
 };
 use strop_core::frontend_input::Key;
-use strop_core::{
-    id::{BufferRevision, DocumentId},
-    worker::{CancelReason, Completion, FailureKind, Outcome, Ticket},
-};
+use strop_core::worker::{CancelReason, Completion, FailureKind, Outcome, Ticket};
 use strop_grammar::{ActionPlan, Command, Resolved};
 
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-enum Operation {
-    Grammar(Command),
-    Substitute(SubstituteSpec),
-    Indentation(IndentRequest),
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct ResolutionKey {
-    document: DocumentId,
-    revision: BufferRevision,
-    pane: usize,
-    operation: Operation,
-    cursors: Vec<usize>,
-    tab: usize,
-}
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
-pub struct ResolutionData {
-    resolved: Vec<Option<Resolved>>,
-    plan: Option<ActionPlan>,
-    layouts: Vec<strop_core::layout::PreparedLineLayout>,
-    indentation: Option<Vec<IndentEdit>>,
-    #[serde(default)]
-    substitution: Option<SubstitutionPlan>,
-}
-#[derive(serde::Serialize, serde::Deserialize)]
-pub enum ResolutionEvent {
-    Completed(Box<Completion<ResolutionKey, ResolutionData>>),
-    Stopped,
-}
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum ResolutionPurpose {
-    Motion,
-    Execute,
-    IncSearch,
-    Preview,
-    VisualObject,
-    RepeatSearch(bool),
-    DotRepeat,
-    Indentation,
-}
-impl ResolutionPurpose {
-    fn blocks_input(self) -> bool {
-        matches!(
-            self,
-            Self::Motion
-                | Self::Execute
-                | Self::VisualObject
-                | Self::RepeatSearch(_)
-                | Self::DotRepeat
-                | Self::Indentation
-        )
-    }
-}
 struct Pending {
     ticket: Ticket<ResolutionKey>,
     purpose: ResolutionPurpose,
@@ -671,7 +618,10 @@ impl Editor {
                 }
                 if let Operation::Substitute(spec) = &key.operation {
                     if pending.purpose == ResolutionPurpose::Execute {
-                        substitute::execute_prepared_substitution(editor, spec.clone());
+                        crate::editor::ex::substitute::execute_prepared_substitution(
+                            editor,
+                            spec.clone(),
+                        );
                     }
                     return;
                 }

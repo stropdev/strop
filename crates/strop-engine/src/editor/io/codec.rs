@@ -1,8 +1,7 @@
 //! Pure completion data crosses replay; parsers, clients and live leases never do.
 use super::Opened;
-use crate::editor::document::{Directory, DocumentSource, JumpRecord, RemoteDocument};
-use crate::editor::Document;
 use crate::files::FileTarget;
+use crate::world::document::{Directory, Document, DocumentSource, JumpRecord, RemoteDocument};
 use serde::{Deserialize, Serialize};
 use strop_core::remote::Stamp;
 

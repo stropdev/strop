@@ -293,7 +293,7 @@ fn remote_sources_join_collections() {
     let remote_text = "remote one\n";
     let remote_doc = crate::editor::document::Document::remote(
         Buffer::from_text(remote_text),
-        crate::editor::document::RemoteDocument {
+        crate::world::document::RemoteDocument {
             file: strop_core::workspace::RemoteFile::parse("ssh://fixture/repo/app.log").unwrap(),
             stamp: strop_core::remote::Stamp { size: 1, mtime: 1 },
             connection: None,

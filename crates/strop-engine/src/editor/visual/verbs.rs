@@ -8,11 +8,11 @@ use strop_core::{Range, Replacement};
 use strop_grammar::{self as grammar, Op};
 
 use super::repeat::VisualRepeat;
-use crate::editor::dot::Change;
 use crate::editor::normal::operators::{Operand, Operation};
 use crate::editor::registers::RegisterShape;
 use crate::editor::{Editor, LastSearch, Mode, Register};
 use crate::keymap::VisualVerb;
+use crate::reducers::editing::repeat::Change;
 
 pub(crate) fn visual_verb(
     editor: &mut Editor,

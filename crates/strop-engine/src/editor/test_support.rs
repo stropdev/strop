@@ -404,11 +404,9 @@ impl Editor {
             })
             .collect();
         let rows = super::lsp::locations::rows(self, items, sources);
-        self.set_picker(super::PickerGlue::diagnostics(strop_picker::Picker::new(
-            strop_picker::Kind::Locations,
-            rows,
-            false,
-        )));
+        self.set_picker(super::picker::PickerGlue::diagnostics(
+            strop_picker::Picker::new(strop_picker::Kind::Locations, rows, false),
+        ));
         self.wait_picker();
     }
 
@@ -1031,10 +1029,10 @@ pub mod git {
 
 /// Remote-snapshot fixtures: hermetic remote buffers, never a client.
 pub mod remote {
-    use super::super::document::RemoteDocument;
     use super::super::io::{IoEvent, OpenKey, Opened};
     use super::super::{Document, Editor};
     use crate::files::FileTarget;
+    use crate::world::document::RemoteDocument;
     use std::rc::Rc;
     use strop_core::remote::Stamp;
     use strop_core::trace::replay::Tape;

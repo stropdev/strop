@@ -6,82 +6,25 @@
 
 use std::sync::LazyLock;
 
-use nucleo_matcher::{Config, Matcher, Utf32Str};
-use parking_lot::Mutex;
-
 use super::super::table::COMMANDS;
 use super::{Row, Text};
+pub(crate) use crate::reducers::editing::ex::{fuzzy, prefix_mask, Scratch, MATCHER};
 
-static MATCHER: LazyLock<Mutex<Matcher>> =
-    LazyLock::new(|| Mutex::new(Matcher::new(Config::DEFAULT)));
-
-/// The fuzzy score of `word` in `text` (smart case), and the matched
-/// character positions as a bitmask of the first 64 characters.
-pub(crate) fn fuzzy(word: &str, text: &str, indices: &mut Vec<u32>) -> Option<(u16, u64)> {
-    if !word.is_ascii() || !text.is_ascii() {
-        return fuzzy_unicode(word, text);
+/// The first use takes the room every later key needs: ranking never
+/// allocates again (a test counts).
+fn warm(scratch: &mut Scratch, rows: &mut Vec<Row>) {
+    if scratch.fuzzy.capacity() >= COMMANDS.len() {
+        return;
     }
-    let mut matcher = MATCHER.lock();
-    matcher.config.ignore_case = !word.bytes().any(|b| b.is_ascii_uppercase());
-    indices.clear();
-    let score = matcher.fuzzy_indices(
-        Utf32Str::Ascii(text.as_bytes()),
-        Utf32Str::Ascii(word.as_bytes()),
-        indices,
-    )?;
-    Some((score, mask(indices)))
-}
-
-/// Names and paths past ASCII take the allocating path (never a command).
-fn fuzzy_unicode(word: &str, text: &str) -> Option<(u16, u64)> {
-    let (score, columns) = strop_picker::fuzzy_score(word, text)?;
-    Some((
-        u16::try_from(score.max(0)).unwrap_or(u16::MAX),
-        mask(&columns),
-    ))
-}
-
-fn mask(indices: &[u32]) -> u64 {
-    indices
-        .iter()
-        .filter(|&&at| at < 64)
-        .fold(0, |mask, &at| mask | 1 << at)
-}
-
-/// The first `count` characters matched.
-pub(crate) fn prefix_mask(count: usize) -> u64 {
-    if count >= 64 {
-        u64::MAX
-    } else {
-        (1u64 << count) - 1
-    }
-}
-
-/// Scratch kept between keys so ranking never allocates once warm.
-#[derive(Debug, Default)]
-pub(crate) struct Scratch {
-    indices: Vec<u32>,
-    /// (score, table index, matched) for the fuzzy tier.
-    fuzzy: Vec<(u16, usize, u64, &'static str)>,
-}
-
-impl Scratch {
-    /// The first use takes the room every later key needs: ranking never
-    /// allocates again (a test counts).
-    fn warm(&mut self, rows: &mut Vec<Row>) {
-        if self.fuzzy.capacity() >= COMMANDS.len() {
-            return;
-        }
-        self.fuzzy.reserve(COMMANDS.len());
-        self.indices.reserve(64);
-        rows.reserve(COMMANDS.len());
-        let _ = LazyLock::force(&MATCHER);
-    }
+    scratch.fuzzy.reserve(COMMANDS.len());
+    scratch.indices.reserve(64);
+    rows.reserve(COMMANDS.len());
+    let _ = LazyLock::force(&MATCHER);
 }
 
 /// Command rows for the typed `word`, into `rows` (cleared first).
 pub(crate) fn commands(word: &str, rows: &mut Vec<Row>, scratch: &mut Scratch) {
-    scratch.warm(rows);
+    warm(scratch, rows);
     rows.clear();
     // 1. what Enter runs for this word
     let enter = super::super::command_word(word)

@@ -2,6 +2,35 @@
 
 use strop_grammar::Op;
 
+/// What a Visual-mode key does with the selection. Typed, so the
+/// dispatch is a `match` on data and never an ordered chain of key tests.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VisualVerb {
+    /// An operator over the selection (`d`, `y`, `gU`, …).
+    Operator(Op),
+    /// `D X Y C R`: the operator over the selection's whole lines.
+    Lines(Op),
+    /// `p` / `P`: put a register over the selection. `keep` (`P`) leaves
+    /// the unnamed register alone.
+    Put { keep: bool },
+    /// `J` / `gJ`.
+    Join { spaces: bool },
+    /// `r<c>`: every selected character becomes `<c>`.
+    Replace,
+    /// `S<c>`: wrap the selection in a pair.
+    Surround,
+    /// `I` / `A`: Insert at the selection's start / after its end.
+    Insert { append: bool },
+    /// `o` / `O`: move the cursor to the selection's other end.
+    SwapEnds,
+    /// `*` / `#`: search for the selected text.
+    Search { backward: bool },
+    /// `Ctrl-C`: toggle comments on the selected lines.
+    Comment,
+    /// `Ctrl-A` / `Ctrl-X`: add to the first number on each selected line.
+    Add { negative: bool },
+}
+
 /// Counts combine multiplicatively (vim: 2d3w = 6 words).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ParserState {

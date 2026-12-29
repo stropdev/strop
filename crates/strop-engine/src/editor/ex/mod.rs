@@ -22,7 +22,7 @@ mod tabs;
 #[cfg(test)]
 mod tests;
 
-pub use substitute::{PreviewLine, SubstitutePreviewState, SubstitutionPreview};
+pub use substitute::SubstitutePreviewState;
 pub(crate) use table::{help_rows, Family};
 
 // The commands are functions over the editor, not methods of it (0087 A4:

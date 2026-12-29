@@ -9,18 +9,11 @@ use strop_core::frontend_input::Key;
 use strop_core::worker::CancelReason;
 use strop_lsp::completion::CompletionTrigger;
 
+pub(crate) use crate::reducers::completion::KeyDisposition;
+
 enum Focus {
     Suggest,
     Choose(usize),
-}
-
-pub(crate) enum KeyDisposition {
-    Requested,
-    Navigated,
-    Accepted,
-    Dismissed,
-    DismissAndForward,
-    PassThrough,
 }
 
 impl Editor {

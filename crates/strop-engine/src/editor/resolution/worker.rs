@@ -2,7 +2,7 @@
 //! the syntax tree's owner instead, see `indentation.rs`). No thread per key and
 //! no join on the editor thread; a frozen rope is the complete read input.
 use super::{ResolutionData, ResolutionEvent, ResolutionKey};
-use crate::editor::ex::substitute;
+use crate::world::substitute;
 use std::sync::{
     atomic::{AtomicBool, Ordering},
     mpsc, Arc,
@@ -13,7 +13,7 @@ use strop_core::worker::{CancelReason, Completion, FailureKind, Outcome, Ticket}
 /// never reaches this worker.
 pub(super) enum Task {
     Grammar(strop_grammar::Command),
-    Substitute(crate::editor::ex::substitute::SubstituteSpec),
+    Substitute(crate::world::substitute::SubstituteSpec),
 }
 pub(super) struct Work {
     pub ticket: Ticket<ResolutionKey>,

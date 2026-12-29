@@ -84,37 +84,38 @@ pub mod view;
 pub(crate) mod visual;
 mod workspaces;
 
+pub use crate::reducers::completion::{
+    CompletionDocumentation, CompletionProviderStatus, CompletionRow,
+};
+pub use crate::reducers::editing::ex::{
+    Completion as CmdlineMenu, RemoteCompletionKey, RemoteCompletionResult, Row as MenuRow,
+};
+pub use crate::reducers::editing::resolution::ResolutionEvent;
+pub use crate::reducers::files::remote::RemoteEvent;
+pub use crate::reducers::git::{BlameGutter, GitJob};
+pub use crate::reducers::lsp::{AttachDecision, AttachRecord, LspPhase, LspServer, LspStatus};
+pub use crate::reducers::picker::{
+    PreparedPreview, PreviewKey, PreviewSource, PreviewTitle, Previews, RecentFiles,
+};
 pub use crate::reducers::shell::{ShellIntent, ShellKey, ShellResult};
+pub use crate::view::git::diff::PreparedDiff;
+pub use crate::view::git::files::{FilesRow, PreparedFiles};
+pub use crate::view::git::log::LogColumns;
 pub use crate::view::rows::collection::{CollectionRow, CollectionRowInfo};
 pub use crate::view::rows::status::{StatusRow, StatusView};
+pub use crate::world::document::{
+    DiffRow, Directory, Document, DocumentSource, ExternalChange, RemoteDocument, Surface,
+};
 pub use crate::world::draft::RowChange;
+pub use crate::world::git::CommitFile;
 pub use crate::world::jumps::{JumpList, JumpRecord, JUMP_LIST_CAP};
 pub use crate::world::panes::{Axis, Layout, Pane, Placement};
 pub use crate::world::registers::{
     ClipboardKey, ClipboardResult, ClipboardSource, Register, RegisterError,
 };
 pub use crate::world::scope::{cells as scope_cells, ScopePath, SCOPE_CAP, SEGMENT_CAP};
-pub use completion::{
-    CompletionDocumentation, CompletionMenu, CompletionProviderStatus, CompletionRow,
-};
-pub use document::Document;
-pub use document::{DiffRow, Directory, DocumentSource, ExternalChange, RemoteDocument, Surface};
-pub use git_memory::log_text::LogColumns;
-pub use git_memory::{BlameGutter, GitJob};
-pub use git_memory::{CommitFile, FilesRow, PreparedDiff, PreparedFiles};
-pub use picker::{
-    checked_hit_range, PickerGlue, PreparedPreview, PreviewKey, PreviewSource, PreviewTitle,
-    Previews, ReplacementHit, SearchScope,
-};
-
-pub use crate::reducers::files::remote::RemoteEvent;
-pub use crate::reducers::lsp::{AttachDecision, AttachRecord, LspPhase, LspServer, LspStatus};
-pub use ex::complete::paths::{RemoteCompletionKey, RemoteCompletionResult};
-pub use ex::complete::{Completion as CmdlineMenu, Row as MenuRow};
-pub use ex::{PreviewLine, SubstitutePreviewState, SubstitutionPreview};
-pub use picker::ranking::Event as RankingEvent;
-pub use picker::RecentFiles;
-pub use resolution::{ResolutionEvent, ResolutionState};
+pub use crate::world::search::{checked_hit_range, ReplacementHit, SearchScope};
+pub use crate::world::substitute::{PreviewLine, SubstitutePreviewState, SubstitutionPreview};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -146,13 +147,15 @@ pub struct Editor {
     pub(crate) finishing: bool,
     pub(crate) tape: std::rc::Rc<strop_core::trace::replay::Tape>,
     pub(crate) git_view: strop_core::worker::WorkerId,
-    pub(crate) git_discovery: strop_core::worker::Load<git_memory::ContextKey>,
-    pub(crate) hunk_load: strop_core::worker::Load<git_memory::HunkKey>,
-    pub(crate) hunk_snapshot: Option<git_memory::HunkData>,
-    pub(crate) log_requests: HashMap<strop_core::id::DocumentId, git_memory::LogRequest>,
-    pub(crate) card_request: Option<strop_core::worker::Ticket<git_memory::CardKey>>,
-    pub(crate) dive_requests:
-        HashMap<strop_core::id::DocumentId, strop_core::worker::Ticket<git_memory::DiveKey>>,
+    pub(crate) git_discovery: strop_core::worker::Load<crate::reducers::git::ContextKey>,
+    pub(crate) hunk_load: strop_core::worker::Load<crate::reducers::git::HunkKey>,
+    pub(crate) hunk_snapshot: Option<crate::reducers::git::HunkData>,
+    pub(crate) log_requests: HashMap<strop_core::id::DocumentId, crate::reducers::git::LogRequest>,
+    pub(crate) card_request: Option<strop_core::worker::Ticket<crate::reducers::git::CardKey>>,
+    pub(crate) dive_requests: HashMap<
+        strop_core::id::DocumentId,
+        strop_core::worker::Ticket<crate::reducers::git::DiveKey>,
+    >,
     pub(crate) git_work: git_work::GitWork,
     pub(crate) mode: Mode,
     pub(crate) cmdline: cmdline::Cmdline,
@@ -182,8 +185,8 @@ pub struct Editor {
     /// attaches forward through it.
     pub(crate) lane: Option<std::sync::Arc<dyn crate::editor::events::Lane>>,
     pub(crate) lsp_state: lsp::state::LspState,
-    pub(crate) picker: Option<PickerGlue>,
-    pub(crate) retained_search: Option<PickerGlue>,
+    pub(crate) picker: Option<picker::PickerGlue>,
+    pub(crate) retained_search: Option<picker::PickerGlue>,
     pub(crate) picker_ranking: picker::ranking::State,
     pub(crate) analysis: analysis::AnalysisState,
     pub(crate) shell: crate::reducers::shell::ShellState,

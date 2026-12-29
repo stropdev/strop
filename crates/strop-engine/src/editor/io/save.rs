@@ -465,7 +465,7 @@ impl Editor {
         &mut self,
         request: WorkerId,
         document: DocumentId,
-        change: crate::editor::document::ExternalChange,
+        change: crate::world::document::ExternalChange,
         reason: &str,
     ) {
         let warning = self.io.format_warnings.remove(&document);
@@ -549,7 +549,7 @@ fn disk_conflict(
     plan: &strop_core::SavePlan,
     failure: &strop_core::workspace::operation::FsFailure,
 ) -> Option<SaveOutcome> {
-    use crate::editor::document::ExternalChange;
+    use crate::world::document::ExternalChange;
     use strop_core::workspace::operation::FsFailureKind;
     if plan.new_name || plan.force || failure.kind != FsFailureKind::Conflict {
         return None;

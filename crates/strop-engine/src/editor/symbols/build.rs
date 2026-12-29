@@ -413,7 +413,7 @@ pub(super) fn show(editor: &mut Editor, producer: Producer, symbols: SymbolList)
     let mut picker = strop_picker::Picker::new(strop_picker::Kind::Symbols, Vec::new(), false);
     picker.items = symbols.catalog;
     picker.rows = strop_picker::Rows::Prepared(symbols.listing);
-    let mut glue = crate::editor::PickerGlue::diagnostics(picker);
+    let mut glue = crate::editor::picker::PickerGlue::diagnostics(picker);
     glue.document_symbols = current_of(editor, editor.current());
     glue.ranked_query = Some(String::new());
     editor.set_picker(glue);

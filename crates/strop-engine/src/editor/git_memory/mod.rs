@@ -6,98 +6,43 @@
 //! `git_memory::jobs` handlers which validate ownership first.
 
 pub(crate) mod bases;
-mod conflicts;
-pub(crate) use conflicts::Unmerged;
 pub(crate) mod gutter;
 mod history;
-pub mod hunk_set;
 mod jobs;
-mod line_maps;
 /// The log's buffer text moved to `crate::view::git::log` (#502); kept at this path.
 pub mod log_text {
     pub use crate::view::git::log::{row_text, text, LogColumns};
 }
+#[cfg(test)]
+pub(crate) use crate::reducers::git::{types, LogRequest, MutationKind};
+pub use crate::reducers::git::{BlameGutter, GitJob, LogDone, LogKey};
+pub(crate) use crate::reducers::git::{
+    BlameKey, BranchKey, CardKey, CommitDraft, ContextKey, DiveData, DiveKey, DiveTarget, DraftKey,
+    GitMutation, HunkData, HunkKey, MutationKey, MutationOp, Porcelain, PorcelainDone,
+    PorcelainKey, StatusCounts, StatusData, StatusKey,
+};
 pub use crate::view::git::diff::{diff_surface_text, hunk_stats, PreparedDiff};
 pub use crate::view::git::files::{file_row_text, FilesRow, PreparedFiles};
+pub use crate::world::git::hunk_set;
+pub use crate::world::git::{CommitFile, HunkOrigin, LineMaps};
+pub(crate) use crate::world::git::{HeadLines, HeldLines, HunkSet, Unmerged};
 pub(crate) use bases::GutterBases;
 #[cfg(any(test, feature = "test-support"))]
 pub(crate) use history::publish_rows as publish_log_rows;
-pub(crate) use hunk_set::HunkSet;
 pub(crate) use jobs::{git_failure, repo_host, repo_or_unavailable};
-pub use line_maps::LineMaps;
-pub(crate) use line_maps::{HeadLines, HeldLines};
-mod types;
-#[cfg(test)]
-pub(crate) use types::MutationKind;
-pub(crate) use types::{
-    BlameKey, BranchKey, CardKey, CommitDraft, ContextKey, DiveData, DiveKey, DiveTarget, DraftKey,
-    GitMutation, HunkData, HunkKey, LogRequest, MutationKey, MutationOp, Porcelain, PorcelainDone,
-    PorcelainKey, StatusCounts, StatusData, StatusKey,
-};
-pub use types::{GitJob, LogDone, LogKey};
 
 use std::path::{Path, PathBuf};
 
-use strop_core::id::{BufferRevision, DocumentId};
-use strop_core::worker::Ticket;
-use strop_git::memory::BlameLine;
 use strop_git::RepoTarget;
 
-use super::document::Surface;
 use super::Editor;
+use crate::world::document::Surface;
 
 /// The history of 1-based HEAD `lines` of the current file.
 pub(crate) fn open_history_at(editor: &mut Editor, lines: (usize, usize)) {
     history::open(editor, true, None, Some(lines));
 }
 use strop_core::frontend_input::Key;
-/// The commit file a Diff surface shows. `repo` is the provenance of the
-/// dive: remote surfaces never answer from the local cwd (0036 RW8).
-#[derive(Debug, Clone)]
-pub struct CommitFile {
-    pub repo: RepoTarget,
-    pub sha: String,
-    /// The file's identity; display labels are not reversible native paths.
-    pub current: PathBuf,
-    /// Git reports the file as binary: its heading says so.
-    pub binary: bool,
-}
-
-/// Where a hunk preview came from: the buffer it undoes/stages in, at
-/// the revision it was captured. Edits since then invalidate it —
-/// applying a stale region would cut the wrong lines.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct HunkOrigin {
-    pub buffer: DocumentId,
-    pub revision: BufferRevision,
-    #[serde(with = "strop_core::path_serde")]
-    pub rel: PathBuf,
-    /// The origin was untracked when captured: undo refuses (there is
-    /// no HEAD content to restore from).
-    pub untracked: bool,
-    /// True when captured from the staged (HEAD → index) hunk set.
-    #[serde(default)]
-    pub staged: bool,
-    /// The origin's line maps at that revision: a permalink from the
-    /// preview names HEAD lines (#290).
-    pub maps: LineMaps,
-}
-
-/// Per-buffer blame gutter state (0011 §3), keyed by canonical path —
-/// no parallel vector to keep aligned, and index churn can never pair
-/// one buffer with another's blame. Valid only while the buffer's
-/// revision and line count still match the capture.
-#[derive(Debug, Clone)]
-pub struct BlameGutter {
-    pub lines: Vec<BlameLine>,
-    /// Buffer revision when the blame was captured; any edit since
-    /// invalidates the line↔buffer-line pairing.
-    pub revision: BufferRevision,
-    /// The pending request while the gutter loads; `None` once loaded.
-    /// A late result for a removed request is rejected by ticket, so
-    /// toggle-off/on at the same path can never cross-pollinate.
-    pub request: Option<Ticket<BlameKey>>,
-}
 
 impl Editor {
     pub fn surface(&self) -> Option<&Surface> {

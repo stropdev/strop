@@ -1,4 +1,6 @@
 use super::*;
+use strop_core::worker;
+use strop_core::workspace::operation::*;
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Compiled {
     pub intents: Vec<OperationIntent>,
@@ -6,7 +8,7 @@ pub(crate) struct Compiled {
     pub targets: Vec<(u64, ResourceLocation)>,
 }
 impl Draft {
-    pub(super) fn compile(
+    pub(crate) fn compile(
         &self,
         text: &ropey::Rope,
         token: &worker::CancelToken,
@@ -182,7 +184,7 @@ fn supported(source: &FileReference, line: usize) -> Result<(), String> {
     }
 }
 
-pub(super) fn matches_observed(expected: &Observation, observed: &Observation) -> bool {
+pub(crate) fn matches_observed(expected: &Observation, observed: &Observation) -> bool {
     fn known<T: PartialEq>(expected: &Option<T>, observed: &Option<T>) -> bool {
         expected
             .as_ref()

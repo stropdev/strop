@@ -7,17 +7,17 @@
 
 use std::path::Path;
 
-use crate::editor::document::DocumentSource;
 use crate::files::FileTarget;
+use crate::world::document::DocumentSource;
 use strop_core::id::DocumentId;
 use strop_core::worker::{
     self, CancelReason, Completion, Failure, FailureKind, Load, Outcome, Ticket, WorkerId,
 };
 
 use super::history;
-use super::types::*;
 use super::{CommitFile, Surface};
 use crate::editor::Editor;
+use crate::reducers::git::types::*;
 use crate::world::analysis::Started;
 use crate::world::trace;
 use strop_git::memory::{BlameCard, BlameLine};

@@ -322,11 +322,9 @@ impl Editor {
             self.message = "no diagnostics".into();
             return;
         }
-        self.set_picker(super::PickerGlue::diagnostics(strop_picker::Picker::new(
-            Kind::Diagnostics,
-            items,
-            false,
-        )));
+        self.set_picker(super::picker::PickerGlue::diagnostics(
+            strop_picker::Picker::new(Kind::Diagnostics, items, false),
+        ));
     }
 
     pub(crate) fn lsp_goto_definition_pub(&mut self) {

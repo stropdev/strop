@@ -360,7 +360,7 @@ impl Editor {
                     count => {
                         use strop_picker::Kind;
                         let items = super::locations::rows(self, items, sources);
-                        let mut glue = crate::editor::PickerGlue::diagnostics(
+                        let mut glue = crate::editor::picker::PickerGlue::diagnostics(
                             strop_picker::Picker::new(Kind::Locations, items, false),
                         );
                         glue.lsp_context = Some(context);

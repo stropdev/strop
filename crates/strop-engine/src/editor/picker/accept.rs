@@ -1,8 +1,6 @@
 //! Picker acceptance: open the selected file and preserve coordinate domains.
-use super::super::{
-    io::{OpenDestination, OpenIntent},
-    Editor,
-};
+use super::super::Editor;
+use crate::reducers::files::io::{OpenDestination, OpenIntent};
 use strop_core::workspace::ResourceLocation;
 use strop_picker::Payload;
 

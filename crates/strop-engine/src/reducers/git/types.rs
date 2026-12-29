@@ -6,7 +6,6 @@
 //! cached context for one machine can never satisfy a request owned by
 //! another.
 use std::path::PathBuf;
-use std::sync::Arc;
 
 use strop_core::id::{BufferRevision, DocumentId};
 use strop_core::worker::{Completion, WorkerId};
@@ -17,6 +16,7 @@ use strop_git::{
 };
 
 use crate::files::FileTarget;
+pub use crate::world::git::HunkData;
 
 /// What a discovery request resolves from — the buffer's file target
 /// (local path or remote file) or, for local scratch buffers, the cwd.
@@ -39,69 +39,6 @@ pub struct HunkKey {
     pub file: FileTarget,
     pub repo: RepoTarget,
     pub git_view: WorkerId,
-}
-
-/// One hunk snapshot: both cached vectors plus whether the diff base
-/// was absent entirely (the buffer is untracked — restore has nothing
-/// to go back to).
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
-#[serde(from = "HunkDataWire")]
-#[cfg_attr(any(test, feature = "test-support"), derive(Default))]
-pub struct HunkData {
-    #[serde(with = "strop_core::path_serde")]
-    pub rel: PathBuf,
-    pub unstaged: super::HunkSet,
-    /// HEAD → index, its marks on the buffer rows the unstaged regions
-    /// map them to.
-    pub staged: super::HunkSet,
-    pub untracked: bool,
-    /// The allocation is also an action's exact snapshot witness.
-    pub(crate) unmerged: Option<Arc<super::Unmerged>>,
-}
-
-impl HunkData {
-    /// Both edges of one buffer revision of `rows` reachable rows.
-    pub(crate) fn new(
-        rel: PathBuf,
-        unstaged: Vec<strop_git::Hunk>,
-        staged: Vec<strop_git::Hunk>,
-        rows: usize,
-        untracked: bool,
-    ) -> Self {
-        let unstaged = super::HunkSet::new(unstaged, rows);
-        let staged = super::HunkSet::staged(staged, rows, &unstaged);
-        Self {
-            rel,
-            unstaged,
-            staged,
-            untracked,
-            unmerged: None,
-        }
-    }
-}
-
-/// `HunkData` as serialized: the staged set comes back in index rows.
-#[derive(serde::Deserialize)]
-struct HunkDataWire {
-    #[serde(with = "strop_core::path_serde")]
-    rel: PathBuf,
-    unstaged: super::HunkSet,
-    staged: super::HunkSet,
-    untracked: bool,
-    unmerged: Option<Arc<super::Unmerged>>,
-}
-
-impl From<HunkDataWire> for HunkData {
-    fn from(wire: HunkDataWire) -> Self {
-        let staged = wire.staged.rebased(&wire.unstaged);
-        Self {
-            rel: wire.rel,
-            unstaged: wire.unstaged,
-            staged,
-            untracked: wire.untracked,
-            unmerged: wire.unmerged,
-        }
-    }
 }
 
 /// One serialized mutation's edge. `rel` is repo-relative; `kind`
@@ -309,8 +246,8 @@ pub struct DiveKey {
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub enum DiveData {
     /// A commit's file list, with what the commit says about itself.
-    Files(super::PreparedFiles),
-    Delta(super::PreparedDiff),
+    Files(crate::view::git::files::PreparedFiles),
+    Delta(crate::view::git::diff::PreparedDiff),
 }
 
 /// One status buffer's snapshot request (the ticket's request id

@@ -11,17 +11,16 @@
 
 use std::collections::VecDeque;
 
-use strop_core::id::{BufferRevision, DocumentId};
 use strop_core::remote::{HostCandidate, HostSources, RemoteClient, RemoteEntryKind};
 use strop_core::worker::{self, CancelReason, Completion, FailureKind, Outcome, Ticket};
 use strop_core::workspace::RemoteFile;
 
 use super::super::table::ExCommand;
 use super::{rank, Row, Text};
-use crate::editor::document::DocumentSource;
 use crate::editor::Editor;
 use crate::view::MenuKind;
 use crate::world::cmdline::Context;
+use crate::world::document::DocumentSource;
 
 mod directory;
 mod run;
@@ -43,112 +42,11 @@ fn opens_remote(command: &ExCommand) -> Option<bool> {
     }
 }
 
-/// Which local question a completion asked. Pure serde data — the
-/// replayable half of the exchange; worker inputs (sources, history,
-/// the client) are live values and never serialize.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub enum RemoteCompletionQuery {
-    /// Complete the endpoint token typed after `ssh://` (no `/` yet).
-    Hosts { partial: String },
-    /// Complete the final path segment of `ssh://<authority>/dir/seg…`
-    /// against a live read-only connection. `directory` is URI text
-    /// with a leading `/` (the canonical listing target is derived and
-    /// validated through `RemoteFile::parse`).
-    Path {
-        authority: String,
-        directory: String,
-        segment: String,
-    },
-    Directory {
-        location: strop_core::workspace::ResourceLocation,
-        segment: Vec<u8>,
-        /// The directory part exactly as typed, when the operand is a
-        /// plain relative path: candidates keep that spelling instead of
-        /// turning into absolute URIs (0093 §6).
-        #[serde(default)]
-        typed: Option<String>,
-    },
-}
-
-impl RemoteCompletionQuery {
-    fn label(&self) -> &'static str {
-        match self {
-            Self::Hosts { .. } => "hosts",
-            Self::Path { .. } => "path",
-            Self::Directory { .. } => "directory",
-        }
-    }
-}
-
-/// One completion answer item: the canonical URI text that replaces
-/// the typed `ssh://…` token. Directories carry a trailing `/` so the
-/// next Tab descends into them; files are complete URIs.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct RemoteCandidate {
-    pub uri: String,
-    pub directory: bool,
-}
-
-/// Where candidates came from — surfaced so cache is never mistaken
-/// for live state.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub enum CandidateSource {
-    Config,
-    Connection,
-    Cache,
-    Directory,
-}
-
-/// The typed moment a request owns; every delivery re-checks it.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct RemoteCompletionKey {
-    pub focus: u64,
-    pub document: DocumentId,
-    pub revision: BufferRevision,
-    /// Full prompt text (sigil included) at request time.
-    pub text: String,
-    pub cursor: usize,
-    pub query: RemoteCompletionQuery,
-    pub prefix_body: String,
-}
-
-/// The worker's terminal answer. Failures travel as
-/// `Outcome::Failed`; this carries only successes.
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
-pub enum RemoteCompletionResult {
-    Candidates {
-        items: Vec<RemoteCandidate>,
-        source: CandidateSource,
-        /// Enumeration diagnostics (bounded) shown when nothing matched.
-        notes: Vec<String>,
-        /// Canonical URI of the listed directory, for the fallback
-        /// cache. None for host completions.
-        listed_directory: Option<String>,
-    },
-    /// Path completion found no live connection. Connecting is an
-    /// explicit user action (open/browse); completion must not take it.
-    ConnectRequired { endpoint: String },
-}
-
-/// One worker delivery, ticket-stamped like every other service.
-pub(crate) type RemoteCompletionEvent = Completion<RemoteCompletionKey, RemoteCompletionResult>;
-
-/// A landed listing, refiltered as the user types in the same directory.
-#[derive(Debug, Clone)]
-pub(crate) struct Listing {
-    /// Body offset of the completed token.
-    start: usize,
-    /// The token up to the segment the listing filters (`src/`,
-    /// `ssh://build/var/`, `ssh://`).
-    base: String,
-    /// The segment the worker filtered by; typing past it refilters.
-    segment: String,
-    items: Vec<RemoteCandidate>,
-    /// The worker's answer is in.
-    landed: bool,
-    /// `:cd` lists directories only.
-    directories: bool,
-}
+pub use crate::reducers::editing::ex::{
+    CandidateSource, RemoteCandidate, RemoteCompletionKey, RemoteCompletionQuery,
+    RemoteCompletionResult,
+};
+pub(crate) use crate::reducers::editing::ex::{Listing, RemoteCompletionEvent};
 
 impl Listing {
     /// The rows for `token` at `start`, or false when this listing does

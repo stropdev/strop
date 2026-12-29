@@ -9,40 +9,7 @@ use strop_grammar::Op;
 use super::verbs::{run_verb, selected_lines};
 use crate::editor::{Editor, Mode};
 use crate::keymap::VisualVerb;
-
-/// How much text a Visual repeat covers, measured from the cursor.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum VisualExtent {
-    /// `V`: this many whole lines.
-    Lines(usize),
-    /// `v` within one line: this many cells.
-    Cells(usize),
-    /// `v` over several lines, the last one ending on this cell.
-    ToCell { lines: usize, cell: DisplayColumn },
-    /// `v` after `$`: to the end of the last of these lines.
-    ToLineEnd { lines: usize },
-}
-
-impl VisualExtent {
-    fn lines(self) -> usize {
-        match self {
-            VisualExtent::Lines(lines)
-            | VisualExtent::ToCell { lines, .. }
-            | VisualExtent::ToLineEnd { lines } => lines,
-            VisualExtent::Cells(_) => 1,
-        }
-    }
-}
-
-/// A Visual verb as `.` repeats it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct VisualRepeat {
-    pub(crate) extent: VisualExtent,
-    pub(crate) verb: VisualVerb,
-    pub(crate) count: Option<usize>,
-    pub(crate) register: Option<char>,
-    pub(crate) arg: char,
-}
+pub(crate) use crate::reducers::editing::repeat::{VisualExtent, VisualRepeat};
 
 impl VisualRepeat {
     /// What `.` repeats after `verb` runs on the current selection.

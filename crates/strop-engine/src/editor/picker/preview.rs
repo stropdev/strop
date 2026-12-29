@@ -10,32 +10,9 @@ use strop_core::worker::{self, CancelReason, FailureKind, Load, Outcome, Ticket}
 use strop_picker::Payload;
 
 use super::super::Editor;
-use super::{PreviewKey, PreviewSource, PreviewTitle};
 use crate::effect::{Class, Effect, FsJob, Job, Port, Reply, Scope};
-
-/// Live delivery already owns a rope. Replay reconstructs the same pure snapshot
-/// from the recorded text; no parser or filesystem access crosses this boundary.
-#[derive(Debug, Clone)]
-pub struct PreparedPreview {
-    pub rope: ropey::Rope,
-}
-impl From<String> for PreparedPreview {
-    fn from(text: String) -> Self {
-        Self {
-            rope: ropey::Rope::from_str(&text),
-        }
-    }
-}
-impl serde::Serialize for PreparedPreview {
-    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.collect_str(&self.rope)
-    }
-}
-impl<'de> serde::Deserialize<'de> for PreparedPreview {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        String::deserialize(deserializer).map(Self::from)
-    }
-}
+pub use crate::reducers::picker::PreparedPreview;
+use crate::reducers::picker::{PreviewKey, PreviewSource, PreviewTitle};
 
 /// One exact witness check per source revision/dataset/selected hit. Replacement
 /// typing and repaints must not compare a megabyte source line again.

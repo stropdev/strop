@@ -89,7 +89,7 @@ impl Editor {
     }
 
     /// The open picker, when one is up (readonly; AR02).
-    pub fn picker(&self) -> Option<&PickerGlue> {
+    pub fn picker(&self) -> Option<&super::picker::PickerGlue> {
         self.picker.as_ref()
     }
 
@@ -221,10 +221,9 @@ impl Editor {
         &self.cwd
     }
 
-    /// Name-resolution state (readonly; AR02): the driver polls
-    /// `pending()` on it while waiting out goto-definition turns.
-    pub fn resolution(&self) -> &ResolutionState {
-        &self.analysis.resolution
+    /// Whether a background grammar/substitute/indent resolution is in flight (AR02).
+    pub fn resolution_pending(&self) -> bool {
+        self.analysis.resolution.pending()
     }
 
     /// The open command line (readonly; AR02): `: / ? |` input in

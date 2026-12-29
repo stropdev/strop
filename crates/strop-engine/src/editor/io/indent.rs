@@ -4,7 +4,7 @@
 
 use super::Editor;
 use crate::config::IndentStyle;
-use crate::editor::document::{Indent, IndentSource};
+use crate::world::document::{Indent, IndentSource};
 use strop_core::id::DocumentId;
 use strop_core::indent::{self, Say, Style, Verdict};
 use strop_syntax::indent_defaults::{IndentDefault, RowStyle};

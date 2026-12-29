@@ -27,7 +27,7 @@ impl Editor {
         // — the replacement exists by now, so len() is no longer the
         // signal (0023: it must fire AFTER the insert so panes can rebind)
         let scratch = self.docs.iter().find_map(|(id, d)| {
-            let b = &d.buf;
+            let b = d.buf();
             (b.path.is_none()
                 && !b.is_dirty()
                 && b.len_bytes() == 0
@@ -174,5 +174,35 @@ impl Editor {
         }
         debug_assert!(crate::editor::tabs::well_formed(self));
         true
+    }
+
+    /// Both `:bd` and an open-list close address a document, not a pane.
+    pub(crate) fn delete_buffer_by_id(&mut self, target: DocumentId, force: bool) {
+        if target == self.current() {
+            self.delete_buffer(force);
+            return;
+        }
+        let mut pane = self.view().clone();
+        self.switch_to(target);
+        self.delete_buffer(force);
+        if self.should_quit || self.docs.get(pane.doc).is_none() {
+            return;
+        }
+        let refused = self.docs.get(target).is_some();
+        let message = std::mem::take(&mut self.message);
+        self.switch_to(pane.doc);
+        let active = self.active_pane;
+        if !refused {
+            pane.forget(target);
+            // Teardown attached closed-file coordinates to the live history.
+            pane.jumps = std::mem::take(&mut self.view_mut().jumps);
+        }
+        if let Some(slot) = self.panes.get_mut(active) {
+            *slot = pane;
+        }
+        if refused {
+            // Say why, and leave the user looking at their own buffer.
+            self.message = message;
+        }
     }
 }
