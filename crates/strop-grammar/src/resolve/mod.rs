@@ -66,12 +66,57 @@ macro_rules! none {
     };
 }
 
+/// The structural text object categories resolved via [`StructuralOracle`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StructuralObject {
+    Function,
+    Class,
+    Argument,
+    Comment,
+}
+
+/// Pure read-only AST query interface supplied by the caller (e.g. over
+/// `strop_syntax::SyntaxTree`) so `strop-grammar` stays dependency-free while
+/// preview and execute consume the single pure resolver (`Doctrine 2`, `SYN-2`).
+pub trait StructuralOracle {
+    /// Exclusive byte range `(start, end)` of the `count`-th enclosing object
+    /// around `cursor`.
+    fn object_range(
+        &self,
+        object: StructuralObject,
+        inner: bool,
+        cursor: usize,
+        count: usize,
+    ) -> Option<(usize, usize)>;
+
+    /// Destination byte offset for `]m`/`[m` (`end = false`) or `]M`/`[M`
+    /// (`end = true`).
+    fn function_motion(
+        &self,
+        backward: bool,
+        end: bool,
+        cursor: usize,
+        count: usize,
+    ) -> Option<usize>;
+}
+
 /// Resolve a complete command against the buffer at `cursor`.
 /// This is THE function: execute and preview both consume it.
 /// Err carries a query failure (a cancelled search); Ok(None)
 /// means the command finds nothing here.
 pub fn resolve(buf: &Buffer, cursor: usize, cmd: &Command) -> Result<Option<Resolved>, QueryError> {
-    resolve_controlled(buf, cursor, cmd, None)
+    resolve_controlled(buf, cursor, cmd, None, None)
+}
+
+/// Resolve a complete command against the buffer at `cursor`, consulting
+/// `oracle` for AST text objects and structural function motions.
+pub fn resolve_with_oracle(
+    buf: &Buffer,
+    cursor: usize,
+    cmd: &Command,
+    oracle: Option<&dyn StructuralOracle>,
+) -> Result<Option<Resolved>, QueryError> {
+    resolve_controlled(buf, cursor, cmd, None, oracle)
 }
 
 fn object_name(obj: Object) -> String {
@@ -83,6 +128,10 @@ fn object_name(obj: Object) -> String {
         Object::Quote(q) => q.to_string(),
         Object::Bracket { open, .. } => open.to_string(),
         Object::Nearest => "nearest pair".into(),
+        Object::Function => "function".into(),
+        Object::Class => "class".into(),
+        Object::Argument => "argument".into(),
+        Object::Comment => "comment".into(),
     }
 }
 
@@ -114,6 +163,7 @@ fn resolve_controlled(
     cursor: usize,
     cmd: &Command,
     cancel: Option<&AtomicBool>,
+    oracle: Option<&dyn StructuralOracle>,
 ) -> Result<Option<Resolved>, QueryError> {
     check_cancel(cancel)?;
     let count = cmd.count.unwrap_or(1);
@@ -138,13 +188,22 @@ fn resolve_controlled(
             )
         }
         Target::Object { inner, obj } => {
-            let extent = none!(objects::extent(buf, cursor, None, *obj, *inner, count));
+            let extent = none!(objects::extent(
+                buf, cursor, None, *obj, *inner, count, oracle
+            ));
             (
                 Span {
                     start: extent.start,
                     end: extent.end,
                     kind: extent.kind,
-                    object: matches!(obj, Object::Tag),
+                    object: matches!(
+                        obj,
+                        Object::Tag
+                            | Object::Function
+                            | Object::Class
+                            | Object::Argument
+                            | Object::Comment
+                    ),
                 },
                 format!(
                     "{} {}",
@@ -231,7 +290,7 @@ fn resolve_controlled(
                 force: None,
                 keys: String::new(),
             };
-            let mut resolved = none!(resolve_controlled(buf, cursor, &sub, cancel)?);
+            let mut resolved = none!(resolve_controlled(buf, cursor, &sub, cancel, oracle)?);
             resolved.spec = format!(
                 "yank, surround with {}, {} bytes",
                 *ch,
@@ -242,7 +301,9 @@ fn resolve_controlled(
             return Ok(Some(resolved));
         }
         Target::Motion(m) => {
-            let moved = none!(motion::moved(buf, cursor, m, cmd.count, cmd.op, cancel)?);
+            let moved = none!(motion::moved(
+                buf, cursor, m, cmd.count, cmd.op, cancel, oracle
+            )?);
             motion_target = Some(moved.to);
             (
                 Span {
@@ -425,11 +486,23 @@ pub fn select_object(
     head: usize,
     cmd: &Command,
 ) -> Option<ObjectSelection> {
+    select_object_with_oracle(buf, anchor, head, cmd, None)
+}
+
+/// Select `cmd`'s text object in Visual mode, consulting `oracle` for AST
+/// text objects.
+pub fn select_object_with_oracle(
+    buf: &Buffer,
+    anchor: usize,
+    head: usize,
+    cmd: &Command,
+    oracle: Option<&dyn StructuralOracle>,
+) -> Option<ObjectSelection> {
     let Target::Object { inner, obj } = &cmd.target else {
         return None;
     };
     let count = cmd.count.unwrap_or(1);
-    let extent = objects::extent(buf, head, Some((anchor, head)), *obj, *inner, count)?;
+    let extent = objects::extent(buf, head, Some((anchor, head)), *obj, *inner, count, oracle)?;
     let (start, end) = (extent.start, extent.end);
     Some(match extent.kind {
         Kind::Linewise => ObjectSelection {
@@ -486,7 +559,17 @@ pub fn plan(
     cursors: &[usize],
     cmd: &Command,
 ) -> Result<Option<ActionPlan>, QueryError> {
-    let resolved = resolve_many(buf, cursors, cmd)?;
+    plan_with_oracle(buf, cursors, cmd, None)
+}
+
+/// Resolve one command over every cursor with an optional [`StructuralOracle`].
+pub fn plan_with_oracle(
+    buf: &Buffer,
+    cursors: &[usize],
+    cmd: &Command,
+    oracle: Option<&dyn StructuralOracle>,
+) -> Result<Option<ActionPlan>, QueryError> {
+    let resolved = resolve_many_with_oracle(buf, cursors, cmd, oracle)?;
     Ok(ActionPlan::from_resolved(cursors, &resolved))
 }
 
@@ -538,7 +621,20 @@ pub fn resolve_many(
     cursors: &[usize],
     cmd: &Command,
 ) -> Result<Vec<Option<Resolved>>, QueryError> {
-    cursors.iter().map(|&c| resolve(buf, c, cmd)).collect()
+    resolve_many_with_oracle(buf, cursors, cmd, None)
+}
+
+/// Like [`resolve_many`], consulting `oracle` for structural targets.
+pub fn resolve_many_with_oracle(
+    buf: &Buffer,
+    cursors: &[usize],
+    cmd: &Command,
+    oracle: Option<&dyn StructuralOracle>,
+) -> Result<Vec<Option<Resolved>>, QueryError> {
+    cursors
+        .iter()
+        .map(|&c| resolve_with_oracle(buf, c, cmd, oracle))
+        .collect()
 }
 
 /// The same pure resolver under a native work owner's stop flag.
@@ -550,7 +646,7 @@ pub fn resolve_many_cancellable(
 ) -> Result<Vec<Option<Resolved>>, QueryError> {
     cursors
         .iter()
-        .map(|&cursor| resolve_controlled(buf, cursor, cmd, Some(cancel)))
+        .map(|&cursor| resolve_controlled(buf, cursor, cmd, Some(cancel), None))
         .collect()
 }
 

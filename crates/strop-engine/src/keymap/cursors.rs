@@ -95,6 +95,8 @@ pub(crate) fn cursors(id: &str) -> Option<Cursors> {
         | "visual-search"
         | "visual-search-back"
         | "visual-mark-set"
+        | "visual-syntax-grow"
+        | "visual-syntax-shrink"
         | "visual-objects"
         | "visual-git-prefix"
         | "visual-line-history"

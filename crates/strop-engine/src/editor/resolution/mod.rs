@@ -3,6 +3,7 @@
 //! the same revision/cursor/command-stamped pure resolver result.
 pub(super) mod deferred;
 mod indentation;
+pub(crate) mod syntax;
 mod worker;
 use super::Editor;
 pub use crate::reducers::editing::resolution::ResolutionEvent;
@@ -188,7 +189,12 @@ impl Editor {
 
     /// Small pure reads have a fixed source bound. Larger scans and counts never
     /// run on input/render. This is a work bound, not a second grammar dialect.
+    /// Structural commands (`if`/`af`, `ic`/`ac`, `ia`/`aa`, `i/`/`a/`, `]m`/`[m`)
+    /// always run inline against the resident `< 2 MiB` `SyntaxTree` (#351).
     pub(crate) fn resolution_is_large(&self, command: &Command) -> bool {
+        if command.is_structural() {
+            return false;
+        }
         const INLINE_BYTES: usize = 4096;
         self.analysis.resolution.enabled
             && (self.buf().len_bytes() > INLINE_BYTES || command.count.unwrap_or(1) > INLINE_BYTES)
@@ -226,7 +232,12 @@ impl Editor {
                 .map(|data| data.resolved.clone())
                 .map_err(str::to_owned);
         }
-        strop_grammar::resolve_many(self.buf(), cursors, command).map_err(|error| error.to_string())
+        let oracle = syntax::tree_oracle(self);
+        let oracle_ref = oracle
+            .as_ref()
+            .map(|o| o as &dyn strop_grammar::StructuralOracle);
+        strop_grammar::resolve_many_with_oracle(self.buf(), cursors, command, oracle_ref)
+            .map_err(|error| error.to_string())
     }
     pub(crate) fn resolved_plan(
         &self,
@@ -236,7 +247,12 @@ impl Editor {
         if let Some(ready) = self.prepared_resolution(command, cursors) {
             return ready.map(|data| data.plan.clone()).map_err(str::to_owned);
         }
-        strop_grammar::plan(self.buf(), cursors, command).map_err(|error| error.to_string())
+        let oracle = syntax::tree_oracle(self);
+        let oracle_ref = oracle
+            .as_ref()
+            .map(|o| o as &dyn strop_grammar::StructuralOracle);
+        strop_grammar::plan_with_oracle(self.buf(), cursors, command, oracle_ref)
+            .map_err(|error| error.to_string())
     }
     pub(crate) fn resolution_ready(&self, command: &Command, cursors: &[usize]) -> bool {
         self.prepared_resolution(command, cursors).is_some()

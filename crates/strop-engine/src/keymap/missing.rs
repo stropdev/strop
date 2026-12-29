@@ -72,11 +72,7 @@ pub(crate) const MISSING: &[Missing] = &[
         &["K"],
         "look the word under the cursor up (hover is `space k`)",
     ),
-    missing(
-        Where::Normal,
-        &["][", "[]", "]m", "[m"],
-        "section-end and method motions",
-    ),
+    missing(Where::Normal, &["][", "[]"], "section-end motions"),
     missing(Where::Normal, &["z=", "zg", "]s", "[s"], "spelling"),
     missing(
         Where::Normal,

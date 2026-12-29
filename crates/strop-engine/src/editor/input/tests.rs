@@ -28,6 +28,9 @@ fn row_events(keys: &str) -> Vec<Vec<Key>> {
                     "ctrl-x" => out.push(Key::CtrlX),
                     "ctrl-l" => out.push(Key::CtrlL),
                     "enter" => out.push(Key::Enter),
+                    t if t.starts_with("alt-") && t.chars().count() == 5 => {
+                        out.push(Key::Alt(t.chars().nth(4).unwrap()))
+                    }
                     t if t.contains("<space>") => {
                         let i = t.find('<').unwrap();
                         for c in t[..i].chars() {

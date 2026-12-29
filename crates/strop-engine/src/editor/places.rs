@@ -34,6 +34,9 @@ pub(crate) struct Places {
     pub(crate) marks: HashMap<char, (DocumentId, usize)>,
     /// Last visual range for `gv` (recorded per visual-mode key).
     pub(crate) last_visual: Option<visual::LastVisual>,
+    /// Selection snapshots pushed by Visual `an` / `Alt-o` so `in` / `Alt-i`
+    /// can unwind cleanly across single or multiple selections (#351).
+    pub(crate) syntax_expand_stack: Vec<Vec<Selection>>,
     /// Where the last insert session was for `gi`.
     pub(crate) last_insert_pos: Option<(DocumentId, crate::world::LinePos)>,
     /// g;/g, walk: (index, history depth it was taken at) — a new

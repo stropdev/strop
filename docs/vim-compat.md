@@ -18,6 +18,7 @@ Deliberate differences or Search patterns; any other difference is a bug.
 - `✓ - +` — line up / down, on the first non-blank
 - `✓ ( )` — sentence back / forward
 - `✓ [( [{ ]) ]}` — the unmatched bracket before / after
+- `✓ ]m [m ]M [M` — next / previous function start or end (syntax tree)
 - `✓ ]] [[` — help: next / previous section
 - `✓ g_ g0 g^ g$ gj gk` — last non-blank; line start, first non-blank, end; line down / up
 - `✓ gn gN` — select the next / previous search match (cgn then . changes each)
@@ -146,6 +147,8 @@ Deliberate differences or Search patterns; any other difference is a bug.
 - `✓ ctrl-c` — toggle comments on selected lines
 - `✓ ms<c>` — wrap the selection in a pair
 - `✓ gm<a>` — set a mark at the cursor, as in Normal
+- `✓ an alt-o` — grow selection to enclosing syntax node
+- `✓ in alt-i` — shrink selection to prior syntax node
 - `✓ i<a> a<a>` — objects select (vi[ works)
 - `✓ space |` — pipe the selected lines through shell
 - `✓ space m` — selections…
@@ -478,7 +481,7 @@ commands.
 - Normal: `gx` `gf` `gF` — open the URL or file name under the cursor
 - Normal: `gR` — virtual replace mode
 - Normal: `K` — look the word under the cursor up (hover is `space k`)
-- Normal: `][` `[]` `]m` `[m` — section-end and method motions
+- Normal: `][` `[]` — section-end motions
 - Normal: `z=` `zg` `]s` `[s` — spelling
 - Normal: `gM` `go` — middle of the line, byte offset
 - Normal: `zh` `zl` `zH` `zL` `ze` `zs` — horizontal scrolling

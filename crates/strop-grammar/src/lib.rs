@@ -19,8 +19,10 @@ pub use query::{
 };
 pub use resolve::{
     cursor_after, cursor_after_refusal, delimiter_pair, find_character, is_keyword, literal_from,
-    matching_delimiter_at, plan, resolve, resolve_many, resolve_many_cancellable, select_object,
-    word_run, ActionPlan, MatchCancelled, ObjectSelection, PlannedTarget,
+    matching_delimiter_at, plan, plan_with_oracle, resolve, resolve_many, resolve_many_cancellable,
+    resolve_many_with_oracle, resolve_with_oracle, select_object, select_object_with_oracle,
+    word_run, ActionPlan, MatchCancelled, ObjectSelection, PlannedTarget, StructuralObject,
+    StructuralOracle,
 };
 
 pub use tables::{object, pair, ObjectRow, PairRow, OBJECTS, PAIRS};

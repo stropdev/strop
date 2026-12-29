@@ -76,6 +76,8 @@ impl Editor {
                         | grammar::Motion::ParagraphBackward
                         | grammar::Motion::ParagraphForward
                         | grammar::Motion::MatchPair
+                        | grammar::Motion::FunctionStart { .. }
+                        | grammar::Motion::FunctionEnd { .. }
                 )
             );
         if search_jump || moving_jump {

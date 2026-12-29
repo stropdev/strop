@@ -23,6 +23,9 @@ pub(crate) struct Compiled {
     /// the whole tree: a closing tag keeps its colour when its opener is
     /// off-screen (0111 decision 4).
     pub combined: Option<Query>,
+    /// Structural text-object query (`@function.{outer,inner}`,
+    /// `@class.{outer,inner}`, `@parameter.{outer,inner}`, `@comment.outer`).
+    pub textobjects: Option<Query>,
 }
 
 /// The compiled-query cache, one slot per registry entry, filled on first
@@ -121,12 +124,18 @@ fn compile(id: LanguageId) -> Option<Compiled> {
             any_combined.then_some(combined),
         )
     };
+    let textobjects = if spec.textobjects.is_empty() {
+        None
+    } else {
+        Query::new(&spec.language, spec.textobjects).ok()
+    };
     Some(Compiled {
         language: spec.language,
         highlights,
         classes,
         windowed,
         combined,
+        textobjects,
     })
 }
 
@@ -161,6 +170,20 @@ mod tests {
                         | LanguageId::Html
                 );
             assert_eq!(compiled.windowed.is_some(), injects, "{id:?}");
+        }
+    }
+
+    #[test]
+    fn all_non_empty_textobject_queries_compile() {
+        for id in languages::all() {
+            let Some(spec) = id.spec() else {
+                continue;
+            };
+            if spec.textobjects.is_empty() {
+                continue;
+            }
+            Query::new(&spec.language, spec.textobjects)
+                .unwrap_or_else(|err| panic!("{id:?} textobjects.scm failed to compile: {err}"));
         }
     }
 }

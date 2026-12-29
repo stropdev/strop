@@ -14,13 +14,13 @@
     - +                        line up / down, on the first non-blank           
     ( )                        sentence back / forward                          
     [( [{ ]) ]}                the unmatched bracket before / after             
+    ]m [m ]M [M                next / previous function start or end (syntax    
+                               tree)                                            
     ]] [[                      help: next / previous section                    
     g_ g0 g^ g$ gj gk          last non-blank; line start, first non-blank,     
                                end; line down / up                              
     gn gN                      select the next / previous search match (cgn     
                                then . changes each)                             
-    0 $ G %                    line/file/pair jumps                             
-    gg                         top of file                                      
   NORMAL   help [RO]  Move                                                 1:2  
 
   0: 2:reset/#201e1c 6:#e8985f/#201e1c+b 59:#968f85/#201e1c 12:reset/#201e1c 1:#807b75/#201e1c
@@ -39,11 +39,11 @@
  13: 2:reset/#201e1c 2:#efebe3/#201e1c 1:#efebe3/#201e1c+b 1:#efebe3/#201e1c 1:#efebe3/#201e1c+b 62:#efebe3/#201e1c 10:reset/#201e1c 1:reset/reset
  14: 2:reset/#201e1c 2:#efebe3/#201e1c 1:#efebe3/#201e1c+b 1:#efebe3/#201e1c 1:#efebe3/#201e1c+b 47:#efebe3/#201e1c 25:reset/#201e1c 1:reset/reset
  15: 2:reset/#201e1c 2:#efebe3/#201e1c 2:#efebe3/#201e1c+b 1:#efebe3/#201e1c 2:#efebe3/#201e1c+b 1:#efebe3/#201e1c 2:#efebe3/#201e1c+b 1:#efebe3/#201e1c 2:#efebe3/#201e1c+b 52:#efebe3/#201e1c 12:reset/#201e1c 1:reset/reset
- 16: 2:reset/#201e1c 2:#efebe3/#201e1c 2:#efebe3/#201e1c+b 1:#efebe3/#201e1c 2:#efebe3/#201e1c+b 51:#efebe3/#201e1c 19:reset/#201e1c 1:reset/reset
- 17: 2:reset/#201e1c 2:#efebe3/#201e1c 2:#efebe3/#201e1c+b 1:#efebe3/#201e1c 2:#efebe3/#201e1c+b 1:#efebe3/#201e1c 2:#efebe3/#201e1c+b 1:#efebe3/#201e1c 2:#efebe3/#201e1c+b 1:#efebe3/#201e1c 2:#efebe3/#201e1c+b 1:#efebe3/#201e1c 2:#efebe3/#201e1c+b 54:#efebe3/#201e1c 4:reset/#201e1c 1:reset/reset
- 18: 2:reset/#201e1c 48:#efebe3/#201e1c 29:reset/#201e1c 1:reset/reset
- 19: 2:reset/#201e1c 2:#efebe3/#201e1c 2:#efebe3/#201e1c+b 1:#efebe3/#201e1c 2:#efebe3/#201e1c+b 66:#efebe3/#201e1c 4:reset/#201e1c 1:reset/reset
- 20: 2:reset/#201e1c 49:#efebe3/#201e1c 28:reset/#201e1c 1:reset/reset
- 21: 2:reset/#201e1c 2:#efebe3/#201e1c 1:#efebe3/#201e1c+b 1:#efebe3/#201e1c 1:#efebe3/#201e1c+b 1:#efebe3/#201e1c 1:#efebe3/#201e1c+b 1:#efebe3/#201e1c 1:#efebe3/#201e1c+b 40:#efebe3/#201e1c 28:reset/#201e1c 1:reset/reset
- 22: 2:reset/#201e1c 2:#efebe3/#201e1c 2:#efebe3/#201e1c+b 36:#efebe3/#201e1c 37:reset/#201e1c 1:reset/reset
+ 16: 2:reset/#201e1c 2:#efebe3/#201e1c 2:#efebe3/#201e1c+b 1:#efebe3/#201e1c 2:#efebe3/#201e1c+b 1:#efebe3/#201e1c 2:#efebe3/#201e1c+b 1:#efebe3/#201e1c 2:#efebe3/#201e1c+b 61:#efebe3/#201e1c 3:reset/#201e1c 1:reset/reset
+ 17: 2:reset/#201e1c 34:#efebe3/#201e1c 43:reset/#201e1c 1:reset/reset
+ 18: 2:reset/#201e1c 2:#efebe3/#201e1c 2:#efebe3/#201e1c+b 1:#efebe3/#201e1c 2:#efebe3/#201e1c+b 51:#efebe3/#201e1c 19:reset/#201e1c 1:reset/reset
+ 19: 2:reset/#201e1c 2:#efebe3/#201e1c 2:#efebe3/#201e1c+b 1:#efebe3/#201e1c 2:#efebe3/#201e1c+b 1:#efebe3/#201e1c 2:#efebe3/#201e1c+b 1:#efebe3/#201e1c 2:#efebe3/#201e1c+b 1:#efebe3/#201e1c 2:#efebe3/#201e1c+b 1:#efebe3/#201e1c 2:#efebe3/#201e1c+b 54:#efebe3/#201e1c 4:reset/#201e1c 1:reset/reset
+ 20: 2:reset/#201e1c 48:#efebe3/#201e1c 29:reset/#201e1c 1:reset/reset
+ 21: 2:reset/#201e1c 2:#efebe3/#201e1c 2:#efebe3/#201e1c+b 1:#efebe3/#201e1c 2:#efebe3/#201e1c+b 66:#efebe3/#201e1c 4:reset/#201e1c 1:reset/reset
+ 22: 2:reset/#201e1c 49:#efebe3/#201e1c 28:reset/#201e1c 1:reset/reset
  23: 10:#d0cabf/#2a2826+b 1:reset/#2a2826 4:#efebe3/#2a2826+b 5:#eeb480/#2a2826 2:reset/#2a2826 4:#d0cabf/#2a2826 47:reset/#2a2826 7:#e8985f/#2a2826+b

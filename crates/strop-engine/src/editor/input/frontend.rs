@@ -8,7 +8,22 @@ impl Editor {
         self.cmdline.ex.interrupt.take_key(&input);
         match input {
             Input::Key(key) => {
-                let chord = self.picker_alt_chord(&key);
+                let chord = self.picker_alt_chord(&key).or_else(|| {
+                    (self.picker.active.is_none()
+                        && matches!(
+                            self.world.mode,
+                            crate::editor::Mode::Visual
+                                | crate::editor::Mode::VisualLine
+                                | crate::editor::Mode::VisualBlock
+                        )
+                        && key.modifiers.alt
+                        && !key.modifiers.control)
+                        .then_some(key.code)
+                        .and_then(|code| match code {
+                            KeyCode::Char(letter @ ('o' | 'i')) => Some(letter),
+                            _ => None,
+                        })
+                });
                 for key in editor_key(key, chord).into_iter().flatten() {
                     self.handle_editor_key(key);
                 }

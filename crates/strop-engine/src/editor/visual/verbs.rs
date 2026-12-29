@@ -54,6 +54,8 @@ fn perform(
             | VisualVerb::Lines(Op::Yank)
             | VisualVerb::SwapEnds
             | VisualVerb::Search { .. }
+            | VisualVerb::SyntaxGrow
+            | VisualVerb::SyntaxShrink
     );
     if editor.buf().readonly && !reads_only {
         editor.refuse_readonly();
@@ -120,18 +122,30 @@ fn perform(
             true
         }
         VisualVerb::Add { negative } => {
-            let amount = count.unwrap_or(1) as i64;
-            let delta = if negative { -amount } else { amount };
-            if many {
-                super::many::add(editor, delta);
-            } else {
-                visual_add(editor, delta);
-            }
+            visual_add_step(editor, count.unwrap_or(1), negative, many);
             true
+        }
+        VisualVerb::SyntaxGrow => {
+            super::syntax_select::grow(editor);
+            false
+        }
+        VisualVerb::SyntaxShrink => {
+            super::syntax_select::shrink(editor);
+            false
         }
     };
     if let (true, Some(repeat)) = (applied, repeat) {
         editor.editing.repeat.dot.record(Change::Visual(repeat));
+    }
+}
+
+fn visual_add_step(editor: &mut Editor, count: usize, negative: bool, many: bool) {
+    let amount = count as i64;
+    let delta = if negative { -amount } else { amount };
+    if many {
+        super::many::add(editor, delta);
+    } else {
+        visual_add(editor, delta);
     }
 }
 

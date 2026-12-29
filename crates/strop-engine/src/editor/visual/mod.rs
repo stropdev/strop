@@ -17,6 +17,7 @@ use strop_core::frontend_input::Key;
 
 mod many;
 pub(crate) mod repeat;
+mod syntax_select;
 pub(crate) mod verbs;
 
 /// The Visual selection last left: `gv` restores it, `'<` and `'>` are
@@ -67,6 +68,7 @@ impl Editor {
     /// keep the selection; the next edit needs a caret, not a stale anchor.
     fn finish_visual_action(&mut self) {
         if matches!(self.world.mode, Mode::Normal | Mode::Insert) {
+            self.editing.places.syntax_expand_stack.clear();
             let head = self.head();
             self.sels_mut().collapse_primary(head);
         }
@@ -85,11 +87,13 @@ impl Editor {
         }
         if self.world.mode == target {
             self.world.mode = Mode::Normal;
+            self.editing.places.syntax_expand_stack.clear();
             self.leave_visual_at_heads();
             self.clamp_cursor();
         } else if visual {
             self.world.mode = target;
         } else {
+            self.editing.places.syntax_expand_stack.clear();
             // every cursor stretches (many-selections RFC §3)
             let head = self.head();
             self.sels_mut().stretch_primary(head, head);
@@ -128,7 +132,19 @@ impl Editor {
         ) {
             return;
         }
-        let selected = grammar::select_object(self.buf(), self.anchor(), self.head(), command);
+        let selected = {
+            let oracle = super::resolution::syntax::tree_oracle(self);
+            let oracle_ref = oracle
+                .as_ref()
+                .map(|o| o as &dyn strop_grammar::StructuralOracle);
+            grammar::select_object_with_oracle(
+                self.buf(),
+                self.anchor(),
+                self.head(),
+                command,
+                oracle_ref,
+            )
+        };
         // occurrence selections are real: every extra re-anchors on ITS
         // object (0049 §7.4 — this was primary-only)
         let extras = match self.resolved_many(command, &self.all_cursors()) {

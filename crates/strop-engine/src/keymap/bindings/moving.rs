@@ -123,6 +123,23 @@ pub(super) const ROWS: &[Binding] = &[
         handler: Handler::Motion,
     },
     Binding {
+        keys: "]m [m ]M [M",
+        desc: "next / previous function start or end (syntax tree)",
+        group: "Move",
+        card: "function motion",
+        labels: &[
+            "next func start",
+            "prior func start",
+            "next func end",
+            "prior func end",
+        ],
+        sections: &["moving"],
+        live: true,
+        readonly: true,
+        id: "function-motions",
+        handler: Handler::Motion,
+    },
+    Binding {
         keys: "]] [[",
         desc: "help: next / previous section",
         group: "Move",

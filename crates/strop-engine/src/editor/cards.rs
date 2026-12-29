@@ -37,7 +37,17 @@ pub(crate) fn pending_card(editor: &Editor) -> Option<Card> {
         super::Mode::Visual | super::Mode::VisualLine | super::Mode::VisualBlock
     );
     if visual && matches!(prefix.as_str(), "i" | "a") {
-        return Some(object_card(prefix == "i"));
+        let inner = prefix == "i";
+        let mut card = object_card(inner);
+        card.rows.push(CardRow::new(
+            "n",
+            if inner {
+                "shrink syntax node"
+            } else {
+                "grow syntax node"
+            },
+        ));
+        return Some(card);
     }
     // a surround waits for its pair; in Visual the keys after `m` are
     // motion text, `ms` a Visual row

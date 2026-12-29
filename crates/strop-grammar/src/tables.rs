@@ -155,6 +155,26 @@ pub const OBJECTS: &[ObjectRow] = &[
         object: Object::Nearest,
         label: "the nearest pair",
     },
+    ObjectRow {
+        keys: "f",
+        object: Object::Function,
+        label: "function",
+    },
+    ObjectRow {
+        keys: "c",
+        object: Object::Class,
+        label: "class",
+    },
+    ObjectRow {
+        keys: "a",
+        object: Object::Argument,
+        label: "argument",
+    },
+    ObjectRow {
+        keys: "/",
+        object: Object::Comment,
+        label: "comment",
+    },
 ];
 
 /// The object a key names after `i` / `a`, if the table has it.

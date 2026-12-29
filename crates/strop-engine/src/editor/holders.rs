@@ -114,6 +114,7 @@ pub(super) fn remap(
                         marks,
                         last_visual,
                         last_insert_pos,
+                        syntax_expand_stack,
                         // no position of a document's text, or derived state
                         undo_browser: _,
                         selecting: _,
@@ -189,6 +190,7 @@ pub(super) fn remap(
             place.through_edit(edit.old_row, edit.new_row, edit.opens_lines);
         }
     }
+    syntax_expand_stack.clear();
     for pane in panes.iter_mut().filter(|pane| pane.doc == id) {
         pane.sels.map_positions(map);
     }

@@ -242,6 +242,14 @@ pub enum Motion {
         which: WindowLine,
         line: Option<usize>,
     },
+    /// `]m` / `[m` — next / previous function start via `StructuralOracle`.
+    FunctionStart {
+        backward: bool,
+    },
+    /// `]M` / `[M` — next / previous function end via `StructuralOracle`.
+    FunctionEnd {
+        backward: bool,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -261,6 +269,14 @@ pub enum Object {
     Tag,
     /// im / am — the nearest surround pair of any kind (not a Vim object).
     Nearest,
+    /// if / af — AST function (`@function.{inner,outer}`).
+    Function,
+    /// ic / ac — AST class / struct / trait / impl (`@class.{inner,outer}`).
+    Class,
+    /// ia / aa — AST parameter / argument (`@parameter.{inner,outer}`).
+    Argument,
+    /// i/ / a/ — AST comment / contiguous comment block (`@comment.outer`).
+    Comment,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -301,6 +317,19 @@ impl Target {
             Target::SurroundDelete(_) | Target::SurroundChange { .. } | Target::SurroundAdd { .. }
         )
     }
+
+    /// True when this target requires a [`crate::StructuralOracle`] (syntax tree).
+    pub fn is_structural(&self) -> bool {
+        match self {
+            Target::Object { obj, .. } => matches!(
+                obj,
+                Object::Function | Object::Class | Object::Argument | Object::Comment
+            ),
+            Target::Motion(Motion::FunctionStart { .. } | Motion::FunctionEnd { .. }) => true,
+            Target::SurroundAdd { inner, .. } => inner.is_structural(),
+            _ => false,
+        }
+    }
 }
 
 /// `v` / `V` / `Ctrl-V` between an operator and its motion
@@ -322,6 +351,13 @@ pub struct Command {
     pub force: Option<Force>,
     /// The keys that produced this command (dot-repeat, flash, spec footer).
     pub keys: String,
+}
+
+impl Command {
+    /// True when resolving this command consults a [`crate::StructuralOracle`].
+    pub fn is_structural(&self) -> bool {
+        self.target.is_structural()
+    }
 }
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Parse {

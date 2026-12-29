@@ -7,7 +7,7 @@
 use strop_core::Buffer;
 
 use super::walk::{Step, Walk};
-use super::{blocks, tags, words, Kind};
+use super::{blocks, tags, words, Kind, StructuralObject, StructuralOracle};
 use crate::types::Object;
 
 /// What a text object covers: `end` is a cursor position, read by `kind`.
@@ -29,6 +29,7 @@ pub(crate) fn extent(
     object: Object,
     inner: bool,
     count: usize,
+    oracle: Option<&dyn StructuralOracle>,
 ) -> Option<Extent> {
     let extending = selection.filter(|(anchor, head)| anchor != head);
     match object {
@@ -118,6 +119,24 @@ pub(crate) fn extent(
                 return Some(exclusive(element.open.0, element.close.1));
             }
             Some(exclusive(element.open.1, element.close.0))
+        }
+        Object::Function | Object::Class | Object::Argument | Object::Comment => {
+            let kind = match object {
+                Object::Function => StructuralObject::Function,
+                Object::Class => StructuralObject::Class,
+                Object::Argument => StructuralObject::Argument,
+                Object::Comment => StructuralObject::Comment,
+                _ => return None,
+            };
+            let (start, end) = oracle?.object_range(kind, inner, cursor, count)?;
+            let max = buf.len_bytes();
+            let start = start.min(max);
+            let end = end.min(max).max(start);
+            Some(Extent {
+                start,
+                end,
+                kind: Kind::Exclusive,
+            })
         }
     }
 }

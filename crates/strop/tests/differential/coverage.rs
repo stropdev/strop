@@ -63,7 +63,11 @@ const UNCOVERED: &[(&str, &str)] = &[
     ("]c", STROP_ONLY),
     ("]d", STROP_ONLY),
     ("]f", STROP_ONLY),
+    ("]M", SYNTAX_TREE),
+    ("]m", SYNTAX_TREE),
     ("]q", STROP_ONLY),
+    ("alt-i", SYNTAX_TREE),
+    ("alt-o", SYNTAX_TREE),
     ("gB", STROP_ONLY),
     ("gb", STROP_ONLY),
     ("mr", "surround is Helix's: acceptance corpus (#487)"),
@@ -81,6 +85,7 @@ const QUITS: &str = "quitting leaves nothing to observe";
 const SUSPENDS: &str = "suspending stops the process via SIGTSTP; verified under a real PTY in tests/suspend_resume.rs";
 const PAGER: &str = "Neovim waits at a hit-enter prompt and the next keys land in it";
 const STROP_ONLY: &str = "a key with no Neovim counterpart (git, diagnostics, collections, multi-cursor): acceptance corpus (#487)";
+const SYNTAX_TREE: &str = "requires a resident tree-sitter syntax tree (nvim -u NONE runs on plain text without parsers): verified in strop-syntax, strop-grammar/tests/ast_objects.rs, and strop-engine/tests/ast_objects.rs (#351)";
 
 /// A documented key or command and where the document puts it.
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Clone)]

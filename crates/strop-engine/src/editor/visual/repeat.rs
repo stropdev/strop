@@ -30,7 +30,9 @@ impl VisualRepeat {
             | VisualVerb::Lines(Op::Yank | Op::Filter)
             | VisualVerb::Insert { .. }
             | VisualVerb::SwapEnds
-            | VisualVerb::Search { .. } => return None,
+            | VisualVerb::Search { .. }
+            | VisualVerb::SyntaxGrow
+            | VisualVerb::SyntaxShrink => return None,
             // Vim's Visual put is a delete, then a put: only the delete
             // repeats — into the unnamed register, or nowhere after `P`
             VisualVerb::Put { keep } => {

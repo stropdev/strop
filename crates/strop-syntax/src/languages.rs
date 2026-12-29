@@ -89,6 +89,7 @@ pub struct LanguageSpec {
     pub language: Language,
     pub highlights: &'static str,
     pub injections: &'static str,
+    pub textobjects: &'static str,
 }
 struct Entry {
     id: LanguageId,
@@ -100,6 +101,7 @@ struct Entry {
     aliases: &'static [&'static str],
     highlights: &'static str,
     injections: &'static str,
+    textobjects: &'static str,
 }
 impl Entry {
     fn spec(&self) -> LanguageSpec {
@@ -109,6 +111,7 @@ impl Entry {
             language: (self.grammar)(),
             highlights: self.highlights,
             injections: self.injections,
+            textobjects: self.textobjects,
         }
     }
 }
@@ -128,6 +131,7 @@ static LANGUAGES: &[Entry] = &[
             include_str!("../queries/rust/definitions.scm"),
         ),
         injections: include_str!("../queries/rust/injections.scm"),
+        textobjects: include_str!("../queries/rust/textobjects.scm"),
     },
     Entry {
         id: LanguageId::Python,
@@ -143,6 +147,7 @@ static LANGUAGES: &[Entry] = &[
             include_str!("../queries/python/definitions.scm"),
         ),
         injections: include_str!("../queries/python/injections.scm"),
+        textobjects: include_str!("../queries/python/textobjects.scm"),
     },
     Entry {
         id: LanguageId::JavaScript,
@@ -159,6 +164,7 @@ static LANGUAGES: &[Entry] = &[
             include_str!("../queries/javascript/types.scm"),
         ),
         injections: include_str!("../queries/javascript/injections.scm"),
+        textobjects: include_str!("../queries/javascript/textobjects.scm"),
     },
     Entry {
         id: LanguageId::TypeScript,
@@ -175,6 +181,7 @@ static LANGUAGES: &[Entry] = &[
             include_str!("../queries/typescript/definitions.scm"),
         ),
         injections: include_str!("../queries/javascript/injections.scm"),
+        textobjects: include_str!("../queries/typescript/textobjects.scm"),
     },
     Entry {
         id: LanguageId::Tsx,
@@ -191,6 +198,7 @@ static LANGUAGES: &[Entry] = &[
             include_str!("../queries/typescript/definitions.scm"),
         ),
         injections: include_str!("../queries/javascript/injections.scm"),
+        textobjects: include_str!("../queries/typescript/textobjects.scm"),
     },
     Entry {
         id: LanguageId::Go,
@@ -206,6 +214,7 @@ static LANGUAGES: &[Entry] = &[
             include_str!("../queries/go/definitions.scm"),
         ),
         injections: include_str!("../queries/go/injections.scm"),
+        textobjects: include_str!("../queries/go/textobjects.scm"),
     },
     Entry {
         id: LanguageId::C,
@@ -221,6 +230,7 @@ static LANGUAGES: &[Entry] = &[
             include_str!("../queries/c/definitions.scm"),
         ),
         injections: include_str!("../queries/javascript/injections.scm"),
+        textobjects: include_str!("../queries/c/textobjects.scm"),
     },
     Entry {
         id: LanguageId::Cpp,
@@ -237,6 +247,7 @@ static LANGUAGES: &[Entry] = &[
             include_str!("../queries/cpp/definitions.scm"),
         ),
         injections: include_str!("../queries/javascript/injections.scm"),
+        textobjects: include_str!("../queries/cpp/textobjects.scm"),
     },
     Entry {
         id: LanguageId::Json,
@@ -248,6 +259,7 @@ static LANGUAGES: &[Entry] = &[
         aliases: &["json", "jsonc"],
         highlights: include_str!("../queries/json/highlights.scm"),
         injections: "",
+        textobjects: "",
     },
     Entry {
         id: LanguageId::Bash,
@@ -274,6 +286,7 @@ static LANGUAGES: &[Entry] = &[
             include_str!("../queries/bash/definitions.scm"),
         ),
         injections: "",
+        textobjects: include_str!("../queries/bash/textobjects.scm"),
     },
     Entry {
         id: LanguageId::Fish,
@@ -289,6 +302,7 @@ static LANGUAGES: &[Entry] = &[
             include_str!("../queries/fish/definitions.scm"),
         ),
         injections: "",
+        textobjects: include_str!("../queries/fish/textobjects.scm"),
     },
     Entry {
         id: LanguageId::Lua,
@@ -304,6 +318,7 @@ static LANGUAGES: &[Entry] = &[
             include_str!("../queries/lua/definitions.scm"),
         ),
         injections: "",
+        textobjects: include_str!("../queries/lua/textobjects.scm"),
     },
     Entry {
         id: LanguageId::CMake,
@@ -319,6 +334,7 @@ static LANGUAGES: &[Entry] = &[
             include_str!("../queries/cmake/definitions.scm"),
         ),
         injections: "",
+        textobjects: include_str!("../queries/cmake/textobjects.scm"),
     },
     Entry {
         id: LanguageId::Markdown,
@@ -330,6 +346,7 @@ static LANGUAGES: &[Entry] = &[
         aliases: &["markdown", "md"],
         highlights: include_str!("../queries/markdown/highlights.scm"),
         injections: include_str!("../queries/markdown/injections.scm"),
+        textobjects: "",
     },
     Entry {
         id: LanguageId::MarkdownInline,
@@ -341,6 +358,7 @@ static LANGUAGES: &[Entry] = &[
         aliases: &["markdown.inline", "markdown_inline"],
         highlights: include_str!("../queries/markdown.inline/highlights.scm"),
         injections: include_str!("../queries/markdown.inline/injections.scm"),
+        textobjects: "",
     },
     Entry {
         id: LanguageId::MarkdownRustdoc,
@@ -356,6 +374,7 @@ static LANGUAGES: &[Entry] = &[
             "\n",
             include_str!("../queries/markdown/rustdoc-injections.scm"),
         ),
+        textobjects: "",
     },
     Entry {
         id: LanguageId::Java,
@@ -371,6 +390,7 @@ static LANGUAGES: &[Entry] = &[
             include_str!("../queries/java/definitions.scm"),
         ),
         injections: include_str!("../queries/java/injections.scm"),
+        textobjects: include_str!("../queries/java/textobjects.scm"),
     },
     Entry {
         id: LanguageId::Toml,
@@ -382,6 +402,7 @@ static LANGUAGES: &[Entry] = &[
         aliases: &["toml"],
         highlights: include_str!("../queries/toml/highlights.scm"),
         injections: "",
+        textobjects: "",
     },
     Entry {
         id: LanguageId::Yaml,
@@ -393,6 +414,7 @@ static LANGUAGES: &[Entry] = &[
         aliases: &["yaml", "yml"],
         highlights: include_str!("../queries/yaml/highlights.scm"),
         injections: "",
+        textobjects: "",
     },
     Entry {
         id: LanguageId::Html,
@@ -404,6 +426,7 @@ static LANGUAGES: &[Entry] = &[
         aliases: &["html"],
         highlights: include_str!("../queries/html/highlights.scm"),
         injections: include_str!("../queries/html/injections.scm"),
+        textobjects: "",
     },
     Entry {
         id: LanguageId::Css,
@@ -415,6 +438,7 @@ static LANGUAGES: &[Entry] = &[
         aliases: &["css"],
         highlights: include_str!("../queries/css/highlights.scm"),
         injections: "",
+        textobjects: "",
     },
     Entry {
         id: LanguageId::Lean,
@@ -426,6 +450,7 @@ static LANGUAGES: &[Entry] = &[
         aliases: &["lean", "lean4"],
         highlights: tree_sitter_lean::HIGHLIGHTS_QUERY,
         injections: "",
+        textobjects: include_str!("../queries/lean/textobjects.scm"),
     },
 ];
 

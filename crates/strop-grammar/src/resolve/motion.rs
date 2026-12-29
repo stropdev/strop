@@ -6,7 +6,7 @@ use std::sync::atomic::AtomicBool;
 use strop_core::Buffer;
 
 use super::walk::Walk;
-use super::{blocks, check_cancel, find_character, match_pair, words, Kind};
+use super::{blocks, check_cancel, find_character, match_pair, words, Kind, StructuralOracle};
 use crate::query::{search_backward, search_forward, QueryError};
 use crate::types::{Motion, Op};
 
@@ -121,6 +121,7 @@ pub(crate) fn moved(
     typed_count: Option<usize>,
     op: Option<Op>,
     cancel: Option<&AtomicBool>,
+    oracle: Option<&dyn StructuralOracle>,
 ) -> Result<Option<Moved>, QueryError> {
     let count = typed_count.unwrap_or(1);
     let pending = op.is_some();
@@ -363,6 +364,14 @@ pub(crate) fn moved(
         // The engine binds these to the find or search they repeat
         // before resolution; unbound, there is nothing to repeat.
         Motion::RepeatFind { .. } | Motion::RepeatSearch { .. } => None,
+        Motion::FunctionStart { backward } => oracle
+            .and_then(|o| o.function_motion(*backward, false, cursor, count))
+            .map(|pos| pos.min(buf.len_bytes()))
+            .and_then(exclusive),
+        Motion::FunctionEnd { backward } => oracle
+            .and_then(|o| o.function_motion(*backward, true, cursor, count))
+            .map(|pos| pos.min(buf.len_bytes()))
+            .and_then(exclusive),
     })
 }
 
@@ -402,6 +411,10 @@ pub(crate) fn name(motion: &Motion, op: Option<Op>) -> String {
         Motion::Window { .. } => "window line",
         Motion::RepeatFind { .. } => "repeat find",
         Motion::RepeatSearch { .. } => "repeat search",
+        Motion::FunctionStart { backward: false } => "next function start",
+        Motion::FunctionStart { backward: true } => "previous function start",
+        Motion::FunctionEnd { backward: false } => "next function end",
+        Motion::FunctionEnd { backward: true } => "previous function end",
         Motion::FindChar { ch, till, .. } => {
             return format!("{} '{ch}'", if *till { "till" } else { "find" });
         }

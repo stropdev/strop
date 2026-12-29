@@ -29,6 +29,10 @@ pub enum VisualVerb {
     Comment,
     /// `Ctrl-A` / `Ctrl-X`: add to the first number on each selected line.
     Add { negative: bool },
+    /// `an` / `Alt-o`: expand each selection to its smallest enclosing AST node.
+    SyntaxGrow,
+    /// `in` / `Alt-i`: shrink each selection along the expansion stack (or child node).
+    SyntaxShrink,
 }
 
 /// Counts combine multiplicatively (vim: 2d3w = 6 words).

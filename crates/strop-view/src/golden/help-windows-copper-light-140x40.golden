@@ -37,7 +37,7 @@
     S                          status: stage all (Visual s stages selected                                                                  
                                files)                                                                                                       
     =                          status: show / hide the file's diff                                                                          
-  NORMAL   help [RO]  Windows                                                                                                        216:1  
+  NORMAL   help [RO]  Windows                                                                                                        220:1  
 
   0: 2:reset/#f7f4ed 2:#7e7a71/#f7f4ed 7:#1d2320/#f7f4ed+b 128:#7e7a71/#f7f4ed 1:reset/reset
   1: 139:reset/#f7f4ed 1:reset/reset

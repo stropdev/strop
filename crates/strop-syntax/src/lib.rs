@@ -26,6 +26,7 @@ pub use indentation::{DelimiterKind, IndentContext, OpeningDelimiter, SyntaxTree
 mod injections;
 mod spans;
 pub mod symbols;
+pub mod textobjects;
 pub use spans::Emphasis;
 use spans::LayeredSpan;
 
