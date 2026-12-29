@@ -163,17 +163,13 @@ pub(super) fn insert(editor: &mut Editor, append: bool) {
         .map(|selection| spot(editor, *selection))
         .collect();
     editor.world.mode = Mode::Normal;
-    editor.sels_mut().collapse_primary(primary);
-    editor.sels_mut().set_extras(extras);
+    editor.sels_mut().replace_cursors(primary, extras);
     editor.enter_insert_from("i", None);
 }
 
 /// `o` / `O`: every selection's cursor goes to its other end.
 pub(super) fn swap_ends(editor: &mut Editor) {
     let primary = editor.sels().primary();
-    editor
-        .sels_mut()
-        .stretch_primary(primary.head, primary.anchor);
     let extras: Vec<Selection> = editor
         .extra_selections()
         .iter()
@@ -182,7 +178,13 @@ pub(super) fn swap_ends(editor: &mut Editor) {
             head: selection.anchor,
         })
         .collect();
-    editor.sels_mut().set_extra_selections(extras);
+    editor.sels_mut().replace(
+        Selection {
+            anchor: primary.head,
+            head: primary.anchor,
+        },
+        extras,
+    );
 }
 
 /// Each selection's lines, paired with its head, and per head where its

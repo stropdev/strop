@@ -412,8 +412,7 @@ impl Editor {
             .iter()
             .map(|selection| caret(self, *selection))
             .collect();
-        self.sels_mut().collapse_primary(primary);
-        self.sels_mut().set_extras(extras);
+        self.sels_mut().replace_cursors(primary, extras);
     }
 
     /// `ctrl-r`: redo along the last-visited branch. Readonly buffers

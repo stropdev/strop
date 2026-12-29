@@ -75,13 +75,16 @@ impl Pane {
     pub(super) fn restore_record(&mut self, buf: &Buffer, record: &JumpRecord) {
         debug_assert_eq!(self.doc, record.document);
         let clamp = |offset: usize| buf.clamp_boundary(offset.min(buf.len_bytes()));
-        self.sels
-            .stretch_primary(clamp(record.anchor), clamp(record.offset));
-        self.sels
-            .set_extra_selections(record.extras.iter().map(|s| Selection {
+        self.sels.replace(
+            Selection {
+                anchor: clamp(record.anchor),
+                head: clamp(record.offset),
+            },
+            record.extras.iter().map(|s| Selection {
                 anchor: clamp(s.anchor),
                 head: clamp(s.head),
-            }));
+            }),
+        );
         self.view_top = buf.line_of(clamp(record.view_top));
         self.hscroll = record.hscroll;
         self.desired_column = None;

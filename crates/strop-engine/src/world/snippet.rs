@@ -59,13 +59,15 @@ impl SnippetSession {
     pub(crate) fn select(&self, world: &mut super::World) {
         let ranges = self.active_ranges();
         if let Some(&(start, end)) = ranges.first() {
-            world.sels_mut().stretch_primary(start, end);
-            world.sels_mut().set_extra_selections(
+            world.sels_mut().replace(
+                strop_core::selection::Selection {
+                    anchor: start,
+                    head: end,
+                },
                 ranges
                     .iter()
                     .skip(1)
-                    .map(|&(anchor, head)| strop_core::selection::Selection { anchor, head })
-                    .collect::<Vec<strop_core::selection::Selection>>(),
+                    .map(|&(anchor, head)| strop_core::selection::Selection { anchor, head }),
             );
         }
     }

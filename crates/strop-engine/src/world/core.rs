@@ -125,6 +125,33 @@ impl World {
         }
     }
 
+    /// Atomic `set_head` + `set_extras` for multi-cursor cascades: clears
+    /// `desired_column`, preserves the primary anchor in Visual mode, and
+    /// replaces primary and extras together so `POS-10` never merges against
+    /// stale extras.
+    pub(crate) fn set_cursors(&mut self, pos: usize, extras: impl IntoIterator<Item = usize>) {
+        self.pane_mut().desired_column = None;
+        let primary = self.sels().primary();
+        let visual = matches!(
+            self.mode,
+            Mode::Visual | Mode::VisualLine | Mode::VisualBlock
+        );
+        let next_primary = if !visual && primary.anchor == primary.head {
+            strop_core::selection::Selection::cursor(pos)
+        } else {
+            strop_core::selection::Selection {
+                anchor: primary.anchor,
+                head: pos,
+            }
+        };
+        self.sels_mut().replace(
+            next_primary,
+            extras
+                .into_iter()
+                .map(strop_core::selection::Selection::cursor),
+        );
+    }
+
     pub(crate) fn clamp_pos(&self, pos: usize) -> usize {
         let line = self.buf().line_of(pos);
         let start = self.buf().line_start(line);

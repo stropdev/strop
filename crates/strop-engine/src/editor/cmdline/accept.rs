@@ -518,9 +518,10 @@ impl Editor {
             Ok(heads) => {
                 let mut heads = heads.into_iter();
                 if let Some(head) = heads.next() {
-                    self.set_head(head);
+                    self.world.set_cursors(head, heads);
+                } else {
+                    self.sels_mut().set_extras(heads);
                 }
-                self.sels_mut().set_extras(heads);
                 self.clamp_cursor();
             }
             Err(error) => self.world.message = error,

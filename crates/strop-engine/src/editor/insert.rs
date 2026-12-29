@@ -456,8 +456,7 @@ impl Editor {
                     let ranges = session.active_ranges();
                     self.editing.insert_session.snippet = None;
                     if let Some(&(start, _)) = ranges.first() {
-                        self.sels_mut().collapse_primary(start);
-                        self.sels_mut().set_extra_selections(Vec::new());
+                        self.sels_mut().replace_cursors(start, []);
                     }
                     return SnippetKeyOutcome::EndAndForward;
                 }
@@ -498,9 +497,10 @@ impl Editor {
                     if let Some(session) = self.editing.insert_session.snippet.as_ref() {
                         let collapsed = session.active_ranges();
                         if let Some(&(first, _)) = collapsed.first() {
-                            self.sels_mut().collapse_primary(first);
-                            self.sels_mut()
-                                .set_extras(collapsed.iter().skip(1).map(|&(start, _)| start));
+                            self.sels_mut().replace_cursors(
+                                first,
+                                collapsed.iter().skip(1).map(|&(start, _)| start),
+                            );
                         }
                     }
                 }

@@ -133,8 +133,8 @@ pub(crate) fn each_target(
         let mut starts = vec![0; runs.len()];
         strop_kernel::selections::offsets(&runs, &mut starts);
         let heads: Vec<usize> = starts.iter().zip(&landed).map(|(s, p)| s + p).collect();
-        editor.sels_mut().collapse_primary(heads[held]);
-        editor.sels_mut().set_extras(
+        editor.sels_mut().replace_cursors(
+            heads[held],
             heads
                 .iter()
                 .enumerate()
@@ -153,8 +153,7 @@ pub(crate) fn move_each(editor: &mut Editor, to: impl Fn(&Editor, usize) -> usiz
         .iter()
         .map(|selection| to(editor, selection.head))
         .collect();
-    editor.set_head(head);
-    editor.sels_mut().set_extras(extras);
+    editor.world.set_cursors(head, extras);
 }
 
 /// A row declared one (§1) typed with several cursors: the other cursors

@@ -96,13 +96,12 @@ impl Editor {
             self.editing.places.syntax_expand_stack.clear();
             // every cursor stretches (many-selections RFC §3)
             let head = self.head();
-            self.sels_mut().stretch_primary(head, head);
             let extras: Vec<Selection> = self
                 .extra_selections()
                 .iter()
                 .map(|selection| Selection::cursor(selection.head))
                 .collect();
-            self.sels_mut().set_extra_selections(extras);
+            self.sels_mut().replace(Selection::cursor(head), extras);
             self.world.mode = target;
         }
     }
@@ -114,13 +113,12 @@ impl Editor {
             return;
         }
         let head = self.head();
-        self.sels_mut().collapse_primary(head);
         let extras: Vec<usize> = self
             .extra_selections()
             .iter()
             .map(|selection| self.clamp_pos(selection.head))
             .collect();
-        self.sels_mut().set_extras(extras);
+        self.sels_mut().replace_cursors(head, extras);
     }
 
     /// A text object in Visual: select it, or extend the selection by it.
@@ -171,15 +169,21 @@ impl Editor {
             // The object places a new head; subsequent operators use its
             // screen column, not the column requested by an earlier `|` or `$`.
             self.view_mut().desired_column = None;
-            self.sels_mut()
-                .stretch_primary(selected.anchor, selected.head);
+            self.sels_mut().replace(
+                Selection {
+                    anchor: selected.anchor,
+                    head: selected.head,
+                },
+                extras,
+            );
             self.world.mode = if selected.linewise {
                 Mode::VisualLine
             } else {
                 Mode::Visual
             };
+        } else {
+            self.sels_mut().set_extra_selections(extras);
         }
-        self.sels_mut().set_extra_selections(extras);
     }
 
     /// d/y/c/x over every charwise selection (0049 §7.4): occurrence
@@ -232,14 +236,15 @@ impl Editor {
             .find(|(_, primary)| *primary)
             .map(|(start, _)| *start)
             .unwrap_or(self.head());
-        self.set_head(head);
-        self.sels_mut().set_extra_selections(
+        self.world.mode = Mode::Normal;
+        self.view_mut().desired_column = None;
+        self.sels_mut().replace_cursors(
+            head,
             landings
                 .iter()
                 .filter(|(_, primary)| !*primary)
-                .map(|(start, _)| strop_core::selection::Selection::cursor(*start)),
+                .map(|(start, _)| *start),
         );
-        self.world.mode = Mode::Normal;
         if op == Op::Change {
             // the insert session closes the undo unit
             self.enter_insert_from("v...", Some(step));

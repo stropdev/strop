@@ -18,12 +18,7 @@ fn apply_selections(editor: &mut Editor, selections: &[Selection]) {
         return;
     };
     editor.view_mut().desired_column = None;
-    editor
-        .sels_mut()
-        .stretch_primary(primary.anchor, primary.head);
-    editor
-        .sels_mut()
-        .set_extra_selections(extras.iter().copied());
+    editor.sels_mut().replace(primary, extras.iter().copied());
     editor.world.mode = Mode::Visual;
 }
 

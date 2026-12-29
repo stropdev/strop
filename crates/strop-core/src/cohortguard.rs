@@ -9,7 +9,7 @@
 /// never silently dropped. Callers uphold `used <= limit`: the budget
 /// starts below the limit and grows only by drafts that fit.
 pub fn fits(used: u64, len: u64, limit: u64) -> bool {
-    len <= limit - used
+    used <= limit && len <= limit - used
 }
 
 /// Staleness, per eligible draft: the captured checkpoint clock holds
@@ -36,7 +36,7 @@ pub fn retained_is_stale(still_open: bool, still_eligible: bool) -> bool {
 /// practice (2^64 published cohorts); the precondition keeps the step
 /// wrap-free by construction.
 pub fn next_cohort(current: u64) -> u64 {
-    current + 1
+    current.saturating_add(1)
 }
 
 #[cfg(test)]
@@ -51,6 +51,7 @@ mod tests {
         assert!(fits(10, 0, 10));
         assert!(!fits(10, 1, 10));
         assert!(fits(0, 10, 10));
+        assert!(!fits(11, 0, 10));
     }
 
     #[test]
@@ -73,5 +74,6 @@ mod tests {
     fn cohorts_strictly_increase() {
         assert_eq!(next_cohort(0), 1);
         assert_eq!(next_cohort(41), 42);
+        assert_eq!(next_cohort(u64::MAX), u64::MAX);
     }
 }

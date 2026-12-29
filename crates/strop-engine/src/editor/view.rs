@@ -24,11 +24,12 @@ impl Editor {
     fn scroll_window(&mut self, rows: usize, down: bool) {
         let height = self.view_rows();
         let last = self.buf().last_content_line();
+        let content = last.saturating_add(1);
         let top = self.view_top();
         let line = self.buf().line_of(self.head());
         let (top, line) = if down {
-            let furthest = (last + 1).saturating_sub(height);
-            ((top + rows).min(furthest).max(top), (line + rows).min(last))
+            let clamped = viewport::clamp_top(top.saturating_add(rows), height, content);
+            (clamped.max(top), line.saturating_add(rows).min(last))
         } else {
             (top.saturating_sub(rows), line.saturating_sub(rows))
         };
@@ -130,7 +131,7 @@ impl Editor {
         let line = self.buf().line_of(self.head());
         let last = self.buf().last_content_line();
         let line = if down {
-            (line + rows).min(last)
+            line.saturating_add(rows).min(last)
         } else {
             line.saturating_sub(rows)
         };
@@ -150,15 +151,14 @@ impl Editor {
     pub(crate) fn view_place(&mut self, place: char) {
         let line = self.buf().line_of(self.head());
         let rows = self.view_rows();
-        let last = self.buf().last_content_line();
+        let content = self.buf().last_content_line().saturating_add(1);
         let top = match place {
             't' => line,
-            'b' => (line + 1).saturating_sub(rows),
-            _ => (line + 1).saturating_sub(rows.max(2) / 2 + 1),
+            'b' => line.saturating_add(1).saturating_sub(rows),
+            _ => line.saturating_add(1).saturating_sub(rows.max(2) / 2 + 1),
         };
         // never scroll past the content end (vim keeps the tail full)
-        let max_top = (last + 1).saturating_sub(rows);
-        self.view_mut().view_top = top.min(max_top);
+        self.view_mut().view_top = viewport::clamp_top(top, rows, content);
     }
 
     /// `H`/`M`/`L`: jump to the top/middle/bottom VISIBLE line (vim:
@@ -166,15 +166,15 @@ impl Editor {
     pub(crate) fn jump_visible(&mut self, which: char, count: usize) {
         self.scroll_to_cursor(self.view_rows());
         let rows = self.view_rows();
-        let last = self.buf().last_content_line();
-        let line = match which {
-            'H' => self.view_top() + count.saturating_sub(1),
-            'L' => {
-                (self.view_top() + rows.saturating_sub(1)).saturating_sub(count.saturating_sub(1))
-            }
-            _ => self.view_top() + rows.saturating_sub(1) / 2,
-        }
-        .min(last);
+        let content = self.buf().last_content_line().saturating_add(1);
+        let offset = match which {
+            'H' => count.saturating_sub(1),
+            'L' => rows
+                .saturating_sub(1)
+                .saturating_sub(count.saturating_sub(1)),
+            _ => rows.saturating_sub(1) / 2,
+        };
+        let line = viewport::line_at(self.view_top(), offset, content);
         let s = self.buf().line_start(line);
         let e = self.buf().line_end(line);
         // first non-blank, like vim

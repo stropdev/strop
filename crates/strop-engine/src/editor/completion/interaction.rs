@@ -412,10 +412,10 @@ impl Editor {
         let settings_generation = self.completion.settings_generation;
         let mut targets = targets.into_iter();
         if let Some(primary) = targets.next() {
-            self.sels_mut()
-                .stretch_primary(primary.anchor, primary.head);
+            self.sels_mut().replace(primary, targets);
+        } else {
+            self.sels_mut().set_extra_selections(targets);
         }
-        self.sels_mut().set_extra_selections(targets);
         match super::context::capture(self, invocation, settings_generation, Some(&scope)) {
             Ok(fresh) => {
                 if let Some(session) = &mut self.completion.session {

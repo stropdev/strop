@@ -187,14 +187,13 @@ pub(crate) fn apply_operator(editor: &mut Editor, operation: Operation<'_>) {
                     }
                 }
             });
-            editor.set_head(primary_origin);
             let mut origins: Vec<usize> = operands
                 .iter()
                 .map(|o| o.origin)
                 .filter(|origin| *origin != primary_origin)
                 .collect();
             origins.sort_unstable();
-            editor.sels_mut().set_extras(origins);
+            editor.world.set_cursors(primary_origin, origins);
             editor.clamp_cursor();
             editor.flash(first.range);
         }
@@ -279,13 +278,11 @@ pub(crate) fn apply_operator(editor: &mut Editor, operation: Operation<'_>) {
                     landing.1 = landing.1.min(last);
                 }
             }
-            editor.set_head(
-                landings
-                    .iter()
-                    .find(|(p, _)| *p)
-                    .map(|(_, s)| *s)
-                    .unwrap_or(landings[0].1),
-            );
+            let primary_land = landings
+                .iter()
+                .find(|(p, _)| *p)
+                .map(|(_, s)| *s)
+                .unwrap_or(landings[0].1);
             // extras are the SECONDARY landings — the primary must
             // never stack with itself (0015: dw leaves 1 cursor)
             let mut starts: Vec<usize> = landings
@@ -294,7 +291,7 @@ pub(crate) fn apply_operator(editor: &mut Editor, operation: Operation<'_>) {
                 .map(|(_, s)| *s)
                 .collect();
             starts.sort_unstable();
-            editor.sels_mut().set_extras(starts);
+            editor.world.set_cursors(primary_land, starts);
             if op == Op::Change {
                 // the insert session closes the undo unit
                 editor.enter_insert_from(keys, Some(step));

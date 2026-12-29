@@ -43,12 +43,30 @@ impl Selection {
 }
 
 /// The editor's selections: a primary plus zero or more extras.
-/// Invariant (enforced by `merge`): the selections are apart and the extras
-/// sorted by start; selections that met became one.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+/// Invariant (enforced by `merge` on every mutation and on `Deserialize`,
+/// `POS-10`): the selections are apart and the extras sorted by start;
+/// selections that met became one.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct SelectionSet {
     primary: Selection,
     extras: Vec<Selection>,
+}
+
+impl<'de> serde::Deserialize<'de> for SelectionSet {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(serde::Deserialize)]
+        struct RawSelectionSet {
+            primary: Selection,
+            extras: Vec<Selection>,
+        }
+        let raw = RawSelectionSet::deserialize(deserializer)?;
+        let mut set = Self {
+            primary: raw.primary,
+            extras: raw.extras,
+        };
+        set.merge();
+        Ok(set)
+    }
 }
 
 impl Default for SelectionSet {
@@ -80,19 +98,41 @@ impl SelectionSet {
         1 + self.extras.len()
     }
 
-    /// Move the primary head (motions, edits).
+    /// Move the primary head (motions, edits); merges if it meets an extra.
     pub fn set_head(&mut self, head: usize) {
         self.primary.head = head;
+        self.merge();
     }
 
-    /// Move head and anchor together (leaving visual mode, plain moves).
+    /// Move head and anchor together (leaving visual mode, plain moves);
+    /// merges if it meets an extra.
     pub fn collapse_primary(&mut self, at: usize) {
         self.primary = Selection::cursor(at);
+        self.merge();
     }
 
-    /// Enter/extend visual: the anchor stays, the head walks.
+    /// Enter/extend visual: the anchor stays, the head walks; merges if it
+    /// overlaps an extra.
     pub fn stretch_primary(&mut self, anchor: usize, head: usize) {
         self.primary = Selection { anchor, head };
+        self.merge();
+    }
+
+    /// Replace primary and extras together atomically and normalize (`POS-10`).
+    /// Cascades that compute new primary and extra selections at once use this
+    /// instead of mutating primary while stale extras are still present.
+    pub fn replace(&mut self, primary: Selection, extras: impl IntoIterator<Item = Selection>) {
+        self.primary = primary;
+        self.extras = extras.into_iter().collect();
+        self.merge();
+    }
+
+    /// Replace primary and extras with collapsed cursors atomically (`POS-10`).
+    pub fn replace_cursors(&mut self, primary: usize, extras: impl IntoIterator<Item = usize>) {
+        self.replace(
+            Selection::cursor(primary),
+            extras.into_iter().map(Selection::cursor),
+        );
     }
 
     /// Plant an extra cursor (both ends at `at`); one that meets a selection
@@ -295,6 +335,55 @@ mod tests {
             }
         );
         assert_eq!(s.count(), 1);
+    }
+
+    #[test]
+    fn primary_mutators_and_deserialize_enforce_pos_10_disjointness() {
+        let mut s = SelectionSet::default();
+        s.collapse_primary(1);
+        s.plant_extra_selection(5, 10);
+        // Moving primary head into an extra merges instead of overlapping.
+        s.set_head(7);
+        assert_eq!(s.count(), 1);
+        assert_eq!(
+            s.primary(),
+            Selection {
+                anchor: 1,
+                head: 10
+            }
+        );
+
+        // Collapsing primary onto an extra merges them.
+        s.replace_cursors(2, [8, 12]);
+        s.collapse_primary(8);
+        assert_eq!(s.heads(), vec![8, 12]);
+
+        // Stretching primary across an extra merges them.
+        s.replace(Selection::cursor(2), [Selection { anchor: 5, head: 9 }]);
+        s.stretch_primary(2, 7);
+        assert_eq!(s.count(), 1);
+        assert_eq!(s.primary(), Selection { anchor: 2, head: 9 });
+
+        // Deserializing unsorted, overlapping selections normalizes via merge().
+        let json = r#"{"primary":{"anchor":4,"head":8},"extras":[{"anchor":12,"head":15},{"anchor":6,"head":10},{"anchor":1,"head":2}]}"#;
+        let loaded: SelectionSet = serde_json::from_str(json).expect("deserializes");
+        assert_eq!(
+            loaded.primary(),
+            Selection {
+                anchor: 4,
+                head: 10
+            }
+        );
+        assert_eq!(
+            loaded.extra_heads(),
+            &[
+                Selection { anchor: 1, head: 2 },
+                Selection {
+                    anchor: 12,
+                    head: 15
+                }
+            ]
+        );
     }
 }
 
