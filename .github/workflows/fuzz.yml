@@ -36,7 +36,8 @@ jobs:
           echo "fuzz seed: \`$seed\`" >> "$GITHUB_STEP_SUMMARY"
       - name: Engine fuzz
         run: |
-          # The fuzz campaign is a unit test. Integration suites require test-support.
+          # The fuzz campaigns run under the same rotating STROP_FUZZ_SEED.
           fuzz=(cargo test --locked -p strop-engine --lib random_keys_keep_the_editor_sound)
           "${fuzz[@]}" -- --list | grep -E '::random_keys_keep_the_editor_sound: test$'
           "${fuzz[@]}" -- --nocapture
+          STROP_FUZZ_STEPS=200 cargo test --locked -p strop-engine --test state_machine -- --nocapture
