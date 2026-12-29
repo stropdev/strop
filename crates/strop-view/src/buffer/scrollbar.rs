@@ -173,6 +173,7 @@ mod value_tests {
             has_document: true,
             title: None,
             folder_head: None,
+            shell_head: None,
             lines,
             signs: Some(signs),
             marks: &strop_paint::marks::NoMarks,

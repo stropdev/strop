@@ -100,6 +100,7 @@ pub(super) fn render_pane(
         directory,
         help: body.help,
         commit_message: body.commit_message,
+        shell_output: body.shell_output,
     };
     // 0051 R08: the fixed margins measure with the viewed document's
     // resolved width too — one setting, no render-side config shortcut.

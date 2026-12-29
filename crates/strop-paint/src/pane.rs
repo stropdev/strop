@@ -6,6 +6,15 @@ use strop_git::conflict::{at_line, Conflict};
 
 use crate::CellRect;
 
+/// Structured chrome header for a real-buffer `[Shell Output]` pane (#1193).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ShellHead {
+    pub command: String,
+    pub exit_code: Option<i32>,
+    pub failed: bool,
+    pub elapsed_ms: u64,
+}
+
 /// What a pane's title rule shows.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PaneTitle<'a> {
@@ -18,6 +27,8 @@ pub struct PaneTitle<'a> {
     pub readonly: bool,
     /// The tab width the rule's cells are laid out with.
     pub tab: usize,
+    /// Structured `[Shell Output]` metadata rendered onto the title rule.
+    pub shell_head: Option<ShellHead>,
 }
 
 /// One prepared conflict row. Marker names follow Git's sides, including
@@ -51,6 +62,8 @@ pub struct PaneBody<'a> {
     pub help: Option<&'a crate::help::HelpPage>,
     /// The buffer is a commit message.
     pub commit_message: bool,
+    /// The buffer is a `[Shell Output]` surface (highlights `path:line[:col]` links).
+    pub shell_output: bool,
     pub rows: &'a dyn crate::source::RowFacts,
     pub analysis: &'a dyn crate::source::AnalysisSource,
 }
@@ -89,6 +102,7 @@ impl<'a> PaneBody<'a> {
             directory: None,
             help: None,
             commit_message: false,
+            shell_output: false,
             rows: &crate::source::NoRows,
             analysis: &crate::source::NoRows,
         }
@@ -117,6 +131,8 @@ pub struct PanePaint<'a> {
     pub title: Option<PaneTitle<'a>>,
     /// A folder pane's non-editable chrome head line (`src/  6 items`).
     pub folder_head: Option<FolderHead>,
+    /// A single-pane `[Shell Output]` non-editable chrome head rule.
+    pub shell_head: Option<ShellHead>,
     /// The document's line count (the scrollbar's travel space).
     pub lines: usize,
     /// The changed lines of the pane's document, when its hunks are live:

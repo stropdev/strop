@@ -17,6 +17,8 @@ pub(crate) struct Parsed {
     pub substitute: Option<Result<SubstituteSpec, SubstituteError>>,
     /// The zero-based lines a typed range names, or why it names none.
     pub range: Option<Result<(usize, usize), String>>,
+    /// The line is a ranged Unix shell filter (`:'<,'>!cmd`, `:1,5!cmd`) (#1193).
+    pub is_filter: bool,
     /// A `/` or `?` pattern, compiled.
     pub search: Option<Result<CompiledQuery, QueryError>>,
 }

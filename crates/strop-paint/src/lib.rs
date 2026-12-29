@@ -27,7 +27,7 @@ pub mod tabline_fit;
 pub mod undo;
 
 pub use keyrow::{BottomRow, KeyHint, KeyRow};
-pub use pane::{ConflictRow, FolderHead, PaneBody, PanePaint, PaneTitle};
+pub use pane::{ConflictRow, FolderHead, PaneBody, PanePaint, PaneTitle, ShellHead};
 pub use picker::{PickerView, PreviewBody, PreviewView, SuggestionsView, TabWidths};
 pub use undo::{UndoDiffKind, UndoDiffLine, UndoDiffPreview, UndoView};
 

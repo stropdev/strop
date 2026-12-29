@@ -94,6 +94,13 @@ pub(crate) fn render_panes(
                 height: rect.height.saturating_sub(1),
                 ..rect
             };
+        } else if let Some(head) = pane.shell_head.as_ref().filter(|_| h > 0 && w > 0) {
+            chrome::render_shell_head(t, scratch, frame, rect, head, active);
+            rect = Rect {
+                y: rect.y.saturating_add(1),
+                height: rect.height.saturating_sub(1),
+                ..rect
+            };
         }
         let h = usize::from(rect.height);
         let window = &pane.window;

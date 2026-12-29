@@ -8,7 +8,7 @@ use ratatui::style::{Modifier, Style};
 use ratatui::text::Span;
 use ratatui::Frame;
 
-use strop_paint::{FolderHead, PaneLayout, PaneTitle};
+use strop_paint::{FolderHead, PaneLayout, PaneTitle, ShellHead};
 
 use std::fmt::Write as _;
 
@@ -29,6 +29,16 @@ pub(super) fn render_title_rule(
     title: &PaneTitle<'_>,
     active: bool,
 ) {
+    if let Some(shell) = title.shell_head.as_ref() {
+        let row = Rect {
+            y: rect.y.saturating_sub(1),
+            height: 1,
+            width: rect.width,
+            x: rect.x,
+        };
+        render_shell_bar(t, scratch, frame, row, Some(index + 1), shell, active);
+        return;
+    }
     let name = title.name.as_ref();
     let w = usize::from(rect.width);
     let readonly = title.readonly;
@@ -163,6 +173,127 @@ pub(super) fn render_folder_head(
     RowPainter::new(grid, row, 0).fixed(scratch, w, 1);
 }
 
+/// A single-pane `[Shell Output]` chrome header rule: `[Shell Output] <cmd>`
+/// with right-aligned color-coded exit badge and elapsed time (#1193).
+pub(super) fn render_shell_head(
+    t: &Tokens,
+    scratch: &mut Scratch,
+    frame: &mut Frame,
+    rect: Rect,
+    head: &ShellHead,
+    active: bool,
+) {
+    if rect.width == 0 || rect.height == 0 {
+        return;
+    }
+    render_shell_bar(
+        t,
+        scratch,
+        frame,
+        Rect { height: 1, ..rect },
+        None,
+        head,
+        active,
+    );
+}
+
+fn render_shell_bar(
+    t: &Tokens,
+    scratch: &mut Scratch,
+    frame: &mut Frame,
+    row: Rect,
+    number: Option<usize>,
+    head: &ShellHead,
+    active: bool,
+) {
+    let w = usize::from(row.width);
+    if w == 0 {
+        return;
+    }
+    let grid = frame.buffer_mut();
+    grid.set_style(row, Style::default().bg(t.base));
+    let border = Style::default().fg(if active { t.muted } else { t.faint });
+    let title_ink = Style::default()
+        .fg(if active { t.text } else { t.muted })
+        .add_modifier(Modifier::BOLD);
+    let cmd_ink = Style::default().fg(if active { t.secondary } else { t.muted });
+    let badge = if head.elapsed_ms >= 100 {
+        let elapsed = strop_paint::rows::shell::format_elapsed(head.elapsed_ms);
+        match (head.failed, head.exit_code) {
+            (false, Some(0) | None) => format!(" exit 0 · {elapsed} "),
+            (_, Some(code)) => format!(" exit {code} · {elapsed} "),
+            (true, None) => format!(" failed · {elapsed} "),
+        }
+    } else {
+        match (head.failed, head.exit_code) {
+            (false, Some(0) | None) => " exit 0 ".to_owned(),
+            (_, Some(code)) => format!(" exit {code} "),
+            (true, None) => " failed ".to_owned(),
+        }
+    };
+    let badge_ink = Style::default()
+        .fg(if head.failed { t.error } else { t.diff_add })
+        .add_modifier(Modifier::BOLD);
+    let badge_w = cells(&badge);
+    let mut used = 0usize;
+    let push = |scratch: &mut Scratch, used: &mut usize, text: &str, style: Style| {
+        scratch.text.push_str(text);
+        *used += cells(text);
+        scratch.runs.push((scratch.text.len(), style));
+    };
+    scratch.clear();
+    if let Some(num) = number {
+        if active {
+            push(scratch, &mut used, "▌", t.here(AccentRole::ActivePaneBar));
+            push(scratch, &mut used, " ", border);
+        } else {
+            push(scratch, &mut used, "─ ", border);
+        }
+        push(
+            scratch,
+            &mut used,
+            &format!("{num} "),
+            Style::default().fg(if active { t.text } else { t.muted }),
+        );
+    } else {
+        push(scratch, &mut used, "── ", border);
+    }
+    push(scratch, &mut used, "[Shell Output]", title_ink);
+    let show_badge = w >= used.saturating_add(badge_w).saturating_add(6);
+    let tail_reserve = if show_badge { badge_w + 5 } else { 0 };
+    let cmd_room = w
+        .saturating_sub(used)
+        .saturating_sub(tail_reserve)
+        .saturating_sub(2);
+    if cmd_room >= 3 && !head.command.is_empty() {
+        let cmd = strop_paint::clip::clip_end(&head.command, cmd_room);
+        push(scratch, &mut used, " ", border);
+        push(scratch, &mut used, &cmd, cmd_ink);
+    }
+    if show_badge && used + badge_w + 4 < w {
+        push(scratch, &mut used, " ", border);
+        let fill = w
+            .saturating_sub(used)
+            .saturating_sub(badge_w)
+            .saturating_sub(4);
+        if fill > 0 {
+            push(scratch, &mut used, &"─".repeat(fill), border);
+        }
+        push(scratch, &mut used, &badge, badge_ink);
+        let rem = w.saturating_sub(used);
+        if rem > 0 {
+            push(scratch, &mut used, &"─".repeat(rem), border);
+        }
+    } else if used + 2 <= w {
+        push(scratch, &mut used, " ", border);
+        let rem = w.saturating_sub(used);
+        if rem > 0 {
+            push(scratch, &mut used, &"─".repeat(rem), border);
+        }
+    }
+    RowPainter::new(grid, row, 0).fixed(scratch, w, 1);
+}
+
 /// A static flag's cells.
 fn cells(text: &str) -> usize {
     strop_paint::clip::width(text)
@@ -242,6 +373,7 @@ mod value_tests {
             dirty,
             readonly: false,
             tab: 4,
+            shell_head: None,
         }
     }
 
@@ -318,5 +450,48 @@ mod value_tests {
             .draw(|frame| render_dividers(&tokens(), frame, frame.area(), &layout))
             .unwrap();
         assert_eq!(row(&terminal, 1, 19).chars().nth(9), Some('│'));
+    }
+
+    #[test]
+    fn shell_head_renders_command_and_color_coded_exit_badges() {
+        let t = tokens();
+        let mut scratch = Scratch::default();
+        for (head, expect_text, expect_fg) in [
+            (
+                ShellHead {
+                    command: "cargo test".into(),
+                    exit_code: Some(0),
+                    failed: false,
+                    elapsed_ms: 140,
+                },
+                "exit 0 · 0.14s",
+                t.diff_add,
+            ),
+            (
+                ShellHead {
+                    command: "cargo test --quiet".into(),
+                    exit_code: Some(101),
+                    failed: true,
+                    elapsed_ms: 420,
+                },
+                "exit 101 · 0.42s",
+                t.error,
+            ),
+        ] {
+            let mut terminal = Terminal::new(TestBackend::new(80, 3)).unwrap();
+            terminal
+                .draw(|frame| {
+                    render_shell_head(&t, &mut scratch, frame, Rect::new(0, 0, 80, 3), &head, true);
+                })
+                .unwrap();
+            let line = row(&terminal, 0, 80);
+            assert!(line.contains("[Shell Output]"), "{line:?}");
+            assert!(line.contains(&head.command), "{line:?}");
+            let badge_byte = line.find(expect_text).expect(&line);
+            let badge_x = line[..badge_byte].chars().count() as u16;
+            let cell = &terminal.backend().buffer()[(badge_x, 0)];
+            assert_eq!(cell.fg, expect_fg);
+            assert!(cell.modifier.contains(Modifier::BOLD));
+        }
     }
 }

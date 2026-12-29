@@ -1,7 +1,7 @@
 //! The prepared panes as paint values: title rules and text bodies.
 
 use strop_paint::rows::directory::DirectoryRows;
-use strop_paint::{FolderHead, PaneBody, PanePaint, PaneTitle};
+use strop_paint::{FolderHead, PaneBody, PanePaint, PaneTitle, ShellHead};
 
 use crate::editor::Editor;
 
@@ -28,14 +28,21 @@ pub(super) fn panes(editor: &Editor) -> Vec<PanePaint<'_>> {
                 marks: editor,
                 title: document
                     .filter(|_| titled)
-                    .map(|document| title(editor, document)),
+                    .map(|document| title(editor, window.doc, document)),
                 folder_head: document.and_then(|document| folder_head(editor, document)),
+                shell_head: document
+                    .filter(|_| !titled)
+                    .and_then(|_| shell_head(editor, window.doc)),
             }
         })
         .collect()
 }
 
-fn title<'a>(editor: &'a Editor, document: &'a crate::editor::Document) -> PaneTitle<'a> {
+fn title<'a>(
+    editor: &'a Editor,
+    doc: strop_core::id::DocumentId,
+    document: &'a crate::editor::Document,
+) -> PaneTitle<'a> {
     let root = document
         .buf()
         .path
@@ -53,7 +60,18 @@ fn title<'a>(editor: &'a Editor, document: &'a crate::editor::Document) -> PaneT
         dirty: document.buf().is_dirty(),
         readonly: document.buf().readonly,
         tab: document.indent.tab,
+        shell_head: shell_head(editor, doc),
     }
+}
+
+fn shell_head(editor: &Editor, doc: strop_core::id::DocumentId) -> Option<ShellHead> {
+    let meta = editor.shell_output_meta(doc)?;
+    Some(ShellHead {
+        command: strop_core::layout::printable_text(&meta.command).into_owned(),
+        exit_code: meta.exit_code,
+        failed: meta.failed,
+        elapsed_ms: meta.elapsed_ms,
+    })
 }
 
 fn folder_head(editor: &Editor, document: &crate::editor::Document) -> Option<FolderHead> {
@@ -89,6 +107,7 @@ pub fn pane_body(editor: &Editor, doc: strop_core::id::DocumentId) -> Option<Pan
             .map(|directory| -> &dyn DirectoryRows { directory }),
         help: document.help_page(),
         commit_message: editor.is_commit_message(doc),
+        shell_output: editor.shell_output_meta(doc).is_some(),
         rows: editor,
         analysis: editor,
     })

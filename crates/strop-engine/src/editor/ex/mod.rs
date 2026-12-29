@@ -86,6 +86,11 @@ impl Editor {
             .map(|range| range.as_ref().map(|lines| *lines).map_err(String::as_str))
     }
 
+    /// Whether the open Ex command line is a ranged Unix filter (`:'<,'>!cmd`) (#1193).
+    pub(crate) fn cmdline_is_filter(&self) -> bool {
+        self.cmdline.parsed.is_filter
+    }
+
     /// How the command on the open line is typed (`:w[!] [file]`).
     pub(crate) fn cmdline_usage(&self) -> Option<&'static str> {
         self.cmdline.completion.usage()

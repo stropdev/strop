@@ -336,7 +336,10 @@ impl Editor {
                     crate::editor::ex::parse_substitute_line(self, body, head).transpose();
             }
             let typed = body.trim_start_matches([' ', ':']);
-            if crate::editor::ex::complete::split::range_len(typed) > 0 {
+            let range_len = crate::editor::ex::complete::split::range_len(typed);
+            if range_len > 0 {
+                let after_range = typed[range_len..].trim_start();
+                parsed.is_filter = after_range.starts_with('!');
                 parsed.range = match crate::editor::ex::parse_ex_range(self, head, body) {
                     // a half-typed range may run backwards (`:3,` on line
                     // 1): the hint names the lines either way

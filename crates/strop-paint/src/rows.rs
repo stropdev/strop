@@ -5,4 +5,5 @@ pub mod diagnostics;
 pub mod directory;
 pub mod place;
 pub mod review;
+pub mod shell;
 pub mod status;

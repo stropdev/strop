@@ -152,15 +152,15 @@ impl Editor {
         self.view_epoch()
     }
 
-    /// A folder pane reserves its top row for the non-editable chrome head
-    /// line (`src/  6 items`), shrinking the text rows beneath it by one.
+    /// A folder pane (or a single-pane `[Shell Output]` buffer) reserves its
+    /// top row for its non-editable chrome head line, shrinking text rows by one.
     fn pane_content_rect(&self, doc: DocumentId, rect: CellRect) -> CellRect {
-        let has_folder_head = self
+        let has_head = self
             .docs
             .get(doc)
-            .and_then(|document| document.directory_metadata_ref())
-            .is_some();
-        if has_folder_head && rect.width > 0 && rect.height > 0 {
+            .is_some_and(|document| document.directory_metadata_ref().is_some())
+            || (self.panes.len() == 1 && self.shell_output_meta(doc).is_some());
+        if has_head && rect.width > 0 && rect.height > 0 {
             CellRect {
                 y: rect.y.saturating_add(1),
                 height: rect.height.saturating_sub(1),

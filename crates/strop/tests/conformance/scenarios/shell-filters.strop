@@ -1,5 +1,6 @@
-# Real-buffer shell commands and filters (#1172): `:!cmd`, `:r !cmd`,
-# `V!cmd`, and the helpful pointer when `:term` is typed.
+# Real-buffer shell commands and filters (#1172, #1193): `:!cmd` with
+# `[Shell Output]` chrome, `SHELL` key row, `gf` jump, `:r !cmd`,
+# `V!cmd` with `FILTER` prompt, and the helpful pointer when `:term` is typed.
 #! file notes.txt "banana\napple\ncherry\n"
 #! open notes.txt
 #! expect "APPLE"
@@ -11,14 +12,22 @@ keys :term<cr>
 settle
 frame
 #! expect-frame "embedded terminal removed"
-keys :!printf 'hello-shell-output\n'<cr>
+keys :!printf 'hello-shell-output at notes.txt:2:1\n'<cr>
 settle
 frame
-#! expect-frame "hello-shell-output"
-keys q
+#! expect-frame "[Shell Output]"
+#! expect-frame "exit 0"
+#! expect-frame "hello-shell-output at notes.txt:2:1"
+#! expect-frame "SHELL"
+keys 6Ggf
 settle
 frame
-keys ggVG!tr a-z A-Z | sort<cr>
+#! expect-frame "2:1"
+keys ggVG!tr a-z A-Z | sort
+settle
+frame
+#! expect-frame "FILTER"
+keys <cr>
 settle
 frame
 #! expect-frame "APPLE"

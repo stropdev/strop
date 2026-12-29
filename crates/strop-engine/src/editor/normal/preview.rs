@@ -26,6 +26,20 @@ impl Editor {
                 | crate::editor::SubstitutePreviewState::Incomplete(_) => Ok(None),
             };
         }
+        if self.cmdline_is_filter() {
+            if let Some(Ok((first, last))) = self.cmdline_range() {
+                let buf = self.buf();
+                let start = buf.line_start(first);
+                let end = if last < buf.last_content_line() {
+                    buf.line_start(last.saturating_add(1))
+                } else {
+                    buf.len_bytes()
+                };
+                let count = last.saturating_add(1).saturating_sub(first);
+                let summary = format!("filter {count} line{}", if count == 1 { "" } else { "s" });
+                return Ok(Some((vec![Range::linewise(start, end)], summary)));
+            }
+        }
         if let Some(preview) = self.surround_preview()? {
             return Ok(Some(preview));
         }

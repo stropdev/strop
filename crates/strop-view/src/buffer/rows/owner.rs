@@ -30,9 +30,11 @@ pub(super) enum Block<'a> {
 
 pub(super) enum Owner<'a> {
     /// A file's line: sign, line number, the cursor line. A commit
-    /// message adds its three inks (0100 §4.6).
+    /// message adds its three inks (0100 §4.6); a `[Shell Output]` buffer
+    /// highlights navigable `path:line[:col]` links in `syn.link` (#1193).
     File {
         commit_message: bool,
+        shell_output: bool,
     },
     /// The help buffer's typed lines (render/help.rs).
     Help(&'a HelpPage),
@@ -50,6 +52,7 @@ pub(super) struct Pane<'a> {
     pub directory: Option<&'a dyn DirectoryRows>,
     pub help: Option<&'a HelpPage>,
     pub commit_message: bool,
+    pub shell_output: bool,
 }
 
 impl<'a> Pane<'a> {
@@ -65,6 +68,7 @@ impl<'a> Pane<'a> {
         }
         let file = Owner::File {
             commit_message: self.commit_message,
+            shell_output: self.shell_output,
         };
         match (self.gutter, self.surface) {
             (Gutter::Source, _) => info.map_or(file, |info| Owner::Block(Block::Collection(info))),
@@ -176,13 +180,20 @@ impl<'a> Owner<'a> {
                 }
                 painted
             }
-            Owner::File { commit_message } => {
+            Owner::File {
+                commit_message,
+                shell_output,
+            } => {
+                let text = if *commit_message {
+                    commit_message::spans(t, line, &row.text.to_string()).unwrap_or_default()
+                } else if *shell_output {
+                    shell_link_spans(t, &row.text.to_string())
+                } else {
+                    Vec::new()
+                };
                 let mut painted = Painted {
                     gutter: numbered(t, view, row, cells.gutter),
-                    text: commit_message
-                        .then(|| commit_message::spans(t, line, &row.text.to_string()))
-                        .flatten()
-                        .unwrap_or_default(),
+                    text,
                     // the cursor line is painted in file buffers (0088 rule 1);
                     // selection, search and flash still override per cell
                     row_bg: row.cursor.then_some(t.cursorline),
@@ -205,6 +216,40 @@ impl<'a> Owner<'a> {
             Owner::File { .. } | Owner::Review(_) | Owner::Block(_) => cursor,
         }
     }
+}
+
+/// Highlight navigable `path:line[:col]` spans inside `[Shell Output]` rows (#1193).
+fn shell_link_spans(t: &Tokens, text: &str) -> Vec<ratatui::text::Span<'static>> {
+    let links = strop_paint::rows::shell::link_spans(text);
+    if links.is_empty() {
+        return Vec::new();
+    }
+    let plain = Style::default().fg(t.text);
+    let link = Style::default()
+        .fg(t.syn.link)
+        .add_modifier(Modifier::BOLD | Modifier::UNDERLINED);
+    let mut out = Vec::with_capacity(links.len() * 2 + 1);
+    let mut cursor = 0usize;
+    for span in links {
+        if span.start > cursor {
+            out.push(ratatui::text::Span::styled(
+                text[cursor..span.start].to_owned(),
+                plain,
+            ));
+        }
+        out.push(ratatui::text::Span::styled(
+            text[span.start..span.end].to_owned(),
+            link,
+        ));
+        cursor = span.end;
+    }
+    if cursor < text.len() {
+        out.push(ratatui::text::Span::styled(
+            text[cursor..].to_owned(),
+            plain,
+        ));
+    }
+    out
 }
 
 /// A list surface's row with nothing to draw (the loading row).

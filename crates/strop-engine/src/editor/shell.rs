@@ -20,12 +20,25 @@ pub(crate) use jobs::ProcessOutput;
 pub use jobs::{ShellIntent, ShellKey, ShellResult};
 use std::collections::HashMap;
 
+/// Structured metadata for a real-buffer `[Shell Output]` document (#1193).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct ShellOutputMeta {
+    pub(crate) command: String,
+    pub(crate) exit_code: Option<i32>,
+    pub(crate) failed: bool,
+    pub(crate) elapsed_ms: u64,
+}
+
 /// In-flight shell jobs (`:!cmd`, `:[range]!cmd`, `:r !cmd`) and which
 /// display job may still switch the active view on completion.
 #[derive(Default)]
 pub(crate) struct ShellState {
     pub(crate) focus: Option<strop_core::worker::WorkerId>,
     pub(crate) requests: HashMap<strop_core::worker::WorkerId, ShellIntent>,
+    /// Deterministic tape monotonic_ms when each shell job started (#1193).
+    pub(crate) started: HashMap<strop_core::worker::WorkerId, u64>,
+    /// Structured `[Shell Output]` metadata keyed by live `DocumentId` (#1193).
+    pub(crate) outputs: HashMap<strop_core::id::DocumentId, ShellOutputMeta>,
     /// `Ctrl-Z` / `:suspend` / `:stop` requests a TUI process suspend (`SIGTSTP`).
     pub(crate) suspend_requested: bool,
 }
@@ -106,6 +119,9 @@ impl Editor {
             }),
         });
         self.shell.focus = Some(request);
+        self.shell
+            .started
+            .insert(request, self.tape.now().monotonic_ms);
         self.message = format!("sh: {cmd} …");
         self.launch_shell(intent, None, issued);
     }
@@ -306,12 +322,62 @@ impl Editor {
         self.shell.focus = None;
     }
 
+    /// Structured `[Shell Output]` metadata for `doc`, if any (#1193).
+    pub(crate) fn shell_output_meta(
+        &self,
+        doc: strop_core::id::DocumentId,
+    ) -> Option<&ShellOutputMeta> {
+        self.shell.outputs.get(&doc)
+    }
+
+    /// Structured `[Shell Output]` metadata for the current document, if any (#1193).
+    pub(crate) fn current_shell_output(&self) -> Option<&ShellOutputMeta> {
+        self.shell_output_meta(self.current())
+    }
+
+    /// `R` inside a `[Shell Output]` buffer reruns its command (#1193).
+    pub(crate) fn rerun_shell_output(&mut self) {
+        let Some(command) = self.current_shell_output().map(|meta| meta.command.clone()) else {
+            return;
+        };
+        self.shell_run(&command);
+    }
+
+    /// `gf` inside a `[Shell Output]` buffer jumps to the `path:line[:col]`
+    /// target under the cursor (or first link on the current line) (#1193).
+    pub(crate) fn jump_shell_target(&mut self) -> bool {
+        if self.current_shell_output().is_none() {
+            return false;
+        }
+        let head = self.head();
+        let line_idx = self.buf().line_of(head);
+        let line_start = self.buf().line_start(line_idx);
+        let line_end = self.buf().line_end(line_idx);
+        let line = self
+            .buf()
+            .slice_string(strop_core::Range::charwise(line_start, line_end));
+        let rel_byte = head.saturating_sub(line_start);
+        let Some(target) = strop_paint::rows::shell::target_at_byte(&line, rel_byte) else {
+            self.message = "no file:line target on this line".into();
+            return true;
+        };
+        self.request_user_open(
+            &target.path,
+            super::io::OpenIntent::Grep {
+                line: strop_core::id::LineIndex::new(target.line.saturating_sub(1)),
+                column: strop_core::id::ByteColumn::new(target.col.unwrap_or(1).saturating_sub(1)),
+            },
+        );
+        true
+    }
+
     /// A closed document invalidates its pipe owners (a reused arena
     /// slot must never receive a stale replacement) and any display
     /// focus aimed at it. Display output requests survive — their
     /// buffers are editor-owned. Main calls this from the document
     /// close path before removal.
     pub(crate) fn shell_document_closed(&mut self, document: strop_core::id::DocumentId) {
+        self.shell.outputs.remove(&document);
         if let Some(focus) = self.shell.focus {
             let origin_lost = self
                 .shell
@@ -361,6 +427,9 @@ impl Editor {
         let Some(intent) = self.shell.requests.remove(&request) else {
             return;
         };
+        let elapsed_ms = self.shell.started.remove(&request).map_or(0, |start| {
+            self.tape.now().monotonic_ms.saturating_sub(start)
+        });
         if self.docs.is_empty() {
             return;
         }
@@ -379,12 +448,19 @@ impl Editor {
                 if self.shell.focus == Some(focus) {
                     self.shell.focus = None;
                 }
-                let (output, status) = match result.outcome {
-                    Outcome::Success(output) => (output, "completed (exit 0)".to_string()),
-                    Outcome::Failed { failure, partial } => (
-                        partial.unwrap_or_default(),
-                        format!("failed: {}", failure.message),
-                    ),
+                let (output, status, exit_code, failed) = match result.outcome {
+                    Outcome::Success(output) => {
+                        (output, "completed (exit 0)".to_string(), Some(0), false)
+                    }
+                    Outcome::Failed { failure, partial } => {
+                        let code = parse_exit_code(&failure.message);
+                        (
+                            partial.unwrap_or_default(),
+                            format!("failed: {}", failure.message),
+                            code,
+                            true,
+                        )
+                    }
                     // cancellation revoked publication: no buffer, no switch
                     Outcome::Cancelled(_) => return,
                 };
@@ -401,13 +477,28 @@ impl Editor {
                 }
                 let mut buffer = strop_core::Buffer::from_text(&text);
                 buffer.name = Some(format!("sh: {}", intent.command));
-                if may_focus {
-                    let _ = self.open_temporary_output(buffer);
+                let meta = ShellOutputMeta {
+                    command: intent.command.clone(),
+                    exit_code,
+                    failed,
+                    elapsed_ms,
+                };
+                let doc_id = if may_focus {
+                    self.open_temporary_output(buffer)
                 } else {
                     match self.docs.try_insert(Document::output(buffer)) {
-                        Ok(doc) => self.mru.push(doc),
-                        Err(_) => self.message = "document identity space exhausted".into(),
+                        Ok(doc) => {
+                            self.mru.push(doc);
+                            Some(doc)
+                        }
+                        Err(_) => {
+                            self.message = "document identity space exhausted".into();
+                            None
+                        }
                     }
+                };
+                if let Some(doc_id) = doc_id {
+                    self.shell.outputs.insert(doc_id, meta);
                 }
                 self.generation += 1;
                 if may_focus {
@@ -556,4 +647,19 @@ impl Editor {
             }
         }
     }
+}
+
+/// Extract the numeric exit code from `std::process::ExitStatus` Display text
+/// (e.g. `"process exited with exit status: 101"` -> `Some(101)`).
+fn parse_exit_code(message: &str) -> Option<i32> {
+    message
+        .rsplit_once(':')
+        .map(|(_, tail)| tail.trim())
+        .or_else(|| message.split_whitespace().last())
+        .and_then(|token| {
+            token
+                .trim_matches(|c: char| !c.is_ascii_digit() && c != '-')
+                .parse::<i32>()
+                .ok()
+        })
 }

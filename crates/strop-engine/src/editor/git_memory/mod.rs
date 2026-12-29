@@ -228,6 +228,14 @@ impl Editor {
             self.walker.clear();
             return;
         }
+        if self.walker.at_prefix(&["g"])
+            && key == Key::Char('f')
+            && self.current_shell_output().is_some()
+        {
+            self.walker.clear();
+            self.jump_shell_target();
+            return;
+        }
         if self.help_key(key) {
             return;
         }
@@ -239,6 +247,7 @@ impl Editor {
         }
         match key {
             Key::Char('q') => self.close_surface(),
+            Key::Char('R') if self.current_shell_output().is_some() => self.rerun_shell_output(),
             Key::CtrlL => self.needs_repaint = true,
             Key::CtrlO => self.jump_back(),
             Key::Tab | Key::Backtab => self.jump_forward(),

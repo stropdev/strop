@@ -545,3 +545,54 @@ fn read_command_without_a_bang_or_command_explains_itself() {
     assert!(e.message.contains("needs a command"), "{}", e.message);
     assert!(e.shell.requests.is_empty());
 }
+
+#[test]
+fn shell_output_carries_meta_reruns_with_r_and_jumps_with_gf() {
+    let dir = tempfile::tempdir().unwrap();
+    let target = dir.path().join("src/note.rs");
+    std::fs::create_dir_all(target.parent().unwrap()).unwrap();
+    std::fs::write(&target, "line1\n    target_line\nline3\n").unwrap();
+    let mut e = Editor::new_in(
+        strop_core::Buffer::from_text("origin\n"),
+        dir.path().to_path_buf(),
+    );
+    e.shell_run("printf 'panicked at src/note.rs:2:5\\n'");
+    let result = next_shell_result(&mut e);
+    e.handle_shell_result(result);
+    let meta = e.current_shell_output().expect("shell output metadata");
+    assert_eq!(meta.command, "printf 'panicked at src/note.rs:2:5\\n'");
+    assert_eq!(meta.exit_code, Some(0));
+    assert!(!meta.failed);
+
+    // `R` reruns the same command from inside `[Shell Output]`.
+    e.feed_text("R");
+    assert!(
+        !e.shell.requests.is_empty(),
+        "R should relaunch shell command"
+    );
+    let rerun = next_shell_result(&mut e);
+    e.handle_shell_result(rerun);
+
+    // Move onto the stdout panic line and press `gf` to jump to src/note.rs:2:5.
+    e.feed_text("6Ggf");
+    e.wait_io().unwrap();
+    assert_eq!(
+        e.buf().path.as_deref(),
+        Some(target.as_path()),
+        "message: {}",
+        e.message
+    );
+    assert_eq!(e.buf().line_of(e.head()), 1);
+    assert_eq!(e.buf().col_of(e.head()), 4);
+}
+
+#[test]
+fn ranged_shell_filter_sets_filter_mode_and_preview_wash() {
+    let mut e = editor_with("one\ntwo\nthree\nfour\n");
+    e.feed_text("jVj:!sort");
+    assert!(e.cmdline_is_filter());
+    let (ranges, summary) = e.preview().unwrap().expect("filter preview range");
+    assert_eq!(ranges.len(), 1);
+    assert_eq!(summary, "filter 2 lines");
+    assert_eq!(e.buf().line_of(ranges[0].start.get()), 1);
+}

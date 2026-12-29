@@ -48,7 +48,8 @@ mod tests {
         for label in [
             "NORMAL", "INSERT", "VISUAL", "V-LINE", "V-BLOCK", "PENDING", "TERMINAL", "FILES",
             "SEARCH", "SYMBOLS", "BUFFERS", "COMMAND", "PIPE", "DIAG", "JUMPS", "THEME", "LOCS",
-            "REMOTE", "TAB SIZE", "ACTIONS", "BRANCHES", "REVIEW", "UNDO", "FOLDER", "CONFIRM", "",
+            "REMOTE", "TAB SIZE", "ACTIONS", "BRANCHES", "REVIEW", "UNDO", "FOLDER", "CONFIRM",
+            "SHELL", "FILTER", "",
         ] {
             let chip = pad(label);
             assert_eq!(chip.chars().count(), WIDTH, "{label:?}");

@@ -103,12 +103,16 @@ pub fn chip(editor: &Editor) -> Chip {
             typing(glue.picker.input_normal()),
         )
     } else if let Some(sigil) = editor.cmdline_sigil() {
-        let label = match sigil {
-            ':' => "COMMAND",
-            '|' => "PIPE",
-            _ => "SEARCH",
-        };
-        (label, ChipTone::Insert)
+        if sigil == ':' && editor.cmdline_is_filter() {
+            ("FILTER", ChipTone::Pending)
+        } else {
+            let label = match sigil {
+                ':' => "COMMAND",
+                '|' => "PIPE",
+                _ => "SEARCH",
+            };
+            (label, ChipTone::Insert)
+        }
     } else if editor.cmdline().is_open()
         || !editor.walker().prefix_display().is_empty()
         || !editor.walker().state.empty()

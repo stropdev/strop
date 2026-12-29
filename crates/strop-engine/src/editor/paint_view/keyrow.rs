@@ -101,6 +101,27 @@ fn key_row(editor: &Editor) -> Option<KeyRow> {
     }
 }
 
+fn shell_output_row(editor: &Editor) -> KeyRow {
+    let mut row = keys(
+        Chip {
+            label: "SHELL",
+            tone: ChipTone::Normal,
+        },
+        vec![
+            hint("gf", "jump", 0),
+            hint("R", "rerun", 0),
+            hint("q", "close", 0),
+            chord("ctrl-z", "^z", "suspend", 1),
+        ],
+    );
+    row.position = Some(format!(
+        "{}:{}",
+        editor.buf().line_of(editor.head()).saturating_add(1),
+        editor.buf().col_of(editor.head()).saturating_add(1)
+    ));
+    row
+}
+
 fn document(editor: &Editor) -> Option<KeyRow> {
     if editor.mode() == Mode::Insert {
         let menu = editor.completion_menu()?;
@@ -148,6 +169,9 @@ fn document(editor: &Editor) -> Option<KeyRow> {
     }
     if !editor.walker().idle() {
         return None;
+    }
+    if editor.current_shell_output().is_some() {
+        return Some(shell_output_row(editor));
     }
     let current = editor.current();
     if let Some(files) = editor.review.search_files(current) {
