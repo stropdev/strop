@@ -1493,6 +1493,7 @@ version = "0.84.0"
 dependencies = [
  "serde",
  "serde_json",
+ "strop-kernel",
  "tauten",
 ]
 

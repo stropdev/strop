@@ -1,6 +1,7 @@
 import Kernel.Admission
 import Kernel.Anchors
 import Kernel.Boundary
+import Kernel.Bridge
 import Kernel.Cache
 import Kernel.Coverage
 import Kernel.Edit

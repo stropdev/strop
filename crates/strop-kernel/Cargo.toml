@@ -18,6 +18,7 @@ start_from = [
     "strop_kernel::admission",
     "strop_kernel::anchors",
     "strop_kernel::boundary",
+    "strop_kernel::bridge",
     "strop_kernel::cache",
     "strop_kernel::coverage",
     "strop_kernel::edit",

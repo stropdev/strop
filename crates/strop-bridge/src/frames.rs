@@ -11,10 +11,10 @@ use std::{
 };
 
 /// Maximum unacknowledged frames in flight when bytes stay below `BYTE_BUDGET` (#1099).
-pub const FRAME_CAP: usize = 8;
+pub const FRAME_CAP: usize = strop_kernel::bridge::FRAME_CAP;
 /// Soft byte budget for unacknowledged frames in flight (32 KiB, #1099).
 /// A frame is always allowed when nothing is in flight, even if it exceeds this budget.
-pub const BYTE_BUDGET: usize = 32 << 10;
+pub const BYTE_BUDGET: usize = strop_kernel::bridge::BYTE_BUDGET;
 
 /// A full painted grid on the server (`Frames`) with resolved `StyleEntry` spans.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -61,25 +61,30 @@ impl Frames {
         }
         #[cfg(not(feature = "mutant-early-flight"))]
         {
-            self.in_flight.is_empty()
-                || (self.in_flight.len() < FRAME_CAP && self.in_flight_bytes < BYTE_BUDGET)
+            strop_kernel::bridge::can_send(self.in_flight.len(), self.in_flight_bytes)
         }
     }
 
     /// Cumulative acknowledgement: releases every unacknowledged frame with `seq <= ack`.
     /// `0` or a frame never sent (`> self.seq`) ends the session (`BRIDGE-8`).
     pub fn acknowledge(&mut self, seq: u64) -> io::Result<()> {
-        if seq == 0 || seq > self.seq {
+        let entries: Vec<strop_kernel::bridge::InFlight> = self
+            .in_flight
+            .iter()
+            .map(|&(s, bytes)| strop_kernel::bridge::InFlight { seq: s, bytes })
+            .collect();
+        let Some((dropped, remaining_bytes)) =
+            strop_kernel::bridge::ack_release(self.seq, seq, &entries, self.in_flight_bytes)
+        else {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
                 "unknown frame acknowledgement",
             ));
+        };
+        for _ in 0..dropped {
+            self.in_flight.pop_front();
         }
-        while self.in_flight.front().is_some_and(|&(s, _)| s <= seq) {
-            if let Some((_, bytes)) = self.in_flight.pop_front() {
-                self.in_flight_bytes = self.in_flight_bytes.saturating_sub(bytes);
-            }
-        }
+        self.in_flight_bytes = remaining_bytes;
         Ok(())
     }
 
@@ -99,9 +104,7 @@ impl Frames {
         let Some(grid) = self.pending.take() else {
             return Ok(None);
         };
-        let seq = self
-            .seq
-            .checked_add(1)
+        let seq = strop_kernel::bridge::next_seq(self.seq)
             .ok_or_else(|| io::Error::other("frame sequence exhausted"))?;
         // The mutant repeats a frame number once a frame has been sent.
         #[cfg(feature = "mutant-frame-seq-stuck")]
@@ -110,16 +113,39 @@ impl Frames {
         } else {
             seq
         };
-        let base = self
-            .last_sent
-            .as_ref()
-            .filter(|base| !self.full && base.size == grid.size);
+        let (has_base, base_dims) = match self.last_sent.as_ref() {
+            Some(b) => (
+                true,
+                strop_kernel::bridge::GridDims {
+                    cols: b.size.0,
+                    rows: b.size.1,
+                },
+            ),
+            None => (false, strop_kernel::bridge::GridDims { cols: 0, rows: 0 }),
+        };
+        let next_dims = strop_kernel::bridge::GridDims {
+            cols: grid.size.0,
+            rows: grid.size.1,
+        };
+        let full = strop_kernel::bridge::frame_is_full(has_base, self.full, base_dims, next_dims);
+        let base = (!full).then_some(self.last_sent.as_ref()).flatten();
         debug_assert_eq!(grid.rows.len(), usize::from(grid.size.1));
-        let (styles, rows) = encode_diff_rows(&grid, base)?;
+        let (styles, rows) = encode_diff_rows(&grid, base, full)?;
         // Facts travel inside the frame when they differ from the last sent frame's or the
-        // frame is full; a side that agreed no capability sends none.
-        let facts = (!grid.facts.is_empty() && base.is_none_or(|base| base.facts != grid.facts))
-            .then(|| grid.facts.clone());
+        // frame is full; a side that agreed no capability sends none (`BRIDGE-6`).
+        let base_facts_id = 1u64;
+        let next_facts_id = match base {
+            Some(b) if b.facts == grid.facts => base_facts_id,
+            _ => 2u64,
+        };
+        let facts = strop_kernel::bridge::diff_facts(
+            base_facts_id,
+            next_facts_id,
+            base.is_some(),
+            full,
+            !grid.facts.is_empty(),
+        )
+        .map(|_| grid.facts.clone());
         // Nothing the client can see differs from the last sent frame: send nothing (#442).
         if let Some(base) = base {
             if rows.is_empty()
@@ -135,7 +161,7 @@ impl Frames {
         let frame = Frame {
             seq,
             size: grid.size,
-            full: base.is_none(),
+            full,
             styles,
             rows,
             cursor: grid.cursor,
@@ -156,14 +182,41 @@ impl Frames {
 
 type DiffRows = Vec<(u16, Vec<StyledSpan>)>;
 
-fn encode_diff_rows(grid: &Grid, base: Option<&Grid>) -> io::Result<(Vec<StyleEntry>, DiffRows)> {
+fn encode_diff_rows(
+    grid: &Grid,
+    base: Option<&Grid>,
+    full: bool,
+) -> io::Result<(Vec<StyleEntry>, DiffRows)> {
+    // Intern exact row contents into dense IDs so `strop_kernel::bridge::encode_row_diff`
+    // decides the exact set of dirty rows (#514).
+    fn intern<'a>(row_ids: &mut HashMap<&'a [CellSpan], u64>, row: &'a [CellSpan]) -> u64 {
+        let next_id = row_ids.len() as u64;
+        *row_ids.entry(row).or_insert(next_id)
+    }
+    let mut row_ids: HashMap<&[CellSpan], u64> = HashMap::new();
+    let base_ids: Vec<u64> = match base {
+        Some(b) => b
+            .rows
+            .iter()
+            .map(|r| intern(&mut row_ids, r.as_slice()))
+            .collect(),
+        None => Vec::new(),
+    };
+    let next_ids: Vec<u64> = grid
+        .rows
+        .iter()
+        .map(|r| intern(&mut row_ids, r.as_slice()))
+        .collect();
+    let mut updates = Vec::new();
+    let ok = strop_kernel::bridge::encode_row_diff(&base_ids, &next_ids, full, &mut updates);
+    debug_assert!(ok, "grid height fits kernel roomy bound");
+
     let mut styles: Vec<StyleEntry> = Vec::new();
     let mut style_map: HashMap<StyleEntry, u16> = HashMap::new();
-    let mut rows: DiffRows = Vec::new();
-    for (i, row) in grid.rows.iter().enumerate() {
-        if base.and_then(|b| b.rows.get(i)) == Some(row) {
-            continue;
-        }
+    let mut rows: DiffRows = Vec::with_capacity(updates.len());
+    for update in updates {
+        let i = update.row;
+        let row = &grid.rows[i];
         let row_idx = u16::try_from(i)
             .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "row index exceeds u16"))?;
         let mut encoded_spans = Vec::with_capacity(row.len());
@@ -405,6 +458,40 @@ impl Mirror {
 
         let decoded_rows = resolve_frame_rows(frame.rows, &frame.styles, cols, height)?;
 
+        // Cross-check header & row-index structure through the proved Ring-0
+        // kernel (`BRIDGE-6`, #514) before committing atomically.
+        let header_ok = strop_kernel::bridge::validate_frame_header(
+            self.seq,
+            strop_kernel::bridge::GridDims {
+                cols: self.size.0,
+                rows: self.size.1,
+            },
+            strop_kernel::bridge::FrameHeader {
+                seq: frame.seq,
+                dims: strop_kernel::bridge::GridDims { cols, rows: height },
+                full: frame.full,
+                carried_rows: decoded_rows.len(),
+            },
+            MAX_CELLS,
+        );
+        debug_assert!(header_ok, "validated frame header satisfies kernel check");
+        let mut row_ids: Vec<u64> = (0..self.rows.len() as u64).collect();
+        let row_updates: Vec<strop_kernel::bridge::RowUpdate> = decoded_rows
+            .iter()
+            .enumerate()
+            .map(|(k, &(row_idx, _))| strop_kernel::bridge::RowUpdate {
+                row: usize::from(row_idx),
+                id: (self.rows.len() + k) as u64,
+            })
+            .collect();
+        let rows_ok = strop_kernel::bridge::apply_row_diff(
+            &mut row_ids,
+            usize::from(height),
+            frame.full || resized,
+            &row_updates,
+        );
+        debug_assert!(rows_ok, "validated frame rows satisfy kernel diff apply");
+
         // All checks passed: commit atomically.
         if resized {
             self.rows = vec![Vec::new(); usize::from(height)];
@@ -418,8 +505,12 @@ impl Mirror {
         self.cursor_style = frame.cursor_style;
         self.focus = frame.focus;
         self.text_input = frame.text_input;
-        if let Some(facts) = frame.facts {
-            self.facts = facts;
+        let next_facts_present =
+            strop_kernel::bridge::apply_facts(0, frame.facts.as_ref().map(|_| 1));
+        if next_facts_present == 1 {
+            if let Some(facts) = frame.facts {
+                self.facts = facts;
+            }
         }
         Ok(self.seq)
     }

@@ -16,6 +16,7 @@ extern crate alloc;
 pub mod admission;
 pub mod anchors;
 pub mod boundary;
+pub mod bridge;
 pub mod cache;
 pub mod coverage;
 pub mod edit;

@@ -14,7 +14,7 @@ use std::{
     time::{Duration, Instant},
 };
 use strop_bridge::{
-    clipboard::{Assembly, Refusal},
+    clipboard::{Assembly, Refusal, Ticket},
     ClipboardError, Server,
 };
 use strop_core::worker::{FailureKind, Outcome};
@@ -31,7 +31,7 @@ struct Read {
     touched: Instant,
 }
 struct State {
-    last: u64,
+    ticket: Ticket,
     read: Option<Read>,
     /// `clipboard_chunks` was agreed with the attached client.
     chunks: bool,
@@ -48,7 +48,7 @@ struct State {
 impl Default for State {
     fn default() -> Self {
         Self {
-            last: 0,
+            ticket: Ticket::default(),
             read: None,
             chunks: false,
             can_read: true,
@@ -138,9 +138,11 @@ impl Clipboard {
         match assembly.push(text) {
             Ok(None) => read.touched = Instant::now(),
             Ok(Some(whole)) => {
-                state.read = None;
-                state.answer = Some((id, Ok(whole)));
-                self.answered.notify_all();
+                if state.ticket.accept_reply(id) {
+                    state.read = None;
+                    state.answer = Some((id, Ok(whole)));
+                    self.answered.notify_all();
+                }
             }
             Err(refusal) => self.give_up(state, id, refusal),
         }
@@ -149,6 +151,7 @@ impl Clipboard {
     /// The reply to read `id` is refused: that read fails with a message, and the client is
     /// told to stop sending. The partial text goes with the ticket.
     fn give_up(&self, mut state: MutexGuard<'_, State>, id: u64, refusal: Refusal) {
+        let _ = state.ticket.abort_read();
         state.read = None;
         state.cancel = Some(id);
         state.answer = Some((
@@ -177,7 +180,7 @@ impl Clipboard {
     }
     pub(crate) fn reply(&self, id: u64, result: Reply) -> io::Result<()> {
         let mut state = self.state()?;
-        if state.read.as_ref().is_some_and(|r| r.id == id) {
+        if state.ticket.accept_reply(id) {
             state.read = None;
             state.answer = Some((id, result)); /* a timed-out worker never takes it */
             self.answered.notify_all();
@@ -187,6 +190,7 @@ impl Clipboard {
     pub(crate) fn close(&self) -> io::Result<()> {
         let mut state = self.state()?;
         state.closed = true;
+        let _ = state.ticket.abort_read();
         state.read = None;
         state.cancel = None;
         state.refused = None;
@@ -216,14 +220,13 @@ impl Clipboard {
             if !state.can_read {
                 return Ok(Err(ClipboardError::Unavailable));
             }
-            if state.read.is_some() {
+            if state.ticket.pending().is_some() {
                 return Err(io::Error::other("clipboard read already pending"));
             }
             let id = state
-                .last
-                .checked_add(1)
+                .ticket
+                .begin_read()
                 .ok_or_else(|| io::Error::other("clipboard IDs exhausted"))?;
-            state.last = id;
             state.answer = None;
             state.read = Some(Read {
                 id,
@@ -269,6 +272,7 @@ impl Clipboard {
         };
         let mut stopped = false;
         if state.read.as_ref().is_some_and(|r| r.id == id) {
+            let _ = state.ticket.abort_read();
             state.read = None;
             // Still unanswered: a client that is sending the reply is told to stop.
             if state.chunks && !state.closed && outcome.is_err() {

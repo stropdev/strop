@@ -215,10 +215,26 @@ pub struct Agreed {
 
 /// The one rule of the handshake, run by both sides over the same two `Hello`s: the highest
 /// common protocol, intersected capabilities, and narrower color depth, or a `Bye(Mismatch)`
-/// naming both ranges and versions and which side is older.
+/// naming both ranges and versions and which side is older. Lowered through
+/// `strop_kernel::bridge::negotiate` (`BRIDGE-3`, #514).
 pub fn negotiate(local: &Hello, peer: &Hello) -> Result<Agreed, Bye> {
-    let protocol = local.protocol.min(peer.protocol);
-    if protocol < local.lowest || protocol < peer.lowest {
+    let known_mask = Capability::bits_of(&Capability::ALL);
+    let Some(agreed) = strop_kernel::bridge::negotiate(
+        strop_kernel::bridge::HelloCaps {
+            protocol: local.protocol,
+            lowest: local.lowest,
+            cap_bits: local.cap_bits,
+            color_depth: local.color_depth.to_u8(),
+        },
+        strop_kernel::bridge::HelloCaps {
+            protocol: peer.protocol,
+            lowest: peer.lowest,
+            cap_bits: peer.cap_bits,
+            color_depth: peer.color_depth.to_u8(),
+        },
+        known_mask,
+    ) else {
+        let protocol = local.protocol.min(peer.protocol);
         let older = if local.protocol == protocol {
             "this side is the older one"
         } else {
@@ -237,11 +253,11 @@ pub fn negotiate(local: &Hello, peer: &Hello) -> Result<Agreed, Bye> {
                 peer.strop_version,
             ),
         ));
-    }
+    };
     Ok(Agreed {
-        protocol,
-        capabilities: Capability::from_bits(local.cap_bits & peer.cap_bits),
-        color_depth: local.color_depth.narrower(peer.color_depth),
+        protocol: agreed.protocol,
+        capabilities: Capability::from_bits(agreed.cap_bits),
+        color_depth: ColorDepth::from_u8(agreed.color_depth).unwrap_or(ColorDepth::TrueColor),
     })
 }
 
@@ -362,7 +378,7 @@ pub struct StyledSpan {
 
 /// Resolved styled span used inside `frames::Grid` and `frames::Mirror` (independent of any
 /// single frame's style table). Empty `text` is a blank RLE run of `cell_width` spaces.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct CellSpan {
     pub style: StyleEntry,
     pub cell_width: u16,

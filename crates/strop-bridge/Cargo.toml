@@ -13,6 +13,7 @@ mutant-early-flight = []
 mutant-frame-seq-stuck = []
 
 [dependencies]
+strop-kernel = { path = "../strop-kernel" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tauten.workspace = true

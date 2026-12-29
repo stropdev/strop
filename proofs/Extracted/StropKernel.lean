@@ -1062,6 +1062,1248 @@ def boundary.deepest
   := do
   boundary.deepest_loop path roots none 0#usize
 
+/-- [strop_kernel::bridge::FRAME_CAP]
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 19:0-19:31
+    Visibility: public -/
+@[global_simps, irreducible] def bridge.FRAME_CAP : Std.Usize := 8#usize
+
+/-- [strop_kernel::bridge::BYTE_BUDGET]
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 21:0-21:38
+    Visibility: public -/
+@[global_simps, irreducible] def bridge.BYTE_BUDGET : Std.Usize := 32768#usize
+
+/-- [strop_kernel::bridge::HelloCaps]
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 25:0-30:1
+    Visibility: public -/
+structure bridge.HelloCaps where
+  protocol : Std.U32
+  lowest : Std.U32
+  cap_bits : Std.U64
+  color_depth : Std.U8
+
+/-- [strop_kernel::bridge::{impl core::clone::Clone for strop_kernel::bridge::HelloCaps}::clone]:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 24:9-24:14
+    Visibility: public -/
+def bridge.HelloCaps.Insts.CoreCloneClone.clone
+  (self : bridge.HelloCaps) : Result bridge.HelloCaps := do
+  ok self
+
+/-- Trait implementation: [strop_kernel::bridge::{impl core::clone::Clone for strop_kernel::bridge::HelloCaps}]
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 24:9-24:14 -/
+@[reducible]
+def bridge.HelloCaps.Insts.CoreCloneClone : core.clone.Clone bridge.HelloCaps
+  := {
+  clone := bridge.HelloCaps.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [strop_kernel::bridge::{impl core::marker::Copy for strop_kernel::bridge::HelloCaps}]
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 24:16-24:20 -/
+@[reducible]
+def bridge.HelloCaps.Insts.CoreMarkerCopy : core.marker.Copy bridge.HelloCaps
+  := {
+  cloneInst := bridge.HelloCaps.Insts.CoreCloneClone
+}
+
+/-- [strop_kernel::bridge::{impl core::fmt::Debug for strop_kernel::bridge::HelloCaps}::fmt]:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 24:22-24:27
+    Visibility: public -/
+def bridge.HelloCaps.Insts.CoreFmtDebug.fmt
+  (self : bridge.HelloCaps) (f : core.fmt.Formatter) :
+  Result ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
+  := do
+  let dyn := Dyn.mk _ core.fmt.DebugU32 self.protocol
+  let dyn1 := Dyn.mk _ core.fmt.DebugU32 self.lowest
+  let dyn2 := Dyn.mk _ core.fmt.DebugU64 self.cap_bits
+  let dyn3 := Dyn.mk _ (core.fmt.DebugShared core.fmt.DebugU8) self.color_depth
+  core.fmt.Formatter.debug_struct_field4_finish f (toStr "HelloCaps") (toStr
+    "protocol") dyn (toStr "lowest") dyn1 (toStr "cap_bits") dyn2 (toStr
+    "color_depth") dyn3
+
+/-- Trait implementation: [strop_kernel::bridge::{impl core::fmt::Debug for strop_kernel::bridge::HelloCaps}]
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 24:22-24:27 -/
+@[reducible]
+def bridge.HelloCaps.Insts.CoreFmtDebug : core.fmt.Debug bridge.HelloCaps := {
+  fmt := bridge.HelloCaps.Insts.CoreFmtDebug.fmt
+}
+
+/-- Trait implementation: [strop_kernel::bridge::{impl core::marker::StructuralPartialEq for strop_kernel::bridge::HelloCaps}]
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 24:29-24:38 -/
+@[reducible]
+def bridge.HelloCaps.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq bridge.HelloCaps := {
+}
+
+/-- [strop_kernel::bridge::{impl core::cmp::PartialEq<strop_kernel::bridge::HelloCaps> for strop_kernel::bridge::HelloCaps}::eq]:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 24:29-24:38
+    Visibility: public -/
+def bridge.HelloCaps.Insts.CoreCmpPartialEqHelloCaps.eq
+  (self : bridge.HelloCaps) (other : bridge.HelloCaps) : Result Bool := do
+  if self.protocol = other.protocol
+  then
+    if self.lowest = other.lowest
+    then
+      if self.cap_bits = other.cap_bits
+      then ok (self.color_depth = other.color_depth)
+      else ok false
+    else ok false
+  else ok false
+
+/-- Trait implementation: [strop_kernel::bridge::{impl core::cmp::PartialEq<strop_kernel::bridge::HelloCaps> for strop_kernel::bridge::HelloCaps}]
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 24:29-24:38 -/
+@[reducible]
+def bridge.HelloCaps.Insts.CoreCmpPartialEqHelloCaps : core.cmp.PartialEq
+  bridge.HelloCaps bridge.HelloCaps := {
+  eq := bridge.HelloCaps.Insts.CoreCmpPartialEqHelloCaps.eq
+}
+
+/-- [strop_kernel::bridge::{impl core::cmp::Eq for strop_kernel::bridge::HelloCaps}::assert_fields_are_eq]:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 24:40-24:42
+    Visibility: public -/
+def bridge.HelloCaps.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : bridge.HelloCaps) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [strop_kernel::bridge::{impl core::cmp::Eq for strop_kernel::bridge::HelloCaps}]
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 24:40-24:42 -/
+@[reducible]
+def bridge.HelloCaps.Insts.CoreCmpEq : core.cmp.Eq bridge.HelloCaps := {
+  partialEqInst := bridge.HelloCaps.Insts.CoreCmpPartialEqHelloCaps
+  assert_fields_are_eq := bridge.HelloCaps.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
+/-- [strop_kernel::bridge::AgreedCaps]
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 34:0-38:1
+    Visibility: public -/
+structure bridge.AgreedCaps where
+  protocol : Std.U32
+  cap_bits : Std.U64
+  color_depth : Std.U8
+
+/-- [strop_kernel::bridge::{impl core::clone::Clone for strop_kernel::bridge::AgreedCaps}::clone]:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 33:9-33:14
+    Visibility: public -/
+def bridge.AgreedCaps.Insts.CoreCloneClone.clone
+  (self : bridge.AgreedCaps) : Result bridge.AgreedCaps := do
+  ok self
+
+/-- Trait implementation: [strop_kernel::bridge::{impl core::clone::Clone for strop_kernel::bridge::AgreedCaps}]
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 33:9-33:14 -/
+@[reducible]
+def bridge.AgreedCaps.Insts.CoreCloneClone : core.clone.Clone bridge.AgreedCaps
+  := {
+  clone := bridge.AgreedCaps.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [strop_kernel::bridge::{impl core::marker::Copy for strop_kernel::bridge::AgreedCaps}]
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 33:16-33:20 -/
+@[reducible]
+def bridge.AgreedCaps.Insts.CoreMarkerCopy : core.marker.Copy bridge.AgreedCaps
+  := {
+  cloneInst := bridge.AgreedCaps.Insts.CoreCloneClone
+}
+
+/-- [strop_kernel::bridge::{impl core::fmt::Debug for strop_kernel::bridge::AgreedCaps}::fmt]:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 33:22-33:27
+    Visibility: public -/
+def bridge.AgreedCaps.Insts.CoreFmtDebug.fmt
+  (self : bridge.AgreedCaps) (f : core.fmt.Formatter) :
+  Result ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
+  := do
+  let dyn := Dyn.mk _ core.fmt.DebugU32 self.protocol
+  let dyn1 := Dyn.mk _ core.fmt.DebugU64 self.cap_bits
+  let dyn2 := Dyn.mk _ (core.fmt.DebugShared core.fmt.DebugU8) self.color_depth
+  core.fmt.Formatter.debug_struct_field3_finish f (toStr "AgreedCaps") (toStr
+    "protocol") dyn (toStr "cap_bits") dyn1 (toStr "color_depth") dyn2
+
+/-- Trait implementation: [strop_kernel::bridge::{impl core::fmt::Debug for strop_kernel::bridge::AgreedCaps}]
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 33:22-33:27 -/
+@[reducible]
+def bridge.AgreedCaps.Insts.CoreFmtDebug : core.fmt.Debug bridge.AgreedCaps
+  := {
+  fmt := bridge.AgreedCaps.Insts.CoreFmtDebug.fmt
+}
+
+/-- Trait implementation: [strop_kernel::bridge::{impl core::marker::StructuralPartialEq for strop_kernel::bridge::AgreedCaps}]
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 33:29-33:38 -/
+@[reducible]
+def bridge.AgreedCaps.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq bridge.AgreedCaps := {
+}
+
+/-- [strop_kernel::bridge::{impl core::cmp::PartialEq<strop_kernel::bridge::AgreedCaps> for strop_kernel::bridge::AgreedCaps}::eq]:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 33:29-33:38
+    Visibility: public -/
+def bridge.AgreedCaps.Insts.CoreCmpPartialEqAgreedCaps.eq
+  (self : bridge.AgreedCaps) (other : bridge.AgreedCaps) : Result Bool := do
+  if self.protocol = other.protocol
+  then
+    if self.cap_bits = other.cap_bits
+    then ok (self.color_depth = other.color_depth)
+    else ok false
+  else ok false
+
+/-- Trait implementation: [strop_kernel::bridge::{impl core::cmp::PartialEq<strop_kernel::bridge::AgreedCaps> for strop_kernel::bridge::AgreedCaps}]
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 33:29-33:38 -/
+@[reducible]
+def bridge.AgreedCaps.Insts.CoreCmpPartialEqAgreedCaps : core.cmp.PartialEq
+  bridge.AgreedCaps bridge.AgreedCaps := {
+  eq := bridge.AgreedCaps.Insts.CoreCmpPartialEqAgreedCaps.eq
+}
+
+/-- [strop_kernel::bridge::{impl core::cmp::Eq for strop_kernel::bridge::AgreedCaps}::assert_fields_are_eq]:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 33:40-33:42
+    Visibility: public -/
+def bridge.AgreedCaps.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : bridge.AgreedCaps) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [strop_kernel::bridge::{impl core::cmp::Eq for strop_kernel::bridge::AgreedCaps}]
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 33:40-33:42 -/
+@[reducible]
+def bridge.AgreedCaps.Insts.CoreCmpEq : core.cmp.Eq bridge.AgreedCaps := {
+  partialEqInst := bridge.AgreedCaps.Insts.CoreCmpPartialEqAgreedCaps
+  assert_fields_are_eq :=
+    bridge.AgreedCaps.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
+/-- [strop_kernel::bridge::InFlight]
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 42:0-45:1
+    Visibility: public -/
+structure bridge.InFlight where
+  seq : Std.U64
+  bytes : Std.Usize
+
+/-- [strop_kernel::bridge::{impl core::clone::Clone for strop_kernel::bridge::InFlight}::clone]:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 41:9-41:14
+    Visibility: public -/
+def bridge.InFlight.Insts.CoreCloneClone.clone
+  (self : bridge.InFlight) : Result bridge.InFlight := do
+  ok self
+
+/-- Trait implementation: [strop_kernel::bridge::{impl core::clone::Clone for strop_kernel::bridge::InFlight}]
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 41:9-41:14 -/
+@[reducible]
+def bridge.InFlight.Insts.CoreCloneClone : core.clone.Clone bridge.InFlight
+  := {
+  clone := bridge.InFlight.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [strop_kernel::bridge::{impl core::marker::Copy for strop_kernel::bridge::InFlight}]
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 41:16-41:20 -/
+@[reducible]
+def bridge.InFlight.Insts.CoreMarkerCopy : core.marker.Copy bridge.InFlight
+  := {
+  cloneInst := bridge.InFlight.Insts.CoreCloneClone
+}
+
+/-- [strop_kernel::bridge::{impl core::fmt::Debug for strop_kernel::bridge::InFlight}::fmt]:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 41:22-41:27
+    Visibility: public -/
+def bridge.InFlight.Insts.CoreFmtDebug.fmt
+  (self : bridge.InFlight) (f : core.fmt.Formatter) :
+  Result ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
+  := do
+  let dyn := Dyn.mk _ core.fmt.DebugU64 self.seq
+  let dyn1 := Dyn.mk _ (core.fmt.DebugShared core.fmt.DebugUsize) self.bytes
+  core.fmt.Formatter.debug_struct_field2_finish f (toStr "InFlight") (toStr
+    "seq") dyn (toStr "bytes") dyn1
+
+/-- Trait implementation: [strop_kernel::bridge::{impl core::fmt::Debug for strop_kernel::bridge::InFlight}]
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 41:22-41:27 -/
+@[reducible]
+def bridge.InFlight.Insts.CoreFmtDebug : core.fmt.Debug bridge.InFlight := {
+  fmt := bridge.InFlight.Insts.CoreFmtDebug.fmt
+}
+
+/-- Trait implementation: [strop_kernel::bridge::{impl core::marker::StructuralPartialEq for strop_kernel::bridge::InFlight}]
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 41:29-41:38 -/
+@[reducible]
+def bridge.InFlight.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq bridge.InFlight := {
+}
+
+/-- [strop_kernel::bridge::{impl core::cmp::PartialEq<strop_kernel::bridge::InFlight> for strop_kernel::bridge::InFlight}::eq]:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 41:29-41:38
+    Visibility: public -/
+def bridge.InFlight.Insts.CoreCmpPartialEqInFlight.eq
+  (self : bridge.InFlight) (other : bridge.InFlight) : Result Bool := do
+  if self.seq = other.seq
+  then ok (self.bytes = other.bytes)
+  else ok false
+
+/-- Trait implementation: [strop_kernel::bridge::{impl core::cmp::PartialEq<strop_kernel::bridge::InFlight> for strop_kernel::bridge::InFlight}]
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 41:29-41:38 -/
+@[reducible]
+def bridge.InFlight.Insts.CoreCmpPartialEqInFlight : core.cmp.PartialEq
+  bridge.InFlight bridge.InFlight := {
+  eq := bridge.InFlight.Insts.CoreCmpPartialEqInFlight.eq
+}
+
+/-- [strop_kernel::bridge::{impl core::cmp::Eq for strop_kernel::bridge::InFlight}::assert_fields_are_eq]:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 41:40-41:42
+    Visibility: public -/
+def bridge.InFlight.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : bridge.InFlight) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [strop_kernel::bridge::{impl core::cmp::Eq for strop_kernel::bridge::InFlight}]
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 41:40-41:42 -/
+@[reducible]
+def bridge.InFlight.Insts.CoreCmpEq : core.cmp.Eq bridge.InFlight := {
+  partialEqInst := bridge.InFlight.Insts.CoreCmpPartialEqInFlight
+  assert_fields_are_eq := bridge.InFlight.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
+/-- [strop_kernel::bridge::GridDims]
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 49:0-52:1
+    Visibility: public -/
+structure bridge.GridDims where
+  cols : Std.U16
+  rows : Std.U16
+
+/-- [strop_kernel::bridge::{impl core::clone::Clone for strop_kernel::bridge::GridDims}::clone]:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 48:9-48:14
+    Visibility: public -/
+def bridge.GridDims.Insts.CoreCloneClone.clone
+  (self : bridge.GridDims) : Result bridge.GridDims := do
+  ok self
+
+/-- Trait implementation: [strop_kernel::bridge::{impl core::clone::Clone for strop_kernel::bridge::GridDims}]
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 48:9-48:14 -/
+@[reducible]
+def bridge.GridDims.Insts.CoreCloneClone : core.clone.Clone bridge.GridDims
+  := {
+  clone := bridge.GridDims.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [strop_kernel::bridge::{impl core::marker::Copy for strop_kernel::bridge::GridDims}]
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 48:16-48:20 -/
+@[reducible]
+def bridge.GridDims.Insts.CoreMarkerCopy : core.marker.Copy bridge.GridDims
+  := {
+  cloneInst := bridge.GridDims.Insts.CoreCloneClone
+}
+
+/-- [strop_kernel::bridge::{impl core::fmt::Debug for strop_kernel::bridge::GridDims}::fmt]:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 48:22-48:27
+    Visibility: public -/
+def bridge.GridDims.Insts.CoreFmtDebug.fmt
+  (self : bridge.GridDims) (f : core.fmt.Formatter) :
+  Result ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
+  := do
+  let dyn := Dyn.mk _ core.fmt.DebugU16 self.cols
+  let dyn1 := Dyn.mk _ (core.fmt.DebugShared core.fmt.DebugU16) self.rows
+  core.fmt.Formatter.debug_struct_field2_finish f (toStr "GridDims") (toStr
+    "cols") dyn (toStr "rows") dyn1
+
+/-- Trait implementation: [strop_kernel::bridge::{impl core::fmt::Debug for strop_kernel::bridge::GridDims}]
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 48:22-48:27 -/
+@[reducible]
+def bridge.GridDims.Insts.CoreFmtDebug : core.fmt.Debug bridge.GridDims := {
+  fmt := bridge.GridDims.Insts.CoreFmtDebug.fmt
+}
+
+/-- Trait implementation: [strop_kernel::bridge::{impl core::marker::StructuralPartialEq for strop_kernel::bridge::GridDims}]
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 48:29-48:38 -/
+@[reducible]
+def bridge.GridDims.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq bridge.GridDims := {
+}
+
+/-- [strop_kernel::bridge::{impl core::cmp::PartialEq<strop_kernel::bridge::GridDims> for strop_kernel::bridge::GridDims}::eq]:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 48:29-48:38
+    Visibility: public -/
+def bridge.GridDims.Insts.CoreCmpPartialEqGridDims.eq
+  (self : bridge.GridDims) (other : bridge.GridDims) : Result Bool := do
+  if self.cols = other.cols
+  then ok (self.rows = other.rows)
+  else ok false
+
+/-- Trait implementation: [strop_kernel::bridge::{impl core::cmp::PartialEq<strop_kernel::bridge::GridDims> for strop_kernel::bridge::GridDims}]
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 48:29-48:38 -/
+@[reducible]
+def bridge.GridDims.Insts.CoreCmpPartialEqGridDims : core.cmp.PartialEq
+  bridge.GridDims bridge.GridDims := {
+  eq := bridge.GridDims.Insts.CoreCmpPartialEqGridDims.eq
+}
+
+/-- [strop_kernel::bridge::{impl core::cmp::Eq for strop_kernel::bridge::GridDims}::assert_fields_are_eq]:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 48:40-48:42
+    Visibility: public -/
+def bridge.GridDims.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : bridge.GridDims) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [strop_kernel::bridge::{impl core::cmp::Eq for strop_kernel::bridge::GridDims}]
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 48:40-48:42 -/
+@[reducible]
+def bridge.GridDims.Insts.CoreCmpEq : core.cmp.Eq bridge.GridDims := {
+  partialEqInst := bridge.GridDims.Insts.CoreCmpPartialEqGridDims
+  assert_fields_are_eq := bridge.GridDims.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
+/-- [strop_kernel::bridge::FrameHeader]
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 56:0-61:1
+    Visibility: public -/
+structure bridge.FrameHeader where
+  seq : Std.U64
+  dims : bridge.GridDims
+  full : Bool
+  carried_rows : Std.Usize
+
+/-- [strop_kernel::bridge::{impl core::clone::Clone for strop_kernel::bridge::FrameHeader}::clone]:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 55:9-55:14
+    Visibility: public -/
+def bridge.FrameHeader.Insts.CoreCloneClone.clone
+  (self : bridge.FrameHeader) : Result bridge.FrameHeader := do
+  ok self
+
+/-- Trait implementation: [strop_kernel::bridge::{impl core::clone::Clone for strop_kernel::bridge::FrameHeader}]
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 55:9-55:14 -/
+@[reducible]
+def bridge.FrameHeader.Insts.CoreCloneClone : core.clone.Clone
+  bridge.FrameHeader := {
+  clone := bridge.FrameHeader.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [strop_kernel::bridge::{impl core::marker::Copy for strop_kernel::bridge::FrameHeader}]
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 55:16-55:20 -/
+@[reducible]
+def bridge.FrameHeader.Insts.CoreMarkerCopy : core.marker.Copy
+  bridge.FrameHeader := {
+  cloneInst := bridge.FrameHeader.Insts.CoreCloneClone
+}
+
+/-- [strop_kernel::bridge::{impl core::fmt::Debug for strop_kernel::bridge::FrameHeader}::fmt]:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 55:22-55:27
+    Visibility: public -/
+def bridge.FrameHeader.Insts.CoreFmtDebug.fmt
+  (self : bridge.FrameHeader) (f : core.fmt.Formatter) :
+  Result ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
+  := do
+  let dyn := Dyn.mk _ core.fmt.DebugU64 self.seq
+  let dyn1 := Dyn.mk _ bridge.GridDims.Insts.CoreFmtDebug self.dims
+  let dyn2 := Dyn.mk _ core.fmt.DebugBool self.full
+  let dyn3 :=
+    Dyn.mk _ (core.fmt.DebugShared core.fmt.DebugUsize) self.carried_rows
+  core.fmt.Formatter.debug_struct_field4_finish f (toStr "FrameHeader") (toStr
+    "seq") dyn (toStr "dims") dyn1 (toStr "full") dyn2 (toStr "carried_rows")
+    dyn3
+
+/-- Trait implementation: [strop_kernel::bridge::{impl core::fmt::Debug for strop_kernel::bridge::FrameHeader}]
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 55:22-55:27 -/
+@[reducible]
+def bridge.FrameHeader.Insts.CoreFmtDebug : core.fmt.Debug bridge.FrameHeader
+  := {
+  fmt := bridge.FrameHeader.Insts.CoreFmtDebug.fmt
+}
+
+/-- Trait implementation: [strop_kernel::bridge::{impl core::marker::StructuralPartialEq for strop_kernel::bridge::FrameHeader}]
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 55:29-55:38 -/
+@[reducible]
+def bridge.FrameHeader.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq bridge.FrameHeader := {
+}
+
+/-- [strop_kernel::bridge::{impl core::cmp::PartialEq<strop_kernel::bridge::FrameHeader> for strop_kernel::bridge::FrameHeader}::eq]:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 55:29-55:38
+    Visibility: public -/
+def bridge.FrameHeader.Insts.CoreCmpPartialEqFrameHeader.eq
+  (self : bridge.FrameHeader) (other : bridge.FrameHeader) : Result Bool := do
+  if self.seq = other.seq
+  then
+    if self.full = other.full
+    then
+      let b ←
+        bridge.GridDims.Insts.CoreCmpPartialEqGridDims.eq self.dims other.dims
+      if b
+      then ok (self.carried_rows = other.carried_rows)
+      else ok false
+    else ok false
+  else ok false
+
+/-- Trait implementation: [strop_kernel::bridge::{impl core::cmp::PartialEq<strop_kernel::bridge::FrameHeader> for strop_kernel::bridge::FrameHeader}]
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 55:29-55:38 -/
+@[reducible]
+def bridge.FrameHeader.Insts.CoreCmpPartialEqFrameHeader : core.cmp.PartialEq
+  bridge.FrameHeader bridge.FrameHeader := {
+  eq := bridge.FrameHeader.Insts.CoreCmpPartialEqFrameHeader.eq
+}
+
+/-- [strop_kernel::bridge::{impl core::cmp::Eq for strop_kernel::bridge::FrameHeader}::assert_fields_are_eq]:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 55:40-55:42
+    Visibility: public -/
+def bridge.FrameHeader.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : bridge.FrameHeader) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [strop_kernel::bridge::{impl core::cmp::Eq for strop_kernel::bridge::FrameHeader}]
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 55:40-55:42 -/
+@[reducible]
+def bridge.FrameHeader.Insts.CoreCmpEq : core.cmp.Eq bridge.FrameHeader := {
+  partialEqInst := bridge.FrameHeader.Insts.CoreCmpPartialEqFrameHeader
+  assert_fields_are_eq :=
+    bridge.FrameHeader.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
+/-- [strop_kernel::bridge::RowUpdate]
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 65:0-68:1
+    Visibility: public -/
+structure bridge.RowUpdate where
+  row : Std.Usize
+  id : Std.U64
+
+/-- [strop_kernel::bridge::{impl core::clone::Clone for strop_kernel::bridge::RowUpdate}::clone]:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 64:9-64:14
+    Visibility: public -/
+def bridge.RowUpdate.Insts.CoreCloneClone.clone
+  (self : bridge.RowUpdate) : Result bridge.RowUpdate := do
+  ok self
+
+/-- Trait implementation: [strop_kernel::bridge::{impl core::clone::Clone for strop_kernel::bridge::RowUpdate}]
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 64:9-64:14 -/
+@[reducible]
+def bridge.RowUpdate.Insts.CoreCloneClone : core.clone.Clone bridge.RowUpdate
+  := {
+  clone := bridge.RowUpdate.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [strop_kernel::bridge::{impl core::marker::Copy for strop_kernel::bridge::RowUpdate}]
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 64:16-64:20 -/
+@[reducible]
+def bridge.RowUpdate.Insts.CoreMarkerCopy : core.marker.Copy bridge.RowUpdate
+  := {
+  cloneInst := bridge.RowUpdate.Insts.CoreCloneClone
+}
+
+/-- [strop_kernel::bridge::{impl core::fmt::Debug for strop_kernel::bridge::RowUpdate}::fmt]:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 64:22-64:27
+    Visibility: public -/
+def bridge.RowUpdate.Insts.CoreFmtDebug.fmt
+  (self : bridge.RowUpdate) (f : core.fmt.Formatter) :
+  Result ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
+  := do
+  let dyn := Dyn.mk _ core.fmt.DebugUsize self.row
+  let dyn1 := Dyn.mk _ (core.fmt.DebugShared core.fmt.DebugU64) self.id
+  core.fmt.Formatter.debug_struct_field2_finish f (toStr "RowUpdate") (toStr
+    "row") dyn (toStr "id") dyn1
+
+/-- Trait implementation: [strop_kernel::bridge::{impl core::fmt::Debug for strop_kernel::bridge::RowUpdate}]
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 64:22-64:27 -/
+@[reducible]
+def bridge.RowUpdate.Insts.CoreFmtDebug : core.fmt.Debug bridge.RowUpdate := {
+  fmt := bridge.RowUpdate.Insts.CoreFmtDebug.fmt
+}
+
+/-- Trait implementation: [strop_kernel::bridge::{impl core::marker::StructuralPartialEq for strop_kernel::bridge::RowUpdate}]
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 64:29-64:38 -/
+@[reducible]
+def bridge.RowUpdate.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq bridge.RowUpdate := {
+}
+
+/-- [strop_kernel::bridge::{impl core::cmp::PartialEq<strop_kernel::bridge::RowUpdate> for strop_kernel::bridge::RowUpdate}::eq]:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 64:29-64:38
+    Visibility: public -/
+def bridge.RowUpdate.Insts.CoreCmpPartialEqRowUpdate.eq
+  (self : bridge.RowUpdate) (other : bridge.RowUpdate) : Result Bool := do
+  if self.id = other.id
+  then ok (self.row = other.row)
+  else ok false
+
+/-- Trait implementation: [strop_kernel::bridge::{impl core::cmp::PartialEq<strop_kernel::bridge::RowUpdate> for strop_kernel::bridge::RowUpdate}]
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 64:29-64:38 -/
+@[reducible]
+def bridge.RowUpdate.Insts.CoreCmpPartialEqRowUpdate : core.cmp.PartialEq
+  bridge.RowUpdate bridge.RowUpdate := {
+  eq := bridge.RowUpdate.Insts.CoreCmpPartialEqRowUpdate.eq
+}
+
+/-- [strop_kernel::bridge::{impl core::cmp::Eq for strop_kernel::bridge::RowUpdate}::assert_fields_are_eq]:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 64:40-64:42
+    Visibility: public -/
+def bridge.RowUpdate.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : bridge.RowUpdate) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [strop_kernel::bridge::{impl core::cmp::Eq for strop_kernel::bridge::RowUpdate}]
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 64:40-64:42 -/
+@[reducible]
+def bridge.RowUpdate.Insts.CoreCmpEq : core.cmp.Eq bridge.RowUpdate := {
+  partialEqInst := bridge.RowUpdate.Insts.CoreCmpPartialEqRowUpdate
+  assert_fields_are_eq := bridge.RowUpdate.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
+/-- [strop_kernel::bridge::ClipboardTicket]
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 73:0-76:1
+    Visibility: public -/
+structure bridge.ClipboardTicket where
+  last_id : Std.U64
+  pending : Option Std.U64
+
+/-- [strop_kernel::bridge::{impl core::clone::Clone for strop_kernel::bridge::ClipboardTicket}::clone]:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 72:9-72:14
+    Visibility: public -/
+def bridge.ClipboardTicket.Insts.CoreCloneClone.clone
+  (self : bridge.ClipboardTicket) : Result bridge.ClipboardTicket := do
+  ok self
+
+/-- Trait implementation: [strop_kernel::bridge::{impl core::clone::Clone for strop_kernel::bridge::ClipboardTicket}]
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 72:9-72:14 -/
+@[reducible]
+def bridge.ClipboardTicket.Insts.CoreCloneClone : core.clone.Clone
+  bridge.ClipboardTicket := {
+  clone := bridge.ClipboardTicket.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [strop_kernel::bridge::{impl core::marker::Copy for strop_kernel::bridge::ClipboardTicket}]
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 72:16-72:20 -/
+@[reducible]
+def bridge.ClipboardTicket.Insts.CoreMarkerCopy : core.marker.Copy
+  bridge.ClipboardTicket := {
+  cloneInst := bridge.ClipboardTicket.Insts.CoreCloneClone
+}
+
+/-- [strop_kernel::bridge::{impl core::fmt::Debug for strop_kernel::bridge::ClipboardTicket}::fmt]:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 72:22-72:27
+    Visibility: public -/
+def bridge.ClipboardTicket.Insts.CoreFmtDebug.fmt
+  (self : bridge.ClipboardTicket) (f : core.fmt.Formatter) :
+  Result ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
+  := do
+  let dyn := Dyn.mk _ core.fmt.DebugU64 self.last_id
+  let dyn1 :=
+    Dyn.mk _ (core.fmt.DebugShared (core.option.Option.Insts.CoreFmtDebug
+      core.fmt.DebugU64)) self.pending
+  core.fmt.Formatter.debug_struct_field2_finish f (toStr "ClipboardTicket")
+    (toStr "last_id") dyn (toStr "pending") dyn1
+
+/-- Trait implementation: [strop_kernel::bridge::{impl core::fmt::Debug for strop_kernel::bridge::ClipboardTicket}]
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 72:22-72:27 -/
+@[reducible]
+def bridge.ClipboardTicket.Insts.CoreFmtDebug : core.fmt.Debug
+  bridge.ClipboardTicket := {
+  fmt := bridge.ClipboardTicket.Insts.CoreFmtDebug.fmt
+}
+
+/-- Trait implementation: [strop_kernel::bridge::{impl core::marker::StructuralPartialEq for strop_kernel::bridge::ClipboardTicket}]
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 72:29-72:38 -/
+@[reducible]
+def bridge.ClipboardTicket.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq bridge.ClipboardTicket := {
+}
+
+/-- [strop_kernel::bridge::{impl core::cmp::PartialEq<strop_kernel::bridge::ClipboardTicket> for strop_kernel::bridge::ClipboardTicket}::eq]:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 72:29-72:38
+    Visibility: public -/
+def bridge.ClipboardTicket.Insts.CoreCmpPartialEqClipboardTicket.eq
+  (self : bridge.ClipboardTicket) (other : bridge.ClipboardTicket) :
+  Result Bool
+  := do
+  if self.last_id = other.last_id
+  then
+    core.option.Option.Insts.CoreCmpPartialEqOption.eq core.cmp.PartialEqU64
+      self.pending other.pending
+  else ok false
+
+/-- Trait implementation: [strop_kernel::bridge::{impl core::cmp::PartialEq<strop_kernel::bridge::ClipboardTicket> for strop_kernel::bridge::ClipboardTicket}]
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 72:29-72:38 -/
+@[reducible]
+def bridge.ClipboardTicket.Insts.CoreCmpPartialEqClipboardTicket :
+  core.cmp.PartialEq bridge.ClipboardTicket bridge.ClipboardTicket := {
+  eq := bridge.ClipboardTicket.Insts.CoreCmpPartialEqClipboardTicket.eq
+}
+
+/-- [strop_kernel::bridge::{impl core::cmp::Eq for strop_kernel::bridge::ClipboardTicket}::assert_fields_are_eq]:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 72:40-72:42
+    Visibility: public -/
+def bridge.ClipboardTicket.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : bridge.ClipboardTicket) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [strop_kernel::bridge::{impl core::cmp::Eq for strop_kernel::bridge::ClipboardTicket}]
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 72:40-72:42 -/
+@[reducible]
+def bridge.ClipboardTicket.Insts.CoreCmpEq : core.cmp.Eq bridge.ClipboardTicket
+  := {
+  partialEqInst := bridge.ClipboardTicket.Insts.CoreCmpPartialEqClipboardTicket
+  assert_fields_are_eq :=
+    bridge.ClipboardTicket.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
+/-- [strop_kernel::bridge::negotiate]:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 82:0-102:1
+    Visibility: public -/
+def bridge.negotiate
+  («local» : bridge.HelloCaps) (peer : bridge.HelloCaps)
+  (known_caps_mask : Std.U64) :
+  Result (Option bridge.AgreedCaps)
+  := do
+  let protocol ←
+    if «local».protocol <= peer.protocol
+    then ok «local».protocol
+    else ok peer.protocol
+  if protocol < «local».lowest
+  then ok none
+  else
+    if protocol < peer.lowest
+    then ok none
+    else
+      let i ← lift («local».cap_bits &&& peer.cap_bits)
+      let cap_bits ← lift (i &&& known_caps_mask)
+      if «local».color_depth >= peer.color_depth
+      then
+        ok (some { protocol, cap_bits, color_depth := «local».color_depth })
+      else ok (some { protocol, cap_bits, color_depth := peer.color_depth })
+
+/-- [strop_kernel::bridge::can_send]:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 107:0-112:1
+    Visibility: public -/
+def bridge.can_send
+  (in_flight_count : Std.Usize) (in_flight_bytes : Std.Usize) :
+  Result Bool
+  := do
+  if in_flight_count = 0#usize
+  then ok true
+  else
+    if in_flight_count < bridge.FRAME_CAP
+    then ok (in_flight_bytes < bridge.BYTE_BUDGET)
+    else ok false
+
+/-- [strop_kernel::bridge::next_seq]:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 116:0-122:1
+    Visibility: public -/
+def bridge.next_seq (seq : Std.U64) : Result (Option Std.U64) := do
+  if seq = core.num.U64.MAX
+  then ok none
+  else let i ← seq + 1#u64
+       ok (some i)
+
+/-- [strop_kernel::bridge::ack_release]: loop body 0:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 140:4-147:5
+    Visibility: public -/
+@[rust_loop_body]
+def bridge.ack_release_loop.body
+  (ack : Std.U64) (in_flight : Slice bridge.InFlight) (dropped : Std.Usize)
+  (bytes : Std.Usize) :
+  Result (ControlFlow (Std.Usize × Std.Usize) (Std.Usize × Std.Usize))
+  := do
+  let i := Slice.len in_flight
+  if dropped < i
+  then
+    let «if» ← Slice.index_usize in_flight dropped
+    if «if».seq <= ack
+    then
+      let bytes1 ← lift (core.num.Usize.saturating_sub bytes «if».bytes)
+      let dropped1 ← dropped + 1#usize
+      ok (cont (dropped1, bytes1))
+    else ok (done (dropped, bytes))
+  else ok (done (dropped, bytes))
+
+/-- [strop_kernel::bridge::ack_release]: loop 0:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 140:4-147:5
+    Visibility: public -/
+@[rust_loop]
+def bridge.ack_release_loop
+  (ack : Std.U64) (in_flight : Slice bridge.InFlight) (dropped : Std.Usize)
+  (bytes : Std.Usize) :
+  Result (Std.Usize × Std.Usize)
+  := do
+  loop
+    (fun (dropped1, bytes1) => bridge.ack_release_loop.body ack in_flight
+      dropped1 bytes1)
+    (dropped, bytes)
+
+/-- [strop_kernel::bridge::ack_release]:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 129:0-149:1
+    Visibility: public -/
+def bridge.ack_release
+  (seq : Std.U64) (ack : Std.U64) (in_flight : Slice bridge.InFlight)
+  (in_flight_bytes : Std.Usize) :
+  Result (Option (Std.Usize × Std.Usize))
+  := do
+  if ack = 0#u64
+  then ok none
+  else
+    if ack > seq
+    then ok none
+    else
+      let (dropped, bytes) ←
+        bridge.ack_release_loop ack in_flight 0#usize in_flight_bytes
+      ok (some (dropped, bytes))
+
+/-- [strop_kernel::bridge::frame_is_full]:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 153:0-163:1
+    Visibility: public -/
+def bridge.frame_is_full
+  (has_base : Bool) (full_requested : Bool) (base_dims : bridge.GridDims)
+  (next_dims : bridge.GridDims) :
+  Result Bool
+  := do
+  if has_base
+  then
+    if full_requested
+    then ok true
+    else
+      if base_dims.cols != next_dims.cols
+      then ok true
+      else ok (base_dims.rows != next_dims.rows)
+  else ok true
+
+/-- [strop_kernel::bridge::validate_frame_header]:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 167:0-189:1
+    Visibility: public -/
+def bridge.validate_frame_header
+  (last_seq : Std.U64) (cur_dims : bridge.GridDims)
+  (header : bridge.FrameHeader) (max_cells : Std.U32) :
+  Result Bool
+  := do
+  if last_seq = core.num.U64.MAX
+  then ok false
+  else
+    let i ← last_seq + 1#u64
+    if header.seq != i
+    then ok false
+    else
+      if header.dims.cols = 0#u16
+      then ok false
+      else
+        if header.dims.rows = 0#u16
+        then ok false
+        else
+          let i1 ← lift (UScalar.cast .U32 header.dims.cols)
+          let i2 ← lift (UScalar.cast .U32 header.dims.rows)
+          let cells ← i1 * i2
+          if cells > max_cells
+          then ok false
+          else
+            if cur_dims.cols != header.dims.cols
+            then
+              let i3 ← lift (UScalar.cast .Usize header.dims.rows)
+              if header.carried_rows != i3
+              then ok false
+              else ok true
+            else
+              if cur_dims.rows != header.dims.rows
+              then
+                let i3 ← lift (UScalar.cast .Usize header.dims.rows)
+                if header.carried_rows != i3
+                then ok false
+                else ok true
+              else
+                if header.full
+                then
+                  let i3 ← lift (UScalar.cast .Usize header.dims.rows)
+                  if header.carried_rows != i3
+                  then ok false
+                  else ok true
+                else ok true
+
+/-- [strop_kernel::bridge::push_all_rows]: loop body 0:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 193:4-199:5 -/
+@[rust_loop_body]
+def bridge.push_all_rows_loop.body
+  (next : Slice Std.U64) (out : alloc.vec.Vec bridge.RowUpdate) (i : Std.Usize)
+  :
+  Result (ControlFlow ((alloc.vec.Vec bridge.RowUpdate) × Std.Usize)
+    (alloc.vec.Vec bridge.RowUpdate))
+  := do
+  let i1 := Slice.len next
+  if i < i1
+  then
+    let i2 ← Slice.index_usize next i
+    let out1 ←
+      alloc.vec.Vec.push out ({ row := i, id := i2 } : bridge.RowUpdate)
+    let i3 ← i + 1#usize
+    ok (cont (out1, i3))
+  else ok (done out)
+
+/-- [strop_kernel::bridge::push_all_rows]: loop 0:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 193:4-199:5 -/
+@[rust_loop]
+def bridge.push_all_rows_loop
+  (next : Slice Std.U64) (out : alloc.vec.Vec bridge.RowUpdate) (i : Std.Usize)
+  :
+  Result (alloc.vec.Vec bridge.RowUpdate)
+  := do
+  loop
+    (fun (out1, i1) => bridge.push_all_rows_loop.body next out1 i1)
+    (out, i)
+
+/-- [strop_kernel::bridge::push_all_rows]:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 191:0-200:1 -/
+@[reducible]
+def bridge.push_all_rows
+  (next : Slice Std.U64) (out : alloc.vec.Vec bridge.RowUpdate) :
+  Result (alloc.vec.Vec bridge.RowUpdate)
+  := do
+  bridge.push_all_rows_loop next out 0#usize
+
+/-- [strop_kernel::bridge::push_changed_rows]: loop body 0:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 204:4-210:5 -/
+@[rust_loop_body]
+def bridge.push_changed_rows_loop.body
+  (base : Slice Std.U64) (next : Slice Std.U64)
+  (out : alloc.vec.Vec bridge.RowUpdate) (i : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec bridge.RowUpdate) × Std.Usize)
+    (alloc.vec.Vec bridge.RowUpdate))
+  := do
+  let i1 := Slice.len next
+  if i < i1
+  then
+    let id ← Slice.index_usize next i
+    let i2 ← Slice.index_usize base i
+    let out1 ←
+      if i2 != id
+      then alloc.vec.Vec.push out ({ row := i, id } : bridge.RowUpdate)
+      else ok out
+    let i3 ← i + 1#usize
+    ok (cont (out1, i3))
+  else ok (done out)
+
+/-- [strop_kernel::bridge::push_changed_rows]: loop 0:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 204:4-210:5 -/
+@[rust_loop]
+def bridge.push_changed_rows_loop
+  (base : Slice Std.U64) (next : Slice Std.U64)
+  (out : alloc.vec.Vec bridge.RowUpdate) (i : Std.Usize) :
+  Result (alloc.vec.Vec bridge.RowUpdate)
+  := do
+  loop
+    (fun (out1, i1) => bridge.push_changed_rows_loop.body base next out1 i1)
+    (out, i)
+
+/-- [strop_kernel::bridge::push_changed_rows]:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 202:0-211:1 -/
+@[reducible]
+def bridge.push_changed_rows
+  (base : Slice Std.U64) (next : Slice Std.U64)
+  (out : alloc.vec.Vec bridge.RowUpdate) :
+  Result (alloc.vec.Vec bridge.RowUpdate)
+  := do
+  bridge.push_changed_rows_loop base next out 0#usize
+
+/-- [strop_kernel::roomy]:
+    Source: 'crates/strop-kernel/src/lib.rs', lines 42:0-45:1 -/
+def roomy
+  (out_len : Std.Usize) (a : Std.Usize) (b : Std.Usize) : Result Bool := do
+  let bound ← core.num.Usize.MAX >>> 3#i32
+  if out_len < bound
+  then if a < bound
+       then ok (b < bound)
+       else ok false
+  else ok false
+
+/-- [strop_kernel::bridge::encode_row_diff]:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 219:0-230:1
+    Visibility: public -/
+def bridge.encode_row_diff
+  (base : Slice Std.U64) (next : Slice Std.U64) (full : Bool)
+  (out : alloc.vec.Vec bridge.RowUpdate) :
+  Result (Bool × (alloc.vec.Vec bridge.RowUpdate))
+  := do
+  let i := Slice.len next
+  let b ← roomy 0#usize i 0#usize
+  if b
+  then
+    if full
+    then
+      let out1 ←
+        bridge.push_all_rows next (alloc.vec.Vec.new bridge.RowUpdate)
+      ok (true, out1)
+    else
+      let i1 := Slice.len base
+      let i2 := Slice.len next
+      if i1 != i2
+      then
+        let out1 ←
+          bridge.push_all_rows next (alloc.vec.Vec.new bridge.RowUpdate)
+        ok (true, out1)
+      else
+        let out1 ←
+          bridge.push_changed_rows base next (alloc.vec.Vec.new
+            bridge.RowUpdate)
+        ok (true, out1)
+  else ok (false, alloc.vec.Vec.new bridge.RowUpdate)
+
+/-- [strop_kernel::bridge::updates_valid]: loop body 0:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 234:4-245:1 -/
+@[rust_loop_body]
+def bridge.updates_valid_loop.body
+  (height : Std.Usize) (updates : Slice bridge.RowUpdate) (i : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  let i1 := Slice.len updates
+  if i < i1
+  then
+    let ru ← Slice.index_usize updates i
+    if ru.row >= height
+    then ok (done false)
+    else
+      if i > 0#usize
+      then
+        let i2 ← i - 1#usize
+        let ru1 ← Slice.index_usize updates i2
+        if ru.row <= ru1.row
+        then ok (done false)
+        else let i3 ← i + 1#usize
+             ok (cont i3)
+      else let i2 ← i + 1#usize
+           ok (cont i2)
+  else ok (done true)
+
+/-- [strop_kernel::bridge::updates_valid]: loop 0:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 234:4-245:1 -/
+@[rust_loop]
+def bridge.updates_valid_loop
+  (height : Std.Usize) (updates : Slice bridge.RowUpdate) (i : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun i1 => bridge.updates_valid_loop.body height updates i1)
+    i
+
+/-- [strop_kernel::bridge::updates_valid]:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 232:0-245:1 -/
+@[reducible]
+def bridge.updates_valid
+  (height : Std.Usize) (updates : Slice bridge.RowUpdate) : Result Bool := do
+  bridge.updates_valid_loop height updates 0#usize
+
+/-- [strop_kernel::bridge::fill_mirror]: loop body 0:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 250:4-253:5 -/
+@[rust_loop_body]
+def bridge.fill_mirror_loop.body
+  (updates : Slice bridge.RowUpdate) (mirror : alloc.vec.Vec Std.U64)
+  (j : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec Std.U64) × Std.Usize) (alloc.vec.Vec
+    Std.U64))
+  := do
+  let i := Slice.len updates
+  if j < i
+  then
+    let ru ← Slice.index_usize updates j
+    let mirror1 ← alloc.vec.Vec.push mirror ru.id
+    let j1 ← j + 1#usize
+    ok (cont (mirror1, j1))
+  else ok (done mirror)
+
+/-- [strop_kernel::bridge::fill_mirror]: loop 0:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 250:4-253:5 -/
+@[rust_loop]
+def bridge.fill_mirror_loop
+  (mirror : alloc.vec.Vec Std.U64) (updates : Slice bridge.RowUpdate)
+  (j : Std.Usize) :
+  Result (alloc.vec.Vec Std.U64)
+  := do
+  loop
+    (fun (mirror1, j1) => bridge.fill_mirror_loop.body updates mirror1 j1)
+    (mirror, j)
+
+/-- [strop_kernel::bridge::fill_mirror]:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 247:0-254:1 -/
+@[reducible]
+def bridge.fill_mirror
+  (mirror : alloc.vec.Vec Std.U64) (updates : Slice bridge.RowUpdate) :
+  Result (alloc.vec.Vec Std.U64)
+  := do
+  bridge.fill_mirror_loop (alloc.vec.Vec.new Std.U64) updates 0#usize
+
+/-- [strop_kernel::bridge::patch_mirror]: loop body 0:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 258:4-264:5 -/
+@[rust_loop_body]
+def bridge.patch_mirror_loop.body
+  (updates : Slice bridge.RowUpdate) (mirror : Slice Std.U64) (j : Std.Usize) :
+  Result (ControlFlow ((Slice Std.U64) × Std.Usize) (Slice Std.U64))
+  := do
+  let i := Slice.len updates
+  if j < i
+  then
+    let ru ← Slice.index_usize updates j
+    let i1 := Slice.len mirror
+    let mirror1 ←
+      if ru.row < i1
+      then Slice.update mirror ru.row ru.id
+      else ok mirror
+    let j1 ← j + 1#usize
+    ok (cont (mirror1, j1))
+  else ok (done mirror)
+
+/-- [strop_kernel::bridge::patch_mirror]: loop 0:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 258:4-264:5 -/
+@[rust_loop]
+def bridge.patch_mirror_loop
+  (mirror : Slice Std.U64) (updates : Slice bridge.RowUpdate) (j : Std.Usize) :
+  Result (Slice Std.U64)
+  := do
+  loop
+    (fun (mirror1, j1) => bridge.patch_mirror_loop.body updates mirror1 j1)
+    (mirror, j)
+
+/-- [strop_kernel::bridge::patch_mirror]:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 256:0-265:1 -/
+@[reducible]
+def bridge.patch_mirror
+  (mirror : Slice Std.U64) (updates : Slice bridge.RowUpdate) :
+  Result (Slice Std.U64)
+  := do
+  bridge.patch_mirror_loop mirror updates 0#usize
+
+/-- [strop_kernel::bridge::apply_row_diff]:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 273:0-294:1
+    Visibility: public -/
+def bridge.apply_row_diff
+  (mirror : alloc.vec.Vec Std.U64) (height : Std.Usize) (full : Bool)
+  (updates : Slice bridge.RowUpdate) :
+  Result (Bool × (alloc.vec.Vec Std.U64))
+  := do
+  let i := Slice.len updates
+  let b ← roomy 0#usize height i
+  if b
+  then
+    if full
+    then
+      let i1 := Slice.len updates
+      if i1 != height
+      then ok (false, mirror)
+      else
+        let b1 ← bridge.updates_valid height updates
+        if b1
+        then
+          if full
+          then
+            let mirror1 ← bridge.fill_mirror mirror updates
+            ok (true, mirror1)
+          else
+            let i2 := alloc.vec.Vec.len mirror
+            if i2 != height
+            then
+              let mirror1 ← bridge.fill_mirror mirror updates
+              ok (true, mirror1)
+            else
+              let (s, deref_mut_back) ← lift (alloc.vec.Vec.deref_mut mirror)
+              let s1 ← bridge.patch_mirror s updates
+              let mirror1 := deref_mut_back s1
+              ok (true, mirror1)
+        else ok (false, mirror)
+    else
+      let i1 := alloc.vec.Vec.len mirror
+      if i1 != height
+      then
+        let i2 := Slice.len updates
+        if i2 != height
+        then ok (false, mirror)
+        else
+          let b1 ← bridge.updates_valid height updates
+          if b1
+          then
+            if full
+            then
+              let mirror1 ← bridge.fill_mirror mirror updates
+              ok (true, mirror1)
+            else
+              let i3 := alloc.vec.Vec.len mirror
+              if i3 != height
+              then
+                let mirror1 ← bridge.fill_mirror mirror updates
+                ok (true, mirror1)
+              else
+                let (s, deref_mut_back) ←
+                  lift (alloc.vec.Vec.deref_mut mirror)
+                let s1 ← bridge.patch_mirror s updates
+                let mirror1 := deref_mut_back s1
+                ok (true, mirror1)
+          else ok (false, mirror)
+      else
+        let b1 ← bridge.updates_valid height updates
+        if b1
+        then
+          if full
+          then
+            let mirror1 ← bridge.fill_mirror mirror updates
+            ok (true, mirror1)
+          else
+            let i2 := alloc.vec.Vec.len mirror
+            if i2 != height
+            then
+              let mirror1 ← bridge.fill_mirror mirror updates
+              ok (true, mirror1)
+            else
+              let (s, deref_mut_back) ← lift (alloc.vec.Vec.deref_mut mirror)
+              let s1 ← bridge.patch_mirror s updates
+              let mirror1 := deref_mut_back s1
+              ok (true, mirror1)
+        else ok (false, mirror)
+  else ok (false, mirror)
+
+/-- [strop_kernel::bridge::diff_facts]:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 297:0-309:1
+    Visibility: public -/
+def bridge.diff_facts
+  (base_facts : Std.U64) (next_facts : Std.U64) (has_base : Bool) (full : Bool)
+  (next_nonempty : Bool) :
+  Result (Option Std.U64)
+  := do
+  if next_nonempty
+  then
+    if has_base
+    then
+      if full
+      then ok (some next_facts)
+      else if base_facts != next_facts
+           then ok (some next_facts)
+           else ok none
+    else ok (some next_facts)
+  else ok none
+
+/-- [strop_kernel::bridge::apply_facts]:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 312:0-317:1
+    Visibility: public -/
+def bridge.apply_facts
+  (cur_facts : Std.U64) (frame_facts : Option Std.U64) : Result Std.U64 := do
+  match frame_facts with
+  | none => ok cur_facts
+  | some next => ok next
+
+/-- [strop_kernel::bridge::clipboard_begin_read]:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 322:0-341:1
+    Visibility: public -/
+def bridge.clipboard_begin_read
+  (ticket : bridge.ClipboardTicket) :
+  Result (Option (bridge.ClipboardTicket × Std.U64))
+  := do
+  match ticket.pending with
+  | none =>
+    if ticket.last_id = core.num.U64.MAX
+    then ok none
+    else
+      let id ← ticket.last_id + 1#u64
+      ok (some ({ last_id := id, pending := (some id) }, id))
+  | some _ => ok none
+
+/-- [strop_kernel::bridge::clipboard_accept_reply]:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 346:0-364:1
+    Visibility: public -/
+def bridge.clipboard_accept_reply
+  (ticket : bridge.ClipboardTicket) (id : Std.U64) :
+  Result (bridge.ClipboardTicket × Bool)
+  := do
+  match ticket.pending with
+  | none => ok (ticket, false)
+  | some current =>
+    if current = id
+    then ok ({ ticket with pending := none }, true)
+    else ok (ticket, false)
+
+/-- [strop_kernel::bridge::clipboard_abort_read]:
+    Source: 'crates/strop-kernel/src/bridge.rs', lines 369:0-377:1
+    Visibility: public -/
+def bridge.clipboard_abort_read
+  (ticket : bridge.ClipboardTicket) :
+  Result (bridge.ClipboardTicket × (Option Std.U64))
+  := do
+  ok ({ ticket with pending := none }, ticket.pending)
+
 /-- [strop_kernel::cache::Slot]
     Source: 'crates/strop-kernel/src/cache.rs', lines 30:0-37:1
     Visibility: public -/
@@ -1752,17 +2994,6 @@ def edit.step_geometry
   := do
   let i ← lift (core.num.Usize.saturating_add start repl_len)
   ok (start, old_end, i)
-
-/-- [strop_kernel::roomy]:
-    Source: 'crates/strop-kernel/src/lib.rs', lines 41:0-44:1 -/
-def roomy
-  (out_len : Std.Usize) (a : Std.Usize) (b : Std.Usize) : Result Bool := do
-  let bound ← core.num.Usize.MAX >>> 3#i32
-  if out_len < bound
-  then if a < bound
-       then ok (b < bound)
-       else ok false
-  else ok false
 
 /-- [strop_kernel::edit::journal_batch]: loop body 0:
     Source: 'crates/strop-kernel/src/edit.rs', lines 34:4-39:5

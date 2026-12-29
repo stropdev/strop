@@ -3,6 +3,44 @@
 //! together, so that both sides apply the same limits and nothing is published before the
 //! whole text is in.
 
+/// Monotonic single-outstanding clipboard read ticket (`BRIDGE-9`, #514),
+/// backed directly by `strop_kernel::bridge::ClipboardTicket`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Ticket(strop_kernel::bridge::ClipboardTicket);
+
+impl Default for Ticket {
+    fn default() -> Self {
+        Self(strop_kernel::bridge::ClipboardTicket {
+            last_id: 0,
+            pending: None,
+        })
+    }
+}
+
+impl Ticket {
+    pub fn pending(&self) -> Option<u64> {
+        self.0.pending
+    }
+
+    pub fn begin_read(&mut self) -> Option<u64> {
+        let (next, id) = strop_kernel::bridge::clipboard_begin_read(self.0)?;
+        self.0 = next;
+        Some(id)
+    }
+
+    pub fn accept_reply(&mut self, id: u64) -> bool {
+        let (next, accepted) = strop_kernel::bridge::clipboard_accept_reply(self.0, id);
+        self.0 = next;
+        accepted
+    }
+
+    pub fn abort_read(&mut self) -> Option<u64> {
+        let (next, aborted) = strop_kernel::bridge::clipboard_abort_read(self.0);
+        self.0 = next;
+        aborted
+    }
+}
+
 /// The most bytes of text one chunk carries. Its JSON is at most six times that (every
 /// byte an escaped control character), under `codec::MAX_PAYLOAD`.
 pub const CHUNK: usize = 1 << 20;
