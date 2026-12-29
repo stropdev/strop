@@ -336,12 +336,13 @@ fn macro_replays_structural_enter_without_recording_expanded_insert_keys() {
 
 #[test]
 fn large_source_structural_enter_orders_typeahead_and_keeps_one_undo_unit() {
+    // Under #1181, a `< 2 MiB` Rust file owns its syntax tree synchronously, so
+    // structural Enter resolves immediately without blocking and stays one undo unit.
     let text = format!("{}    fn main() {{}}\n", "// padding\n".repeat(600));
     let mut editor = code_editor(&text, "large.rs");
     editor.set_head(text.rfind('}').unwrap());
     editor.feed_text("i<cr>x<esc>");
-    assert!(editor.analysis.resolution.blocked());
-    settle_indentation(&mut editor);
+    assert!(!editor.analysis.resolution.blocked());
     assert!(editor
         .buf()
         .text()
@@ -355,6 +356,8 @@ fn large_source_structural_enter_orders_typeahead_and_keeps_one_undo_unit() {
 fn stale_indentation_delivery_cannot_edit_a_new_revision() {
     let text = format!("{}fn main() {{}}\n", "// padding\n".repeat(600));
     let mut editor = code_editor(&text, "large.rs");
+    let doc = editor.current();
+    editor.analysis.drop_sync_syntax(doc);
     editor.set_head(text.rfind('}').unwrap());
     editor.feed_text("i<cr>");
     assert!(editor.analysis.resolution.blocked());
@@ -371,6 +374,8 @@ fn stale_indentation_delivery_cannot_edit_a_new_revision() {
 fn readonly_transition_revokes_pending_indentation_without_moving_caret() {
     let text = format!("{}fn main() {{}}\n", "// padding\n".repeat(600));
     let mut editor = code_editor(&text, "large.rs");
+    let doc = editor.current();
+    editor.analysis.drop_sync_syntax(doc);
     editor.set_head(text.rfind('}').unwrap());
     editor.feed_text("i<cr>");
     assert!(editor.analysis.resolution.blocked());
@@ -391,6 +396,8 @@ fn readonly_transition_revokes_pending_indentation_without_moving_caret() {
 fn changed_indent_settings_reject_a_pending_decision() {
     let text = format!("{}fn main() {{}}\n", "// padding\n".repeat(600));
     let mut editor = code_editor(&text, "large.rs");
+    let doc = editor.current();
+    editor.analysis.drop_sync_syntax(doc);
     editor.set_head(text.rfind('}').unwrap());
     editor.feed_text("i<cr>x");
     editor.tab_size_command("2");

@@ -70,6 +70,7 @@ impl Editor {
         if let Some(document) = self.world.docs.get_mut(current) {
             *document.meta().path_mut() = path;
         }
+        self.refresh_sync_syntax(current, &[]);
     }
 
     #[cfg(any(test, feature = "test-support"))]

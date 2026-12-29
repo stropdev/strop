@@ -1,5 +1,5 @@
 //! Structural indent on the document's one syntax tree (#309).
-use super::smartindent_tests::{code_editor, settle_indentation};
+use super::smartindent_tests::code_editor;
 
 /// 400 functions: past every lexical shortcut, nested three deep.
 fn source() -> String {
@@ -44,18 +44,18 @@ fn a_published_tree_answers_o_and_enter_on_the_input_path() {
 
 #[test]
 fn a_tree_behind_the_buffer_defers_and_keeps_typeahead_in_order() {
+    // Under #1181, `< 2 MiB` buffers keep their syntax tree updated synchronously
+    // inside `transact::settle`, so `o` immediately after an edit never blocks on
+    // a background resolution job.
     let text = source();
     let mut editor = code_editor(&text, "big.rs");
-    editor.analysis_fixture().unwrap();
     let line = text.find("fn f200(").unwrap() + "fn f200(x: u32) -> u32 {".len();
     editor.set_head(line);
-    // an edit the published tree has not seen yet
     editor.feed_text("a <esc>");
     let admitted = editor.admission_probe().resolutions;
     editor.feed_text("oxyz<esc>");
-    assert!(editor.analysis.resolution.blocked());
-    settle_indentation(&mut editor);
-    assert_eq!(editor.admission_probe().resolutions, admitted + 1);
+    assert!(!editor.analysis.resolution.blocked());
+    assert_eq!(editor.admission_probe().resolutions, admitted);
     assert!(editor
         .buf()
         .text()

@@ -170,11 +170,11 @@ impl Editor {
             }
             return Some(structural_indent::previous_line(positions));
         }
-        // The tree is native state; the tape records the answer.
+        // The tree is native state; for `< 2 MiB` buffers `Document` keeps it
+        // synchronously at `revision` (#1181), so no async deferral is needed.
         let revision = buffer.revision();
         let tree = self
-            .analysis
-            .tree(source.document, revision)
+            .syntax_tree(source.document)
             .filter(|tree| tree.language() == language);
         let looked = self.calls().call(
             "indent.contexts",

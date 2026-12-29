@@ -38,6 +38,11 @@ use tree_sitter::{Parser, QueryCursor, TextProvider};
 /// CPU and holds hundreds of megabytes of tree (#309).
 pub const PARSE_LIMIT: usize = 12 * 1024 * 1024;
 
+/// Maximum buffer size parsed synchronously inside `Editor::transact` (#1181).
+/// Buffers at or above this threshold disable synchronous tree-sitter so large
+/// logs and generated files never block input→render.
+pub const SYNC_SYNTAX_LIMIT: usize = 2 * 1024 * 1024;
+
 /// Semantic classes the renderer maps to palette colors. Kept small and
 /// stable; the query capture names map onto these.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
@@ -282,6 +287,24 @@ impl Highlighter {
 
     pub fn language(&self) -> LanguageId {
         self.language
+    }
+
+    /// Incrementally parse `rope` up to `revision` synchronously when under
+    /// [`SYNC_SYNTAX_LIMIT`], returning the updated [`SyntaxTree`] (#1181).
+    /// Returns `Ok(None)` without parsing when `rope.len_bytes() >= SYNC_SYNTAX_LIMIT`.
+    pub fn parse_sync(
+        &mut self,
+        rope: &Rope,
+        revision: BufferRevision,
+    ) -> Result<Option<SyntaxTree>, HighlightError> {
+        if rope.len_bytes() >= SYNC_SYNTAX_LIMIT {
+            self.tree = None;
+            self.source_hash = None;
+            self.span_window = None;
+            return Ok(None);
+        }
+        self.ensure_tree(rope, revision, &|| false)?;
+        Ok(self.syntax_tree())
     }
 
     /// Highlight spans intersecting `[first_byte, last_byte)` of the rope.

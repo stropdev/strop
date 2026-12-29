@@ -216,6 +216,7 @@ impl Editor {
                     },
                     None => false,
                 };
+                self.refresh_sync_syntax(document, &[]);
                 self.world.message = if current {
                     "written"
                 } else {

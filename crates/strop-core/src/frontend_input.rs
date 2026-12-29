@@ -351,6 +351,10 @@ pub struct MouseEvent {
 pub enum Input {
     Key(KeyEvent),
     /// Committed text, not a physical-key reconstruction or IME preedit.
+    /// Lowered scalar-by-scalar as `Key::Char(ch)` in the active mode: in
+    /// Insert mode each scalar inserts in order inside the current insert undo
+    /// group; in Normal mode each scalar dispatches as a Normal character key
+    /// (unmapped non-ASCII scalars are no-ops).
     Text(String),
     Paste(String),
     Mouse(MouseEvent),

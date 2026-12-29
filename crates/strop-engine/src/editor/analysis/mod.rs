@@ -2,6 +2,7 @@
 //! immutable, revision-matched viewport results. Native parser state stays there.
 mod presentation;
 mod search;
+mod sync;
 pub(crate) mod worker;
 use super::{document::DocumentSource, Editor};
 pub(crate) use crate::world::matching::AnalysisTarget;
@@ -82,6 +83,9 @@ pub(crate) struct AnalysisState {
     /// Each document's last published syntax tree (#309), tagged with the
     /// revision it describes.
     trees: HashMap<DocumentId, strop_syntax::SyntaxTree>,
+    /// Synchronous incremental tree-sitter state for `< SYNC_SYNTAX_LIMIT` (2 MiB)
+    /// documents (#1181), updated inside `Editor::settle` and document lifecycle hooks.
+    sync_syntax: HashMap<DocumentId, sync::SyncSyntax>,
     /// Documents already told they are too large to parse.
     too_large: HashSet<DocumentId>,
     /// Matching-delimiter jobs/results (0051 §7 R09) — same worker,
@@ -113,6 +117,7 @@ impl AnalysisState {
             cache: HashMap::new(),
             presentations: HashMap::new(),
             trees: HashMap::new(),
+            sync_syntax: HashMap::new(),
             too_large: HashSet::new(),
             pair: PairState::default(),
             symbols: Default::default(),
@@ -167,6 +172,37 @@ impl AnalysisState {
             .get(&document)
             .filter(|tree| tree.revision() == revision)
     }
+
+    pub(crate) fn sync_tree(
+        &self,
+        document: DocumentId,
+        doc: &crate::world::document::Document,
+    ) -> Option<&strop_syntax::SyntaxTree> {
+        self.sync_syntax
+            .get(&document)?
+            .tree(doc.buf().revision(), doc.syntax_language())
+    }
+
+    pub(crate) fn sync_too_large(&self, document: DocumentId) -> bool {
+        self.sync_syntax
+            .get(&document)
+            .is_some_and(sync::SyncSyntax::is_too_large)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn drop_sync_syntax(&mut self, document: DocumentId) {
+        self.sync_syntax.remove(&document);
+    }
+
+    pub(crate) fn sync_refresh(
+        &mut self,
+        document: DocumentId,
+        doc: &crate::world::document::Document,
+        changes: &[strop_core::Change],
+    ) -> bool {
+        let entry = self.sync_syntax.entry(document).or_default();
+        entry.refresh(doc.buf(), doc.syntax_language(), changes, &self.queries)
+    }
     pub(crate) fn edits(&mut self, document: DocumentId, changes: &[strop_core::Change]) {
         let target = AnalysisTarget::Document(document);
         // a queued match scan for text that just changed is unwanted
@@ -198,6 +234,7 @@ impl AnalysisState {
         if let AnalysisTarget::Document(document) = &target {
             self.symbols.closed(*document);
             self.trees.remove(document);
+            self.sync_syntax.remove(document);
             self.too_large.remove(document);
         }
         self.cache.remove(&target);
@@ -474,6 +511,9 @@ impl Editor {
         let key = self.analysis_key(document, first, last, left, width)?;
         if let Some(entry) = self.exact_entry(&key) {
             return entry.value.clone().or_else(|| self.interim_analysis(&key));
+        }
+        if let Some(frame) = sync::try_sync_document_analysis(self, document, &key) {
+            return Some(frame);
         }
         // An edit changes the revision before the worker's fresh frame
         // lands. The 0066 interim frame keeps the accepted colors on

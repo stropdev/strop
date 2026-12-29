@@ -510,6 +510,7 @@ impl super::Editor {
         let position_through =
             |offset, journal: &[(usize, usize, usize)]| positions.at(offset, journal);
         super::holders::remap(self, id, &applied, &changes, &position_through);
+        self.refresh_sync_syntax(id, &changes);
         let Some(document) = self.world.docs.get_mut(id) else {
             return changes;
         };

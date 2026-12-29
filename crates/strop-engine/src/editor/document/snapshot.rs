@@ -127,6 +127,7 @@ impl Editor {
                 draft.revision = revision;
             }
         }
+        self.refresh_sync_syntax(document, &[]);
         if self.files.io.store_attempt(document).is_none() {
             let remote = matches!(self.doc(document).source, super::DocumentSource::Remote(_));
             self.resolve_save_feedback(document, remote);

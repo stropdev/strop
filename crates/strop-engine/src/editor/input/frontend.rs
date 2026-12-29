@@ -377,4 +377,62 @@ mod tests {
         send_shifted(&mut normal, 'g');
         assert_eq!(normal.buf().line_of(normal.head()), 2);
     }
+
+    #[test]
+    fn multi_codepoint_text_commits_land_and_undo_as_one_insert_run() {
+        let cases = [
+            ("hangul", "한글"),
+            ("zwj_family", "👨‍👩‍👧‍👦"),
+            ("combining", "e\u{0301}"),
+        ];
+        for (label, commit) in cases {
+            let mut editor = Editor::new(strop_core::Buffer::from_text("ab\n"));
+            editor.feed_text("a");
+            assert_eq!(editor.world.mode, Mode::Insert);
+            editor.handle_app_event(Request::Input(Input::Text(commit.to_owned())));
+            let expected = format!("a{commit}b\n");
+            assert_eq!(
+                editor.buf().text().to_string(),
+                expected,
+                "{label}: committed text must land verbatim"
+            );
+            assert_eq!(
+                editor.head(),
+                1 + commit.len(),
+                "{label}: insert cursor must sit immediately after committed text"
+            );
+            // Leaving Insert mode and undoing rolls back the entire insert run in one step.
+            editor.feed(Key::Esc);
+            assert_eq!(editor.world.mode, Mode::Normal);
+            editor.feed(Key::Char('u'));
+            assert_eq!(
+                editor.buf().text().to_string(),
+                "ab\n",
+                "{label}: single undo must revert the whole insert run"
+            );
+            // Redo restores the full multi-codepoint commit whole.
+            editor.feed(Key::CtrlR);
+            assert_eq!(
+                editor.buf().text().to_string(),
+                expected,
+                "{label}: redo must restore the committed text"
+            );
+        }
+    }
+
+    #[test]
+    fn normal_mode_multi_scalar_text_feeds_each_char_in_order() {
+        // ASCII Normal-mode command sequence committed as one Input::Text runs each char.
+        let mut editor = Editor::new(strop_core::Buffer::from_text("alpha beta\n"));
+        editor.handle_app_event(Request::Input(Input::Text("dw".into())));
+        assert_eq!(editor.world.mode, Mode::Normal);
+        assert_eq!(editor.buf().text().to_string(), "beta\n");
+
+        // Unmapped non-ASCII multi-codepoint commits in Normal mode are harmless no-ops.
+        for commit in ["한글", "👨‍👩‍👧‍👦", "e\u{0301}"] {
+            editor.handle_app_event(Request::Input(Input::Text(commit.to_owned())));
+            assert_eq!(editor.world.mode, Mode::Normal);
+            assert_eq!(editor.buf().text().to_string(), "beta\n");
+        }
+    }
 }

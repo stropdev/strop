@@ -305,6 +305,7 @@ impl Editor {
             document.external_change = None;
         }
         let renamed = previous_path != document.buf().path;
+        self.refresh_sync_syntax(key.document, &[]);
         if saved {
             self.git_work_saved(key.document);
         }

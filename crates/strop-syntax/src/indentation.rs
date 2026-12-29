@@ -115,6 +115,12 @@ impl SyntaxTree {
     pub fn language(&self) -> LanguageId {
         self.language
     }
+    pub fn tree(&self) -> &tree_sitter::Tree {
+        &self.tree
+    }
+    pub fn root_node(&self) -> tree_sitter::Node<'_> {
+        self.tree.root_node()
+    }
 
     /// Indent contexts for sorted positions within `budget`, or `None`
     /// past it. `rope` must be the text at [`Self::revision`].

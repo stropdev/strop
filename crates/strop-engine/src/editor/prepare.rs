@@ -572,9 +572,11 @@ mod tests {
     /// reports Loading until the admitted analysis lands, then Complete.
     #[test]
     fn pane_bounds_distinguish_loading_from_complete() {
+        // Plain text (`language: None`) routes viewport guides/layouts through AnalysisWorker,
+        // so its first paint precedes worker completion (`Loading` -> `Complete`).
         let directory = tempfile::tempdir().unwrap();
-        let path = directory.path().join("probe.rs");
-        std::fs::write(&path, "fn main() {}\n").unwrap();
+        let path = directory.path().join("probe.txt");
+        std::fs::write(&path, "    one\n    two\n").unwrap();
         let mut e = Editor::new(Buffer::from_text(""));
         e.open_fixture(&path).unwrap();
         e.prepare_view(geometry());

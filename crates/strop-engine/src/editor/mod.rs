@@ -224,8 +224,43 @@ impl Editor {
         &mut self,
         doc: Document,
     ) -> Result<strop_core::id::DocumentId, strop_core::id::ArenaExhausted> {
-        self.world
-            .insert_document(doc, self.scheduler.trace_sink.clone())
+        let id = self
+            .world
+            .insert_document(doc, self.scheduler.trace_sink.clone())?;
+        self.refresh_sync_syntax(id, &[]);
+        Ok(id)
+    }
+
+    pub(crate) fn refresh_sync_syntax(
+        &mut self,
+        id: strop_core::id::DocumentId,
+        changes: &[strop_core::Change],
+    ) {
+        let Some(doc) = self.world.docs.get(id) else {
+            return;
+        };
+        let crossed = self.analysis.sync_refresh(id, doc, changes);
+        if crossed && !changes.is_empty() && self.analysis.large_notice(id) {
+            self.world.message =
+                "file too large to parse: syntax paused and indenting from the previous line"
+                    .into();
+        }
+    }
+
+    /// Synchronous tree-sitter parse tree for `id` at its current revision (#1181).
+    /// Reads `AnalysisState`'s resident synchronous tree first (always current for
+    /// `< 2 MiB` buffers), falling back to any async-published tree if present.
+    pub fn syntax_tree(&self, id: strop_core::id::DocumentId) -> Option<&strop_syntax::SyntaxTree> {
+        let doc = self.world.docs.get(id)?;
+        self.analysis
+            .sync_tree(id, doc)
+            .or_else(|| self.analysis.tree(id, doc.buf().revision()))
+    }
+
+    /// True when `id` is at or above `SYNC_SYNTAX_LIMIT` and synchronous
+    /// tree-sitter parsing is paused (`SYN-3`, `#1181`).
+    pub fn syntax_too_large(&self, id: strop_core::id::DocumentId) -> bool {
+        self.analysis.sync_too_large(id)
     }
 
     /// The live policy snapshot a classification consults (0056 AR08).
@@ -310,7 +345,7 @@ impl Editor {
             }
         };
         let world = crate::world::World::new(buf, cwd, scheduler.trace_sink.clone(), tape);
-        Self {
+        let mut editor = Self {
             world,
             files: files_state::FileState::new(remote_state, engine_sender.clone()),
             completion: completion::CompletionState::default(),
@@ -327,7 +362,10 @@ impl Editor {
             lsp_state: lsp::state::LspState::new(engine_sender.clone()),
             picker: picker::PickerState::default(),
             clipboard: registers::ClipboardReads::new(engine_sender),
-        }
+        };
+        let initial = editor.current();
+        editor.refresh_sync_syntax(initial, &[]);
+        editor
     }
 
     pub fn feed_text(&mut self, text: &str) {

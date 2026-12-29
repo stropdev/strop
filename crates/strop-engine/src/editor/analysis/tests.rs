@@ -5,10 +5,9 @@ use std::path::PathBuf;
 use strop_core::Buffer;
 use strop_syntax::Span;
 
-/// 0066 S1: after an edit, the readonly paint query serves the
-/// accepted colors at journal-mapped coordinates — not a blank
-/// pane — while the fresh exact analysis is still in flight. The
-/// worker completion is deliberately left unpumped.
+/// #1181: after an edit on a `< 2 MiB` syntax buffer, `document_analysis`
+/// computes exact spans synchronously from `Document`'s resident incremental
+/// tree with zero worker round-trip or interim shifted lag.
 #[test]
 fn an_edit_serves_edit_mapped_spans_instead_of_blanking() {
     let mut e = Editor::new(Buffer::from_text("fn main() {}\nfn other() {}\n"));
@@ -18,9 +17,6 @@ fn an_edit_serves_edit_mapped_spans_instead_of_blanking() {
     assert!(!warm.is_empty(), "the rust grammar analyzes this source");
     // one space inserted at byte zero: every warm span shifts by one
     e.feed_text("i <esc>");
-    let served = e
-        .document_analysis_cached(doc, 0, e.buf().len_bytes(), 0, 100)
-        .expect("the interim frame serves the accepted colors");
     let expected: Vec<Span> = warm
         .iter()
         .map(|span| Span {
@@ -29,21 +25,21 @@ fn an_edit_serves_edit_mapped_spans_instead_of_blanking() {
             ..*span
         })
         .collect();
-    assert_eq!(served.spans, expected, "spans follow the edit");
-    // preparation admits the fresh window; it is still in flight
-    let _ = e.document_analysis(doc, 0, e.buf().len_bytes(), 0, 100);
-    assert!(
-        e.analysis_pending_probe(),
-        "this is the interim frame, not the fresh result"
+    let served = e
+        .document_analysis(doc, 0, e.buf().len_bytes(), 0, 100)
+        .expect("synchronous viewport analysis resolves immediately");
+    assert_eq!(
+        served.spans, expected,
+        "spans follow the edit synchronously"
     );
-    e.wait_analysis(); // drain the cancelled pre-edit request
-    let exact = e.analysis_fixture_width(100).unwrap();
-    assert_eq!(exact.spans, expected, "the settled parse agrees");
+    assert!(
+        !e.analysis_pending_probe(),
+        "< 2 MiB syntax highlighting needs no async worker round-trip"
+    );
 }
 
-/// 0066: a viewport that moved without an edit keeps its covered
-/// overlap colored while the new window's analysis is in flight —
-/// scrolling must not blank the pane either.
+/// #1181: scrolling a `< 2 MiB` syntax buffer immediately returns exact
+/// viewport spans without waiting for an async worker.
 #[test]
 fn a_scrolled_viewport_serves_the_covered_overlap() {
     let mut e = Editor::new(Buffer::from_text(
@@ -55,8 +51,8 @@ fn a_scrolled_viewport_serves_the_covered_overlap() {
     let len = e.buf().len_bytes();
     let line1 = e.buf().line_end(0);
     let served = e
-        .document_analysis_cached(doc, line1, len, 0, 100)
-        .expect("the covered overlap stays colored");
+        .document_analysis(doc, line1, len, 0, 100)
+        .expect("scrolled viewport highlights synchronously");
     let expected: Vec<Span> = warm
         .iter()
         .filter(|span| span.start.max(line1) < span.end.min(len))
@@ -131,8 +127,8 @@ fn complete_pending(e: &mut Editor, target: &AnalysisTarget, outcome: Outcome<Fr
 /// same key neither requests new work nor leaves the pane loading.
 #[test]
 fn a_failed_analysis_is_remembered_not_requested_every_frame() {
-    let mut e = Editor::new(Buffer::from_text("fn main() {}\n"));
-    e.fixture_path(Some(PathBuf::from("/workspace/a.rs")));
+    // Plain buffer (language: None) routes viewport guides/layouts through AnalysisWorker.
+    let mut e = Editor::new(Buffer::from_text("    one\n    two\n"));
     let doc = e.current();
     let len = e.buf().len_bytes();
     let _ = e.document_analysis(doc, 0, len, 0, 80);
@@ -200,7 +196,7 @@ fn the_interim_frame_never_serves_another_languages_spans() {
     let len = e.buf().len_bytes();
     let line1 = e.buf().line_end(0);
     assert!(e
-        .document_analysis_cached(doc, line1, len, 0, 100)
+        .document_analysis(doc, line1, len, 0, 100)
         .is_some_and(|frame| !frame.spans.is_empty()));
     e.fixture_path(Some(PathBuf::from("/workspace/a.py")));
     assert!(e
@@ -216,8 +212,10 @@ mod interleaving;
 /// the next input.
 #[test]
 fn a_result_for_an_older_window_has_the_next_preparation_ask_for_the_current_one() {
+    // Active search routes viewport analysis through AnalysisWorker.
     let mut e = Editor::new(Buffer::from_text("fn main() {}\n"));
     e.fixture_path(Some(PathBuf::from("/workspace/a.rs")));
+    e.feed_text("/main<cr>");
     let doc = e.current();
     let len = e.buf().len_bytes();
     let target = AnalysisTarget::Document(doc);
@@ -249,6 +247,8 @@ fn analysis_requests_record_the_bytes_they_recorded_before_the_channel_moved() {
     use strop_core::trace::replay::{Node, Tape};
     let mut e = Editor::new(Buffer::from_text("fn main() { (a) }\n"));
     e.fixture_path(Some(PathBuf::from("/workspace/a.rs")));
+    // Active search exercises the async `analysis.viewport` request alongside match and outline.
+    e.feed_text("/main<cr>");
     e.world.tape = std::rc::Rc::new(Tape::fixture(|operation, _| match operation {
         "analysis.start" => Ok(serde_json::json!({"Ok": null})),
         _ => Ok(serde_json::Value::Null),
@@ -358,7 +358,8 @@ mod engine_tickets {
 
     #[test]
     fn an_answered_viewport_ends_its_ticket() {
-        let mut e = rust("fn main() {}\n");
+        // Plain buffer exercises the async `analysis.viewport` ticket lifecycle.
+        let mut e = Editor::new(Buffer::from_text("    one\n    two\n"));
         let doc = e.current();
         let len = e.buf().len_bytes();
         let _ = e.document_analysis(doc, 0, len, 0, 80);

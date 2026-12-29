@@ -36,7 +36,7 @@
   16  │   │   let chip = format!(" {} ", "NORMAL");                                                                                        ▐
   17  │   │   // the filename must survive truncation                                                                                      ▐
   18  │   │   Self { chip, dirty: path.exists(), line }                                                                                     
-  19      }                                                                                                                                 
+  19  │   }                                                                                                                                 
   NORMAL   src/render/statusline.rs                                                                                                    9:1  
 
   0: 2:#7e7a71/#f7f4ed 13:#4e5448/#f7f4ed 13:#4e5448/#f7f4ed+b 112:#7e7a71/#f7f4ed
@@ -77,5 +77,5 @@
  35: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 1:#d9d5ca/#f7f4ed 3:#1d2320/#f7f4ed 1:#d9d5ca/#f7f4ed 3:#1d2320/#f7f4ed 3:#064f6e/#f7f4ed 6:#1d2320/#f7f4ed 1:#424943/#f7f4ed 7:#1d2320/#f7f4ed 2:#424943/#f7f4ed 6:#3d5626/#f7f4ed 1:#424943/#f7f4ed 1:#1d2320/#f7f4ed 8:#3d5626/#f7f4ed 2:#424943/#f7f4ed 88:reset/#f7f4ed 1:#817d74/#f7f4ed
  36: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 1:#d9d5ca/#f7f4ed 3:#1d2320/#f7f4ed 1:#d9d5ca/#f7f4ed 3:#1d2320/#f7f4ed 39:#4e5448/#f7f4ed+i 86:reset/#f7f4ed 1:#817d74/#f7f4ed
  37: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 1:#d9d5ca/#f7f4ed 3:#1d2320/#f7f4ed 1:#d9d5ca/#f7f4ed 8:#1d2320/#f7f4ed 1:#424943/#f7f4ed 5:#1d2320/#f7f4ed 1:#424943/#f7f4ed 6:#1d2320/#f7f4ed 1:#424943/#f7f4ed 5:#1d2320/#f7f4ed 1:#424943/#f7f4ed 6:#1d2320/#f7f4ed 3:#424943/#f7f4ed 6:#1d2320/#f7f4ed 1:#424943/#f7f4ed 84:reset/#f7f4ed 1:reset/reset
- 38: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 5:#1d2320/#f7f4ed 128:reset/#f7f4ed 1:reset/reset
+ 38: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 1:#d9d5ca/#f7f4ed 3:#1d2320/#f7f4ed 1:#424943/#f7f4ed 128:reset/#f7f4ed 1:reset/reset
  39: 10:#424943/#efebe1+b 1:reset/#efebe1 11:#4e5448/#efebe1 13:#1d2320/#efebe1+b 99:reset/#efebe1 6:#8d3f16/#efebe1+b
