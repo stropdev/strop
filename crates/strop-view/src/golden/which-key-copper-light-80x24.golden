@@ -17,9 +17,9 @@
   b  open buffer             k  hover docs              o  remote host          
   /  text in project         d  diagnostics             w  window …             
   R  find and replace        m  selections …            ?  every key            
-  e  this folder             u  undo tree                                       
+  e  this folder             u  undo tree               !  shell command        
   s  symbol in file          |  pipe to shell                                   
-  S  symbol in project                                                          
+  S  symbol in project       =  format buffer                                   
   j  jump list                                                                  
  PENDING   src/render/statusline.rs                             space      1:1  
 
@@ -38,12 +38,12 @@
  12: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 73:reset/#f7f4ed 1:reset/reset
  13: 1:#d9d5ca/#efebe1 1:reset/#efebe1 5:#1d2320/#efebe1+b 1:reset/#efebe1 72:#d9d5ca/#efebe1
  14: 2:reset/#efebe1 4:#4e5448/#efebe1 23:reset/#efebe1 4:#4e5448/#efebe1 23:reset/#efebe1 4:#4e5448/#efebe1 20:reset/#efebe1
- 15: 2:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 4:#1d2320/#efebe1 20:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 12:#1d2320/#efebe1 12:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 5:#1d2320/#efebe1 16:reset/#efebe1
- 16: 2:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 11:#1d2320/#efebe1 13:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 10:#1d2320/#efebe1 14:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 11:#1d2320/#efebe1 10:reset/#efebe1
- 17: 2:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 15:#1d2320/#efebe1 9:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 11:#1d2320/#efebe1 13:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 8:#1d2320/#efebe1 13:reset/#efebe1
- 18: 2:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 16:#1d2320/#efebe1 8:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 12:#1d2320/#efebe1 12:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 9:#1d2320/#efebe1 12:reset/#efebe1
- 19: 2:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 11:#1d2320/#efebe1 13:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 9:#1d2320/#efebe1 39:reset/#efebe1
- 20: 2:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 14:#1d2320/#efebe1 10:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 13:#1d2320/#efebe1 35:reset/#efebe1
- 21: 2:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 17:#1d2320/#efebe1 58:reset/#efebe1
- 22: 2:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 9:#1d2320/#efebe1 66:reset/#efebe1
+ 15: 2:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 4:#424943/#efebe1 20:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 12:#424943/#efebe1 12:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 5:#424943/#efebe1 16:reset/#efebe1
+ 16: 2:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 11:#424943/#efebe1 13:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 10:#424943/#efebe1 14:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 11:#424943/#efebe1 10:reset/#efebe1
+ 17: 2:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 15:#424943/#efebe1 9:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 11:#424943/#efebe1 13:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 8:#424943/#efebe1 13:reset/#efebe1
+ 18: 2:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 16:#424943/#efebe1 8:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 12:#424943/#efebe1 12:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 9:#424943/#efebe1 12:reset/#efebe1
+ 19: 2:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 11:#424943/#efebe1 13:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 9:#424943/#efebe1 15:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 13:#424943/#efebe1 8:reset/#efebe1
+ 20: 2:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 14:#424943/#efebe1 10:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 13:#424943/#efebe1 35:reset/#efebe1
+ 21: 2:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 17:#424943/#efebe1 7:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 13:#424943/#efebe1 35:reset/#efebe1
+ 22: 2:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 9:#424943/#efebe1 66:reset/#efebe1
  23: 10:#ffffff/#60470c+b 1:reset/#efebe1 11:#4e5448/#efebe1 13:#1d2320/#efebe1+b 29:reset/#efebe1 5:#1d2320/#efebe1+b 5:reset/#efebe1 6:#8d3f16/#efebe1+b

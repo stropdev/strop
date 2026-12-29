@@ -13,7 +13,7 @@ frame
 #! expect-frame "unstaged · hunk 1 of 1"
 #! expect-frame "-beta"
 #! expect-frame "+BETA"
-#! expect-frame "space g s stage"
+#! expect-frame "s stage   X discard   ]c/[c next/prev   esc close"
 #! expect-frame "esc close"
 keys <esc>
 settle

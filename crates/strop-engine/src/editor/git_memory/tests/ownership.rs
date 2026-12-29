@@ -788,3 +788,28 @@ fn hunk_card_sits_after_hover_and_forwards_in_insert() {
     assert_eq!(e.mode, crate::editor::Mode::Normal);
     assert!(e.hunk_card().is_none());
 }
+
+#[test]
+fn hunk_card_direct_single_keys_and_space_shell_binding() {
+    use crate::editor::dispatch::InputOwner;
+    let (_dir, mut e) = editor_with_context();
+    let view = e.git_view;
+    let ticket = install_running_hunk(&mut e, view);
+    inject_hunks(&mut e, ticket, Outcome::Success(first_row_added()));
+
+    // Direct single-key `s` stages (or refuses cleanly if dirty) while card has focus.
+    e.feed_text(" gp");
+    assert_eq!(e.input_owner(), InputOwner::HunkCard);
+    e.feed_text("s");
+    assert!(e.hunk_card().is_none());
+
+    // Direct `X` discards the hunk while card has focus.
+    e.feed_text(" gp");
+    assert_eq!(e.input_owner(), InputOwner::HunkCard);
+    e.feed_text("X");
+    assert!(e.hunk_card().is_none());
+
+    // `Space !` opens the Ex command line pre-filled with `:!`.
+    e.feed_text(" !");
+    assert_eq!(e.cmdline.text(), ":!");
+}

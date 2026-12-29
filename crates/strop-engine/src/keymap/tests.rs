@@ -271,6 +271,8 @@ const DISPATCHED: &[&str] = &[
     "S",
     "I",
     "space |",
+    "space !",
+    "space =",
     // prefixes with their own which-key cards
     "gg",
     "gd",
@@ -525,6 +527,7 @@ fn readonly_refusals_are_pinned_by_id() {
         [
             "completion-accept",
             "filter-operator",
+            "format-buffer",
             "insert-at-last",
             "insert-bs",
             "insert-closers",

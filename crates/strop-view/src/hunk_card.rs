@@ -25,14 +25,19 @@ struct FooterHint {
 
 const UNSTAGED_HINTS: &[FooterHint] = &[
     FooterHint {
-        keys: "space g s",
+        keys: "s",
         label: "stage",
         rank: 0,
     },
     FooterHint {
-        keys: "space g X",
+        keys: "X",
         label: "discard",
         rank: 0,
+    },
+    FooterHint {
+        keys: "]c/[c",
+        label: "next/prev",
+        rank: 1,
     },
     FooterHint {
         keys: "esc",
@@ -43,14 +48,19 @@ const UNSTAGED_HINTS: &[FooterHint] = &[
 
 const UNSTAGED_TRUNCATED_HINTS: &[FooterHint] = &[
     FooterHint {
-        keys: "space g s",
+        keys: "s",
         label: "stage",
         rank: 1,
     },
     FooterHint {
-        keys: "space g X",
+        keys: "X",
         label: "discard",
         rank: 2,
+    },
+    FooterHint {
+        keys: "]c/[c",
+        label: "next/prev",
+        rank: 3,
     },
     FooterHint {
         keys: "enter",
@@ -66,9 +76,14 @@ const UNSTAGED_TRUNCATED_HINTS: &[FooterHint] = &[
 
 const STAGED_HINTS: &[FooterHint] = &[
     FooterHint {
-        keys: "space g u",
+        keys: "u",
         label: "unstage",
         rank: 0,
+    },
+    FooterHint {
+        keys: "]c/[c",
+        label: "next/prev",
+        rank: 1,
     },
     FooterHint {
         keys: "esc",
@@ -79,9 +94,14 @@ const STAGED_HINTS: &[FooterHint] = &[
 
 const STAGED_TRUNCATED_HINTS: &[FooterHint] = &[
     FooterHint {
-        keys: "space g u",
+        keys: "u",
         label: "unstage",
         rank: 1,
+    },
+    FooterHint {
+        keys: "]c/[c",
+        label: "next/prev",
+        rank: 2,
     },
     FooterHint {
         keys: "enter",
@@ -513,7 +533,7 @@ mod tests {
         assert!(rows[5].starts_with("      ── unstaged · hunk 1 of 3 "));
         assert!(rows[5].trim_end().ends_with("+1 ──"));
         assert!(rows[7].starts_with("      +        debug_assert!(entry.cents != 0);"));
-        assert!(rows[9].contains("space g s stage   space g X discard   esc close"));
+        assert!(rows[9].contains("s stage   X discard   ]c/[c next/prev   esc close"));
         assert!(!rows[9].contains("enter full view"));
 
         let staged = HunkCard {
@@ -540,7 +560,7 @@ mod tests {
         assert!(text.contains("staged · hunk 2 of 2"));
         assert!(text.contains("-2 ──"));
         assert!(text.contains("enter full view"));
-        assert!(text.contains("space g u unstage"));
+        assert!(text.contains("u unstage"));
         assert!(text.contains("more rows"));
         // Stays off its own line (row 3) and within half pane height (9 rows).
         assert_eq!(text.lines().nth(3).unwrap().trim(), "");

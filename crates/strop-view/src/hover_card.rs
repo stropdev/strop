@@ -81,6 +81,22 @@ impl Rows {
     }
 }
 
+fn render_top_rule(frame: &mut Frame, t: &Tokens, area: Rect) {
+    for column in area.x..area.right() {
+        frame.buffer_mut()[(column, area.y)]
+            .set_symbol("─")
+            .set_fg(t.guide);
+    }
+    if area.width >= 14 {
+        frame.buffer_mut().set_string(
+            area.x.saturating_add(2),
+            area.y,
+            " hover ",
+            Style::default().fg(t.muted).bg(t.surface),
+        );
+    }
+}
+
 pub(super) fn render(
     card: Option<&UnderCard>,
     t: &Tokens,
@@ -100,10 +116,11 @@ pub(super) fn render(
     if available.height < 2 || available.width < 12 {
         return;
     }
+    let top_rule = u16::from(available.height >= 3);
     let rows = Rows::layout(
         card,
         usize::from(available.width.saturating_sub(3)),
-        usize::from(available.height.saturating_sub(1)),
+        usize::from(available.height.saturating_sub(1 + top_rule)),
     );
     if rows.visible.is_empty() {
         return;
@@ -111,13 +128,17 @@ pub(super) fn render(
     let height = u16::try_from(rows.visible.len())
         .unwrap_or(u16::MAX)
         .saturating_add(u16::from(rows.rule.is_some()))
-        .saturating_add(1);
+        .saturating_add(1 + top_rule);
     let area = crate::from_cells(place(height));
     frame.render_widget(Clear, area);
     frame
         .buffer_mut()
         .set_style(area, Style::default().bg(t.surface));
     let mut top = area.y;
+    if top_rule > 0 {
+        render_top_rule(frame, t, area);
+        top = top.saturating_add(1);
+    }
     for (i, range) in rows.visible.into_iter().enumerate() {
         if rows.rule == Some(i) {
             for column in area.x..area.right() {

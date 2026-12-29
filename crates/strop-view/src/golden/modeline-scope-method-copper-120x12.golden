@@ -5,7 +5,7 @@
    5                                                                                                                    
    6  impl Modeline {                                                                                                   
    7      pub(super) fn fit(&self, cells: usize) -> usize {                                                             
-●  8          let sizes = self.sizes();  ▍ unused variable                                                              
+●  8          let sizes = self.sizes();  ▎ unused variable                                                              
 ●  9          cells.min(sizes)                                                                                          
   10      }                                                                                                             
   11                                                                                                                    

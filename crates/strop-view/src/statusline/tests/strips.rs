@@ -90,11 +90,7 @@ fn all_eight_states_at_the_three_design_widths() {
         } else {
             "src/ledger.rs"
         };
-        let scope = if compact {
-            ""
-        } else {
-            "  impl Ledger › push"
-        };
+        let scope = "  impl Ledger › push";
         let left = |chip, prefix, dirty| format!("{chip} {prefix}{path}{dirty}{scope}");
         let normal = left("  NORMAL  ", "", "");
         let right = |facts: &str| {
@@ -113,14 +109,25 @@ fn all_eight_states_at_the_three_design_widths() {
             (normal.clone(), right("")),
             (normal.clone(), right("2/7  ")),
             (
-                left(" PENDING  ", "", ""),
                 if compact {
-                    "2d        18:14 ".into()
+                    " PENDING   ledger.rs  … › push".into()
+                } else {
+                    left(" PENDING  ", "", "")
+                },
+                if compact {
+                    "2d  18:14 ".into()
                 } else {
                     right("2d        ")
                 },
             ),
-            (left("  INSERT  ", "", " ●"), right("●1 ▲1  ")),
+            (
+                if compact {
+                    "  INSERT   ledger.rs ●  … › push".into()
+                } else {
+                    left("  INSERT  ", "", " ●")
+                },
+                right("●1 ▲1  "),
+            ),
             (
                 left("  V-LINE  ", "", ""),
                 if compact {
@@ -131,7 +138,11 @@ fn all_eight_states_at_the_three_design_widths() {
                 .into(),
             ),
             (
-                normal,
+                if compact {
+                    "  NORMAL   ledger.rs  … › push".into()
+                } else {
+                    normal
+                },
                 if compact {
                     "LSP!  18:14 ".into()
                 } else {

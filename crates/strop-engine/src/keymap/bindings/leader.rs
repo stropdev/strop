@@ -3,6 +3,30 @@ use super::super::{Binding, Handler};
 
 pub(super) const ROWS: &[Binding] = &[
     Binding {
+        keys: "space =",
+        desc: "format buffer via language server",
+        group: "Code",
+        card: "format buffer",
+        labels: &[],
+        sections: &["leader"],
+        live: true,
+        readonly: false,
+        id: "format-buffer",
+        handler: Handler::Leaf(|e, _| e.lsp_format()),
+    },
+    Binding {
+        keys: "space !",
+        desc: "run shell command (:!)",
+        group: "Open",
+        card: "shell command",
+        labels: &[],
+        sections: &["leader"],
+        live: true,
+        readonly: true,
+        id: "shell-command",
+        handler: Handler::Leaf(|e, _| e.open_ex_line("!")),
+    },
+    Binding {
         keys: "space |",
         desc: "pipe line/selection through shell (:! runs)",
         group: "Code",

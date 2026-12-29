@@ -242,7 +242,6 @@ impl Modeline<'_> {
             for part in [
                 Part::Dir,
                 Part::Git,
-                Part::Scope,
                 Part::Indent,
                 Part::Search,
                 Part::Diag,

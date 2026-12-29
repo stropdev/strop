@@ -9,7 +9,7 @@ use unicode_width::UnicodeWidthStr;
 /// Fit an annotation into the cells after the source. Only a complete
 /// message grapheme counts, not the prefix, a separator or the ellipsis.
 pub fn inline_note(message: &str, end: DisplayColumn, tab: usize, free: usize) -> Option<String> {
-    const PREFIX: &str = "  ▍ ";
+    const PREFIX: &str = "  ▎ ";
     let mut used = PREFIX.width();
     if used >= free {
         return None;
@@ -95,15 +95,15 @@ mod tests {
     fn the_prefix_and_a_clipping_mark_are_not_a_message() {
         let fit = |message, free| inline_note(message, DisplayColumn::new(0), 4, free);
         assert_eq!(fit("a", 4), None);
-        assert_eq!(fit("a", 5).as_deref(), Some("  ▍ a"));
-        assert_eq!(fit("…", 5).as_deref(), Some("  ▍ …"));
+        assert_eq!(fit("a", 5).as_deref(), Some("  ▎ a"));
+        assert_eq!(fit("…", 5).as_deref(), Some("  ▎ …"));
         assert_eq!(fit("abc", 5), None);
-        assert_eq!(fit("abc", 6).as_deref(), Some("  ▍ a…"));
+        assert_eq!(fit("abc", 6).as_deref(), Some("  ▎ a…"));
         assert_eq!(fit("界", 5), None);
-        assert_eq!(fit("界", 6).as_deref(), Some("  ▍ 界"));
+        assert_eq!(fit("界", 6).as_deref(), Some("  ▎ 界"));
         assert_eq!(fit("界abc", 6), None);
-        assert_eq!(fit("界abc", 7).as_deref(), Some("  ▍ 界…"));
-        assert_eq!(fit("e\u{301}bc", 6).as_deref(), Some("  ▍ e\u{301}…"));
+        assert_eq!(fit("界abc", 7).as_deref(), Some("  ▎ 界…"));
+        assert_eq!(fit("e\u{301}bc", 6).as_deref(), Some("  ▎ e\u{301}…"));
         assert_eq!(fit("\u{301}", 6), None);
         assert_eq!(fit("  abc", 7), None);
     }
@@ -113,7 +113,7 @@ mod tests {
         // End cell 2 plus four prefix cells: a tab lands at 8, not 10.
         let fit = |free| inline_note("\tA\nB", DisplayColumn::new(2), 4, free);
         assert_eq!(fit(7), None);
-        assert_eq!(fit(8).as_deref(), Some("  ▍   A…"));
-        assert_eq!(fit(11).as_deref(), Some("  ▍   A · B"));
+        assert_eq!(fit(8).as_deref(), Some("  ▎   A…"));
+        assert_eq!(fit(11).as_deref(), Some("  ▎   A · B"));
     }
 }

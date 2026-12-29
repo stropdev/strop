@@ -53,10 +53,10 @@ fn the_card_paints_from_a_value_without_an_editor() {
     assert!(line(&grid, 12).starts_with("  e  end of word (soon)"));
     assert_eq!(grid[(0, 10)].fg, t.guide);
     assert!(grid[(2, 10)].modifier.contains(Modifier::BOLD));
-    for (y, colour) in [(11, t.text), (12, t.muted)] {
+    for (y, key_fg, label_fg) in [(11, t.text, t.secondary), (12, t.muted, t.muted)] {
         let key = &grid[(2, y)];
         let label = &grid[(5, y)];
-        assert_eq!((key.fg, label.fg), (colour, colour));
+        assert_eq!((key.fg, label.fg), (key_fg, label_fg));
         assert_eq!((key.bg, label.bg), (t.surface, t.surface));
         assert_eq!(key.modifier, Modifier::BOLD);
         assert!(label.modifier.is_empty());
@@ -210,7 +210,7 @@ fn descriptions_never_clip_mid_grapheme() {
 
 #[test]
 fn overflow_reads_an_exact_count_in_the_key_column() {
-    for (prefix, count) in [(" ", 7), ("g", 30)] {
+    for (prefix, count) in [(" ", 9), ("g", 30)] {
         let mut e = Editor::new(Buffer::from_text("x\n"));
         e.feed_text(prefix);
         let grid = card_grid(&mut e, 48, 30);

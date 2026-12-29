@@ -160,7 +160,10 @@ fn the_cards_paint_from_values_without_an_editor() {
         text.contains("open as a page") && text.contains("fn main()"),
         "{text}"
     );
-    assert!(!text.contains('─'), "a signature alone has no rule");
+    assert!(
+        text.lines().filter(|l| l.contains('─')).count() == 1,
+        "top hairline only; signature alone has no body divider: {text}"
+    );
 
     let welcome = strop_paint::WelcomeView {
         version: "0.83.0",

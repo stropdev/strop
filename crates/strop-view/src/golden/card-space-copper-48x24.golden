@@ -20,7 +20,7 @@
   s  symbol in file                             
   S  symbol in project                          
   j  jump list                                  
-  +10 more                                      
+  +12 more                                      
  PENDING   statusline.rs        space      1:1  
 
   0: 1:#968f85/#262422+b 4:#1f130b/#e8985f+b 1:#e8985f/#262422 41:#968f85/#262422+i 1:reset/reset
@@ -37,13 +37,13 @@
  11: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 1:#d0cabf/#201e1c 40:reset/#201e1c 1:reset/reset
  12: 1:#403d39/#2a2826 1:reset/#2a2826 5:#efebe3/#2a2826+b 1:reset/#2a2826 40:#403d39/#2a2826
  13: 2:reset/#2a2826 4:#968f85/#2a2826 42:reset/#2a2826
- 14: 2:reset/#2a2826 1:#efebe3/#2a2826+b 2:reset/#2a2826 4:#efebe3/#2a2826 39:reset/#2a2826
- 15: 2:reset/#2a2826 1:#efebe3/#2a2826+b 2:reset/#2a2826 11:#efebe3/#2a2826 32:reset/#2a2826
- 16: 2:reset/#2a2826 1:#efebe3/#2a2826+b 2:reset/#2a2826 15:#efebe3/#2a2826 28:reset/#2a2826
- 17: 2:reset/#2a2826 1:#efebe3/#2a2826+b 2:reset/#2a2826 16:#efebe3/#2a2826 27:reset/#2a2826
- 18: 2:reset/#2a2826 1:#efebe3/#2a2826+b 2:reset/#2a2826 11:#efebe3/#2a2826 32:reset/#2a2826
- 19: 2:reset/#2a2826 1:#efebe3/#2a2826+b 2:reset/#2a2826 14:#efebe3/#2a2826 29:reset/#2a2826
- 20: 2:reset/#2a2826 1:#efebe3/#2a2826+b 2:reset/#2a2826 17:#efebe3/#2a2826 26:reset/#2a2826
- 21: 2:reset/#2a2826 1:#efebe3/#2a2826+b 2:reset/#2a2826 9:#efebe3/#2a2826 34:reset/#2a2826
+ 14: 2:reset/#2a2826 1:#efebe3/#2a2826+b 2:reset/#2a2826 4:#d0cabf/#2a2826 39:reset/#2a2826
+ 15: 2:reset/#2a2826 1:#efebe3/#2a2826+b 2:reset/#2a2826 11:#d0cabf/#2a2826 32:reset/#2a2826
+ 16: 2:reset/#2a2826 1:#efebe3/#2a2826+b 2:reset/#2a2826 15:#d0cabf/#2a2826 28:reset/#2a2826
+ 17: 2:reset/#2a2826 1:#efebe3/#2a2826+b 2:reset/#2a2826 16:#d0cabf/#2a2826 27:reset/#2a2826
+ 18: 2:reset/#2a2826 1:#efebe3/#2a2826+b 2:reset/#2a2826 11:#d0cabf/#2a2826 32:reset/#2a2826
+ 19: 2:reset/#2a2826 1:#efebe3/#2a2826+b 2:reset/#2a2826 14:#d0cabf/#2a2826 29:reset/#2a2826
+ 20: 2:reset/#2a2826 1:#efebe3/#2a2826+b 2:reset/#2a2826 17:#d0cabf/#2a2826 26:reset/#2a2826
+ 21: 2:reset/#2a2826 1:#efebe3/#2a2826+b 2:reset/#2a2826 9:#d0cabf/#2a2826 34:reset/#2a2826
  22: 2:reset/#2a2826 8:#968f85/#2a2826 38:reset/#2a2826
  23: 10:#1f130b/#eeb480+b 1:reset/#2a2826 13:#efebe3/#2a2826+b 8:reset/#2a2826 5:#efebe3/#2a2826+b 5:reset/#2a2826 6:#e8985f/#2a2826+b

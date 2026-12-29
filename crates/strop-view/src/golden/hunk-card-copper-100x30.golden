@@ -7,7 +7,7 @@
   20       pub fn push(&mut self, entry: Entry) {                                                   
   21  +        debug_assert!(entry.cents != 0);                                                     
   22           self.entries.push(entry);                                                           ▐
-  23    space g s stage   space g X discard   esc close                                            ▐
+  23    s stage   X discard   ]c/[c next/prev   esc close                                          ▐
   24  │   }                                                                                        ▐
   25  │                                                                                            ▐
 ▎ 26  │   pub fn is_empty(&self) -> bool {                                                         ▐
@@ -38,7 +38,7 @@
   6: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 1:reset/#2a2826 42:#968f85/#2a2826 50:reset/#2a2826 1:reset/reset
   7: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 1:#a4d3bd/#243530+b 40:#efebe3/#243530 52:reset/#243530 1:reset/reset
   8: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 1:reset/#2a2826 33:#968f85/#2a2826 59:reset/#2a2826 1:#807b75/#201e1c
-  9: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 2:reset/#2a2826 9:#efebe3/#2a2826+b 1:reset/#2a2826 5:#968f85/#2a2826 3:reset/#2a2826 9:#efebe3/#2a2826+b 1:reset/#2a2826 7:#968f85/#2a2826 3:reset/#2a2826 3:#efebe3/#2a2826+b 1:reset/#2a2826 5:#968f85/#2a2826 44:reset/#2a2826 1:#807b75/#201e1c
+  9: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 2:reset/#2a2826 1:#efebe3/#2a2826+b 1:reset/#2a2826 5:#968f85/#2a2826 3:reset/#2a2826 1:#efebe3/#2a2826+b 1:reset/#2a2826 7:#968f85/#2a2826 3:reset/#2a2826 5:#efebe3/#2a2826+b 1:reset/#2a2826 9:#968f85/#2a2826 3:reset/#2a2826 3:#efebe3/#2a2826+b 1:reset/#2a2826 5:#968f85/#2a2826 42:reset/#2a2826 1:#807b75/#201e1c
  10: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 1:#403d39/#201e1c 3:#efebe3/#201e1c 1:#d0cabf/#201e1c 88:reset/#201e1c 1:#807b75/#a4d3bd
  11: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 1:#403d39/#201e1c 92:reset/#201e1c 1:#807b75/#201e1c
  12: 1:#a9c3cf/#201e1c+b 5:#968f85/#201e1c 1:#403d39/#201e1c 3:#efebe3/#201e1c 3:#a9c3cf/#201e1c 1:#efebe3/#201e1c 2:#a9c3cf/#201e1c 1:#efebe3/#201e1c 8:#efebe3/#201e1c+b 2:#d0cabf/#201e1c 4:#efebe3/#201e1c 1:#d0cabf/#201e1c 1:#efebe3/#201e1c 2:#d0cabf/#201e1c 1:#efebe3/#201e1c 4:#b5decc/#201e1c 1:#efebe3/#201e1c 1:#d0cabf/#201e1c 57:reset/#201e1c 1:#807b75/#201e1c

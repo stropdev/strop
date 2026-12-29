@@ -19,6 +19,28 @@ mod tests;
 
 const PANEL_WIDTH: u16 = 64;
 
+fn render_top_rule(frame: &mut Frame, t: &Tokens, card: Rect, note: Option<&str>) {
+    for x in card.x..card.right() {
+        frame.buffer_mut()[(x, card.y)]
+            .set_symbol("─")
+            .set_fg(t.guide);
+    }
+    if let Some(note) = note {
+        let text = clip_end(note, usize::from(card.width.saturating_sub(4)));
+        let label = format!(" {text} ");
+        let label_w = u16::try_from(width(&label)).unwrap_or(0);
+        let x = card.right().saturating_sub(label_w.saturating_add(1));
+        if x > card.x {
+            frame.buffer_mut().set_string(
+                x,
+                card.y,
+                label,
+                Style::default().fg(t.muted).bg(t.surface),
+            );
+        }
+    }
+}
+
 pub(super) fn render(
     menu: Option<&CompletionView>,
     t: &Tokens,
@@ -56,13 +78,14 @@ pub(super) fn render(
     } else {
         menu.rows.len()
     };
+    let top_rule = u16::from(available.height >= 2);
     let rows = u16::try_from(visible)
         .unwrap_or(u16::MAX)
-        .min(available.height);
-    // The offer starts directly under the typed prefix. Ordinary overflow
-    // isn't a provider warning and mustn't cost a row of documentation.
-    let note = menu.note.filter(|_| rows < available.height);
-    let header = u16::from(note.is_some());
+        .min(available.height.saturating_sub(top_rule));
+    // Crisp top hairline separates the card from the source line above (#1192);
+    // any action/limit note rides right-aligned on that same hairline row.
+    let note = menu.note.filter(|_| top_rule > 0);
+    let header = top_rule;
     let list = header.saturating_add(rows);
     let remaining = available.height.saturating_sub(list);
     let documentation = menu
@@ -76,16 +99,8 @@ pub(super) fn render(
     frame
         .buffer_mut()
         .set_style(card, Style::default().bg(t.surface));
-    if let Some(note) = note {
-        let text = clip_end(note, usize::from(card.width.saturating_sub(2)));
-        frame.render_widget(
-            Line::from(Span::styled(text, Style::default().fg(t.muted))).right_aligned(),
-            Rect {
-                width: card.width.saturating_sub(1),
-                height: 1,
-                ..card
-            },
-        );
+    if header > 0 {
+        render_top_rule(frame, t, card, note);
     }
     let row = |offset: u16| Rect {
         y: card.y.saturating_add(header).saturating_add(offset),

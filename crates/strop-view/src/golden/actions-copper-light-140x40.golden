@@ -6,7 +6,7 @@
    6                                                                                                                                        
    7  /// Gather the row.                                                                                                                   
    8  pub struct Modeline {                                                                                                                 
-●  9  │   chip: String,  ▍ field `chip` is never read                                                                                       
+●  9  │   chip: String,  ▎ field `chip` is never read                                                                                       
   10  │   dirty: bool,                                                                                                                      
   11  │   line: usize,                                                                                                                      
   12  }                                                                                                                                     

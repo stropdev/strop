@@ -445,7 +445,7 @@ fn hunk_card_under_line() {
     assert!(cells(&grid, 5, 99).contains("unstaged · hunk 1 of 3"));
     assert!(cells(&grid, 5, 99).trim_end().ends_with("+1 ──"));
     assert!(cells(&grid, 7, 60).contains("+        debug_assert!(entry.cents != 0);"));
-    assert!(cells(&grid, 9, 99).contains("space g s stage   space g X discard   esc close"));
+    assert!(cells(&grid, 9, 99).contains("s stage   X discard   ]c/[c next/prev   esc close"));
     assert!(cells(&grid, 29, 20).contains("NORMAL"));
     assert_golden("hunk-card-copper-100x30", &grid);
 

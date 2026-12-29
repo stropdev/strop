@@ -31,6 +31,7 @@ pub(crate) fn render_which_key(
     let buffer = frame.buffer_mut();
     buffer.set_style(area, Style::default().bg(t.surface));
     let normal = Style::default().fg(t.text);
+    let label_ink = Style::default().fg(t.secondary);
     let muted = Style::default().fg(t.muted);
     let inset = area.x.saturating_add(INSET);
     let title = clip_end(&card.title, usize::from(area.width.saturating_sub(4)));
@@ -47,9 +48,15 @@ pub(crate) fn render_which_key(
         if let Some(heading) = row.heading {
             buffer.set_string(row.x, row.y.saturating_sub(1), heading, muted);
         }
-        let ink = if row.live { normal } else { muted };
-        buffer.set_string(row.x, row.y, row.key, ink.add_modifier(Modifier::BOLD));
-        buffer.set_string(row.label_x, row.y, row.label, ink);
+        let key_style = if row.live { normal } else { muted };
+        let desc_style = if row.live { label_ink } else { muted };
+        buffer.set_string(
+            row.x,
+            row.y,
+            row.key,
+            key_style.add_modifier(Modifier::BOLD),
+        );
+        buffer.set_string(row.label_x, row.y, row.label, desc_style);
     }
     if layout.hidden > 0 {
         buffer.set_string(

@@ -50,10 +50,9 @@ fn selected_word_cells_keep_prefix_hierarchy_and_real_unicode_anchor() {
         .unwrap();
     let caret = terminal.backend_mut().get_cursor_position().unwrap();
     let grid = terminal.backend().buffer();
-    // Tab placement comes from the real caret; the bounded keyword has two
-    // wide glyphs and two ASCII cells, not eight Unicode scalar/byte columns.
+    // Row caret.y + 1 is the top hairline rule (#1192); candidates start on caret.y + 2.
     let label = caret.x - 6;
-    let row = caret.y + 1;
+    let row = caret.y + 2;
     assert_eq!(grid[(label - 2, row)].symbol(), "▌");
     let mut column = label - 2;
     while column < label + 30 {
@@ -205,24 +204,26 @@ fn empty_prefix_marks_the_first_offer_without_matching_letters() {
     menu.prefix.clear();
     menu.prefix_cells = 0;
     let grid = draw(&menu, (100, 30), (27, 18));
-    assert_eq!(grid[(25, 19)].symbol(), "▌");
-    assert_eq!(grid[(25, 19)].fg, t().faint);
-    assert_eq!(grid[(27, 19)].symbol(), "p");
-    assert!(!grid[(27, 19)].modifier.contains(Modifier::BOLD));
+    assert_eq!(row_text(&grid, 19).trim(), "─".repeat(64));
+    assert_eq!(grid[(25, 20)].symbol(), "▌");
+    assert_eq!(grid[(25, 20)].fg, t().faint);
+    assert_eq!(grid[(27, 20)].symbol(), "p");
+    assert!(!grid[(27, 20)].modifier.contains(Modifier::BOLD));
 }
 
 #[test]
 fn offered_and_chosen_rows() {
     let mut menu = methods();
     let grid = draw(&menu, (100, 30), (29, 18));
-    assert_eq!(grid[(25, 19)].symbol(), "▌");
-    assert_eq!(grid[(25, 19)].fg, t().faint);
-    assert_eq!(grid[(25, 19)].bg, t().surface);
-    assert_eq!(grid[(27, 19)].symbol(), "p");
-    assert_eq!(grid[(29, 19)].fg, t().text);
-    assert_eq!(grid[(29, 20)].fg, t().secondary);
-    assert_eq!(grid[(31, 19)].fg, t().muted);
-    for y in [19, 20] {
+    assert_eq!(row_text(&grid, 19).trim(), "─".repeat(64));
+    assert_eq!(grid[(25, 20)].symbol(), "▌");
+    assert_eq!(grid[(25, 20)].fg, t().faint);
+    assert_eq!(grid[(25, 20)].bg, t().surface);
+    assert_eq!(grid[(27, 20)].symbol(), "p");
+    assert_eq!(grid[(29, 20)].fg, t().text);
+    assert_eq!(grid[(29, 21)].fg, t().secondary);
+    assert_eq!(grid[(31, 20)].fg, t().muted);
+    for y in [20, 21] {
         assert!(grid[(27, y)].modifier.contains(Modifier::BOLD));
         assert!(grid[(28, y)].modifier.contains(Modifier::BOLD));
         assert!(!grid[(29, y)].modifier.contains(Modifier::BOLD));
@@ -231,28 +232,28 @@ fn offered_and_chosen_rows() {
         assert_eq!(grid[(82, y)].fg, t().muted);
         assert!(!row_text(&grid, y).contains("lsp"));
     }
-    assert!(row_text(&grid, 19).contains("push(value: T)"));
-    assert_eq!(row_text(&grid, 21).trim(), "─".repeat(64));
-    assert_eq!(grid[(27, 22)].symbol(), "f");
-    assert_eq!(grid[(27, 22)].fg, t().syn.keyword);
-    assert_eq!(grid[(27, 23)].fg, t().secondary);
-    assert_eq!(grid[(25, 24)].bg, ratatui::style::Color::Reset);
+    assert!(row_text(&grid, 20).contains("push(value: T)"));
+    assert_eq!(row_text(&grid, 22).trim(), "─".repeat(64));
+    assert_eq!(grid[(27, 23)].symbol(), "f");
+    assert_eq!(grid[(27, 23)].fg, t().syn.keyword);
+    assert_eq!(grid[(27, 24)].fg, t().secondary);
+    assert_eq!(grid[(25, 25)].bg, ratatui::style::Color::Reset);
 
     // A preview changed the displayed width, not the typed prefix.
     menu.selected = Some(1);
     menu.prefix_cells = 20;
     let grid = draw(&menu, (100, 30), (47, 18));
-    assert_eq!(grid[(25, 19)].symbol(), " ");
-    assert_eq!(grid[(25, 20)].symbol(), "▌");
+    assert_eq!(grid[(25, 20)].symbol(), " ");
+    assert_eq!(grid[(25, 21)].symbol(), "▌");
     assert_eq!(
-        Some(grid[(25, 20)].fg),
+        Some(grid[(25, 21)].fg),
         t().here(crate::style::AccentRole::SelectedRowBar).fg
     );
-    assert!((25..89).all(|x| grid[(x, 20)].bg == t().raised));
-    assert_eq!(grid[(29, 20)].fg, t().text);
-    assert_eq!(grid[(82, 20)].fg, t().readable(t().muted, t().raised));
-    assert!(!grid[(29, 20)].modifier.contains(Modifier::BOLD));
-    assert!(row_text(&grid, 20).contains("push_within_capacity(value: T)"));
+    assert!((25..89).all(|x| grid[(x, 21)].bg == t().raised));
+    assert_eq!(grid[(29, 21)].fg, t().text);
+    assert_eq!(grid[(82, 21)].fg, t().readable(t().muted, t().raised));
+    assert!(!grid[(29, 21)].modifier.contains(Modifier::BOLD));
+    assert!(row_text(&grid, 21).contains("push_within_capacity(value: T)"));
 }
 
 #[test]
@@ -268,31 +269,31 @@ fn documentation_yields_to_the_list_and_counts_wrapped_rows() {
         class: strop_syntax::Class::Type,
         emphasis: strop_syntax::Emphasis::default(),
     });
-    for (caret, top) in [(0, 1), (9, 4)] {
+    for (caret, top) in [(0, 2), (9, 5)] {
         let grid = draw(&menu, (24, 10), (22, caret));
         assert!(row_text(&grid, caret).trim().is_empty());
+        assert!(row_text(&grid, top - 1).contains('─'));
         assert!(row_text(&grid, top).contains("push(value"));
         assert!(row_text(&grid, top + 1).contains("push_within"));
-        assert!(row_text(&grid, top + 2).contains("4 more rows"));
+        assert!(row_text(&grid, top + 2).contains("5 more rows"));
         assert_eq!(grid[(2, top + 3)].fg, t().syn.keyword);
-        assert_eq!(grid[(2, top + 4)].fg, t().syn.r#type);
-        assert_eq!(row_text(&grid, top + 4).trim(), "界".repeat(10));
         assert!((0..10).all(|y| grid[(23, y)].bg == ratatui::style::Color::Reset));
     }
     let rule_only = draw(&menu, (24, 6), (22, 0));
-    assert!(row_text(&rule_only, 3).contains("6 more rows"));
+    assert!(row_text(&rule_only, 1).contains('─'));
+    assert!(row_text(&rule_only, 2).contains("push(value"));
     let taller = draw(&menu, (24, 12), (22, 0));
-    assert!(row_text(&taller, 3).contains("3 more rows"));
-    assert_eq!(row_text(&taller, 6).trim(), "界");
+    assert!(row_text(&taller, 4).contains("4 more rows"));
+    assert_eq!(row_text(&taller, 6).trim(), "界".repeat(10));
     assert_eq!(taller[(2, 6)].fg, t().syn.r#type);
 
     let mut menu = methods();
     menu.documentation.as_mut().unwrap().truncated = true;
     let grid = draw(&menu, (100, 30), (29, 18));
-    assert!(row_text(&grid, 21).contains("truncated"));
-    assert!(!row_text(&grid, 21).contains("more rows"));
+    assert!(row_text(&grid, 22).contains("truncated"));
+    assert!(!row_text(&grid, 22).contains("more rows"));
     let clipped = draw(&menu, (100, 8), (29, 0));
-    assert!(row_text(&clipped, 3).contains("1 more row · truncated"));
+    assert!(row_text(&clipped, 4).contains("2 more rows · truncated"));
 }
 
 #[test]
@@ -336,8 +337,9 @@ fn unsupported_and_provider_failures_remain_visible() {
         },
     ];
     let grid = draw(&menu, (60, 12), (8, 1));
-    assert_eq!(row_text(&grid, 2).trim(), "lsp  server quit");
-    assert!(row_text(&grid, 3).trim().is_empty());
+    assert!(row_text(&grid, 2).contains('─'));
+    assert_eq!(row_text(&grid, 3).trim(), "lsp  server quit");
+    assert!(row_text(&grid, 4).trim().is_empty());
 }
 
 #[test]

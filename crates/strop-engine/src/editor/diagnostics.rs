@@ -253,7 +253,7 @@ mod tests {
         assert_eq!(e.severity(doc, 1), Some(DiagnosticSeverity::Error));
         assert_eq!(
             e.inline_diagnostic(doc, 1),
-            Some((DiagnosticSeverity::Warning, "  ▍ partial word"))
+            Some((DiagnosticSeverity::Warning, "  ▎ partial word"))
         );
         assert!(echo_view(&e).is_none());
         e.prepare_view(geometry(17));
@@ -263,7 +263,7 @@ mod tests {
         e.prepare_view(geometry(60));
         assert_eq!(
             e.inline_diagnostic(doc, 1),
-            Some((DiagnosticSeverity::Error, "  ▍ bad word"))
+            Some((DiagnosticSeverity::Error, "  ▎ bad word"))
         );
         assert!(echo_view(&e).is_none());
     }
@@ -282,7 +282,7 @@ mod tests {
         // Six more cells: four for the prefix, one for `p`, one for `…`.
         e.prepare_view(geometry(24));
         assert_eq!(e.view().hscroll.get(), 6);
-        assert_eq!(e.inline_diagnostic(doc, 1).unwrap().1, "  ▍ p…");
+        assert_eq!(e.inline_diagnostic(doc, 1).unwrap().1, "  ▎ p…");
         assert!(echo_view(&e).is_none());
         e.feed_text("0");
         e.prepare_view(geometry(24));
@@ -310,7 +310,7 @@ mod tests {
         e.feed(strop_core::frontend_input::Key::Esc);
         e.prepare_view(geometry(60));
         assert!(echo_view(&e).is_none());
-        assert_eq!(e.inline_diagnostic(doc, 1).unwrap().1, "  ▍ partial word");
+        assert_eq!(e.inline_diagnostic(doc, 1).unwrap().1, "  ▎ partial word");
     }
 
     #[test]

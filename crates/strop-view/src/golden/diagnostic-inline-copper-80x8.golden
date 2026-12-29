@@ -1,4 +1,4 @@
-●  1  let count: i32 = current.total_cents();  ▍ mismatched types               
+●  1  let count: i32 = current.total_cents();  ▎ mismatched types               
 ~                                                                               
 ~                                                                               
 ~                                                                               

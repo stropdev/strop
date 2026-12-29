@@ -3,13 +3,13 @@
    3  fn record() {                             
    4  │   ledger.push(value);                   
    5  }                                         
-   6   pub fn push(&mut self, value: T)         
-   7 ────────────────────────────────────────── 
-   8   Examples                                 
-   9                                            
-  10   • Use push to append an entry.           
-  11                                            
-  12   enter  open as a page       4 more rows  
+   6 ── hover ───────────────────────────────── 
+   7   pub fn push(&mut self, value: T)         
+   8 ────────────────────────────────────────── 
+   9   Examples                                 
+  10                                            
+  11   • Use push to append an entry.           
+  12   enter  open as a page       5 more rows  
   13  │   ledger.push(value);                   
   14                                            
 ~                                               
@@ -20,12 +20,12 @@
   2: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 2:#a9c3cf/#201e1c 1:#efebe3/#201e1c 6:#efebe3/#201e1c+b 2:#d0cabf/#201e1c 1:#efebe3/#201e1c 1:#d0cabf/#201e1c 28:reset/#201e1c 1:reset/reset
   3: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 1:#403d39/#201e1c 9:#efebe3/#201e1c 1:#d0cabf/#201e1c 4:#efebe3/#201e1c 1:#d0cabf/#201e1c 5:#efebe3/#201e1c 2:#d0cabf/#201e1c 18:reset/#201e1c 1:reset/reset
   4: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 1:#d0cabf/#201e1c 40:reset/#201e1c 1:reset/reset
-  5: 1:#968f85/#201e1c+b 4:#968f85/#201e1c 2:reset/#2a2826 3:#a9c3cf/#2a2826 1:#b9cf9b/#2a2826 2:#a9c3cf/#2a2826 1:#b9cf9b/#2a2826 4:#efebe3/#2a2826+b 2:#d0cabf/#2a2826 3:#a9c3cf/#2a2826 1:#b9cf9b/#2a2826 4:#efebe3/#2a2826 1:#d0cabf/#2a2826 1:#b9cf9b/#2a2826 5:#efebe3/#2a2826 1:#d0cabf/#2a2826 1:#b9cf9b/#2a2826 1:#b5decc/#2a2826 1:#d0cabf/#2a2826 7:#efebe3/#2a2826 1:reset/#2a2826 1:reset/reset
-  6: 1:#968f85/#201e1c+b 4:#968f85/#201e1c 42:#403d39/#2a2826 1:reset/reset
-  7: 1:#968f85/#201e1c+b 4:#968f85/#201e1c 2:reset/#2a2826 8:#efebe3/#2a2826+b 31:#d0cabf/#2a2826 1:reset/#2a2826 1:reset/reset
-  8: 1:#968f85/#201e1c+b 4:#968f85/#201e1c 42:reset/#2a2826 1:reset/reset
-  9: 1:#968f85/#201e1c+b 4:#968f85/#201e1c 2:reset/#2a2826 2:#efebe3/#2a2826 4:#d0cabf/#2a2826 4:#b9cf9b/#2a2826 29:#d0cabf/#2a2826 1:reset/#2a2826 1:reset/reset
- 10: 1:#968f85/#201e1c+b 4:#968f85/#201e1c 42:reset/#2a2826 1:reset/reset
+  5: 1:#968f85/#201e1c+b 4:#968f85/#201e1c 2:#403d39/#2a2826 7:#968f85/#2a2826 33:#403d39/#2a2826 1:reset/reset
+  6: 1:#968f85/#201e1c+b 4:#968f85/#201e1c 2:reset/#2a2826 3:#a9c3cf/#2a2826 1:#b9cf9b/#2a2826 2:#a9c3cf/#2a2826 1:#b9cf9b/#2a2826 4:#efebe3/#2a2826+b 2:#d0cabf/#2a2826 3:#a9c3cf/#2a2826 1:#b9cf9b/#2a2826 4:#efebe3/#2a2826 1:#d0cabf/#2a2826 1:#b9cf9b/#2a2826 5:#efebe3/#2a2826 1:#d0cabf/#2a2826 1:#b9cf9b/#2a2826 1:#b5decc/#2a2826 1:#d0cabf/#2a2826 7:#efebe3/#2a2826 1:reset/#2a2826 1:reset/reset
+  7: 1:#968f85/#201e1c+b 4:#968f85/#201e1c 42:#403d39/#2a2826 1:reset/reset
+  8: 1:#968f85/#201e1c+b 4:#968f85/#201e1c 2:reset/#2a2826 8:#efebe3/#2a2826+b 31:#d0cabf/#2a2826 1:reset/#2a2826 1:reset/reset
+  9: 1:#968f85/#201e1c+b 4:#968f85/#201e1c 42:reset/#2a2826 1:reset/reset
+ 10: 1:#968f85/#201e1c+b 4:#968f85/#201e1c 2:reset/#2a2826 2:#efebe3/#2a2826 4:#d0cabf/#2a2826 4:#b9cf9b/#2a2826 29:#d0cabf/#2a2826 1:reset/#2a2826 1:reset/reset
  11: 1:#968f85/#201e1c+b 4:#968f85/#201e1c 1:reset/#2a2826 7:#efebe3/#35322f+b 15:#968f85/#2a2826 7:reset/#2a2826 12:#968f85/#2a2826 1:reset/reset
  12: 1:#968f85/#262422+b 4:#1f130b/#e8985f+b 1:#e8985f/#262422 1:#403d39/#262422 9:#efebe3/#262422 1:#d0cabf/#262422 4:#efebe3/#262422 1:#d0cabf/#262422 5:#efebe3/#262422 2:#d0cabf/#262422 18:#262422/#262422 1:reset/reset
  13: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 41:reset/#201e1c 1:reset/reset

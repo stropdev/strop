@@ -28,9 +28,9 @@ fn cursor_line_shows_eol_diagnostic_only_in_the_driven_split_when_it_fits() {
     e.split(true, None);
     let narrow = crate::frame_string(&mut e, 80, 10).unwrap();
     assert!(narrow.contains("› mismatched types"), "{narrow}");
-    assert!(!narrow.contains('▍'), "{narrow}");
+    assert!(!narrow.contains('▎'), "{narrow}");
     let wide = crate::frame_string(&mut e, 160, 10).unwrap();
-    assert_eq!(wide.matches("▍ mismatched types").count(), 1, "{wide}");
+    assert_eq!(wide.matches("▎ mismatched types").count(), 1, "{wide}");
     assert!(!wide.contains("› mismatched types"), "{wide}");
 }
 
@@ -52,7 +52,7 @@ fn golden_diagnostic_after_a_jump_moves_between_the_line_and_echo_on_resize() {
         let text = crate::grid_text(&grid, 8);
         assert_eq!(text.matches("mismatched types").count(), 1, "{text}");
         assert_eq!(
-            text.contains("▍ mismatched types"),
+            text.contains("▎ mismatched types"),
             place == "inline",
             "{text}"
         );
@@ -72,9 +72,9 @@ fn the_first_wide_grapheme_and_ellipsis_need_three_free_cells_after_the_prefix()
     // at 20 columns just two cells remain, at 21 the wide glyph fits with ….
     for columns in [20, 21, 20] {
         let frame = crate::frame_string(&mut e, columns, 8).unwrap();
-        assert_eq!(frame.contains("▍ 語…"), columns == 21, "{frame}");
+        assert_eq!(frame.contains("▎ 語…"), columns == 21, "{frame}");
         assert_eq!(frame.contains("› 語abc"), columns == 20, "{frame}");
-        assert_eq!(frame.contains('▍'), columns == 21, "{frame}");
+        assert_eq!(frame.contains('▎'), columns == 21, "{frame}");
     }
 }
 
@@ -95,7 +95,7 @@ fn diagnostics_use_gutter_and_eol_without_underlining_source_cells() {
     );
     let note = (0..60)
         .map(|x| &buffer[(x, 0)])
-        .find(|cell| cell.symbol() == "▍")
+        .find(|cell| cell.symbol() == "▎")
         .expect("cursor-line diagnostic note");
     assert_eq!(note.fg, error);
     assert_eq!(note.bg, crate::tokens().cursorline);

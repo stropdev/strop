@@ -13,7 +13,8 @@ frame
 keys 3G^fp<space>k
 settle
 frame
-#! expect-frame "self.entries.push(entry);  ▍ mismatched types"
+#! expect-frame "self.entries.push(entry);  ▎ mismatched types"
+#! expect-frame "── hover ──"
 #! expect-frame "Appends an element to the back of a collection."
 keys x<space>d
 settle

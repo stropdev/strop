@@ -43,9 +43,11 @@ impl HunkCard {
 
 /// Dispatch one key while `InputOwner::HunkCard` owns input.
 /// `Esc` and `q` close the card; `Enter` promotes it to the full read-only
-/// `git hunk` buffer; `Space g s`, `Space g X` and `Space g u` flow through
-/// the shared leader walker while keeping the card pinned until the leaf
-/// runs; every other key closes the card and forwards to the document.
+/// `git hunk` buffer; direct single-key `s` (stage), `u` (unstage), `X`
+/// (discard) and `]c`/`[c` (next/prev hunk, reopening the card) act on the
+/// pinned hunk (#1192); `Space g s/X/u` also continue to flow through the
+/// shared leader walker; every other key closes the card and forwards to the
+/// document.
 pub(in crate::editor) fn feed_hunk_card(editor: &mut Editor, key: Key) {
     if key == Key::Esc {
         editor.close_hunk_card();
@@ -57,14 +59,27 @@ pub(in crate::editor) fn feed_hunk_card(editor: &mut Editor, key: Key) {
             editor.close_hunk_card();
         } else if key == Key::Enter {
             open_hunk_card_full_view(editor);
+        } else if key == Key::Char('s') {
+            editor.stage_hunk();
+        } else if key == Key::Char('u') {
+            editor.unstage_hunk();
+        } else if key == Key::Char('X') {
+            editor.discard_hunk();
         } else if key == Key::CtrlL {
             editor.needs_repaint = true;
-        } else if key == Key::Char(' ') {
+        } else if matches!(key, Key::Char(' ' | ']' | '[')) {
             editor.feed_document(key);
         } else {
             editor.close_hunk_card();
             editor.feed_document(key);
         }
+        return;
+    }
+    if (editor.walker.at_prefix(&["]"]) || editor.walker.at_prefix(&["["])) && key == Key::Char('c')
+    {
+        editor.close_hunk_card();
+        editor.feed_document(key);
+        editor.preview_hunk();
         return;
     }
     if editor.walker.at_prefix(&["space"]) && key == Key::Char('g') {

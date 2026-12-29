@@ -22,7 +22,8 @@ fn golden_hover_moves_above_and_keeps_the_line_it_explains() {
         let row = usize::from(line - 1u16);
         assert!(lines[row].contains("ledger.push(value);"), "{text}");
         if place == "below" {
-            assert_eq!(head, row + 1, "{text}");
+            assert!(lines[row + 1].contains("── hover ──"), "{text}");
+            assert_eq!(head, row + 2, "{text}");
             assert!(text.contains("• Use push"));
             assert!(text.contains("any key"));
         } else {

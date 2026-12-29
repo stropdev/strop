@@ -5,7 +5,7 @@
   i          inside…                                                                                                    
   a          around…                                                                                                    
   w b e $ …  a motion                                                                                                   
-●  8          let sizes = self.sizes();  ▍ unused variable                                                              
+●  8          let sizes = self.sizes();  ▎ unused variable                                                              
 ●  9          cells.min(sizes)                                                                                          
   10      }                                                                                                             
   11                                                                                                                    
@@ -14,10 +14,10 @@
   0: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 30:#efebe3/#201e1c 83:reset/#201e1c 1:#807b75/#201e1c
   1: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 28:#efebe3/#201e1c 85:reset/#201e1c 1:#807b75/#201e1c
   2: 1:#403d39/#2a2826 1:reset/#2a2826 6:#efebe3/#2a2826+b 1:reset/#2a2826 111:#403d39/#2a2826
-  3: 2:reset/#2a2826 1:#efebe3/#2a2826+b 10:reset/#2a2826 10:#efebe3/#2a2826 97:reset/#2a2826
-  4: 2:reset/#2a2826 1:#efebe3/#2a2826+b 10:reset/#2a2826 7:#efebe3/#2a2826 100:reset/#2a2826
-  5: 2:reset/#2a2826 1:#efebe3/#2a2826+b 10:reset/#2a2826 7:#efebe3/#2a2826 100:reset/#2a2826
-  6: 2:reset/#2a2826 9:#efebe3/#2a2826+b 2:reset/#2a2826 8:#efebe3/#2a2826 99:reset/#2a2826
+  3: 2:reset/#2a2826 1:#efebe3/#2a2826+b 10:reset/#2a2826 10:#d0cabf/#2a2826 97:reset/#2a2826
+  4: 2:reset/#2a2826 1:#efebe3/#2a2826+b 10:reset/#2a2826 7:#d0cabf/#2a2826 100:reset/#2a2826
+  5: 2:reset/#2a2826 1:#efebe3/#2a2826+b 10:reset/#2a2826 7:#d0cabf/#2a2826 100:reset/#2a2826
+  6: 2:reset/#2a2826 9:#efebe3/#2a2826+b 2:reset/#2a2826 8:#d0cabf/#2a2826 99:reset/#2a2826
   7: 1:#ef9584/#262422+b 4:#1f130b/#e8985f+b 1:#e8985f/#262422 33:#efebe3/#262422 19:#ef9584/#262422+i 61:#262422/#262422 1:reset/reset
   8: 1:#eeb480/#201e1c+b 5:#968f85/#201e1c 24:#efebe3/#201e1c 89:reset/#201e1c 1:reset/reset
   9: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 5:#efebe3/#201e1c 108:reset/#201e1c 1:reset/reset

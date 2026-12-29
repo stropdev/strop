@@ -165,6 +165,8 @@ Deliberate differences or Search patterns; any other difference is a bug.
 
 ## Leader (space)
 
+- `✓ space =` — format buffer via language server
+- `✓ space !` — run shell command (:!)
 - `✓ space |` — pipe line/selection through shell (:! runs)
 - `✓ space e` — this file's folder, cursor on the file
 - `✓ space f` — file finder
@@ -300,6 +302,7 @@ In Normal mode, press the prefix, then a key in its group. `Space ?` gives the f
 - `m` — selections …
 - `u` — undo tree
 - `|` — pipe to shell
+- `=` — format buffer
 
 ### `Space` — Open
 
@@ -307,6 +310,7 @@ In Normal mode, press the prefix, then a key in its group. `Space ?` gives the f
 - `o` — remote host
 - `w` — window …
 - `?` — every key
+- `!` — shell command
 
 ### `g` — Go to
 
