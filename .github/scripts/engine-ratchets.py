@@ -1,35 +1,24 @@
 #!/usr/bin/env python3
-"""Ratchets for the engine while it is being cut (#476).
+"""Structural health checks and ratchets for the workspace (#476, D-147).
 
-tauten's layers stop at the crate boundary, so these numbers are invisible to
-it. Each is a constant below that may only go down:
+High-signal checks that complement compiler-checked tauten rules:
 
-  module cycle   the largest strongly connected component of the module `use`
-                 graph of strop-engine (non-test code): module count, lines,
-                 and which modules are in it
-  long functions functions over 100 lines, non-test code, whole workspace
   panic sites    production `unwrap()` / `expect(` / `panic!` sites, and
-                 `unreachable!` sites, whole workspace
-  facade tests   `crates/*/tests/behaviour` is an integration target: it sees only `pub`
-                 items. A `#[path]` module or a `pub(crate) use` re-export there would
-                 reach around the facade, so either one fails (#488)
-  Editor shape   fields of `pub struct Editor` and inherent `impl Editor` blocks
-                 (moved here from `ratchet_tests.rs`: tests don't test source text)
+                 `unreachable!` sites, whole workspace (ratcheted down)
+  Editor shape   fields of `pub struct Editor` (ratcheted down: put new state
+                 in `World` or an owned feature sub-state)
+  prod file SLOC per-file non-blank, non-comment, non-`#[cfg(test)]` production
+                 SLOC across `crates/*/src/**/*.rs` (ceiling `MAX_PROD_FILE_SLOC`;
+                 inline `#[cfg(test)]` modules, doc comments, and blank lines
+                 are excluded so tests and docs never penalize file structure)
+  facade tests   `crates/*/tests` is an integration target: it sees only `pub`
+                 items. A `#[path]` module or a `pub(crate) use` re-export there
+                 would reach around the facade, so either one fails (#488)
 
-A number that grows fails. A number that shrank prints a note: the lead
-lowers the constant on main (as with the tauten baseline), so parallel pull
-requests that each remove a site don't fail against each other. The cycle's line count is advisory:
-it is printed and warned on when it grows, but never fails, because every edit
-inside the cycle moves it. Nothing here reduces a
-number: that is the work of milestone "Foundation 4: one path".
-
-Graph model. Nodes are the crate's top-level modules, except `editor`, which is
-split one level down (`editor`, `editor::picker`, ...), so `editor`'s own
-`mod.rs` is a node of its own. Files named `tests.rs` or `*_tests.rs`, anything
-under a `tests` directory, and items under `#[cfg(test)]` are test code. An
-edge A -> B exists when non-test code in A names a path into B: a `use`
-(braces expanded), or an inline `crate::...` / `super::...` path. Paths that
-name an item rather than a module resolve to the deepest module they name.
+Noisy regex checks that caused friction without preventing complexity
+(`CYCLE_MODULES` / `LONG_FUNCTIONS` / `EDITOR_IMPL_BLOCKS`) were retired in
+D-147 in favor of tauten's MIR module graph (`TAU-M001`) and compiler-native
+structural/complexity checks tracked in `tauten-dev/tauten#239` and `#240`.
 
 usage: engine-ratchets.py [--root DIR] [--report] [--self-test]
 """
@@ -39,19 +28,10 @@ import sys
 from pathlib import Path
 
 # --- the ratchets: lower them, never raise them --------------------------------
-CYCLE_MODULES = 1
-# Advisory: printed and warned on growth, never blocking (it moves with every
-# unrelated edit inside the cycle). Refresh it with --report when convenient.
-CYCLE_LINES = 138
-CYCLE_MEMBERS: list[str] = [
-    "config",
-]
-LONG_FUNCTIONS = 118
-LONG_FUNCTION_LINES = 100
 PANIC_SITES = 16  # unwrap() / expect( / panic!
 UNREACHABLE_SITES = 12
 EDITOR_FIELDS = 16
-EDITOR_IMPL_BLOCKS = 132
+MAX_PROD_FILE_SLOC = 750
 # ---------------------------------------------------------------------------------
 
 ENGINE = "crates/strop-engine/src"
@@ -80,7 +60,11 @@ def blank(text: str) -> str:
                     j += 1
             out.append(re.sub(r"[^\n]", " ", text[i:j]))
             i = j
-        elif c == "r" and re.match(r'r#*"', text[i : i + 40]) and (i == 0 or not (text[i - 1].isalnum() or text[i - 1] == "_")):
+        elif (
+            c == "r"
+            and re.match(r'r#*"', text[i : i + 40])
+            and (i == 0 or not (text[i - 1].isalnum() or text[i - 1] == "_"))
+        ):
             hashes = len(re.match(r"r(#*)", text[i:]).group(1))
             end = text.find('"' + "#" * hashes, i + 2 + hashes)
             j = n if end < 0 else end + 1 + hashes
@@ -94,7 +78,10 @@ def blank(text: str) -> str:
             out.append(re.sub(r"[^\n]", " ", text[i:j]))
             i = j
         elif c == "'":
-            m = re.match(r"'(?:\\(?:u\{[0-9a-fA-F_]+\}|x[0-9a-fA-F]{2}|.)|[^\\'\n])'", text[i : i + 14])
+            m = re.match(
+                r"'(?:\\(?:u\{[0-9a-fA-F_]+\}|x[0-9a-fA-F]{2}|.)|[^\\'\n])'",
+                text[i : i + 14],
+            )
             if m:
                 out.append(" " * m.end())
                 i += m.end()
@@ -122,7 +109,10 @@ def match_brace(text: str, open_at: int) -> int:
 def drop_cfg_test(clean: str) -> str:
     """Remove each item under `#[cfg(test)]`, keeping newlines."""
     while True:
-        m = re.search(r"#\s*\[\s*cfg\s*\(\s*(?:all\s*\(\s*|any\s*\(\s*)?test\b[^\]]*\]", clean)
+        m = re.search(
+            r"#\s*\[\s*cfg\s*\(\s*(?:all\s*\(\s*|any\s*\(\s*)?test\b[^\]]*\]",
+            clean,
+        )
         if not m:
             return clean
         i = m.end()
@@ -145,7 +135,11 @@ def drop_cfg_test(clean: str) -> str:
             end = (len(clean) if semi < 0 else semi) + 1
         else:
             end = match_brace(clean, brace) + 1
-        clean = clean[: m.start()] + re.sub(r"[^\n]", " ", clean[m.start() : end]) + clean[end:]
+        clean = (
+            clean[: m.start()]
+            + re.sub(r"[^\n]", " ", clean[m.start() : end])
+            + clean[end:]
+        )
 
 
 def is_test_file(rel: str) -> bool:
@@ -171,7 +165,11 @@ def test_only_files(blanked: dict[str, str]) -> set[str]:
             child = base + "/" + m.group(1)
             exact.add(child + ".rs")
             prefixes.append(child + "/")
-    return {rel for rel in blanked if rel in exact or any(rel.startswith(p) for p in prefixes)}
+    return {
+        rel
+        for rel in blanked
+        if rel in exact or any(rel.startswith(p) for p in prefixes)
+    }
 
 
 def production(files: dict[str, str]) -> dict[str, str]:
@@ -185,175 +183,7 @@ def production(files: dict[str, str]) -> dict[str, str]:
     }
 
 
-# --- module graph --------------------------------------------------------------
-
-
-def file_module(rel: str) -> list[str]:
-    """Full module path of a file under the engine's src."""
-    parts = rel[len(ENGINE) + 1 :].removesuffix(".rs").split("/")
-    if parts[-1] in ("mod", "lib"):
-        parts = parts[:-1]
-    return parts
-
-
-def node_of(path: list[str]) -> str:
-    if not path:
-        return "crate"
-    if path[0] == "editor" and len(path) > 1:
-        return "editor::" + path[1]
-    return path[0]
-
-
-def expand_use(tree: str) -> list[list[str]]:
-    """`a::{b, c::d}` -> [[a,b],[a,c,d]]; `*`, `self`, `as` handled."""
-    tree = tree.strip()
-    depth, split_at = 0, None
-    for i, ch in enumerate(tree):
-        if ch == "{":
-            if depth == 0 and split_at is None:
-                split_at = i
-            depth += 1
-        elif ch == "}":
-            depth -= 1
-    if split_at is None:
-        path = [p for p in re.split(r"\s*::\s*", re.sub(r"\s+as\s+\w+$", "", tree)) if p]
-        return [path]
-    prefix = [p for p in re.split(r"\s*::\s*", tree[:split_at].rstrip(": ")) if p]
-    inner = tree[split_at + 1 : tree.rindex("}")]
-    parts, depth, start = [], 0, 0
-    for i, ch in enumerate(inner):
-        depth += ch == "{"
-        depth -= ch == "}"
-        if ch == "," and depth == 0:
-            parts.append(inner[start:i])
-            start = i + 1
-    parts.append(inner[start:])
-    out = []
-    for part in parts:
-        if part.strip():
-            out.extend(prefix + p for p in expand_use(part))
-    return out
-
-
-def module_graph(sources: dict[str, str]):
-    """Return (nodes -> lines, edges) for the engine's non-test code."""
-    files = {r: s for r, s in sources.items() if r.startswith(ENGINE + "/")}
-    mod_paths = {tuple(file_module(r)) for r in files}
-    lines: dict[str, int] = {}
-    edges: dict[str, set[str]] = {}
-    for rel, clean in files.items():
-        here = file_module(rel)
-        node = node_of(here)
-        lines[node] = lines.get(node, 0) + sum(1 for ln in clean.split("\n") if ln.strip())
-        edges.setdefault(node, set())
-        paths = []
-        for m in re.finditer(r"\buse\s+([^;]+);", clean):
-            paths.extend(expand_use(m.group(1)))
-        for path in paths:
-            head = path[0]
-            if head == "crate":
-                rest = path[1:]
-            elif head in ("super", "self"):
-                base = list(here)
-                k = 0
-                while k < len(path) and path[k] in ("super", "self"):
-                    if path[k] == "super" and base:
-                        base.pop()
-                    k += 1
-                rest = base + path[k:]
-            elif tuple(here + [head]) in mod_paths:  # a child module, named relatively
-                rest = here + path
-            else:
-                continue
-            resolved: list[str] = []
-            for seg in rest:
-                if tuple(resolved + [seg]) in mod_paths:
-                    resolved.append(seg)
-                else:
-                    break
-            target = node_of(resolved)
-            if target != node and target != "crate":
-                edges[node].add(target)
-    for node in list(edges):
-        for t in edges[node]:
-            lines.setdefault(t, 0)
-            edges.setdefault(t, set())
-    return lines, edges
-
-
-def largest_scc(edges: dict[str, set[str]]) -> list[str]:
-    index, low, on, stack, best, counter = {}, {}, set(), [], [], [0]
-
-    def visit(v):  # iterative Tarjan
-        work = [(v, iter(sorted(edges[v])))]
-        index[v] = low[v] = counter[0]
-        counter[0] += 1
-        stack.append(v)
-        on.add(v)
-        while work:
-            node, it = work[-1]
-            for w in it:
-                if w not in index:
-                    index[w] = low[w] = counter[0]
-                    counter[0] += 1
-                    stack.append(w)
-                    on.add(w)
-                    work.append((w, iter(sorted(edges[w]))))
-                    break
-                if w in on:
-                    low[node] = min(low[node], index[w])
-            else:
-                work.pop()
-                if work:
-                    parent = work[-1][0]
-                    low[parent] = min(low[parent], low[node])
-                if low[node] == index[node]:
-                    comp = []
-                    while True:
-                        w = stack.pop()
-                        on.discard(w)
-                        comp.append(w)
-                        if w == node:
-                            break
-                    if len(comp) > len(best):
-                        best[:] = comp
-
-    for v in sorted(edges):
-        if v not in index:
-            visit(v)
-    return sorted(best)
-
-
-# --- functions, panics, Editor shape -------------------------------------------
-
-
-def long_functions(raw: dict[str, str], clean: dict[str, str]) -> list[tuple[str, int, int, str]]:
-    found = []
-    for rel, text in clean.items():
-        for m in re.finditer(r"\bfn\s+(\w+)", text):
-            depth, j, open_at = 0, m.end(), None
-            while j < len(text):  # first `{` (body) or `;` (no body) at paren depth 0
-                ch = text[j]
-                if ch in "([":
-                    depth += 1
-                elif ch in ")]":
-                    depth -= 1
-                elif depth == 0 and ch == ";":
-                    break
-                elif depth == 0 and ch == "{":
-                    open_at = j
-                    break
-                j += 1
-            if open_at is None:
-                continue
-            end = match_brace(text, open_at)
-            first = text.count("\n", 0, m.start())
-            last = text.count("\n", 0, end)
-            length = last - first + 1
-            if length > LONG_FUNCTION_LINES:
-                found.append((rel, first + 1, length, m.group(1)))
-    return found
-
+# --- panics, Editor shape, production SLOC -------------------------------------
 
 PANIC_RE = re.compile(r"\.unwrap\(\)|\.expect\(|\bpanic!")
 UNREACHABLE_RE = re.compile(r"\bunreachable!")
@@ -390,19 +220,14 @@ def struct_fields(source: str, header: str) -> int:
     raise SystemExit("engine-ratchets: unterminated Editor struct")
 
 
-def editor_impl_blocks(raw: dict[str, str]) -> int:
-    count = 0
-    for rel, text in raw.items():
-        if not rel.startswith(ENGINE + "/") or not rel.endswith(".rs"):
-            continue
-        for line in text.split("\n"):
-            line = line.split("//")[0].lstrip()
-            if not line.startswith("impl "):
-                continue
-            path = line[len("impl ") :].rstrip().rstrip("{").rstrip()
-            if path.rsplit("::", 1)[-1] == "Editor" and " for " not in path:
-                count += 1
-    return count
+def prod_file_sloc(clean: dict[str, str]) -> list[tuple[int, str]]:
+    """Return `(sloc, rel_path)` sorted descending by non-blank production SLOC."""
+    counts = []
+    for rel, text in clean.items():
+        sloc = sum(1 for ln in text.split("\n") if ln.strip())
+        counts.append((sloc, rel))
+    counts.sort(reverse=True)
+    return counts
 
 
 # --- measuring and checking ----------------------------------------------------
@@ -410,17 +235,16 @@ def editor_impl_blocks(raw: dict[str, str]) -> int:
 
 def measure(raw: dict[str, str]) -> dict:
     clean = production(raw)
-    lines, edges = module_graph(clean)
-    scc = largest_scc(edges)
     panics, unreachable = panic_sites(clean)
+    sloc = prod_file_sloc(clean)
+    over_sloc = [(count, rel) for count, rel in sloc if count > MAX_PROD_FILE_SLOC]
     return {
-        "scc": scc,
-        "scc_lines": sum(lines.get(m, 0) for m in scc),
-        "long": long_functions(raw, clean),
         "panics": panics,
         "unreachable": unreachable,
         "fields": struct_fields(raw[ENGINE + "/editor/mod.rs"], "pub struct Editor {"),
-        "impls": editor_impl_blocks(raw),
+        "max_sloc": sloc[0] if sloc else (0, ""),
+        "sloc_top": sloc[:10],
+        "over_sloc": over_sloc,
     }
 
 
@@ -432,20 +256,33 @@ def check(m: dict) -> list[str]:
         if now > limit:
             errors.append(f"{name} grew to {now} (ratchet {limit}): {hint}")
         elif now < limit:
-            notes.append(f"{name} shrank to {now}: lower its constant from {limit} to {now} on main")
+            notes.append(
+                f"{name} shrank to {now}: lower its constant from {limit} to {now} on main"
+            )
 
-    ratchet("module cycle", len(m["scc"]), CYCLE_MODULES, "break the new dependency instead of raising the constant")
-    joined = sorted(set(m["scc"]) - set(CYCLE_MEMBERS))
-    if joined:
-        errors.append(f"modules joined the cycle: {joined}")
-    left = sorted(set(CYCLE_MEMBERS) - set(m["scc"]))
-    if left:
-        notes.append(f"modules left the cycle: remove {left} from CYCLE_MEMBERS on main")
-    ratchet("functions over %d lines" % LONG_FUNCTION_LINES, len(m["long"]), LONG_FUNCTIONS, "split the function instead of raising the constant")
-    ratchet("production unwrap/expect/panic! sites", m["panics"], PANIC_SITES, "return an error instead")
-    ratchet("production unreachable! sites", m["unreachable"], UNREACHABLE_SITES, "make the case unrepresentable or return an error")
-    ratchet("Editor fields", m["fields"], EDITOR_FIELDS, "put the new state in an owned component (0087 A4)")
-    ratchet("`impl Editor` blocks", m["impls"], EDITOR_IMPL_BLOCKS, "extend an owned component instead (0087 A4)")
+    ratchet(
+        "production unwrap/expect/panic! sites",
+        m["panics"],
+        PANIC_SITES,
+        "return an error instead",
+    )
+    ratchet(
+        "production unreachable! sites",
+        m["unreachable"],
+        UNREACHABLE_SITES,
+        "make the case unrepresentable or return an error",
+    )
+    ratchet(
+        "Editor fields",
+        m["fields"],
+        EDITOR_FIELDS,
+        "put the new state in World or an owned component (0087 A4)",
+    )
+    for count, rel in m["over_sloc"]:
+        errors.append(
+            f"{rel} has {count} production SLOC (ceiling {MAX_PROD_FILE_SLOC}): "
+            "split by responsibility"
+        )
     for note in notes:
         print(f"note: {note}", file=sys.stderr)
     return errors
@@ -479,32 +316,46 @@ def self_test() -> None:
     def fake(extra=None):
         files = {
             ENGINE + "/lib.rs": "pub mod editor;\n",
-            ENGINE + "/editor/mod.rs": "pub struct Editor {\n a: u8,\n}\nuse crate::editor::picker;\nuse crate::editor::{free, other};\nimpl Editor {\n}\n",
-            ENGINE + "/editor/picker.rs": "use super::free;\nuse super::Editor;\nfn f() { let _ = 1; }\n#[cfg(test)]\nmod t { use crate::editor::free2; fn g() { None::<u8>.unwrap(); } }\n",
+            ENGINE + "/editor/mod.rs": "pub struct Editor {\n a: u8,\n}\n",
+            ENGINE
+            + "/editor/picker.rs": "fn f() { let _ = 1; }\n#[cfg(test)]\nmod t { fn g() { None::<u8>.unwrap(); } }\n",
             ENGINE + "/editor/free.rs": "fn h() {}\n",
-            ENGINE + "/editor/free2.rs": "fn h() {}\n",
-            ENGINE + "/editor/other.rs": "use crate::editor::Editor;\n",
         }
         files.update(extra or {})
         return files
 
     base = measure(fake())
-    assert base["scc"] == ["editor", "editor::other", "editor::picker"], base["scc"]
-    assert base["panics"] == 0 and not base["long"] and base["fields"] == 1 and base["impls"] == 1
-    joined = measure(fake({ENGINE + "/editor/free.rs": "use crate::editor::picker;\nuse super::Editor;\n"}))
-    assert "editor::free" in joined["scc"]
-    body = "fn big() {\n" + "    let _x = 1;\n" * 100 + "}\n"
-    assert len(measure(fake({ENGINE + "/editor/free2.rs": body}))["long"]) == 1
-    assert len(measure(fake({ENGINE + "/editor/free2.rs": "fn h() {\n" + "    let _x = 1;\n" * 98 + "}\n"}))["long"]) == 0
-    assert measure(fake({ENGINE + "/editor/free2.rs": "fn h() { Some(1).unwrap(); }\n"}))["panics"] == 1
-    assert measure(fake({ENGINE + "/editor/free2.rs": 'fn h() { let _ = ".unwrap()"; } // .unwrap()\n'}))["panics"] == 0
+    assert base["panics"] == 0 and base["unreachable"] == 0
+    assert base["fields"] == 1 and not base["over_sloc"]
+    assert measure(fake({ENGINE + "/editor/free.rs": "fn h() { Some(1).unwrap(); }\n"}))["panics"] == 1
+    assert (
+        measure(
+            fake({ENGINE + "/editor/free.rs": 'fn h() { let _ = ".unwrap()"; } // .unwrap()\n'})
+        )["panics"]
+        == 0
+    )
+    # Inline #[cfg(test)] and comments do not count toward MAX_PROD_FILE_SLOC.
+    big_tests = (
+        "/// doc comment\n" * 400
+        + "fn ok() {}\n"
+        + "#[cfg(test)]\nmod tests {\n"
+        + "    #[test] fn t() { let _ = 1; }\n" * 900
+        + "}\n"
+    )
+    assert not measure(fake({ENGINE + "/editor/free.rs": big_tests}))["over_sloc"]
+    # Over-ceiling production SLOC is caught.
+    big_prod = "fn big() {\n" + "    let _x = 1;\n" * (MAX_PROD_FILE_SLOC + 5) + "}\n"
+    over = measure(fake({ENGINE + "/editor/free.rs": big_prod}))["over_sloc"]
+    assert len(over) == 1 and over[0][1] == ENGINE + "/editor/free.rs", over
     print("engine-ratchets self-test ok")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--root", default=str(Path(__file__).resolve().parents[2]))
-    parser.add_argument("--report", action="store_true", help="print the measured numbers and exit")
+    parser.add_argument(
+        "--report", action="store_true", help="print the measured numbers and exit"
+    )
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
     if args.self_test:
@@ -512,43 +363,20 @@ def main() -> int:
         return 0
     m = measure(read_tree(Path(args.root)))
     if args.report:
-        print(f"CYCLE_MODULES = {len(m['scc'])}")
-        print(f"CYCLE_LINES = {m['scc_lines']}")
-        print(f"CYCLE_MEMBERS = {m['scc']!r}")
-        print(f"LONG_FUNCTIONS = {len(m['long'])}")
         print(f"PANIC_SITES = {m['panics']}")
         print(f"UNREACHABLE_SITES = {m['unreachable']}")
         print(f"EDITOR_FIELDS = {m['fields']}")
-        print(f"EDITOR_IMPL_BLOCKS = {m['impls']}")
-        for rel, line, length, name in sorted(m["long"], key=lambda x: -x[2])[:5]:
-            print(f"  long: {name} {length} lines at {rel}:{line}")
-        over_ceiling = sorted(
-            (
-                (len(path.read_text(errors="replace").splitlines()), path.relative_to(Path(args.root)).as_posix())
-                for path in (Path(args.root) / "crates").rglob("*.rs")
-                if len(path.read_text(errors="replace").splitlines()) > 800
-            ),
-            reverse=True,
-        )
-        if over_ceiling:
-            print(f"OVER_CEILING_FILES (>800 lines) = {len(over_ceiling)}")
-            for count, rel in over_ceiling:
-                print(f"  file: {count} lines at {rel}")
+        print(f"MAX_PROD_FILE_SLOC = {MAX_PROD_FILE_SLOC} (highest: {m['max_sloc'][0]} at {m['max_sloc'][1]})")
+        for count, rel in m["sloc_top"][:5]:
+            print(f"  top sloc: {count} at {rel}")
         return 0
     errors = check(m) + facade_test_errors(Path(args.root))
-    if m["scc_lines"] > CYCLE_LINES:
-        print(
-            f"warning: module cycle grew to {m['scc_lines']} lines (advisory {CYCLE_LINES}); "
-            "not blocking, but the cycle should not get bigger",
-            file=sys.stderr,
-        )
     for error in errors:
         print(f"error: {error}", file=sys.stderr)
     if not errors:
         print(
-            f"engine ratchets ok: cycle {len(m['scc'])} modules / {m['scc_lines']} lines, "
-            f"{len(m['long'])} long functions, {m['panics']} panic and {m['unreachable']} unreachable sites, "
-            f"Editor {m['fields']} fields / {m['impls']} impl blocks"
+            f"engine ratchets ok: {m['panics']} panic and {m['unreachable']} unreachable sites, "
+            f"Editor {m['fields']} fields, max prod file {m['max_sloc'][0]}/{MAX_PROD_FILE_SLOC} SLOC ({m['max_sloc'][1]})"
         )
     return 1 if errors else 0
 

@@ -39,19 +39,18 @@ line in the [decision log](docs/specs/decisions.md). An RFC says why; a spec say
    rename, split, delete, restructure. Never leave shims, aliases, deprecated paths, or
    "old way / new way" pairs behind: migrate every caller, delete the old code, same
    change.
-- **File size discipline.** ~800 lines is the ceiling for a source file unless the file
-   is a well-established single-pattern artifact (a generated table, a keymap listing).
-   Past the ceiling, split by responsibility — rootle's `settings_popup/{mod,render,
-   sections}.rs` shape is the pattern: one component, one directory, files by concern.
-   When a change pushes a file toward the ceiling mid-flight, fold the split into
-   the same patch when it is cheap, or open a scoped GitHub issue and reference it in
-   the same commit — never let an over-ceiling file drift uncommented. Test
-   modules count toward the ceiling too: a test file past it splits by
-   concern into a `tests/` submodule (see `query/plan/tests.rs`). The same
-   rule applies to complexity, not just size: an if-chain whose branch order is
-   load-bearing is over the limit regardless of its line count; compute typed
-   owners as data instead (see `editor/dispatch.rs`).
-   Readability is the test, not the number.
+- **File size and complexity discipline.** ~750 non-blank, non-comment
+   production SLOC is the ceiling for a source file (inline `#[cfg(test)]`
+   modules, doc comments, and blank lines are excluded — enforced by
+   `MAX_PROD_FILE_SLOC` in `.github/scripts/engine-ratchets.py`), unless the
+   file is a well-established single-pattern artifact (a generated table, a
+   keymap listing). Past the ceiling, split by responsibility — one component,
+   one directory, files by concern. Never punish clean flat match tables or
+   inline unit tests for raw line count; instead watch **cognitive complexity
+   and nesting depth** — an if-chain whose branch order is load-bearing or a
+   deeply nested control-flow knot is over the limit regardless of line count;
+   compute typed owners as data instead (see `editor/dispatch.rs`).
+   Readability is the test, not a raw line number.
 - **Boring > clever.** No needless abstractions, no speculative generality, no
    dependency for a twenty-line function. Delete weightless code.
 - **Fix sources, not symptoms.** No warning suppression, no special-cased inputs, no
@@ -70,14 +69,16 @@ line in the [decision log](docs/specs/decisions.md). An RFC says why; a spec say
 
 ## Code structure
 
-- **File size is a design signal.** ~400 lines is healthy, ~800 is the
-  ceiling, past that split by responsibility (helix's `commands.rs` and
-  zed's crates are the cautionary tales). An editor subsystem file that
-  grows past the ceiling becomes a directory of modules by concern —
-  `editor/normal/{mod,dispatch,operators,ex}.rs`, not
+- **File size is a design signal.** ~400 production SLOC is healthy, `750`
+  non-test production SLOC is the enforced ceiling (`MAX_PROD_FILE_SLOC` in
+  `.github/scripts/engine-ratchets.py`); past that split by responsibility
+  (helix's `commands.rs` and zed's crates are the cautionary tales). Inline
+  `#[cfg(test)]` blocks do not count against the ceiling, though very large
+  test suites still split cleanly into `tests/` submodules by concern. An
+  editor subsystem file that grows past the ceiling becomes a directory of
+  modules by concern — `editor/normal/{mod,dispatch,operators,ex}.rs`, not
   `editor/normal.rs` at 1.5K. When a pattern's structure is unclear,
-  research how helix/zed/neovim structure the equivalent before
-  inventing one.
+  research how helix/zed/neovim structure the equivalent before inventing one.
 - After landing a feature that pushed a file past the ceiling, the
   follow-up split is part of the same change — not someday.
 
