@@ -14,6 +14,8 @@ pub(crate) struct EditingState {
     /// What the repeat keys replay: `.`, `;`, `n`, `@`, and the registers
     /// they read (#501, `docs/specs/state.md` E-repeat).
     pub(crate) repeat: super::repeat::Repeat,
+    /// Compiled declarative `[keys.{normal,visual,insert}]` runtime (#80).
+    pub(crate) user_keys: super::user_keys::UserKeyRuntime,
 }
 
 impl Default for EditingState {
@@ -23,6 +25,7 @@ impl Default for EditingState {
             insert_session: super::insert_session::InsertSession::default(),
             places: super::places::Places::default(),
             repeat: super::repeat::Repeat::default(),
+            user_keys: super::user_keys::UserKeyRuntime::default(),
         }
     }
 }

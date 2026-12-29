@@ -105,7 +105,8 @@ use crate::world::tabs::Tabs;
 // Version 81: V2-02 picker single-Esc close, Alt-N field normal mode, and Tab Files/Buffers scope toggle (#1190).
 // Version 82: soft line-wrap (`Config.{wrap,linebreak,breakindent,textwidth}`) and `Pane::view_top_subrow` (#1183, #1184).
 // Version 83: external formatter completion event `Completion::Format` (#1106).
-const SEMANTIC_VERSION: u32 = 83;
+// Version 84: declarative `[keys.{normal,visual,insert}]` config table (#80).
+const SEMANTIC_VERSION: u32 = 84;
 
 /// One seeded document: its buffer plus whether it came from a file.
 /// Surfaces (diff/log/output) are job-owned content, never startup state.
@@ -335,6 +336,7 @@ impl Seed {
         editor.world.state_dir = self.state_dir;
         editor.world.session_policy = self.session_policy;
         editor.world.config = self.config;
+        let _ = crate::editor::user_keys::recompile(&mut editor);
         editor.view.presentation.theme = self.theme.unwrap_or(editor.world.config.theme);
         editor.git.context = self.git;
         editor.git.view = self.git_view;

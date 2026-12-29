@@ -31679,7 +31679,7 @@
       ]
     },
     "strop_engine::editor::trace::seed::Seed": {
-      "sha256": "fa5cffce12bf2d4b7f3c16d9cfae328ea69d89a46d81cfb6193c26f409d56677",
+      "sha256": "a446f25a6636b68165b63c4883f4e20d9b85fef49f35d767cb255703c3c81c5c",
       "covered_adts": {
         "strop_core::id::DisplayColumn": {
           "kind": "struct",
@@ -32066,6 +32066,13 @@
                   "ty": "strop_core::theme::ThemeId",
                   "adt_paths": [
                     "strop_core::theme::ThemeId"
+                  ]
+                },
+                {
+                  "name": "keys",
+                  "ty": "strop_grammar::user_keys::UserKeysConfig",
+                  "adt_paths": [
+                    "strop_grammar::user_keys::UserKeysConfig"
                   ]
                 }
               ]
@@ -32677,10 +32684,48 @@
               ]
             }
           ]
+        },
+        "strop_grammar::user_keys::UserKeysConfig": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "UserKeysConfig",
+              "fields": [
+                {
+                  "name": "normal",
+                  "ty": "std::collections::BTreeMap<std::string::String, std::string::String>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::collections::BTreeMap",
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "visual",
+                  "ty": "std::collections::BTreeMap<std::string::String, std::string::String>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::collections::BTreeMap",
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "insert",
+                  "ty": "std::collections::BTreeMap<std::string::String, std::string::String>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::collections::BTreeMap",
+                    "std::string::String"
+                  ]
+                }
+              ]
+            }
+          ]
         }
       },
       "unfollowed_external": [
         "std::alloc::Global",
+        "std::collections::BTreeMap",
         "std::marker::PhantomData",
         "std::option::Option",
         "std::path::PathBuf",

@@ -109,6 +109,9 @@ impl Editor {
 
     /// The mode machine: insert/visual/normal dispatch.
     pub(crate) fn feed_document(&mut self, key: Key) {
+        if super::user_keys::intercept(self, key) {
+            return;
+        }
         match self.world.mode {
             Mode::Insert => self.feed_insert(key),
             Mode::Visual | Mode::VisualLine | Mode::VisualBlock => self.feed_visual(key),

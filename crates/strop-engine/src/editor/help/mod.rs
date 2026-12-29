@@ -71,8 +71,11 @@ fn part_rows(page: &mut Builder, part: &Source) {
 
 /// The help text and its model, section by section (§3.1). A section
 /// with one part prints no `─ Title ─` under its heading.
-fn build() -> (String, HelpPage) {
-    let titles: Vec<&'static str> = content::TABS.iter().map(|tab| tab.title).collect();
+fn build_with_custom(custom: &[(String, String)]) -> (String, HelpPage) {
+    let mut titles: Vec<&'static str> = content::TABS.iter().map(|tab| tab.title).collect();
+    if !custom.is_empty() {
+        titles.push("Custom");
+    }
     let mut page = Builder::new(&titles);
     for tab in content::TABS {
         page.tab(tab.title);
@@ -81,6 +84,12 @@ fn build() -> (String, HelpPage) {
                 page.heading(part.title());
             }
             part_rows(&mut page, part);
+        }
+    }
+    if !custom.is_empty() {
+        page.tab("Custom");
+        for (keys, desc) in custom {
+            page.entry(&plain(Cell::Keys, keys, desc));
         }
     }
     page.finish()
@@ -162,7 +171,8 @@ impl Editor {
             self.help_home();
             return;
         }
-        let (text, page) = build();
+        let custom = super::user_keys::help_rows(self);
+        let (text, page) = build_with_custom(&custom);
         let mut buf = Buffer::from_text(&text);
         buf.name = Some("help".into());
         debug_assert_eq!(page.lines.len(), buf.last_content_line() + 1);

@@ -124,6 +124,7 @@ pub(super) fn remap(
                 walker: _,
                 insert_session: _,
                 repeat: _,
+                user_keys: _,
             },
         collect:
             super::collections::CollectState {

@@ -80,6 +80,7 @@ pub(crate) mod symbols;
 pub mod tabs;
 pub mod transact;
 mod undo;
+pub mod user_keys;
 pub mod view;
 pub(crate) mod visual;
 

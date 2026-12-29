@@ -23,6 +23,9 @@ const REGISTERS: &str = "\"0123456789abcdefghijklmnopqrstuvwxyz-*+";
 
 /// The card for what the walker waits on, if a known set follows.
 pub(crate) fn pending_card(editor: &Editor) -> Option<Card> {
+    if let Some(card) = super::user_keys::pending_user_card(editor) {
+        return Some(card);
+    }
     let walker = editor.walker();
     if walker.register_pending() {
         return Some(register_card(editor));
@@ -107,6 +110,10 @@ fn trie_card(editor: &Editor, prefix: &str, title: String) -> Option<Card> {
                 .map(|row| CardRow { group, ..row }),
         ),
         Reads::Nothing => {}
+    }
+    super::user_keys::merge_card_rows(editor, prefix, &mut rows);
+    if rows.is_empty() {
+        return None;
     }
     Some(Card { title, rows })
 }

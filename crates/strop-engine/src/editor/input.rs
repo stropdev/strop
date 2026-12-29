@@ -151,6 +151,18 @@ impl Walker {
         self.state.register == Some('\0')
     }
 
+    /// A character absorber (`f`/`F`/`t`/`T`/`r`/`q`/`@`/`'`/`` ` ``/`gm`) or
+    /// motion text is waiting for its next character — user remaps must not
+    /// hijack that argument key (`#80`).
+    pub(crate) fn absorb_pending(&self) -> bool {
+        !self.motion.is_empty()
+            || matches!(
+                self.path.last().map(String::as_str),
+                Some("f" | "F" | "t" | "T" | "r" | "q" | "@" | "'" | "`")
+            )
+            || (self.path.len() == 2 && self.path[0] == "g" && self.path[1] == "m")
+    }
+
     /// The motion text collected so far: what follows a pending operator,
     /// or a Visual-mode object prefix (`i`, `a`).
     pub(crate) fn motion_text(&self) -> &str {

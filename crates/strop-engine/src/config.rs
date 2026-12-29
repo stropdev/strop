@@ -72,6 +72,9 @@ pub struct Config {
     /// The interface palette. `--theme` and `:theme` override
     /// per session; nothing here is hot-reloaded.
     pub theme: strop_core::theme::ThemeId,
+    /// Declarative, recursion-free `[keys.{normal,visual,insert}]` remappings (`#80`).
+    #[serde(default)]
+    pub keys: strop_grammar::user_keys::UserKeysConfig,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, serde::Serialize)]
@@ -117,6 +120,7 @@ impl Default for Config {
             textwidth: DEFAULT_TEXTWIDTH,
             completion: CompletionSettings::default(),
             theme: strop_core::theme::ThemeId::default(),
+            keys: strop_grammar::user_keys::UserKeysConfig::default(),
         }
     }
 }

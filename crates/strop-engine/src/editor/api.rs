@@ -29,8 +29,22 @@ impl Editor {
     pub fn set_config(&mut self, config: crate::config::Config) {
         let completion = self.world.config.completion;
         self.world.config = config;
+        let warnings = super::user_keys::recompile(self);
+        if !warnings.is_empty() {
+            self.world.message = format!("config keys: {}", warnings.join("; "));
+        }
         self.completion_settings_changed(completion);
         self.completion_after_action();
+    }
+
+    /// Flush any expired 2-key Insert chord (`>= 150 ms` on the tape clock, `#80`).
+    pub fn flush_pending_chords(&mut self) {
+        super::user_keys::flush_expired_insert_chord(self);
+    }
+
+    /// Active pending-key card for the current prefix/operator, if any.
+    pub fn pending_card(&self) -> Option<crate::view::Card> {
+        super::cards::pending_card(self)
     }
 
     /// The shared state root for trust/session/recovery, when enabled.

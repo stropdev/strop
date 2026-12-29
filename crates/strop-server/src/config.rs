@@ -121,7 +121,18 @@ fn parse(text: &str) -> Result<ParsedConfig, String> {
             (Err(error), _) => rejected.push((key, error.trim().to_string())),
         }
     }
-    Ok((accepts(&kept)?, rejected, migration))
+    Ok((
+        validate_user_keys(accepts(&kept)?, &mut rejected),
+        rejected,
+        migration,
+    ))
+}
+
+fn validate_user_keys(mut config: Config, rejected: &mut Vec<(String, String)>) -> Config {
+    rejected.extend(strop_engine::editor::user_keys::sanitize_config(
+        &mut config.keys,
+    ));
+    config
 }
 
 /// One parsed file: the config, and the keys it named but could not use,
