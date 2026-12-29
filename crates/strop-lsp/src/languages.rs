@@ -37,12 +37,14 @@ pub struct ServerDef {
     pub config: Option<serde_json::Value>,
 }
 
-/// `[language.LANG]`: which servers the language uses.
+/// `[language.LANG]`: which servers and formatting overrides the language uses.
 #[derive(Debug, Default, Clone, Deserialize)]
 #[serde(default)]
 pub struct LanguageDef {
     #[serde(rename = "language-servers")]
     pub language_servers: Vec<String>,
+    /// Optional per-language `gq` reflow width (`#1184`).
+    pub textwidth: Option<usize>,
 }
 
 /// One malformed layer met while loading: the exact file plus what
@@ -243,6 +245,11 @@ impl Languages {
             warnings,
             layer_diagnostics: Vec::new(),
         }
+    }
+
+    /// Optional per-language `gq` reflow width configured in `languages.toml` (#1184).
+    pub fn textwidth(&self, language: &str) -> Option<usize> {
+        self.languages.get(language)?.textwidth.filter(|&w| w > 0)
     }
 }
 
@@ -642,5 +649,21 @@ language-servers = ["remote-helper"]
             text.starts_with("ssh://builder.example/srv/proj/.strop/languages.toml"),
             "{text}"
         );
+    }
+
+    #[test]
+    fn textwidth_layers_project_over_xdg() {
+        let merged = Languages::load_layers(
+            Some(LayerText {
+                path: Path::new("/xdg/languages.toml"),
+                content: Ok(Some("[language.rust]\ntextwidth = 100\n")),
+            }),
+            Some(LayerText {
+                path: Path::new("/proj/.strop/languages.toml"),
+                content: Ok(Some("[language.rust]\ntextwidth = 72\n")),
+            }),
+        );
+        assert_eq!(merged.textwidth("rust"), Some(72));
+        assert_eq!(merged.textwidth("markdown"), None);
     }
 }

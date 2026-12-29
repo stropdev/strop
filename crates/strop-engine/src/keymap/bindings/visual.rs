@@ -161,6 +161,18 @@ pub(super) const ROWS: &[Binding] = &[
         handler: Handler::Visual(VisualVerb::Operator(Op::Comment)),
     },
     Binding {
+        keys: "gq",
+        desc: "reflow the selected lines to textwidth",
+        group: "Change",
+        card: "reflow",
+        labels: &[],
+        sections: &["visual"],
+        live: true,
+        readonly: false,
+        id: "visual-reflow",
+        handler: Handler::Visual(VisualVerb::Operator(Op::Format)),
+    },
+    Binding {
         keys: "!",
         desc: "filter the selected lines through a shell command",
         group: "Visual",

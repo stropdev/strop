@@ -99,11 +99,11 @@ pub(super) const ROWS: &[Binding] = &[
         handler: Handler::AbsorbChar(AbsorbKind::MacroPlay),
     },
     Binding {
-        keys: "d y c > < gU gu g~ g? gc",
-        desc: "operators + motion/object: delete, yank, change, indent, case, rot13, comment",
+        keys: "d y c > < gU gu g~ g? gc gq",
+        desc: "operators + motion/object: delete, yank, change, indent, case, rot13, comment, reflow",
         group: "Change",
         card: "apply operator",
-        labels: &["delete", "yank", "change", "indent", "dedent", "uppercase", "lowercase", "toggle case", "rot13", "comment"],
+        labels: &["delete", "yank", "change", "indent", "dedent", "uppercase", "lowercase", "toggle case", "rot13", "comment", "reflow"],
         sections: &["editing"],
         live: true,
         readonly: true,
@@ -124,7 +124,7 @@ pub(super) const ROWS: &[Binding] = &[
     },
     Binding {
         keys: "dd yy cc",
-        desc: "an operator doubled acts on whole lines (>> << gUU guu g~~ g?? gcc)",
+        desc: "an operator doubled acts on whole lines (>> << gUU guu g~~ g?? gcc gqq)",
         group: "Edit",
         card: "whole line",
         labels: &["delete line", "yank line", "change line"],

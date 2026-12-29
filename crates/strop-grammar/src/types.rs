@@ -27,9 +27,9 @@ pub enum Op {
     Comment,
     /// = — reindent. Parsed so that it consumes its motion; not implemented.
     Reindent,
-    /// gq / gw — reflow. Parsed so that they consume their motion; not
-    /// implemented.
+    /// gq — reflow prose and comment blocks to textwidth (#1184).
     Format,
+    /// gw — reflow keeping cursor position. Parsed so it consumes its motion; not implemented.
     FormatKeep,
     /// zf — fold. Parsed so that it consumes its motion; not implemented.
     Fold,
@@ -101,7 +101,7 @@ impl Op {
     /// Neovim has it and strop does not: it consumes its motion, so the
     /// motion's keys never run as commands, and then says so.
     pub fn missing(self) -> bool {
-        matches!(self, Op::Reindent | Op::Format | Op::FormatKeep | Op::Fold)
+        matches!(self, Op::Reindent | Op::FormatKeep | Op::Fold)
     }
 
     /// The operator's keys — the walker assembles grammar strings from

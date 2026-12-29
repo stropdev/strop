@@ -26,12 +26,11 @@ pub const KNOWN: &[(&[&str], &str)] = &[
             "critique/U",
             "critique/=ip",
             "critique/vis =",
-            "critique/gqq",
             "critique/gwip",
             "critique/searchoffset",
         ],
         "On the Missing list (`strop compat`, keymap/missing.rs): folds, `U`, the `=` \
-         and `gq`/`gw` operators, and search offsets (`/pat/e`). The key does \
+         and `gw` operators, and search offsets (`/pat/e`). The key does \
          nothing in strop; it is listed, not silently absent.",
     ),
     (

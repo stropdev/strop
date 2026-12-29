@@ -63,9 +63,9 @@ Deliberate differences or Search patterns; any other difference is a bug.
 - `✓ ctrl-r` — redo
 - `✓ q<a>` — record macro into register
 - `✓ @<a>` — play macro (count repeats); @: repeats the last : command
-- `✓ d y c > < gU gu g~ g? gc` — operators + motion/object: delete, yank, change, indent, case, rot13, comment
+- `✓ d y c > < gU gu g~ g? gc gq` — operators + motion/object: delete, yank, change, indent, case, rot13, comment, reflow
 - `✓ !` — filter operator + motion/object: opens :{range}! over the lines
-- `✓ dd yy cc` — an operator doubled acts on whole lines (>> << gUU guu g~~ g?? gcc)
+- `✓ dd yy cc` — an operator doubled acts on whole lines (>> << gUU guu g~~ g?? gcc gqq)
 - `✓ D` — delete to line end
 - `✓ C` — change to line end
 - `✓ Y` — yank to line end
@@ -128,6 +128,7 @@ Deliberate differences or Search patterns; any other difference is a bug.
 - `✓ ~ g~` — toggle the selection's case
 - `✓ g?` — rot13 the selection
 - `✓ gc` — toggle comments on the selected lines
+- `✓ gq` — reflow the selected lines to textwidth
 - `✓ !` — filter the selected lines through a shell command
 - `✓ D X` — delete the selected lines
 - `✓ Y` — yank the selected lines
@@ -350,6 +351,7 @@ In Normal mode, press the prefix, then a key in its group. `Space ?` gives the f
 - `p` — put, go after
 - `P` — before, same
 - `&` — repeat last :s
+- `q` — reflow
 
 ### `g` — Select
 
@@ -475,7 +477,7 @@ commands.
 - Normal: `zfj` `zo` `zc` `za` `zR` `zM` `zj` `zk` `zd` — folds
 - Normal: `U` — undo every change on the line
 - Normal: `==` `=j` `=ip` — the reindent operator
-- Normal: `gqq` `gqip` `gwip` — reflow text to the text width
+- Normal: `gwip` — reflow text keeping the cursor position (`gq` reflows)
 - Normal: `dis` `das` — the sentence text objects
 - Normal: `ga` `g8` — show the character under the cursor as a code
 - Normal: `gx` `gf` `gF` — open the URL or file name under the cursor
@@ -487,10 +489,10 @@ commands.
 - Normal: `zh` `zl` `zH` `zL` `ze` `zs` — horizontal scrolling
 - Normal: `do` `dp` — diff mode
 - Normal: `ctrl-w x` `ctrl-w r` `ctrl-w H` `ctrl-w J` `ctrl-w K` `ctrl-w L` `ctrl-w +` `ctrl-w -` `ctrl-w _` `ctrl-w |` — move, rotate and resize windows (panes are always equal)
-- Visual: `=` `gq` `gw` `zf` — reindent, reflow and fold the selection
+- Visual: `=` `gw` `zf` — reindent, reflow-in-place and fold the selection
 - Insert: `ctrl-v` `ctrl-k` `ctrl-a` — insert a literal key, a digraph, the last inserted text
 - Ex: `:fold` `:mksession` `:digraphs` — folds, session files, digraphs
-- Ex: `:set number` `:set tabstop=4` — `:set` options except `ro`, `mouse`, `wrap`, `linebreak`, `breakindent`
+- Ex: `:set number` `:set tabstop=4` — `:set` options except `ro`, `mouse`, `wrap`, `linebreak`, `breakindent`, `textwidth`
 - Ex: `:map` `:nmap` `:noremap` `:nnoremap` `:unmap` — key remapping; the keys are fixed
 - Ex: `:tabs` `:tabdo` `:tabfind` `:tcd` — list tab pages, run a command in each, find into one, a directory per tab page
 

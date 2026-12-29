@@ -138,9 +138,9 @@ fn which_key_children() {
         .collect();
     assert_eq!(keys, ["s", "r", "d"]);
     // + gb gB, the case operators (gU gu g~ g?), the g motions
-    // (g_ g0 g^ g$ gj gk gn gN), gp gP, gJ, g* g#, g&, gc, and
+    // (g_ g0 g^ g$ gj gk gn gN), gp gP, gJ, g* g#, g&, gc, gq, and
     // Neovim's grr grn gra gri where gr was, gt gT g<tab>, gm (marks)
-    assert_eq!(children_of("g", Mode::Normal).len(), 41);
+    assert_eq!(children_of("g", Mode::Normal).len(), 42);
     // visual mode: only the visual table feeds the card
     let v = children_of(" ", Mode::Visual);
     let keys: Vec<&str> = v.iter().map(|h| h.key.as_str()).collect();
@@ -577,6 +577,7 @@ fn readonly_refusals_are_pinned_by_id() {
             "visual-pipe-shell",
             "visual-put",
             "visual-put-keep",
+            "visual-reflow",
             "visual-replace",
             "visual-rot13",
             "visual-subtract",

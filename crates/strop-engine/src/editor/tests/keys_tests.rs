@@ -14,7 +14,7 @@ fn text(e: &Editor) -> String {
 
 #[test]
 fn an_operator_strop_lacks_takes_its_motion_and_says_so() {
-    for keys in ["=ip", "gqip", "gwip", "zfip", "=="] {
+    for keys in ["=ip", "gwip", "zfip", "=="] {
         let mut e = editor_with("  one\n  two\n");
         e.feed_text(keys);
         assert_eq!(text(&e), "  one\n  two\n", "{keys}");

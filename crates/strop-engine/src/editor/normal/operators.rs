@@ -164,7 +164,10 @@ pub(crate) fn apply_operator(editor: &mut Editor, operation: Operation<'_>) {
             editor.set_head(primary_origin);
             editor.toggle_comments(lines);
         }
-        Op::Reindent | Op::Format | Op::FormatKeep | Op::Fold => {
+        Op::Format => {
+            super::reflow::apply_reflow(editor, operands);
+        }
+        Op::Reindent | Op::FormatKeep | Op::Fold => {
             editor.world.message = format!(
                 "{} ({}) is not supported — `strop compat` lists what is missing",
                 op.key(),

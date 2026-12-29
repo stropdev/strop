@@ -40,7 +40,7 @@ fn operator_classes_are_told_apart() {
     ] {
         assert!(!op.on_lines(), "{op:?}");
     }
-    for op in [Op::Reindent, Op::Format, Op::FormatKeep, Op::Fold] {
+    for op in [Op::Reindent, Op::FormatKeep, Op::Fold] {
         assert!(op.missing(), "{op:?}");
     }
     for op in [
@@ -52,6 +52,7 @@ fn operator_classes_are_told_apart() {
         Op::Upper,
         Op::Filter,
         Op::Comment,
+        Op::Format,
     ] {
         assert!(!op.missing(), "{op:?}");
     }

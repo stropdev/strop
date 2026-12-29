@@ -155,8 +155,93 @@ fn set_bool_option(flag: &mut bool, on: &str, off: &str, action: char) -> String
     if *flag { on } else { off }.into()
 }
 
+fn bool_action(token: &str, name: &str, short: &str) -> Option<char> {
+    if token == name || token == short {
+        Some('+')
+    } else if token
+        .strip_prefix("no")
+        .is_some_and(|t| t == name || t == short)
+    {
+        Some('-')
+    } else if token
+        .strip_suffix('!')
+        .is_some_and(|t| t == name || t == short)
+    {
+        Some('!')
+    } else if token
+        .strip_suffix('?')
+        .is_some_and(|t| t == name || t == short)
+    {
+        Some('?')
+    } else {
+        None
+    }
+}
+
+fn apply_set_token(editor: &mut Editor, token: &str) -> Result<String, String> {
+    if let Some(action) = bool_action(token, "wrap", "wrap") {
+        let msg = set_bool_option(&mut editor.world.config.wrap, "wrap", "nowrap", action);
+        if editor.world.config.wrap {
+            editor.view_mut().hscroll = strop_core::id::DisplayColumn::new(0);
+        } else {
+            editor.view_mut().view_top_subrow = 0;
+        }
+        return Ok(msg);
+    }
+    if let Some(action) = bool_action(token, "linebreak", "lbr") {
+        return Ok(set_bool_option(
+            &mut editor.world.config.linebreak,
+            "linebreak",
+            "nolinebreak",
+            action,
+        ));
+    }
+    if let Some(action) = bool_action(token, "breakindent", "bri") {
+        return Ok(set_bool_option(
+            &mut editor.world.config.breakindent,
+            "breakindent",
+            "nobreakindent",
+            action,
+        ));
+    }
+    match token {
+        "noro" | "noreadonly" => {
+            if editor
+                .directory()
+                .is_some_and(|source| source.draft.as_ref().is_none_or(|draft| !draft.editable()))
+            {
+                return Err(crate::editor::filesystem::draft::OVER_LIMIT.into());
+            }
+            editor.clear_readonly();
+            Ok("writable".into())
+        }
+        "mouse=" => {
+            editor.world.config.mouse = false;
+            Ok("mouse off".into())
+        }
+        "mouse=a" => {
+            editor.world.config.mouse = true;
+            Ok("mouse on".into())
+        }
+        arg if arg.starts_with("mouse=") => {
+            Err(format!("mouse takes `a` (on) or nothing (off), not {arg}"))
+        }
+        "textwidth?" | "tw?" => Ok(format!("textwidth={}", editor.world.config.textwidth)),
+        arg if arg.starts_with("textwidth=") || arg.starts_with("tw=") => {
+            let raw = arg.split_once('=').map_or("", |(_, v)| v);
+            let width: usize = raw
+                .parse()
+                .map_err(|_| format!("textwidth must be a non-negative integer, not {raw}"))?;
+            editor.world.config.textwidth = width;
+            Ok(format!("textwidth={width}"))
+        }
+        arg => Err(format!("unknown option: {arg}")),
+    }
+}
+
 /// `:set`: vim's option surface — `noro` (lift a read-only buffer), `mouse=` /
-/// `mouse=a`, and soft-wrap options (`wrap`, `linebreak`/`lbr`, `breakindent`/`bri`).
+/// `mouse=a`, soft-wrap options (`wrap`, `linebreak`/`lbr`, `breakindent`/`bri`),
+/// and `textwidth`/`tw`.
 pub(crate) fn ex_set(editor: &mut Editor, call: &ExCall<'_>) -> ExResult {
     let tokens: Vec<&str> = call.arg.split_whitespace().collect();
     if tokens.is_empty() {
@@ -164,92 +249,7 @@ pub(crate) fn ex_set(editor: &mut Editor, call: &ExCall<'_>) -> ExResult {
     }
     let mut last_msg = String::new();
     for token in tokens {
-        last_msg = match token {
-            "noro" | "noreadonly" => {
-                if editor.directory().is_some_and(|source| {
-                    source.draft.as_ref().is_none_or(|draft| !draft.editable())
-                }) {
-                    return Err(crate::editor::filesystem::draft::OVER_LIMIT.into());
-                }
-                editor.clear_readonly();
-                "writable".into()
-            }
-            "mouse=" => {
-                editor.world.config.mouse = false;
-                "mouse off".into()
-            }
-            "mouse=a" => {
-                editor.world.config.mouse = true;
-                "mouse on".into()
-            }
-            arg if arg.starts_with("mouse=") => {
-                return Err(format!("mouse takes `a` (on) or nothing (off), not {arg}"))
-            }
-            "wrap" | "nowrap" | "wrap!" | "wrap?" => {
-                let action = match token {
-                    "wrap" => '+',
-                    "nowrap" => '-',
-                    "wrap!" => '!',
-                    _ => '?',
-                };
-                let msg = set_bool_option(&mut editor.world.config.wrap, "wrap", "nowrap", action);
-                if editor.world.config.wrap {
-                    editor.view_mut().hscroll = strop_core::id::DisplayColumn::new(0);
-                } else {
-                    editor.view_mut().view_top_subrow = 0;
-                }
-                msg
-            }
-            "linebreak" | "lbr" => set_bool_option(
-                &mut editor.world.config.linebreak,
-                "linebreak",
-                "nolinebreak",
-                '+',
-            ),
-            "nolinebreak" | "nolbr" => set_bool_option(
-                &mut editor.world.config.linebreak,
-                "linebreak",
-                "nolinebreak",
-                '-',
-            ),
-            "linebreak!" | "lbr!" => set_bool_option(
-                &mut editor.world.config.linebreak,
-                "linebreak",
-                "nolinebreak",
-                '!',
-            ),
-            "linebreak?" | "lbr?" => set_bool_option(
-                &mut editor.world.config.linebreak,
-                "linebreak",
-                "nolinebreak",
-                '?',
-            ),
-            "breakindent" | "bri" => set_bool_option(
-                &mut editor.world.config.breakindent,
-                "breakindent",
-                "nobreakindent",
-                '+',
-            ),
-            "nobreakindent" | "nobri" => set_bool_option(
-                &mut editor.world.config.breakindent,
-                "breakindent",
-                "nobreakindent",
-                '-',
-            ),
-            "breakindent!" | "bri!" => set_bool_option(
-                &mut editor.world.config.breakindent,
-                "breakindent",
-                "nobreakindent",
-                '!',
-            ),
-            "breakindent?" | "bri?" => set_bool_option(
-                &mut editor.world.config.breakindent,
-                "breakindent",
-                "nobreakindent",
-                '?',
-            ),
-            arg => return Err(format!("unknown option: {arg}")),
-        };
+        last_msg = apply_set_token(editor, token)?;
     }
     editor.world.message = last_msg;
     Ok(())

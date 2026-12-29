@@ -9,6 +9,7 @@ mod execute;
 mod motions;
 pub(crate) mod operators;
 mod preview;
+pub(crate) mod reflow;
 mod search;
 pub(crate) mod surround;
 

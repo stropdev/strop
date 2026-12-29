@@ -54,6 +54,7 @@ pub(crate) fn cursors(id: &str) -> Option<Cursors> {
         | "visual-toggle-case"
         | "visual-rot13"
         | "visual-comment-operator"
+        | "visual-reflow"
         | "visual-delete-lines"
         | "visual-yank-lines"
         | "visual-change-lines"

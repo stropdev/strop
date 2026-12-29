@@ -52,8 +52,8 @@ pub(crate) const MISSING: &[Missing] = &[
     missing(Where::Normal, &["==", "=j", "=ip"], "the reindent operator"),
     missing(
         Where::Normal,
-        &["gqq", "gqip", "gwip"],
-        "reflow text to the text width",
+        &["gwip"],
+        "reflow text keeping the cursor position (`gq` reflows)",
     ),
     missing(Where::Normal, &["dis", "das"], "the sentence text objects"),
     missing(
@@ -95,8 +95,8 @@ pub(crate) const MISSING: &[Missing] = &[
     ),
     missing(
         Where::Visual,
-        &["=", "gq", "gw", "zf"],
-        "reindent, reflow and fold the selection",
+        &["=", "gw", "zf"],
+        "reindent, reflow-in-place and fold the selection",
     ),
     missing(
         Where::Insert,
@@ -111,7 +111,7 @@ pub(crate) const MISSING: &[Missing] = &[
     missing(
         Where::Ex,
         &[":set number", ":set tabstop=4"],
-        "`:set` options except `ro`, `mouse`, `wrap`, `linebreak`, `breakindent`",
+        "`:set` options except `ro`, `mouse`, `wrap`, `linebreak`, `breakindent`, `textwidth`",
     ),
     missing(
         Where::Ex,

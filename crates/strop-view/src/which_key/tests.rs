@@ -192,7 +192,7 @@ fn g_fits_five_groups_without_folding_the_implementation_aliases() {
                 .count()
         })
         .sum::<usize>();
-    assert_eq!(keys, 41);
+    assert_eq!(keys, 42);
     assert!(!crate::grid_text(&grid, 29).contains(" more"));
 }
 
@@ -210,7 +210,7 @@ fn descriptions_never_clip_mid_grapheme() {
 
 #[test]
 fn overflow_reads_an_exact_count_in_the_key_column() {
-    for (prefix, count) in [(" ", 9), ("g", 30)] {
+    for (prefix, count) in [(" ", 9), ("g", 31)] {
         let mut e = crate::test_editor(Buffer::from_text("x\n"));
         e.feed_text(prefix);
         let grid = card_grid(&mut e, 48, 30);

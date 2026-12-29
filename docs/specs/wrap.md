@@ -29,6 +29,7 @@ pub fn visual_to_byte(line: RopeSlice<'_>, seg_idx: usize, visual_col: usize, pa
 - Under `wrap = true`, `hscroll` stays `0`, gutter line numbers render on segment 0 only, and continuation segments indent by `breakindent` (leading whitespace width clamped to `pane_cols / 2`) when enabled.
 - Under `linebreak = true`, a line breaks after the last whitespace or break-punctuation character (`breakat`) that fits in the segment before falling back to a mid-word grapheme break.
 - `gj`, `gk`, `g0`, `g^`, and `g$` act on wrapped display segments in Normal, Visual, and Operator-pending modes through `strop-grammar`'s single pure resolver (`Doctrine 2`), preserving `desired_column` across short segments.
+- `gq{motion}`, `gqq`, and Visual `gq` reflow target line ranges to `textwidth` (default `80`, `:set textwidth=N` / `:set tw=N`, or per-language `textwidth` in `languages.toml`) as one `transact` undo step, preserving paragraph boundaries, fenced code blocks, indentation, Markdown list markers with hanging indent, and line-comment prefixes (`///`, `//!`, `//`, `#`, `--`, `>`) without merging across distinct comment kinds (#1184).
 
 ## Invariants
 
@@ -36,3 +37,4 @@ pub fn visual_to_byte(line: RopeSlice<'_>, seg_idx: usize, visual_col: usize, pa
 |---|---|---|
 | `WRAP-1` | For every byte offset `b <= line.len()`, `byte_to_visual(b)` yields `(seg, col)` with `col < pane_cols.max(1)` (for `b < line.len()`) and `visual_to_byte(byte_to_visual(b))` lands on `b`'s grapheme cluster boundary | `test`: `strop-core::layout::wrap::tests` and `strop-view::wrap::tests` |
 | `WRAP-2` | `gj`, `gk`, `g0`, `g^`, and `g$` preserve `curswant` across short and wrapped segments, matching Neovim under `:set wrap linebreak` | `test`: `crates/strop/tests/differential` wrap motion cases |
+| `REFLOW-1` | `gq{motion}`, `gqq`, and Visual `gq` execute as one `transact` step, preserve blank lines, fenced code blocks, list markers, and comment prefixes (`///`, `//!`, `//`, `#`, `--`, `>`), and match Neovim over prose and comment reflow | `test`: `crates/strop-engine/tests/reflow.rs`, `crates/strop/tests/differential/gq_reflow.rs` |
