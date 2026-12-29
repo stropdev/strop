@@ -5,6 +5,7 @@ use std::process::{Command, Stdio};
 
 pub(super) fn git(dir: &std::path::Path, args: &[&str], stdin: Option<&[u8]>) -> io::Result<()> {
     let mut child = Command::new("git")
+        .args(["-c", "gc.auto=0", "-c", "maintenance.auto=false"])
         .args(args)
         .current_dir(dir)
         .env("GIT_CONFIG_NOSYSTEM", "1")

@@ -118,19 +118,29 @@ impl<P: Presenter> Live<P> {
             Ok(op)
         })
     }
+    /// Shut down the session cleanly so background workers, pipes, and
+    /// watchers are reclaimed before the next view opens (#989, #969).
+    fn close(self) -> io::Result<()> {
+        self.drive.session.shutdown_within(SETTLE)
+    }
 }
 
-fn git(root: &Path, args: &[&str]) -> io::Result<()> {
-    let mut all = vec![
-        "-c",
-        "user.name=Bench",
-        "-c",
-        "user.email=bench@example.invalid",
-        "-c",
-        "commit.gpgsign=false",
-    ];
-    all.extend_from_slice(args);
-    super::git::git(root, &all, None)
+fn append_commit(out: &mut Vec<u8>, timestamp: u64, subject: &str, files: &[(&str, &str)]) {
+    let message = format!("{subject}\n");
+    out.extend_from_slice(
+        format!(
+            "commit refs/heads/main\n\
+             committer Bench <bench@example.invalid> {timestamp} +0000\n\
+             data {}\n{message}",
+            message.len()
+        )
+        .as_bytes(),
+    );
+    for (path, body) in files {
+        out.extend_from_slice(
+            format!("M 100644 inline {path}\ndata {}\n{body}\n", body.len()).as_bytes(),
+        );
+    }
 }
 
 /// Ten thousand lines of prose, about 120 cells each.
@@ -144,30 +154,40 @@ fn prose() -> String {
     text
 }
 
-/// The repository: a screen of commits, then a staged and an unstaged
-/// change.
+/// The repository: a screen of commits written atomically via `git fast-import`
+/// into a single packfile (no loose-object storm or background `git gc`), then
+/// a staged and an unstaged working-tree change (#989, #969).
 fn repository(fixture: &Fixture) -> io::Result<()> {
     let root = &fixture.dir;
     std::fs::create_dir_all(root.join("src"))?;
-    git(root, &["init", "-q", "-b", "main"])?;
-    fixture.write("src/main.rs", &gen_source(10_000))?;
-    fixture.write("notes.txt", &prose())?;
-    git(root, &["add", "."])?;
-    git(root, &["commit", "-qm", "base: the generated tree"])?;
+    super::git::git(root, &["init", "-q", "-b", "main"], None)?;
+
+    let main_rs = gen_source(10_000);
+    let notes_txt = prose();
+    let mut stream = Vec::with_capacity(main_rs.len() + notes_txt.len() + 64 * 1024);
+    let mut ts = 1_700_000_000u64;
+    append_commit(
+        &mut stream,
+        ts,
+        "base: the generated tree",
+        &[("src/main.rs", &main_rs), ("notes.txt", &notes_txt)],
+    );
     for n in 1..=4 {
-        fixture.write(&format!("src/part_{n}.rs"), &gen_source(40 * n))?;
-        git(root, &["add", "."])?;
-        git(
-            root,
-            &["commit", "-qm", &format!("part {n}: one more module")],
-        )?;
+        ts += 60;
+        let path = format!("src/part_{n}.rs");
+        let body = gen_source(40 * n);
+        let subject = format!("part {n}: one more module");
+        append_commit(&mut stream, ts, &subject, &[(&path, &body)]);
     }
     for n in 0..60 {
+        ts += 60;
         let subject = format!("history {n}: a commit with a subject of ordinary length");
-        git(root, &["commit", "-q", "--allow-empty", "-m", &subject])?;
+        append_commit(&mut stream, ts, &subject, &[]);
     }
+    super::git::git(root, &["fast-import", "--quiet"], Some(&stream))?;
+    super::git::git(root, &["reset", "-q", "--hard", "main"], None)?;
     fixture.write("src/part_1.rs", &gen_source(41))?;
-    git(root, &["add", "src/part_1.rs"])?;
+    super::git::git(root, &["add", "src/part_1.rs"], None)?;
     fixture.write("src/part_2.rs", &gen_source(79))?;
     Ok(())
 }
@@ -225,6 +245,7 @@ pub(super) fn run<P: Presenter>() -> io::Result<()> {
     live.keys("u\u{17}v")?;
     shows(&live, "split", |editor| editor.panes().len() == 2)?;
     ops.push(live.steady("split")?);
+    live.close()?;
 
     type View = (
         &'static str,
@@ -269,6 +290,7 @@ pub(super) fn run<P: Presenter>() -> io::Result<()> {
         live.keys(keys)?;
         shows(&live, name, shown)?;
         ops.push(live.steady(name)?);
+        live.close()?;
     }
 
     println!("frame (steady frames through the presenter, {COLUMNS}x{ROWS})");
