@@ -450,4 +450,151 @@ mod tests {
             assert_eq!(editor.buf().text().to_string(), "beta\n");
         }
     }
+
+    fn bounded_key_codes() -> Vec<KeyCode> {
+        use strop_core::frontend_input::{MediaKey, ModifierKey};
+        let mut codes: Vec<KeyCode> = (0u8..=127).map(|b| KeyCode::Char(char::from(b))).collect();
+        codes.extend([
+            KeyCode::Char('é'),
+            KeyCode::Char('É'),
+            KeyCode::Char('ß'),
+            KeyCode::Char('中'),
+            KeyCode::Char('🦀'),
+            KeyCode::Escape,
+            KeyCode::Enter,
+            KeyCode::Backspace,
+            KeyCode::Tab,
+            KeyCode::BackTab,
+            KeyCode::Up,
+            KeyCode::Down,
+            KeyCode::Left,
+            KeyCode::Right,
+            KeyCode::Home,
+            KeyCode::End,
+            KeyCode::PageUp,
+            KeyCode::PageDown,
+            KeyCode::Delete,
+            KeyCode::Insert,
+            KeyCode::Null,
+            KeyCode::CapsLock,
+            KeyCode::ScrollLock,
+            KeyCode::NumLock,
+            KeyCode::PrintScreen,
+            KeyCode::Pause,
+            KeyCode::Menu,
+            KeyCode::KeypadBegin,
+            KeyCode::Function(1),
+            KeyCode::Function(12),
+            KeyCode::Media(MediaKey::Play),
+            KeyCode::Modifier(ModifierKey::LeftControl),
+        ]);
+        codes
+    }
+
+    fn check_key_lowering_caps_lock_chord_invariant(
+        lower: impl Fn(KeyEvent, Option<char>) -> [Option<Key>; 2],
+    ) -> Result<(), String> {
+        let codes = bounded_key_codes();
+        for bits in 0u8..64 {
+            let modifiers = Modifiers {
+                shift: bits & 1 != 0,
+                alt: bits & 2 != 0,
+                control: bits & 4 != 0,
+                super_key: bits & 8 != 0,
+                hyper: bits & 16 != 0,
+                meta: bits & 32 != 0,
+            };
+            let is_chord = modifiers.control
+                || modifiers.alt
+                || modifiers.super_key
+                || modifiers.hyper
+                || modifiers.meta;
+            for kind in [KeyKind::Press, KeyKind::Repeat, KeyKind::Release] {
+                for state_bits in 0u8..4 {
+                    let base_state = KeyState {
+                        keypad: state_bits & 1 != 0,
+                        num_lock: state_bits & 2 != 0,
+                        caps_lock: false,
+                    };
+                    let caps_state = KeyState {
+                        caps_lock: true,
+                        ..base_state
+                    };
+                    for &code in &codes {
+                        for chord in [None, Some('r')] {
+                            let plain = KeyEvent {
+                                code,
+                                modifiers,
+                                kind,
+                                state: base_state,
+                            };
+                            let with_caps = KeyEvent {
+                                state: caps_state,
+                                ..plain
+                            };
+                            let out_plain = lower(plain, chord);
+                            let out_caps = lower(with_caps, chord);
+                            let drop_event = kind == KeyKind::Release
+                                || modifiers.super_key
+                                || modifiers.hyper
+                                || modifiers.meta;
+                            if drop_event && (out_plain != [None, None] || out_caps != [None, None])
+                            {
+                                return Err(format!(
+                                    "release/system chord must drop: {plain:?} -> {out_plain:?} / {out_caps:?}"
+                                ));
+                            }
+                            if is_chord {
+                                if out_plain != out_caps {
+                                    return Err(format!(
+                                        "caps_lock altered chord {plain:?} (chord={chord:?}): {out_plain:?} vs {out_caps:?}"
+                                    ));
+                                }
+                                if plain.typed() != with_caps.typed() {
+                                    return Err(format!(
+                                        "caps_lock altered KeyEvent::typed() on chord {plain:?}: {:?} vs {:?}",
+                                        plain.typed(),
+                                        with_caps.typed()
+                                    ));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Bounded check (#1029 — bounded, not proved): exhaustive over all 64
+    /// `Modifiers` combinations × 3 `KeyKind`s × 8 `KeyState` combinations ×
+    /// 160 `KeyCode` representatives (all 128 ASCII scalars + non-ASCII +
+    /// every non-`Char` variant) × 2 `chord` states. Asserts totality,
+    /// release/system-chord dropping, and Caps Lock chord invariance (#433).
+    #[test]
+    fn bounded_key_lowering_is_total_and_caps_lock_invariant_on_chords() {
+        check_key_lowering_caps_lock_chord_invariant(editor_key)
+            .expect("editor_key must satisfy bounded totality and Caps Lock chord invariance");
+    }
+
+    /// Planted-fault negative (#1029): reintroducing the #433 bug (folding
+    /// Caps Lock onto `KeyCode::Char` before chord matching) must be caught
+    /// by `check_key_lowering_caps_lock_chord_invariant`.
+    #[test]
+    fn bounded_key_lowering_planted_fault_is_caught() {
+        let buggy = |mut event: KeyEvent, chord: Option<char>| {
+            if let (true, KeyCode::Char(c)) = (event.state.caps_lock, event.code) {
+                if c.is_ascii_lowercase() {
+                    event.code = KeyCode::Char(c.to_ascii_uppercase());
+                }
+            }
+            editor_key(event, chord)
+        };
+        let err = check_key_lowering_caps_lock_chord_invariant(buggy)
+            .expect_err("planted Caps Lock chord bug must be caught");
+        assert!(
+            err.contains("caps_lock altered chord"),
+            "unexpected failure: {err}"
+        );
+    }
 }

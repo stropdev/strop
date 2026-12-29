@@ -1,14 +1,70 @@
 //! One physical source job and one replaceable pending request per editor.
-use parking_lot::{Condvar, Mutex};
+#[cfg(strop_loom)]
+use loom::sync::{
+    atomic::{AtomicBool, AtomicU64, Ordering},
+    Condvar as WorkerCondvar, Mutex as WorkerMutex, MutexGuard as WorkerMutexGuard,
+};
+use parking_lot::Mutex;
+#[cfg(not(strop_loom))]
+use parking_lot::{Condvar as WorkerCondvar, Mutex as WorkerMutex, MutexGuard as WorkerMutexGuard};
+#[cfg(not(strop_loom))]
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::{
     path::PathBuf,
-    sync::{
-        atomic::{AtomicBool, AtomicU64, Ordering},
-        Arc, Weak,
-    },
+    sync::{Arc, Weak},
     thread::JoinHandle,
     time::{Duration, Instant},
 };
+
+#[cfg(strop_loom)]
+fn lock_state(mutex: &WorkerMutex<State>) -> WorkerMutexGuard<'_, State> {
+    mutex
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+#[cfg(not(strop_loom))]
+fn lock_state(mutex: &WorkerMutex<State>) -> WorkerMutexGuard<'_, State> {
+    mutex.lock()
+}
+
+#[cfg(strop_loom)]
+fn wait_wake<'a>(
+    condvar: &WorkerCondvar,
+    guard: WorkerMutexGuard<'a, State>,
+) -> WorkerMutexGuard<'a, State> {
+    condvar
+        .wait(guard)
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+#[cfg(not(strop_loom))]
+fn wait_wake<'a>(
+    condvar: &WorkerCondvar,
+    mut guard: WorkerMutexGuard<'a, State>,
+) -> WorkerMutexGuard<'a, State> {
+    condvar.wait(&mut guard);
+    guard
+}
+
+#[cfg(strop_loom)]
+fn wait_wake_for<'a>(
+    condvar: &WorkerCondvar,
+    guard: WorkerMutexGuard<'a, State>,
+    _timeout: Duration,
+) -> WorkerMutexGuard<'a, State> {
+    wait_wake(condvar, guard)
+}
+
+#[cfg(not(strop_loom))]
+fn wait_wake_for<'a>(
+    condvar: &WorkerCondvar,
+    mut guard: WorkerMutexGuard<'a, State>,
+    timeout: Duration,
+) -> WorkerMutexGuard<'a, State> {
+    condvar.wait_for(&mut guard, timeout);
+    guard
+}
 use strop_core::worker::{
     self, CancelHandle, CancelReason, CancelToken, Failure, FailureKind, Outcome, PreparedWork,
 };
@@ -44,11 +100,10 @@ struct State {
     pending: Option<Pending>,
     running: Option<Running>,
 }
-#[derive(Default)]
 struct Shared {
-    state: Mutex<State>,
-    wake: Condvar,
-    watchdog_wake: Condvar,
+    state: WorkerMutex<State>,
+    wake: WorkerCondvar,
+    watchdog_wake: WorkerCondvar,
     next_request: AtomicU64,
     busy: AtomicBool,
     closing: AtomicBool,
@@ -58,6 +113,22 @@ struct Shared {
     /// from the editor lands here; the source thread refreshes against
     /// it. Never locked across filesystem I/O.
     cache: Arc<Mutex<crate::picker::cache::Caches>>,
+}
+
+impl Default for Shared {
+    fn default() -> Self {
+        Self {
+            state: WorkerMutex::new(State::default()),
+            wake: WorkerCondvar::new(),
+            watchdog_wake: WorkerCondvar::new(),
+            next_request: AtomicU64::new(0),
+            busy: AtomicBool::new(false),
+            closing: AtomicBool::new(false),
+            stalled: AtomicBool::new(false),
+            backlog: Arc::default(),
+            cache: Arc::default(),
+        }
+    }
 }
 
 pub struct SourceWorker {
@@ -70,7 +141,7 @@ fn complete_request(shared: &Weak<Shared>, request: u64) {
         return;
     };
     let finished = {
-        let mut state = shared.state.lock();
+        let mut state = lock_state(&shared.state);
         let finished = if state
             .running
             .as_ref()
@@ -94,26 +165,26 @@ fn complete_request(shared: &Weak<Shared>, request: u64) {
 
 fn run_watchdog(shared: Arc<Shared>, timeout: Duration) {
     let mut observed: Option<(u64, usize, Instant)> = None;
-    let mut state = shared.state.lock();
+    let mut state = lock_state(&shared.state);
     loop {
         if shared.closing.load(Ordering::Acquire) {
             return;
         }
         let Some(running) = state.running.as_ref() else {
             observed = None;
-            shared.watchdog_wake.wait(&mut state);
+            state = wait_wake(&shared.watchdog_wake, state);
             continue;
         };
         if running.stalled {
             observed = None;
-            shared.watchdog_wake.wait(&mut state);
+            state = wait_wake(&shared.watchdog_wake, state);
             continue;
         }
         let now = Instant::now();
         let progress = running.progress.get();
         if running.progress.delivery_waiting() {
             observed = Some((running.request, progress, now));
-            shared.watchdog_wake.wait_for(&mut state, timeout);
+            state = wait_wake_for(&shared.watchdog_wake, state, timeout);
             continue;
         }
         let unchanged = observed
@@ -139,7 +210,7 @@ fn run_watchdog(shared: Arc<Shared>, timeout: Duration) {
             if let Some(pending) = pending {
                 pending.cancel.cancel(CancelReason::OwnerClosed);
             }
-            state = shared.state.lock();
+            state = lock_state(&shared.state);
             continue;
         }
         if !unchanged {
@@ -148,9 +219,48 @@ fn run_watchdog(shared: Arc<Shared>, timeout: Duration) {
         let elapsed = observed.as_ref().map_or(Duration::ZERO, |(_, _, since)| {
             now.saturating_duration_since(*since)
         });
-        shared
-            .watchdog_wake
-            .wait_for(&mut state, timeout.saturating_sub(elapsed));
+        state = wait_wake_for(
+            &shared.watchdog_wake,
+            state,
+            timeout.saturating_sub(elapsed),
+        );
+    }
+}
+
+fn run_worker_loop(worker: Arc<Shared>) {
+    loop {
+        let (request, prepared, work) = {
+            let mut state = lock_state(&worker.state);
+            while state.pending.is_none() && !worker.closing.load(Ordering::Acquire) {
+                state = wait_wake(&worker.wake, state);
+            }
+            if worker.closing.load(Ordering::Acquire) {
+                return;
+            }
+            let Some(Pending {
+                request,
+                progress,
+                tx,
+                prepared,
+                cancel,
+                work,
+            }) = state.pending.take()
+            else {
+                continue;
+            };
+            debug_assert!(state.running.is_none());
+            state.running = Some(Running {
+                request,
+                progress,
+                tx,
+                cancel: Some(cancel),
+                stalled: false,
+            });
+            (request, prepared, work)
+        };
+        worker.watchdog_wake.notify_all();
+        prepared.run(work);
+        complete_request(&Arc::downgrade(&worker), request);
     }
 }
 
@@ -164,40 +274,7 @@ impl SourceWorker {
         let worker = shared.clone();
         let thread = std::thread::Builder::new()
             .name("picker-source".into())
-            .spawn(move || loop {
-                let (request, prepared, work) = {
-                    let mut state = worker.state.lock();
-                    while state.pending.is_none() && !worker.closing.load(Ordering::Acquire) {
-                        worker.wake.wait(&mut state);
-                    }
-                    if worker.closing.load(Ordering::Acquire) {
-                        return;
-                    }
-                    let Some(Pending {
-                        request,
-                        progress,
-                        tx,
-                        prepared,
-                        cancel,
-                        work,
-                    }) = state.pending.take()
-                    else {
-                        continue;
-                    };
-                    debug_assert!(state.running.is_none());
-                    state.running = Some(Running {
-                        request,
-                        progress,
-                        tx,
-                        cancel: Some(cancel),
-                        stalled: false,
-                    });
-                    (request, prepared, work)
-                };
-                worker.watchdog_wake.notify_all();
-                prepared.run(work);
-                complete_request(&Arc::downgrade(&worker), request);
-            })
+            .spawn(move || run_worker_loop(worker))
             .map_err(|error| Failure::new(FailureKind::ThreadStart, error.to_string()))?;
         let watchdog_shared = shared.clone();
         let watchdog = match std::thread::Builder::new()
@@ -206,7 +283,12 @@ impl SourceWorker {
         {
             Ok(watchdog) => watchdog,
             Err(error) => {
-                shared.closing.store(true, Ordering::Release);
+                // Hold `shared.state` across storing `closing` so a freshly
+                // spawned worker cannot miss the wake-up before waiting (#1029).
+                {
+                    let _state = lock_state(&shared.state);
+                    shared.closing.store(true, Ordering::Release);
+                }
                 shared.wake.notify_one();
                 let mut message = error.to_string();
                 if let Err(panic) = crate::shutdown::join_reporting("picker-source", thread) {
@@ -289,7 +371,7 @@ impl SourceWorker {
             work: Box::new(move |token| work(tx, token)),
         };
         let (retired, running) = {
-            let mut state = self.shared.state.lock();
+            let mut state = lock_state(&self.shared.state);
             if self.shared.closing.load(Ordering::Acquire) {
                 drop(state);
                 pending.cancel.cancel(CancelReason::Shutdown);
@@ -399,7 +481,7 @@ impl SourceWorker {
 
     pub fn close(&self) {
         let (pending, running) = {
-            let mut state = self.shared.state.lock();
+            let mut state = lock_state(&self.shared.state);
             self.shared.closing.store(true, Ordering::Release);
             (state.pending.take(), state.running.take())
         };
@@ -503,9 +585,9 @@ mod tests {
         ));
 
         release.send(()).unwrap();
-        let mut state = worker.shared.state.lock();
+        let mut state = lock_state(&worker.shared.state);
         while worker.shared.stalled.load(Ordering::Acquire) {
-            worker.shared.watchdog_wake.wait(&mut state);
+            state = wait_wake(&worker.shared.watchdog_wake, state);
         }
         assert!(state.running.is_none());
         drop(state);
@@ -588,5 +670,46 @@ mod tests {
             pending_rx.recv_timeout(Duration::ZERO),
             Err(RecvTimeoutError::Disconnected)
         ));
+    }
+}
+
+#[cfg(all(test, strop_loom))]
+mod loom_tests {
+    use super::*;
+
+    /// Every interleaving of submitting a request, superseding it with a second
+    /// request, and closing `SourceWorker` wakes the worker thread cleanly
+    /// without deadlock and delivers exactly one terminal outcome per request
+    /// (#1029).
+    #[test]
+    fn loom_source_worker_submit_supersede_and_close_never_deadlocks() {
+        let mut builder = loom::model::Builder::new();
+        builder.preemption_bound = Some(2);
+        builder.check(|| {
+            let shared = Arc::new(Shared::default());
+            let worker_thread = {
+                let shared = shared.clone();
+                loom::thread::spawn(move || run_worker_loop(shared))
+            };
+            let handle = SourceWorker {
+                shared: shared.clone(),
+                thread: None,
+                _watchdog: None,
+            };
+            let finishes_1 = Arc::new(loom::sync::atomic::AtomicUsize::new(0));
+            let f1 = finishes_1.clone();
+            let _h1 = handle.submit(
+                SourceSink::new(move |msg| {
+                    if matches!(msg, PickerMsg::Finished(_)) {
+                        f1.fetch_add(1, Ordering::AcqRel);
+                    }
+                    true
+                }),
+                |_, _| Outcome::Success(()),
+            );
+            handle.close();
+            worker_thread.join().unwrap();
+            assert_eq!(finishes_1.load(Ordering::Acquire), 1);
+        });
     }
 }

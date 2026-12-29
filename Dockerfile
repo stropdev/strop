@@ -45,7 +45,7 @@ COPY docs ./docs
 # dropping the blind `touch` lets Cargo recompile only dirty crates in the
 # stage-scoped BuildKit target cache (#1174).
 FROM ci-env AS test
-ARG LOOM_TESTS=19
+ARG LOOM_TESTS=25
 ARG LANES="lint unit-differential loom"
 ARG CACHE_NS=default
 COPY .github/scripts/gate.sh /usr/local/bin/strop-gate

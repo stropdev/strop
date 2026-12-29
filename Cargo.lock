@@ -1652,6 +1652,7 @@ dependencies = [
  "flate2",
  "globset",
  "imbl",
+ "loom",
  "nucleo-matcher",
  "parking_lot",
  "regex",
@@ -1669,6 +1670,7 @@ dependencies = [
 name = "strop-remote"
 version = "0.84.0"
 dependencies = [
+ "loom",
  "parking_lot",
  "rustix 1.1.6",
  "serde",

@@ -336,3 +336,143 @@ fn sgr_mouse_reports_decode_to_events_between_keys() {
     assert_eq!(release.kind, MouseKind::Release(MouseButton::Left));
     assert_eq!(events[3], plain(KeyCode::Char('b')));
 }
+
+fn check_split_equivalence(
+    bytes: &[u8],
+    feed_split: impl Fn(&[u8], usize) -> (Vec<Decoded>, Vec<u8>),
+) -> Result<(), String> {
+    let mut whole = Decoder::default();
+    let mut expected = Vec::new();
+    whole.feed(bytes, false, &mut expected);
+    for split in 1..bytes.len() {
+        let (got, pending) = feed_split(bytes, split);
+        if got != expected || pending != whole.pending {
+            return Err(format!(
+                "split at {split} of {bytes:?} diverged: got {got:?} (pending {pending:?}), expected {expected:?} (pending {:?})",
+                whole.pending
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Bounded check (#1029 — bounded, not proved): exhaustive over every 1-byte
+/// (256) and 2-byte (65,536) sequence for both `more = false` and `more = true`
+/// (131,584 inputs). Asserts no panic, strict progress (`1 <= used <= len`) on
+/// every complete step, and bounded residual pending bytes.
+#[test]
+fn bounded_decoder_exhaustive_1_and_2_byte_progress_and_totality() {
+    for more in [false, true] {
+        for b0 in 0u8..=255 {
+            let buf = [b0];
+            match step(&buf, more) {
+                Step::Event(used, _) | Step::Skip(used) => {
+                    assert!(
+                        (1..=buf.len()).contains(&used),
+                        "invalid step width {used} for {buf:?}"
+                    );
+                }
+                Step::Incomplete => {}
+            }
+            let mut dec = Decoder::default();
+            let mut out = Vec::new();
+            dec.feed(&buf, more, &mut out);
+            assert!(dec.pending.len() <= buf.len());
+        }
+        for b0 in 0u8..=255 {
+            for b1 in 0u8..=255 {
+                let buf = [b0, b1];
+                match step(&buf, more) {
+                    Step::Event(used, _) | Step::Skip(used) => {
+                        assert!(
+                            (1..=buf.len()).contains(&used),
+                            "invalid step width {used} for {buf:?}"
+                        );
+                    }
+                    Step::Incomplete => {}
+                }
+                let mut dec = Decoder::default();
+                let mut out = Vec::new();
+                dec.feed(&buf, more, &mut out);
+                assert!(dec.pending.len() <= buf.len());
+            }
+        }
+    }
+}
+
+/// Bounded check (#1029 — bounded, not proved): split-read equivalence across
+/// a structured corpus up to 32 bytes (UTF-8, ESC ESC, Alt chords, SS3, Linux
+/// F1-F5, X10/SGR mouse, xterm/special/kitty CSI, bracketed paste, reports,
+/// malformed bytes), plus the single documented lone-ESC (`more = false`) rule.
+#[test]
+fn bounded_decoder_split_read_equivalence_and_lone_esc_exception() {
+    let corpus: &[&[u8]] = &[
+        b"a",
+        b"ab\r\t\x7f\x00\x01\x1a\x1c\x1f",
+        "é中🦀".as_bytes(),
+        b"\xc3\x28\xe2\x28\xa1\xf0\x28\x8c\x28\x80\xff",
+        b"\x1b\x1b",
+        b"\x1b\x1b\x1b",
+        b"\x1bx\x1bX",
+        "\x1bé".as_bytes(),
+        b"\x1bOA\x1bOP\x1bOZ",
+        b"\x1b[[A\x1b[[E\x1b[[Z",
+        b"\x1b[A\x1b[1;5A\x1b[5A\x1b[15;2~",
+        b"\x1b[97;5u\x1b[59:58;2u",
+        b"\x1b[97;65u\x1b[57399;129u",
+        b"\x1b[M #!x",
+        b"\x1b[<0;3;2M\x1b[<0;3;2mb",
+        b"\x1b[I\x1b[O\x1b[?15u\x1b[12;40R",
+        b"\x1b[200~hello\nworld\x1b[201~",
+        b"\x1b[200~partial",
+        b"x\x1b[1;2",
+    ];
+    let honest_split = |bytes: &[u8], split: usize| {
+        let mut dec = Decoder::default();
+        let mut out = Vec::new();
+        dec.feed(&bytes[..split], true, &mut out);
+        dec.feed(&bytes[split..], false, &mut out);
+        (out, dec.pending)
+    };
+    for &seq in corpus {
+        assert!(seq.len() <= 32, "corpus entry exceeds 32-byte bound");
+        check_split_equivalence(seq, honest_split).expect("honest split must match whole read");
+        // Byte-by-byte streaming (`more = true` until final byte) must also match.
+        let mut whole = Decoder::default();
+        let mut expected = Vec::new();
+        whole.feed(seq, false, &mut expected);
+        let mut streamed = Decoder::default();
+        let mut got = Vec::new();
+        for (idx, byte) in seq.iter().enumerate() {
+            streamed.feed(&[*byte], idx + 1 < seq.len(), &mut got);
+        }
+        assert_eq!(got, expected, "byte-by-byte diverged for {seq:?}");
+        assert_eq!(
+            streamed.pending, whole.pending,
+            "pending diverged for {seq:?}"
+        );
+    }
+    // Documented exception: a trailing lone ESC with `more = false` commits as
+    // Escape immediately rather than waiting for a following byte.
+    let mut dec = Decoder::default();
+    let mut out = Vec::new();
+    dec.feed(b"\x1b", false, &mut out);
+    dec.feed(b"a", false, &mut out);
+    assert_eq!(out, [plain(KeyCode::Escape), plain(KeyCode::Char('a'))]);
+}
+
+/// Planted-fault negative (#1029): committing a split prefix with `more = false`
+/// breaks split-read equivalence on `\x1b[A` and must be caught by the oracle.
+#[test]
+fn bounded_decoder_planted_fault_is_caught() {
+    let buggy_split = |bytes: &[u8], split: usize| {
+        let mut dec = Decoder::default();
+        let mut out = Vec::new();
+        dec.feed(&bytes[..split], false, &mut out);
+        dec.feed(&bytes[split..], false, &mut out);
+        (out, dec.pending)
+    };
+    let err = check_split_equivalence(b"\x1b[A", buggy_split)
+        .expect_err("planted split-read bug must be caught");
+    assert!(err.contains("diverged"), "unexpected failure: {err}");
+}

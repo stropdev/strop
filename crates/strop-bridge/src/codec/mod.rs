@@ -495,3 +495,238 @@ impl WireMessage for Server {
         }
     }
 }
+
+#[cfg(test)]
+mod bounded_tests {
+    use super::*;
+    use crate::input::{Input, KeyCode, KeyEvent, KeyKind, KeyState, Modifiers};
+    use crate::{CursorStyle, Focus, Frame, StyleEntry, StyledSpan};
+
+    struct ChunkedReader<'a> {
+        bytes: &'a [u8],
+        step: usize,
+        offset: usize,
+    }
+
+    impl Read for ChunkedReader<'_> {
+        fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+            let remaining = self.bytes.len().saturating_sub(self.offset);
+            let n = remaining.min(self.step).min(buf.len());
+            buf[..n].copy_from_slice(&self.bytes[self.offset..self.offset + n]);
+            self.offset += n;
+            Ok(n)
+        }
+    }
+
+    fn check_prefix_truncation<M: WireMessage>(
+        wire: &[u8],
+        decode_fn: impl Fn(&mut &[u8]) -> io::Result<Option<M>>,
+    ) -> Result<(), String> {
+        // Empty stream must return clean EOF (Ok(None)).
+        let mut empty: &[u8] = &[];
+        if !matches!(decode_fn(&mut empty), Ok(None)) {
+            return Err("empty stream did not return Ok(None)".into());
+        }
+        // Every strict non-empty prefix must fail with UnexpectedEof (never Ok(None) or panic).
+        for prefix_len in 1..wire.len() {
+            let mut prefix = &wire[..prefix_len];
+            match decode_fn(&mut prefix) {
+                Err(err) if err.kind() == io::ErrorKind::UnexpectedEof => {}
+                other => {
+                    return Err(format!(
+                        "prefix len {prefix_len}/{} expected UnexpectedEof, got {:?}",
+                        wire.len(),
+                        other.map(|_| "Some")
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Bounded check (#1029 — bounded, not proved): exhaustive over all 256
+    /// single-byte tags with payload lengths 0..=4 (zero and 0xFF fills),
+    /// oversize length headers (`MAX_PAYLOAD + 1`..`u32::MAX`) rejecting with
+    /// `FileTooLarge` before allocating, and every strict prefix + chunked-read
+    /// split over representative Protocol 3 `Client` and `Server` messages.
+    #[test]
+    fn bounded_protocol3_codec_exhaustive_short_oversize_and_split_reads() {
+        // 1. Oversize framing headers refuse immediately with FileTooLarge.
+        for bad_len in [
+            (MAX_PAYLOAD + 1) as u32,
+            (MAX_PAYLOAD + 4096) as u32,
+            u32::MAX / 2,
+            u32::MAX,
+        ] {
+            let header = bad_len.to_le_bytes();
+            let err = receive::<Client>(&mut &header[..]).unwrap_err();
+            assert_eq!(err.kind(), io::ErrorKind::FileTooLarge);
+            let err = receive::<Server>(&mut &header[..]).unwrap_err();
+            assert_eq!(err.kind(), io::ErrorKind::FileTooLarge);
+        }
+
+        // 2. Zero-length payload refuses with InvalidData.
+        let zero = 0u32.to_le_bytes();
+        assert_eq!(
+            receive::<Client>(&mut &zero[..]).unwrap_err().kind(),
+            io::ErrorKind::InvalidData
+        );
+        assert_eq!(
+            receive::<Server>(&mut &zero[..]).unwrap_err().kind(),
+            io::ErrorKind::InvalidData
+        );
+
+        // 3. Exhaustive 256 tags × payload lengths 1..=5 × fill patterns (0x00, 0xFF):
+        // never panics, always decodes or returns typed io::Error.
+        for tag in 0u8..=255 {
+            for len in 1usize..=5 {
+                for fill in [0x00u8, 0xffu8] {
+                    let mut wire = Vec::with_capacity(4 + len);
+                    wire.extend_from_slice(&(len as u32).to_le_bytes());
+                    wire.push(tag);
+                    wire.resize(4 + len, fill);
+                    let _ = receive::<Client>(&mut wire.as_slice());
+                    let _ = receive::<Server>(&mut wire.as_slice());
+                }
+            }
+        }
+
+        // 4. Representative Client & Server messages: every strict prefix returns
+        // UnexpectedEof and every chunked-read step 1..=wire.len() round-trips.
+        let hello = Hello {
+            protocol: crate::PROTOCOL,
+            lowest: crate::PROTOCOL,
+            cap_bits: 0b111,
+            color_depth: ColorDepth::TrueColor,
+            strop_version: "0.85.0".into(),
+        };
+        let clients = [
+            Client::Hello(hello.clone()),
+            Client::Bye(Bye {
+                kind: ByeKind::Quit,
+                detail: "bye".into(),
+            }),
+            Client::Input(Input::Key(KeyEvent {
+                code: KeyCode::Char('x'),
+                modifiers: Modifiers::default(),
+                kind: KeyKind::Press,
+                state: KeyState::default(),
+            })),
+            Client::Resize { cols: 80, rows: 24 },
+            Client::Focus(true),
+            Client::FrameAck { seq: 42 },
+            Client::Detach,
+            Client::Close,
+            Client::Open {
+                path: "src/main.rs".into(),
+            },
+            Client::ClipboardReply {
+                id: 7,
+                result: Ok("copied".into()),
+            },
+            Client::ClipboardReply {
+                id: 8,
+                result: Err(ClipboardError::Unavailable),
+            },
+            Client::ClipboardReplyBegin { id: 9, total: 10 },
+            Client::ClipboardReplyChunk {
+                id: 9,
+                text: "part".into(),
+            },
+            Client::SetClipboardCancel { transfer: 3 },
+        ];
+        for msg in &clients {
+            let wire = encode(msg).expect("encode Client");
+            check_prefix_truncation::<Client>(&wire, |r| receive::<Client>(r))
+                .expect("Client prefix truncation");
+            for step in [1, 2, 3, 7, wire.len()] {
+                let mut reader = ChunkedReader {
+                    bytes: &wire,
+                    step,
+                    offset: 0,
+                };
+                let decoded = receive::<Client>(&mut reader)
+                    .expect("chunked Client decode")
+                    .expect("Client message");
+                assert_eq!(&decoded, msg);
+                assert!(receive::<Client>(&mut reader)
+                    .expect("trailing EOF")
+                    .is_none());
+            }
+        }
+
+        let servers = [
+            Server::Hello(hello),
+            Server::Bye(Bye {
+                kind: ByeKind::Detached,
+                detail: String::new(),
+            }),
+            Server::Frame(Frame {
+                seq: 1,
+                size: (4, 1),
+                full: true,
+                styles: vec![StyleEntry::default()],
+                rows: vec![(
+                    0,
+                    vec![StyledSpan {
+                        style_idx: 0,
+                        cell_width: 4,
+                        text: "abcd".into(),
+                    }],
+                )],
+                cursor: Some((0, 0)),
+                cursor_style: CursorStyle::default(),
+                focus: Focus::default(),
+                text_input: false,
+                facts: None,
+            }),
+            Server::SetClipboard {
+                text: "yank".into(),
+            },
+            Server::ClipboardRead { id: 5 },
+            Server::SetClipboardBegin {
+                transfer: 1,
+                total: 4,
+            },
+            Server::SetClipboardChunk {
+                transfer: 1,
+                text: "data".into(),
+            },
+            Server::SetClipboardCancel { transfer: 1 },
+            Server::ClipboardReadCancel { id: 5 },
+        ];
+        for msg in &servers {
+            let wire = encode(msg).expect("encode Server");
+            check_prefix_truncation::<Server>(&wire, |r| receive::<Server>(r))
+                .expect("Server prefix truncation");
+            for step in [1, 2, 3, 7, wire.len()] {
+                let mut reader = ChunkedReader {
+                    bytes: &wire,
+                    step,
+                    offset: 0,
+                };
+                let decoded = receive::<Server>(&mut reader)
+                    .expect("chunked Server decode")
+                    .expect("Server message");
+                assert_eq!(&decoded, msg);
+                assert!(receive::<Server>(&mut reader)
+                    .expect("trailing EOF")
+                    .is_none());
+            }
+        }
+    }
+
+    /// Planted-fault negative (#1029): treating a truncated mid-frame read as
+    /// clean EOF (`Ok(None)`) instead of `UnexpectedEof` must be caught.
+    #[test]
+    fn bounded_protocol3_codec_planted_fault_is_caught() {
+        let wire = encode(&Client::Resize { cols: 80, rows: 24 }).unwrap();
+        let buggy_receive = |r: &mut &[u8]| match receive::<Client>(r) {
+            Err(err) if err.kind() == io::ErrorKind::UnexpectedEof => Ok(None),
+            other => other,
+        };
+        let err = check_prefix_truncation::<Client>(&wire, buggy_receive)
+            .expect_err("planted truncation-as-EOF bug must be caught");
+        assert!(err.contains("expected UnexpectedEof"), "unexpected: {err}");
+    }
+}

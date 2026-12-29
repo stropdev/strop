@@ -21,3 +21,11 @@ test-support = []
 
 [dev-dependencies]
 tempfile = "3"
+
+# #1029: Loom-instrumented campaigns over StopSignal / ActorExit / StatusCell
+# (pool/lifecycle.rs). Exists only under cfg(strop_loom).
+[target.'cfg(strop_loom)'.dependencies]
+loom = "0.7"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(strop_loom)"] }

@@ -15,8 +15,17 @@
 
 use super::chunk::{bounds, Chunk, Pass, Scratch};
 use super::{FilterRequest, Ranking};
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{mpsc, Arc, Condvar, Mutex};
+#[cfg(strop_loom)]
+use loom::sync::{
+    atomic::{AtomicUsize, Ordering},
+    Condvar, Mutex, MutexGuard,
+};
+#[cfg(not(strop_loom))]
+use std::sync::{
+    atomic::{AtomicUsize, Ordering},
+    Condvar, Mutex, MutexGuard,
+};
+use std::sync::{mpsc, Arc};
 
 /// Most threads one pass uses, the actor included.
 const THREADS: usize = 8;
@@ -82,10 +91,10 @@ impl Shared {
 
 /// A poisoned lock here means a panic between two plain stores; the data
 /// is still whole.
-fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex
         .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 /// How a pass on the pool ended.
@@ -192,7 +201,7 @@ impl Pool {
             left = shared
                 .finished
                 .wait(left)
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
         }
         drop(left);
         let slots = std::mem::take(&mut *lock(&shared.slots));
@@ -228,5 +237,78 @@ impl Pool {
         };
         self.spare.append(&mut scored);
         Ok(ranked)
+    }
+}
+
+#[cfg(all(test, strop_loom))]
+mod loom_tests {
+    use super::*;
+    use crate::{Item, Payload};
+    use std::path::PathBuf;
+
+    /// Every interleaving of work-stealing (`next.fetch_add`) and the
+    /// `left`/`finished` barrier across a helper thread and the actor thread
+    /// scores each chunk exactly once without lost wake-ups (#1029).
+    #[test]
+    fn loom_rank_pool_barrier_scores_every_chunk_without_lost_wakeup() {
+        loom::model(|| {
+            let items: Vec<Item> = ["alpha", "beta", "gamma", "delta"]
+                .into_iter()
+                .map(|name| Item {
+                    badge: None,
+                    text: name.into(),
+                    payload: Payload::File(PathBuf::from(name)),
+                    facts: Default::default(),
+                })
+                .collect();
+            let mut catalog = crate::Catalog::default();
+            catalog.append(items);
+            let request = FilterRequest {
+                catalog,
+                query: "a".into(),
+                upstream_filtered: false,
+                pinned_head: 0,
+                pinned_tail: 0,
+                mode: super::super::MatchMode::default(),
+                filter: None,
+                paths: true,
+                priors: super::super::Priors::default(),
+            };
+            let chunks = 2;
+            let shared = Arc::new(Shared {
+                pass: Pass::new(&request).unwrap(),
+                request,
+                cancelled: Arc::new(|| false),
+                chunks,
+                next: AtomicUsize::new(0),
+                slots: Mutex::new(
+                    (0..chunks)
+                        .map(|_| Slot::Waiting(Chunk::default()))
+                        .collect(),
+                ),
+                left: Mutex::new(chunks),
+                finished: Condvar::new(),
+            });
+            let helper = {
+                let shared = shared.clone();
+                loom::thread::spawn(move || shared.work())
+            };
+            shared.work();
+            let mut left = lock(&shared.left);
+            while *left > 0 {
+                left = shared
+                    .finished
+                    .wait(left)
+                    .unwrap_or_else(|poisoned| poisoned.into_inner());
+            }
+            drop(left);
+            helper.join().unwrap();
+            let slots = lock(&shared.slots);
+            assert_eq!(slots.len(), chunks);
+            assert!(
+                slots.iter().all(|slot| matches!(slot, Slot::Scored(_))),
+                "every chunk must finish in Slot::Scored"
+            );
+        });
     }
 }

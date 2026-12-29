@@ -2,21 +2,105 @@
 //! consuming/dropping a batch returns credit atomically, without locking the UI.
 use super::PickerMsg;
 use crate::{Item, Payload};
-use parking_lot::{Condvar, Mutex};
+#[cfg(strop_loom)]
+use loom::sync::{
+    atomic::AtomicUsize as FlowAtomicUsize, Condvar as FlowCondvar, Mutex as FlowMutex,
+    MutexGuard as FlowMutexGuard,
+};
+#[cfg(test)]
+use parking_lot::Mutex;
+#[cfg(not(strop_loom))]
+use parking_lot::{Condvar as FlowCondvar, Mutex as FlowMutex, MutexGuard as FlowMutexGuard};
+#[cfg(not(strop_loom))]
+use std::sync::atomic::AtomicUsize as FlowAtomicUsize;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{mpsc, Arc, OnceLock};
+#[cfg(not(strop_loom))]
 use std::time::Duration;
 use strop_core::worker::CancelToken;
 
 pub const BACKLOG_BYTES: usize = 4 * 1024 * 1024;
 const CATALOG_BYTES: usize = 64 * 1024 * 1024;
 const CATALOG_ITEMS: usize = 100_000;
+#[cfg(not(strop_loom))]
 const CANCEL_POLL: Duration = Duration::from_millis(10);
-#[derive(Default)]
+
+#[cfg(strop_loom)]
+fn lock_flow(mutex: &FlowMutex<()>) -> FlowMutexGuard<'_, ()> {
+    mutex
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+#[cfg(not(strop_loom))]
+fn lock_flow(mutex: &FlowMutex<()>) -> FlowMutexGuard<'_, ()> {
+    mutex.lock()
+}
+
+#[cfg(strop_loom)]
+fn wait_flow<'a>(condvar: &FlowCondvar, guard: FlowMutexGuard<'a, ()>) -> FlowMutexGuard<'a, ()> {
+    condvar
+        .wait(guard)
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+#[cfg(not(strop_loom))]
+fn wait_flow<'a>(
+    condvar: &FlowCondvar,
+    mut guard: FlowMutexGuard<'a, ()>,
+) -> FlowMutexGuard<'a, ()> {
+    condvar.wait_for(&mut guard, CANCEL_POLL);
+    guard
+}
+
 pub struct Flow {
-    used: AtomicUsize,
-    waiting: Mutex<()>,
-    available: Condvar,
+    used: FlowAtomicUsize,
+    waiting: FlowMutex<()>,
+    available: FlowCondvar,
+}
+impl Default for Flow {
+    fn default() -> Self {
+        Self {
+            used: FlowAtomicUsize::new(0),
+            waiting: FlowMutex::new(()),
+            available: FlowCondvar::new(),
+        }
+    }
+}
+impl Flow {
+    /// Reserve `bytes` against `limit`, blocking until credit returns or
+    /// `is_cancelled()` fires. Returns `true` when reserved.
+    fn acquire(&self, bytes: usize, limit: usize, is_cancelled: impl Fn() -> bool) -> bool {
+        loop {
+            if is_cancelled() {
+                return false;
+            }
+            let used = self.used.load(Ordering::Acquire);
+            if used + bytes <= limit {
+                if self
+                    .used
+                    .compare_exchange_weak(used, used + bytes, Ordering::AcqRel, Ordering::Relaxed)
+                    .is_ok()
+                {
+                    return true;
+                }
+                continue;
+            }
+            let guard = lock_flow(&self.waiting);
+            if self.used.load(Ordering::Acquire) + bytes > limit && !is_cancelled() {
+                let _guard = wait_flow(&self.available, guard);
+            }
+        }
+    }
+
+    /// Return `bytes` of backlog credit and wake waiting producers. Acquires
+    /// `waiting` before notifying so a producer between its re-check and
+    /// `wait` cannot miss the wake-up (#1029).
+    fn release(&self, bytes: usize) {
+        self.used.fetch_sub(bytes, Ordering::Release);
+        let _guard = lock_flow(&self.waiting);
+        self.available.notify_all();
+    }
 }
 #[derive(Default)]
 struct Budget {
@@ -29,8 +113,7 @@ struct Permit {
 }
 impl Drop for Permit {
     fn drop(&mut self) {
-        self.flow.used.fetch_sub(self.bytes, Ordering::Release);
-        self.flow.available.notify_all();
+        self.flow.release(self.bytes);
     }
 }
 
@@ -343,40 +426,23 @@ impl StreamSender {
         }
 
         let _delivery_wait = self.progress.wait_for_delivery();
-        loop {
-            if cancel.is_cancelled() || !self.inventory_current() {
-                return Err(BatchError::Cancelled);
-            }
-            let used = self.flow.used.load(Ordering::Acquire);
-            if used + bytes <= BACKLOG_BYTES {
-                if self
-                    .flow
-                    .used
-                    .compare_exchange_weak(used, used + bytes, Ordering::AcqRel, Ordering::Relaxed)
-                    .is_ok()
-                {
-                    let permit = Arc::new(Permit {
-                        flow: self.flow.clone(),
-                        bytes,
-                    });
-                    let delivered = self.sender.send(PickerMsg::Items(ItemBatch {
-                        items,
-                        permit: Some(permit),
-                    }));
-                    if delivered {
-                        self.progress.advance();
-                    }
-                    return delivered.then_some(()).ok_or(BatchError::Closed);
-                }
-                continue;
-            }
-            let mut guard = self.flow.waiting.lock();
-            if self.flow.used.load(Ordering::Acquire) + bytes > BACKLOG_BYTES
-                && !cancel.is_cancelled()
-            {
-                self.flow.available.wait_for(&mut guard, CANCEL_POLL);
-            }
+        if !self.flow.acquire(bytes, BACKLOG_BYTES, || {
+            cancel.is_cancelled() || !self.inventory_current()
+        }) {
+            return Err(BatchError::Cancelled);
         }
+        let permit = Arc::new(Permit {
+            flow: self.flow.clone(),
+            bytes,
+        });
+        let delivered = self.sender.send(PickerMsg::Items(ItemBatch {
+            items,
+            permit: Some(permit),
+        }));
+        if delivered {
+            self.progress.advance();
+        }
+        delivered.then_some(()).ok_or(BatchError::Closed)
     }
     /// Filesystem walks and matchless file scans are live even when they
     /// produce no batches. Delivery backpressure is tracked separately.
@@ -547,5 +613,53 @@ mod tests {
             error.finish(&sender),
             strop_core::worker::Outcome::Failed { .. }
         ));
+    }
+}
+
+#[cfg(all(test, strop_loom))]
+mod loom_tests {
+    use super::*;
+
+    /// Caught and fixed a real lost-wakeup race in `Permit::drop` (#1029):
+    /// releasing backlog credit without acquiring `Flow::waiting` allowed a
+    /// producer to miss `notify_all()` between its `used` re-check and `wait`.
+    #[test]
+    fn loom_flow_permit_release_never_loses_producer_wakeup() {
+        loom::model(|| {
+            let flow = Arc::new(Flow::default());
+            assert!(flow.acquire(4, 4, || false));
+            let consumer = {
+                let flow = flow.clone();
+                loom::thread::spawn(move || {
+                    flow.release(4);
+                })
+            };
+            assert!(flow.acquire(4, 4, || false));
+            flow.release(4);
+            consumer.join().unwrap();
+            assert_eq!(flow.used.load(Ordering::Acquire), 0);
+        });
+    }
+
+    /// Concurrent producers sharing a tight backlog limit never overcommit
+    /// `used > limit` and return `used` to 0 after every permit drops.
+    #[test]
+    fn loom_flow_concurrent_producers_never_exceed_limit() {
+        loom::model(|| {
+            let flow = Arc::new(Flow::default());
+            let p1 = {
+                let flow = flow.clone();
+                loom::thread::spawn(move || {
+                    assert!(flow.acquire(2, 3, || false));
+                    assert!(flow.used.load(Ordering::Acquire) <= 3);
+                    flow.release(2);
+                })
+            };
+            assert!(flow.acquire(2, 3, || false));
+            assert!(flow.used.load(Ordering::Acquire) <= 3);
+            flow.release(2);
+            p1.join().unwrap();
+            assert_eq!(flow.used.load(Ordering::Acquire), 0);
+        });
     }
 }

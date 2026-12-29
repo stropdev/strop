@@ -24,3 +24,11 @@ ropey.workspace = true
 nucleo-matcher = "0.3"
 tempfile = "3"
 flate2 = "1"
+
+# #1029: Loom-instrumented campaigns over Flow backpressure (source/flow.rs)
+# and the rank pool barrier (rank/pool.rs). Exists only under cfg(strop_loom).
+[target.'cfg(strop_loom)'.dependencies]
+loom = "0.7"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(strop_loom)"] }
