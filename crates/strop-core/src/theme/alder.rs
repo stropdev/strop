@@ -20,7 +20,7 @@ pub const ALDER: Theme = Theme {
         text: hex(0xece9dc),
         secondary: hex(0xc9cbba),
         muted: hex(0xb2b6a3),
-        faint: hex(0x5f6856),
+        faint: hex(0x798270),
         guide: hex(0x37402f),
         scrollbar: hex(0x798270),
         on_accent: hex(0x1c1206),

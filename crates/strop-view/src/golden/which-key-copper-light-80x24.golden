@@ -23,7 +23,7 @@
   j  jump list                                                                  
  PENDING   src/render/statusline.rs                             space      1:1  
 
-  0: 1:#4e5448/#f1ede4+b 4:#ffffff/#9a4a1e+b 1:#9a4a1e/#f1ede4 51:#4e5448/#f1ede4+i 22:#f1ede4/#f1ede4 1:reset/reset
+  0: 1:#4e5448/#f1ede4+b 4:#ffffff/#8d3f16+b 1:#8d3f16/#f1ede4 51:#4e5448/#f1ede4+i 22:#f1ede4/#f1ede4 1:reset/reset
   1: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 3:#4e5448/#f7f4ed+i 70:reset/#f7f4ed 1:reset/reset
   2: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 53:#4e5448/#f7f4ed+i 20:reset/#f7f4ed 1:reset/reset
   3: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 73:reset/#f7f4ed 1:reset/reset
@@ -46,4 +46,4 @@
  20: 2:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 14:#1d2320/#efebe1 10:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 13:#1d2320/#efebe1 35:reset/#efebe1
  21: 2:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 17:#1d2320/#efebe1 58:reset/#efebe1
  22: 2:reset/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 9:#1d2320/#efebe1 66:reset/#efebe1
- 23: 10:#ffffff/#60470c+b 1:reset/#efebe1 11:#4e5448/#efebe1 13:#1d2320/#efebe1+b 29:reset/#efebe1 5:#1d2320/#efebe1+b 5:reset/#efebe1 6:#9a4a1e/#efebe1+b
+ 23: 10:#ffffff/#60470c+b 1:reset/#efebe1 11:#4e5448/#efebe1 13:#1d2320/#efebe1+b 29:reset/#efebe1 5:#1d2320/#efebe1+b 5:reset/#efebe1 6:#8d3f16/#efebe1+b

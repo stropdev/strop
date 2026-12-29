@@ -11,15 +11,15 @@
 ~                      │~                       
   NORMAL   golden_modeline_tests.rs        1:1  
 
-  0: 8:#4e5448/#efebe1 2:#60470c/#efebe1 1:#4e5448/#efebe1 3:#1d2320/#f7f4ed 21:#9a4a1e/#f7f4ed+b 4:#1d2320/#f7f4ed 9:#4e5448/#efebe1
-  1: 2:#a39f96/#f7f4ed 2:#4e5448/#f7f4ed 19:#4e5448/#f7f4ed+b 1:#a39f96/#f7f4ed 1:#9a4a1e/#f7f4ed 1:#4e5448/#f7f4ed 2:#1d2320/#f7f4ed 20:#1d2320/#f7f4ed+b
-  2: 1:#4e5448/#f7f4ed+b 5:#9a4a1e/#f7f4ed 1:#1d2320/#f7f4ed 15:reset/#f7f4ed 1:reset/reset 1:#a39f96/#f7f4ed 1:#4e5448/#f1ede4+b 4:#ffffff/#9a4a1e+b 1:#9a4a1e/#f1ede4 1:#1d2320/#e9be6c 16:#f1ede4/#f1ede4 1:reset/reset
-  3: 1:#a39f96/#f7f4ed 21:reset/#f7f4ed 1:reset/reset 2:#a39f96/#f7f4ed 22:reset/#f7f4ed 1:reset/reset
-  4: 1:#a39f96/#f7f4ed 21:reset/#f7f4ed 1:reset/reset 2:#a39f96/#f7f4ed 22:reset/#f7f4ed 1:reset/reset
-  5: 1:#a39f96/#f7f4ed 21:reset/#f7f4ed 1:reset/reset 2:#a39f96/#f7f4ed 22:reset/#f7f4ed 1:reset/reset
-  6: 1:#a39f96/#f7f4ed 21:reset/#f7f4ed 1:reset/reset 2:#a39f96/#f7f4ed 22:reset/#f7f4ed 1:reset/reset
-  7: 1:#a39f96/#f7f4ed 21:reset/#f7f4ed 1:reset/reset 2:#a39f96/#f7f4ed 22:reset/#f7f4ed 1:reset/reset
-  8: 1:#a39f96/#f7f4ed 21:reset/#f7f4ed 1:reset/reset 2:#a39f96/#f7f4ed 22:reset/#f7f4ed 1:reset/reset
-  9: 1:#a39f96/#f7f4ed 21:reset/#f7f4ed 1:reset/reset 2:#a39f96/#f7f4ed 22:reset/#f7f4ed 1:reset/reset
- 10: 1:#a39f96/#f7f4ed 21:reset/#f7f4ed 1:reset/reset 2:#a39f96/#f7f4ed 22:reset/#f7f4ed 1:reset/reset
- 11: 10:#424943/#efebe1+b 1:reset/#efebe1 24:#1d2320/#efebe1+b 8:reset/#efebe1 5:#9a4a1e/#efebe1+b
+  0: 8:#4e5448/#efebe1 2:#60470c/#efebe1 1:#4e5448/#efebe1 3:#1d2320/#f7f4ed 21:#8d3f16/#f7f4ed+b 4:#1d2320/#f7f4ed 9:#4e5448/#efebe1
+  1: 2:#7e7a71/#f7f4ed 2:#4e5448/#f7f4ed 19:#4e5448/#f7f4ed+b 1:#7e7a71/#f7f4ed 1:#8d3f16/#f7f4ed 1:#4e5448/#f7f4ed 2:#1d2320/#f7f4ed 20:#1d2320/#f7f4ed+b
+  2: 1:#4e5448/#f7f4ed+b 5:#8d3f16/#f7f4ed 1:#1d2320/#f7f4ed 15:reset/#f7f4ed 1:reset/reset 1:#7e7a71/#f7f4ed 1:#4e5448/#f1ede4+b 4:#ffffff/#8d3f16+b 1:#8d3f16/#f1ede4 1:#1d2320/#e9be6c 16:#f1ede4/#f1ede4 1:reset/reset
+  3: 1:#7e7a71/#f7f4ed 21:reset/#f7f4ed 1:reset/reset 2:#7e7a71/#f7f4ed 22:reset/#f7f4ed 1:reset/reset
+  4: 1:#7e7a71/#f7f4ed 21:reset/#f7f4ed 1:reset/reset 2:#7e7a71/#f7f4ed 22:reset/#f7f4ed 1:reset/reset
+  5: 1:#7e7a71/#f7f4ed 21:reset/#f7f4ed 1:reset/reset 2:#7e7a71/#f7f4ed 22:reset/#f7f4ed 1:reset/reset
+  6: 1:#7e7a71/#f7f4ed 21:reset/#f7f4ed 1:reset/reset 2:#7e7a71/#f7f4ed 22:reset/#f7f4ed 1:reset/reset
+  7: 1:#7e7a71/#f7f4ed 21:reset/#f7f4ed 1:reset/reset 2:#7e7a71/#f7f4ed 22:reset/#f7f4ed 1:reset/reset
+  8: 1:#7e7a71/#f7f4ed 21:reset/#f7f4ed 1:reset/reset 2:#7e7a71/#f7f4ed 22:reset/#f7f4ed 1:reset/reset
+  9: 1:#7e7a71/#f7f4ed 21:reset/#f7f4ed 1:reset/reset 2:#7e7a71/#f7f4ed 22:reset/#f7f4ed 1:reset/reset
+ 10: 1:#7e7a71/#f7f4ed 21:reset/#f7f4ed 1:reset/reset 2:#7e7a71/#f7f4ed 22:reset/#f7f4ed 1:reset/reset
+ 11: 10:#424943/#efebe1+b 1:reset/#efebe1 24:#1d2320/#efebe1+b 8:reset/#efebe1 5:#8d3f16/#efebe1+b

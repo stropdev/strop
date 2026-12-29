@@ -24,7 +24,7 @@ pub const CARBIDE: Theme = Theme {
         muted: hex(0xa3a9b4),
         faint: hex(0x6a7280),
         guide: hex(0x3a3f48),
-        scrollbar: hex(0x6a7280),
+        scrollbar: hex(0x7c8594),
         on_accent: hex(0x0b0c0f),
     },
     accent: hex(0xffb74a),

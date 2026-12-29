@@ -89,6 +89,37 @@ fn inks_clear_their_floors_on_base_and_surface() {
             palette.diag.warning,
             4.5,
         );
+        // V2-01 (#1189): zero-debt accent contrast on selection/pair and
+        // >= 3.0:1 non-text contrast for structural dividers & scrollbar.
+        assert_at_least(
+            id,
+            "accent on selection",
+            palette.accent,
+            palette.bg.selection,
+            4.5,
+        );
+        assert_at_least(id, "accent on pair", palette.accent, palette.bg.pair, 4.5);
+        assert_at_least(
+            id,
+            "faint divider on base",
+            palette.fg.faint,
+            palette.bg.base,
+            3.0,
+        );
+        assert_at_least(
+            id,
+            "faint divider on surface",
+            palette.fg.faint,
+            palette.bg.surface,
+            3.0,
+        );
+        assert_at_least(
+            id,
+            "scrollbar on base",
+            palette.fg.scrollbar,
+            palette.bg.base,
+            3.0,
+        );
     }
 }
 

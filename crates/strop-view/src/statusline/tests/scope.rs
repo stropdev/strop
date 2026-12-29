@@ -129,7 +129,7 @@ fn the_cut_drops_outer_segments_then_cuts_the_innermost() {
 }
 
 #[test]
-fn the_innermost_is_secondary_the_outer_muted_and_separator_faint() {
+fn the_innermost_is_secondary_and_outer_and_separator_are_muted() {
     let mut e = outlined("main");
     at_line(&mut e, IN_FIT);
     let t = tokens();
@@ -143,7 +143,7 @@ fn the_innermost_is_secondary_the_outer_muted_and_separator_faint() {
     };
     let ink = |x: usize| grid[(x as u16, 3)].fg;
     assert_eq!(ink(column("impl Modeline")), t.muted);
-    assert_eq!(ink(column("›")), t.faint);
+    assert_eq!(ink(column("›")), t.muted);
     assert_eq!(ink(column("fit")), t.secondary);
 }
 

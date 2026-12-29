@@ -29,7 +29,7 @@
   * _ | …  other punctuation                                                                        
  PENDING   src/render/statusline.rs                                         ms        1 line   1:3  
 
-  0: 1:#968f85/#262422+b 4:#1f130b/#e8985f+b 1:#e8985f/#262422 3:#efebe3/#32434a+i 48:#968f85/#262422+i 42:#262422/#262422 1:reset/reset
+  0: 1:#968f85/#262422+b 4:#1f130b/#e8985f+b 1:#e8985f/#262422 3:#efebe3/#2f4149+i 48:#968f85/#262422+i 42:#262422/#262422 1:reset/reset
   1: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 3:#efebe3/#685329+i 90:reset/#201e1c 1:reset/reset
   2: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 53:#968f85/#201e1c+i 40:reset/#201e1c 1:reset/reset
   3: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 93:reset/#201e1c 1:reset/reset

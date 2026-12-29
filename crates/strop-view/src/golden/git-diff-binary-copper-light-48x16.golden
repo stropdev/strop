@@ -16,18 +16,18 @@
   NORMAL   logo.bin [RO]                   1:1  
 
   0: 9:#4e5448/#f1ede4 1:reset/#f1ede4 8:#1d2320/#f1ede4+b 29:#4e5448/#f1ede4 1:reset/reset
-  1: 1:#a39f96/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
-  2: 1:#a39f96/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
-  3: 1:#a39f96/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
-  4: 1:#a39f96/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
-  5: 1:#a39f96/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
-  6: 1:#a39f96/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
-  7: 1:#a39f96/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
-  8: 1:#a39f96/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
-  9: 1:#a39f96/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
- 10: 1:#a39f96/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
- 11: 1:#a39f96/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
- 12: 1:#a39f96/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
- 13: 1:#a39f96/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
- 14: 1:#a39f96/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
- 15: 10:#424943/#efebe1+b 1:reset/#efebe1 8:#1d2320/#efebe1+b 5:#60470c/#efebe1 19:reset/#efebe1 5:#9a4a1e/#efebe1+b
+  1: 1:#7e7a71/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
+  2: 1:#7e7a71/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
+  3: 1:#7e7a71/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
+  4: 1:#7e7a71/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
+  5: 1:#7e7a71/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
+  6: 1:#7e7a71/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
+  7: 1:#7e7a71/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
+  8: 1:#7e7a71/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
+  9: 1:#7e7a71/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
+ 10: 1:#7e7a71/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
+ 11: 1:#7e7a71/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
+ 12: 1:#7e7a71/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
+ 13: 1:#7e7a71/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
+ 14: 1:#7e7a71/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
+ 15: 10:#424943/#efebe1+b 1:reset/#efebe1 8:#1d2320/#efebe1+b 5:#60470c/#efebe1 19:reset/#efebe1 5:#8d3f16/#efebe1+b

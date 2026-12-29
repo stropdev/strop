@@ -39,8 +39,8 @@
 ~                                                                                                                                           
   NORMAL   src/render/statusline.rs ●                                                                                                  1:1  
 
-  0: 3:#4e5448/#efebe1 13:#4e5448/#efebe1+b 3:#4e5448/#efebe1 2:#60470c/#efebe1 1:#4e5448/#efebe1 3:#1d2320/#f7f4ed 13:#9a4a1e/#f7f4ed+b 2:#60470c/#f7f4ed 1:#1d2320/#f7f4ed 3:#4e5448/#efebe1 9:#4e5448/#efebe1+b 1:#4e5448/#efebe1 86:reset/#efebe1
-  1: 1:#4e5448/#f1ede4+b 4:#ffffff/#9a4a1e+b 1:#9a4a1e/#f1ede4 52:#1d2320/#e9be6c+i 81:#f1ede4/#f1ede4 1:reset/reset
+  0: 3:#4e5448/#efebe1 13:#4e5448/#efebe1+b 3:#4e5448/#efebe1 2:#60470c/#efebe1 1:#4e5448/#efebe1 3:#1d2320/#f7f4ed 13:#8d3f16/#f7f4ed+b 2:#60470c/#f7f4ed 1:#1d2320/#f7f4ed 3:#4e5448/#efebe1 9:#4e5448/#efebe1+b 1:#4e5448/#efebe1 86:reset/#efebe1
+  1: 1:#4e5448/#f1ede4+b 4:#ffffff/#8d3f16+b 1:#8d3f16/#f1ede4 52:#1d2320/#e9be6c+i 81:#f1ede4/#f1ede4 1:reset/reset
   2: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 3:#4e5448/#f7f4ed+i 130:reset/#f7f4ed 1:reset/reset
   3: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 53:#4e5448/#f7f4ed+i 80:reset/#f7f4ed 1:reset/reset
   4: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 133:reset/#f7f4ed 1:reset/reset
@@ -60,22 +60,22 @@
  18: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 1:#d9d5ca/#f7f4ed 3:#1d2320/#f7f4ed 1:#d9d5ca/#f7f4ed 8:#1d2320/#f7f4ed 1:#424943/#f7f4ed 5:#1d2320/#f7f4ed 1:#424943/#f7f4ed 6:#1d2320/#f7f4ed 1:#424943/#f7f4ed 5:#1d2320/#f7f4ed 1:#424943/#f7f4ed 6:#1d2320/#f7f4ed 3:#424943/#f7f4ed 6:#1d2320/#f7f4ed 1:#424943/#f7f4ed 84:reset/#f7f4ed 1:reset/reset
  19: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 1:#d9d5ca/#f7f4ed 3:#1d2320/#f7f4ed 1:#424943/#f7f4ed 128:reset/#f7f4ed 1:reset/reset
  20: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 1:#424943/#f7f4ed 132:reset/#f7f4ed 1:reset/reset
- 21: 1:#a39f96/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
- 22: 1:#a39f96/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
- 23: 1:#a39f96/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
- 24: 1:#a39f96/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
- 25: 1:#a39f96/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
- 26: 1:#a39f96/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
- 27: 1:#a39f96/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
- 28: 1:#a39f96/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
- 29: 1:#a39f96/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
- 30: 1:#a39f96/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
- 31: 1:#a39f96/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
- 32: 1:#a39f96/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
- 33: 1:#a39f96/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
- 34: 1:#a39f96/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
- 35: 1:#a39f96/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
- 36: 1:#a39f96/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
- 37: 1:#a39f96/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
- 38: 1:#a39f96/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
- 39: 10:#424943/#efebe1+b 1:reset/#efebe1 11:#4e5448/#efebe1 13:#1d2320/#efebe1+b 2:#60470c/#efebe1 97:reset/#efebe1 6:#9a4a1e/#efebe1+b
+ 21: 1:#7e7a71/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
+ 22: 1:#7e7a71/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
+ 23: 1:#7e7a71/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
+ 24: 1:#7e7a71/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
+ 25: 1:#7e7a71/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
+ 26: 1:#7e7a71/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
+ 27: 1:#7e7a71/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
+ 28: 1:#7e7a71/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
+ 29: 1:#7e7a71/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
+ 30: 1:#7e7a71/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
+ 31: 1:#7e7a71/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
+ 32: 1:#7e7a71/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
+ 33: 1:#7e7a71/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
+ 34: 1:#7e7a71/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
+ 35: 1:#7e7a71/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
+ 36: 1:#7e7a71/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
+ 37: 1:#7e7a71/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
+ 38: 1:#7e7a71/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
+ 39: 10:#424943/#efebe1+b 1:reset/#efebe1 11:#4e5448/#efebe1 13:#1d2320/#efebe1+b 2:#60470c/#efebe1 97:reset/#efebe1 6:#8d3f16/#efebe1+b

@@ -24,9 +24,9 @@
  SYMBOLS    ↑↓ move   ctrl-c close   esc keys                                   
 
   0: 9:#1d2320/#efebe1+b 27:reset/#efebe1 44:#8f2e25/#efebe1
-  1: 1:reset/#efebe1 2:#1d2320/#efebe1 8:#8f2e25/#efebe1+u 7:#1d2320/#efebe1 1:#9a4a1e/#efebe1 61:reset/#efebe1
+  1: 1:reset/#efebe1 2:#1d2320/#efebe1 8:#8f2e25/#efebe1+u 7:#1d2320/#efebe1 1:#8d3f16/#efebe1 61:reset/#efebe1
   2: 3:reset/#efebe1 50:#8f2e25/#efebe1 27:reset/#efebe1
-  3: 1:#9a4a1e/#e2ddd1 9:#0d5c74/#e2ddd1 8:#1d2320/#e2ddd1 58:reset/#e2ddd1 2:#424943/#e2ddd1 1:reset/#e2ddd1 1:reset/#efebe1
+  3: 1:#8d3f16/#e2ddd1 9:#0d5c74/#e2ddd1 8:#1d2320/#e2ddd1 58:reset/#e2ddd1 2:#424943/#e2ddd1 1:reset/#e2ddd1 1:reset/#efebe1
   4: 1:reset/#efebe1 9:#0d5c74/#efebe1 13:#1d2320/#efebe1 52:reset/#efebe1 3:#424943/#efebe1 2:reset/#efebe1
   5: 1:reset/#efebe1 15:#1d2320/#efebe1 59:reset/#efebe1 3:#424943/#efebe1 2:reset/#efebe1
   6: 80:reset/#efebe1
@@ -36,7 +36,7 @@
  10: 1:reset/#efebe1 5:#4e5448/#efebe1 3:#064f6e/#efebe1 1:#1d2320/#efebe1 3:#0d5c74/#efebe1 2:#424943/#efebe1 4:#1d2320/#efebe1 2:#424943/#efebe1 4:#0d5c74/#efebe1 1:#424943/#efebe1 54:reset/#efebe1
  11: 1:reset/#efebe1 5:#4e5448/#efebe1 74:reset/#efebe1
  12: 1:reset/#efebe1 5:#4e5448/#efebe1 19:#4e5448/#efebe1+i 55:reset/#efebe1
- 13: 1:#9a4a1e/#e2ddd1 5:#1d2320/#e2ddd1+b 3:#064f6e/#e2ddd1 1:#1d2320/#e2ddd1 6:#064f6e/#e2ddd1 1:#1d2320/#e2ddd1 8:#1d2320/#e2ddd1+b 1:#1d2320/#e2ddd1 1:#424943/#e2ddd1 53:reset/#efebe1
+ 13: 1:#8d3f16/#e2ddd1 5:#1d2320/#e2ddd1+b 3:#064f6e/#e2ddd1 1:#1d2320/#e2ddd1 6:#064f6e/#e2ddd1 1:#1d2320/#e2ddd1 8:#1d2320/#e2ddd1+b 1:#1d2320/#e2ddd1 1:#424943/#e2ddd1 53:reset/#efebe1
  14: 1:reset/#efebe1 5:#4e5448/#efebe1 8:#1d2320/#efebe1 1:#424943/#efebe1 1:#1d2320/#efebe1 6:#0d5c74/#efebe1 1:#424943/#efebe1 57:reset/#efebe1
  15: 1:reset/#efebe1 5:#4e5448/#efebe1 9:#1d2320/#efebe1 1:#424943/#efebe1 1:#1d2320/#efebe1 4:#0d5c74/#efebe1 1:#424943/#efebe1 58:reset/#efebe1
  16: 1:reset/#efebe1 5:#4e5448/#efebe1 8:#1d2320/#efebe1 1:#424943/#efebe1 1:#1d2320/#efebe1 5:#0d5c74/#efebe1 1:#424943/#efebe1 58:reset/#efebe1

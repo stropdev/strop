@@ -91,22 +91,22 @@ pub(super) fn fit(names: &[String], cells: usize) -> Shown<'_> {
     }
 }
 
-/// Draw the breadcrumb into its slot (§4.2): the innermost name in
-/// `fg.secondary`, outer names and `…` muted, `›` faint. The slot is padded so nothing after it
+/// Draw the breadcrumb into its slot (§4.2, #1189): the innermost name in
+/// `fg.secondary`, outer names, `…` and `›` in `fg.muted` (clearing 4.5:1 on
+/// surface across all four themes). The slot is padded so nothing after it
 /// moves while the cursor does.
 pub(super) fn draw<'a>(row: &mut Row<'a>, names: &'a [String], cells: usize, t: &Tokens) {
     let shown = fit(names, cells);
     let quiet = Style::default().fg(t.muted);
-    let separator = Style::default().fg(t.faint);
     let used = shown.cells();
     if shown.elided {
         row.push("…", quiet);
-        row.push(SEPARATOR, separator);
+        row.push(SEPARATOR, quiet);
     }
     let last = shown.segments.len().saturating_sub(1);
     for (at, segment) in shown.segments.into_iter().enumerate() {
         if at > 0 {
-            row.push(SEPARATOR, separator);
+            row.push(SEPARATOR, quiet);
         }
         let ink = if at == last { t.secondary } else { t.muted };
         row.push(segment, Style::default().fg(ink));

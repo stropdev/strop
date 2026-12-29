@@ -39,7 +39,7 @@
     =                          status: show / hide the file's diff                                                                          
   NORMAL   help [RO]  Windows                                                                                                        214:1  
 
-  0: 2:reset/#201e1c 2:#625d57/#201e1c 7:#efebe3/#201e1c+b 128:#625d57/#201e1c 1:reset/reset
+  0: 2:reset/#201e1c 2:#777169/#201e1c 7:#efebe3/#201e1c+b 128:#777169/#201e1c 1:reset/reset
   1: 139:reset/#201e1c 1:reset/reset
   2: 2:reset/#201e1c 2:#efebe3/#201e1c 3:#efebe3/#201e1c+b 1:#efebe3/#201e1c 3:#efebe3/#201e1c+b 47:#efebe3/#201e1c 81:reset/#201e1c 1:reset/reset
   3: 2:reset/#201e1c 2:#efebe3/#201e1c 5:#a9c3cf/#201e1c+b 1:#efebe3/#201e1c 1:#efebe3/#201e1c+b 1:#efebe3/#201e1c 1:#efebe3/#201e1c+b 1:#efebe3/#201e1c 1:#968f85/#201e1c 1:#efebe3/#201e1c 1:#efebe3/#201e1c+b 1:#efebe3/#201e1c 1:#968f85/#201e1c 1:#efebe3/#201e1c 1:#efebe3/#201e1c+b 1:#efebe3/#201e1c 1:#968f85/#201e1c 1:#efebe3/#201e1c 1:#efebe3/#201e1c+b 1:#efebe3/#201e1c 1:#968f85/#201e1c 1:#efebe3/#201e1c 1:#efebe3/#201e1c+b 1:#efebe3/#201e1c 1:#968f85/#201e1c 1:#efebe3/#201e1c 1:#efebe3/#201e1c+b 1:#efebe3/#201e1c 1:#968f85/#201e1c 1:#efebe3/#201e1c 1:#efebe3/#201e1c+b 1:#efebe3/#201e1c 1:#968f85/#201e1c 1:#efebe3/#201e1c 1:#efebe3/#201e1c+b 1:#efebe3/#201e1c 1:#968f85/#201e1c 1:#efebe3/#201e1c 1:#efebe3/#201e1c+b 94:reset/#201e1c 1:reset/reset
@@ -60,7 +60,7 @@
  18: 2:reset/#201e1c 2:#efebe3/#201e1c 6:#b5decc/#201e1c+b 67:#efebe3/#201e1c 62:reset/#201e1c 1:reset/reset
  19: 2:reset/#201e1c 2:#efebe3/#201e1c 6:#b5decc/#201e1c+b 67:#efebe3/#201e1c 62:reset/#201e1c 1:reset/reset
  20: 139:reset/#201e1c 1:reset/reset
- 21: 2:reset/#201e1c 2:#625d57/#201e1c 3:#efebe3/#201e1c+b 132:#625d57/#201e1c 1:reset/reset
+ 21: 2:reset/#201e1c 2:#777169/#201e1c 3:#efebe3/#201e1c+b 132:#777169/#201e1c 1:reset/reset
  22: 139:reset/#201e1c 1:reset/reset
  23: 2:reset/#201e1c 2:#efebe3/#201e1c 5:#a9c3cf/#201e1c+b 1:#efebe3/#201e1c 1:#efebe3/#201e1c+b 24:#efebe3/#201e1c 104:reset/#201e1c 1:reset/reset
  24: 2:reset/#201e1c 2:#efebe3/#201e1c 5:#a9c3cf/#201e1c+b 1:#efebe3/#201e1c 1:#efebe3/#201e1c+b 1:#efebe3/#201e1c 1:#efebe3/#201e1c+b 39:#efebe3/#201e1c 87:reset/#201e1c 1:reset/reset

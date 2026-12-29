@@ -175,7 +175,7 @@ fn all_eight_states_at_the_three_design_widths() {
         assert_eq!(grid[(18, 7)].fg, t.muted);
         if !compact {
             assert_eq!(grid[(11, 0)].fg, t.muted);
-            assert_eq!(grid[(38, 0)].fg, t.faint);
+            assert_eq!(grid[(38, 0)].fg, t.muted);
             assert_eq!(grid[(40, 0)].fg, t.secondary);
             assert_eq!(grid[(columns - 23, 2)].fg, t.text);
             assert_eq!(grid[(columns - 20, 3)].fg, t.error);
