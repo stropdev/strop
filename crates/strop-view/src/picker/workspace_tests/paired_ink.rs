@@ -36,7 +36,8 @@ fn only_the_inline_edit_is_tinted_and_the_preview_is_still_source() {
         let grid = draw(&mut editor, 100, 30);
         let layout = editor.prepared_view().picker.unwrap().layout;
         let first = layout.list.y + 1;
-        assert_eq!(row(&grid, 1).trim_end(), " ❯ Find  foo");
+        assert!(row(&grid, 1).starts_with(" ❯ Find  foo"));
+        assert!(row(&grid, 1).contains("Aa  .*  \\b"));
         assert_eq!(row(&grid, 2).trim_end(), " ❯ With  quux▏");
         assert_eq!(grid[(9, 1)].bg, t.surface);
         assert_eq!(grid[(9, 2)].bg, t.surface);
@@ -68,7 +69,12 @@ fn only_the_inline_edit_is_tinted_and_the_preview_is_still_source() {
         }
         let preview = layout.preview_body().unwrap();
         assert_eq!(grid[(0, preview.y - 1)].symbol(), "─");
-        assert!(row(&grid, preview.y).contains("x foo foo"));
+        assert!(row(&grid, preview.y - 1).contains("live diff preview"));
+        assert!(row(&grid, preview.y).contains('-') && row(&grid, preview.y).contains("x foo foo"));
+        assert!(
+            row(&grid, preview.y + 1).contains('+')
+                && row(&grid, preview.y + 1).contains("x quux foo")
+        );
     }
 }
 
@@ -118,7 +124,18 @@ fn empty_with_explains_deletion_and_exclusions_count_only_kept_hits() {
     assert!(row(&grid, 0).contains("1 hit · 1 file · 1 left out"));
     assert_eq!(
         row(&grid, first).split_whitespace().collect::<Vec<_>>(),
-        ["▌", "1", "foo", "one", "left", "out"]
+        ["▌×", "1", "foo", "one", "left", "out"]
+    );
+    let preview = editor
+        .prepared_view()
+        .picker
+        .unwrap()
+        .layout
+        .preview_body()
+        .unwrap();
+    assert!(
+        !row(&grid, preview.y - 1).contains("live diff preview"),
+        "excluded focused hit keeps unmodified source preview (LIST-5)"
     );
     assert!(row(&grid, first + 1).contains("foo→bar two"));
     assert!(row(&grid, 29)

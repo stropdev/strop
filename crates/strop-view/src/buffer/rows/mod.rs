@@ -167,6 +167,23 @@ pub(super) fn render_pane(
                 cells,
             );
             let width = width.saturating_sub(extra_gutter(line_idx));
+            if let Some(confirm) = view.over.confirm.as_ref().filter(|c| c.line == line_idx) {
+                let band = painted.row_bg.filter(|_| owner.band_covers_gutter(cursor));
+                out.band(band);
+                margins.paint(&mut out, scratch, t, line_idx);
+                out.band(band.or(painted.gutter_bg));
+                out.gutter(&painted.gutter, position.filter(|_| cursor));
+                out.band(painted.row_bg);
+                out.spans(&substitute::confirm_spans(
+                    t,
+                    confirm,
+                    view.hscroll.get(),
+                    width,
+                    margin_tab,
+                ));
+                out.pad();
+                continue;
+            }
             if let Some(line) = view.over.substituted(line_idx) {
                 margins.paint(&mut out, scratch, t, line_idx);
                 out.band(painted.gutter_bg);

@@ -203,6 +203,63 @@ fn render_rule(
     }
 }
 
+fn render_search_chips(
+    frame: &mut Frame,
+    t: &Tokens,
+    modes: strop_picker::query::SearchModes,
+    area: Rect,
+) {
+    let chip = |label: &'static str, active: bool| {
+        if active {
+            Span::styled(
+                label,
+                Style::default()
+                    .fg(t.text)
+                    .bg(t.pair)
+                    .add_modifier(Modifier::BOLD),
+            )
+        } else {
+            Span::styled(label, Style::default().fg(t.muted))
+        }
+    };
+    let line = Line::from(vec![
+        chip("Aa", modes.match_case),
+        Span::raw("  "),
+        chip(".*", modes.regex),
+        Span::raw("  "),
+        chip(r"\b", modes.whole_word),
+    ]);
+    let chips_w = 10u16;
+    let chips_x = area.right().saturating_sub(chips_w.saturating_add(2));
+    if chips_x > area.x {
+        frame.render_widget(Paragraph::new(line), Rect::new(chips_x, area.y, chips_w, 1));
+    }
+}
+
+fn field_label(p: &strop_picker::Picker, glyph: &str, with: bool) -> String {
+    if with {
+        format!("{glyph} With ")
+    } else if p.replacement_visible {
+        format!("{glyph} Find ")
+    } else if p.kind == Kind::Search {
+        format!("{glyph} Find")
+    } else {
+        glyph.to_owned()
+    }
+}
+
+fn append_review_deletion_hint(line: &mut Line<'_>, t: &Tokens, width: u16) {
+    let room = usize::from(width).saturating_sub(line.width());
+    let full = "  type the new text; Enter on an empty field reviews deletion";
+    let short = "  Enter reviews deletion";
+    if room >= short.len() {
+        line.spans.push(Span::styled(
+            if room >= full.len() { full } else { short },
+            Style::default().fg(t.muted).add_modifier(Modifier::ITALIC),
+        ));
+    }
+}
+
 pub(super) fn render(
     frame: &mut Frame,
     t: &Tokens,
@@ -229,9 +286,8 @@ pub(super) fn render(
     } else {
         head
     };
-    let replacing = p.replacement_visible;
-    let with_active = replacing && p.field == Field::Replace;
-    let both = replacing && fields.height > 1;
+    let with_active = p.replacement_visible && p.field == Field::Replace;
+    let both = p.replacement_visible && fields.height > 1;
     let glyph = if p.input_normal() { "▮" } else { "❯" };
     let inset = u16::from(fields.width > 1);
     let width = fields.width.saturating_sub(inset);
@@ -239,21 +295,28 @@ pub(super) fn render(
     let mut marked = None;
     for row in 0..fields.height {
         let with = if both { row == 1 } else { with_active };
-        let active = with == with_active;
-        let (label, input) = if with {
-            (format!("{glyph} With "), &p.replace_input)
-        } else if replacing {
-            (format!("{glyph} Find "), &p.input)
-        } else if p.kind == Kind::Search {
-            (format!("{glyph} Find"), &p.input)
-        } else {
-            (glyph.to_owned(), &p.input)
-        };
+        let label = field_label(p, glyph, with);
+        let input = if with { &p.replace_input } else { &p.input };
         let ink = FieldInk {
             literal: Style::default().fg(t.text),
             highlights: if with { &[] } else { glue.query_highlights },
         };
-        let field = project(t, &label, input.text(), input.cursor(), active, width, ink);
+        let show_chips =
+            !with && p.kind == Kind::Search && glue.search_modes.is_some() && fields.width >= 26;
+        let field_width = if show_chips {
+            width.saturating_sub(14)
+        } else {
+            width
+        };
+        let field = project(
+            t,
+            &label,
+            input.text(),
+            input.cursor(),
+            with == with_active,
+            field_width,
+            ink,
+        );
         let x = fields.x.saturating_add(inset);
         let y = fields.y.saturating_add(row);
         if !with {
@@ -263,15 +326,7 @@ pub(super) fn render(
         }
         let mut line = field.line;
         if with && glue.review_deletion {
-            let room = usize::from(width).saturating_sub(line.width());
-            let full = "  type the new text; Enter on an empty field reviews deletion";
-            let short = "  Enter reviews deletion";
-            if room >= short.len() {
-                line.spans.push(Span::styled(
-                    if room >= full.len() { full } else { short },
-                    Style::default().fg(t.muted).add_modifier(Modifier::ITALIC),
-                ));
-            }
+            append_review_deletion_hint(&mut line, t, field_width);
         }
         let field_rect = Rect::new(fields.x, y, fields.width, 1);
         if tonal_well {
@@ -284,8 +339,13 @@ pub(super) fn render(
                 line.spans.push(Span::raw(" "));
             }
             frame.render_widget(Paragraph::new(line), field_rect);
+            if show_chips {
+                if let Some(modes) = glue.search_modes {
+                    render_search_chips(frame, t, modes, field_rect);
+                }
+            }
         }
-        if let Some(column) = field.cursor.filter(|column| *column < width) {
+        if let Some(column) = field.cursor.filter(|column| *column < field_width) {
             crate::place_cursor(frame, placed, (x.saturating_add(column), y));
         }
     }

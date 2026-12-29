@@ -3,11 +3,81 @@
 //! will read, the new text in `diff.add`. The text comes prepared with
 //! the plan `Enter` applies (`PreviewLine`); this only lays it out.
 
-use ratatui::style::Style;
+use ratatui::style::{Modifier, Style};
 use ratatui::text::Span;
 
 use crate::style::Tokens;
-use strop_paint::overlays::PreviewLine;
+use strop_paint::overlays::{ConfirmPreview, PreviewLine};
+
+/// Inline `old→new` spans for the active `:s///c` confirmation line (#1191).
+pub(super) fn confirm_spans(
+    t: &Tokens,
+    preview: &ConfirmPreview,
+    hscroll: usize,
+    width: usize,
+    tab: usize,
+) -> Vec<Span<'static>> {
+    let plain = Style::default().fg(t.text).bg(t.cursorline);
+    let old = Style::default()
+        .fg(t.readable(t.diff_del, t.diff_del_bg))
+        .bg(t.diff_del_bg)
+        .add_modifier(Modifier::CROSSED_OUT);
+    let arrow = Style::default().fg(t.muted).bg(t.cursorline);
+    let new = Style::default()
+        .fg(t.readable(t.diff_add, t.diff_add_strong_bg))
+        .bg(t.diff_add_strong_bg)
+        .add_modifier(Modifier::BOLD);
+    let style_at = |byte: usize| {
+        if (preview.old.0..preview.old.1).contains(&byte) {
+            old
+        } else if (preview.arrow.0..preview.arrow.1).contains(&byte) {
+            arrow
+        } else if (preview.new.0..preview.new.1).contains(&byte) {
+            new
+        } else {
+            plain
+        }
+    };
+    let mut spans: Vec<Span<'static>> = Vec::new();
+    let mut run = String::new();
+    let mut run_style: Option<Style> = None;
+    let mut column = 0;
+    for (byte, c) in preview.text.char_indices() {
+        let style = style_at(byte);
+        let cells = if c == '\t' {
+            tab - column % tab
+        } else {
+            strop_paint::clip::width(c.encode_utf8(&mut [0u8; 4]))
+        };
+        let next = column + cells;
+        if next <= hscroll {
+            column = next;
+            continue;
+        }
+        if next > hscroll + width {
+            break;
+        }
+        if run_style.is_some_and(|current| current != style) && !run.is_empty() {
+            spans.push(Span::styled(
+                std::mem::take(&mut run),
+                run_style.unwrap_or(plain),
+            ));
+        }
+        run_style = Some(style);
+        if c == '\t' || column < hscroll {
+            run.extend(std::iter::repeat_n(' ', next - column.max(hscroll)));
+        } else if c.is_control() {
+            run.push('\u{fffd}');
+        } else {
+            run.push(c);
+        }
+        column = next;
+    }
+    if !run.is_empty() {
+        spans.push(Span::styled(run, run_style.unwrap_or(plain)));
+    }
+    spans
+}
 
 /// The row's text spans: tabs to `tab` stops, `hscroll` cells skipped,
 /// at most `width` cells.

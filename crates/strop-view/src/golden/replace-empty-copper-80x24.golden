@@ -1,5 +1,5 @@
  search                                                       5 hits · 2 files  
- ❯ Find  modeline                                                               
+ ❯ Find  modeline                                                   Aa  .*  \b  
  ❯ With  ▏  type the new text; Enter on an empty field reviews deletion         
 ────────────────────────────────────────────────────────────────────────────────
  docs/remote.md                                                              2  
@@ -24,7 +24,7 @@
   SEARCH    enter review 5   tab field   ^x leave out hit   ^d file   esc close 
 
   0: 8:#efebe3/#2a2826+b 53:reset/#2a2826 19:#968f85/#2a2826
-  1: 1:reset/#2a2826 8:#968f85/#2a2826 8:#efebe3/#2a2826 63:reset/#2a2826
+  1: 1:reset/#2a2826 8:#968f85/#2a2826 8:#efebe3/#2a2826 51:reset/#2a2826 2:#968f85/#2a2826 2:reset/#2a2826 2:#968f85/#2a2826 2:reset/#2a2826 2:#968f85/#2a2826 2:reset/#2a2826
   2: 1:reset/#2a2826 8:#efebe3/#2a2826 1:#e8985f/#2a2826 61:#968f85/#2a2826+i 9:reset/#2a2826
   3: 80:#403d39/#2a2826
   4: 6:#968f85/#2a2826 9:#efebe3/#2a2826+b 63:#968f85/#2a2826 2:reset/#2a2826

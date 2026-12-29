@@ -20,6 +20,8 @@ pub(super) fn picker_view(editor: &Editor) -> Option<PickerView<'_>> {
         query_diagnosed: glue.query_diagnosed(),
         search_all_files: glue.search_all_files(),
         status_row: glue.status_row.as_str(),
+        search_modes: (glue.picker.kind == strop_picker::Kind::Search)
+            .then_some(editor.picker_ranking.modes),
         suggestions: glue.suggestions.as_ref().map(|list| SuggestionsView {
             items: list.items.as_slice(),
             selected: list.selected,
@@ -36,6 +38,37 @@ pub(super) fn picker_view(editor: &Editor) -> Option<PickerView<'_>> {
             .and_then(|prepared| prepared.layout.preview_body())
             .and_then(|area| preview_view(editor, area)),
     })
+}
+
+/// Live replacement text for the focused included Search hit when With is
+/// active (#1191). Returns `None` for excluded hits, empty With, or ambiguous
+/// queries so LIST-5 holds by construction.
+fn focused_live_replace(
+    editor: &Editor,
+    rope: &ropey::Rope,
+    matched: Option<strop_core::Range>,
+) -> Option<String> {
+    let glue = editor.picker()?;
+    if !glue.replacing() {
+        return None;
+    }
+    let replacer = glue.search_replacer()?;
+    let item_index = glue.picker.rows.get(glue.picker.selected)?.item;
+    if glue.picker.is_excluded(item_index) {
+        return None;
+    }
+    let range = matched?;
+    let start = range.start.get();
+    let end = range.end.get();
+    if start > end || end > rope.len_bytes() {
+        return None;
+    }
+    if rope.byte_to_line(start) != rope.byte_to_line(end) {
+        return None;
+    }
+    let hit = rope.byte_slice(start..end).to_string();
+    let replacement = replacer.text(&hit)?;
+    Some(replacement.replace("\r\n", "↵").replace(['\r', '\n'], "↵"))
 }
 
 /// The preview for a pane of `area`, windowed and analysed for its size.
@@ -63,12 +96,14 @@ fn preview_view(editor: &Editor, area: CellRect) -> Option<PreviewView> {
                             0,
                             width,
                         );
+                        let live_replace = focused_live_replace(editor, &rope, matched);
                         PreviewBody::Source {
                             tab: doc.indent.tab,
                             spans: analysis.map(|a| a.spans.clone()).unwrap_or_default(),
                             rope,
                             window,
                             matched,
+                            live_replace,
                         }
                     }
                 }
@@ -90,12 +125,14 @@ fn preview_view(editor: &Editor, area: CellRect) -> Option<PreviewView> {
                                 rope.line_to_byte(window.end),
                                 width,
                             );
+                            let live_replace = focused_live_replace(editor, &rope, matched);
                             PreviewBody::Source {
                                 spans: analysis.map(|a| a.spans.clone()).unwrap_or_default(),
                                 rope,
                                 tab,
                                 window,
                                 matched,
+                                live_replace,
                             }
                         }
                     }

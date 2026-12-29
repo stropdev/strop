@@ -1,9 +1,9 @@
  search                                          4 hits · 2 files · 1 left out  
- ❯ Find  modeline                                                               
+ ❯ Find  modeline                                                   Aa  .*  \b  
  ❯ With  status▏                                                                
 ────────────────────────────────────────────────────────────────────────────────
  docs/remote.md                                                              2  
-▌    3  The modeline identifies the endpoint.                         left out  
+▌×   3  The modeline identifies the endpoint.                         left out  
      5  The modeline→status names the fixed root.                               
  src/render/statusline.rs                                                    3  
      1  //! The modeline→status: one quiet row at the bottom edge.              
@@ -24,11 +24,11 @@
   SEARCH    enter review 4   tab field   ^x leave out hit   ^d file   esc close 
 
   0: 8:#efebe3/#2a2826+b 40:reset/#2a2826 32:#968f85/#2a2826
-  1: 1:reset/#2a2826 8:#968f85/#2a2826 8:#efebe3/#2a2826 63:reset/#2a2826
+  1: 1:reset/#2a2826 8:#968f85/#2a2826 8:#efebe3/#2a2826 51:reset/#2a2826 2:#968f85/#2a2826 2:reset/#2a2826 2:#968f85/#2a2826 2:reset/#2a2826 2:#968f85/#2a2826 2:reset/#2a2826
   2: 1:reset/#2a2826 14:#efebe3/#2a2826 1:#e8985f/#2a2826 64:reset/#2a2826
   3: 80:#403d39/#2a2826
   4: 6:#968f85/#2a2826 9:#efebe3/#2a2826+b 63:#968f85/#2a2826 2:reset/#2a2826
-  5: 1:#e8985f/#35322f 69:#efebe3/#35322f 8:#efebe3/#35322f+i 1:reset/#35322f 1:reset/#2a2826
+  5: 1:#e8985f/#35322f 1:#efebe3/#35322f+b 6:#777169/#35322f 37:#efebe3/#35322f+s 25:#efebe3/#35322f 8:#efebe3/#35322f+i 1:reset/#35322f 1:reset/#2a2826
   6: 1:reset/#2a2826 7:#968f85/#2a2826 4:#efebe3/#2a2826 8:#f0a08c/#3f2a24 1:#968f85/#2a2826 6:#a4d3bd/#2f4f45+b 22:#efebe3/#2a2826 31:reset/#2a2826
   7: 12:#968f85/#2a2826 13:#efebe3/#2a2826+b 53:#968f85/#2a2826 2:reset/#2a2826
   8: 1:reset/#2a2826 7:#968f85/#2a2826 8:#efebe3/#2a2826 8:#f0a08c/#3f2a24 1:#968f85/#2a2826 6:#a4d3bd/#2f4f45+b 35:#efebe3/#2a2826 14:reset/#2a2826

@@ -191,13 +191,17 @@ fn excluded_hits_keep_the_source_and_a_right_aligned_label_instead_of_an_edit() 
         assert!(text.ends_with("left out "), "{text:?}");
         assert!(!text.contains('→'));
         if width >= 48 {
+            assert!(text.contains("×"));
             assert!(text.contains("assert!(retry_request(1));"));
         }
         for span in &hit.spans {
             assert_ne!(span.style.fg, Some(t.diff_del));
             assert_ne!(span.style.fg, Some(t.diff_add));
-            assert!(!span.style.add_modifier.contains(Modifier::CROSSED_OUT));
         }
+        assert!(hit
+            .spans
+            .iter()
+            .any(|span| span.style.add_modifier.contains(Modifier::CROSSED_OUT)));
     }
     let plain = search_row(&t, &item, SearchMode::Find, true, 60, false, 4);
     assert!(plain

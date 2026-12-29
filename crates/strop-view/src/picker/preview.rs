@@ -29,11 +29,13 @@ pub(super) fn render_preview(
     let width = usize::from(body.width);
     let phase = open.and_then(|(_, row)| row.phase.as_deref());
     let focus_line = preview.focus_line;
-    let source_lines = match &preview.body {
-        PreviewBody::Source { rope, .. } => Some(preview_source_lines(rope)),
-        _ => None,
+    let (source_lines, has_live_diff) = match &preview.body {
+        PreviewBody::Source {
+            rope, live_replace, ..
+        } => (Some(preview_source_lines(rope)), live_replace.is_some()),
+        _ => (None, false),
     };
-    let lines: Vec<Line> = match &preview.body {
+    let mut lines: Vec<Line> = match &preview.body {
         PreviewBody::Absent => return,
         PreviewBody::Message(message) => vec![Line::from(message.clone())],
         PreviewBody::Loading => vec![Line::from(Span::styled(
@@ -46,6 +48,7 @@ pub(super) fn render_preview(
             window,
             spans,
             matched,
+            live_replace,
         } => highlight_lines_owned(
             t,
             rope,
@@ -60,8 +63,10 @@ pub(super) fn render_preview(
             width,
             *tab,
             *matched,
+            live_replace.as_deref(),
         ),
     };
+    lines.truncate(usize::from(body.height));
 
     // the authority stays whole and the path clips from its start, so
     // the name survives (0088 §2 "File names")
@@ -104,13 +109,17 @@ pub(super) fn render_preview(
             }
         }
     };
-    let right_meta = source_lines.map(|count| {
-        if count == 1 {
-            " 1 line ".to_owned()
-        } else {
-            format!(" {} lines ", super::grouped(count))
-        }
-    });
+    let right_meta = if has_live_diff {
+        Some(" live diff preview ".to_owned())
+    } else {
+        source_lines.map(|count| {
+            if count == 1 {
+                " 1 line ".to_owned()
+            } else {
+                format!(" {} lines ", super::grouped(count))
+            }
+        })
+    };
     let right_w = right_meta.as_deref().map_or(0, strop_paint::clip::width);
     let show_meta = right_meta
         .as_deref()
@@ -151,6 +160,143 @@ enum Source {
     Place,
 }
 
+struct LiveDiffGutter {
+    line_no: usize,
+    gutter: usize,
+    full: usize,
+    full_digits: usize,
+    numbered: usize,
+    digits: usize,
+    code_width: usize,
+    tab: usize,
+}
+
+fn live_diff_row(
+    t: &Tokens,
+    g: &LiveDiffGutter,
+    body: &str,
+    hl: std::ops::Range<usize>,
+    added: bool,
+) -> Line<'static> {
+    let bg = if added { t.diff_add_bg } else { t.diff_del_bg };
+    let strong = if added {
+        t.diff_add_strong_bg
+    } else {
+        t.diff_del_strong_bg
+    };
+    let sign_ink = if added {
+        t.readable(t.diff_add, bg)
+    } else {
+        t.readable(t.diff_del, bg)
+    };
+    let sign = if added { "+" } else { "-" };
+    let num_style = Style::default()
+        .fg(if added { t.text } else { t.muted })
+        .bg(bg);
+    let num_style = if added {
+        num_style.add_modifier(Modifier::BOLD)
+    } else {
+        num_style
+    };
+    let mut out = Vec::new();
+    if g.gutter > 0 {
+        out.push(if added {
+            super::super::card::row_marker(true, t)
+        } else {
+            Span::styled(" ", Style::default().bg(bg))
+        });
+    }
+    let sign_style = Style::default()
+        .fg(sign_ink)
+        .bg(bg)
+        .add_modifier(Modifier::BOLD);
+    if g.gutter == g.full {
+        out.push(Span::styled(
+            format!("{:>width$}", g.line_no, width = g.full_digits),
+            num_style,
+        ));
+        out.push(Span::styled(sign, sign_style));
+        out.push(Span::styled(" ", Style::default().bg(bg)));
+    } else if g.gutter == g.numbered {
+        out.push(Span::styled(
+            format!("{:>width$}", g.line_no, width = g.digits),
+            num_style,
+        ));
+        out.push(Span::styled(sign, sign_style));
+    }
+    let plain_style = Style::default().fg(t.text).bg(bg);
+    let hl_style = Style::default()
+        .fg(t.text)
+        .bg(strong)
+        .add_modifier(Modifier::BOLD);
+    let mut col = 0usize;
+    let mut run = String::new();
+    let mut run_hl = false;
+    for (byte, ch) in body.char_indices() {
+        let is_hl = hl.contains(&byte);
+        let cells = if ch == '\t' {
+            g.tab - col % g.tab
+        } else {
+            strop_paint::clip::width(ch.encode_utf8(&mut [0u8; 4]))
+        };
+        if col + cells > g.code_width {
+            break;
+        }
+        if is_hl != run_hl && !run.is_empty() {
+            out.push(Span::styled(
+                std::mem::take(&mut run),
+                if run_hl { hl_style } else { plain_style },
+            ));
+        }
+        run_hl = is_hl;
+        if ch == '\t' {
+            run.extend(std::iter::repeat_n(' ', cells));
+        } else if ch.is_control() {
+            run.push('\u{fffd}');
+        } else {
+            run.push(ch);
+        }
+        col += cells;
+    }
+    if !run.is_empty() {
+        out.push(Span::styled(
+            run,
+            if run_hl { hl_style } else { plain_style },
+        ));
+    }
+    Line::from(out).style(Style::default().bg(bg))
+}
+
+/// Emit a live paired `-`/`+` replacement diff for the focused source line (#1191).
+fn live_diff_pair(
+    t: &Tokens,
+    g: &LiveDiffGutter,
+    text: ropey::RopeSlice<'_>,
+    line_start: usize,
+    matched: strop_core::Range,
+    replacement: &str,
+) -> (Line<'static>, Line<'static>) {
+    let raw = text.to_string();
+    let rel_start = matched
+        .start
+        .get()
+        .saturating_sub(line_start)
+        .min(raw.len());
+    let rel_end = matched.end.get().saturating_sub(line_start).min(raw.len());
+    let (pre, rest) = raw.split_at(rel_start);
+    let (old, suf) = rest.split_at(rel_end.saturating_sub(rel_start));
+    let added_body = format!("{pre}{replacement}{suf}");
+    let del = live_diff_row(t, g, &raw, pre.len()..pre.len() + old.len(), false);
+    let add = live_diff_row(
+        t,
+        g,
+        &added_body,
+        pre.len()..pre.len() + replacement.len(),
+        true,
+    );
+    (del, add)
+}
+
 #[expect(
     clippy::too_many_arguments,
     reason = "highlights one window of a preview from its resolved parts; a parameter struct would only rename them"
@@ -165,9 +311,10 @@ fn highlight_lines_owned(
     width: usize,
     tab: usize,
     matched: Option<strop_core::Range>,
+    live_replace: Option<&str>,
 ) -> Vec<Line<'static>> {
     use strop_core::layout::{clip, printable_grapheme, RopeGraphemes};
-    let mut out = Vec::with_capacity(window.len());
+    let mut out = Vec::with_capacity(window.len().saturating_add(1));
     // the full gutter is the buffer's (0105 §8.3): a preview row is the
     // row the buffer draws after `Enter`
     let full = number_gutter(preview_source_lines(rope));
@@ -199,6 +346,24 @@ fn highlight_lines_owned(
         let text = text.byte_slice(..end);
         let first_span = spans.partition_point(|span| span.end <= start);
         let focused = !terminal && focus_line == Some(line.saturating_add(1));
+        if let (true, Some(replacement), Some(range)) = (focused, live_replace, matched) {
+            if range.start.get() >= start && range.end.get() <= start.saturating_add(end) {
+                let g = LiveDiffGutter {
+                    line_no: line.saturating_add(1),
+                    gutter,
+                    full,
+                    full_digits,
+                    numbered,
+                    digits,
+                    code_width,
+                    tab,
+                };
+                let (del, add) = live_diff_pair(t, &g, text, start, range, replacement);
+                out.push(del);
+                out.push(add);
+                continue;
+            }
+        }
         let row_bg = if focused { t.raised } else { t.surface };
         let mut spans_out = Vec::new();
         let number_style = Style::default().fg(if focused { t.text } else { t.muted });
@@ -479,9 +644,41 @@ mod tests {
                 width,
                 4,
                 None,
+                None,
             );
             assert_eq!(lines.len(), 1);
             assert!(lines[0].width() <= width);
         }
+    }
+
+    #[test]
+    fn live_diff_preview_emits_paired_del_and_add_rows_for_focused_hit() {
+        let rope = ropey::Rope::from_str("fn a() {}\n    total_cents();\nfn b() {}\n");
+        let start = rope.line_to_byte(1) + 4;
+        let matched = Some(strop_core::Range::charwise(
+            start,
+            start + "total_cents".len(),
+        ));
+        let lines = highlight_lines_owned(
+            &tokens(),
+            &rope,
+            &[],
+            Some(2),
+            Source::Place,
+            0..3,
+            80,
+            4,
+            matched,
+            Some("sum_cents"),
+        );
+        assert_eq!(lines.len(), 4);
+        let text =
+            |l: &Line<'_>| -> String { l.spans.iter().map(|s| s.content.as_ref()).collect() };
+        assert!(text(&lines[0]).contains("fn a()"));
+        assert!(text(&lines[1]).contains('-') && text(&lines[1]).contains("total_cents"));
+        assert!(text(&lines[2]).contains('+') && text(&lines[2]).contains("sum_cents"));
+        assert!(text(&lines[3]).contains("fn b()"));
+        assert_eq!(lines[1].style.bg, Some(tokens().diff_del_bg));
+        assert_eq!(lines[2].style.bg, Some(tokens().diff_add_bg));
     }
 }

@@ -122,17 +122,21 @@ pub(super) fn search_row(
         numbers.clear();
     }
     let budget = budget.saturating_sub(numbers.len());
-    let mut spans = vec![
-        row_marker(active, t),
-        plain(
+    let mut spans = vec![row_marker(active, t)];
+    if excluded && !numbers.is_empty() {
+        // V2-03 (#1191): column-1 skip mark × with aligned muted line number.
+        spans.push(plain("×", quiet.add_modifier(Modifier::BOLD)));
+        spans.push(plain(format!("{line:>4}  "), Style::default().fg(t.faint)));
+    } else {
+        spans.push(plain(
             numbers,
             if with {
                 quiet
             } else {
                 Style::default().fg(t.secondary)
             },
-        ),
-    ];
+        ));
+    }
     if budget == 0 && with {
         return finish(t, spans, width, active);
     }
@@ -162,11 +166,7 @@ pub(super) fn search_row(
     } else {
         let (window, (lo, hi)) = match_window(line_text, start, end, budget, tab);
         if excluded {
-            let ink = if with {
-                quiet
-            } else {
-                quiet.add_modifier(Modifier::CROSSED_OUT)
-            };
+            let ink = quiet.add_modifier(Modifier::CROSSED_OUT);
             spans.push(plain(window, ink));
             if left_out {
                 let used = spans.iter().map(ratatui::text::Span::width).sum::<usize>();

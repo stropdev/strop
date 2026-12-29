@@ -26,6 +26,21 @@ pub struct PreviewLine {
     pub added: Vec<(usize, usize)>,
 }
 
+/// One source line during `:%s///gc` confirmation: `old→new` rendered inline
+/// on the buffer row for the active single-line match (#1191).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ConfirmPreview {
+    /// Zero-based source line.
+    pub line: usize,
+    pub text: String,
+    /// Byte range of the deleted/matched text in `text`.
+    pub old: (usize, usize),
+    /// Byte range of the `→` separator in `text`.
+    pub arrow: (usize, usize),
+    /// Byte range of the replacement text in `text`.
+    pub new: (usize, usize),
+}
+
 /// One pane's overlays.
 #[derive(Debug, Clone, Default)]
 pub struct Overlays<'a> {
@@ -33,6 +48,8 @@ pub struct Overlays<'a> {
     pub preview: Vec<Range>,
     /// The yank or confirm flash.
     pub flash: Option<Range>,
+    /// Inline `old→new` preview for an active single-line `:s///c` match.
+    pub confirm: Option<ConfirmPreview>,
     /// The primary selection (or the active snippet placeholder).
     pub selection: Option<Range>,
     /// Occurrence selections and linked snippet stops.

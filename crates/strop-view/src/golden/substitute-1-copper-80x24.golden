@@ -18,7 +18,7 @@
   18  │   │   self.entries.push(entry);                                         
   19  │   }                                                                     
   20  │                                                                         
-  21  │   pub fn entries(&self) -> &[Entry] {                                   
+  21  │   pub fn entries→rows(&self) -> &[Entry] {                              
   22  │   │   &self.entries                                                     
  › replace entries with rows?                                            3 of 7 
  CONFIRM    y yes   n no   a all the rest   l this and stop   q stop            
@@ -43,7 +43,7 @@
  17: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 1:#403d39/#201e1c 3:#efebe3/#201e1c 1:#403d39/#201e1c 7:#efebe3/#201e1c 1:#d0cabf/#201e1c 7:#efebe3/#2a3e3a 1:#d0cabf/#201e1c 4:#efebe3/#201e1c 1:#d0cabf/#201e1c 5:#efebe3/#201e1c 2:#d0cabf/#201e1c 40:reset/#201e1c 1:reset/reset
  18: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 1:#403d39/#201e1c 3:#efebe3/#201e1c 1:#d0cabf/#201e1c 68:reset/#201e1c 1:reset/reset
  19: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 1:#403d39/#201e1c 72:reset/#201e1c 1:reset/reset
- 20: 1:#968f85/#262422+b 4:#1f130b/#e8985f+b 1:#e8985f/#262422 1:#403d39/#262422 3:#efebe3/#262422 3:#a9c3cf/#262422 1:#efebe3/#262422 2:#a9c3cf/#262422 1:#efebe3/#262422 7:#efebe3/#685329+b 2:#d0cabf/#262422 4:#efebe3/#262422 1:#d0cabf/#262422 1:#efebe3/#262422 2:#d0cabf/#262422 1:#efebe3/#262422 2:#d0cabf/#262422 5:#b5decc/#262422 1:#d0cabf/#262422 1:#efebe3/#262422 1:#d0cabf/#262422 34:#262422/#262422 1:reset/reset
+ 20: 1:#968f85/#262422+b 4:#1f130b/#e8985f+b 1:#e8985f/#262422 1:#403d39/#262422 10:#efebe3/#262422 7:#f0a08c/#262422+s 1:#968f85/#262422 4:#a4d3bd/#262422+b 21:#efebe3/#262422 29:reset/#201e1c 1:reset/reset
  21: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 1:#403d39/#201e1c 3:#efebe3/#201e1c 1:#403d39/#201e1c 3:#efebe3/#201e1c 1:#d0cabf/#201e1c 4:#efebe3/#201e1c 1:#d0cabf/#201e1c 7:#efebe3/#2a3e3a 52:reset/#201e1c 1:reset/reset
  22: 3:#968f85/#2a2826 26:#efebe3/#2a2826 44:reset/#2a2826 6:#968f85/#2a2826 1:reset/#2a2826
  23: 10:#d0cabf/#2a2826+b 2:reset/#2a2826 1:#efebe3/#2a2826+b 1:reset/#2a2826 3:#968f85/#2a2826 3:reset/#2a2826 1:#efebe3/#2a2826+b 1:reset/#2a2826 2:#968f85/#2a2826 3:reset/#2a2826 1:#efebe3/#2a2826+b 1:reset/#2a2826 12:#968f85/#2a2826 3:reset/#2a2826 1:#efebe3/#2a2826+b 1:reset/#2a2826 13:#968f85/#2a2826 3:reset/#2a2826 1:#efebe3/#2a2826+b 1:reset/#2a2826 4:#968f85/#2a2826 12:reset/#2a2826

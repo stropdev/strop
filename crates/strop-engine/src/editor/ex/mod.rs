@@ -101,6 +101,11 @@ impl Editor {
     pub(crate) fn confirm_range(&self) -> Option<strop_core::Range> {
         confirm_range(self)
     }
+
+    /// Inline `old→new` preview for an active single-line `:s///c` match (#1191).
+    pub(crate) fn confirm_preview(&self) -> Option<strop_paint::overlays::ConfirmPreview> {
+        confirm_preview(self)
+    }
 }
 
 /// One parsed command line, as its handler sees it.

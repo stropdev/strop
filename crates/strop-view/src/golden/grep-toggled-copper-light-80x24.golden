@@ -1,5 +1,5 @@
  search                                                        2 hits · 1 file  
- ❯ Find render▏                                                                 
+ ❯ Find render▏                                                     Aa  .*  \b  
 match case · whole word                                                         
  src/render/mod.rs ───────────────────────────────────────────────────────── 2  
 ▌    4  pub fn render() {                                                       
@@ -24,7 +24,7 @@ match case · whole word
   SEARCH    enter open   ^c close   esc close                                   
 
   0: 8:#1d2320/#efebe1+b 54:reset/#efebe1 18:#4e5448/#efebe1
-  1: 1:reset/#efebe1 13:#1d2320/#efebe1 1:#8d3f16/#efebe1 65:reset/#efebe1
+  1: 1:reset/#efebe1 13:#1d2320/#efebe1 1:#8d3f16/#efebe1 53:reset/#efebe1 2:#1d2320/#cfe0dc+b 2:reset/#efebe1 2:#4e5448/#efebe1 2:reset/#efebe1 2:#1d2320/#cfe0dc+b 2:reset/#efebe1
   2: 80:#4e5448/#efebe1
   3: 1:reset/#efebe1 11:#424943/#efebe1 6:#1d2320/#efebe1+b 59:#7e7a71/#efebe1 1:#424943/#efebe1 2:reset/#efebe1
   4: 1:#8d3f16/#e2ddd1 7:#424943/#e2ddd1 7:#1d2320/#e2ddd1 6:#1d2320/#e2ddd1+b 4:#1d2320/#e2ddd1 54:reset/#e2ddd1 1:reset/#efebe1

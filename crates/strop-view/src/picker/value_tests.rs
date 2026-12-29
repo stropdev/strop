@@ -60,6 +60,7 @@ fn paint(preview: Option<PreviewView>) -> String {
             query_highlights: &[],
             query_diagnosed: false,
             status_row: "",
+            search_modes: None,
             suggestions: None,
             prepared: Some(prepared),
             replacer: None,
@@ -100,6 +101,7 @@ fn preview_header_and_lines_come_from_the_value() {
             window: 0..2,
             spans: Vec::new(),
             matched: None,
+            live_replace: None,
         },
     };
     let screen = paint(Some(preview));

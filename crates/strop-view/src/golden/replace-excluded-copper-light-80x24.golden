@@ -1,9 +1,9 @@
  search                                          4 hits · 2 files · 1 left out  
- ❯ Find  modeline                                                               
+ ❯ Find  modeline                                                   Aa  .*  \b  
  ❯ With  status▏                                                                
 ────────────────────────────────────────────────────────────────────────────────
  docs/remote.md                                                              2  
-▌    3  The modeline identifies the endpoint.                         left out  
+▌×   3  The modeline identifies the endpoint.                         left out  
      5  The modeline→status names the fixed root.                               
  src/render/statusline.rs                                                    3  
      1  //! The modeline→status: one quiet row at the bottom edge.              
@@ -24,11 +24,11 @@
   SEARCH    enter review 4   tab field   ^x leave out hit   ^d file   esc close 
 
   0: 8:#1d2320/#efebe1+b 40:reset/#efebe1 32:#4e5448/#efebe1
-  1: 1:reset/#efebe1 8:#4e5448/#efebe1 8:#1d2320/#efebe1 63:reset/#efebe1
+  1: 1:reset/#efebe1 8:#4e5448/#efebe1 8:#1d2320/#efebe1 51:reset/#efebe1 2:#4e5448/#efebe1 2:reset/#efebe1 2:#4e5448/#efebe1 2:reset/#efebe1 2:#4e5448/#efebe1 2:reset/#efebe1
   2: 1:reset/#efebe1 14:#1d2320/#efebe1 1:#8d3f16/#efebe1 64:reset/#efebe1
   3: 80:#d9d5ca/#efebe1
   4: 6:#4e5448/#efebe1 9:#1d2320/#efebe1+b 63:#4e5448/#efebe1 2:reset/#efebe1
-  5: 1:#8d3f16/#e2ddd1 69:#4e5448/#e2ddd1 8:#4e5448/#e2ddd1+i 1:reset/#e2ddd1 1:reset/#efebe1
+  5: 1:#8d3f16/#e2ddd1 1:#4e5448/#e2ddd1+b 6:#7e7a71/#e2ddd1 37:#4e5448/#e2ddd1+s 25:#4e5448/#e2ddd1 8:#4e5448/#e2ddd1+i 1:reset/#e2ddd1 1:reset/#efebe1
   6: 1:reset/#efebe1 7:#4e5448/#efebe1 4:#1d2320/#efebe1 8:#8f2e25/#f4dfda 1:#4e5448/#efebe1 6:#28583f/#bbd8c4+b 22:#1d2320/#efebe1 31:reset/#efebe1
   7: 12:#4e5448/#efebe1 13:#1d2320/#efebe1+b 53:#4e5448/#efebe1 2:reset/#efebe1
   8: 1:reset/#efebe1 7:#4e5448/#efebe1 8:#1d2320/#efebe1 8:#8f2e25/#f4dfda 1:#4e5448/#efebe1 6:#28583f/#bbd8c4+b 35:#1d2320/#efebe1 14:reset/#efebe1

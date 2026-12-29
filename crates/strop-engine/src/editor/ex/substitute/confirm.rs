@@ -363,6 +363,52 @@ pub(crate) fn confirm_range(editor: &Editor) -> Option<Range> {
         .flatten()
 }
 
+/// Inline `old→new` preview for an active single-line `:s///c` match (#1191).
+pub(crate) fn confirm_preview(editor: &Editor) -> Option<strop_paint::overlays::ConfirmPreview> {
+    let confirm = editor.cmdline.ex.confirm.as_ref()?;
+    if confirm.document != editor.current() {
+        return None;
+    }
+    let range = confirm.current()?;
+    let edit = confirm.remaining.front()?;
+    let buf = editor.buf();
+    let start = range.start.get().min(buf.len_bytes());
+    let end = range.end.get().min(buf.len_bytes());
+    if start > end {
+        return None;
+    }
+    let line = buf.line_of(start);
+    if buf.line_of(end) != line {
+        return None;
+    }
+    let line_start = buf.line_start(line);
+    let line_end = buf.line_end(line);
+    if line_end.saturating_sub(line_start) > 4096 {
+        return None;
+    }
+    let prefix = buf.slice_string(Range::charwise(line_start, start));
+    let old = buf.slice_string(Range::charwise(start, end));
+    let suffix = buf.slice_string(Range::charwise(end, line_end));
+    let new = edit.text.replace("\r\n", "↵").replace(['\r', '\n'], "↵");
+    let mut text = String::with_capacity(prefix.len() + old.len() + 3 + new.len() + suffix.len());
+    text.push_str(&prefix);
+    let old_start = text.len();
+    text.push_str(&old);
+    let old_end = text.len();
+    text.push('→');
+    let arrow_end = text.len();
+    text.push_str(&new);
+    let new_end = text.len();
+    text.push_str(&suffix);
+    Some(strop_paint::overlays::ConfirmPreview {
+        line,
+        text,
+        old: (old_start, old_end),
+        arrow: (old_end, arrow_end),
+        new: (arrow_end, new_end),
+    })
+}
+
 pub(crate) fn confirm_active(editor: &Editor) -> bool {
     editor.cmdline.ex.confirm.is_some()
 }

@@ -1,5 +1,5 @@
  search                        2 hits · 1 file  
- ❯ Find  retry AND request                      
+ ❯ Find  retry AND request          Aa  .*  \b  
  ❯ With  attempt▏                               
 ────────────────────────────────────────────────
  retry.txt                                   2  
@@ -12,7 +12,7 @@
   SEARCH   replace needs one search term        
 
   0: 8:#efebe3/#2a2826+b 22:reset/#2a2826 18:#968f85/#2a2826
-  1: 1:reset/#2a2826 8:#968f85/#2a2826 6:#efebe3/#2a2826 3:#efebe3/#2a2826+b 8:#efebe3/#2a2826 22:reset/#2a2826
+  1: 1:reset/#2a2826 8:#968f85/#2a2826 6:#efebe3/#2a2826 3:#efebe3/#2a2826+b 8:#efebe3/#2a2826 10:reset/#2a2826 2:#968f85/#2a2826 2:reset/#2a2826 2:#968f85/#2a2826 2:reset/#2a2826 2:#968f85/#2a2826 2:reset/#2a2826
   2: 1:reset/#2a2826 15:#efebe3/#2a2826 1:#e8985f/#2a2826 31:reset/#2a2826
   3: 48:#403d39/#2a2826
   4: 1:#968f85/#2a2826 9:#efebe3/#2a2826+b 36:#968f85/#2a2826 2:reset/#2a2826

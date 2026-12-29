@@ -32,6 +32,7 @@ pub(super) fn overlays<'a>(
             Ok(None) | Err(_) => Vec::new(),
         },
         flash: editor.confirm_range().or_else(|| editor.flash_range()),
+        confirm: editor.confirm_preview(),
         selection,
         extra_selections: extra_selections(editor, doc),
         block: editor.block_rect_pub(),

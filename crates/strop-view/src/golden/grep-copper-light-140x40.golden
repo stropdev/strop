@@ -1,5 +1,5 @@
  search                                                                                                                   5 hits · 2 files  
- ❯ Find modeline▏                                                                                                                           
+ ❯ Find modeline▏                                                                                                               Aa  .*  \b  
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
  docs/remote.md ───────────────────────────────────────────────────────── 2  │ docs/remote.md:3                                   5 lines   
 ▌    3  The modeline identifies the endpoint.                                │   1  # Remote                                                
@@ -40,7 +40,7 @@
   SEARCH    enter open   alt-v right   alt-s below   ^t replace   ^x toggle hit   ^d toggle file   ^o collect   ^c close   esc close        
 
   0: 8:#1d2320/#efebe1+b 113:reset/#efebe1 19:#4e5448/#efebe1
-  1: 1:reset/#efebe1 15:#1d2320/#efebe1 1:#8d3f16/#efebe1 123:reset/#efebe1
+  1: 1:reset/#efebe1 15:#1d2320/#efebe1 1:#8d3f16/#efebe1 111:reset/#efebe1 2:#4e5448/#efebe1 2:reset/#efebe1 2:#4e5448/#efebe1 2:reset/#efebe1 2:#4e5448/#efebe1 2:reset/#efebe1
   2: 140:#d9d5ca/#efebe1
   3: 1:reset/#efebe1 5:#424943/#efebe1 9:#1d2320/#efebe1+b 59:#7e7a71/#efebe1 1:#424943/#efebe1 2:reset/#efebe1 1:#d9d5ca/#efebe1 1:reset/#efebe1 5:#424943/#efebe1 9:#1d2320/#efebe1+b 3:#424943/#efebe1 33:reset/#efebe1 9:#4e5448/#efebe1 2:reset/#efebe1
   4: 1:#8d3f16/#e2ddd1 7:#424943/#e2ddd1 4:#1d2320/#e2ddd1 8:#1d2320/#e2ddd1+b 25:#1d2320/#e2ddd1 31:reset/#e2ddd1 1:reset/#efebe1 1:#d9d5ca/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 8:#1d2320/#efebe1 48:reset/#efebe1

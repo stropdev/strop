@@ -57,6 +57,8 @@ pub struct PickerView<'a> {
     pub query_diagnosed: bool,
     /// What this search does differently from the default, in words.
     pub status_row: &'a str,
+    /// Active Search expression toggle state (`Aa`, `.*`, `\b`) for Search pickers.
+    pub search_modes: Option<strop_picker::query::SearchModes>,
     pub suggestions: Option<SuggestionsView<'a>>,
     /// The layout preparation committed for this picker.
     pub prepared: Option<PreparedPicker>,
@@ -103,6 +105,8 @@ pub enum PreviewBody {
         spans: Vec<strop_syntax::Span>,
         /// The hit to emphasise.
         matched: Option<strop_core::Range>,
+        /// Live replacement text for the focused included hit in With mode.
+        live_replace: Option<String>,
     },
 }
 
