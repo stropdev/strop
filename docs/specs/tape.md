@@ -36,7 +36,7 @@ pub enum Action {
 
 // the two versions
 pub const SCHEMA_VERSION: u32 = 3;                // the shape of a log row; strop-trace
-const SEMANTIC_VERSION: u32 = 80;                 // what the recorded steps mean; stored in the seed
+const SEMANTIC_VERSION: u32 = 81;                 // what the recorded steps mean; stored in the seed
 ```
 
 ## Rules

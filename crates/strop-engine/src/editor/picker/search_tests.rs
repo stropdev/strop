@@ -19,7 +19,7 @@ fn toggling_a_live_query_keeps_its_producer_and_parked_editors() {
     editor.feed(Key::CtrlT);
     editor.paste_bracketed("literal $1");
     editor.feed(Key::Left);
-    editor.feed(Key::Esc);
+    editor.feed(Key::Alt('n'));
     editor.feed(Key::CtrlT);
     editor.feed(Key::CtrlT);
     let glue = editor.picker.as_ref().unwrap();

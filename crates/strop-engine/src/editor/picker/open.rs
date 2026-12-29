@@ -164,6 +164,27 @@ impl Editor {
         self.open_picker(Listing::WorkspaceSymbols);
     }
 
+    /// Toggle between `Files` and `Buffers` (`Tab` in V2-02, #1190),
+    /// preserving the current query text.
+    pub(super) fn toggle_files_buffers_scope(&mut self) {
+        let Some(glue) = self.picker.as_ref() else {
+            return;
+        };
+        let target = match glue.picker.kind {
+            Kind::Files => Listing::Buffers,
+            Kind::Buffers => Listing::Files,
+            _ => return,
+        };
+        let query = glue.picker.input.text().to_owned();
+        self.open_picker(target);
+        if !query.is_empty() {
+            if let Some(glue) = &mut self.picker {
+                glue.picker.input.insert_str(&query);
+            }
+            self.picker_input_changed();
+        }
+    }
+
     pub fn open_jumps_picker(&mut self) {
         self.set_picker(PickerGlue::diagnostics(self.jump_picker()));
     }

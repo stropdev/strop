@@ -29,6 +29,7 @@ pub fn text_budget(rect: CellRect) -> CellRect {
 pub struct ListSpec {
     pub rows: usize,
     pub head_rows: u16,
+    pub has_rule: bool,
     pub mode: ListMode,
 }
 
@@ -110,7 +111,7 @@ pub fn list_layout(spec: ListSpec, frame: CellRect) -> ListLayout {
     }
     let mut area = frame;
     let head = take_top(&mut area, spec.head_rows);
-    let rule = (area.height > 0).then(|| take_top(&mut area, 1));
+    let rule = (spec.has_rule && area.height > 0).then(|| take_top(&mut area, 1));
     let mut layout = ListLayout {
         docked: false,
         head,
@@ -205,6 +206,10 @@ pub fn prepare_picker(picker: &Picker, geometry: ViewGeometry) -> PreparedPicker
     let area = above_keys(geometry.into());
     let mode = list_mode(picker);
     let head_rows = if picker.replacement_visible { 3 } else { 2 };
+    // V2-02 (#1190): Files and Buffers use a 2-row tonal header (scope bar on
+    // surface + raised prompt well) without a wasted hairline row unless a
+    // query error needs row 2 for its diagnostic caret line.
+    let has_rule = !(matches!(picker.kind, Kind::Files | Kind::Buffers) && picker.error.is_none());
     let rows = if picker.kind == Kind::RemoteAddress {
         3
     } else if picker.rows.is_empty() {
@@ -227,6 +232,7 @@ pub fn prepare_picker(picker: &Picker, geometry: ViewGeometry) -> PreparedPicker
         ListSpec {
             rows: if detail { rows.saturating_add(3) } else { rows },
             head_rows,
+            has_rule,
             mode,
         },
         area,
@@ -252,6 +258,7 @@ pub fn prepare_undo(rows: usize, geometry: ViewGeometry) -> ListLayout {
         ListSpec {
             rows,
             head_rows: 1,
+            has_rule: true,
             mode: ListMode::Adaptive,
         },
         area,
@@ -368,6 +375,7 @@ mod tests {
         ListSpec {
             rows,
             head_rows,
+            has_rule: true,
             mode: ListMode::Adaptive,
         }
     }
@@ -408,9 +416,27 @@ mod tests {
             ListSpec {
                 rows: 2,
                 head_rows: 2,
+                has_rule: true,
                 mode: ListMode::BelowOrDock,
             },
             area(100, 29),
+        );
+        let ruleless = list_layout(
+            ListSpec {
+                rows: 2178,
+                head_rows: 2,
+                has_rule: false,
+                mode: ListMode::Adaptive,
+            },
+            area(100, 29),
+        );
+        assert_eq!(ruleless.head, CellRect::new(0, 0, 100, 2));
+        assert_eq!(ruleless.rule, None);
+        assert_eq!(ruleless.list, CellRect::new(0, 2, 100, 11));
+        assert_eq!(ruleless.preview_rule, Some(CellRect::new(0, 13, 100, 1)));
+        assert_eq!(
+            ruleless.preview,
+            Some((CellRect::new(0, 14, 100, 15), Side::Below))
         );
         assert_eq!(remote.head, CellRect::new(0, 0, 100, 2));
         assert_eq!(remote.rule, Some(CellRect::new(0, 2, 100, 1)));
@@ -465,49 +491,52 @@ mod tests {
                         ListMode::BelowOrDock,
                     ] {
                         for head_rows in [1, 2, 3] {
-                            let layout = list_layout(
-                                ListSpec {
-                                    rows,
-                                    head_rows,
-                                    mode,
-                                },
-                                area,
-                            );
-                            let parts = [
-                                Some(layout.head),
-                                layout.rule,
-                                Some(layout.list),
-                                layout.preview_rule,
-                                layout.preview.map(|p| p.0),
-                            ];
-                            for (i, part) in parts.iter().enumerate() {
-                                let Some(a) = part else { continue };
-                                assert!(a.x >= area.x && a.y >= area.y);
-                                assert!(
-                                    a.x + a.width <= area.x + width
-                                        && a.y + a.height <= area.y + height
+                            for has_rule in [false, true] {
+                                let layout = list_layout(
+                                    ListSpec {
+                                        rows,
+                                        head_rows,
+                                        has_rule,
+                                        mode,
+                                    },
+                                    area,
                                 );
-                                for b in parts[..i].iter().flatten() {
+                                let parts = [
+                                    Some(layout.head),
+                                    layout.rule,
+                                    Some(layout.list),
+                                    layout.preview_rule,
+                                    layout.preview.map(|p| p.0),
+                                ];
+                                for (i, part) in parts.iter().enumerate() {
+                                    let Some(a) = part else { continue };
+                                    assert!(a.x >= area.x && a.y >= area.y);
                                     assert!(
-                                        a.x + a.width <= b.x
-                                            || b.x + b.width <= a.x
-                                            || a.y + a.height <= b.y
-                                            || b.y + b.height <= a.y,
-                                        "{layout:?}"
+                                        a.x + a.width <= area.x + width
+                                            && a.y + a.height <= area.y + height
                                     );
+                                    for b in parts[..i].iter().flatten() {
+                                        assert!(
+                                            a.x + a.width <= b.x
+                                                || b.x + b.width <= a.x
+                                                || a.y + a.height <= b.y
+                                                || b.y + b.height <= a.y,
+                                            "{layout:?}"
+                                        );
+                                    }
                                 }
-                            }
-                            let docked = mode == ListMode::Docked
-                                || (mode == ListMode::BelowOrDock && layout.preview.is_none());
-                            assert_eq!(layout.docked, docked);
-                            if docked {
-                                assert_eq!(
-                                    layout.list.height,
-                                    u16::try_from(rows).unwrap_or(u16::MAX).min(height / 2)
-                                );
-                                assert_eq!(layout.head.height, height.min(1));
-                                assert_eq!(layout.list.y + layout.list.height, area.y + height);
-                                assert_eq!(layout.preview, None);
+                                let docked = mode == ListMode::Docked
+                                    || (mode == ListMode::BelowOrDock && layout.preview.is_none());
+                                assert_eq!(layout.docked, docked);
+                                if docked {
+                                    assert_eq!(
+                                        layout.list.height,
+                                        u16::try_from(rows).unwrap_or(u16::MAX).min(height / 2)
+                                    );
+                                    assert_eq!(layout.head.height, height.min(1));
+                                    assert_eq!(layout.list.y + layout.list.height, area.y + height);
+                                    assert_eq!(layout.preview, None);
+                                }
                             }
                         }
                     }

@@ -1,7 +1,7 @@
  locations                                                                                                                               3  
  ❯ ▏                                                                                                                                        
 language:rust path:src/ glob:"**/*.rs" case:sensitive                                                                                       
-▌ src/render/statusline.rs:3  //! Every width is a display cell, never a ch… │ src/render/statusline.rs:3                                   
+▌ src/render/statusline.rs:3  //! Every width is a display cell, never a ch… │ src/render/statusline.rs:3                        20 lines   
   src/render/mod.rs:4  pub fn render() {                                     │   1  //! The modeline: one quiet row at the bottom edge.     
   src/render/mod.rs:5  statusline::render();                                 │   2  //!                                                     
                                                                              │▌  3  //! Every width is a display cell, never a character.   
@@ -37,12 +37,12 @@ language:rust path:src/ glob:"**/*.rs" case:sensitive
                                                                              │                                                              
                                                                              │                                                              
                                                                              │                                                              
-   LOCS     enter open   alt-v split right   alt-s split below   ↑↓ move   ctrl-o collect   ctrl-space filters   ctrl-c close   esc keys    
+   LOCS     enter open   alt-v split right   alt-s split below   ↑↓ move   ctrl-o collect   ctrl-space filters   ctrl-c close   esc close   
 
   0: 11:#efebe3/#2a2826+b 125:reset/#2a2826 4:#968f85/#2a2826
   1: 1:reset/#2a2826 2:#efebe3/#2a2826 1:#e8985f/#2a2826 136:reset/#2a2826
   2: 140:#968f85/#2a2826
-  3: 1:#e8985f/#35322f 1:reset/#35322f 11:#d0cabf/#35322f 13:#efebe3/#35322f 2:#d0cabf/#35322f 2:reset/#35322f 46:#efebe3/#35322f 1:reset/#2a2826 1:#403d39/#2a2826 1:reset/#2a2826 11:#d0cabf/#2a2826 13:#efebe3/#2a2826+b 3:#d0cabf/#2a2826 34:reset/#2a2826
+  3: 1:#e8985f/#35322f 1:reset/#35322f 11:#d0cabf/#35322f 13:#efebe3/#35322f 2:#d0cabf/#35322f 2:reset/#35322f 46:#efebe3/#35322f 1:reset/#2a2826 1:#403d39/#2a2826 1:reset/#2a2826 11:#d0cabf/#2a2826 13:#efebe3/#2a2826+b 3:#d0cabf/#2a2826 22:reset/#2a2826 10:#968f85/#2a2826 2:reset/#2a2826
   4: 2:reset/#2a2826 11:#d0cabf/#2a2826 6:#efebe3/#2a2826 2:#d0cabf/#2a2826 2:reset/#2a2826 17:#efebe3/#2a2826 37:reset/#2a2826 1:#403d39/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 51:#968f85/#2a2826+i 5:reset/#2a2826
   5: 2:reset/#2a2826 11:#d0cabf/#2a2826 6:#efebe3/#2a2826 2:#d0cabf/#2a2826 2:reset/#2a2826 21:#efebe3/#2a2826 33:reset/#2a2826 1:#403d39/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 3:#968f85/#2a2826+i 53:reset/#2a2826
   6: 77:reset/#2a2826 1:#403d39/#2a2826 1:#e8985f/#35322f 5:#efebe3/#35322f+b 53:#968f85/#35322f+i 3:reset/#2a2826
@@ -78,4 +78,4 @@ language:rust path:src/ glob:"**/*.rs" case:sensitive
  36: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
  37: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
  38: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
- 39: 10:#1f130b/#b5decc+b 2:reset/#2a2826 5:#efebe3/#2a2826+b 1:reset/#2a2826 4:#968f85/#2a2826 3:reset/#2a2826 5:#efebe3/#2a2826+b 1:reset/#2a2826 11:#968f85/#2a2826 3:reset/#2a2826 5:#efebe3/#2a2826+b 1:reset/#2a2826 11:#968f85/#2a2826 3:reset/#2a2826 2:#efebe3/#2a2826+b 1:reset/#2a2826 4:#968f85/#2a2826 3:reset/#2a2826 6:#efebe3/#2a2826+b 1:reset/#2a2826 7:#968f85/#2a2826 3:reset/#2a2826 10:#efebe3/#2a2826+b 1:reset/#2a2826 7:#968f85/#2a2826 3:reset/#2a2826 6:#efebe3/#2a2826+b 1:reset/#2a2826 5:#968f85/#2a2826 3:reset/#2a2826 3:#efebe3/#2a2826+b 1:reset/#2a2826 4:#968f85/#2a2826 4:reset/#2a2826
+ 39: 10:#1f130b/#b5decc+b 2:reset/#2a2826 5:#efebe3/#2a2826+b 1:reset/#2a2826 4:#968f85/#2a2826 3:reset/#2a2826 5:#efebe3/#2a2826+b 1:reset/#2a2826 11:#968f85/#2a2826 3:reset/#2a2826 5:#efebe3/#2a2826+b 1:reset/#2a2826 11:#968f85/#2a2826 3:reset/#2a2826 2:#efebe3/#2a2826+b 1:reset/#2a2826 4:#968f85/#2a2826 3:reset/#2a2826 6:#efebe3/#2a2826+b 1:reset/#2a2826 7:#968f85/#2a2826 3:reset/#2a2826 10:#efebe3/#2a2826+b 1:reset/#2a2826 7:#968f85/#2a2826 3:reset/#2a2826 6:#efebe3/#2a2826+b 1:reset/#2a2826 5:#968f85/#2a2826 3:reset/#2a2826 3:#efebe3/#2a2826+b 1:reset/#2a2826 5:#968f85/#2a2826 3:reset/#2a2826

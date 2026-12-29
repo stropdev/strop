@@ -138,7 +138,7 @@ fn field_normal_mode_puts_with_p_and_a_named_register() {
     e.yank_register(Some('a'), Register::characterwise("é"));
     e.yank_register(None, Register::characterwise("Needle"));
     e.open_picker(strop_picker::Listing::Files);
-    e.feed(Key::Esc);
+    e.feed(Key::Alt('n'));
     e.feed_text("p");
     assert_eq!(query(&e), "Needle");
     e.feed_text("0P");

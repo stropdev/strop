@@ -290,7 +290,8 @@ fn emphasis(t: &Tokens, value: &str, cols: &[u32], base: Style) -> Vec<Span<'sta
             return;
         }
         let style = if matched {
-            base.fg(t.text).add_modifier(Modifier::BOLD)
+            base.fg(t.text)
+                .add_modifier(Modifier::BOLD | Modifier::UNDERLINED)
         } else {
             base
         };

@@ -124,13 +124,16 @@ fn picker_keys_only_on_the_bottom_row() {
         let (_root, mut editor) = scene(false);
         editor.open_picker(Listing::Files);
         editor.wait_picker();
-        for escape in ["esc keys", "esc close"] {
+        for key in [
+            strop_core::frontend_input::Key::Alt('n'),
+            strop_core::frontend_input::Key::Esc,
+        ] {
             let frame = crate::frame_string(&mut editor, columns, 24).unwrap();
             let bottom = frame.lines().last().unwrap();
             assert!(
                 bottom.contains("FILES")
                     && bottom.contains("enter open")
-                    && bottom.contains(escape),
+                    && bottom.contains("esc close"),
                 "{frame}"
             );
             if columns >= 100 {
@@ -151,7 +154,7 @@ fn picker_keys_only_on_the_bottom_row() {
                         || line.contains("esc keys")),
                 "{frame}"
             );
-            editor.feed(strop_core::frontend_input::Key::Esc);
+            editor.feed(key);
         }
         assert!(!editor.picker_open());
     }

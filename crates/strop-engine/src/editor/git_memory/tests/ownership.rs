@@ -780,7 +780,6 @@ fn hunk_card_sits_after_hover_and_forwards_in_insert() {
     e.open_remote_address();
     assert_eq!(e.input_owner(), InputOwner::Picker);
     e.feed(strop_core::frontend_input::Key::Esc);
-    e.feed(strop_core::frontend_input::Key::Esc);
     assert_eq!(e.input_owner(), InputOwner::HunkCard);
 
     // Entering Insert while a card is up dismisses the card and forwards the key.

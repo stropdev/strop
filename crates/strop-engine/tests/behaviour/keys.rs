@@ -137,7 +137,7 @@ fn a_picker_field_writes_registers() {
     let mut e = editor_with("one\n");
     e.open_picker(strop_picker::Listing::Files);
     e.feed_text("alpha beta");
-    e.feed(Key::Esc);
+    e.feed(Key::Alt('n'));
     e.feed_text("0yiw");
     assert_eq!(e.register(None).text, "alpha");
     assert_eq!(e.register(Some('0')).text, "alpha");

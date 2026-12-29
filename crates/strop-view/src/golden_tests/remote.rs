@@ -54,7 +54,7 @@ fn remote_hosts_connects_to_typed_target_without_rejected_title() {
     assert!(
         bottom.contains("REMOTE")
             && bottom.contains("enter connect")
-            && bottom.contains("esc keys"),
+            && bottom.contains("esc close"),
         "{bottom}"
     );
     assert_golden("remote-1-copper-100x30", &grid);

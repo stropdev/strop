@@ -57,7 +57,7 @@ pub(super) fn file_row(
     let room = columns.folder_room;
     if (detail.is_some() || !folder.is_empty()) && room >= 2 {
         spans.push(plain(
-            " ".repeat(name_column.saturating_sub(name_w)),
+            " ".repeat(name_column.saturating_sub(name_w).max(2)),
             Style::default(),
         ));
         let shown = match detail {
@@ -211,12 +211,11 @@ mod tests {
             &t,
             PlaceRow::new(&format!("src/{name}"), None, Kind::Files, true),
             &[],
-            35,
+            22,
             71,
             false,
         );
-        assert!(text(&whole).starts_with(&format!("  {name}")));
-        assert!(!text(&whole).contains('/'));
+        assert!(text(&whole).starts_with(&format!("  {name}  src/")));
         assert!(!text(&whole).contains('…'));
         let cut = text(&file_row(
             &t,
@@ -232,13 +231,17 @@ mod tests {
     #[test]
     fn the_name_column_includes_the_gap_and_respects_each_lists_cap() {
         let short = picker(&[named(6)]);
-        let middling = picker(&[named(6), named(24)]);
+        let middling = picker(&[named(6), named(18)]);
         let mut long = picker(&[named(6), named(60)]);
         assert_eq!(file_name_column(&short), 8);
-        assert_eq!(file_name_column(&middling), 26);
-        assert_eq!(file_name_column(&long), 30);
+        assert_eq!(file_name_column(&middling), 20);
+        assert_eq!(file_name_column(&long), 22);
         long.kind = Kind::Buffers;
         assert_eq!(file_name_column(&long), 18);
+        // One outlier among 10 files does not drag the p85 column out.
+        let mut with_outlier: Vec<String> = (0..9).map(|_| named(10)).collect();
+        with_outlier.push(named(40));
+        assert_eq!(file_name_column(&picker(&with_outlier)), 12);
         let mut deep: Vec<String> = (0..300).map(|_| named(6)).collect();
         deep[299] = named(60);
         assert_eq!(file_name_column(&picker(&deep)), 8, "past row 256");

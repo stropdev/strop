@@ -72,7 +72,7 @@ fn two_escapes_in_one_write_close_a_picker() {
     let mut tui = Tui::start(directory.path(), &trace);
     tui.until(|screen| screen.contains("NORMAL"));
     tui.send(b" f");
-    tui.until(|screen| screen.contains("FILES") && screen.contains("esc keys"));
+    tui.until(|screen| screen.contains("FILES") && screen.contains("esc close"));
     tui.send(b"\x1b\x1b");
     tui.until(|screen| screen.contains("NORMAL") && !screen.contains("FILES"));
     tui.send(b":q\r");

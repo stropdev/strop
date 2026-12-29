@@ -101,7 +101,8 @@ use crate::editor::{Document, Editor, Pane};
 // Version 60: inline With, hunk review and a retained replacement result (#1041).
 // Version 79: drop embedded terminal / Mode::Terminal / Opaque nodes (#1172).
 // Version 80: decouple replay tapes from painted cell grids; Action::Viewport + semantic checks only (#1173).
-const SEMANTIC_VERSION: u32 = 80;
+// Version 81: V2-02 picker single-Esc close, Alt-N field normal mode, and Tab Files/Buffers scope toggle (#1190).
+const SEMANTIC_VERSION: u32 = 81;
 
 /// One seeded document: its buffer plus whether it came from a file.
 /// Surfaces (diff/log/output) are job-owned content, never startup state.

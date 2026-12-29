@@ -20,6 +20,9 @@ fn draw(editor: &mut Editor, width: u16, height: u16) -> ratatui::buffer::Buffer
 /// (right edge of the selected row's full band, the row it sits on)
 fn selected_band(grid: &ratatui::buffer::Buffer, width: u16, height: u16) -> (u16, u16) {
     for y in 0..height {
+        if grid[(0, y)].symbol() != "▌" {
+            continue;
+        }
         let mut edge = None;
         for x in 0..width {
             if grid[(x, y)].bg == crate::tokens().raised {
@@ -53,9 +56,10 @@ fn file_preview_moves_below_the_list_and_uses_every_body_row() {
                 .map(|x| grid[(x, y)].symbol())
                 .collect::<String>()
         };
-        assert!(row(0).starts_with(" files "));
+        assert!(row(0).contains("files") && row(0).contains("open"));
         assert!(row(1).starts_with(" ❯ ▏"));
-        assert_eq!(row(2), "─".repeat(usize::from(width)));
+        assert!(layout.rule.is_none());
+        assert_eq!(list.y, 2);
         assert_eq!(grid[(0, list.y)].symbol(), "▌");
         assert_eq!(grid[(list.width - 2, list.y)].bg, crate::tokens().raised);
         assert_eq!(preview.y + preview.height, 29);
@@ -64,8 +68,8 @@ fn file_preview_moves_below_the_list_and_uses_every_body_row() {
         if width < 130 {
             assert_eq!(list.width, width);
             assert_eq!(list.height, 2);
-            assert_eq!(preview.y, 6);
-            assert!(row(5).starts_with("─ source.txt:1 ─"), "{}", row(5));
+            assert_eq!(preview.y, 5);
+            assert!(row(4).starts_with("─ source.txt:1 ─"), "{}", row(4));
         } else {
             assert_eq!(preview.x, list.width + 1);
             assert_eq!(grid[(list.width, list.y)].symbol(), "│");
@@ -111,7 +115,7 @@ fn buffers_shows_suggestions_below_its_editable_prompt() {
     let grid = draw(&mut editor, 80, 24);
     let layout = editor.prepared_view().picker.unwrap().layout;
     let row = |y| (0..80).map(|x| grid[(x, y)].symbol()).collect::<String>();
-    assert!(row(layout.head.y).starts_with(" buffers "));
+    assert!(row(layout.head.y).contains("files") && row(layout.head.y).contains("open"));
     assert!(row(layout.head.y + 1).contains("❯ ▏"));
     assert!(row(layout.list.y).contains("suggest"));
     assert!(row(23).contains("dismiss"));
@@ -514,7 +518,8 @@ fn file_finder_folder_column_does_not_move_while_scrolling() {
         .collect();
     editor.picker_items_fixture(items);
 
-    let mut columns = std::collections::BTreeSet::new();
+    let mut normal_columns = std::collections::BTreeSet::new();
+    let mut outlier_columns = std::collections::BTreeSet::new();
     for step in 0..=45 {
         if step > 0 {
             editor.feed(Key::Down);
@@ -525,10 +530,25 @@ fn file_finder_folder_column_does_not_move_while_scrolling() {
             let row: Vec<&str> = (list.x..list.x + list.width - 1)
                 .map(|x| grid[(x, y)].symbol())
                 .collect();
+            let text = row.concat();
             if let Some(at) = row.windows(4).position(|w| w.concat() == "src/") {
-                columns.insert(at);
+                if text.contains("a-name-of-thirty-cells-long.rs") {
+                    outlier_columns.insert(at);
+                } else {
+                    normal_columns.insert(at);
+                }
             }
         }
     }
-    assert_eq!(columns.len(), 1, "folders started at cells {columns:?}");
+    assert_eq!(
+        normal_columns.len(),
+        1,
+        "normal folders started at cells {normal_columns:?}"
+    );
+    assert_eq!(
+        outlier_columns.len(),
+        1,
+        "outlier folder started at cells {outlier_columns:?}"
+    );
+    assert!(outlier_columns.first() > normal_columns.first());
 }

@@ -267,11 +267,7 @@ fn picker(editor: &Editor) -> Option<KeyRow> {
             ]);
         }
         // Keep the reason visible even when it cannot share the row with Esc.
-        hints.push(hint(
-            "esc",
-            if normal { "close" } else { "keys" },
-            u8::from(needs_term),
-        ));
+        hints.push(hint("esc", "close", u8::from(needs_term)));
         let mut row = keys(chip(editor), hints);
         if needs_term {
             row.context = Some(("replace needs one search term".into(), String::new()));
@@ -287,7 +283,7 @@ fn picker(editor: &Editor) -> Option<KeyRow> {
             vec![
                 hint("enter", "search all files", 0),
                 chord("ctrl-u", "^u", "clear", 1),
-                hint("esc", if normal { "close" } else { "keys" }, 0),
+                hint("esc", "close", 0),
             ],
         ));
     }
@@ -327,6 +323,17 @@ fn picker(editor: &Editor) -> Option<KeyRow> {
     };
     if accepts {
         hints.push(hint("enter", enter, 0));
+    }
+    if matches!(p.kind, Kind::Files | Kind::Buffers) {
+        hints.push(hint(
+            "tab",
+            if p.kind == Kind::Files {
+                "open"
+            } else {
+                "files"
+            },
+            2,
+        ));
     }
     if glue.can_split() {
         hints.extend([
@@ -407,7 +414,7 @@ fn picker(editor: &Editor) -> Option<KeyRow> {
     } else {
         chord("ctrl-c", "^c", "close", 0)
     });
-    hints.push(hint("esc", if normal { "close" } else { "keys" }, 0));
+    hints.push(hint("esc", "close", 0));
     Some(keys(chip(editor), hints))
 }
 
@@ -501,13 +508,14 @@ mod tests {
             offered,
             [
                 ("enter", "open".into()),
+                ("tab", "open".into()),
                 ("alt-v", "split right".into()),
                 ("alt-s", "split below".into()),
                 ("↑↓", "move".into()),
                 ("ctrl-r \"", "paste yank".into()),
                 ("ctrl-space", "filters".into()),
                 ("ctrl-c", "close".into()),
-                ("esc", "keys".into())
+                ("esc", "close".into())
             ]
         );
         e.feed(Key::Down);
@@ -548,7 +556,8 @@ mod tests {
         e.feed(Key::CtrlSpace);
         e.feed(Key::Enter);
         assert!(e.picker().unwrap().picker.input.text().ends_with(':'));
-        e.feed(Key::Esc);
+        e.feed(Key::Alt('n'));
+        assert!(e.picker().unwrap().picker.input_normal());
         assert_eq!(hints(&e, "FILES").last(), Some(&("esc", "close".into())));
         e.feed(Key::Esc);
         assert!(!e.picker_open());
@@ -642,7 +651,7 @@ mod tests {
             [
                 ("ctrl-space", "filters".into()),
                 ("ctrl-c", "close".into()),
-                ("esc", "keys".into())
+                ("esc", "close".into())
             ]
         );
     }

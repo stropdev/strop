@@ -105,9 +105,9 @@ fn all_eight_states_at_the_three_design_widths() {
             }
         };
         let files = match columns {
-            100 => "  FILES     enter open   alt-v right   alt-s below   ↑↓ move   ^space filters   ^c close   esc keys",
-            80 => "  FILES     enter open   alt-v right   alt-s below   ^c close   esc keys",
-            _ => "  FILES     enter open   ^c close   esc keys",
+            100 => "  FILES     enter open   tab open   alt-v right   alt-s below   ↑↓ move   ^c close   esc close",
+            80 => "  FILES     enter open   alt-v right   alt-s below   ^c close   esc close",
+            _ => "  FILES     enter open   ^c close   esc close",
         };
         let expected = [
             (normal.clone(), right("")),

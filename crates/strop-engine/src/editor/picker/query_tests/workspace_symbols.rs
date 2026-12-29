@@ -436,7 +436,7 @@ fn workspace_symbols_field_edits_notify_exactly_once_per_completed_command() {
     };
     editor.paste_bracketed("one two");
     assert_eq!(probes(), vec!["one two"]);
-    editor.feed(strop_core::frontend_input::Key::Esc);
+    editor.feed(strop_core::frontend_input::Key::Alt('n'));
     // Pure motions must never rerank.
     editor.feed_text("0lhw$");
     assert_eq!(probes(), vec!["one two"], "motions do not notify");

@@ -21,10 +21,12 @@ impl Editor {
         let kind = self.picker.as_ref()?.picker.kind;
         match key.code {
             KeyCode::Char(letter) if key.modifiers.alt && !key.modifiers.control => {
-                // Consume split chords even on a non-place row: Esc + a
-                // letter would change the field mode or close the list.
-                (split_chord(letter).is_some() || Toggle::bound(kind, letter).is_some())
-                    .then_some(letter)
+                // Consume split chords, Alt-N normal-mode query entry (#1190),
+                // and search mode toggles even on a non-place row.
+                (letter == 'n'
+                    || split_chord(letter).is_some()
+                    || Toggle::bound(kind, letter).is_some())
+                .then_some(letter)
             }
             _ => None,
         }
@@ -89,7 +91,9 @@ impl Editor {
             Key::CtrlSpace => {
                 self.open_suggestions();
             }
-            Key::Esc if !glue.picker.input_normal() => {
+            // V2-02 (#1190): Alt-N enters modal normal-mode query editing,
+            // while single Esc closes the picker immediately.
+            Key::Alt('n') if !glue.picker.input_normal() => {
                 glue.field_keys.clear();
                 glue.picker.enter_normal();
             }
@@ -104,6 +108,9 @@ impl Editor {
                 }
             }
             Key::Enter => self.accept_current_picker(OpenDestination::Current),
+            Key::Tab | Key::Backtab if matches!(glue.picker.kind, Kind::Files | Kind::Buffers) => {
+                self.toggle_files_buffers_scope();
+            }
             Key::Tab | Key::Backtab if replace => {
                 if glue.search.as_ref().is_some_and(|context| {
                     context.scope.root.filesystem != strop_workspace::Filesystem::Local

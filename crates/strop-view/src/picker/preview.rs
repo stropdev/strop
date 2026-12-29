@@ -29,6 +29,10 @@ pub(super) fn render_preview(
     let width = usize::from(body.width);
     let phase = open.and_then(|(_, row)| row.phase.as_deref());
     let focus_line = preview.focus_line;
+    let source_lines = match &preview.body {
+        PreviewBody::Source { rope, .. } => Some(preview_source_lines(rope)),
+        _ => None,
+    };
     let lines: Vec<Line> = match &preview.body {
         PreviewBody::Absent => return,
         PreviewBody::Message(message) => vec![Line::from(message.clone())],
@@ -100,8 +104,20 @@ pub(super) fn render_preview(
             }
         }
     };
-    let budget =
-        usize::from(title.width.saturating_sub(2)).saturating_sub(strop_paint::clip::width(&line));
+    let right_meta = source_lines.map(|count| {
+        if count == 1 {
+            " 1 line ".to_owned()
+        } else {
+            format!(" {} lines ", super::grouped(count))
+        }
+    });
+    let right_w = right_meta.as_deref().map_or(0, strop_paint::clip::width);
+    let show_meta = right_meta
+        .as_deref()
+        .filter(|_| usize::from(title.width) > right_w.saturating_add(16));
+    let budget = usize::from(title.width.saturating_sub(2))
+        .saturating_sub(strop_paint::clip::width(&line))
+        .saturating_sub(show_meta.map_or(0, |m| strop_paint::clip::width(m).saturating_add(2)));
     let mut header = vec![Span::raw(" ")];
     header.extend(label.clipped(budget).spans(Role::Heading, t));
     header.push(Span::styled(
@@ -109,6 +125,20 @@ pub(super) fn render_preview(
         Style::default().fg(t.secondary),
     ));
     frame.render_widget(Paragraph::new(Line::from(header)), title);
+    if let Some(meta) = show_meta {
+        let meta_cells = u16::try_from(strop_paint::clip::width(meta)).unwrap_or(0);
+        let meta_x = title.right().saturating_sub(meta_cells.saturating_add(2));
+        if meta_x > title.x {
+            frame.render_widget(
+                Paragraph::new(Span::styled(meta, Style::default().fg(t.muted))),
+                Rect {
+                    x: meta_x,
+                    width: meta_cells,
+                    ..title
+                },
+            );
+        }
+    }
     frame.render_widget(Paragraph::new(lines), body);
 }
 

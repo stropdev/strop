@@ -95,12 +95,8 @@ impl<'a> PlaceRow<'a> {
         } else {
             available
         };
-        let folder_start = name_column.saturating_add(2);
-        let folder_room = if fits_after_name <= folder_start {
-            folder_end.saturating_sub(folder_start)
-        } else {
-            0
-        };
+        let folder_start = name_column.saturating_add(2).max(fits_after_name);
+        let folder_room = folder_end.saturating_sub(folder_start);
         PlaceColumns {
             folder_room,
             line,
@@ -156,11 +152,12 @@ impl JumpColumns {
     }
 }
 
-/// Measure a bounded prefix, not the viewport: scrolling cannot move the
-/// column, and a frame never walks a whole project to find the widest name.
+/// Measure a bounded prefix with an adaptive p85 column (#1190), not the
+/// viewport max: scrolling cannot move the column, and a single long outlier
+/// filename cannot push every other folder path 20+ blank cells right.
 pub fn file_name_column(picker: &Picker) -> usize {
-    let cap = if picker.kind == Kind::Buffers { 18 } else { 30 };
-    picker
+    let cap = if picker.kind == Kind::Buffers { 18 } else { 22 };
+    let mut widths: Vec<usize> = picker
         .rows
         .iter()
         .take(NAME_SAMPLE)
@@ -176,8 +173,16 @@ pub fn file_name_column(picker: &Picker) -> usize {
             };
             width(name)
         })
-        .max()
-        .unwrap_or(0)
-        .saturating_add(GAP)
-        .min(cap)
+        .collect();
+    if widths.is_empty() {
+        return 0;
+    }
+    widths.sort_unstable();
+    let p85 = widths
+        .len()
+        .saturating_mul(85)
+        .div_ceil(100)
+        .saturating_sub(1)
+        .min(widths.len().saturating_sub(1));
+    widths[p85].saturating_add(GAP).min(cap)
 }

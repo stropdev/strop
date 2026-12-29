@@ -70,7 +70,7 @@ fn ctrl_c_closes_every_list_from_both_field_modes() {
             let mut e = Editor::new_in(Buffer::from_text("one\n"), dir.path().to_owned());
             e.set_picker(PickerGlue::diagnostics(Picker::new(kind, vec![], false)));
             if normal {
-                e.feed(Key::Esc);
+                e.feed(Key::Alt('n'));
                 assert!(e.input_normal(), "{kind:?}");
                 e.feed(Key::Char('d'));
             } else {

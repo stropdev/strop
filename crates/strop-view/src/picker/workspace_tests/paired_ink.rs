@@ -122,14 +122,14 @@ fn empty_with_explains_deletion_and_exclusions_count_only_kept_hits() {
     );
     assert!(row(&grid, first + 1).contains("foo→bar two"));
     assert!(row(&grid, 29)
-        .contains("enter review 1   tab field   ctrl-x leave out hit   ctrl-d file   esc keys"));
+        .contains("enter review 1   tab field   ctrl-x leave out hit   ctrl-d file   esc close"));
     editor.feed(Key::CtrlD);
     let grid = draw(&mut editor, 100, 30);
     assert!(row(&grid, 0).contains("0 hits · 0 files · 2 left out"));
     assert!(row(&grid, first + 1).trim_end().ends_with("left out"));
     assert!(!row(&grid, 29).contains("enter review"));
     editor.feed(Key::CtrlD);
-    editor.feed(Key::Esc);
+    editor.feed(Key::Alt('n'));
     let grid = draw(&mut editor, 100, 30);
     assert!(row(&grid, 29).contains("enter review 1"));
     assert!(row(&grid, 29).contains("esc close"));

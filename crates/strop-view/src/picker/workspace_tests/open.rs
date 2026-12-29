@@ -30,9 +30,9 @@ fn both_lists_preview_the_live_text_at_the_remembered_line() {
             let grid = frame_string(&mut editor, width, 24).unwrap();
             let rows: Vec<_> = grid.lines().collect();
             let layout = editor.prepared_view().picker.unwrap().layout;
-            assert_eq!(layout.list.y, 3);
-            assert_eq!(rows[2], "─".repeat(usize::from(width)));
-            let selected: String = rows[3]
+            assert_eq!(layout.list.y, 2);
+            assert!(layout.rule.is_none());
+            let selected: String = rows[2]
                 .chars()
                 .take(usize::from(layout.list.width))
                 .collect();
@@ -44,7 +44,7 @@ fn both_lists_preview_the_live_text_at_the_remembered_line() {
             if listing == Listing::Buffers {
                 assert!(rows[0].ends_with("2 open  "), "{grid}");
                 assert!(selected.ends_with("last ●  "), "{grid}");
-                assert!(rows[4].contains("here"), "{grid}");
+                assert!(rows[3].contains("here"), "{grid}");
             } else {
                 assert!(rows[0].ends_with(" 2  "), "{grid}");
                 assert!(selected.ends_with("open · last ●  "), "{grid}");
@@ -90,8 +90,8 @@ fn a_miss_in_buffers_offers_the_same_query_in_files() {
         let grid = frame_string(&mut editor, width, 24).unwrap();
         let rows: Vec<_> = grid.lines().collect();
         assert!(rows[0].ends_with("0 of 2  "), "{grid}");
-        assert_eq!(rows[3].trim_end(), "  no open buffer matches");
-        assert_eq!(rows[5].trim_end(), "  enter  look for edito in all files");
+        assert_eq!(rows[2].trim_end(), "  no open buffer matches");
+        assert_eq!(rows[4].trim_end(), "  enter  look for edito in all files");
         assert!(editor
             .prepared_view()
             .picker

@@ -368,7 +368,7 @@ fn only_here_is_accented() {
                     }
                     marks += 1;
                     let here = if list && y < 29 {
-                        matches!(glyph, "▌" | "▏")
+                        matches!(glyph, "▌" | "▏" | "❯")
                     } else if y == 29 {
                         x > 85 && (glyph == ":" || glyph == " " || glyph.parse::<u8>().is_ok())
                     } else {

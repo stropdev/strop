@@ -1,11 +1,10 @@
- buffers                                3 open  
+ files  open                            3 open  
  ❯ ▏                                            
-────────────────────────────────────────────────
 ▌ remote.md      docs/            :3    last ●  
   statusline.rs  src/render/     :14            
   README.md                       :1      here  
                                                 
-─ docs/remote.md:3 ─────────────────────────────
+─ docs/remote.md:3 ────────────────── 5 lines ──
    1  # Remote                                  
    2                                            
    3  The modeline identifies the endpoint.!    
@@ -15,23 +14,24 @@
                                                 
                                                 
                                                 
- BUFFERS    enter open   ^x close   esc keys    
+                                                
+ BUFFERS    enter open   ^x close   esc close   
 
-  0: 9:#efebe3/#2a2826+b 30:reset/#2a2826 9:#968f85/#2a2826
-  1: 1:reset/#2a2826 2:#efebe3/#2a2826 1:#e8985f/#2a2826 44:reset/#2a2826
-  2: 48:#403d39/#2a2826
-  3: 1:#e8985f/#35322f 1:reset/#35322f 9:#efebe3/#35322f 6:reset/#35322f 5:#d0cabf/#35322f 12:reset/#35322f 2:#d0cabf/#35322f 4:reset/#35322f 6:#d0cabf/#35322f 1:reset/#35322f 1:reset/#2a2826
-  4: 2:reset/#2a2826 13:#efebe3/#2a2826 2:reset/#2a2826 11:#d0cabf/#2a2826 5:reset/#2a2826 3:#d0cabf/#2a2826 12:reset/#2a2826
-  5: 2:reset/#2a2826 9:#efebe3/#2a2826 23:reset/#2a2826 2:#d0cabf/#2a2826 6:reset/#2a2826 4:#d0cabf/#2a2826 2:reset/#2a2826
-  6: 48:reset/#2a2826
-  7: 2:#403d39/#2a2826 5:#d0cabf/#2a2826 9:#efebe3/#2a2826+b 3:#d0cabf/#2a2826 29:#403d39/#2a2826
-  8: 1:reset/#2a2826 5:#968f85/#2a2826 8:#efebe3/#2a2826+b 34:reset/#2a2826
-  9: 1:reset/#2a2826 5:#968f85/#2a2826 42:reset/#2a2826
- 10: 1:reset/#35322f 5:#efebe3/#35322f+b 38:#efebe3/#35322f 4:reset/#2a2826
- 11: 1:reset/#2a2826 5:#968f85/#2a2826 42:reset/#2a2826
- 12: 1:reset/#2a2826 5:#968f85/#2a2826 34:#efebe3/#2a2826 8:reset/#2a2826
+  0: 1:reset/#2a2826 5:#968f85/#2a2826 2:reset/#2a2826 4:#efebe3/#2a2826+b+u 27:reset/#2a2826 9:#968f85/#2a2826
+  1: 1:reset/#35322f 1:#e8985f/#35322f+b 1:#efebe3/#35322f 1:#e8985f/#35322f 44:reset/#35322f
+  2: 1:#e8985f/#35322f 1:reset/#35322f 9:#efebe3/#35322f 6:reset/#35322f 5:#d0cabf/#35322f 12:reset/#35322f 2:#d0cabf/#35322f 4:reset/#35322f 6:#d0cabf/#35322f 1:reset/#35322f 1:reset/#2a2826
+  3: 2:reset/#2a2826 13:#efebe3/#2a2826 2:reset/#2a2826 11:#d0cabf/#2a2826 5:reset/#2a2826 3:#d0cabf/#2a2826 12:reset/#2a2826
+  4: 2:reset/#2a2826 9:#efebe3/#2a2826 23:reset/#2a2826 2:#d0cabf/#2a2826 6:reset/#2a2826 4:#d0cabf/#2a2826 2:reset/#2a2826
+  5: 48:reset/#2a2826
+  6: 2:#403d39/#2a2826 5:#d0cabf/#2a2826 9:#efebe3/#2a2826+b 3:#d0cabf/#2a2826 18:#403d39/#2a2826 9:#968f85/#2a2826 2:#403d39/#2a2826
+  7: 1:reset/#2a2826 5:#968f85/#2a2826 8:#efebe3/#2a2826+b 34:reset/#2a2826
+  8: 1:reset/#2a2826 5:#968f85/#2a2826 42:reset/#2a2826
+  9: 1:reset/#35322f 5:#efebe3/#35322f+b 38:#efebe3/#35322f 4:reset/#2a2826
+ 10: 1:reset/#2a2826 5:#968f85/#2a2826 42:reset/#2a2826
+ 11: 1:reset/#2a2826 5:#968f85/#2a2826 34:#efebe3/#2a2826 8:reset/#2a2826
+ 12: 48:reset/#2a2826
  13: 48:reset/#2a2826
  14: 48:reset/#2a2826
  15: 48:reset/#2a2826
  16: 48:reset/#2a2826
- 17: 10:#1f130b/#b5decc+b 2:reset/#2a2826 5:#efebe3/#2a2826+b 1:reset/#2a2826 4:#968f85/#2a2826 3:reset/#2a2826 2:#efebe3/#2a2826+b 1:reset/#2a2826 5:#968f85/#2a2826 3:reset/#2a2826 3:#efebe3/#2a2826+b 1:reset/#2a2826 4:#968f85/#2a2826 4:reset/#2a2826
+ 17: 10:#1f130b/#b5decc+b 2:reset/#2a2826 5:#efebe3/#2a2826+b 1:reset/#2a2826 4:#968f85/#2a2826 3:reset/#2a2826 2:#efebe3/#2a2826+b 1:reset/#2a2826 5:#968f85/#2a2826 3:reset/#2a2826 3:#efebe3/#2a2826+b 1:reset/#2a2826 5:#968f85/#2a2826 3:reset/#2a2826

@@ -37,7 +37,7 @@
   origin/fix/blame-gutter                                                                                                                   
   origin/main                                                                                                                               
   new branch from the typed name                                                                                                            
- BRANCHES   enter switch   ↑↓ move   ctrl-c close   esc keys                                                                                
+ BRANCHES   enter switch   ↑↓ move   ctrl-c close   esc close                                                                               
 
   0: 1:#aaaba2/#f3f0e8+b 5:#c6a28b/#f3f0e8 5:#949590/#f3f0e8 1:#a2ac93/#f3f0e8 127:#f3f0e8/#f3f0e8 1:reset/reset
   1: 1:#aaaba2/#f7f4ed+b 5:#aaaba2/#f7f4ed 5:#949590/#f7f4ed 1:#a2ac93/#f7f4ed 127:reset/#f7f4ed 1:reset/reset
@@ -78,4 +78,4 @@
  36: 2:reset/#efebe1 23:#424943/#efebe1 115:reset/#efebe1
  37: 2:reset/#efebe1 11:#424943/#efebe1 127:reset/#efebe1
  38: 2:reset/#efebe1 30:#424943/#efebe1 108:reset/#efebe1
- 39: 10:#ffffff/#28583f+b 2:reset/#efebe1 5:#1d2320/#efebe1+b 1:reset/#efebe1 6:#4e5448/#efebe1 3:reset/#efebe1 2:#1d2320/#efebe1+b 1:reset/#efebe1 4:#4e5448/#efebe1 3:reset/#efebe1 6:#1d2320/#efebe1+b 1:reset/#efebe1 5:#4e5448/#efebe1 3:reset/#efebe1 3:#1d2320/#efebe1+b 1:reset/#efebe1 4:#4e5448/#efebe1 80:reset/#efebe1
+ 39: 10:#ffffff/#28583f+b 2:reset/#efebe1 5:#1d2320/#efebe1+b 1:reset/#efebe1 6:#4e5448/#efebe1 3:reset/#efebe1 2:#1d2320/#efebe1+b 1:reset/#efebe1 4:#4e5448/#efebe1 3:reset/#efebe1 6:#1d2320/#efebe1+b 1:reset/#efebe1 5:#4e5448/#efebe1 3:reset/#efebe1 3:#1d2320/#efebe1+b 1:reset/#efebe1 5:#4e5448/#efebe1 79:reset/#efebe1

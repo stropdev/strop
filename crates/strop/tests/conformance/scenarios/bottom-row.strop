@@ -18,5 +18,5 @@ keys :theme<cr>
 resize 80 24
 settle
 frame
-keys <esc>
+keys <a-n>
 frame

@@ -5,7 +5,7 @@ kind:fn language:rust path:src/ glob:"**/*.rs"
   impl    impl Modeline                                                    :14  
   meth    gather                                                           :15  
                                                                                 
-─ src/render/statusline.rs:8 ───────────────────────────────────────────────────
+─ src/render/statusline.rs:8 ─────────────────────────────────────── 20 lines ──
    3  //! Every width is a display cell, never a character.                     
    4                                                                            
    5  use std::path::Path;                                                      
@@ -21,7 +21,7 @@ kind:fn language:rust path:src/ glob:"**/*.rs"
   15      fn gather(path: &Path, line: usize) -> Self {                         
   16          let chip = format!(" {} ", "NORMAL");                             
   17          // the filename must survive truncation                           
- SYMBOLS    enter open   alt-v right   alt-s below   ^c close   esc keys        
+ SYMBOLS    enter open   alt-v right   alt-s below   ^c close   esc close       
 
   0: 9:#1d2320/#efebe1+b 67:reset/#efebe1 4:#4e5448/#efebe1
   1: 1:reset/#efebe1 2:#1d2320/#efebe1 1:#8d3f16/#efebe1 76:reset/#efebe1
@@ -30,7 +30,7 @@ kind:fn language:rust path:src/ glob:"**/*.rs"
   4: 1:reset/#efebe1 9:#0d5c74/#efebe1 13:#1d2320/#efebe1 52:reset/#efebe1 3:#424943/#efebe1 2:reset/#efebe1
   5: 1:reset/#efebe1 15:#1d2320/#efebe1 59:reset/#efebe1 3:#424943/#efebe1 2:reset/#efebe1
   6: 80:reset/#efebe1
-  7: 2:#d9d5ca/#efebe1 11:#424943/#efebe1 13:#1d2320/#efebe1+b 3:#424943/#efebe1 51:#d9d5ca/#efebe1
+  7: 2:#d9d5ca/#efebe1 11:#424943/#efebe1 13:#1d2320/#efebe1+b 3:#424943/#efebe1 39:#d9d5ca/#efebe1 10:#4e5448/#efebe1 2:#d9d5ca/#efebe1
   8: 1:reset/#efebe1 5:#4e5448/#efebe1 53:#4e5448/#efebe1+i 21:reset/#efebe1
   9: 1:reset/#efebe1 5:#4e5448/#efebe1 74:reset/#efebe1
  10: 1:reset/#efebe1 5:#4e5448/#efebe1 3:#064f6e/#efebe1 1:#1d2320/#efebe1 3:#0d5c74/#efebe1 2:#424943/#efebe1 4:#1d2320/#efebe1 2:#424943/#efebe1 4:#0d5c74/#efebe1 1:#424943/#efebe1 54:reset/#efebe1
@@ -46,4 +46,4 @@ kind:fn language:rust path:src/ glob:"**/*.rs"
  20: 1:reset/#efebe1 5:#4e5448/#efebe1 4:#1d2320/#efebe1 2:#064f6e/#efebe1 1:#1d2320/#efebe1 6:#1d2320/#efebe1+b 1:#424943/#efebe1 4:#1d2320/#efebe1 1:#424943/#efebe1 1:#1d2320/#efebe1 1:#424943/#efebe1 4:#0d5c74/#efebe1 1:#424943/#efebe1 5:#1d2320/#efebe1 1:#424943/#efebe1 1:#1d2320/#efebe1 5:#0d5c74/#efebe1 1:#424943/#efebe1 1:#1d2320/#efebe1 2:#424943/#efebe1 1:#1d2320/#efebe1 4:#0d5c74/#efebe1 1:#1d2320/#efebe1 1:#424943/#efebe1 25:reset/#efebe1
  21: 1:reset/#efebe1 5:#4e5448/#efebe1 8:#1d2320/#efebe1 3:#064f6e/#efebe1 6:#1d2320/#efebe1 1:#424943/#efebe1 7:#1d2320/#efebe1 2:#424943/#efebe1 6:#3d5626/#efebe1 1:#424943/#efebe1 1:#1d2320/#efebe1 8:#3d5626/#efebe1 2:#424943/#efebe1 29:reset/#efebe1
  22: 1:reset/#efebe1 5:#4e5448/#efebe1 8:#1d2320/#efebe1 39:#4e5448/#efebe1+i 27:reset/#efebe1
- 23: 10:#ffffff/#28583f+b 2:reset/#efebe1 5:#1d2320/#efebe1+b 1:reset/#efebe1 4:#4e5448/#efebe1 3:reset/#efebe1 5:#1d2320/#efebe1+b 1:reset/#efebe1 5:#4e5448/#efebe1 3:reset/#efebe1 5:#1d2320/#efebe1+b 1:reset/#efebe1 5:#4e5448/#efebe1 3:reset/#efebe1 2:#1d2320/#efebe1+b 1:reset/#efebe1 5:#4e5448/#efebe1 3:reset/#efebe1 3:#1d2320/#efebe1+b 1:reset/#efebe1 4:#4e5448/#efebe1 8:reset/#efebe1
+ 23: 10:#ffffff/#28583f+b 2:reset/#efebe1 5:#1d2320/#efebe1+b 1:reset/#efebe1 4:#4e5448/#efebe1 3:reset/#efebe1 5:#1d2320/#efebe1+b 1:reset/#efebe1 5:#4e5448/#efebe1 3:reset/#efebe1 5:#1d2320/#efebe1+b 1:reset/#efebe1 5:#4e5448/#efebe1 3:reset/#efebe1 2:#1d2320/#efebe1+b 1:reset/#efebe1 5:#4e5448/#efebe1 3:reset/#efebe1 3:#1d2320/#efebe1+b 1:reset/#efebe1 5:#4e5448/#efebe1 7:reset/#efebe1

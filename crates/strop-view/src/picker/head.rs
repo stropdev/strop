@@ -12,7 +12,7 @@ use strop_picker::{Field, Kind};
 
 use super::count_note;
 use crate::field::{project, FieldInk};
-use crate::style::Tokens;
+use crate::style::{AccentRole, Tokens};
 
 pub(super) fn rule(frame: &mut Frame, area: Rect, t: &Tokens) {
     for x in area.x..area.right() {
@@ -33,7 +33,46 @@ fn title(frame: &mut Frame, t: &Tokens, glue: &PickerView<'_>, area: Rect, docke
     let room = area.width.saturating_sub(reserve);
     let start = if docked { 1 } else { 0 };
     let mut left = area.x;
-    if room > 3 {
+    if !docked && matches!(p.kind, Kind::Files | Kind::Buffers) && room > 12 {
+        // V2-02 (#1190): unified scope bar (`files` / `open`, toggled via Tab).
+        let files_active = p.kind == Kind::Files;
+        let active_style = Style::default()
+            .fg(t.text)
+            .add_modifier(Modifier::BOLD | Modifier::UNDERLINED);
+        let quiet_style = Style::default().fg(t.muted);
+        let line = Line::from(vec![
+            Span::raw(" "),
+            Span::styled(
+                "files",
+                if files_active {
+                    active_style
+                } else {
+                    quiet_style
+                },
+            ),
+            Span::raw("  "),
+            Span::styled(
+                "open",
+                if files_active {
+                    quiet_style
+                } else {
+                    active_style
+                },
+            ),
+            Span::raw(" "),
+        ]);
+        left = area
+            .x
+            .saturating_add(u16::try_from(line.width()).unwrap_or(room));
+        frame.render_widget(
+            Paragraph::new(line),
+            Rect {
+                x: area.x,
+                width: room,
+                ..area
+            },
+        );
+    } else if room > 3 {
         let title = clip_end(title, usize::from(room.saturating_sub(3)));
         let line = Line::from(Span::styled(
             format!(" {title} "),
@@ -83,6 +122,87 @@ fn title(frame: &mut Frame, t: &Tokens, glue: &PickerView<'_>, area: Rect, docke
     }
 }
 
+fn render_tonal_well(
+    frame: &mut Frame,
+    t: &Tokens,
+    p: &strop_picker::Picker,
+    mut line: Line<'_>,
+    field_rect: Rect,
+    inset: u16,
+) {
+    if let Some(first) = line.spans.first_mut() {
+        first.style = if p.input_normal() {
+            Style::default().fg(t.muted).add_modifier(Modifier::BOLD)
+        } else {
+            t.here(AccentRole::Caret).add_modifier(Modifier::BOLD)
+        };
+    }
+    if inset > 0 {
+        line.spans.insert(0, Span::raw(" "));
+    }
+    frame.render_widget(
+        Paragraph::new(line).style(Style::default().bg(t.raised)),
+        field_rect,
+    );
+    if p.input.text().is_empty() && !p.kind.schema().is_plain() {
+        let raw_hint = p.kind.schema().hint();
+        let hint = raw_hint.trim();
+        let hint_w = strop_paint::clip::width(hint);
+        let used = usize::from(inset).saturating_add(4);
+        if usize::from(field_rect.width) > used.saturating_add(hint_w).saturating_add(4) {
+            let hint_cells = u16::try_from(hint_w).unwrap_or(0);
+            let hint_x = field_rect
+                .right()
+                .saturating_sub(hint_cells.saturating_add(2));
+            frame.render_widget(
+                Paragraph::new(Span::styled(
+                    hint,
+                    Style::default()
+                        .fg(t.muted)
+                        .bg(t.raised)
+                        .add_modifier(Modifier::ITALIC),
+                )),
+                Rect::new(hint_x, field_rect.y, hint_cells, 1),
+            );
+        }
+    }
+}
+
+fn render_rule(
+    frame: &mut Frame,
+    t: &Tokens,
+    glue: &PickerView<'_>,
+    area: Rect,
+    marked: Option<(u16, u16)>,
+) {
+    let p = glue.picker;
+    if let (true, Some((column, width)), Some(message)) =
+        (glue.query_diagnosed, marked, p.error.as_ref())
+    {
+        frame.render_widget(
+            Paragraph::new(super::diagnostic_line(t, column, width, message)),
+            area,
+        );
+    } else if !glue.status_row.is_empty() {
+        let status = strop_core::layout::printable_text(glue.status_row);
+        frame.render_widget(
+            Paragraph::new(status.into_owned()).style(Style::default().fg(t.muted)),
+            area,
+        );
+    } else if !matches!(p.kind, Kind::Files | Kind::Buffers)
+        && p.input.text().is_empty()
+        && !p.rows.is_empty()
+        && !p.kind.schema().is_plain()
+    {
+        frame.render_widget(
+            Paragraph::new(p.kind.schema().hint()).style(Style::default().fg(t.muted)),
+            area,
+        );
+    } else {
+        rule(frame, area, t);
+    }
+}
+
 pub(super) fn render(
     frame: &mut Frame,
     t: &Tokens,
@@ -115,6 +235,7 @@ pub(super) fn render(
     let glyph = if p.input_normal() { "▮" } else { "❯" };
     let inset = u16::from(fields.width > 1);
     let width = fields.width.saturating_sub(inset);
+    let tonal_well = !layout.docked && matches!(p.kind, Kind::Files | Kind::Buffers);
     let mut marked = None;
     for row in 0..fields.height {
         let with = if both { row == 1 } else { with_active };
@@ -152,46 +273,23 @@ pub(super) fn render(
                 ));
             }
         }
-        if inset > 0 {
-            line.spans.insert(0, Span::raw(" "));
+        let field_rect = Rect::new(fields.x, y, fields.width, 1);
+        if tonal_well {
+            render_tonal_well(frame, t, p, line, field_rect, inset);
+        } else {
+            if inset > 0 {
+                line.spans.insert(0, Span::raw(" "));
+            }
+            if layout.docked {
+                line.spans.push(Span::raw(" "));
+            }
+            frame.render_widget(Paragraph::new(line), field_rect);
         }
-        if layout.docked {
-            line.spans.push(Span::raw(" "));
-        }
-        frame.render_widget(
-            Paragraph::new(line),
-            Rect::new(fields.x, y, fields.width, 1),
-        );
         if let Some(column) = field.cursor.filter(|column| *column < width) {
             crate::place_cursor(frame, placed, (x.saturating_add(column), y));
         }
     }
-    let Some(area) = layout.rule.map(crate::from_cells) else {
-        return;
-    };
-    if let (true, Some((column, width)), Some(message)) =
-        (glue.query_diagnosed, marked, p.error.as_ref())
-    {
-        frame.render_widget(
-            Paragraph::new(super::diagnostic_line(t, column, width, message)),
-            area,
-        );
-    } else if !glue.status_row.is_empty() {
-        let status = strop_core::layout::printable_text(glue.status_row);
-        frame.render_widget(
-            Paragraph::new(status.into_owned()).style(Style::default().fg(t.muted)),
-            area,
-        );
-    } else if !matches!(p.kind, Kind::Files | Kind::Buffers)
-        && p.input.text().is_empty()
-        && !p.rows.is_empty()
-        && !p.kind.schema().is_plain()
-    {
-        frame.render_widget(
-            Paragraph::new(p.kind.schema().hint()).style(Style::default().fg(t.muted)),
-            area,
-        );
-    } else {
-        rule(frame, area, t);
+    if let Some(area) = layout.rule.map(crate::from_cells) {
+        render_rule(frame, t, glue, area, marked);
     }
 }

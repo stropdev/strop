@@ -174,7 +174,7 @@ fn stale_picker_terminal_cannot_end_recorded_new_query() {
 fn recorded_picker_field_dw_replays() {
     let mut editor = fixture();
     keys(&mut editor, " /one two");
-    keys(&mut editor, "<esc>");
+    keys(&mut editor, "<a-n>");
     keys(&mut editor, "0dw");
     let live = editor
         .picker

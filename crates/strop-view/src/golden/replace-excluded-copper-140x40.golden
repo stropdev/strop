@@ -2,7 +2,7 @@
  ❯ Find  modeline                                                                                                                           
  ❯ With  status▏                                                                                                                            
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
- docs/remote.md                                                           2  │ docs/remote.md:3                                             
+ docs/remote.md                                                           2  │ docs/remote.md:3                                   5 lines   
 ▌    3  The modeline identifies the endpoint.                      left out  │   1  # Remote                                                
      5  The modeline→status names the fixed root.                            │   2                                                          
  src/render/statusline.rs                                                 3  │▌  3  The modeline identifies the endpoint.                   
@@ -37,13 +37,13 @@
                                                                              │                                                              
                                                                              │                                                              
                                                                              │                                                              
-  SEARCH    enter review 4   tab field   ctrl-x leave out hit   ctrl-d file   esc keys                                                      
+  SEARCH    enter review 4   tab field   ctrl-x leave out hit   ctrl-d file   esc close                                                     
 
   0: 8:#efebe3/#2a2826+b 100:reset/#2a2826 32:#968f85/#2a2826
   1: 1:reset/#2a2826 8:#968f85/#2a2826 8:#efebe3/#2a2826 123:reset/#2a2826
   2: 1:reset/#2a2826 14:#efebe3/#2a2826 1:#e8985f/#2a2826 124:reset/#2a2826
   3: 140:#403d39/#2a2826
-  4: 6:#968f85/#2a2826 9:#efebe3/#2a2826+b 60:#968f85/#2a2826 2:reset/#2a2826 1:#403d39/#2a2826 1:reset/#2a2826 5:#d0cabf/#2a2826 9:#efebe3/#2a2826+b 3:#d0cabf/#2a2826 44:reset/#2a2826
+  4: 6:#968f85/#2a2826 9:#efebe3/#2a2826+b 60:#968f85/#2a2826 2:reset/#2a2826 1:#403d39/#2a2826 1:reset/#2a2826 5:#d0cabf/#2a2826 9:#efebe3/#2a2826+b 3:#d0cabf/#2a2826 33:reset/#2a2826 9:#968f85/#2a2826 2:reset/#2a2826
   5: 1:#e8985f/#35322f 66:#efebe3/#35322f 8:#efebe3/#35322f+i 1:reset/#35322f 1:reset/#2a2826 1:#403d39/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 8:#efebe3/#2a2826 48:reset/#2a2826
   6: 1:reset/#2a2826 7:#968f85/#2a2826 4:#efebe3/#2a2826 8:#f0a08c/#3f2a24 1:#968f85/#2a2826 6:#a4d3bd/#2f4f45+b 22:#efebe3/#2a2826 28:reset/#2a2826 1:#403d39/#2a2826 1:reset/#2a2826 5:#968f85/#2a2826 56:reset/#2a2826
   7: 12:#968f85/#2a2826 13:#efebe3/#2a2826+b 50:#968f85/#2a2826 2:reset/#2a2826 1:#403d39/#2a2826 1:#e8985f/#35322f 5:#efebe3/#35322f+b 4:#efebe3/#35322f 8:#efebe3/#35322f+b 25:#efebe3/#35322f 19:reset/#2a2826
@@ -78,4 +78,4 @@
  36: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
  37: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
  38: 77:reset/#2a2826 1:#403d39/#2a2826 62:reset/#2a2826
- 39: 10:#1f130b/#b5decc+b 2:reset/#2a2826 5:#efebe3/#2a2826+b 1:reset/#2a2826 8:#968f85/#2a2826 3:reset/#2a2826 3:#efebe3/#2a2826+b 1:reset/#2a2826 5:#968f85/#2a2826 3:reset/#2a2826 6:#efebe3/#2a2826+b 1:reset/#2a2826 13:#968f85/#2a2826 3:reset/#2a2826 6:#efebe3/#2a2826+b 1:reset/#2a2826 4:#968f85/#2a2826 3:reset/#2a2826 3:#efebe3/#2a2826+b 1:reset/#2a2826 4:#968f85/#2a2826 54:reset/#2a2826
+ 39: 10:#1f130b/#b5decc+b 2:reset/#2a2826 5:#efebe3/#2a2826+b 1:reset/#2a2826 8:#968f85/#2a2826 3:reset/#2a2826 3:#efebe3/#2a2826+b 1:reset/#2a2826 5:#968f85/#2a2826 3:reset/#2a2826 6:#efebe3/#2a2826+b 1:reset/#2a2826 13:#968f85/#2a2826 3:reset/#2a2826 6:#efebe3/#2a2826+b 1:reset/#2a2826 4:#968f85/#2a2826 3:reset/#2a2826 3:#efebe3/#2a2826+b 1:reset/#2a2826 5:#968f85/#2a2826 53:reset/#2a2826

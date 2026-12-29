@@ -319,7 +319,7 @@ fn rg_error_is_sticky_in_the_card() {
         .expect("query error captured");
     // navigation, not a query edit: the error survives (a query
     // edit clears it — the new search might be valid)
-    e.feed(Key::Esc); // field normal mode
+    e.feed(Key::Alt('n')); // field normal mode
     e.feed(Key::Char('j'));
     let frame = crate::frame_string(&mut e, 80, 20).unwrap();
     assert!(

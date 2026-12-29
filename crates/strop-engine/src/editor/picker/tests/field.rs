@@ -5,23 +5,41 @@ use super::super::*;
 use strop_core::Buffer;
 
 #[test]
+fn single_esc_closes_picker_immediately_and_tab_switches_scope() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("alpha.rs"), "fn alpha() {}\n").unwrap();
+    let mut e = Editor::new_in(Buffer::from_text("x\n"), dir.path().to_path_buf());
+    e.open_picker(strop_picker::Listing::Files);
+    e.feed_text("alp");
+    assert_eq!(e.picker.as_ref().unwrap().picker.kind, Kind::Files);
+    e.feed(strop_core::frontend_input::Key::Tab);
+    assert_eq!(e.picker.as_ref().unwrap().picker.kind, Kind::Buffers);
+    assert_eq!(e.picker.as_ref().unwrap().picker.input.text(), "alp");
+    e.feed(strop_core::frontend_input::Key::Tab);
+    assert_eq!(e.picker.as_ref().unwrap().picker.kind, Kind::Files);
+    assert_eq!(e.picker.as_ref().unwrap().picker.input.text(), "alp");
+    e.feed(strop_core::frontend_input::Key::Esc);
+    assert!(!e.picker_open(), "single Esc closes picker immediately");
+}
+
+#[test]
 fn picker_field_is_modal() {
-    // rootle's input boxes: Esc enters normal mode on the field,
-    // keys edit the query, i returns to insert, Esc closes
+    // V2-02 (#1190): Alt-N enters normal mode on the field, keys edit the
+    // query, i returns to insert, and single Esc closes immediately.
     let mut e = Editor::new(Buffer::from_text("x\n"));
     e.open_picker(strop_picker::Listing::Files);
     e.feed_text("main");
-    e.feed(strop_core::frontend_input::Key::Esc);
-    assert!(e.picker_open(), "esc once: picker stays open");
+    e.feed(strop_core::frontend_input::Key::Alt('n'));
+    assert!(e.picker_open(), "Alt-N: picker stays open in normal mode");
     e.feed_text("0x"); // to 0, delete 'm'
     assert_eq!(e.picker.as_ref().unwrap().picker.input.text(), "ain");
     e.feed(strop_core::frontend_input::Key::Esc);
-    assert!(!e.picker_open(), "esc twice closes");
+    assert!(!e.picker_open(), "Esc closes");
 }
 
 #[test]
 fn picker_normal_mode_jk_walk_results() {
-    // Esc into the field's normal mode; j/k move the selection,
+    // Alt-N into the field's normal mode; j/k move the selection,
     // not the text caret (user report: only Tab/arrows navigated)
     let dir = tempfile::tempdir().unwrap();
     let mut e = Editor::new(Buffer::from_text("x\n"));
@@ -33,7 +51,7 @@ fn picker_normal_mode_jk_walk_results() {
     e.wait_picker();
     let sel = |e: &Editor| e.picker.as_ref().unwrap().picker.selected;
     assert_eq!(sel(&e), 0, "the alternate buffer leads");
-    e.feed(strop_core::frontend_input::Key::Esc); // normal mode on the field
+    e.feed(strop_core::frontend_input::Key::Alt('n')); // normal mode on the field
     e.feed_text("jj");
     assert_eq!(sel(&e), 2, "j moved the selection down twice");
     e.feed_text("k");
@@ -47,13 +65,13 @@ fn picker_normal_mode_jk_walk_results() {
     );
 }
 
-/// A query typed, Esc'd into normal mode, then edited with the
+/// A query typed, Alt-N'd into normal mode, then edited with the
 /// given keys: (final field text, still-normal?).
 fn field_after(query: &str, keys: &str) -> (String, bool) {
     let mut e = Editor::new(Buffer::from_text("x\n"));
     e.open_picker(strop_picker::Listing::Files);
     e.feed_text(query);
-    e.feed(strop_core::frontend_input::Key::Esc);
+    e.feed(strop_core::frontend_input::Key::Alt('n'));
     e.feed_text(keys);
     let picker = &e.picker.as_ref().unwrap().picker;
     (picker.input.text().to_string(), picker.input_normal())
@@ -83,7 +101,7 @@ fn picker_field_refusals_are_surfaced_never_swallowed() {
     let mut e = Editor::new(Buffer::from_text("x\n"));
     e.open_picker(strop_picker::Listing::Files);
     e.feed_text("main");
-    e.feed(strop_core::frontend_input::Key::Esc);
+    e.feed(strop_core::frontend_input::Key::Alt('n'));
     e.feed_text("qa"); // macros belong to the document surface
     assert!(e.message.contains("record macro"), "{}", e.message);
     e.feed_text("md\"");
@@ -147,7 +165,7 @@ fn paste_into_picker_edits_the_field_not_the_document() {
     assert_eq!(e.picker.as_ref().unwrap().picker.input.text(), "ma__in");
     // paste works in the field's normal mode too (the ex line's
     // pending reducer pastes the same way)
-    e.feed(strop_core::frontend_input::Key::Esc);
+    e.feed(strop_core::frontend_input::Key::Alt('n'));
     e.feed_text("0");
     e.paste_bracketed("#");
     assert_eq!(e.picker.as_ref().unwrap().picker.input.text(), "#ma__in");

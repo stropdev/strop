@@ -363,8 +363,11 @@ fn alt_h_and_alt_i_toggle_hidden_and_ignored_files_in_the_finder() {
     editor.wait_picker();
     assert_eq!(editor.picker.as_ref().unwrap().status_row, "");
     // the finder has no expression: its other chords stay Escape + letter
+    // (single Escape closes the picker without toggling expression modes)
     editor.handle_frontend_input(alt('c'));
-    assert!(editor.picker.as_ref().unwrap().picker.input_normal());
+    assert!(!editor.picker_open());
+    editor.open_picker(strop_picker::Listing::Files);
+    editor.wait_picker();
     assert_eq!(editor.picker.as_ref().unwrap().status_row, "");
 }
 
@@ -464,4 +467,31 @@ fn a_toggle_supersedes_the_running_search_and_the_new_one_settles() {
     assert!(editor.picker.as_ref().unwrap().picker.streaming);
     editor.wait_picker();
     assert_eq!(editor.picker.as_ref().unwrap().picker.rows.len(), 1);
+}
+
+#[test]
+fn tab_toggles_between_files_and_buffers_preserving_query() {
+    let (_dir, mut editor) = project(&["src/main.rs", "src/lib.rs"]);
+    editor
+        .open_fixture(&editor.cwd.join("src/main.rs"))
+        .unwrap();
+    editor.open_picker(strop_picker::Listing::Files);
+    editor.wait_picker();
+    editor.paste_bracketed("main");
+    editor.wait_picker();
+    assert_eq!(
+        editor.picker.as_ref().unwrap().picker.kind,
+        strop_picker::Kind::Files
+    );
+    editor.feed(Key::Tab);
+    editor.wait_picker();
+    let glue = editor.picker.as_ref().unwrap();
+    assert_eq!(glue.picker.kind, strop_picker::Kind::Buffers);
+    assert_eq!(glue.picker.input.text(), "main");
+    assert_eq!(rows(&editor), ["src/main.rs"]);
+    editor.feed(Key::Backtab);
+    editor.wait_picker();
+    let glue = editor.picker.as_ref().unwrap();
+    assert_eq!(glue.picker.kind, strop_picker::Kind::Files);
+    assert_eq!(glue.picker.input.text(), "main");
 }

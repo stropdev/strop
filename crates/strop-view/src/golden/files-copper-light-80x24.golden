@@ -1,10 +1,9 @@
- files                                                                  2 of 4  
+ files  open                                                            2 of 4  
  ❯ mod▏                                                                         
-────────────────────────────────────────────────────────────────────────────────
 ▌ mod.rs     src/render/                                                        
   remote.md  docs/                                                              
                                                                                 
-─ src/render/mod.rs ────────────────────────────────────────────────────────────
+─ src/render/mod.rs ───────────────────────────────────────────────── 6 lines ──
    1  //! Rendering root.                                                       
    2  pub mod statusline;                                                       
    3                                                                            
@@ -21,21 +20,22 @@
                                                                                 
                                                                                 
                                                                                 
-  FILES     enter open   alt-v right   alt-s below   ^c close   esc keys        
+                                                                                
+  FILES     enter open   alt-v right   alt-s below   ^c close   esc close       
 
-  0: 7:#1d2320/#efebe1+b 64:reset/#efebe1 9:#4e5448/#efebe1
-  1: 1:reset/#efebe1 5:#1d2320/#efebe1 1:#8d3f16/#efebe1 73:reset/#efebe1
-  2: 80:#d9d5ca/#efebe1
-  3: 1:#8d3f16/#e2ddd1 1:reset/#e2ddd1 3:#1d2320/#e2ddd1+b 3:#1d2320/#e2ddd1 5:reset/#e2ddd1 11:#424943/#e2ddd1 55:reset/#e2ddd1 1:reset/#efebe1
-  4: 2:reset/#efebe1 2:#1d2320/#efebe1 2:#1d2320/#efebe1+b 4:#1d2320/#efebe1 1:#1d2320/#efebe1+b 2:reset/#efebe1 5:#424943/#efebe1 62:reset/#efebe1
-  5: 80:reset/#efebe1
-  6: 2:#d9d5ca/#efebe1 11:#424943/#efebe1 6:#1d2320/#efebe1+b 1:#424943/#efebe1 60:#d9d5ca/#efebe1
+  0: 1:reset/#efebe1 5:#1d2320/#efebe1+b+u 2:reset/#efebe1 4:#4e5448/#efebe1 59:reset/#efebe1 9:#4e5448/#efebe1
+  1: 1:reset/#e2ddd1 1:#8d3f16/#e2ddd1+b 4:#1d2320/#e2ddd1 1:#8d3f16/#e2ddd1 73:reset/#e2ddd1
+  2: 1:#8d3f16/#e2ddd1 1:reset/#e2ddd1 3:#1d2320/#e2ddd1+b+u 3:#1d2320/#e2ddd1 5:reset/#e2ddd1 11:#424943/#e2ddd1 55:reset/#e2ddd1 1:reset/#efebe1
+  3: 2:reset/#efebe1 2:#1d2320/#efebe1 2:#1d2320/#efebe1+b+u 4:#1d2320/#efebe1 1:#1d2320/#efebe1+b+u 2:reset/#efebe1 5:#424943/#efebe1 62:reset/#efebe1
+  4: 80:reset/#efebe1
+  5: 2:#d9d5ca/#efebe1 11:#424943/#efebe1 6:#1d2320/#efebe1+b 1:#424943/#efebe1 49:#d9d5ca/#efebe1 9:#4e5448/#efebe1 2:#d9d5ca/#efebe1
+  6: 1:reset/#efebe1 5:#4e5448/#efebe1 19:#1d2320/#efebe1 55:reset/#efebe1
   7: 1:reset/#efebe1 5:#4e5448/#efebe1 19:#1d2320/#efebe1 55:reset/#efebe1
-  8: 1:reset/#efebe1 5:#4e5448/#efebe1 19:#1d2320/#efebe1 55:reset/#efebe1
-  9: 1:reset/#efebe1 5:#4e5448/#efebe1 74:reset/#efebe1
- 10: 1:reset/#efebe1 5:#4e5448/#efebe1 17:#1d2320/#efebe1 57:reset/#efebe1
- 11: 1:reset/#efebe1 5:#4e5448/#efebe1 25:#1d2320/#efebe1 49:reset/#efebe1
- 12: 1:reset/#efebe1 5:#4e5448/#efebe1 1:#1d2320/#efebe1 73:reset/#efebe1
+  8: 1:reset/#efebe1 5:#4e5448/#efebe1 74:reset/#efebe1
+  9: 1:reset/#efebe1 5:#4e5448/#efebe1 17:#1d2320/#efebe1 57:reset/#efebe1
+ 10: 1:reset/#efebe1 5:#4e5448/#efebe1 25:#1d2320/#efebe1 49:reset/#efebe1
+ 11: 1:reset/#efebe1 5:#4e5448/#efebe1 1:#1d2320/#efebe1 73:reset/#efebe1
+ 12: 80:reset/#efebe1
  13: 80:reset/#efebe1
  14: 80:reset/#efebe1
  15: 80:reset/#efebe1
@@ -46,4 +46,4 @@
  20: 80:reset/#efebe1
  21: 80:reset/#efebe1
  22: 80:reset/#efebe1
- 23: 10:#ffffff/#28583f+b 2:reset/#efebe1 5:#1d2320/#efebe1+b 1:reset/#efebe1 4:#4e5448/#efebe1 3:reset/#efebe1 5:#1d2320/#efebe1+b 1:reset/#efebe1 5:#4e5448/#efebe1 3:reset/#efebe1 5:#1d2320/#efebe1+b 1:reset/#efebe1 5:#4e5448/#efebe1 3:reset/#efebe1 2:#1d2320/#efebe1+b 1:reset/#efebe1 5:#4e5448/#efebe1 3:reset/#efebe1 3:#1d2320/#efebe1+b 1:reset/#efebe1 4:#4e5448/#efebe1 8:reset/#efebe1
+ 23: 10:#ffffff/#28583f+b 2:reset/#efebe1 5:#1d2320/#efebe1+b 1:reset/#efebe1 4:#4e5448/#efebe1 3:reset/#efebe1 5:#1d2320/#efebe1+b 1:reset/#efebe1 5:#4e5448/#efebe1 3:reset/#efebe1 5:#1d2320/#efebe1+b 1:reset/#efebe1 5:#4e5448/#efebe1 3:reset/#efebe1 2:#1d2320/#efebe1+b 1:reset/#efebe1 5:#4e5448/#efebe1 3:reset/#efebe1 3:#1d2320/#efebe1+b 1:reset/#efebe1 5:#4e5448/#efebe1 7:reset/#efebe1

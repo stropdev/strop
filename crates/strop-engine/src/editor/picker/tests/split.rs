@@ -65,7 +65,7 @@ fn active_buffer_splits_copy_the_live_caret_and_nest_at_the_active_pane() {
     e.wait_picker();
     e.feed_text("<c-v>");
     assert!(e.picker_open());
-    e.feed_text("<esc><a-v>");
+    e.feed_text("<a-n><a-v>");
     assert_split(&e, Axis::Row);
     assert_eq!((e.current(), e.head()), (source, 6));
     e.feed_text("j");
@@ -234,7 +234,7 @@ fn moving_editing_or_closing_takes_back_a_queued_split() {
         e.feed(key);
         e.wait_picker();
         e.wait_io().unwrap();
-        assert_eq!(e.picker_open(), key != Key::CtrlC);
+        assert_eq!(e.picker_open(), !matches!(key, Key::Esc | Key::CtrlC));
         assert_eq!(e.panes().len(), 1);
     }
 }

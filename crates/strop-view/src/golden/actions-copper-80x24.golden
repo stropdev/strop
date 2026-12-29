@@ -21,7 +21,7 @@
 ▌ Remove unused field `chip`                                                    
   Prefix with an underscore: `_chip`                                            
   Allow `dead_code` on this struct                                              
- ACTIONS    enter run   ↑↓ move   ctrl-c close   esc keys                       
+ ACTIONS    enter run   ↑↓ move   ctrl-c close   esc close                      
 
   0: 1:#54504a/#201e1c+b 5:#54504a/#201e1c 51:#54504a/#201e1c+i 22:reset/#201e1c 1:reset/reset
   1: 1:#54504a/#201e1c+b 5:#54504a/#201e1c 3:#54504a/#201e1c+i 70:reset/#201e1c 1:reset/reset
@@ -46,4 +46,4 @@
  20: 1:#e8985f/#35322f 1:reset/#35322f 26:#efebe3/#35322f 51:reset/#35322f 1:reset/#2a2826
  21: 2:reset/#2a2826 34:#d0cabf/#2a2826 44:reset/#2a2826
  22: 2:reset/#2a2826 32:#d0cabf/#2a2826 46:reset/#2a2826
- 23: 10:#1f130b/#b5decc+b 2:reset/#2a2826 5:#efebe3/#2a2826+b 1:reset/#2a2826 3:#968f85/#2a2826 3:reset/#2a2826 2:#efebe3/#2a2826+b 1:reset/#2a2826 4:#968f85/#2a2826 3:reset/#2a2826 6:#efebe3/#2a2826+b 1:reset/#2a2826 5:#968f85/#2a2826 3:reset/#2a2826 3:#efebe3/#2a2826+b 1:reset/#2a2826 4:#968f85/#2a2826 23:reset/#2a2826
+ 23: 10:#1f130b/#b5decc+b 2:reset/#2a2826 5:#efebe3/#2a2826+b 1:reset/#2a2826 3:#968f85/#2a2826 3:reset/#2a2826 2:#efebe3/#2a2826+b 1:reset/#2a2826 4:#968f85/#2a2826 3:reset/#2a2826 6:#efebe3/#2a2826+b 1:reset/#2a2826 5:#968f85/#2a2826 3:reset/#2a2826 3:#efebe3/#2a2826+b 1:reset/#2a2826 5:#968f85/#2a2826 22:reset/#2a2826

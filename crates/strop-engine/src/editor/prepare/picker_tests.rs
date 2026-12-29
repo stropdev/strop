@@ -37,8 +37,8 @@ fn picker(kind: Kind, labels: &[&str]) -> Editor {
 fn streaming_rows_grow_to_the_cap_not_the_length_of_their_labels() {
     let mut editor = picker(Kind::Files, &["sample.rs", "second.rs"]);
     let before = prepare(&mut editor, 100, 30).layout;
-    assert_eq!(before.list, CellRect::new(0, 3, 100, 3));
-    assert_eq!(before.preview_body(), Some(CellRect::new(0, 7, 100, 22)));
+    assert_eq!(before.list, CellRect::new(0, 2, 100, 3));
+    assert_eq!(before.preview_body(), Some(CellRect::new(0, 6, 100, 23)));
     editor.feed(strop_core::frontend_input::Key::Down);
     assert_eq!(prepare(&mut editor, 100, 30).layout, before);
     append(
@@ -49,7 +49,7 @@ fn streaming_rows_grow_to_the_cap_not_the_length_of_their_labels() {
     append(&mut editor, (0..40).map(|index| format!("{index}.rs")));
     assert_eq!(prepare(&mut editor, 100, 30).layout.list.height, 11);
     let wide = prepare(&mut editor, 140, 30).layout;
-    assert_eq!(wide.list, CellRect::new(0, 3, 77, 26));
+    assert_eq!(wide.list, CellRect::new(0, 2, 77, 27));
     assert_eq!(wide.preview.unwrap().1, Side::Right);
 }
 

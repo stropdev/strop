@@ -1,4 +1,4 @@
-# Esc first gives the field its keys, then closes. Ctrl-C closes while typing.
+# Alt-N gives the field its keys, single Esc closes, and Ctrl-C closes while typing (#1190).
 #! file note.txt "original\n"
 #! open note.txt
 #! expect "NORMAL"
@@ -7,7 +7,7 @@ resize 100 24
 keys :theme<cr>
 settle
 frame
-keys <esc>
+keys <a-n>
 frame
 keys <esc>
 frame
