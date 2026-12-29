@@ -9,10 +9,10 @@ publish = false
 [features]
 # Hermetic fixture recorder for the editor's replay regressions; never
 # enabled in production builds.
-test-support = ["strop-trace/test-support"]
+test-support = ["strop-core/test-support"]
 
 [dependencies]
-strop-trace = { path = "../strop-trace" }
+strop-core = { path = "../strop-core" }
 parking_lot = "0.12"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

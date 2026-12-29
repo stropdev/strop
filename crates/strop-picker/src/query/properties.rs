@@ -210,7 +210,9 @@ fn a_qualifier_never_changes_how_bare_words_match() {
                 kind: SymbolKind::Function,
                 path: Some("src/lib.rs".into()),
                 payload: crate::Payload::Grep {
-                    location: strop_workspace::ResourceLocation::local("/w/src/lib.rs".into()),
+                    location: strop_core::workspace::ResourceLocation::local(
+                        "/w/src/lib.rs".into(),
+                    ),
                     line: at + 1,
                     col: 1,
                     match_len: 1,

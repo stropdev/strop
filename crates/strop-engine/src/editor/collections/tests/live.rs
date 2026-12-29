@@ -14,7 +14,7 @@ fn context_merges_preserve_same_line_matches_and_source_position() {
         badge: None,
         text: "hit".into(),
         payload: Payload::Grep {
-            location: strop_workspace::ResourceLocation::local(path.clone()),
+            location: strop_core::workspace::ResourceLocation::local(path.clone()),
             line: 2,
             col: column,
             match_len: 3,
@@ -67,7 +67,7 @@ fn context_expansion_preserves_marks_selections_and_return_points() {
         badge: None,
         text: "needle".into(),
         payload: Payload::Grep {
-            location: strop_workspace::ResourceLocation::local(path),
+            location: strop_core::workspace::ResourceLocation::local(path),
             line: 5,
             col: 1,
             match_len: 6,
@@ -221,7 +221,7 @@ fn gap_fixture(dir: &std::path::Path) -> (Editor, DocumentId, DocumentId) {
             badge: None,
             text: "a first".into(),
             payload: Payload::Grep {
-                location: strop_workspace::ResourceLocation::local(a.clone()),
+                location: strop_core::workspace::ResourceLocation::local(a.clone()),
                 line: 1,
                 col: 1,
                 match_len: 5,
@@ -233,7 +233,7 @@ fn gap_fixture(dir: &std::path::Path) -> (Editor, DocumentId, DocumentId) {
             badge: None,
             text: "a later".into(),
             payload: Payload::Grep {
-                location: strop_workspace::ResourceLocation::local(a.clone()),
+                location: strop_core::workspace::ResourceLocation::local(a.clone()),
                 line: 15,
                 col: 1,
                 match_len: 5,
@@ -245,7 +245,7 @@ fn gap_fixture(dir: &std::path::Path) -> (Editor, DocumentId, DocumentId) {
             badge: None,
             text: "b".into(),
             payload: Payload::Grep {
-                location: strop_workspace::ResourceLocation::local(b),
+                location: strop_core::workspace::ResourceLocation::local(b),
                 line: 1,
                 col: 1,
                 match_len: 4,

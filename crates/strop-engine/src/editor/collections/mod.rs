@@ -24,8 +24,8 @@ pub use write::ExcerptRefusal;
 
 use super::document::Document;
 use super::Editor;
+pub use crate::view::rows::collection::{CollectionRow, CollectionRowInfo};
 use strop_core::id::{BufferRevision, DocumentId};
-pub use strop_paint::rows::collection::{CollectionRow, CollectionRowInfo};
 
 /// One excerpt: a whole-line span of a source document, remapped through
 /// the source's change journal like any other saved anchor.
@@ -118,7 +118,7 @@ pub(crate) struct Collection {
 /// A source location plus the exact search witness when this came from Search.
 #[derive(Debug)]
 pub(crate) struct CollectionHit {
-    location: strop_workspace::ResourceLocation,
+    location: strop_core::workspace::ResourceLocation,
     line: usize,
     span: Option<(usize, usize)>,
     witness: Option<super::picker::ReplacementHit>,
@@ -145,7 +145,11 @@ pub(crate) struct CollectionBuild {
     pub focus_on_ready: bool,
     /// The hit under the picker's bar, as (file, line, column): where the
     /// cursor lands.
-    pub picked: Option<(strop_workspace::ResourceLocation, usize, Option<usize>)>,
+    pub picked: Option<(
+        strop_core::workspace::ResourceLocation,
+        usize,
+        Option<usize>,
+    )>,
 }
 
 /// `1 hit`, `4 hits`: counts are spelled, never `hit(s)` (0097 §3.4).

@@ -9,7 +9,7 @@ use super::*;
 use crate::RemoteError;
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
-use strop_workspace::RemoteFile;
+use strop_core::workspace::RemoteFile;
 use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream};
 
 fn runtime() -> tokio::runtime::Runtime {

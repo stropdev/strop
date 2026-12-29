@@ -354,7 +354,7 @@ impl Editor {
 /// the session stops waiting for it. Free so a caller holding the session can issue one.
 pub(super) fn work_ticket(
     scheduler: &mut crate::effect::Scheduler<crate::editor::events::EngineEvent>,
-    tape: &strop_trace::replay::Tape,
+    tape: &strop_core::trace::replay::Tape,
     operation: &'static str,
 ) -> Result<WorkerId, String> {
     let issued = scheduler

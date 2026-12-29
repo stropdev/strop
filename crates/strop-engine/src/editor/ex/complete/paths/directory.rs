@@ -1,6 +1,6 @@
 //! Directory operands share the existing completion ticket and prompt reducer.
 use super::*;
-use strop_workspace::{Filesystem, ResourceLocation};
+use strop_core::workspace::{Filesystem, ResourceLocation};
 const CANDIDATE_LIMIT: usize = 1024;
 
 pub(super) fn classify(
@@ -27,7 +27,7 @@ pub(super) fn classify(
         let file = RemoteFile::from_path(
             endpoint.clone(),
             location.path.join(
-                strop_workspace::addr::uri::bytes_to_path(bytes)
+                strop_core::workspace::addr::uri::bytes_to_path(bytes)
                     .map_err(|error| error.to_string())?,
             ),
         )
@@ -72,7 +72,9 @@ pub(super) fn run(
     let listed =
         match crate::editor::namespace::list(sources.local, &location, sources.client, cancel) {
             Ok(listed) => listed,
-            Err(error) if error.kind == strop_workspace::operation::FsFailureKind::Cancelled => {
+            Err(error)
+                if error.kind == strop_core::workspace::operation::FsFailureKind::Cancelled =>
+            {
                 return Outcome::Cancelled(CancelReason::OwnerClosed)
             }
             Err(error) => return Outcome::failed(FailureKind::Io, error.to_string()),
@@ -83,14 +85,15 @@ pub(super) fn run(
         if cancel.is_cancelled() {
             return Outcome::Cancelled(CancelReason::OwnerClosed);
         }
-        if !strop_workspace::addr::uri::path_bytes(entry.name.as_path()).starts_with(segment) {
+        if !strop_core::workspace::addr::uri::path_bytes(entry.name.as_path()).starts_with(segment)
+        {
             continue;
         }
         if items.len() == CANDIDATE_LIMIT {
             limited = true;
             break;
         }
-        let directory = entry.observation.kind == strop_workspace::EntryKind::Directory;
+        let directory = entry.observation.kind == strop_core::workspace::EntryKind::Directory;
         // A relative operand completes relatively; a name that cannot be
         // typed plainly keeps the lossless URI.
         let relative = typed

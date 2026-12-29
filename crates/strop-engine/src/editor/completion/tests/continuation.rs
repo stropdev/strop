@@ -23,11 +23,11 @@ fn trigger() -> (tempfile::TempDir, Editor, events::EventReceiver) {
             path: editor.buf().path.clone().unwrap(),
             root: editor.cwd.clone(),
             language: "rust".into(),
-            target: strop_workspace::Filesystem::Local,
+            target: strop_core::workspace::Filesystem::Local,
             revision: editor.buf().revision(),
         },
     );
-    editor.tape = std::rc::Rc::new(strop_trace::replay::Tape::fixture(
+    editor.tape = std::rc::Rc::new(strop_core::trace::replay::Tape::fixture(
         move |operation, args| {
             Ok(match operation {
                 "completion.trigger" => json!(args[1] == "."),
@@ -362,14 +362,16 @@ fn a_late_duplicate_cannot_disown_an_applied_word_preview() {
     editor.feed(Key::Tab);
     let current = session(&editor);
     let plan = acceptance::word(&current.query.context, "push", 0).unwrap();
-    editor.tape = std::rc::Rc::new(strop_trace::replay::Tape::fixture(move |operation, _| {
-        Ok(match operation {
-            "completion.accept.take" => json!(Some(&plan)),
-            "completion.edits" | "analysis.start" => json!({"Ok": null}),
-            "lsp.change" => json!(true),
-            _ => panic!("unexpected native observation: {operation}"),
-        })
-    }));
+    editor.tape = std::rc::Rc::new(strop_core::trace::replay::Tape::fixture(
+        move |operation, _| {
+            Ok(match operation {
+                "completion.accept.take" => json!(Some(&plan)),
+                "completion.edits" | "analysis.start" => json!({"Ok": null}),
+                "lsp.change" => json!(true),
+                _ => panic!("unexpected native observation: {operation}"),
+            })
+        },
+    ));
     publish_tab(&editor);
     editor.handle_completion();
     editor.lsp_sync_changed(); // The session loop syncs after every event.

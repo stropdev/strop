@@ -7,9 +7,9 @@ use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 
 use super::super::events::{Completion, Lane};
+use strop_core::fs::notify::{Event, NotifyHint, Subscription};
 use strop_core::id::{BufferRevision, DocumentId};
 use strop_core::worker::Outcome;
-use strop_fs::notify::{Event, NotifyHint, Subscription};
 
 /// Queued records awaiting a drain turn (0056 AR06 semantic bound for
 /// this lane). A full lane latches the conservative rescan obligation.

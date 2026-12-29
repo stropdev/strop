@@ -11,13 +11,13 @@ use crate::editor::{
     transact::{Change, Committed, Origin, Travel},
 };
 use crate::files::FileTarget;
+use crate::view::{EchoKind, KeyHint};
+use strop_core::workspace::ResourceLocation;
 use strop_core::{
     id::DocumentId,
     worker::{CancelReason, CancelToken, Completion, FailureKind, Outcome, Ticket},
     Buffer, DiskStamp,
 };
-use strop_paint::{EchoKind, KeyHint};
-use strop_workspace::ResourceLocation;
 
 pub(crate) struct Receipt {
     pub(super) buffer: DocumentId,
@@ -355,8 +355,8 @@ fn verify(local: &LocalFs, checks: Vec<Check>, cancel: &CancelToken) -> Outcome<
         if cancel.is_cancelled() {
             return Outcome::Cancelled(CancelReason::OwnerClosed);
         }
-        let limits = strop_fs::Limits {
-            scope: strop_fs::Scope::Within(check.identity.clone()),
+        let limits = strop_core::fs::Limits {
+            scope: strop_core::fs::Scope::Within(check.identity.clone()),
             max_bytes: u64::try_from(check.text.len_bytes()).unwrap_or(u64::MAX),
         };
         let fail = |reason: &str| {

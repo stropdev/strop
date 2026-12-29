@@ -1,14 +1,14 @@
 //! The prepared panes as paint values: title rules and text bodies.
 
-use strop_paint::rows::directory::DirectoryRows;
-use strop_paint::{FolderHead, PaneBody, PanePaint, PaneTitle, ShellHead};
+use crate::view::rows::directory::DirectoryRows;
+use crate::view::{FolderHead, PaneBody, PanePaint, PaneTitle, ShellHead};
 
 use crate::editor::Editor;
 
 pub(super) fn panes(editor: &Editor) -> Vec<PanePaint<'_>> {
     let prepared = editor.prepared_view();
     let titled = prepared.panes.len() > 1;
-    let signs: &dyn strop_paint::hunks::SignLines = editor.hunks();
+    let signs: &dyn crate::view::hunks::SignLines = editor.hunks();
     prepared
         .panes
         .iter()
@@ -47,7 +47,9 @@ fn title<'a>(
         .buf()
         .path
         .as_deref()
-        .and_then(|path| editor.workspace_root_path(&strop_workspace::Filesystem::Local, path))
+        .and_then(|path| {
+            editor.workspace_root_path(&strop_core::workspace::Filesystem::Local, path)
+        })
         .unwrap_or(editor.cwd());
     let outside_workspace = document
         .buf()

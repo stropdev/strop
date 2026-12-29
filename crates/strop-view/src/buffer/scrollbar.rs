@@ -33,7 +33,7 @@ pub(super) fn render(
     t: &Tokens,
     output: &mut ratatui::Frame,
     rect: Rect,
-    pane: &strop_paint::PanePaint<'_>,
+    pane: &strop_engine::view::PanePaint<'_>,
     view: &PaneView<'_>,
 ) {
     let total = pane.lines;
@@ -129,8 +129,8 @@ mod value_tests {
     use ratatui::layout::Rect;
     use ratatui::Terminal;
     use strop_core::id::{DisplayColumn, DocumentId};
-    use strop_paint::hunks::{Sign, SignLines};
-    use strop_paint::{CellRect, PanePaint};
+    use strop_engine::view::hunks::{Sign, SignLines};
+    use strop_engine::view::{CellRect, PanePaint};
 
     use super::*;
     use strop_core::theme::ThemeId;
@@ -150,13 +150,13 @@ mod value_tests {
         let doc: DocumentId = strop_core::id::Arena::<strop_core::id::DocumentKind, ()>::default()
             .try_insert(())
             .unwrap();
-        let over = strop_paint::overlays::Overlays::default();
+        let over = strop_engine::view::overlays::Overlays::default();
         let buffer = strop_core::Buffer::from_text("");
-        let body = strop_paint::PaneBody::plain(&buffer);
+        let body = strop_engine::view::PaneBody::plain(&buffer);
         let pane = PanePaint {
             body: None,
             rect: CellRect::new(0, 0, 10, 10),
-            window: strop_paint::prepared::PreparedPane {
+            window: strop_engine::view::prepared::PreparedPane {
                 id: 1,
                 doc,
                 revision: strop_core::id::BufferRevision::default(),
@@ -166,7 +166,7 @@ mod value_tests {
                 view_top: 0,
                 hscroll: DisplayColumn::new(0),
                 overlays: true,
-                bounds: strop_paint::prepared::WindowBounds::Complete,
+                bounds: strop_engine::view::prepared::WindowBounds::Complete,
             },
             doc,
             active: true,
@@ -176,7 +176,7 @@ mod value_tests {
             shell_head: None,
             lines,
             signs: Some(signs),
-            marks: &strop_paint::marks::NoMarks,
+            marks: &strop_engine::view::marks::NoMarks,
             overlays: over.clone(),
         };
         let view = PaneView {
@@ -186,7 +186,7 @@ mod value_tests {
             view_top: 0,
             hscroll: DisplayColumn::new(0),
             overlays: true,
-            marks: &strop_paint::marks::NoMarks,
+            marks: &strop_engine::view::marks::NoMarks,
             now: 0,
             over: &over,
         };

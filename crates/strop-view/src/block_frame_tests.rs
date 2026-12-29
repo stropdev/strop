@@ -15,7 +15,7 @@ use super::golden_git_tests::{change, change_binary, keys};
 use super::golden_tests::THEMES;
 use super::style::Tokens;
 use crate::editor::{CollectionRow, DiffRow, Editor, FilesRow, StatusRow, Surface};
-use strop_paint::geometry::Gutter;
+use strop_engine::view::geometry::Gutter;
 
 /// What a buffer line is, read from its surface's typed rows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -159,7 +159,7 @@ fn check(editor: &Editor, grid: &Buffer, accent_only_marks: bool, what: &str) {
             Kind::Other | Kind::Blank | Kind::Line if view.hscroll.get() == 0 => {
                 // caret truth: the painted cells begin with the line
                 let visible: String = text.chars().take(shown.chars().count()).collect();
-                let cut = strop_paint::clip::width(&text) > last + 1 - text_column;
+                let cut = strop_engine::view::clip::width(&text) > last + 1 - text_column;
                 if cut && kind == Kind::Other && gutter_kind == Gutter::List {
                     assert!(shown.contains('…'), "{what}: row {row} cut without …");
                 }

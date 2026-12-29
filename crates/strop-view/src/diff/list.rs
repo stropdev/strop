@@ -6,7 +6,7 @@
 
 use crate::block::gutter::{self, Sign};
 use crate::block::Painted;
-use strop_paint::surface::SurfaceView;
+use strop_engine::view::surface::SurfaceView;
 
 use super::super::style::Tokens;
 

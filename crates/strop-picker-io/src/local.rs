@@ -2,12 +2,12 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use strop_core::worker::{CancelHandle, Failure};
+use strop_core::workspace::ResourceLocation;
 use strop_picker::io::{PickerIo, SourceBackend};
 use strop_picker::query::SearchQuery;
 use strop_picker::{
     DiskShard, InventoryRoot, Project, SearchHost, SelectionPolicy, SourceSink, SourceSnapshot,
 };
-use strop_workspace::ResourceLocation;
 
 /// The real file system.
 pub struct LocalPickerIo;

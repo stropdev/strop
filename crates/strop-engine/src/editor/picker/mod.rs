@@ -56,7 +56,7 @@ pub use crate::effect::{PickerEvent, PickerId, PickerKey};
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct PreviewKey {
     pub picker: PickerId,
-    pub path: strop_workspace::ResourceLocation,
+    pub path: strop_core::workspace::ResourceLocation,
 }
 
 pub(crate) use status::ProjectStatus;
@@ -92,7 +92,7 @@ pub struct PickerGlue {
     content_plan: Option<std::sync::Arc<strop_picker::query::ContentPlan>>,
     file_scope: Option<std::sync::Arc<strop_picker::query::SearchQuery>>,
     /// Exact namespace/root captured when a Files surface opens.
-    pub(crate) file_root: Option<strop_workspace::ResourceLocation>,
+    pub(crate) file_root: Option<strop_core::workspace::ResourceLocation>,
     pub(crate) indent_target: Option<strop_core::id::DocumentId>,
     pub(crate) document_symbols: Option<super::symbols::store::Current>,
     pub(crate) search: Option<search::SearchContext>,
@@ -351,7 +351,7 @@ impl Editor {
                 }
             }
         }
-        strop_trace_io::record_with(strop_trace::EventKind::JobStarted, || {
+        strop_trace_io::record_with(strop_core::trace::EventKind::JobStarted, || {
             serde_json::json!({
                 "service":"picker","id":id.get(),
                 "kind":glue.picker.kind.title().trim(),"streaming":glue.picker.streaming,
@@ -486,7 +486,7 @@ impl Editor {
         if no_file {
             close::report(
                 self,
-                strop_paint::EchoKind::Info,
+                crate::view::EchoKind::Info,
                 "no file to open — select a buffer or type its name".into(),
             );
             return;
@@ -743,7 +743,7 @@ pub struct PreviewEntry {
 
 pub enum PreviewSource {
     Buffer(strop_core::id::DocumentId),
-    Cached(strop_workspace::ResourceLocation),
+    Cached(strop_core::workspace::ResourceLocation),
     Loading,
     Failed(String),
     Cancelled(CancelReason),
@@ -768,21 +768,23 @@ impl PreviewTitle {
     }
 
     pub(crate) fn remote(
-        endpoint: &strop_workspace::RemoteEndpoint,
+        endpoint: &strop_core::workspace::RemoteEndpoint,
         path: &std::path::Path,
     ) -> Self {
         Self {
             authority: Some(format!("ssh:{}", endpoint.host())),
-            path: strop_workspace::directory::display_path(path),
+            path: strop_core::workspace::directory::display_path(path),
         }
     }
 
-    pub(crate) fn of(location: &strop_workspace::ResourceLocation) -> Self {
+    pub(crate) fn of(location: &strop_core::workspace::ResourceLocation) -> Self {
         match location.filesystem.endpoint() {
             Some(endpoint) => Self::remote(endpoint, &location.path),
-            None => Self::local(strop_workspace::directory::display_path(&location.path)),
+            None => Self::local(strop_core::workspace::directory::display_path(
+                &location.path,
+            )),
         }
     }
 }
 
-pub type Previews = HashMap<strop_workspace::ResourceLocation, PreviewEntry>;
+pub type Previews = HashMap<strop_core::workspace::ResourceLocation, PreviewEntry>;

@@ -7,9 +7,9 @@ use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use ratatui::Frame;
-use strop_paint::geometry::{ListLayout, Side};
+use strop_engine::view::geometry::{ListLayout, Side};
 
-use strop_paint::{PreviewBody, PreviewView};
+use strop_engine::view::{PreviewBody, PreviewView};
 
 use super::super::file_name::{self, Role};
 use super::super::style::Tokens;
@@ -120,13 +120,17 @@ pub(super) fn render_preview(
             }
         })
     };
-    let right_w = right_meta.as_deref().map_or(0, strop_paint::clip::width);
+    let right_w = right_meta
+        .as_deref()
+        .map_or(0, strop_engine::view::clip::width);
     let show_meta = right_meta
         .as_deref()
         .filter(|_| usize::from(title.width) > right_w.saturating_add(16));
     let budget = usize::from(title.width.saturating_sub(2))
-        .saturating_sub(strop_paint::clip::width(&line))
-        .saturating_sub(show_meta.map_or(0, |m| strop_paint::clip::width(m).saturating_add(2)));
+        .saturating_sub(strop_engine::view::clip::width(&line))
+        .saturating_sub(
+            show_meta.map_or(0, |m| strop_engine::view::clip::width(m).saturating_add(2)),
+        );
     let mut header = vec![Span::raw(" ")];
     header.extend(label.clipped(budget).spans(Role::Heading, t));
     header.push(Span::styled(
@@ -135,7 +139,7 @@ pub(super) fn render_preview(
     ));
     frame.render_widget(Paragraph::new(Line::from(header)), title);
     if let Some(meta) = show_meta {
-        let meta_cells = u16::try_from(strop_paint::clip::width(meta)).unwrap_or(0);
+        let meta_cells = u16::try_from(strop_engine::view::clip::width(meta)).unwrap_or(0);
         let meta_x = title.right().saturating_sub(meta_cells.saturating_add(2));
         if meta_x > title.x {
             frame.render_widget(
@@ -151,7 +155,7 @@ pub(super) fn render_preview(
     frame.render_widget(Paragraph::new(lines), body);
 }
 
-use strop_paint::geometry::{number_gutter, preview_source_lines, NUMBER_GAP};
+use strop_engine::view::geometry::{number_gutter, preview_source_lines, NUMBER_GAP};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Source {
@@ -237,7 +241,7 @@ fn live_diff_row(
         let cells = if ch == '\t' {
             g.tab - col % g.tab
         } else {
-            strop_paint::clip::width(ch.encode_utf8(&mut [0u8; 4]))
+            strop_engine::view::clip::width(ch.encode_utf8(&mut [0u8; 4]))
         };
         if col + cells > g.code_width {
             break;
@@ -449,7 +453,7 @@ mod tests {
     use crate::editor::Editor;
     use crate::tokens;
     use strop_core::Buffer;
-    use strop_paint::geometry::preview_window;
+    use strop_engine::view::geometry::preview_window;
 
     #[test]
     fn file_and_search_previews_number_source_lines_and_mark_only_the_hit() {
@@ -467,7 +471,7 @@ mod tests {
                 editor.open_picker(strop_picker::Listing::Files);
             }
             editor.wait_picker();
-            editor.prepare_view(strop_paint::ViewGeometry {
+            editor.prepare_view(strop_engine::view::ViewGeometry {
                 columns: 120,
                 rows: 30,
             });
@@ -528,7 +532,7 @@ mod tests {
             badge: Some("fn".into()),
             text: "dispatch  lib.rs · :42".into(),
             payload: strop_picker::Payload::Grep {
-                location: strop_workspace::ResourceLocation::local(path.clone()),
+                location: strop_core::workspace::ResourceLocation::local(path.clone()),
                 line: 42,
                 col: 4,
                 match_len: 8,
@@ -573,7 +577,7 @@ mod tests {
             badge: Some("fn".into()),
             text: "dispatch  mod.rs · :42".into(),
             payload: strop_picker::Payload::Grep {
-                location: strop_workspace::ResourceLocation::local(path.clone()),
+                location: strop_core::workspace::ResourceLocation::local(path.clone()),
                 line: 42,
                 col: 4,
                 match_len: 8,

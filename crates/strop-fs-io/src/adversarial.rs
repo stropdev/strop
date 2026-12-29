@@ -17,7 +17,7 @@ use crate::local;
 use crate::tests::{environment, intent, with_token};
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
-use strop_workspace::operation::{FsFailure, FsFailureKind, OperationKind, StepOutcome};
+use strop_core::workspace::operation::{FsFailure, FsFailureKind, OperationKind, StepOutcome};
 
 fn refused(outcome: StepOutcome) -> FsFailure {
     match outcome {

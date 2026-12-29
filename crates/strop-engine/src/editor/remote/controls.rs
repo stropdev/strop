@@ -118,9 +118,12 @@ impl Editor {
             Outcome::Success(ControlResult::Disconnected) => {
                 self.note_remote_recovered(&key.operation);
                 match &key.operation {
-                    RemoteControl::Disconnect(endpoint) => self
-                        .workspaces
-                        .note_disconnect(&strop_workspace::Filesystem::Remote(endpoint.clone())),
+                    RemoteControl::Disconnect(endpoint) => {
+                        self.workspaces
+                            .note_disconnect(&strop_core::workspace::Filesystem::Remote(
+                                endpoint.clone(),
+                            ))
+                    }
                     RemoteControl::DisconnectAll => {
                         let filesystems: Vec<_> = self
                             .workspaces

@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::editor::events::Event;
 use crate::editor::Editor;
-use strop_trace::replay::Tick;
+use strop_core::trace::replay::Tick;
 
 #[tauten::persisted]
 #[derive(Serialize, Deserialize)]
@@ -103,7 +103,7 @@ impl Editor {
                 if u32::from(columns) * u32::from(rows) > 1_000_000 {
                     return Err(io::Error::other("invalid viewport dimensions"));
                 }
-                self.prepare_view(strop_paint::ViewGeometry { columns, rows });
+                self.prepare_view(crate::view::ViewGeometry { columns, rows });
             }
             Action::Finish => {
                 self.finish_background_work();
@@ -159,8 +159,8 @@ impl Editor {
     /// then consumed through [`Editor::replay_step`] until the deliberate
     /// `End`; any divergence, gap or unexpected residue is an error, never
     /// a warning.
-    pub fn replaying(nodes: Vec<strop_trace::replay::Node>) -> io::Result<Editor> {
-        let tape = std::rc::Rc::new(strop_trace::replay::Tape::replay(nodes));
+    pub fn replaying(nodes: Vec<strop_core::trace::replay::Node>) -> io::Result<Editor> {
+        let tape = std::rc::Rc::new(strop_core::trace::replay::Tape::replay(nodes));
         let seed: super::seed::Seed = tape.take_seed()?;
         seed.into_editor(tape)
     }

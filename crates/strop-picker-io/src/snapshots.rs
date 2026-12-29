@@ -2,9 +2,9 @@
 use crate::rows::RECORD_LIMIT;
 use std::{path::PathBuf, sync::Arc};
 use strop_core::worker::CancelToken;
+use strop_core::workspace::ResourceLocation;
 use strop_picker::query::{ContentPlan, Evidence, RowFacts};
 use strop_picker::{BatchError, SourceSnapshot, StreamSender};
-use strop_workspace::ResourceLocation;
 /// The evidence sources a snapshot pass may consult (0063 §4): the
 /// project catalog for `repo:` atoms and the mutable symbol index the
 /// dirty texts overlay into.
@@ -101,7 +101,7 @@ pub(super) fn emit_rope(
     tx: &StreamSender,
     token: &CancelToken,
 ) -> Result<bool, SnapshotError> {
-    let label = strop_workspace::directory::display_path(relative);
+    let label = strop_core::workspace::directory::display_path(relative);
     let spelling = relative.to_string_lossy();
     let mut hit = false;
     for (line, text) in rope.lines().enumerate() {

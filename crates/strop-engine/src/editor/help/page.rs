@@ -19,7 +19,7 @@ const DESC_WIDTH: usize = MEASURE - DESC_COLUMN;
 /// The suffix a planned row's description ends with.
 const SOON: &str = "  (soon)";
 
-pub use strop_paint::help::{Cell, HelpPage, LineKind, Tab};
+pub use crate::view::help::{Cell, HelpPage, LineKind, Tab};
 
 /// Cells a help string takes: every glyph it holds is one cell wide.
 fn cells(text: &str) -> usize {

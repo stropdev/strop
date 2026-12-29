@@ -5,8 +5,8 @@ use sha2::{Digest, Sha256};
 use std::ffi::OsString;
 use std::fs::File;
 use std::path::{Component, Path, PathBuf};
-use strop_workspace::operation::{FsFailure, FsFailureKind};
-use strop_workspace::{EntryKind, EntryName, ObjectId, ResourceLocation};
+use strop_core::workspace::operation::{FsFailure, FsFailureKind};
+use strop_core::workspace::{EntryKind, EntryName, ObjectId, ResourceLocation};
 
 mod cleanup;
 pub(crate) use cleanup::prune_directory_locks;
@@ -57,7 +57,7 @@ fn open_lock(
     Ok((file, identity))
 }
 
-pub(crate) use strop_fs::is_protocol_path as reserved;
+pub(crate) use strop_core::fs::is_protocol_path as reserved;
 
 /// Resolve existing ancestors but never follow the final entry. A missing suffix
 /// is retained for a reviewed creation chain, not created by this function.
@@ -262,7 +262,7 @@ pub(crate) fn local_path(location: &ResourceLocation) -> Result<&Path, FsFailure
 pub(crate) fn pin_identity(
     parent: &Parent,
     name: &std::ffi::OsStr,
-    approved: &strop_workspace::Observation,
+    approved: &strop_core::workspace::Observation,
 ) -> Result<File, FsFailure> {
     use rustix::fs::{Mode, OFlags};
     let access = OFlags::PATH;

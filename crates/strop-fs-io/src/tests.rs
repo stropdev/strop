@@ -1,7 +1,7 @@
 use super::*;
 use std::path::Path;
-use strop_workspace::operation::*;
-use strop_workspace::ResourceLocation;
+use strop_core::workspace::operation::*;
+use strop_core::workspace::ResourceLocation;
 
 pub(super) fn with_token<T>(
     work: impl FnOnce(&ExecutionContext, strop_core::worker::CancelToken) -> T,
@@ -1104,7 +1104,7 @@ fn a_step_takes_the_lock_of_every_name_it_touches() {
 
 #[test]
 fn a_step_that_expects_a_vacated_destination_needs_the_committed_step_that_vacated_it() {
-    use strop_workspace::operation::StepReceipt;
+    use strop_core::workspace::operation::StepReceipt;
     let root = tempfile::tempdir().unwrap();
     let a = root.path().join("a");
     let b = root.path().join("b");
@@ -1155,7 +1155,7 @@ fn a_step_that_expects_a_vacated_destination_needs_the_committed_step_that_vacat
             .value
             .as_mut()
         {
-            value.identity = Some(strop_workspace::ObjectId {
+            value.identity = Some(strop_core::workspace::ObjectId {
                 device: 1,
                 inode: 2,
             });

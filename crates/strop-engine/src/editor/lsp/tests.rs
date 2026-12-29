@@ -29,14 +29,14 @@ fn editor(text: &str) -> Editor {
 
 fn attach_key(e: &Editor, language: &str) -> super::attach::AttachKey {
     super::attach::AttachKey {
-        target: strop_workspace::Filesystem::Local,
+        target: strop_core::workspace::Filesystem::Local,
         language: language.into(),
         path: e.buf().path.clone().unwrap(),
     }
 }
 
-fn diag_key(path: &std::path::Path) -> strop_workspace::ResourceLocation {
-    strop_workspace::ResourceLocation::local(path.to_path_buf())
+fn diag_key(path: &std::path::Path) -> strop_core::workspace::ResourceLocation {
+    strop_core::workspace::ResourceLocation::local(path.to_path_buf())
 }
 
 fn arm(e: &mut Editor, id: u64, kind: RequestKind, encoding: PositionEncoding) -> ReplyContext {
@@ -52,7 +52,7 @@ fn arm(e: &mut Editor, id: u64, kind: RequestKind, encoding: PositionEncoding) -
             path,
             root: PathBuf::from("/workspace"),
             language: "rust".into(),
-            target: strop_workspace::Filesystem::Local,
+            target: strop_core::workspace::Filesystem::Local,
         },
     );
     let stamp = RequestStamp {
@@ -240,7 +240,7 @@ fn arm_cpp(e: &mut Editor, id: u64, server_id: u64, root: &str) -> ReplyContext 
             path,
             root: PathBuf::from(root),
             language: "cpp".into(),
-            target: strop_workspace::Filesystem::Local,
+            target: strop_core::workspace::Filesystem::Local,
         },
     );
     let stamp = RequestStamp {
@@ -288,7 +288,7 @@ fn server_message_reaches_the_modeline_from_its_owner() {
         name: "pyright".into(),
         language: "python".into(),
         root: PathBuf::from("/workspace"),
-        target: strop_workspace::Filesystem::Local,
+        target: strop_core::workspace::Filesystem::Local,
         client: None,
         ready: true,
     });
@@ -316,7 +316,7 @@ fn a_dropped_notification_is_said_for_its_owner_only() {
         name: "pyright".into(),
         language: "python".into(),
         root: PathBuf::from("/workspace"),
-        target: strop_workspace::Filesystem::Local,
+        target: strop_core::workspace::Filesystem::Local,
         client: None,
         ready: true,
     });
@@ -372,7 +372,7 @@ fn owned_server(e: &mut Editor, id: u64) -> ServerId {
         name: "pyright".into(),
         language: "python".into(),
         root: PathBuf::from("/workspace"),
-        target: strop_workspace::Filesystem::Local,
+        target: strop_core::workspace::Filesystem::Local,
         client: None,
         ready: true,
     });

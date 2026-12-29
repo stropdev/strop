@@ -50,7 +50,7 @@ impl Editor {
             );
             return;
         }
-        let location = strop_workspace::ResourceLocation::local(path);
+        let location = strop_core::workspace::ResourceLocation::local(path);
         match crate::files::FileTarget::from_location(&location) {
             Ok(target) => {
                 self.push_jump();

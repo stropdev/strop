@@ -13,14 +13,14 @@ fn files_walk_and_accept_in_the_focused_documents_selected_root() {
     let process_cwd = std::env::current_dir().unwrap();
     let mut editor = Editor::new_in(Buffer::from_text(""), one.clone());
     editor
-        .select_root(strop_workspace::ResourceLocation::local(two.clone()))
+        .select_root(strop_core::workspace::ResourceLocation::local(two.clone()))
         .unwrap();
     editor.open_fixture(&two_file).unwrap();
 
     editor.open_picker(strop_picker::Listing::Files);
     assert_eq!(
         editor.picker.as_ref().unwrap().file_root,
-        Some(strop_workspace::ResourceLocation::local(two.clone()))
+        Some(strop_core::workspace::ResourceLocation::local(two.clone()))
     );
     editor.paste_bracketed("two.txt");
     editor.wait_picker();
@@ -53,7 +53,9 @@ fn file_marks_belong_to_the_walk_root_not_a_namesake_in_the_cwd() {
     let mut editor = Editor::new_in(Buffer::from_text(""), cwd.clone());
     editor.open_fixture(&cwd.join("shared.rs")).unwrap();
     editor
-        .select_root(strop_workspace::ResourceLocation::local(selected.clone()))
+        .select_root(strop_core::workspace::ResourceLocation::local(
+            selected.clone(),
+        ))
         .unwrap();
     editor.open_fixture(&selected.join("last.rs")).unwrap();
     editor.feed_text("A!<esc>");
@@ -102,7 +104,9 @@ fn selecting_another_root_cannot_retarget_an_open_files_surface() {
     std::fs::write(second.join("second.txt"), "second\n").unwrap();
     let mut editor = Editor::new_in(Buffer::from_text(""), first.clone());
     editor
-        .select_root(strop_workspace::ResourceLocation::local(second.clone()))
+        .select_root(strop_core::workspace::ResourceLocation::local(
+            second.clone(),
+        ))
         .unwrap();
     let source = second.join("second.txt");
     editor.open_fixture(&source).unwrap();
@@ -111,11 +115,13 @@ fn selecting_another_root_cannot_retarget_an_open_files_surface() {
     assert_eq!(owner.key.cwd, second);
 
     editor
-        .select_root(strop_workspace::ResourceLocation::local(third))
+        .select_root(strop_core::workspace::ResourceLocation::local(third))
         .unwrap();
     assert_eq!(
         editor.picker.as_ref().unwrap().file_root,
-        Some(strop_workspace::ResourceLocation::local(second.clone()))
+        Some(strop_core::workspace::ResourceLocation::local(
+            second.clone()
+        ))
     );
     assert_eq!(
         editor.picker.as_ref().unwrap().active.as_ref(),
@@ -147,13 +153,15 @@ fn directory_browsing_uses_its_selected_parent_root_without_chdir() {
     assert!(editor.directory().is_some());
     assert_eq!(
         editor.current_workspace_root(),
-        strop_workspace::ResourceLocation::local(project.clone())
+        strop_core::workspace::ResourceLocation::local(project.clone())
     );
 
     editor.open_picker(strop_picker::Listing::Files);
     assert_eq!(
         editor.picker.as_ref().unwrap().file_root,
-        Some(strop_workspace::ResourceLocation::local(project.clone()))
+        Some(strop_core::workspace::ResourceLocation::local(
+            project.clone()
+        ))
     );
     assert_eq!(editor.cwd, project);
     assert_eq!(std::env::current_dir().unwrap(), process_cwd);

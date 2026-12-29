@@ -7,7 +7,7 @@ use super::{editor, text};
 use crate::editor::ex::confirm_lines_scanned;
 use crate::editor::paint_view::echo_view;
 use crate::editor::InputOwner;
-use strop_paint::EchoKind;
+use crate::view::EchoKind;
 
 const TEXT: &str = "a a\nb\na a\n";
 

@@ -5,7 +5,7 @@ use crate::editor::{
     trace, Editor,
 };
 use crate::files::FileTarget;
-use strop_workspace::{Filesystem, ResourceLocation};
+use strop_core::workspace::{Filesystem, ResourceLocation};
 
 impl Editor {
     pub(crate) const OUTSIDE_WORKSPACE: &str = "readonly — outside workspace (:set noro to edit)";
@@ -46,7 +46,7 @@ impl Editor {
     ) -> Result<FileTarget, String> {
         match location.filesystem {
             Filesystem::Local if !location.path.is_absolute() => {
-                Err(strop_workspace::AddressError::RelativePath.to_string())
+                Err(strop_core::workspace::AddressError::RelativePath.to_string())
             }
             Filesystem::Local => Ok(FileTarget::Local(location.path)),
             Filesystem::Remote(endpoint) => {

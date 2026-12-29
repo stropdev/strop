@@ -2,9 +2,9 @@
 //! restoring a revision would change relative to the origin buffer's live
 //! text without ever mutating the live rope (`EDIT-1`).
 
+use crate::view::{UndoDiffKind, UndoDiffLine, UndoDiffPreview};
 use ropey::Rope;
 use strop_core::Buffer;
-use strop_paint::{UndoDiffKind, UndoDiffLine, UndoDiffPreview};
 
 const MAX_PREVIEW_LINES: usize = 64;
 const MAX_DIFF_LINES: usize = 512;

@@ -21,7 +21,7 @@ mod tests;
 use strop_core::frontend_input::{Key, MouseButton, MouseEvent, MouseKind, Wheel};
 use strop_grammar as grammar;
 
-use strop_paint::geometry::Gutter;
+use crate::view::geometry::Gutter;
 
 use super::registers::PasteDestination;
 use super::{Editor, Mode};

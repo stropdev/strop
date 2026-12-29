@@ -480,7 +480,7 @@ fn a_suppressed_tape_never_launches_recovery_natively() {
     let file = fixture.write("a.txt", "alpha\n");
     let mut editor = fixture.editor();
     editor.open_fixture(&file).unwrap();
-    editor.tape = std::rc::Rc::new(strop_trace::replay::Tape::fixture(|operation, _| {
+    editor.tape = std::rc::Rc::new(strop_core::trace::replay::Tape::fixture(|operation, _| {
         panic!("no synchronous native query belongs to recovery: {operation}")
     }));
     editor.feed_text("x");
@@ -505,7 +505,7 @@ fn a_suppressed_tape_never_launches_recovery_natively() {
     assert!(
         editor.tape.fixture_nodes().iter().any(|node| matches!(
             node,
-            strop_trace::replay::Node::Request { operation, .. }
+            strop_core::trace::replay::Node::Request { operation, .. }
                 if operation == "io.recovery"
         )),
         "the request was recorded, never launched"

@@ -68,7 +68,7 @@ fn all_themes_reach_source_picker_diff_help_and_statusline() {
             id.name()
         );
         assert_eq!(
-            t.severity(strop_paint::rows::diagnostics::DiagnosticSeverity::Warning),
+            t.severity(strop_engine::view::rows::diagnostics::DiagnosticSeverity::Warning),
             t.warning
         );
 
@@ -227,8 +227,8 @@ pub(crate) fn contrast(first: ratatui::style::Color, second: ratatui::style::Col
 #[test]
 fn inline_diagnostics_use_full_severity_ink_on_every_cursor_line() {
     use strop_core::id::{ByteColumn, LineIndex};
+    use strop_engine::view::rows::diagnostics::DiagnosticSeverity;
     use strop_lsp::{ResolvedDiag, Severity};
-    use strop_paint::rows::diagnostics::DiagnosticSeverity;
 
     for id in ThemeId::ALL {
         let t = Tokens::new(id);

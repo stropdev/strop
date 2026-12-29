@@ -7,7 +7,7 @@ license.workspace = true
 publish = false
 
 [dependencies]
-strop-paint = { path = "../strop-paint" }
+strop-engine = { path = "../strop-engine", default-features = false }
 strop-core = { path = "../strop-core" }
 strop-kernel = { path = "../strop-kernel" }
 strop-git = { path = "../strop-git" }
@@ -15,7 +15,6 @@ strop-grammar = { path = "../strop-grammar" }
 strop-lsp = { path = "../strop-lsp" }
 strop-picker = { path = "../strop-picker" }
 strop-syntax = { path = "../strop-syntax" }
-strop-workspace = { path = "../strop-workspace" }
 ratatui = "0.29"
 ropey.workspace = true
 serde = { version = "1", features = ["derive"] }
@@ -23,9 +22,9 @@ tauten.workspace = true
 unicode-segmentation = "1"
 
 [dev-dependencies]
+strop-core = { path = "../strop-core", features = ["test-support"] }
 strop-engine = { path = "../strop-engine", default-features = false, features = ["test-support"] }
 strop-git-io = { path = "../strop-git-io" }
-strop-trace = { path = "../strop-trace", features = ["test-support"] }
 crossterm = "0.28"
 tempfile = "3"
 vt100 = "0.15"

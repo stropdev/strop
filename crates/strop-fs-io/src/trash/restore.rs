@@ -125,7 +125,7 @@ pub(crate) fn prepare_restore(operation: &PreparedOperation) -> Result<Option<In
             "Trash information has duplicate original paths",
         ));
     }
-    let original = strop_workspace::addr::uri::decode_path(encoded)
+    let original = strop_core::workspace::addr::uri::decode_path(encoded)
         .map_err(|error| failure(FsFailureKind::Protocol, error.to_string()))?;
     let original = if original.is_absolute() {
         original

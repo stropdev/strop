@@ -9,9 +9,9 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::Clear;
 use ratatui::Frame;
 use std::ops::Range;
-use strop_paint::clip::width;
-use strop_paint::geometry::{text_budget, under_line};
-use strop_paint::{UnderCard, ViewGeometry};
+use strop_engine::view::clip::width;
+use strop_engine::view::geometry::{text_budget, under_line};
+use strop_engine::view::{UnderCard, ViewGeometry};
 
 #[cfg(test)]
 mod tests;

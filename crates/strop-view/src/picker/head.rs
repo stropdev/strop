@@ -5,9 +5,9 @@ use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use ratatui::Frame;
-use strop_paint::clip::{clip_end, width};
-use strop_paint::geometry::ListLayout;
-use strop_paint::PickerView;
+use strop_engine::view::clip::{clip_end, width};
+use strop_engine::view::geometry::ListLayout;
+use strop_engine::view::PickerView;
 use strop_picker::{Field, Kind};
 
 use super::count_note;
@@ -147,7 +147,7 @@ fn render_tonal_well(
     if p.input.text().is_empty() && !p.kind.schema().is_plain() {
         let raw_hint = p.kind.schema().hint();
         let hint = raw_hint.trim();
-        let hint_w = strop_paint::clip::width(hint);
+        let hint_w = strop_engine::view::clip::width(hint);
         let used = usize::from(inset).saturating_add(4);
         if usize::from(field_rect.width) > used.saturating_add(hint_w).saturating_add(4) {
             let hint_cells = u16::try_from(hint_w).unwrap_or(0);

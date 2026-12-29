@@ -501,7 +501,7 @@ impl Caches {
                 // Locks and staging trees are never walked, even with
                 // ignored:include. A real rename/write also notifies its
                 // user-visible endpoint; overflow still invalidates all.
-                if strop_fs::is_protocol_path(prefix) {
+                if strop_core::fs::is_protocol_path(prefix) {
                     continue;
                 }
                 changed = true;

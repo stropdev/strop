@@ -67,6 +67,11 @@ impl Tui {
         path: &std::ffi::OsStr,
         args: &[&str],
     ) -> Self {
+        // Serialize openpty + FD_CLOEXEC + spawn across concurrent test threads
+        // so another thread's fork cannot inherit an open PTY descriptor before
+        // FD_CLOEXEC is set.
+        static PTY_SPAWN_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let _spawn_guard = PTY_SPAWN_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let (mut master, mut slave) = (-1, -1);
         let mut size = std::mem::MaybeUninit::new(libc::winsize {
             ws_row: 30,
@@ -75,8 +80,8 @@ impl Tui {
             ws_ypixel: 0,
         });
         // SAFETY: valid output pointers and an initialized, writable
-        // winsize for openpty.
-        // This dedicated integration binary has no concurrent fork.
+        // winsize for openpty; PTY_SPAWN_LOCK prevents concurrent forks from
+        // inheriting these descriptors before FD_CLOEXEC is set below.
         let opened = unsafe {
             libc::openpty(
                 &mut master,
@@ -128,8 +133,10 @@ impl Tui {
         unsafe {
             command.pre_exec(child_session);
         }
+        let child = command.spawn().unwrap();
+        drop(_spawn_guard);
         Self {
-            child: command.spawn().unwrap(),
+            child,
             master,
             screen: vt100::Parser::new(30, 120, 0),
             output: Vec::new(),

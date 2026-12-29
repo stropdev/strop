@@ -10,8 +10,8 @@
 //! refusal, never a silent drop and never an implicit local-path guess.
 
 use strop_core::id::{BufferRevision, DocumentId};
+use strop_core::workspace::ResourceLocation;
 use strop_lsp::{PositionEncoding, ServerEdit};
-use strop_workspace::ResourceLocation;
 
 use super::Editor;
 

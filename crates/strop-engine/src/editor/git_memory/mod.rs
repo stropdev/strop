@@ -13,10 +13,12 @@ mod history;
 pub mod hunk_set;
 mod jobs;
 mod line_maps;
-/// The log's buffer text moved to `strop_paint::git::log` (#502); kept at this path.
+/// The log's buffer text moved to `crate::view::git::log` (#502); kept at this path.
 pub mod log_text {
-    pub use strop_paint::git::log::{row_text, text, LogColumns};
+    pub use crate::view::git::log::{row_text, text, LogColumns};
 }
+pub use crate::view::git::diff::{diff_surface_text, hunk_stats, PreparedDiff};
+pub use crate::view::git::files::{file_row_text, FilesRow, PreparedFiles};
 pub(crate) use bases::GutterBases;
 #[cfg(any(test, feature = "test-support"))]
 pub(crate) use history::publish_rows as publish_log_rows;
@@ -24,8 +26,6 @@ pub(crate) use hunk_set::HunkSet;
 pub(crate) use jobs::{git_failure, repo_host, repo_or_unavailable};
 pub use line_maps::LineMaps;
 pub(crate) use line_maps::{HeadLines, HeldLines};
-pub use strop_paint::git::diff::{diff_surface_text, hunk_stats, PreparedDiff};
-pub use strop_paint::git::files::{file_row_text, FilesRow, PreparedFiles};
 mod types;
 #[cfg(test)]
 pub(crate) use types::MutationKind;

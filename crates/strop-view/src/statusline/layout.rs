@@ -8,7 +8,7 @@
 //! it is dropped, and is dropped before the part above it loses a cell
 //! — a key typed on a full row costs its own width and no more.
 
-use strop_paint::clip::width;
+use strop_engine::view::clip::width;
 
 use super::{chip, Modeline};
 

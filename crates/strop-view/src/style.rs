@@ -178,9 +178,9 @@ impl Tokens {
     /// EOL note, the statusline counts and the diagnostics picker.
     pub(crate) fn severity(
         &self,
-        severity: strop_paint::rows::diagnostics::DiagnosticSeverity,
+        severity: strop_engine::view::rows::diagnostics::DiagnosticSeverity,
     ) -> Color {
-        use strop_paint::rows::diagnostics::DiagnosticSeverity as Severity;
+        use strop_engine::view::rows::diagnostics::DiagnosticSeverity as Severity;
         match severity {
             Severity::Error => self.error,
             Severity::Warning => self.warning,
@@ -191,8 +191,8 @@ impl Tokens {
 
     /// Git gutter sign → ink; one source for the gutter column and the
     /// scrollbar overview.
-    pub(crate) fn git_sign(&self, sign: strop_paint::hunks::Sign) -> Color {
-        use strop_paint::hunks::Sign;
+    pub(crate) fn git_sign(&self, sign: strop_engine::view::hunks::Sign) -> Color {
+        use strop_engine::view::hunks::Sign;
         match sign {
             Sign::Add => self.diff_add,
             Sign::Change => self.diff_change,

@@ -15,7 +15,7 @@ use ratatui::Frame;
 use strop_engine::editor::{self, Editor};
 #[cfg(test)]
 use strop_engine::keymap;
-use strop_paint::View;
+use strop_engine::view::View;
 
 use buffer::paint::Scratch;
 
@@ -92,8 +92,8 @@ pub(crate) fn tokens() -> Tokens {
 
 /// Toolkit rect → engine cell geometry (AR01: geometry enters the engine
 /// only through this conversion; cells, never pixels).
-pub(crate) fn to_cells(rect: Rect) -> strop_paint::CellRect {
-    strop_paint::CellRect {
+pub(crate) fn to_cells(rect: Rect) -> strop_engine::view::CellRect {
+    strop_engine::view::CellRect {
         x: rect.x,
         y: rect.y,
         width: rect.width,
@@ -102,7 +102,7 @@ pub(crate) fn to_cells(rect: Rect) -> strop_paint::CellRect {
 }
 
 /// Engine cell geometry → toolkit rect.
-pub(crate) fn from_cells(cells: strop_paint::CellRect) -> Rect {
+pub(crate) fn from_cells(cells: strop_engine::view::CellRect) -> Rect {
     Rect {
         x: cells.x,
         y: cells.y,
@@ -131,7 +131,7 @@ pub(crate) fn render(
     // loud in tests, and never an engine mutation in any build.
     debug_assert_eq!(
         view.focus.geometry,
-        strop_paint::ViewGeometry {
+        strop_engine::view::ViewGeometry {
             columns: area.width,
             rows: area.height,
         },
@@ -229,7 +229,7 @@ pub(crate) fn draw(
     frame: &mut Frame,
 ) -> Option<(u16, u16)> {
     let area = frame.area();
-    editor.prepare_view(strop_paint::ViewGeometry {
+    editor.prepare_view(strop_engine::view::ViewGeometry {
         columns: area.width,
         rows: area.height,
     });

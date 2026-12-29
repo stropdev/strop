@@ -7,7 +7,7 @@ use super::super::table::{Arg, COMMANDS};
 use super::{rank, Row, Text};
 use crate::editor::ex::{buffer_listed, buffer_number};
 use crate::editor::Editor;
-use strop_paint::MenuKind;
+use crate::view::MenuKind;
 
 /// Rows for a non-path argument at `[start, end)` of the body.
 pub(super) fn rows(editor: &mut Editor, arg: Arg, start: usize, end: usize) {

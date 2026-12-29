@@ -19,7 +19,7 @@ fn many(root: &std::path::Path) -> (Editor, Vec<std::path::PathBuf>) {
                 badge: None,
                 text: format!("{}:{line}", path.display()),
                 payload: Payload::Grep {
-                    location: strop_workspace::ResourceLocation::local(path.clone()),
+                    location: strop_core::workspace::ResourceLocation::local(path.clone()),
                     line,
                     col: 1,
                     match_len: 3,

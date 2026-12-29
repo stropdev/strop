@@ -14,8 +14,8 @@ use super::Editor;
 use std::collections::HashMap;
 use strop_core::id::DocumentId;
 use strop_core::worker::{Completion, Ticket, WorkerId};
+use strop_core::workspace::{RemoteEndpoint, RemoteFile};
 use strop_remote::{ConnectionLease, RemoteClient};
-use strop_workspace::{RemoteEndpoint, RemoteFile};
 
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct HostDiscoverySummary {

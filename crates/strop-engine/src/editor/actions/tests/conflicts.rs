@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
+use crate::view::ConflictRow;
 use strop_core::worker::Load;
 use strop_git::{GitContext, RepoTarget};
-use strop_paint::ConflictRow;
 
 use super::{titles, Buffer, Editor};
 use crate::editor::git_memory::{HunkData, HunkKey, Unmerged};

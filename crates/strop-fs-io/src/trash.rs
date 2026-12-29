@@ -10,8 +10,8 @@ use std::fs::File;
 use std::io::Write;
 use std::path::Path;
 use strop_core::worker::CancelToken;
-use strop_workspace::operation::*;
-use strop_workspace::{EntryKind, ObjectId, Observation, ResourceLocation};
+use strop_core::workspace::operation::*;
+use strop_core::workspace::{EntryKind, ObjectId, Observation, ResourceLocation};
 
 pub(crate) fn root_for(
     source: &Path,
@@ -287,7 +287,7 @@ fn execute_with(
             let original = mount
                 .and_then(|mount| source.location.path.strip_prefix(mount).ok())
                 .unwrap_or(&source.location.path);
-            let encoded = strop_workspace::addr::uri::encode_path(original);
+            let encoded = strop_core::workspace::addr::uri::encode_path(original);
             write!(
                 info.file,
                 "[Trash Info]\nPath={encoded}\nDeletionDate={}\n",

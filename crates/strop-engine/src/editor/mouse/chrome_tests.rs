@@ -1,10 +1,10 @@
 //! Clicks on the chrome around the text: tab labels, pane titles, and the
 //! cards that swallow a click.
 
+use crate::view::tabline::{runs, tabs};
+use crate::view::ViewGeometry;
 use strop_core::frontend_input::{Input, Modifiers, MouseButton, MouseEvent, MouseKind};
 use strop_core::Buffer;
-use strop_paint::tabline::{runs, tabs};
-use strop_paint::ViewGeometry;
 
 use crate::editor::{paint_view, tabs as pages, Editor};
 
@@ -40,7 +40,7 @@ fn regions(editor: &Editor, columns: u16) -> Vec<(usize, u16, u16)> {
     let mut at = 0u16;
     let mut regions: Vec<(usize, u16, u16)> = Vec::new();
     for run in runs(&tabs(&line), line.current, usize::from(columns)) {
-        let width = u16::try_from(strop_paint::clip::width(&run.text)).unwrap();
+        let width = u16::try_from(crate::view::clip::width(&run.text)).unwrap();
         if let Some(tab) = run.tab {
             match regions.last_mut() {
                 Some(last) if last.0 == tab => last.2 = at + width - 1,

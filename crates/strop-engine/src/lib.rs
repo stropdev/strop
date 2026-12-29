@@ -8,3 +8,4 @@ pub mod effect;
 pub mod files;
 pub mod keymap;
 pub mod session;
+pub mod view;

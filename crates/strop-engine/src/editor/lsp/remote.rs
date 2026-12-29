@@ -6,9 +6,9 @@
 use std::path::{Path, PathBuf};
 
 use strop_core::worker::CancelToken;
+use strop_core::workspace::{RemoteEndpoint, RemoteFile, RemoteLocation};
 use strop_remote::exec::ExecHost;
 use strop_remote::{RemoteClient, RemoteFailureKind};
-use strop_workspace::{RemoteEndpoint, RemoteFile, RemoteLocation};
 
 use super::attach::{AttachDecision, AttachRecord, DiscoverInput, LiveTransport};
 use strop_lsp::languages::{Languages, LayerDiagnostic, RemoteLayer};
@@ -157,7 +157,7 @@ pub(super) fn discover(
     } = input;
     let endpoint = file.endpoint().clone();
     let abs = file.path().to_path_buf();
-    let target = strop_workspace::Filesystem::Remote(endpoint.clone());
+    let target = strop_core::workspace::Filesystem::Remote(endpoint.clone());
     let parent = abs.parent().map(Path::to_path_buf).unwrap_or_default();
     let record = |server: Option<ServerId>,
                   name: String,

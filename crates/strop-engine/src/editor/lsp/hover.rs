@@ -6,10 +6,10 @@ use crate::editor::analysis::AnalysisEvent;
 use crate::editor::documentation::{signature_end, DocumentationWorker, PreparedDocumentation};
 use crate::editor::{trace, InputOwner};
 use crate::effect::{Class, End, EngineJob, Scope};
+use crate::view::{DocumentationView, UnderCard};
 use std::sync::Arc;
 use strop_core::worker::{Completion, Outcome, Ticket};
 use strop_lsp::{protocol::HoverSource, ReplyContext};
-use strop_paint::{DocumentationView, UnderCard};
 
 pub(crate) struct HoverCard {
     pub page: String,

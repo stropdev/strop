@@ -15,7 +15,6 @@ strop-fs-io = { path = "../strop-fs-io" }
 strop-git = { path = "../strop-git" }
 strop-kernel = { path = "../strop-kernel" }
 strop-remote = { path = "../strop-remote" }
-strop-workspace = { path = "../strop-workspace" }
 tauten.workspace = true
 
 [dev-dependencies]

@@ -3,8 +3,8 @@
 //! cancellation — carrying its ORIGINAL stamp and negotiated encoding
 use std::path::PathBuf;
 use strop_core::id::{BufferRevision, ByteColumn, DocumentId, LineIndex};
+use strop_core::workspace::ResourceLocation;
 use strop_lsp::protocol::*;
-use strop_workspace::ResourceLocation;
 
 use super::queue::{WireEnv, WireJob, RETRY_DELAY};
 use super::sync;

@@ -113,8 +113,8 @@ pub fn row_bytes(item: &Item) -> usize {
         Payload::File(path) => path.capacity(),
         Payload::Grep { location, .. } | Payload::Symbol { location, .. } => {
             let namespace = match &location.filesystem {
-                strop_workspace::Filesystem::Local => 0,
-                strop_workspace::Filesystem::Remote(endpoint) => {
+                strop_core::workspace::Filesystem::Local => 0,
+                strop_core::workspace::Filesystem::Remote(endpoint) => {
                     2 * (endpoint.host().len() + endpoint.user().map_or(0, str::len))
                 }
             };

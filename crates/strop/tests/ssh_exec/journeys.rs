@@ -3,9 +3,9 @@
 //! save and listing with the changed-on-disk refusal.
 use super::*;
 use std::ffi::OsStr;
+use strop_core::workspace::{RemoteFile, RemoteLocation};
 use strop_remote::exec::ExecHost;
 use strop_remote::{Expect, RemoteClient, RemoteEntryKind, RemoteFailureKind};
-use strop_workspace::{RemoteFile, RemoteLocation};
 
 fn stdout_of(host: &ExecHost, argv: &[&OsStr], cwd: Option<&Path>) -> Vec<u8> {
     let output = host.command(argv, cwd).output().unwrap();

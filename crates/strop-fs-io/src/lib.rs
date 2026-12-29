@@ -30,7 +30,7 @@ pub use listing::{assemble, list};
 pub use observation::observe;
 pub use read::read;
 pub use rewrite::rewrite;
-use strop_workspace::operation::{FsFailure, FsFailureKind};
+use strop_core::workspace::operation::{FsFailure, FsFailureKind};
 
 pub(crate) fn failure(kind: FsFailureKind, detail: impl Into<String>) -> FsFailure {
     FsFailure::new(kind, detail)

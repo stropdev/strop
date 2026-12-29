@@ -13,8 +13,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use strop_core::id::{BufferRevision, DocumentId};
 use strop_core::worker::{self, CancelReason, Completion, Outcome, Ticket};
+use strop_core::workspace::ResourceLocation;
 use strop_core::{Buffer, Replacement};
-use strop_workspace::ResourceLocation;
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct PreparationKey {
@@ -93,7 +93,7 @@ impl Editor {
             self.message = "Search has no captured scope".into();
             return;
         };
-        if context.scope.root.filesystem != strop_workspace::Filesystem::Local {
+        if context.scope.root.filesystem != strop_core::workspace::Filesystem::Local {
             self.message = "SSH Search is read-only; With and Review are unavailable".into();
             return;
         }
@@ -368,8 +368,8 @@ fn prepare(input: Input, cancel: &worker::CancelToken) -> Outcome<PreparedReview
                     continue;
                 }
             }
-            if location.filesystem != strop_workspace::Filesystem::Local
-                || input.scope.root.filesystem != strop_workspace::Filesystem::Local
+            if location.filesystem != strop_core::workspace::Filesystem::Local
+                || input.scope.root.filesystem != strop_core::workspace::Filesystem::Local
                 || !location.path.is_absolute()
                 || !location.path.starts_with(&input.scope.root.path)
             {

@@ -12,7 +12,7 @@ use super::{
 };
 use std::collections::VecDeque;
 use std::path::Path;
-use strop_workspace::addr::uri::path_bytes;
+use strop_core::workspace::addr::uri::path_bytes;
 use tokio::io::{AsyncRead, AsyncWrite};
 
 /// Requests in flight per transfer: 1 MiB of reads or 1.5 MiB of

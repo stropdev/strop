@@ -3,7 +3,7 @@
 use super::{Editor, RemoteEvent};
 use crate::editor::io::IoEvent;
 use strop_core::worker::{Completion, FailureKind, Outcome, Ticket, WorkerId};
-use strop_workspace::RemoteFile;
+use strop_core::workspace::RemoteFile;
 
 impl Editor {
     pub(crate) fn remember_remote_destination(&mut self) {

@@ -10,7 +10,7 @@
 
 use strop_kernel::layout::{self as kernel, Span};
 
-use strop_paint::CellRect;
+use crate::view::CellRect;
 
 /// The direction a split lays its children out in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]

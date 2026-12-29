@@ -5,8 +5,8 @@
 use std::io;
 use std::rc::Rc;
 
+use strop_core::trace::replay::Tape;
 use strop_core::worker::{Completion, FailureKind, Outcome};
-use strop_trace::replay::Tape;
 
 use crate::editor::events::{self, Event, Request};
 use crate::editor::picker::PickerEvent;
@@ -67,7 +67,7 @@ fn complete(editor: &mut Editor, command: &str, text: &str) -> Event {
 }
 
 /// Replay a recorded stream purely through the engine reducer (#1173).
-pub(crate) fn replay_nodes(nodes: Vec<strop_trace::replay::Node>) -> io::Result<Editor> {
+pub(crate) fn replay_nodes(nodes: Vec<strop_core::trace::replay::Node>) -> io::Result<Editor> {
     let mut editor = Editor::replaying(nodes)?;
     while editor.replay_step()? {}
     Ok(editor)
@@ -204,10 +204,10 @@ fn changing_recorded_request_identity_fails_before_native_launch() {
     let request = nodes
         .iter_mut()
         .find(|node| {
-            matches!(node, strop_trace::replay::Node::Request { operation, .. } if operation == "shell.display")
+            matches!(node, strop_core::trace::replay::Node::Request { operation, .. } if operation == "shell.display")
         })
         .expect("shell producer emits request");
-    if let strop_trace::replay::Node::Request { arguments, .. } = request {
+    if let strop_core::trace::replay::Node::Request { arguments, .. } = request {
         *arguments = serde_json::json!({"wrong_owner": true});
     }
     assert!(replay_nodes(nodes).is_err());
@@ -276,7 +276,7 @@ fn replay_preserves_rejected_filesystem_notification_status() {
 fn queued_notification_after_last_pane_close_replays_to_quit() {
     use crate::editor::events::channel;
     use crate::editor::notify::{Record, SubscribedScope};
-    use strop_fs::notify::{NotifyHint, NotifyKind, Subscription};
+    use strop_core::fs::notify::{NotifyHint, NotifyKind, Subscription};
 
     let mut editor = fixture();
     let subscription = Subscription {

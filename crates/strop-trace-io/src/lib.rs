@@ -10,13 +10,13 @@ mod privacy;
 mod writer;
 
 pub use privacy::without_content;
-use strop_trace::{bounded, chunk};
-pub use strop_trace::{
+use strop_core::trace::{bounded, chunk};
+pub use strop_core::trace::{
     excerpt, preview, Clock, ContentPolicy, EventKind, Limits, TraceOptions, MAX_CAPTURE_BYTES,
     MAX_CAPTURE_EVENTS, MAX_EXCERPT_BYTES, MAX_RECORD_BYTES, SCHEMA_VERSION, TERMINAL_RESERVE,
 };
 #[cfg(test)]
-use strop_trace::{export, replay};
+use strop_core::trace::{export, replay};
 
 use parking_lot::Mutex;
 use serde::Serialize;
@@ -364,15 +364,15 @@ impl Drop for TraceSession {
 #[cfg(any(test, feature = "test-support"))]
 pub static TRACE_TURN: Mutex<()> = Mutex::new(());
 
-/// The recorder as an [`EventSink`](strop_trace::EventSink): what a buffer reports its
+/// The recorder as an [`EventSink`](strop_core::trace::EventSink): what a buffer reports its
 /// mutations to.
-pub fn global_events() -> std::sync::Arc<dyn strop_trace::EventSink> {
+pub fn global_events() -> std::sync::Arc<dyn strop_core::trace::EventSink> {
     std::sync::Arc::new(GlobalEvents)
 }
 
 struct GlobalEvents;
 
-impl strop_trace::EventSink for GlobalEvents {
+impl strop_core::trace::EventSink for GlobalEvents {
     fn enabled(&self) -> bool {
         enabled()
     }
@@ -403,7 +403,7 @@ pub fn elapsed_micros(since: Instant) -> u128 {
 }
 
 /// The recorder as a [`TapeSink`]: what a live `Tape` records into and reads the host clock from.
-pub fn global_sink() -> std::rc::Rc<dyn strop_trace::TapeSink> {
+pub fn global_sink() -> std::rc::Rc<dyn strop_core::trace::TapeSink> {
     std::rc::Rc::new(GlobalSink {
         started: Instant::now(),
     })
@@ -413,25 +413,25 @@ struct GlobalSink {
     started: Instant,
 }
 
-impl strop_trace::TapeSink for GlobalSink {
+impl strop_core::trace::TapeSink for GlobalSink {
     fn captures_content(&self) -> bool {
         capture_content()
     }
-    fn record_node(&self, node: &strop_trace::replay::Node) {
+    fn record_node(&self, node: &strop_core::trace::replay::Node) {
         record(EventKind::Replay, node);
     }
     fn mark_incomplete(&self, message: &'static str) {
         mark_incomplete(message);
     }
-    fn host_tick(&self) -> strop_trace::replay::Tick {
+    fn host_tick(&self) -> strop_core::trace::replay::Tick {
         if LOGICAL.load(Ordering::Acquire) {
             // one millisecond per sample, plus whatever a script's `wait` added
-            return strop_trace::replay::Tick {
+            return strop_core::trace::replay::Tick {
                 monotonic_ms: LOGICAL_MS.fetch_add(1, Ordering::AcqRel).saturating_add(1),
-                unix_seconds: strop_trace::LOGICAL_UNIX_SECONDS,
+                unix_seconds: strop_core::trace::LOGICAL_UNIX_SECONDS,
             };
         }
-        strop_trace::replay::Tick {
+        strop_core::trace::replay::Tick {
             monotonic_ms: u64::try_from(self.started.elapsed().as_millis()).unwrap_or(u64::MAX),
             unix_seconds: std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)

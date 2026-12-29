@@ -29,7 +29,7 @@ use ratatui::Frame;
 
 use strop_core::id::{DisplayColumn, DocumentId};
 use strop_core::layout::{clip, RopeGraphemes};
-use strop_paint::PaneLayout;
+use strop_engine::view::PaneLayout;
 
 #[cfg(test)]
 use crate::editor::Editor;
@@ -52,24 +52,24 @@ use rows::render_pane;
 pub(crate) struct PaneView<'a> {
     pub(crate) doc: DocumentId,
     /// The document the rows paint from.
-    pub(crate) body: &'a strop_paint::PaneBody<'a>,
+    pub(crate) body: &'a strop_engine::view::PaneBody<'a>,
     pub(crate) cursor: usize,
     pub(crate) view_top: usize,
     pub(crate) hscroll: DisplayColumn,
     pub(crate) overlays: bool,
     /// Diagnostics and Git signs, line by line.
-    pub(crate) marks: &'a dyn strop_paint::marks::LineMarks,
+    pub(crate) marks: &'a dyn strop_engine::view::marks::LineMarks,
     /// The frame's time in unix seconds.
     pub(crate) now: i64,
     /// The pane's overlays: selections, flash, pair, secondary carets.
-    pub(crate) over: &'a strop_paint::overlays::Overlays<'a>,
+    pub(crate) over: &'a strop_engine::view::overlays::Overlays<'a>,
 }
 
 /// Paint the prepared panes (AR03): the published windows preparation
 /// clamped and admitted work for — doc, revision-keyed scroll/cursor and
 /// the exact cell rects. Paint never recomputes or adjusts them.
 pub(crate) fn render_panes(
-    view: &strop_paint::View<'_>,
+    view: &strop_engine::view::View<'_>,
     t: &Tokens,
     scratch: &mut Scratch,
     frame: &mut Frame,
@@ -177,7 +177,7 @@ pub(crate) fn caret_position(
 ) -> Option<(u16, u16)> {
     strop_engine::editor::paint_view::caret_cell(
         editor,
-        strop_paint::CellRect {
+        strop_engine::view::CellRect {
             x: area.x,
             y: area.y,
             width: area.width,
@@ -214,7 +214,7 @@ struct RowStyle<'a> {
     /// ctrl-v rectangle (0013 §4): cell columns (0031 R6) — a grapheme
     /// selects when its nonzero absolute cell interval intersects the
     /// inclusive rectangle.
-    block: Option<strop_paint::prepared::BlockRect>,
+    block: Option<strop_engine::view::prepared::BlockRect>,
     /// Explicit match ranges (0031: never pattern-length assumptions).
     search_hits: &'a [strop_grammar::SearchMatch],
     /// Matching-delimiter overlay (0051 §7 R09): the pair's endpoints
@@ -222,11 +222,11 @@ struct RowStyle<'a> {
     /// viewed document (collection excerpt of the same source).
     pair_first: Option<usize>,
     pair_second: Option<usize>,
-    find: Option<strop_paint::overlays::FindPending>,
+    find: Option<strop_engine::view::overlays::FindPending>,
     /// Set on diff-surface rows: typed origin drives colors (0010 §4).
     diff_line: Option<&'a strop_git::DiffLine>,
     /// The replacement review has one changed range per edited hit.
-    search_line: Option<&'a strop_paint::rows::review::SearchLine>,
+    search_line: Option<&'a strop_engine::view::rows::review::SearchLine>,
     /// Intra-line changed range on a diff row (delta-style emphasis).
     emphasis: Option<(usize, usize)>,
     /// Full-row background (diff add/del, structural band, cursor line).

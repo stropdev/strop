@@ -11,8 +11,8 @@ use ratatui::text::Span;
 
 use crate::block::gutter::{self, Sign};
 use crate::block::{self, diff_line, heading, Painted};
+use strop_engine::view::rows::status::{StatusRow, StatusView};
 use strop_git::Change;
-use strop_paint::rows::status::{StatusRow, StatusView};
 
 use super::super::style::Tokens;
 
@@ -102,7 +102,7 @@ pub(crate) fn painted<'a>(
         StatusRow::Section(section) => {
             let here = section_of(view, cursor_line) == Some(section);
             let heading = heading::Heading {
-                gutter: strop_paint::geometry::LIST_GUTTER,
+                gutter: strop_engine::view::geometry::LIST_GUTTER,
                 rule: heading::Rule::Light,
                 name: heading::Name::Words(vec![Span::styled(
                     section.title(),

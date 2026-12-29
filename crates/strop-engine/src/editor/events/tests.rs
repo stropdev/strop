@@ -297,7 +297,7 @@ fn shutdown_settles_owned_work_without_waiting_for_service_liveness() {
         name: "fixture-lsp".into(),
         language: "rust".into(),
         root: std::path::PathBuf::from("/workspace"),
-        target: strop_workspace::Filesystem::Local,
+        target: strop_core::workspace::Filesystem::Local,
         client: None,
         ready: false,
     });
@@ -433,7 +433,7 @@ fn close_warns_about_a_hidden_file_and_offers_session_commands() {
     e.handle_app_event(Request::Close);
     assert!(!e.should_quit());
     let echo = crate::editor::paint_view::echo_view(&e).unwrap();
-    assert_eq!(echo.kind, strop_paint::EchoKind::Warning);
+    assert_eq!(echo.kind, crate::view::EchoKind::Warning);
     assert_eq!(echo.text, "src/ledger.rs has unsaved changes.");
     assert_eq!(
         echo.hints.iter().map(|h| h.keys).collect::<Vec<_>>(),

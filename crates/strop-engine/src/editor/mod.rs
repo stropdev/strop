@@ -167,7 +167,7 @@ pub struct Editor {
     pub(crate) scheduler: crate::effect::Scheduler<events::EngineEvent>,
     pub(crate) focus_epoch: u64,
     pub(crate) finishing: bool,
-    pub(crate) tape: std::rc::Rc<strop_trace::replay::Tape>,
+    pub(crate) tape: std::rc::Rc<strop_core::trace::replay::Tape>,
     pub(crate) git_view: strop_core::worker::WorkerId,
     pub(crate) git_discovery: strop_core::worker::Load<git_memory::ContextKey>,
     pub(crate) hunk_load: strop_core::worker::Load<git_memory::HunkKey>,
@@ -227,7 +227,7 @@ pub struct Editor {
     /// Preview file reads run on worker threads (0001 §3); results and
     /// the in-flight set are drained in drain_picker.
     pub(crate) preview_loads:
-        HashMap<strop_workspace::ResourceLocation, strop_core::worker::Load<PreviewKey>>,
+        HashMap<strop_core::workspace::ResourceLocation, strop_core::worker::Load<PreviewKey>>,
     /// The open blame card, if any.
     pub(crate) blame_card: Option<strop_git::memory::BlameCard>,
     /// Each full/range/tail document owns its own revision-checked gutter.
@@ -284,8 +284,8 @@ pub struct LastSearch {
     pub backward: bool,
 }
 
-pub use strop_paint::overlays::FindPending;
-pub use strop_paint::prepared::BlockRect;
+pub use crate::view::overlays::FindPending;
+pub use crate::view::prepared::BlockRect;
 
 impl Editor {
     /// Test fixtures only: an editor rooted at a fixed, nonexistent
@@ -372,7 +372,7 @@ impl Editor {
             scheduler,
             focus_epoch: 0,
             finishing: false,
-            tape: std::rc::Rc::new(strop_trace::replay::Tape::with_sink(
+            tape: std::rc::Rc::new(strop_core::trace::replay::Tape::with_sink(
                 strop_trace_io::global_sink(),
             )),
             git_view: strop_core::worker::WorkerId::new(0),
@@ -405,8 +405,8 @@ impl Editor {
             retained_search: None,
             workspaces: {
                 let mut registry = workspaces::WorkspaceRegistry::default();
-                let Ok(_) =
-                    registry.select_root(strop_workspace::ResourceLocation::local(cwd.clone()))
+                let Ok(_) = registry
+                    .select_root(strop_core::workspace::ResourceLocation::local(cwd.clone()))
                 else {
                     unreachable!("a fresh workspace registry cannot exhaust its identity space")
                 };

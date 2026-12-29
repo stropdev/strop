@@ -105,7 +105,7 @@ impl Editor {
                 ));
             }
             Outcome::Success(VerifiedOutcome::Committed(change)) => {
-                let strop_workspace::operation::VerifiedChange {
+                let strop_core::workspace::operation::VerifiedChange {
                     source_after,
                     destination_after,
                 } = *change;

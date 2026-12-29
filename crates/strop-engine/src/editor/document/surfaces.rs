@@ -79,7 +79,7 @@ pub enum Surface {
     },
 }
 
-pub use strop_paint::git::diff::DiffRow;
+pub use crate::view::git::diff::DiffRow;
 
 impl Surface {
     pub fn diff_row(&self, row: usize) -> Option<DiffRow<'_>> {
@@ -91,8 +91,8 @@ impl Surface {
 
     /// What painting reads of this surface: its content, borrowed.
     #[must_use]
-    pub(crate) fn paint(&self) -> strop_paint::surface::SurfaceView<'_> {
-        use strop_paint::surface::SurfaceView;
+    pub(crate) fn paint(&self) -> crate::view::surface::SurfaceView<'_> {
+        use crate::view::surface::SurfaceView;
         match self {
             Surface::CommitLog { rows, columns, .. } => SurfaceView::CommitLog {
                 rows,

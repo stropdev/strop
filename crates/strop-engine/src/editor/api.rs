@@ -80,7 +80,7 @@ impl Editor {
         self.cmdline.ex.interrupt.clone()
     }
 
-    pub fn tape(&self) -> &strop_trace::replay::Tape {
+    pub fn tape(&self) -> &strop_core::trace::replay::Tape {
         &self.tape
     }
 
@@ -133,7 +133,7 @@ impl Editor {
     }
 
     /// The Git hunk preview card under the cursor line, when one is up (readonly; AR02).
-    pub fn hunk_card(&self) -> Option<std::sync::Arc<strop_paint::HunkCard>> {
+    pub fn hunk_card(&self) -> Option<std::sync::Arc<crate::view::HunkCard>> {
         let card = self.git_work.hunk_card.as_ref()?;
         (card.origin.buffer == self.current())
             .then(|| card.paint(self.left_inset(self.current()), self.cur().indent.tab))
@@ -147,7 +147,7 @@ impl Editor {
     /// The message says why a command failed (drawn in error ink).
     pub fn message_failed(&self) -> bool {
         self.current_notice()
-            .is_some_and(|notice| notice.kind == strop_paint::EchoKind::Failed)
+            .is_some_and(|notice| notice.kind == crate::view::EchoKind::Failed)
     }
 
     /// The admitted message write (0056 AR02): startup/load failures and

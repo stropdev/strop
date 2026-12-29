@@ -3,7 +3,7 @@
 use std::{ffi::OsString, fmt::Display, io, path::Path};
 use strop_trace_io::{record_with, EventKind, TraceError, TraceOptions};
 
-pub use strop_trace::{export::metadata, ContentPolicy};
+pub use strop_core::trace::{export::metadata, ContentPolicy};
 
 pub fn run<E: Display + From<TraceError>>(
     arguments: &[OsString],

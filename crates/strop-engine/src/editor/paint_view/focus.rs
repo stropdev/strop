@@ -2,7 +2,7 @@
 //! panes are, and how the caret is drawn.
 
 use super::super::{DocumentSource, Editor, InputOwner, Mode};
-use strop_paint::{Focus, PaneLayout};
+use crate::view::{Focus, PaneLayout};
 
 /// Whether the host should treat the focused surface as text entry (an IME
 /// or soft keyboard shows): the command line, a terminal, a picker's query
@@ -36,7 +36,7 @@ pub(super) fn focus(editor: &Editor) -> Focus {
         text_input: text_input(editor),
         active: prepared
             .pane(prepared.active_pane)
-            .map(|pane| strop_paint::ActivePane {
+            .map(|pane| crate::view::ActivePane {
                 pane: pane.id,
                 document: (u64::from(pane.doc.generation()) << 32)
                     | u64::try_from(pane.doc.index()).unwrap_or(u64::MAX),

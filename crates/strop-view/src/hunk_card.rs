@@ -9,11 +9,11 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::Clear;
 use ratatui::Frame;
 
+use strop_engine::view::clip::{clip_end, width};
+use strop_engine::view::geometry::{text_budget, under_line};
+use strop_engine::view::git::diff::line_emphasis;
+use strop_engine::view::{HunkCard, ViewGeometry};
 use strop_git::{DiffLine, LineOrigin};
-use strop_paint::clip::{clip_end, width};
-use strop_paint::geometry::{text_budget, under_line};
-use strop_paint::git::diff::line_emphasis;
-use strop_paint::{HunkCard, ViewGeometry};
 
 use crate::style::Tokens;
 

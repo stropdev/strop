@@ -31,7 +31,7 @@ pub(super) fn prepare(editor: &mut Editor, value: serde_json::Value) -> model::C
             path: editor.doc(source).buf().path.clone().unwrap(),
             root: editor.cwd.clone(),
             language: "c".into(),
-            target: strop_workspace::Filesystem::Local,
+            target: strop_core::workspace::Filesystem::Local,
             revision: primary.revision,
         },
     );
@@ -88,18 +88,17 @@ pub(super) fn prepare(editor: &mut Editor, value: serde_json::Value) -> model::C
         preview: false,
     };
     editor.completion.session = Some(session);
-    editor.tape =
-        std::rc::Rc::new(strop_trace::replay::Tape::fixture(
-            move |operation, _| match operation {
-                "completion.accept.take" => Ok(serde_json::to_value(Some(&plan)).unwrap()),
-                "completion.accept.prepare" => Ok(serde_json::json!({"Ok": null})),
-                "completion.trigger" => Ok(serde_json::json!(false)),
-                "analysis.start" => Ok(serde_json::json!({"Ok": null})),
-                _ => Err(std::io::Error::other(format!(
-                    "unexpected native observation: {operation}"
-                ))),
-            },
-        ));
+    editor.tape = std::rc::Rc::new(strop_core::trace::replay::Tape::fixture(
+        move |operation, _| match operation {
+            "completion.accept.take" => Ok(serde_json::to_value(Some(&plan)).unwrap()),
+            "completion.accept.prepare" => Ok(serde_json::json!({"Ok": null})),
+            "completion.trigger" => Ok(serde_json::json!(false)),
+            "analysis.start" => Ok(serde_json::json!({"Ok": null})),
+            _ => Err(std::io::Error::other(format!(
+                "unexpected native observation: {operation}"
+            ))),
+        },
+    ));
     model::CompletionDelivery {
         query,
         scope: model::DeliveryScope::Preparation { selection, work },
@@ -242,8 +241,8 @@ fn prepared_completion_does_not_apply_after_language_service_rebinding() {
             "path" => binding.path.set_file_name("another.txt"),
             "language" => binding.language = "rust".into(),
             "namespace" => {
-                binding.target = strop_workspace::Filesystem::Remote(
-                    strop_workspace::RemoteEndpoint::parse("ssh://other.example").unwrap(),
+                binding.target = strop_core::workspace::Filesystem::Remote(
+                    strop_core::workspace::RemoteEndpoint::parse("ssh://other.example").unwrap(),
                 )
             }
             _ => unreachable!(),

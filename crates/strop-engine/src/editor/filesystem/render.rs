@@ -78,7 +78,7 @@ fn folder(step: &PreparedOperation) -> bool {
     step.source
         .as_ref()
         .and_then(|source| source.value.as_ref())
-        .is_some_and(|observed| observed.kind == strop_workspace::EntryKind::Directory)
+        .is_some_and(|observed| observed.kind == strop_core::workspace::EntryKind::Directory)
 }
 
 fn row(intent: &OperationIntent) -> ReviewRow {

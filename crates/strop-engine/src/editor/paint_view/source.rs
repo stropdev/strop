@@ -2,11 +2,11 @@
 
 use std::sync::Arc;
 
+use crate::view::analysis::FrameAnalysis;
+use crate::view::rows::collection::CollectionRowInfo;
+use crate::view::rows::review::ReviewRow;
+use crate::view::source::{AnalysisSource, RowFacts};
 use strop_core::id::DocumentId;
-use strop_paint::analysis::FrameAnalysis;
-use strop_paint::rows::collection::CollectionRowInfo;
-use strop_paint::rows::review::ReviewRow;
-use strop_paint::source::{AnalysisSource, RowFacts};
 
 use crate::editor::Editor;
 

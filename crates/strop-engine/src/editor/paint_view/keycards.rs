@@ -1,6 +1,6 @@
 //! The which-key and completion cards' data.
 
-use strop_paint::{Card, CompletionItem, CompletionView, DocumentationView, ProviderLine};
+use crate::view::{Card, CompletionItem, CompletionView, DocumentationView, ProviderLine};
 
 use super::super::cards::pending_card;
 use super::super::{scope_cells, Editor};

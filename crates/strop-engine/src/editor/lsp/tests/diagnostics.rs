@@ -89,7 +89,7 @@ fn diagnostics_beyond_the_document_clamp_instead_of_panicking() {
 #[test]
 fn attached_server_diagnostics_survive_full_replay() {
     use crate::editor::trace::{drive::Action, seed::Seed};
-    use strop_trace::replay::{Tape, Tick};
+    use strop_core::trace::replay::{Tape, Tick};
     let mut e = editor("a\n");
     e.fixture_path(Some(PathBuf::from("/workspace/origin.rs")));
     e.tape = std::rc::Rc::new(Tape::fixture(|operation, _| match operation {
@@ -113,7 +113,7 @@ fn attached_server_diagnostics_survive_full_replay() {
         language: "rust".into(),
         name: "rust-analyzer".into(),
         root: PathBuf::from("/workspace"),
-        target: strop_workspace::Filesystem::Local,
+        target: strop_core::workspace::Filesystem::Local,
         outcome: AttachDecision::Attached,
         layers: Vec::new(),
     };

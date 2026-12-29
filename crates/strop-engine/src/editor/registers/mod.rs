@@ -336,7 +336,7 @@ impl Editor {
             },
         };
         self.clipboard.pending = Some((destination, ticket.clone()));
-        strop_trace_io::record_with(strop_trace::EventKind::JobStarted, || {
+        strop_trace_io::record_with(strop_core::trace::EventKind::JobStarted, || {
             serde_json::json!({"service":"clipboard","request":request.get(),
                 "document":{"slot":self.current().index(),"generation":self.current().generation()}})
         });

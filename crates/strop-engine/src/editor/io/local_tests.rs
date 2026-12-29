@@ -106,12 +106,12 @@ fn a_cancelled_read_stops_without_a_rope() {
     handle.cancel(strop_core::worker::CancelReason::OwnerClosed);
     let read = crate::editor::namespace::LocalFs::default().read(
         &token,
-        &strop_workspace::ResourceLocation::local(path),
-        strop_fs::Limits::DOCUMENT,
+        &strop_core::workspace::ResourceLocation::local(path),
+        strop_core::fs::Limits::DOCUMENT,
     );
     assert_eq!(
         read.map(|_| ()).unwrap_err().kind,
-        strop_workspace::operation::FsFailureKind::Cancelled
+        strop_core::workspace::operation::FsFailureKind::Cancelled
     );
 }
 
@@ -127,7 +127,7 @@ fn a_plan_source_that_links_out_of_its_scope_is_refused() {
     std::fs::write(directory.path().join("secret.txt"), "outside\n").unwrap();
     std::os::unix::fs::symlink(directory.path().join("secret.txt"), root.join("escape.txt"))
         .unwrap();
-    let scope = strop_workspace::ResourceLocation::local(root.clone());
+    let scope = strop_core::workspace::ResourceLocation::local(root.clone());
     let inside = super::open::open_scoped_file(root.join("inside.txt"), scope.clone()).unwrap();
     assert_eq!(inside.text(), "inside\n");
     let refused = super::open::open_scoped_file(root.join("escape.txt"), scope)
@@ -247,7 +247,7 @@ fn a_save_the_tape_refuses_fails_as_a_completion_and_writes_nothing() {
     std::fs::write(&path, "one\n").unwrap();
     let mut editor = Editor::new(Buffer::from_text(""));
     editor.open_fixture(&path).unwrap();
-    editor.tape = std::rc::Rc::new(strop_trace::replay::Tape::fixture(|_, _| {
+    editor.tape = std::rc::Rc::new(strop_core::trace::replay::Tape::fixture(|_, _| {
         Err(std::io::Error::other("tape down"))
     }));
     // the first refused observation leaves the tape faulted for good

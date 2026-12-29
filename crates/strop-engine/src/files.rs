@@ -1,10 +1,10 @@
 //! Application open targets (0042). `FileTarget` is the *unresolved* input an
 //! open/browse command was given — a local path or a remote URI spelling — as
-//! opposed to `strop_workspace::ResourceLocation`, the resolved identity of a
+//! opposed to `strop_core::workspace::ResourceLocation`, the resolved identity of a
 //! resource once it is known. Remote URIs and native local paths stay distinct.
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
-use strop_workspace::{AddressError, RemoteLocation};
+use strop_core::workspace::{AddressError, RemoteLocation};
 
 /// Local paths keep their existing native-byte wire representation; remote targets
 /// have an explicit remote envelope, never an ambiguous legacy local-path string.
@@ -41,8 +41,8 @@ impl<'de> Deserialize<'de> for FileTarget {
     }
 }
 impl FileTarget {
-    pub(crate) fn resource_location(&self) -> Option<strop_workspace::ResourceLocation> {
-        use strop_workspace::ResourceLocation;
+    pub(crate) fn resource_location(&self) -> Option<strop_core::workspace::ResourceLocation> {
+        use strop_core::workspace::ResourceLocation;
         match self {
             Self::Local(path) if path.is_absolute() => Some(ResourceLocation::local(path.clone())),
             Self::Remote(location) => location.absolute_file().map(|file| {
@@ -52,23 +52,29 @@ impl FileTarget {
         }
     }
     pub(crate) fn from_location(
-        location: &strop_workspace::ResourceLocation,
+        location: &strop_core::workspace::ResourceLocation,
     ) -> Result<Self, AddressError> {
-        use strop_workspace::Filesystem;
+        use strop_core::workspace::Filesystem;
         if !location.path.is_absolute() {
             return Err(AddressError::RelativePath);
         }
         Ok(match &location.filesystem {
             Filesystem::Local => Self::Local(location.path.clone()),
             Filesystem::Remote(endpoint) => Self::Remote(
-                strop_workspace::RemoteFile::from_path(endpoint.clone(), location.path.clone())?
-                    .into(),
+                strop_core::workspace::RemoteFile::from_path(
+                    endpoint.clone(),
+                    location.path.clone(),
+                )?
+                .into(),
             ),
         })
     }
 
-    pub(crate) fn matches_location(&self, location: &strop_workspace::ResourceLocation) -> bool {
-        use strop_workspace::Filesystem;
+    pub(crate) fn matches_location(
+        &self,
+        location: &strop_core::workspace::ResourceLocation,
+    ) -> bool {
+        use strop_core::workspace::Filesystem;
         match (self, &location.filesystem) {
             (Self::Local(path), Filesystem::Local) => path == &location.path,
             (Self::Remote(remote), Filesystem::Remote(endpoint)) => remote
@@ -85,7 +91,7 @@ impl FileTarget {
                 return RemoteLocation::parse(text).map(Self::Remote);
             }
             if text.starts_with("file://") {
-                return strop_workspace::ResourceLocation::parse_uri(text)
+                return strop_core::workspace::ResourceLocation::parse_uri(text)
                     .and_then(|location| Self::from_location(&location));
             }
         }

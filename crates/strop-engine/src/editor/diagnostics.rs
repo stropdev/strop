@@ -25,8 +25,8 @@ pub struct DocumentDiagnostics {
 }
 
 /// One LSP diagnostic as the paint model spells it.
-fn paint_diagnostic(diag: &ResolvedDiag) -> strop_paint::rows::diagnostics::Diagnostic {
-    use strop_paint::rows::diagnostics::{Diagnostic, DiagnosticSeverity};
+fn paint_diagnostic(diag: &ResolvedDiag) -> crate::view::rows::diagnostics::Diagnostic {
+    use crate::view::rows::diagnostics::{Diagnostic, DiagnosticSeverity};
     Diagnostic {
         line: diag.line,
         col: diag.col,
@@ -48,7 +48,7 @@ impl Editor {
     pub fn paint_diagnostics(
         &self,
         document: strop_core::id::DocumentId,
-    ) -> Vec<strop_paint::rows::diagnostics::Diagnostic> {
+    ) -> Vec<crate::view::rows::diagnostics::Diagnostic> {
         self.diags_for(document).map_or_else(Vec::new, |items| {
             items.iter().map(paint_diagnostic).collect()
         })
@@ -146,7 +146,7 @@ impl Editor {
 
     fn inline_diagnostic_note(
         &self,
-        pane: &strop_paint::prepared::PreparedPane,
+        pane: &crate::view::prepared::PreparedPane,
         line: usize,
         message: &str,
     ) -> Option<String> {
@@ -169,7 +169,7 @@ impl Editor {
         let budget = usize::from(pane.budget.width);
         let width = budget.checked_sub(self.row_inset(pane.doc, line, budget))?;
         let used = end.get().checked_sub(pane.hscroll.get())?;
-        strop_paint::rows::diagnostics::inline_note(message, end, tab, width.checked_sub(used)?)
+        crate::view::rows::diagnostics::inline_note(message, end, tab, width.checked_sub(used)?)
     }
 
     pub(super) fn diagnostic_echo(&self) -> Option<&str> {
@@ -201,11 +201,11 @@ impl Editor {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::view::marks::LineMarks;
+    use crate::view::rows::diagnostics::DiagnosticSeverity;
+    use crate::view::{EchoKind, ViewGeometry};
     use strop_core::id::{BufferRevision, ByteColumn, LineIndex};
     use strop_core::Buffer;
-    use strop_paint::marks::LineMarks;
-    use strop_paint::rows::diagnostics::DiagnosticSeverity;
-    use strop_paint::{EchoKind, ViewGeometry};
 
     use crate::editor::paint_view::echo_view;
 

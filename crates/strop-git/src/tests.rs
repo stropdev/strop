@@ -3,8 +3,8 @@
 
 use std::path::PathBuf;
 
+use strop_core::workspace::RemoteEndpoint;
 use strop_kernel::lines::Region;
-use strop_workspace::RemoteEndpoint;
 
 use crate::log::{LogRecords, LogRow, FIELD, RECORD};
 use crate::memory::{

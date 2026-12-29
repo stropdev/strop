@@ -10,14 +10,14 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use ratatui::Frame;
 
-use strop_paint::{
+use strop_engine::view::{
     keyrow::{fit, Piece},
     BottomRow, StatusLine,
 };
 
 use super::file_name;
 use super::style::Tokens;
-use strop_paint::clip::{clip_end, clip_start, width};
+use strop_engine::view::clip::{clip_end, clip_start, width};
 
 pub(super) mod chip;
 mod layout;

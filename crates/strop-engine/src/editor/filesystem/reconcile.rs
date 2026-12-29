@@ -1,6 +1,6 @@
 use super::super::DocumentSource;
 use super::*;
-use strop_workspace::Filesystem;
+use strop_core::workspace::Filesystem;
 fn intersects(left: &ResourceLocation, right: &ResourceLocation) -> bool {
     left.filesystem == right.filesystem
         && (left.path.starts_with(&right.path) || right.path.starts_with(&left.path))
@@ -233,7 +233,7 @@ impl Editor {
                     // A rename keeps the bytes and the modification time,
                     // so the stamp a save checks still describes the file.
                     self.drop_remote_write(*document);
-                    let file = strop_workspace::RemoteFile::from_path(
+                    let file = strop_core::workspace::RemoteFile::from_path(
                         endpoint.clone(),
                         destination.path.clone(),
                     );
@@ -389,7 +389,7 @@ impl Editor {
         }
     }
 }
-fn system_time(time: strop_workspace::FileTime) -> Option<std::time::SystemTime> {
+fn system_time(time: strop_core::workspace::FileTime) -> Option<std::time::SystemTime> {
     let base = if time.seconds >= 0 {
         std::time::UNIX_EPOCH.checked_add(std::time::Duration::from_secs(time.seconds as u64))?
     } else {

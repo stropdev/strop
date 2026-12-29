@@ -18,7 +18,7 @@ use std::process::{Child, Command, Output, Stdio};
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
-use strop_workspace::RemoteEndpoint;
+use strop_core::workspace::RemoteEndpoint;
 
 /// Every test owns its private sshd listener and PATH wrapper. The lock
 /// keeps process-global PATH scoped until the daemon is reaped.

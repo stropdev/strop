@@ -6,8 +6,8 @@
 use parking_lot::Mutex;
 use std::sync::Arc;
 use strop_core::worker::Ticket;
+use strop_core::workspace::ResourceLocation;
 use strop_picker::{query::SearchQuery, SearchHost, SelectionPolicy, SourceSnapshot};
-use strop_workspace::ResourceLocation;
 
 use super::TicketId;
 use std::path::PathBuf;

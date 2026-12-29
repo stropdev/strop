@@ -2,8 +2,8 @@
 use super::{Document, DocumentSource, JumpRecord};
 use imbl::OrdMap;
 use std::sync::Arc;
+use strop_core::workspace::{DirectoryEntry, EntryKind, EntryName, ListingState, ResourceLocation};
 use strop_core::{id::LineIndex, Buffer};
-use strop_workspace::{DirectoryEntry, EntryKind, EntryName, ListingState, ResourceLocation};
 use unicode_width::UnicodeWidthStr;
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -31,14 +31,14 @@ pub struct Directory {
 
 impl Directory {
     pub(crate) fn from_listing(
-        listed: strop_fs::ListedDirectory,
+        listed: strop_core::fs::ListedDirectory,
         connection: Option<strop_remote::ConnectionLease>,
     ) -> Self {
         let mut source = Self::new(listed.snapshot);
         source.connection = connection;
         source
     }
-    pub fn new(snapshot: strop_workspace::DirectorySnapshot) -> Self {
+    pub fn new(snapshot: strop_core::workspace::DirectorySnapshot) -> Self {
         let mut directory = Self {
             location: snapshot.location,
             visible: (0..snapshot.entries.len()).collect(),
@@ -108,7 +108,7 @@ impl Directory {
         if path.as_os_str().is_empty() {
             path.push(".");
         }
-        strop_workspace::directory::display_path(&path)
+        strop_core::workspace::directory::display_path(&path)
     }
 
     /// The buffer for this listing: editable (with its filename draft)
@@ -178,7 +178,7 @@ impl Directory {
         text
     }
     pub(crate) fn parent(&self) -> Option<ResourceLocation> {
-        strop_fs::parent(&self.location)
+        strop_core::fs::parent(&self.location)
     }
     pub(crate) fn entry(&self, line: LineIndex) -> Option<&DirectoryEntry> {
         self.visible

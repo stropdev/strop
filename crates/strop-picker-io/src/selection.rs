@@ -3,7 +3,7 @@
 //! same eligible path set for file find, grep and replace. `.git/` and
 //! other repository internals are protected metadata — never ordinary
 //! project search results, even with `ignored:include`; neither are the
-//! editor's own protocol files (`strop_fs::is_protocol_path`).
+//! editor's own protocol files (`strop_core::fs::is_protocol_path`).
 
 use std::path::Path;
 use strop_picker::query::FileSelectionPlan;
@@ -18,7 +18,7 @@ pub(crate) const DISCOVERY_POLICY: SelectionPolicy = SelectionPolicy {
 
 fn visible_entry(entry: &ignore::DirEntry) -> bool {
     let name = entry.file_name();
-    name != ".git" && !strop_fs::is_protocol_path(Path::new(name))
+    name != ".git" && !strop_core::fs::is_protocol_path(Path::new(name))
 }
 
 /// The same ignore and protected-path policy as discovery, pruned to the

@@ -6,11 +6,11 @@
 use super::tests::{fixture, rename};
 use super::*;
 use crate::editor::lsp::state::Binding;
+use strop_core::workspace::Filesystem;
 use strop_lsp::{
     LspEvent, PositionEncoding, ReplyContext, RequestId, RequestKind, RequestStamp, ServerColumn,
     ServerEdit, ServerId, ServerPosition,
 };
-use strop_workspace::Filesystem;
 
 fn staged_rename(
     root: &tempfile::TempDir,

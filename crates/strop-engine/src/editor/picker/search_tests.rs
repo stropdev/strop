@@ -191,7 +191,7 @@ fn replacement_review_counts_only_the_spans_in_its_diff() {
         badge: None,
         text: "case.txt:1 · Needle needle here".into(),
         payload: Payload::Grep {
-            location: strop_workspace::ResourceLocation::local(path),
+            location: strop_core::workspace::ResourceLocation::local(path),
             line: 1,
             col: 8,
             match_len: 6,
@@ -207,7 +207,7 @@ fn replacement_review_counts_only_the_spans_in_its_diff() {
     assert!(matches!(
         editor.review_row(editor.current(), 0),
         Some(crate::editor::ReviewRow::SearchHeading {
-            title: strop_paint::rows::review::SearchTitle::Plan {
+            title: crate::view::rows::review::SearchTitle::Plan {
                 included: 1,
                 files: 1,
                 ..
@@ -338,7 +338,7 @@ fn canonical_aliases_prepare_only_one_edit_plan_for_the_source() {
         badge: None,
         text: "alias".into(),
         payload: Payload::Grep {
-            location: strop_workspace::ResourceLocation::local(root.path().join("alias.txt")),
+            location: strop_core::workspace::ResourceLocation::local(root.path().join("alias.txt")),
             line: 1,
             col: 1,
             match_len: 6,
@@ -422,7 +422,7 @@ fn search_defaults_to_the_focused_documents_selected_root_not_cwd() {
     std::fs::write(&source, "needle two\n").unwrap();
     let mut editor = Editor::new_in(Buffer::from_text(""), one.clone());
     editor
-        .select_root(strop_workspace::ResourceLocation::local(two.clone()))
+        .select_root(strop_core::workspace::ResourceLocation::local(two.clone()))
         .unwrap();
     editor.open_fixture(&source).unwrap();
 
@@ -441,9 +441,10 @@ fn search_defaults_to_the_focused_documents_selected_root_not_cwd() {
 
 #[test]
 fn remote_search_reentry_keeps_root_and_explicit_scope_stays_authoritative() {
-    let endpoint = strop_workspace::RemoteEndpoint::parse("ssh://dev@example.com").unwrap();
-    let first = strop_workspace::ResourceLocation::remote(endpoint.clone(), "/srv/app".into());
-    let second = strop_workspace::ResourceLocation::remote(endpoint, "/other/app".into());
+    let endpoint = strop_core::workspace::RemoteEndpoint::parse("ssh://dev@example.com").unwrap();
+    let first =
+        strop_core::workspace::ResourceLocation::remote(endpoint.clone(), "/srv/app".into());
+    let second = strop_core::workspace::ResourceLocation::remote(endpoint, "/other/app".into());
     let mut editor = Editor::new(Buffer::from_text(""));
     editor.select_root(first.clone()).unwrap();
     editor.select_root(second.clone()).unwrap();
@@ -494,18 +495,18 @@ fn stale_search_results_cannot_publish_after_disconnect_and_new_query() {
     let stale = editor.picker.as_ref().unwrap().active.clone().unwrap();
     let workspace = editor
         .workspaces
-        .resolve(&strop_workspace::ResourceLocation::local(
+        .resolve(&strop_core::workspace::ResourceLocation::local(
             root.path().to_path_buf(),
         ))
         .unwrap()
         .0;
     editor
         .workspaces
-        .note_disconnect(&strop_workspace::Filesystem::Local);
+        .note_disconnect(&strop_core::workspace::Filesystem::Local);
     assert_eq!(editor.workspaces.get(workspace).unwrap().incarnation, 1);
     assert_eq!(
         editor
-            .select_root(strop_workspace::ResourceLocation::local(
+            .select_root(strop_core::workspace::ResourceLocation::local(
                 root.path().to_path_buf(),
             ))
             .unwrap(),
@@ -524,7 +525,9 @@ fn stale_search_results_cannot_publish_after_disconnect_and_new_query() {
                 badge: None,
                 text: "a.txt:1 · STALE".into(),
                 payload: Payload::Grep {
-                    location: strop_workspace::ResourceLocation::local(root.path().join("a.txt")),
+                    location: strop_core::workspace::ResourceLocation::local(
+                        root.path().join("a.txt"),
+                    ),
                     line: 1,
                     col: 1,
                     match_len: 5,

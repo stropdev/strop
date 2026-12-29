@@ -14,7 +14,7 @@
 //! the 0055 terminal privacy classification — which stays in
 //! `terminal/privacy.rs` and is consulted here, not duplicated.
 
-use strop_trace::ContentPolicy;
+use strop_core::trace::ContentPolicy;
 
 use super::{DocumentSource, Editor};
 

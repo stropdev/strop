@@ -8,9 +8,11 @@ use crate::editor::{
 use crate::files::FileTarget;
 use std::path::PathBuf;
 use strop_core::worker::{CancelReason, CancelToken, Completion, FailureKind, Outcome, Ticket};
+use strop_core::workspace::{
+    Filesystem, RemoteEndpoint, RemoteFile, RemoteLocation, ResourceLocation,
+};
 use strop_picker::{Catalog, Item, Kind, Payload, Picker};
 use strop_remote::{RejectedHost, RemoteClient};
-use strop_workspace::{Filesystem, RemoteEndpoint, RemoteFile, RemoteLocation, ResourceLocation};
 
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct RemoteChoices {

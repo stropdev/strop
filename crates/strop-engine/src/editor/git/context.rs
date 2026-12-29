@@ -31,8 +31,8 @@ impl Editor {
         let directory = self.directory().map(|source| source.location.clone());
         if let Some(directory) = &directory {
             match &directory.filesystem {
-                strop_workspace::Filesystem::Remote(endpoint) => {
-                    match strop_workspace::RemoteFile::from_path(
+                strop_core::workspace::Filesystem::Remote(endpoint) => {
+                    match strop_core::workspace::RemoteFile::from_path(
                         endpoint.clone(),
                         directory.path.clone(),
                     ) {
@@ -41,7 +41,7 @@ impl Editor {
                     }
                     return;
                 }
-                strop_workspace::Filesystem::Local => {}
+                strop_core::workspace::Filesystem::Local => {}
             }
         }
         if let Some(file) = self.remote_file().cloned() {
@@ -71,7 +71,7 @@ impl Editor {
             return;
         };
         self.git_discovery = Load::Running(ticket.clone());
-        strop_trace_io::record_with(strop_trace::EventKind::JobStarted, || {
+        strop_trace_io::record_with(strop_core::trace::EventKind::JobStarted, || {
             serde_json::json!({
                 "service":"git","request":"discover","target":"local","from":from.to_string_lossy(),
             })
@@ -96,7 +96,7 @@ impl Editor {
     /// Remote discovery: the repository containing the current remote
     /// file, on its endpoint. `Ok(None)` (no repository there) is an
     /// honest answer, published like any other context.
-    fn discover_remote_git(&mut self, file: strop_workspace::RemoteFile) {
+    fn discover_remote_git(&mut self, file: strop_core::workspace::RemoteFile) {
         let endpoint = file.endpoint().clone();
         let from_dir = if self.directory().is_some() {
             file.path().to_owned()
@@ -121,7 +121,7 @@ impl Editor {
             return;
         };
         self.git_discovery = Load::Running(ticket.clone());
-        strop_trace_io::record_with(strop_trace::EventKind::JobStarted, || {
+        strop_trace_io::record_with(strop_core::trace::EventKind::JobStarted, || {
             serde_json::json!({
                 "service":"git","request":"discover","target":"remote",
                 "endpoint":endpoint.to_string(),"from":from_dir.to_string_lossy(),

@@ -1,7 +1,7 @@
 //! The pane's indexed history as seen by both the keys and the list.
 use super::{other_lines, Editor, JumpRecord, JUMP_LIST_CAP};
 use crate::editor::{feedback::Notice, io::OpenDestination};
-use strop_paint::{EchoKind, KeyHint};
+use crate::view::{EchoKind, KeyHint};
 
 struct Slot<'a> {
     record: &'a JumpRecord,

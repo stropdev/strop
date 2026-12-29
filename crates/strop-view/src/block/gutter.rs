@@ -6,8 +6,8 @@ use ratatui::style::{Modifier, Style};
 use ratatui::text::Span;
 
 use crate::style::Tokens;
+use strop_engine::view::geometry::NUMBER_GAP;
 use strop_git::{DiffLine, LineOrigin};
-use strop_paint::geometry::NUMBER_GAP;
 
 /// What a list gutter's sign column shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -193,7 +193,10 @@ mod tests {
     fn every_gutter_paints_its_width() {
         let t = Tokens::new(strop_core::theme::ThemeId::Copper);
         for sign in [Sign::Blank, Sign::Cursor, Sign::Rail] {
-            assert_eq!(width(list(&t, sign)), strop_paint::geometry::LIST_GUTTER);
+            assert_eq!(
+                width(list(&t, sign)),
+                strop_engine::view::geometry::LIST_GUTTER
+            );
         }
         for cells in [6, 7, 10, 16] {
             let largest = 10usize.pow((cells - 1 - NUMBER_GAP) as u32) - 1;

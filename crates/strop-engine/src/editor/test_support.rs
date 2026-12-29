@@ -395,7 +395,7 @@ impl Editor {
         let items = places
             .iter()
             .map(|(path, line)| strop_lsp::ServerLocation {
-                doc: strop_workspace::ResourceLocation::local(path.clone()),
+                doc: strop_core::workspace::ResourceLocation::local(path.clone()),
                 position: strop_lsp::ServerPosition {
                     line: strop_core::id::LineIndex::new(*line),
                     column: strop_lsp::ServerColumn::new(0),
@@ -741,7 +741,7 @@ pub mod git {
         }
         fn remote_discover(
             &self,
-            _: &strop_workspace::RemoteEndpoint,
+            _: &strop_core::workspace::RemoteEndpoint,
             _: &std::path::Path,
             _: &strop_remote::exec::ExecHost,
             _: &CancelToken,
@@ -750,7 +750,7 @@ pub mod git {
         }
         fn remote_context(
             &self,
-            _: &strop_workspace::RemoteEndpoint,
+            _: &strop_core::workspace::RemoteEndpoint,
             _: &std::path::Path,
             _: &strop_remote::exec::ExecHost,
             _: &CancelToken,
@@ -774,7 +774,7 @@ pub mod git {
         }
         fn remote_commit_file_diff(
             &self,
-            _: &strop_workspace::RemoteEndpoint,
+            _: &strop_core::workspace::RemoteEndpoint,
             _: &std::path::Path,
             _: &str,
             _: &std::path::Path,
@@ -1000,11 +1000,11 @@ pub mod remote {
     use super::super::{Document, Editor};
     use crate::files::FileTarget;
     use std::rc::Rc;
+    use strop_core::trace::replay::Tape;
     use strop_core::worker::{Completion, Outcome, Ticket};
+    use strop_core::workspace::RemoteFile;
     use strop_core::Buffer;
     use strop_remote::Stamp;
-    use strop_trace::replay::Tape;
-    use strop_workspace::RemoteFile;
 
     /// An isolated editor whose tape answers analysis start and forbids
     /// every other native observation.

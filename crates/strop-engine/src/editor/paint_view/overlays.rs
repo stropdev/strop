@@ -1,7 +1,7 @@
 //! The driven pane's overlays as paint values.
 
+use crate::view::overlays::Overlays;
 use strop_core::Range;
-use strop_paint::overlays::Overlays;
 
 use crate::editor::{Editor, Mode, SubstitutePreviewState};
 
@@ -9,7 +9,7 @@ use crate::editor::{Editor, Mode, SubstitutePreviewState};
 pub(super) fn overlays<'a>(
     editor: &'a Editor,
     active: bool,
-    window: &strop_paint::prepared::PreparedPane,
+    window: &crate::view::prepared::PreparedPane,
 ) -> Overlays<'a> {
     let (doc, cursor) = (window.doc, window.cursor);
     if !active {

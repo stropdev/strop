@@ -3,7 +3,7 @@ use super::{emphasis, finish, plain, row_marker, Tokens};
 use crate::file_name::{self, Role};
 use ratatui::style::Style;
 use ratatui::text::{Line, Span};
-use strop_paint::{clip, rows::place::JumpColumns};
+use strop_engine::view::{clip, rows::place::JumpColumns};
 use strop_picker::JumpRow;
 
 fn pad(spans: &mut Vec<Span<'static>>, start: usize) {

@@ -13,15 +13,15 @@ use std::collections::VecDeque;
 
 use strop_core::id::{BufferRevision, DocumentId};
 use strop_core::worker::{self, CancelReason, Completion, FailureKind, Outcome, Ticket};
+use strop_core::workspace::RemoteFile;
 use strop_remote::{HostCandidate, HostSources, RemoteClient, RemoteEntryKind};
-use strop_workspace::RemoteFile;
 
 use super::super::table::ExCommand;
 use super::{rank, Row, Text};
 use crate::editor::cmdline::Context;
 use crate::editor::document::DocumentSource;
 use crate::editor::Editor;
-use strop_paint::MenuKind;
+use crate::view::MenuKind;
 
 mod directory;
 mod run;
@@ -60,7 +60,7 @@ pub enum RemoteCompletionQuery {
         segment: String,
     },
     Directory {
-        location: strop_workspace::ResourceLocation,
+        location: strop_core::workspace::ResourceLocation,
         segment: Vec<u8>,
         /// The directory part exactly as typed, when the operand is a
         /// plain relative path: candidates keep that spelling instead of
@@ -421,7 +421,7 @@ impl Editor {
         self.remote_completion.pending = Some(ticket.clone());
         self.cmdline.completion.listing = Some(listing);
         self.message = "completing…".into();
-        strop_trace_io::record_with(strop_trace::EventKind::JobStarted, || {
+        strop_trace_io::record_with(strop_core::trace::EventKind::JobStarted, || {
             serde_json::json!({
                 "service":"remote-completion","request":request.get(),
                 "query":query.label(),
@@ -475,7 +475,7 @@ impl Editor {
         }
         if self.remote_completion.pending.as_ref() != Some(&event.ticket) {
             strop_trace_io::record_with(
-                strop_trace::EventKind::JobRejected,
+                strop_core::trace::EventKind::JobRejected,
                 || serde_json::json!({"service":"remote-completion","reason":"superseded"}),
             );
             return;
@@ -484,7 +484,7 @@ impl Editor {
         self.remote_completion.pending = None;
         if !self.completion_prompt_fresh(&ticket.key) {
             strop_trace_io::record_with(
-                strop_trace::EventKind::JobRejected,
+                strop_core::trace::EventKind::JobRejected,
                 || serde_json::json!({"service":"remote-completion","reason":"stale prompt"}),
             );
             return;

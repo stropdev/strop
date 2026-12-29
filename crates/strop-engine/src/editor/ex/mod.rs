@@ -108,7 +108,7 @@ impl Editor {
     }
 
     /// Inline `old→new` preview for an active single-line `:s///c` match (#1191).
-    pub(crate) fn confirm_preview(&self) -> Option<strop_paint::overlays::ConfirmPreview> {
+    pub(crate) fn confirm_preview(&self) -> Option<crate::view::overlays::ConfirmPreview> {
         confirm_preview(self)
     }
 }

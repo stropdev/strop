@@ -311,8 +311,8 @@ impl Editor {
         for family in super::privacy::EffectFamily::ALL {
             let class = super::privacy::classify(&policy, family, target);
             let capture = match class.capture {
-                strop_trace::ContentPolicy::Full => "full content",
-                strop_trace::ContentPolicy::Metadata => "metadata only",
+                strop_core::trace::ContentPolicy::Full => "full content",
+                strop_core::trace::ContentPolicy::Metadata => "metadata only",
             };
             let _ = writeln!(
                 text,
@@ -504,7 +504,7 @@ mod tests {
     #[test]
     fn explain_names_the_ssh_target() {
         use crate::editor::document::RemoteDocument;
-        let file = strop_workspace::RemoteFile::parse("ssh://fixture/work/file.txt").unwrap();
+        let file = strop_core::workspace::RemoteFile::parse("ssh://fixture/work/file.txt").unwrap();
         let endpoint = file.endpoint().clone();
         let mut e = Editor::new(Buffer::from_text("local\n"));
         let document = e
@@ -520,7 +520,7 @@ mod tests {
             ))
             .unwrap();
         e.workspaces
-            .select_root(strop_workspace::ResourceLocation::remote(
+            .select_root(strop_core::workspace::ResourceLocation::remote(
                 endpoint,
                 "/work".into(),
             ))

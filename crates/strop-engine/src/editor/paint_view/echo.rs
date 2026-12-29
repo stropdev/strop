@@ -2,8 +2,8 @@
 
 use super::super::feedback::FeedbackSeverity;
 use super::super::Editor;
+use crate::view::{CellRect, EchoKind, EchoView, KeyHint};
 use strop_core::id::{DisplayColumn, DocumentId};
-use strop_paint::{CellRect, EchoKind, EchoView, KeyHint};
 
 const ACTIONS: &[KeyHint] = &[KeyHint {
     keys: "space a",

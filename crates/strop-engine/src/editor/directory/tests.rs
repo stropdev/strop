@@ -372,8 +372,8 @@ fn a_folder_reopens_with_the_cursor_where_it_was() {
 
 #[test]
 fn chrome_head_line_is_outside_buffer_counts_viewport_and_mouse_hits() {
+    use crate::view::ViewGeometry;
     use strop_core::frontend_input::{Input, Modifiers, MouseButton, MouseEvent, MouseKind};
-    use strop_paint::ViewGeometry;
 
     let (_root, mut editor) = fixture();
     editor.feed_text(":e .<cr>");

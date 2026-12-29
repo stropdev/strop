@@ -97,7 +97,7 @@ pub(crate) struct SubstitutionPlan {
     pub scope: (usize, usize),
 }
 
-pub use strop_paint::overlays::PreviewLine;
+pub use crate::view::overlays::PreviewLine;
 
 /// A ready, revision-stamped substitution preview. This borrows the prepared
 /// plan: rendering never rebuilds a diff or copies all of its changed text.

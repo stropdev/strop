@@ -10,7 +10,6 @@ homepage.workspace = true
 
 [dependencies]
 strop-core = { path = "../strop-core" }
-strop-trace = { path = "../strop-trace" }
 strop-trace-io = { path = "../strop-trace-io" }
 parking_lot = "0.12"
 libc = "0.2"

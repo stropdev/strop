@@ -6,12 +6,12 @@ use crate::editor::events::Completion;
 use crate::editor::Editor;
 use std::path::PathBuf;
 use strop_core::id::LineIndex;
+use strop_core::workspace::ResourceLocation;
 use strop_core::Buffer;
 use strop_lsp::{
     LspEvent, PositionEncoding, ReplyContext, RequestId, RequestKind, RequestStamp, ServerColumn,
     ServerEdit, ServerId, ServerPosition,
 };
-use strop_workspace::ResourceLocation;
 
 fn at(line: usize, col: usize) -> ServerPosition {
     ServerPosition {
@@ -42,7 +42,7 @@ fn arm(e: &mut Editor, document: DocumentId, id: u64, kind: RequestKind) -> Repl
             path,
             root: PathBuf::from("/workspace"),
             language: "rust".into(),
-            target: strop_workspace::Filesystem::Local,
+            target: strop_core::workspace::Filesystem::Local,
         },
     );
     let stamp = RequestStamp {

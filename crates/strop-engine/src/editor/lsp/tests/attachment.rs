@@ -9,7 +9,7 @@ fn attach_at(
     layers: Vec<strop_lsp::languages::LayerDiagnostic>,
 ) {
     let key = super::super::attach::AttachKey {
-        target: strop_workspace::Filesystem::Local,
+        target: strop_core::workspace::Filesystem::Local,
         language: language.into(),
         path: root.join("main.rs"),
     };
@@ -21,7 +21,7 @@ fn attach_at(
         language: language.into(),
         name: name.into(),
         root: root.to_path_buf(),
-        target: strop_workspace::Filesystem::Local,
+        target: strop_core::workspace::Filesystem::Local,
         outcome: AttachDecision::Attached,
         layers,
     });
@@ -42,7 +42,7 @@ fn stale_attach_completion_is_refused() {
         language: "rust".into(),
         name: "rust-analyzer".into(),
         root: PathBuf::from("/workspace"),
-        target: strop_workspace::Filesystem::Local,
+        target: strop_core::workspace::Filesystem::Local,
         outcome: AttachDecision::Attached,
         layers: Vec::new(),
     });
@@ -59,7 +59,7 @@ fn same_path_cd_rejects_a_previous_warm_attachment() {
     let root = e.cwd.clone();
     let ticket = issue_ticket(&mut e);
     let key = super::super::attach::AttachKey {
-        target: strop_workspace::Filesystem::Local,
+        target: strop_core::workspace::Filesystem::Local,
         language: "rust".into(),
         path: root.join("tools"),
     };
@@ -72,7 +72,7 @@ fn same_path_cd_rejects_a_previous_warm_attachment() {
         language: "rust".into(),
         name: "rust-analyzer".into(),
         root: root.join("tools"),
-        target: strop_workspace::Filesystem::Local,
+        target: strop_core::workspace::Filesystem::Local,
         outcome: AttachDecision::Attached,
         layers: Vec::new(),
     });
@@ -93,7 +93,7 @@ fn sticky_refusal_reports_once_but_trust_refusals_repeat() {
         language: "rust".into(),
         name: "rust-analyzer".into(),
         root: PathBuf::from("/workspace"),
-        target: strop_workspace::Filesystem::Local,
+        target: strop_core::workspace::Filesystem::Local,
         outcome: AttachDecision::NotExecutable {
             command: "rust-analyzer".into(),
             reason: "not found on PATH".into(),
@@ -122,7 +122,7 @@ fn sticky_refusal_reports_once_but_trust_refusals_repeat() {
         language: "rust".into(),
         name: "rust-analyzer".into(),
         root: PathBuf::from("/workspace"),
-        target: strop_workspace::Filesystem::Local,
+        target: strop_core::workspace::Filesystem::Local,
         outcome: AttachDecision::NotExecutable {
             command: "rust-analyzer".into(),
             reason: "not found on PATH".into(),
@@ -143,7 +143,7 @@ fn sticky_refusal_reports_once_but_trust_refusals_repeat() {
         language: "rust".into(),
         name: "custom-lsp".into(),
         root: PathBuf::from("/workspace"),
-        target: strop_workspace::Filesystem::Local,
+        target: strop_core::workspace::Filesystem::Local,
         outcome: AttachDecision::TrustRequired {
             command: "custom-lsp".into(),
         },
@@ -174,7 +174,7 @@ fn refused_attach_messages_are_reported() {
         language: "rust".into(),
         name: "rust".into(),
         root: PathBuf::from("/workspace"),
-        target: strop_workspace::Filesystem::Local,
+        target: strop_core::workspace::Filesystem::Local,
         outcome: AttachDecision::NoServer,
         layers: Vec::new(),
     });
@@ -204,7 +204,7 @@ fn layer_diagnostic_survives_a_healthy_attach_and_ready() {
         language: "rust".into(),
         name: "rust-analyzer".into(),
         root: PathBuf::from("/workspace"),
-        target: strop_workspace::Filesystem::Local,
+        target: strop_core::workspace::Filesystem::Local,
         outcome: AttachDecision::Attached,
         layers: vec![strop_lsp::languages::LayerDiagnostic {
             path: PathBuf::from("/home/u/.config/strop/languages.toml"),
@@ -245,7 +245,7 @@ fn layer_diagnostic_survives_a_healthy_attach_and_ready() {
         language: "rust".into(),
         name: "rust-analyzer".into(),
         root: PathBuf::from("/workspace"),
-        target: strop_workspace::Filesystem::Local,
+        target: strop_core::workspace::Filesystem::Local,
         outcome: AttachDecision::NoServer,
         layers: vec![strop_lsp::languages::LayerDiagnostic {
             path: PathBuf::from("/home/u/.config/strop/languages.toml"),
@@ -273,7 +273,7 @@ fn multiple_layer_diagnostics_report_with_a_count() {
         language: "rust".into(),
         name: "rust".into(),
         root: PathBuf::from("/workspace"),
-        target: strop_workspace::Filesystem::Local,
+        target: strop_core::workspace::Filesystem::Local,
         outcome: AttachDecision::NoServer,
         layers: vec![
             strop_lsp::languages::LayerDiagnostic {
@@ -310,7 +310,7 @@ fn spawn_failure_refusal_carries_its_reason() {
         language: "rust".into(),
         name: "rust-analyzer".into(),
         root: PathBuf::from("/workspace"),
-        target: strop_workspace::Filesystem::Local,
+        target: strop_core::workspace::Filesystem::Local,
         outcome: AttachDecision::SpawnFailed {
             reason: "cannot build the LSP runtime: boom".into(),
         },
@@ -356,7 +356,7 @@ fn failed_server_event_names_the_command_and_removes_the_server() {
         name: "pyright".into(),
         language: "python".into(),
         root: PathBuf::from("/workspace"),
-        target: strop_workspace::Filesystem::Local,
+        target: strop_core::workspace::Filesystem::Local,
         client: None,
         ready: true,
     });
@@ -479,7 +479,7 @@ fn recovery_clears_only_its_owned_failure_scope() {
         name: "rust-two-new".into(),
         language: "rust".into(),
         root: two.clone(),
-        target: strop_workspace::Filesystem::Local,
+        target: strop_core::workspace::Filesystem::Local,
         client: None,
         ready: false,
     });
@@ -519,7 +519,7 @@ fn successful_retry_replaces_its_refusal_with_starting_then_ready() {
         language: "rust".into(),
         name: "rust-analyzer".into(),
         root: PathBuf::from("/workspace"),
-        target: strop_workspace::Filesystem::Local,
+        target: strop_core::workspace::Filesystem::Local,
         outcome: AttachDecision::RemoteIo {
             reason: "connection lost".into(),
         },
@@ -537,7 +537,7 @@ fn successful_retry_replaces_its_refusal_with_starting_then_ready() {
         language: "rust".into(),
         name: "rust-analyzer".into(),
         root: PathBuf::from("/workspace"),
-        target: strop_workspace::Filesystem::Local,
+        target: strop_core::workspace::Filesystem::Local,
         outcome: AttachDecision::Attached,
         layers: Vec::new(),
     });
@@ -573,7 +573,7 @@ fn an_attach_record_ends_its_ticket_once() {
         language: "rust".into(),
         name: "rust-analyzer".into(),
         root: PathBuf::from("/workspace"),
-        target: strop_workspace::Filesystem::Local,
+        target: strop_core::workspace::Filesystem::Local,
         outcome: AttachDecision::Cancelled,
         layers: Vec::new(),
     };

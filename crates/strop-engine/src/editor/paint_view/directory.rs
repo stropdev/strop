@@ -1,8 +1,8 @@
 //! A folder listing answering the rows' per-line questions.
 
+use crate::view::rows::directory::{DirectoryRow, DirectoryRows, Placeholder};
 use strop_core::id::LineIndex;
-use strop_paint::rows::directory::{DirectoryRow, DirectoryRows, Placeholder};
-use strop_workspace::ListingState;
+use strop_core::workspace::ListingState;
 
 use crate::editor::document::Directory;
 use crate::editor::filesystem::draft::RowChange;

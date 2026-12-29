@@ -10,7 +10,7 @@ use ratatui::widgets::{Block, Clear};
 use ratatui::Frame;
 
 use super::style::Tokens;
-use strop_paint::clip::{clip_end, width};
+use strop_engine::view::clip::{clip_end, width};
 
 /// A whole chord and what it does: `enter  open`. Hints render as
 /// keycaps and are dropped whole when they do not fit (rule 10).

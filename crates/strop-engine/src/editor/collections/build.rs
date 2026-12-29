@@ -30,7 +30,7 @@ fn label(kind: strop_picker::Kind, query: &str) -> String {
 impl Editor {
     pub(super) fn collection_sources(
         &self,
-    ) -> HashMap<strop_workspace::ResourceLocation, DocumentId> {
+    ) -> HashMap<strop_core::workspace::ResourceLocation, DocumentId> {
         let mut sources = HashMap::new();
         for (id, document) in self.docs.iter() {
             if matches!(
@@ -45,7 +45,7 @@ impl Editor {
                     .chain(document.buf().file_identity())
                 {
                     sources.insert(
-                        strop_workspace::ResourceLocation::local(self.cwd.join(path)),
+                        strop_core::workspace::ResourceLocation::local(self.cwd.join(path)),
                         id,
                     );
                 }
@@ -126,7 +126,7 @@ impl Editor {
                     line,
                     ..
                 } => CollectionHit {
-                    location: strop_workspace::ResourceLocation::remote(
+                    location: strop_core::workspace::ResourceLocation::remote(
                         endpoint.clone(),
                         path.clone(),
                     ),
@@ -211,14 +211,14 @@ impl Editor {
             .filter(|build| build.owner == owner)
         else {
             strop_trace_io::record_with(
-                strop_trace::EventKind::JobFinished,
+                strop_core::trace::EventKind::JobFinished,
                 || serde_json::json!({"service":"collection","result":"ready-without-build"}),
             );
             return;
         };
         build.waiting = build.waiting.saturating_sub(1);
         strop_trace_io::record_with(
-            strop_trace::EventKind::JobFinished,
+            strop_core::trace::EventKind::JobFinished,
             || serde_json::json!({"service":"collection","result":"source-ready","waiting":build.waiting}),
         );
         if build.waiting == 0 {
@@ -401,7 +401,7 @@ impl Editor {
         }
         self.changes.quickfix = Some(id);
         self.changes.walk = None;
-        strop_trace_io::record_with(strop_trace::EventKind::JobFinished, || {
+        strop_trace_io::record_with(strop_core::trace::EventKind::JobFinished, || {
             serde_json::json!({
                 "service":"collection","result":"built","excerpts":excerpt_count,
                 "skipped":skipped,"title":title,

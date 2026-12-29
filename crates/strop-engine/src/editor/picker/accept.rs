@@ -3,8 +3,8 @@ use super::super::{
     io::{OpenDestination, OpenIntent},
     Editor,
 };
+use strop_core::workspace::ResourceLocation;
 use strop_picker::Payload;
-use strop_workspace::ResourceLocation;
 
 impl Editor {
     pub(crate) fn accept_picker(

@@ -355,7 +355,7 @@ fn utf16_columns_inside_a_split_character_clamp_to_the_line() {
 
 fn remote() -> Workspace {
     Workspace::Remote {
-        endpoint: strop_workspace::RemoteEndpoint::parse("ssh://dev@host:22").unwrap(),
+        endpoint: strop_core::workspace::RemoteEndpoint::parse("ssh://dev@host:22").unwrap(),
         root: PathBuf::from("/srv"),
     }
 }

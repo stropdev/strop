@@ -436,7 +436,7 @@ mod tests {
             language: "rust".into(),
             name: "rust-analyzer".into(),
             root,
-            target: strop_workspace::Filesystem::Local,
+            target: strop_core::workspace::Filesystem::Local,
             outcome: attach::AttachDecision::Attached,
             layers: Vec::new(),
         });
@@ -496,7 +496,7 @@ mod tests {
             .id;
         editor.lsp_state.attach.pending.insert(
             attach::AttachKey {
-                target: strop_workspace::Filesystem::Local,
+                target: strop_core::workspace::Filesystem::Local,
                 language: "rust".into(),
                 path: root.join("main.rs"),
             },
@@ -510,7 +510,7 @@ mod tests {
             language: "rust".into(),
             name: "rust-analyzer".into(),
             root,
-            target: strop_workspace::Filesystem::Local,
+            target: strop_core::workspace::Filesystem::Local,
             outcome: attach::AttachDecision::Attached,
             layers: Vec::new(),
         });

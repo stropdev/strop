@@ -95,7 +95,7 @@ pub(crate) fn client_router(
                 &st.tx,
                 LspEvent::Diagnostics {
                     context,
-                    doc: strop_workspace::ResourceLocation {
+                    doc: strop_core::workspace::ResourceLocation {
                         filesystem: diag_workspace.target(),
                         path,
                     },
@@ -111,9 +111,9 @@ pub(crate) fn client_router(
     // every startup, and async-lsp's default catch-all breaks the
     // mainloop on any notification the client did not register.
     router.notification::<ShowMessage>(move |st, params| {
-        strop_trace_io::record_with(strop_trace::EventKind::LspMessage, || {
+        strop_trace_io::record_with(strop_core::trace::EventKind::LspMessage, || {
             serde_json::json!({"service":"lsp","server":st.id,"method":"window/showMessage",
-                "message":strop_trace::preview(&params.message)})
+                "message":strop_core::trace::preview(&params.message)})
         });
         strop_core::shutdown::send_or_shutdown(
             &st.tx,
@@ -126,9 +126,9 @@ pub(crate) fn client_router(
         ControlFlow::Continue(())
     });
     router.notification::<LogMessage>(move |st, params| {
-        strop_trace_io::record_with(strop_trace::EventKind::LspMessage, || {
+        strop_trace_io::record_with(strop_core::trace::EventKind::LspMessage, || {
             serde_json::json!({"service":"lsp","server":st.id,"method":"window/logMessage",
-                "message":strop_trace::preview(&params.message)})
+                "message":strop_core::trace::preview(&params.message)})
         });
         ControlFlow::Continue(())
     });
@@ -156,7 +156,7 @@ pub(crate) fn client_router(
     // The spec permits notifications a client does not handle; the
     // correct response is to ignore them. Trace and continue.
     router.unhandled_notification(|st, notif| {
-        strop_trace_io::record_with(strop_trace::EventKind::LspMessage, || {
+        strop_trace_io::record_with(strop_core::trace::EventKind::LspMessage, || {
             serde_json::json!({"service":"lsp","server":st.id,"method":notif.method,"ignored":true})
         });
         ControlFlow::Continue(())

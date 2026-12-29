@@ -23,7 +23,7 @@ use std::sync::mpsc::{Receiver, SyncSender};
 use std::sync::{Arc, Weak};
 use std::time::Duration;
 use strop_core::worker::CancelToken;
-use strop_workspace::{RemoteEndpoint, RemoteFile, RemoteLocation};
+use strop_core::workspace::{RemoteEndpoint, RemoteFile, RemoteLocation};
 
 use crate::transport::{mutate, process::Physical, save, session};
 

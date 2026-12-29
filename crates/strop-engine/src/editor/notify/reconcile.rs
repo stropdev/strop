@@ -3,10 +3,10 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
+use strop_core::fs::notify::NotifyHint;
 use strop_core::id::DocumentId;
 use strop_core::worker::{self, Completion, Outcome};
-use strop_fs::notify::NotifyHint;
-use strop_workspace::Filesystem;
+use strop_core::workspace::Filesystem;
 
 use super::super::directory::DirectoryTask;
 use super::super::document::ExternalChange;

@@ -12,12 +12,12 @@ use std::{
 use strop_core::worker::{
     self, CancelHandle, CancelReason, CancelToken, Failure, FailureKind, Outcome, PreparedWork,
 };
+use strop_core::workspace::{Filesystem, ResourceLocation};
 use strop_picker::query::SearchQuery;
 use strop_picker::{
     BatchProgress, Flow, InventoryRoot, PickerMsg, SearchHost, SelectionPolicy, SourceSink,
     SourceSnapshot, StreamSender,
 };
-use strop_workspace::{Filesystem, ResourceLocation};
 
 const STALL_TIMEOUT: Duration = Duration::from_secs(20);
 const STALL_WARNING: &str = "source made no batch progress for 20s; cancelled the stalled request";

@@ -7,6 +7,7 @@ pub mod clock;
 pub mod cohortguard;
 pub mod diagnostics;
 pub mod frontend_input;
+pub mod fs;
 pub mod history;
 pub mod id;
 pub mod indent;
@@ -21,8 +22,10 @@ pub mod selection;
 pub mod shutdown;
 pub mod symbol_kind;
 pub mod theme;
+pub mod trace;
 pub mod viewguard;
 pub mod worker;
+pub mod workspace;
 
 #[cfg(any(test, feature = "test-support"))]
 pub use buffer::UserEdit;

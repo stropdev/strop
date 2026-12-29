@@ -23,7 +23,7 @@ pub(crate) struct Binding {
     pub language: String,
     /// Which filesystem `path` names — remote bindings never alias
     /// same-bytes local paths (0036 RW8).
-    pub target: strop_workspace::Filesystem,
+    pub target: strop_core::workspace::Filesystem,
     pub revision: BufferRevision,
 }
 
@@ -55,7 +55,7 @@ pub(crate) struct JumpContext {
     pub server: ServerId,
     pub root: PathBuf,
     pub language: String,
-    pub target: strop_workspace::Filesystem,
+    pub target: strop_core::workspace::Filesystem,
 }
 
 /// What follows a format reply (config auto_format): the save that
@@ -473,7 +473,7 @@ impl Editor {
             // for a library file outside the pinned project, the
             // project's own failed server (0092 §2.3). Other failed
             // roots stay isolated.
-            let outside = doc.filesystem == strop_workspace::Filesystem::Local
+            let outside = doc.filesystem == strop_core::workspace::Filesystem::Local
                 && !doc.path.starts_with(&self.cwd);
             let failed = self
                 .lsp_state
@@ -524,7 +524,7 @@ impl Editor {
                 return None;
             }
             self.message = match doc.filesystem {
-                strop_workspace::Filesystem::Local => {
+                strop_core::workspace::Filesystem::Local => {
                     // 0049 §4.6: a server that simply doesn't cover this
                     // path is a different story from one that isn't
                     // installed — name the way in, honestly.
@@ -540,7 +540,7 @@ impl Editor {
                         format!("{label}: no language server attached — install it or fix languages.toml")
                     }
                 }
-                strop_workspace::Filesystem::Remote(endpoint) => {
+                strop_core::workspace::Filesystem::Remote(endpoint) => {
                     format!(
                         "{label}: no language server on {endpoint} — install it there or fix languages.toml"
                     )

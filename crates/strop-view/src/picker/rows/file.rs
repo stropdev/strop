@@ -8,7 +8,7 @@ use super::{emphasis, finish, plain, split_match_cols};
 use crate::card::row_marker;
 use crate::file_name::{self, Role};
 use crate::style::Tokens;
-use strop_paint::{clip, rows::place::PlaceRow};
+use strop_engine::view::{clip, rows::place::PlaceRow};
 
 /// The name bright (query matches on it emphasized), the folder in
 /// `fg.secondary` at the list's one column, elided from the left so the
@@ -97,7 +97,7 @@ pub(super) fn file_row(
 mod tests {
     use super::*;
     use ratatui::style::Modifier;
-    use strop_paint::rows::place::file_name_column;
+    use strop_engine::view::rows::place::file_name_column;
     use strop_picker::{Item, Kind, OpenRow, Payload, Picker};
 
     fn t() -> Tokens {

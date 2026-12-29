@@ -46,7 +46,7 @@ fn symbol(name: String, line: usize) -> ProtoSymbol {
         container: String::new(),
         kind: strop_core::symbol_kind::SymbolKind::Function,
         location: ServerLocation {
-            doc: strop_workspace::ResourceLocation::local("/w/a.rs".into()),
+            doc: strop_core::workspace::ResourceLocation::local("/w/a.rs".into()),
             position: ServerPosition {
                 line: LineIndex::new(line),
                 column: ServerColumn::new(0),
@@ -338,7 +338,7 @@ fn outline(text: &str) -> Arc<Vec<ProtoSymbol>> {
         rope: Rope::from_str(text),
         root: "/w".into(),
         shard: None,
-        location: strop_workspace::ResourceLocation::local("/w/a.rs".into()),
+        location: strop_core::workspace::ResourceLocation::local("/w/a.rs".into()),
         cancel: Arc::new(AtomicBool::new(false)),
     };
     Arc::new(outline::extract(&mut extractors, &work).expect("an outline"))

@@ -151,7 +151,7 @@ pub(crate) fn run_workspace_symbols(
         ));
     }
     let _ = tx.control(PickerMsg::ScopeProjects(warm));
-    let root = strop_workspace::ResourceLocation::local(cwd);
+    let root = strop_core::workspace::ResourceLocation::local(cwd);
     let mut batch = Vec::with_capacity(512);
     let mut first = true;
     // Deterministic rows: path order, then declaration order in file.
@@ -178,7 +178,7 @@ pub(crate) fn run_workspace_symbols(
                 kind: declaration.kind,
                 path: Some(shared.clone()),
                 payload: Payload::Symbol {
-                    location: strop_workspace::ResourceLocation {
+                    location: strop_core::workspace::ResourceLocation {
                         filesystem: root.filesystem.clone(),
                         path: root.path.join(relative),
                     },

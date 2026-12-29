@@ -5,8 +5,8 @@ use std::time::Duration;
 
 use crate::worker::SourceWorker;
 use strop_core::worker::Outcome;
+use strop_core::workspace::ResourceLocation;
 use strop_picker::{PickerMsg, SelectionPolicy, SourceSink, SourceSnapshot};
-use strop_workspace::ResourceLocation;
 
 const TIMEOUT: Duration = Duration::from_secs(20);
 const POLICY: SelectionPolicy = SelectionPolicy {

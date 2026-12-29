@@ -52,7 +52,7 @@ impl Editor {
         glue.status_row = modes::status_row(&modes::Scope {
             kind,
             elsewhere: root.filter(|root| {
-                root.filesystem != strop_workspace::Filesystem::Local || root.path != self.cwd
+                root.filesystem != strop_core::workspace::Filesystem::Local || root.path != self.cwd
             }),
             modes: session,
             query: &query,
@@ -113,7 +113,7 @@ impl Editor {
         else {
             return;
         };
-        if root.filesystem != strop_workspace::Filesystem::Local || !root.path.is_absolute() {
+        if root.filesystem != strop_core::workspace::Filesystem::Local || !root.path.is_absolute() {
             if let Some(glue) = self.picker.as_mut() {
                 glue.picker.error = Some(
                     "Files requires an absolute local selected root; no filesystem fallback".into(),
@@ -143,7 +143,7 @@ impl Editor {
             glue.partial_coverage = false;
             glue.picker.streaming = true;
         }
-        strop_trace_io::record_with(strop_trace::EventKind::JobStarted, || {
+        strop_trace_io::record_with(strop_core::trace::EventKind::JobStarted, || {
             serde_json::json!({
                 "service":"picker","source":"files","id":picker.0.get(),
                 "request":request.get(),"cwd":root.path.to_string_lossy(),
@@ -193,7 +193,7 @@ impl Editor {
             glue.partial_coverage = false;
             glue.picker.streaming = true;
         }
-        strop_trace_io::record_with(strop_trace::EventKind::JobStarted, || {
+        strop_trace_io::record_with(strop_core::trace::EventKind::JobStarted, || {
             serde_json::json!({
                 "service":"picker","source":"workspace-symbols","id":picker.0.get(),
                 "request":request.get(),"cwd":self.cwd.to_string_lossy(),
@@ -220,7 +220,7 @@ impl Editor {
         if let Some(glue) = self.picker.as_mut() {
             glue.ws_buffers = buffers;
             glue.ws_syntax_len = None;
-            if scope.filesystem != strop_workspace::Filesystem::Local {
+            if scope.filesystem != strop_core::workspace::Filesystem::Local {
                 glue.active = None;
                 glue.picker.streaming = false;
                 glue.partial_coverage = true;
@@ -458,7 +458,7 @@ impl Editor {
             glue.partial_coverage = false;
             glue.picker.streaming = true;
         }
-        strop_trace_io::record_with(strop_trace::EventKind::JobStarted, || {
+        strop_trace_io::record_with(strop_core::trace::EventKind::JobStarted, || {
             serde_json::json!({
                 "service":"picker","source":"grep","id":picker.0.get(),
                 "request":request.get(),"query":query,"streaming":true,
@@ -484,7 +484,7 @@ impl Editor {
             })
             .collect();
         let host: Option<strop_picker::SearchHost> = match &root.filesystem {
-            strop_workspace::Filesystem::Remote(endpoint) => {
+            strop_core::workspace::Filesystem::Remote(endpoint) => {
                 let endpoint = endpoint.clone();
                 let client = self.remote_client();
                 Some(Box::new(move |token| {

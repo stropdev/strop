@@ -11,20 +11,12 @@
 match = ["strop_kernel"]
 effects = []
 
-[components.strop_rope_edit]
-match = ["strop_rope_edit"]
-effects = []
-
 [components.strop_bridge]
 match = ["strop_bridge"]
 effects = []
 
 [components.strop_core]
 match = ["strop_core"]
-effects = []
-
-[components.strop_fs]
-match = ["strop_fs"]
 effects = []
 
 [components.strop_git]
@@ -35,26 +27,12 @@ effects = []
 match = ["strop_grammar"]
 effects = []
 
-# `TabWidths` holds `Rc<dyn Fn(...)>`, which currently inherits
-# `dyn::strop_remote::std::ops::Fn` effects across crates (tauten#234 follow-up).
-[components.strop_paint]
-match = ["strop_paint"]
-effects = ["fs.read", "fs.write", "process", "unsafe", "ffi"]
-
 [components.strop_syntax]
 match = ["strop_syntax"]
 effects = []
 
-[components.strop_trace]
-match = ["strop_trace"]
-effects = []
-
 [components.strop_view]
 match = ["strop_view"]
-effects = []
-
-[components.strop_workspace]
-match = ["strop_workspace"]
 effects = []
 
 # Service model crates with narrow remaining budgets.

@@ -11,13 +11,13 @@
 
 use std::path::{Path, PathBuf};
 
-use strop_workspace::addr::uri;
-use strop_workspace::{Filesystem, RemoteEndpoint};
+use strop_core::workspace::addr::uri;
+use strop_core::workspace::{Filesystem, RemoteEndpoint};
 
 /// Where a spawned server runs: its filesystem target plus the
 /// workspace root on that filesystem. The root anchors relative
 /// document paths and is the server's own working directory. Never
-/// serialized — wire identity is [`strop_workspace::ResourceLocation`].
+/// serialized — wire identity is [`strop_core::workspace::ResourceLocation`].
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Workspace {
     Local {
@@ -155,7 +155,7 @@ fn decode_uri_path(path: &str) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use strop_workspace::ResourceLocation;
+    use strop_core::workspace::ResourceLocation;
 
     fn endpoint() -> RemoteEndpoint {
         RemoteEndpoint::parse("ssh://dev@builder.example:2222").unwrap()

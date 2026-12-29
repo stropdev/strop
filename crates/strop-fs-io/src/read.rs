@@ -7,11 +7,11 @@ use crate::{failure, io_failure};
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
+use strop_core::fs::{Limits, Read, Scope};
 use strop_core::shutdown::send_or_shutdown;
 use strop_core::worker::{CancelToken, FailureKind, Outcome};
-use strop_fs::{Limits, Read, Scope};
-use strop_workspace::operation::{FsFailure, FsFailureKind};
-use strop_workspace::{EntryKind, ResourceLocation};
+use strop_core::workspace::operation::{FsFailure, FsFailureKind};
+use strop_core::workspace::{EntryKind, ResourceLocation};
 
 /// Bytes read from the file per system call while a rope is built.
 const READ_BUFFER: usize = 1 << 20;
@@ -137,7 +137,7 @@ fn read_with(
         ));
     }
     Ok(Some(Read {
-        observation: strop_workspace::Observation {
+        observation: strop_core::workspace::Observation {
             digest: Some(digest),
             ..before
         },
@@ -305,7 +305,7 @@ fn cancelled(token: &CancelToken) -> Result<(), FsFailure> {
 mod tests {
     use super::*;
     use std::io::{Read as _, Seek, Write};
-    use strop_workspace::Observation;
+    use strop_core::workspace::Observation;
 
     const MIB: usize = 1 << 20;
 

@@ -11,7 +11,7 @@ fn sym(name: &str, container: &str, line: usize, kind: &str) -> Item {
         badge: Some(kind.to_owned().into()),
         text: format!("{name}  {container} · :{line}"),
         payload: Payload::Grep {
-            location: strop_workspace::ResourceLocation::local(PathBuf::from("/p/net.cpp")),
+            location: strop_core::workspace::ResourceLocation::local(PathBuf::from("/p/net.cpp")),
             line,
             col: 1,
             match_len: 1,
@@ -51,7 +51,7 @@ fn grep_item(path: &str, line: usize, col: usize, len: usize, text: &str) -> Ite
         badge: None,
         text: text.into(),
         payload: Payload::Grep {
-            location: strop_workspace::ResourceLocation::local(PathBuf::from(path)),
+            location: strop_core::workspace::ResourceLocation::local(PathBuf::from(path)),
             line,
             col,
             match_len: len,
@@ -103,7 +103,8 @@ fn replace_rows_show_one_inline_edit_and_tint_only_the_two_sides() {
 #[test]
 fn file_headers_name_the_relative_path_and_hit_count() {
     let t = t();
-    let location = strop_workspace::ResourceLocation::local(PathBuf::from("/w/docs/remote.md"));
+    let location =
+        strop_core::workspace::ResourceLocation::local(PathBuf::from("/w/docs/remote.md"));
     let line = file_header(&t, &location, std::path::Path::new("/w"), Some(3), 60);
     let text = line_text(&line);
     assert!(text.starts_with(" docs/remote.md ───"), "{text:?}");
@@ -138,8 +139,8 @@ fn file_headers_name_the_relative_path_and_hit_count() {
 #[test]
 fn remote_file_headers_lead_with_the_authority_and_clip_the_path_first() {
     let t = t();
-    let endpoint = strop_workspace::RemoteEndpoint::parse("ssh://dev@box:2299").unwrap();
-    let location = strop_workspace::ResourceLocation::remote(
+    let endpoint = strop_core::workspace::RemoteEndpoint::parse("ssh://dev@box:2299").unwrap();
+    let location = strop_core::workspace::ResourceLocation::remote(
         endpoint,
         PathBuf::from("/home/dev/proj/notes.txt"),
     );
@@ -455,7 +456,7 @@ fn remote_diagnostic_keeps_the_message_before_the_authority_and_clips_the_path_f
         },
         text,
         payload: Payload::Remote {
-            endpoint: strop_workspace::RemoteEndpoint::parse("ssh://dev@box").unwrap(),
+            endpoint: strop_core::workspace::RemoteEndpoint::parse("ssh://dev@box").unwrap(),
             path: path.into(),
             line: 12,
             col: 3,
@@ -494,7 +495,7 @@ fn source_rows_are_total_and_cell_bounded_at_degenerate_widths() {
         assert!(line.width() <= width as usize);
         let header = file_header(
             &t,
-            &strop_workspace::ResourceLocation::local(PathBuf::from("src/界界/é.rs")),
+            &strop_core::workspace::ResourceLocation::local(PathBuf::from("src/界界/é.rs")),
             std::path::Path::new("/"),
             Some(12),
             width,
@@ -503,13 +504,13 @@ fn source_rows_are_total_and_cell_bounded_at_degenerate_widths() {
     }
 }
 
-/// The painter draws the lines `strop_paint::results` lays out, which a click
+/// The painter draws the lines `strop_engine::view::results` lays out, which a click
 /// on the list reads: one file header, then one line per hit.
 #[test]
 fn the_painted_search_lines_are_the_ones_a_click_reads() {
     use ratatui::backend::TestBackend;
     use ratatui::Terminal;
-    use strop_paint::results::{lines, Part};
+    use strop_engine::view::results::{lines, Part};
     let items = vec![
         grep_item("src/one.rs", 11, 0, 3, "foo one"),
         grep_item("src/one.rs", 12, 0, 3, "foo two"),

@@ -23,10 +23,10 @@
 
 use std::hash::{Hash, Hasher};
 
+use crate::view::geometry::{preview_window_shifted, text_budget, PreparedPicker};
+pub use crate::view::prepared::{PreparedPane, PreparedView, WindowBounds};
+use crate::view::{CellRect, ViewGeometry};
 use strop_core::id::{BufferRevision, DocumentId};
-use strop_paint::geometry::{preview_window_shifted, text_budget, PreparedPicker};
-pub use strop_paint::prepared::{PreparedPane, PreparedView, WindowBounds};
-use strop_paint::{CellRect, ViewGeometry};
 
 use super::{Editor, Mode, Surface};
 
@@ -289,10 +289,10 @@ impl Editor {
         }
         let height = usize::from(list.height);
         if glue.picker.kind == strop_picker::Kind::Search {
-            let visible = strop_paint::results::visible_search_rows(&glue.picker, height);
+            let visible = crate::view::results::visible_search_rows(&glue.picker, height);
             glue.picker.reveal_selected(visible);
         } else {
-            glue.picker.scroll_top = strop_paint::results::first_row(&glue.picker, height);
+            glue.picker.scroll_top = crate::view::results::first_row(&glue.picker, height);
         }
         self.admit_preview(prepared.layout.preview_body());
     }

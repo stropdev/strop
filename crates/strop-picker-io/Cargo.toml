@@ -11,10 +11,8 @@ strop-picker = { path = "../strop-picker" }
 strop-core = { path = "../strop-core" }
 strop-core-io = { path = "../strop-core-io" }
 strop-kernel = { path = "../strop-kernel" }
-strop-fs = { path = "../strop-fs" }
 strop-remote = { path = "../strop-remote" }
 strop-syntax = { path = "../strop-syntax" }
-strop-workspace = { path = "../strop-workspace" }
 ignore = "0.4"
 libc = "0.2"
 grep = "0.3"

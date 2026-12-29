@@ -51,7 +51,7 @@ pub(crate) const ARROWS: Binding = Binding {
     handler: Handler::Contextual,
 };
 pub(crate) const ACCEPT: Binding = Binding {
-    keys: strop_paint::chords::ACCEPT,
+    keys: crate::view::chords::ACCEPT,
     desc: "accept the choice or first suggestion",
     group: "Insert",
     card: "accept suggestion",
@@ -63,7 +63,7 @@ pub(crate) const ACCEPT: Binding = Binding {
     handler: Handler::Contextual,
 };
 pub(crate) const DISMISS: Binding = Binding {
-    keys: strop_paint::chords::DISMISS,
+    keys: crate::view::chords::DISMISS,
     desc: "dismiss",
     group: "Insert",
     card: "dismiss menu",
@@ -75,7 +75,7 @@ pub(crate) const DISMISS: Binding = Binding {
     handler: Handler::Contextual,
 };
 pub(crate) const CYCLE: Binding = Binding {
-    keys: strop_paint::chords::CYCLE,
+    keys: crate::view::chords::CYCLE,
     desc: "indent/dedent; with the menu open, choose and cycle (preview buffer words)",
     group: "Insert",
     card: "indent or cycle",

@@ -1,10 +1,10 @@
 //! Review text and row roles from the same validated replacements as apply.
 //! Only affected lines plus context are materialized, never an entire source.
 use super::{ReviewRow, CONTEXT};
+use crate::view::rows::review::SearchLine;
 use std::ops::Range;
 use strop_core::id::BufferRevision;
 use strop_core::{Buffer, EditError, Replacement};
-use strop_paint::rows::review::SearchLine;
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct ReviewBuffer {

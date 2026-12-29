@@ -199,7 +199,7 @@ fn buffers_with_no_symbol_list_have_no_path() {
         badge: None,
         text: "fn alpha() {".into(),
         payload: strop_picker::Payload::Grep {
-            location: strop_workspace::ResourceLocation::local(directory.path().join("a.rs")),
+            location: strop_core::workspace::ResourceLocation::local(directory.path().join("a.rs")),
             line: 1,
             col: 1,
             match_len: 2,

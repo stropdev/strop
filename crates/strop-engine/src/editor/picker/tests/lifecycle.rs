@@ -54,8 +54,8 @@ fn register_stream(e: &mut Editor) -> Ticket<PickerKey> {
 fn register_preview(
     e: &mut Editor,
     rel: &str,
-) -> (Ticket<PreviewKey>, strop_workspace::ResourceLocation) {
-    let path = strop_workspace::ResourceLocation::local(e.cwd.join(rel));
+) -> (Ticket<PreviewKey>, strop_core::workspace::ResourceLocation) {
+    let path = strop_core::workspace::ResourceLocation::local(e.cwd.join(rel));
     let picker = e.picker.as_ref().map(|g| g.id).unwrap();
     let request = e.scheduler.issue(Scope::Session, Class::Read).unwrap().id;
     let ticket = Ticket {
@@ -217,8 +217,8 @@ fn preview_cache_evicts_insertion_order_but_keeps_the_selection() {
         });
         assert!(e.view.previews.contains_key(&path));
     }
-    let selected = strop_workspace::ResourceLocation::local(e.cwd.join("selected.txt"));
-    let oldest = strop_workspace::ResourceLocation::local(e.cwd.join("cached-1.txt"));
+    let selected = strop_core::workspace::ResourceLocation::local(e.cwd.join("selected.txt"));
+    let oldest = strop_core::workspace::ResourceLocation::local(e.cwd.join("cached-1.txt"));
     let (ticket, _) = register_preview(&mut e, "new.txt");
     e.handle_ended(Ended {
         ticket: ticket.request,

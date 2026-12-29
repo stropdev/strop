@@ -2,8 +2,8 @@
 //! Ctrl-X must never transfer to the future result of a pending ranking.
 use super::{Editor, Kind, Payload, Picker, PickerGlue};
 use crate::editor::{ex, feedback::Notice, Document};
+use crate::view::{EchoKind, KeyHint};
 use strop_core::Buffer;
-use strop_paint::{EchoKind, KeyHint};
 
 pub(super) fn report(editor: &mut Editor, kind: EchoKind, text: String) {
     editor.say(Notice {

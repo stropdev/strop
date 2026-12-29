@@ -225,7 +225,7 @@ impl MutationOp {
             | Self::DiscardFiles { entries } => match entries.as_slice() {
                 [entry] => format!(
                     "{verb} {}",
-                    strop_workspace::directory::display_path(&entry.rel)
+                    strop_core::workspace::directory::display_path(&entry.rel)
                 ),
                 entries => format!("{verb} {} files", entries.len()),
             },

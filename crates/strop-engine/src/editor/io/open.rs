@@ -3,9 +3,9 @@
 //! enter a file reader.
 use super::{Document, FileTarget, Opened};
 use strop_core::worker::{CancelReason, CancelToken, FailureKind, Outcome};
+use strop_core::workspace::operation::FsFailureKind;
+use strop_core::workspace::ResourceLocation;
 use strop_core::{Buffer, DiskStamp};
-use strop_workspace::operation::FsFailureKind;
-use strop_workspace::ResourceLocation;
 
 pub(super) struct OpenRead {
     pub target: FileTarget,
@@ -32,7 +32,7 @@ impl OpenRead {
                 };
                 match observation {
                     Some(observation)
-                        if observation.kind == strop_workspace::EntryKind::Directory =>
+                        if observation.kind == strop_core::workspace::EntryKind::Directory =>
                     {
                         if self.requires_file {
                             return file_required();
@@ -40,14 +40,15 @@ impl OpenRead {
                         self.list(ResourceLocation::local(path.clone()), cancel)
                     }
                     Some(observation)
-                        if self.browse && observation.kind == strop_workspace::EntryKind::File =>
+                        if self.browse
+                            && observation.kind == strop_core::workspace::EntryKind::File =>
                     {
                         Outcome::failed(FailureKind::InvalidInput, "browse requires a directory")
                     }
                     _ => open_local_file(
                         &self.local,
                         path,
-                        strop_fs::Limits::DOCUMENT,
+                        strop_core::fs::Limits::DOCUMENT,
                         self.allow_new,
                         cancel,
                     ),
@@ -121,7 +122,7 @@ impl OpenRead {
 /// called before the event loop exists. A refusal is the message `:e`
 /// would show.
 pub fn open_startup_file(path: std::path::PathBuf) -> Result<Buffer, String> {
-    open_file(path, strop_fs::Limits::DOCUMENT)
+    open_file(path, strop_core::fs::Limits::DOCUMENT)
 }
 
 /// A file the editor itself named (a replace plan's source): read through
@@ -132,18 +133,20 @@ pub(crate) fn open_scoped_file(
 ) -> Result<Buffer, String> {
     open_file(
         path,
-        strop_fs::Limits {
+        strop_core::fs::Limits {
             max_bytes: u64::MAX,
-            scope: strop_fs::Scope::Within(root),
+            scope: strop_core::fs::Scope::Within(root),
         },
     )
 }
 
-fn open_file(path: std::path::PathBuf, limits: strop_fs::Limits) -> Result<Buffer, String> {
+fn open_file(path: std::path::PathBuf, limits: strop_core::fs::Limits) -> Result<Buffer, String> {
     let local = crate::editor::namespace::LocalFs::default();
     let (cancel, _handle) = CancelToken::standalone();
     let outcome = match observe_local(&local, &path, &cancel) {
-        Ok(Some(observation)) if observation.kind == strop_workspace::EntryKind::Directory => {
+        Ok(Some(observation))
+            if observation.kind == strop_core::workspace::EntryKind::Directory =>
+        {
             file_required()
         }
         Ok(_) => open_local_file(&local, &path, limits, true, &cancel),
@@ -163,11 +166,12 @@ fn observe_local(
     local: &crate::editor::namespace::LocalFs,
     path: &std::path::Path,
     cancel: &CancelToken,
-) -> Result<Option<strop_workspace::Observation>, strop_workspace::operation::FsFailure> {
+) -> Result<Option<strop_core::workspace::Observation>, strop_core::workspace::operation::FsFailure>
+{
     let location = ResourceLocation::local(path.to_path_buf());
     let mut observations = local.observe(cancel, std::slice::from_ref(&location))?;
     let observed = observations.pop().ok_or_else(|| {
-        strop_workspace::operation::FsFailure::new(
+        strop_core::workspace::operation::FsFailure::new(
             FsFailureKind::Protocol,
             "an observation batch came back empty",
         )
@@ -176,7 +180,7 @@ fn observe_local(
 }
 
 /// The open an observation failure ends in.
-fn observe_failed(error: strop_workspace::operation::FsFailure) -> Outcome<Opened> {
+fn observe_failed(error: strop_core::workspace::operation::FsFailure) -> Outcome<Opened> {
     if error.kind == FsFailureKind::Cancelled {
         return Outcome::Cancelled(CancelReason::OwnerClosed);
     }
@@ -188,7 +192,7 @@ fn observe_failed(error: strop_workspace::operation::FsFailure) -> Outcome<Opene
 fn open_local_file(
     local: &crate::editor::namespace::LocalFs,
     path: &std::path::Path,
-    limits: strop_fs::Limits,
+    limits: strop_core::fs::Limits,
     allow_new: bool,
     cancel: &CancelToken,
 ) -> Outcome<Opened> {
@@ -293,7 +297,7 @@ fn directory_opened(
 /// The baseline a buffer keeps of a file it read or wrote: the kernel's
 /// observation as the buffer's own type. The modification time must
 /// compare equal for the same instant as std's `SystemTime`.
-pub(crate) fn disk_stamp(observation: &strop_workspace::Observation) -> Option<DiskStamp> {
+pub(crate) fn disk_stamp(observation: &strop_core::workspace::Observation) -> Option<DiskStamp> {
     let stamp = observation.modified?;
     let modified = if stamp.seconds >= 0 {
         std::time::UNIX_EPOCH + std::time::Duration::new(stamp.seconds as u64, stamp.nanos)
@@ -317,14 +321,14 @@ pub(crate) fn disk_stamp(observation: &strop_workspace::Observation) -> Option<D
 pub(crate) fn store_baseline(
     stamp: Option<DiskStamp>,
 ) -> (
-    Option<strop_workspace::FileTime>,
-    Option<strop_workspace::ObjectId>,
+    Option<strop_core::workspace::FileTime>,
+    Option<strop_core::workspace::ObjectId>,
 ) {
     let Some(stamp) = stamp else {
         return (None, None);
     };
     let modified = match stamp.modified.duration_since(std::time::UNIX_EPOCH) {
-        Ok(duration) => strop_workspace::FileTime {
+        Ok(duration) => strop_core::workspace::FileTime {
             seconds: duration.as_secs() as i64,
             nanos: duration.subsec_nanos(),
         },
@@ -338,11 +342,11 @@ pub(crate) fn store_baseline(
                     1_000_000_000 - duration.subsec_nanos(),
                 )
             };
-            strop_workspace::FileTime { seconds, nanos }
+            strop_core::workspace::FileTime { seconds, nanos }
         }
     };
     let object = stamp
         .object
-        .map(|(device, inode)| strop_workspace::ObjectId { device, inode });
+        .map(|(device, inode)| strop_core::workspace::ObjectId { device, inode });
     (Some(modified), object)
 }

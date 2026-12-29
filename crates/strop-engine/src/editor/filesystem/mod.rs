@@ -15,8 +15,8 @@ use super::{Editor, ReviewRow};
 use std::collections::{HashMap, VecDeque};
 use strop_core::id::{BufferRevision, DocumentId};
 use strop_core::worker::{self, Completion, FailureKind, Outcome, Ticket, WorkerId};
-use strop_workspace::operation::*;
-use strop_workspace::ResourceLocation;
+use strop_core::workspace::operation::*;
+use strop_core::workspace::ResourceLocation;
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct FsKey {
@@ -63,7 +63,7 @@ pub(crate) struct Attempt {
     report: DocumentId,
     receipts: Vec<StepReceipt>,
     /// Original publication evidence survives later verification observations.
-    publication: Vec<Option<strop_workspace::Observation>>,
+    publication: Vec<Option<strop_core::workspace::Observation>>,
     warning: Option<String>,
     /// Servers that prepared these renames; notified on commit.
     lsp_renames: lsp_rename::RenameServers,
@@ -150,7 +150,7 @@ impl FsState {
                     || location.path.starts_with(&resource.path))
         })
     }
-    pub(crate) fn blocks_namespace(&self, namespace: &strop_workspace::Filesystem) -> bool {
+    pub(crate) fn blocks_namespace(&self, namespace: &strop_core::workspace::Filesystem) -> bool {
         self.blocked_locations()
             .any(|resource| &resource.filesystem == namespace)
     }

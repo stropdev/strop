@@ -1,7 +1,7 @@
 //! The command line's data: the typed line, the right-hand note and the
 //! menu, so that `strop-view` only lays them out.
 
-use strop_paint::{CmdlineView, MenuItem, MenuView};
+use crate::view::{CmdlineView, MenuItem, MenuView};
 
 use super::super::{Editor, SubstitutePreviewState};
 use super::chip;

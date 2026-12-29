@@ -14,12 +14,12 @@ use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Clear, Paragraph};
 use ratatui::Frame;
-use strop_paint::{EchoKind, EchoView};
+use strop_engine::view::{EchoKind, EchoView};
 
 use super::statusline::key_spans;
 use super::style::Tokens;
-use strop_paint::clip::{width, wrap};
-use strop_paint::keyrow::fit_notice;
+use strop_engine::view::clip::{width, wrap};
+use strop_engine::view::keyrow::fit_notice;
 
 struct Echo {
     glyph: &'static str,

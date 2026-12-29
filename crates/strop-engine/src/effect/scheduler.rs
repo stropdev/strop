@@ -171,7 +171,11 @@ impl<X: Send + 'static> Scheduler<X> {
     }
 
     /// Carry out one effect. `tape` gates a launch: a replay starts nothing.
-    pub(crate) fn launch(&mut self, effect: Effect, tape: &strop_trace::replay::Tape) -> Launched {
+    pub(crate) fn launch(
+        &mut self,
+        effect: Effect,
+        tape: &strop_core::trace::replay::Tape,
+    ) -> Launched {
         match effect {
             Effect::Launch { ticket, job } => self.start(ticket, job, tape),
             Effect::Cancel { ticket, reason } => {
@@ -181,7 +185,12 @@ impl<X: Send + 'static> Scheduler<X> {
         }
     }
 
-    fn start(&mut self, ticket: Ticket, job: Job, tape: &strop_trace::replay::Tape) -> Launched {
+    fn start(
+        &mut self,
+        ticket: Ticket,
+        job: Job,
+        tape: &strop_core::trace::replay::Tape,
+    ) -> Launched {
         let request = job.request(&ticket);
         match tape.request(job.operation(), &request) {
             Ok(false) => return Launched::default(),

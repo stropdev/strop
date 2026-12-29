@@ -14,7 +14,7 @@ use ratatui::text::Span;
 
 use crate::file_name::{self, Label, Role};
 use crate::style::Tokens;
-use strop_paint::clip;
+use strop_engine::view::clip;
 
 /// The parts of a heading, in the order they are drawn.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

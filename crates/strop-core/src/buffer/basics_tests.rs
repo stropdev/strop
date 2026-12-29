@@ -47,7 +47,7 @@ fn a_read_buffer_carries_the_evidence_of_its_read() {
 
 #[test]
 fn the_excerpt_is_the_whole_text_or_a_cut_head() {
-    let max = strop_trace::MAX_EXCERPT_BYTES;
+    let max = crate::trace::MAX_EXCERPT_BYTES;
     assert_eq!(Buffer::from_text("").text_excerpt(), (String::new(), false));
     assert_eq!(
         Buffer::from_text("abc").text_excerpt(),

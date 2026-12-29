@@ -12,7 +12,7 @@ use std::collections::HashMap;
 use strop_core::frontend_input::Key;
 use strop_core::id::{BufferRevision, DocumentId, LineIndex};
 use strop_core::worker::{CancelReason, Completion, FailureKind, Outcome, Ticket, WorkerId};
-use strop_workspace::ResourceLocation;
+use strop_core::workspace::ResourceLocation;
 
 #[derive(Default)]
 pub(crate) struct DirectoryState {
@@ -145,9 +145,13 @@ impl Editor {
             text.push_str(" · out of date");
         }
         match source.state {
-            strop_workspace::ListingState::Complete => {}
-            strop_workspace::ListingState::Limited { .. } => text.push_str(" · listing cut short"),
-            strop_workspace::ListingState::Failed { .. } => text.push_str(" · listing incomplete"),
+            strop_core::workspace::ListingState::Complete => {}
+            strop_core::workspace::ListingState::Limited { .. } => {
+                text.push_str(" · listing cut short")
+            }
+            strop_core::workspace::ListingState::Failed { .. } => {
+                text.push_str(" · listing incomplete")
+            }
         }
         Some(text)
     }
@@ -169,10 +173,10 @@ impl Editor {
         let mut label = match location.local_path() {
             Some(path) if path == self.cwd => path.file_name().map_or_else(
                 || "/".into(),
-                |name| strop_workspace::directory::display_path(name.as_ref()),
+                |name| strop_core::workspace::directory::display_path(name.as_ref()),
             ),
             Some(path) => match path.strip_prefix(&self.cwd) {
-                Ok(relative) => strop_workspace::directory::display_path(relative),
+                Ok(relative) => strop_core::workspace::directory::display_path(relative),
                 Err(_) => location.label(),
             },
             None => location.label(),
@@ -261,7 +265,7 @@ impl Editor {
             Some(directory)
                 if !matches!(
                     directory.location.filesystem,
-                    strop_workspace::Filesystem::Local
+                    strop_core::workspace::Filesystem::Local
                 ) =>
             {
                 directory.location.clone()
@@ -279,7 +283,7 @@ impl Editor {
             .map_or(self.current(), |(source, _)| source);
         if let Some(target) = self.doc(source).file_target(&self.cwd) {
             if let Some(location) = target.resource_location() {
-                if let Some(parent) = strop_fs::parent(&location) {
+                if let Some(parent) = strop_core::fs::parent(&location) {
                     return parent;
                 }
             }
@@ -309,7 +313,7 @@ impl Editor {
                 .doc(source)
                 .file_target(&self.cwd)
                 .and_then(|target| target.resource_location())
-                .and_then(|location| strop_fs::parent(&location))
+                .and_then(|location| strop_core::fs::parent(&location))
                 .unwrap_or_else(|| ResourceLocation::local(self.cwd.clone()));
             FileTarget::from_location(&parent).map_err(|error| error.to_string())?
         };
@@ -334,7 +338,7 @@ impl Editor {
             }
             return;
         };
-        let Some(parent) = strop_fs::parent(&child) else {
+        let Some(parent) = strop_core::fs::parent(&child) else {
             self.message = "resource has no parent directory".into();
             return;
         };
@@ -395,7 +399,7 @@ impl Editor {
                 };
                 return true;
             };
-            let intent = if kind == strop_workspace::EntryKind::Directory {
+            let intent = if kind == strop_core::workspace::EntryKind::Directory {
                 OpenIntent::Browse
             } else {
                 OpenIntent::Switch { readonly: false }

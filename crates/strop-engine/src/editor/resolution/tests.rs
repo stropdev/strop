@@ -197,7 +197,7 @@ fn a_closed_lane_fails_the_step_instead_of_retrying_or_reporting_settled() {
 #[test]
 fn replay_checks_the_launch_without_posting_to_the_lane() {
     use std::rc::Rc;
-    use strop_trace::replay::Tape;
+    use strop_core::trace::replay::Tape;
 
     let (mut recorded, _) = fixture("abc\n");
     recorded.tape = Rc::new(Tape::fixture(|_, _| panic!("unexpected call")));

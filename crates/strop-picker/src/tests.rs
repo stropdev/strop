@@ -183,7 +183,7 @@ fn pinned_head_ranks_first_above_matches_and_tail() {
     );
     p.pinned_tail = 1;
     p.paste("build.example");
-    let target = strop_workspace::RemoteLocation::parse("ssh://build.example/").unwrap();
+    let target = strop_core::workspace::RemoteLocation::parse("ssh://build.example/").unwrap();
     p.set_pinned_head(Some(Item {
         badge: None,
         text: "Connect to ssh://build.example".into(),
@@ -278,7 +278,7 @@ fn ctrl_d_excludes_a_whole_file() {
         badge: None,
         text: path.into(),
         payload: Payload::Grep {
-            location: strop_workspace::ResourceLocation::local(PathBuf::from(path)),
+            location: strop_core::workspace::ResourceLocation::local(PathBuf::from(path)),
             line: 1,
             col: 1,
             match_len: 1,

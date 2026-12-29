@@ -190,7 +190,7 @@ fn metadata(
             .get("error")
             .and_then(|error| error.get("message"))
             .and_then(Value::as_str)
-            .map(strop_trace::preview),
+            .map(strop_core::trace::preview),
         payload: strop_trace_io::capture_content()
             .then(|| String::from_utf8_lossy(bytes).into_owned()),
     })

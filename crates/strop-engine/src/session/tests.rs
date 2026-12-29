@@ -584,7 +584,7 @@ fn remembered_remotes_are_versioned_and_a_newer_file_is_left_alone() {
     let dir = tempfile::tempdir().unwrap();
     let base = dir.path();
     let path = base.join("strop/remote-destinations.json");
-    let home = strop_workspace::RemoteFile::parse("ssh://me@example.org/home/me").unwrap();
+    let home = strop_core::workspace::RemoteFile::parse("ssh://me@example.org/home/me").unwrap();
     remotes::remember(base, home.clone()).unwrap();
     assert_eq!(front(&path), "{\"version\":1,");
     assert_eq!(remotes::load(base).unwrap(), std::slice::from_ref(&home));

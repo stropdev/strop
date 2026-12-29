@@ -1,9 +1,9 @@
 //! The editor answering a row's per-line questions.
 
+use crate::view::hunks::Sign;
+use crate::view::marks::LineMarks;
+use crate::view::rows::diagnostics::DiagnosticSeverity;
 use strop_core::id::DocumentId;
-use strop_paint::hunks::Sign;
-use strop_paint::marks::LineMarks;
-use strop_paint::rows::diagnostics::DiagnosticSeverity;
 
 use crate::editor::{diagnostics::CursorDiagnostic, Editor};
 

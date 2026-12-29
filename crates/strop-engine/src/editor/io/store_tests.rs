@@ -4,9 +4,9 @@
 //! while unconfirmed.
 
 use super::*;
+use strop_core::workspace::operation::PreparedOperation;
+use strop_core::workspace::operation::{OperationIntent, OperationKind, StepOutcome, StepReceipt};
 use strop_core::Buffer;
-use strop_workspace::operation::PreparedOperation;
-use strop_workspace::operation::{OperationIntent, OperationKind, StepOutcome, StepReceipt};
 
 fn store_intent(editor: &Editor, path: &std::path::Path) -> OperationIntent {
     use sha2::Digest;
@@ -20,10 +20,12 @@ fn store_intent(editor: &Editor, path: &std::path::Path) -> OperationIntent {
     OperationIntent {
         kind: OperationKind::Store,
         source: None,
-        destination: Some(strop_workspace::ResourceLocation::local(path.to_path_buf())),
-        copy_version: strop_workspace::operation::CopyVersion::Stored,
+        destination: Some(strop_core::workspace::ResourceLocation::local(
+            path.to_path_buf(),
+        )),
+        copy_version: strop_core::workspace::operation::CopyVersion::Stored,
         expected_content: Some(digest),
-        store: Some(strop_workspace::operation::StorePolicy {
+        store: Some(strop_core::workspace::operation::StorePolicy {
             baseline,
             baseline_object,
             baseline_attributes: None,
@@ -129,7 +131,7 @@ fn save_conflict_on_a_moved_baseline_and_force_overwrites() {
         editor.message
     );
     let echo = crate::editor::paint_view::echo_view(&editor).unwrap();
-    assert_eq!(echo.kind, strop_paint::EchoKind::Warning);
+    assert_eq!(echo.kind, crate::view::EchoKind::Warning);
     assert_eq!(echo.hints.len(), 2);
     assert_eq!(
         (

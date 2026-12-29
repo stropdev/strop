@@ -152,12 +152,12 @@ fn the_echo_row_yields_to_an_open_picker() {
 /// that would fall under it: no `Editor` is built.
 #[test]
 fn the_row_paints_from_a_value_without_an_editor() {
-    use strop_paint::{EchoKind, EchoView};
+    use strop_engine::view::{EchoKind, EchoView};
     let view = EchoView {
         kind: EchoKind::Warning,
         text: "disk is nearly full",
         second: None,
-        hints: &[strop_paint::KeyHint {
+        hints: &[strop_engine::view::KeyHint {
             keys: "space a",
             label: "actions".into(),
             short: None,
@@ -186,7 +186,7 @@ fn the_row_paints_from_a_value_without_an_editor() {
 #[test]
 fn a_notice_keeps_every_word_and_clears_the_old_row_ink() {
     use ratatui::style::Modifier;
-    use strop_paint::{EchoKind, EchoView, KeyHint};
+    use strop_engine::view::{EchoKind, EchoView, KeyHint};
     let notice = EchoView {
         kind: EchoKind::Message,
         text: "hit 3 of 30",
@@ -231,7 +231,7 @@ fn a_notice_keeps_every_word_and_clears_the_old_row_ink() {
 
 #[test]
 fn a_warning_can_own_its_second_line_without_a_feedback_hint() {
-    use strop_paint::{EchoKind, EchoView};
+    use strop_engine::view::{EchoKind, EchoView};
     let view = EchoView {
         kind: EchoKind::Warning,
         text: "c.txt still has a conflict at line 1, so it is not staged",
@@ -259,7 +259,7 @@ fn a_warning_can_own_its_second_line_without_a_feedback_hint() {
 #[test]
 fn a_question_paints_a_muted_glyph_primary_text_and_right_progress() {
     use ratatui::style::Modifier;
-    use strop_paint::{EchoKind, EchoView};
+    use strop_engine::view::{EchoKind, EchoView};
     let view = EchoView {
         kind: EchoKind::Question,
         text: "replace entries with rows?",

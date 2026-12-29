@@ -4,10 +4,10 @@
 
 use std::sync::Arc;
 
+use crate::view::HunkCard as PaintHunkCard;
 use strop_core::frontend_input::Key;
 use strop_core::worker::WorkerId;
 use strop_git::{Hunk, RepoTarget};
-use strop_paint::HunkCard as PaintHunkCard;
 
 use super::git_memory::{HunkOrigin, PreparedDiff};
 use super::Editor;

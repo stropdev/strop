@@ -15,7 +15,7 @@ use strop_core::worker::{Completion, FailureKind, Outcome, Ticket};
 #[derive(Debug, Clone, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum AnalysisTarget {
     Document(DocumentId),
-    Preview(strop_workspace::ResourceLocation),
+    Preview(strop_core::workspace::ResourceLocation),
 }
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct AnalysisKey {
@@ -33,7 +33,7 @@ pub struct AnalysisKey {
     pub language: Option<strop_syntax::languages::LanguageId>,
     pub search: Option<strop_grammar::CompiledQuery>,
 }
-pub use strop_paint::analysis::{FrameAnalysis, SearchSummary};
+pub use crate::view::analysis::{FrameAnalysis, SearchSummary};
 #[derive(serde::Serialize, serde::Deserialize)]
 pub enum AnalysisEvent {
     Completed(Box<Completion<AnalysisKey, FrameAnalysis>>),
@@ -507,7 +507,7 @@ impl Editor {
     /// Readonly paint query for preview windows: cache hit only.
     pub fn preview_analysis_cached(
         &self,
-        path: &strop_workspace::ResourceLocation,
+        path: &strop_core::workspace::ResourceLocation,
         first: usize,
         last: usize,
         width: usize,
@@ -522,7 +522,7 @@ impl Editor {
 
     fn preview_key(
         &self,
-        path: &strop_workspace::ResourceLocation,
+        path: &strop_core::workspace::ResourceLocation,
         entry: &crate::editor::picker::PreviewEntry,
         first: usize,
         last: usize,
@@ -544,7 +544,7 @@ impl Editor {
 
     pub(crate) fn preview_analysis(
         &mut self,
-        path: &strop_workspace::ResourceLocation,
+        path: &strop_core::workspace::ResourceLocation,
         first: usize,
         last: usize,
         width: usize,

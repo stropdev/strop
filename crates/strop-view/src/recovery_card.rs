@@ -9,8 +9,8 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use ratatui::Frame;
 
-use strop_paint::clip::{clip_end, clip_start, width};
-use strop_paint::{DraftComparison, RecoveryOffer};
+use strop_engine::view::clip::{clip_end, clip_start, width};
+use strop_engine::view::{DraftComparison, RecoveryOffer};
 
 use super::block::heading;
 use super::card::{card_width, keycap, Card};

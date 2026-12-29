@@ -4,7 +4,7 @@
 use std::time::{Duration, Instant};
 
 use strop_engine::editor::test_support::git::{fixture, pump_hunks};
-use strop_paint::hunks::Sign;
+use strop_engine::view::hunks::Sign;
 
 /// Edits faster than the worker answers: each refresh supersedes the
 /// last, the queued ones end cancelled, and only the newest revision's

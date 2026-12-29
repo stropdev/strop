@@ -208,7 +208,7 @@ fn inject_log(editor: &mut Editor) {
 
 /// Ages are counted against [`LOG_NOW`], not the wall clock.
 fn read_at_log_now(editor: &mut Editor) {
-    let tick = strop_trace::replay::Tick {
+    let tick = strop_core::trace::replay::Tick {
         unix_seconds: LOG_NOW,
         ..editor.tape().now()
     };

@@ -285,7 +285,9 @@ fn symbols_kind_filters_every_lsp_kind() {
             kind,
             path: Some("src/lib.rs".into()),
             payload: Payload::Grep {
-                location: strop_workspace::ResourceLocation::local(root.path().join("src/lib.rs")),
+                location: strop_core::workspace::ResourceLocation::local(
+                    root.path().join("src/lib.rs"),
+                ),
                 line,
                 col: 1,
                 match_len: 1,

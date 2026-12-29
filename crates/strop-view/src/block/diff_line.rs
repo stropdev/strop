@@ -9,8 +9,8 @@ use ratatui::text::Span;
 
 use super::gutter;
 use crate::style::Tokens;
+use strop_engine::view::rows::status::StatusRail;
 use strop_git::{DiffLine, Hunk, LineOrigin};
-use strop_paint::rows::status::StatusRail;
 
 pub(crate) fn origin_fg(t: &Tokens, origin: LineOrigin) -> Color {
     match origin {
@@ -118,7 +118,7 @@ pub(crate) fn prefix(t: &Tokens, origin: LineOrigin) -> Span<'static> {
 /// one line. Paint a whole grapheme even if a hit touches only part of it.
 pub(crate) fn review_style(
     t: &Tokens,
-    line: &strop_paint::rows::review::SearchLine,
+    line: &strop_engine::view::rows::review::SearchLine,
     byte: usize,
     len: usize,
 ) -> Style {

@@ -21,8 +21,8 @@ use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use strop_core::worker::CancelToken;
+use strop_core::workspace::RemoteEndpoint;
 use strop_core_io::process::OwnedProcess;
-use strop_workspace::RemoteEndpoint;
 
 /// How long an idle master outlives its last channel.
 const PERSIST: &str = "10m";

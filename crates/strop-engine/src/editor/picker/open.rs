@@ -2,8 +2,8 @@
 use super::{Editor, Item, Kind, Payload, Picker, PickerGlue};
 use std::path::PathBuf;
 use strop_core::id::DocumentId;
+use strop_core::workspace::ResourceLocation;
 use strop_picker::{ItemFacts, Listing, OpenRow};
-use strop_workspace::ResourceLocation;
 
 impl Editor {
     pub fn open_picker(&mut self, listing: Listing) {

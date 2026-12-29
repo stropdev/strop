@@ -8,10 +8,10 @@ use std::process::Command;
 use std::time::Duration;
 
 use strop_core::worker::CancelToken;
+use strop_core::workspace::RemoteEndpoint;
 use strop_git::port::{Git, HistoryRead, RemoteRepo, Repository};
 use strop_git::{GitExec, RemoteGitError, Section};
 use strop_remote::exec::ExecHost;
-use strop_workspace::RemoteEndpoint;
 
 use crate::LocalGit;
 

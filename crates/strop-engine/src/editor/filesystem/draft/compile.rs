@@ -84,7 +84,8 @@ impl Draft {
                             line + 1
                         ));
                     }
-                    if directory && source.observation.kind != strop_workspace::EntryKind::Directory
+                    if directory
+                        && source.observation.kind != strop_core::workspace::EntryKind::Directory
                     {
                         return Err(format!(
                             "draft line {} cannot change an existing entry's type",
@@ -105,7 +106,9 @@ impl Draft {
                     }
                 }
                 Some(Origin::Copy(source)) => {
-                    if source.observation.kind != strop_workspace::EntryKind::File || directory {
+                    if source.observation.kind != strop_core::workspace::EntryKind::File
+                        || directory
+                    {
                         return Err(format!(
                             "draft line {}: copying directories or changing source type is unsupported",
                             line + 1
@@ -133,7 +136,7 @@ impl Draft {
             supported(source, index)?;
             // A local delete goes to the Trash; a remote folder has none,
             // so its delete is permanent and the confirm says so.
-            let kind = if self.root.filesystem == strop_workspace::Filesystem::Local {
+            let kind = if self.root.filesystem == strop_core::workspace::Filesystem::Local {
                 OperationKind::Trash
             } else {
                 OperationKind::Remove
@@ -168,7 +171,7 @@ fn condition(conditions: &mut Vec<LocatedObservation>, source: &FileReference) {
 fn supported(source: &FileReference, line: usize) -> Result<(), String> {
     if matches!(
         source.observation.kind,
-        strop_workspace::EntryKind::File | strop_workspace::EntryKind::Directory
+        strop_core::workspace::EntryKind::File | strop_core::workspace::EntryKind::Directory
     ) {
         Ok(())
     } else {

@@ -67,7 +67,7 @@ pub(super) fn render_pane(
     };
     let (gutter_kind, number_width) = (body.gutter, body.number_width);
     // only a collection's rows have sources to project
-    let collection = if gutter_kind == strop_paint::geometry::Gutter::Source {
+    let collection = if gutter_kind == strop_engine::view::geometry::Gutter::Source {
         CollectionProjection::gather(view, rows, area.width as usize)
     } else {
         CollectionProjection::default()
@@ -79,11 +79,14 @@ pub(super) fn render_pane(
     // 0011 left-margin column: the blame gutter (file buffers) prepends to
     // every row; content width shrinks by what it takes.
     let blame = body.blame;
-    let inset = blame.map_or(0, |_| strop_paint::geometry::BLAME_GUTTER_WIDTH) + number_width;
+    let inset =
+        blame.map_or(0, |_| strop_engine::view::geometry::BLAME_GUTTER_WIDTH) + number_width;
     let width = usize::from(area.width).saturating_sub(inset);
-    let review = gutter_kind == strop_paint::geometry::Gutter::Review;
+    let review = gutter_kind == strop_engine::view::geometry::Gutter::Review;
     let extra_gutter = |line| match surface {
-        Some(strop_paint::surface::SurfaceView::Status { view }) => view.rail(line, width).width(),
+        Some(strop_engine::view::surface::SurfaceView::Status { view }) => {
+            view.rail(line, width).width()
+        }
         None if review => body.rows.review_rail(view.doc, line, width).width(),
         _ => 0,
     };
@@ -247,7 +250,7 @@ pub(super) fn render_pane(
             && !review
             && !matches!(
                 surface,
-                Some(strop_paint::surface::SurfaceView::Status { .. })
+                Some(strop_engine::view::surface::SurfaceView::Status { .. })
             )
     }) {
         // The guides never enter a margin, a filler row or the scrollbar.
@@ -282,7 +285,7 @@ struct Margins<'a> {
 impl Margins<'_> {
     fn paint(&self, out: &mut RowPainter<'_>, scratch: &mut Scratch, t: &Tokens, line: usize) {
         if let Some(lines) = self.blame {
-            let width = strop_paint::geometry::BLAME_GUTTER_WIDTH;
+            let width = strop_engine::view::geometry::BLAME_GUTTER_WIDTH;
             scratch.clear();
             if let Some(blamed) = lines.get(line) {
                 // rootle rule: a commit's cell prints only on the first

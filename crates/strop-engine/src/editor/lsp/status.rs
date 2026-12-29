@@ -8,8 +8,8 @@
 use std::path::{Path, PathBuf};
 
 use strop_core::id::DocumentId;
+use strop_core::workspace::Filesystem;
 use strop_lsp::ServerId;
-use strop_workspace::Filesystem;
 
 use super::Editor;
 

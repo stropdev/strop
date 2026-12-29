@@ -2,8 +2,8 @@
 use super::state::ReplyKey;
 use crate::editor::{trace, Editor};
 use strop_core::worker::{FailureKind, Outcome};
+use strop_core::workspace::ResourceLocation;
 use strop_lsp::{protocol::ResolvedDiag, LspEvent};
-use strop_workspace::ResourceLocation;
 
 impl Editor {
     /// The one place a server's answer ends its request's ticket, before

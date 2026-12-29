@@ -3,11 +3,11 @@
 use super::{Kind, OpenDestination, Payload, PickerGlue, ReplacementHit, SearchScope};
 use crate::editor::{feedback::Notice, io::OpenIntent, lsp::state::LspState, Editor, LastSearch};
 use crate::files::FileTarget;
+use crate::view::{EchoKind, KeyHint};
 use std::sync::Arc;
+use strop_core::workspace::ResourceLocation;
 use strop_lsp::{LocKind, ReplyContext, RequestKind};
-use strop_paint::{EchoKind, KeyHint};
 use strop_picker::{query::ContentPlan, Catalog, Row, Rows};
-use strop_workspace::ResourceLocation;
 
 #[cfg(test)]
 mod tests;

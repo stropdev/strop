@@ -15,7 +15,7 @@ use crate::style::Tokens;
 /// With leaves the space between the file and its count blank.
 pub(super) fn with_header(
     t: &Tokens,
-    location: &strop_workspace::ResourceLocation,
+    location: &strop_core::workspace::ResourceLocation,
     root: &Path,
     hits: Option<usize>,
     width: u16,
@@ -57,7 +57,7 @@ pub(super) fn with_header(
 /// the right edge, and one cell of padding after it.
 pub(super) fn file_header(
     t: &Tokens,
-    location: &strop_workspace::ResourceLocation,
+    location: &strop_core::workspace::ResourceLocation,
     root: &Path,
     hits: Option<usize>,
     width: u16,

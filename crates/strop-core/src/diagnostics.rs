@@ -1,8 +1,8 @@
 //! Mutation diagnostics at the mechanics boundary, including open undo groups.
+use crate::trace::EventKind;
 use crate::Buffer;
 use serde::Serialize;
 use std::sync::atomic::{AtomicU64, Ordering};
-use strop_trace::EventKind;
 
 static NEXT_BUFFER: AtomicU64 = AtomicU64::new(1);
 
@@ -36,18 +36,18 @@ impl Buffer {
 
     /// Report this buffer's mutations to `sink` (the engine sets it when the document is
     /// admitted); a buffer without one records nothing.
-    pub fn set_trace_sink(&mut self, sink: std::sync::Arc<dyn strop_trace::EventSink>) {
+    pub fn set_trace_sink(&mut self, sink: std::sync::Arc<dyn crate::trace::EventSink>) {
         self.trace_sink = Some(sink);
     }
 
     /// The sink, when a capture is running.
-    fn tracing(&self) -> Option<&dyn strop_trace::EventSink> {
+    fn tracing(&self) -> Option<&dyn crate::trace::EventSink> {
         self.trace_sink.as_deref().filter(|sink| sink.enabled())
     }
 
     fn trace_record<T: Serialize>(
         &self,
-        sink: &dyn strop_trace::EventSink,
+        sink: &dyn crate::trace::EventSink,
         kind: EventKind,
         fields: &T,
     ) {
@@ -68,7 +68,7 @@ impl Buffer {
         };
         // True size always recorded; the text itself rides as a bounded
         // excerpt so no edit can outgrow the per-record cap.
-        let (text, text_truncated) = strop_trace::excerpt(inserted);
+        let (text, text_truncated) = crate::trace::excerpt(inserted);
         self.trace_record(
             sink,
             EventKind::Mutation,
@@ -138,7 +138,7 @@ impl Buffer {
                 edits: edits
                     .iter()
                     .map(|edit| {
-                        let (text, text_truncated) = strop_trace::excerpt(&edit.text);
+                        let (text, text_truncated) = crate::trace::excerpt(&edit.text);
                         HistoryEdit {
                             start_byte: edit.at,
                             bytes: edit.text.len(),
@@ -156,10 +156,10 @@ impl Buffer {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::trace::{EventSink, MAX_EXCERPT_BYTES};
     use parking_lot::Mutex;
     use serde_json::{json, Value};
     use std::sync::Arc;
-    use strop_trace::{EventSink, MAX_EXCERPT_BYTES};
 
     /// A sink that keeps what it is given.
     struct Capture {

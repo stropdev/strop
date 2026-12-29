@@ -105,7 +105,7 @@ impl Editor {
             );
             return;
         };
-        strop_trace_io::record_with(strop_trace::EventKind::JobStarted, || {
+        strop_trace_io::record_with(strop_core::trace::EventKind::JobStarted, || {
             serde_json::json!({
                 "service":"git","request":"blame_gutter",
                 "repository":if repo.is_remote() { "remote" } else { "local" },
@@ -228,7 +228,7 @@ impl Editor {
             return;
         };
         self.card_request = Some(ticket.clone());
-        strop_trace_io::record_with(strop_trace::EventKind::JobStarted, || {
+        strop_trace_io::record_with(strop_core::trace::EventKind::JobStarted, || {
             serde_json::json!({
                 "service":"git","request":"blame_line",
                 "repository":"local",
@@ -254,7 +254,7 @@ impl Editor {
         self.launch_blame_line(ticket, context.repo, rel, line);
     }
 
-    fn blame_line_remote(&mut self, file: strop_workspace::RemoteFile) {
+    fn blame_line_remote(&mut self, file: strop_core::workspace::RemoteFile) {
         let Some(context) = self.git_context().cloned() else {
             self.message = "not a git repo".into();
             return;
@@ -281,7 +281,7 @@ impl Editor {
             return;
         };
         self.card_request = Some(ticket.clone());
-        strop_trace_io::record_with(strop_trace::EventKind::JobStarted, || {
+        strop_trace_io::record_with(strop_core::trace::EventKind::JobStarted, || {
             serde_json::json!({
                 "service":"git","request":"blame_line",
                 "repository":"remote",

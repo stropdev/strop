@@ -952,7 +952,7 @@ mod tape_divergence {
 
 /// Record three events and one render duration under `clock`, return the file text and the
 /// host ticks the sink reported.
-fn recorded_under(clock: Clock) -> (String, Vec<strop_trace::replay::Tick>) {
+fn recorded_under(clock: Clock) -> (String, Vec<strop_core::trace::replay::Tick>) {
     let _turn = SESSION.lock();
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("clock.jsonl");
@@ -1011,7 +1011,7 @@ fn the_logical_host_clock_counts_samples_and_a_wait_moves_it() {
     assert_eq!(ms, [1, 42, 43]);
     assert!(ticks
         .iter()
-        .all(|tick| tick.unix_seconds == strop_trace::LOGICAL_UNIX_SECONDS));
+        .all(|tick| tick.unix_seconds == strop_core::trace::LOGICAL_UNIX_SECONDS));
 }
 
 #[test]
@@ -1020,7 +1020,7 @@ fn the_wall_clock_stays_the_wall_clock() {
     // a wait moves nothing here, and the real clocks answer
     assert!(ticks
         .iter()
-        .all(|tick| tick.unix_seconds != strop_trace::LOGICAL_UNIX_SECONDS));
+        .all(|tick| tick.unix_seconds != strop_core::trace::LOGICAL_UNIX_SECONDS));
     let last: u64 = text
         .lines()
         .nth(3)

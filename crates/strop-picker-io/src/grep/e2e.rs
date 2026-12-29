@@ -14,7 +14,7 @@ use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 
 use strop_core::worker::{CancelHandle, CancelReason, Outcome};
-use strop_workspace::ResourceLocation;
+use strop_core::workspace::ResourceLocation;
 
 use crate::worker::SourceWorker;
 use strop_picker::{PickerMsg, SelectionPolicy, SourceSnapshot};
@@ -548,7 +548,7 @@ fn unicode_names_and_symbols_keep_exact_locations_end_to_end() {
 #[test]
 fn remote_hits_carry_the_remote_namespace_and_never_escape_the_scope() {
     use base64::Engine;
-    let endpoint = strop_workspace::RemoteEndpoint::parse("ssh://builder").unwrap();
+    let endpoint = strop_core::workspace::RemoteEndpoint::parse("ssh://builder").unwrap();
     let root = ResourceLocation::remote(endpoint, "/srv/repo".into());
     let record = |path: serde_json::Value| {
         serde_json::to_vec(&serde_json::json!({

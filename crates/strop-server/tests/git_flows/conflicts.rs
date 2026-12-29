@@ -8,7 +8,7 @@ use strop_core::frontend_input::Key;
 use strop_engine::editor::paint_view::pane_body;
 use strop_engine::editor::test_support::git::{editor_in, pump_hunks};
 use strop_engine::editor::Editor;
-use strop_paint::ConflictRow;
+use strop_engine::view::ConflictRow;
 
 fn git(root: &Path, args: &[&str], code: i32) {
     let result = Command::new("git")

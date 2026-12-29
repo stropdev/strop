@@ -113,7 +113,7 @@ impl Editor {
             }
             Key::Tab | Key::Backtab if replace => {
                 if glue.search.as_ref().is_some_and(|context| {
-                    context.scope.root.filesystem != strop_workspace::Filesystem::Local
+                    context.scope.root.filesystem != strop_core::workspace::Filesystem::Local
                 }) {
                     self.message =
                         "SSH Search is read-only; With and Review are unavailable".into();

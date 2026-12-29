@@ -6,7 +6,7 @@ use strop_core::layout::{clip, RopeGraphemes};
 use strop_core::Buffer;
 
 use crate::editor::{Editor, Mode};
-use strop_paint::ViewGeometry;
+use crate::view::ViewGeometry;
 
 const GEOMETRY: ViewGeometry = ViewGeometry {
     columns: 60,

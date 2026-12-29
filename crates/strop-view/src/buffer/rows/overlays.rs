@@ -51,9 +51,9 @@ pub(super) fn cursor_note<'a>(
 mod value_tests {
     //! The cursor-line note from a hand-built `LineMarks`: no `Editor`.
     use strop_core::id::{DisplayColumn, DocumentId};
-    use strop_paint::hunks::Sign;
-    use strop_paint::marks::LineMarks;
-    use strop_paint::rows::diagnostics::DiagnosticSeverity;
+    use strop_engine::view::hunks::Sign;
+    use strop_engine::view::marks::LineMarks;
+    use strop_engine::view::rows::diagnostics::DiagnosticSeverity;
 
     use super::*;
     use crate::tokens;
@@ -81,8 +81,8 @@ mod value_tests {
 
     fn pane<'a>(
         marks: &'a dyn LineMarks,
-        over: &'a strop_paint::overlays::Overlays<'a>,
-        body: &'a strop_paint::PaneBody<'a>,
+        over: &'a strop_engine::view::overlays::Overlays<'a>,
+        body: &'a strop_engine::view::PaneBody<'a>,
     ) -> PaneView<'a> {
         PaneView {
             body,
@@ -102,9 +102,9 @@ mod value_tests {
     #[test]
     fn the_fitted_note_only_shows_on_its_line() {
         let marks = OneError;
-        let over = strop_paint::overlays::Overlays::default();
+        let over = strop_engine::view::overlays::Overlays::default();
         let buffer = strop_core::Buffer::from_text("");
-        let body = strop_paint::PaneBody::plain(&buffer);
+        let body = strop_engine::view::PaneBody::plain(&buffer);
         let view = pane(&marks, &over, &body);
         let (text, _) = cursor_note(&tokens(), &view, 2).unwrap();
         assert_eq!(text, "  ▍ expected `;` · here");
@@ -116,9 +116,9 @@ mod value_tests {
     fn a_pane_paints_its_rows_from_a_plain_body() {
         use ratatui::{backend::TestBackend, layout::Rect, Terminal};
         let buffer = strop_core::Buffer::from_text("alpha\nbeta\n");
-        let body = strop_paint::PaneBody::plain(&buffer);
-        let over = strop_paint::overlays::Overlays::default();
-        let view = pane(&strop_paint::marks::NoMarks, &over, &body);
+        let body = strop_engine::view::PaneBody::plain(&buffer);
+        let over = strop_engine::view::overlays::Overlays::default();
+        let view = pane(&strop_engine::view::marks::NoMarks, &over, &body);
         let mut terminal = Terminal::new(TestBackend::new(20, 3)).unwrap();
         terminal
             .draw(|frame| {

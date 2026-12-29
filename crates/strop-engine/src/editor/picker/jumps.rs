@@ -2,8 +2,8 @@
 use super::{Editor, Item, Payload};
 use crate::editor::{Document, JumpRecord};
 use crate::files::FileTarget;
+use strop_core::workspace::{Filesystem, RemoteFile};
 use strop_picker::{ItemFacts, JumpRow};
-use strop_workspace::{Filesystem, RemoteFile};
 
 struct Label {
     name: String,

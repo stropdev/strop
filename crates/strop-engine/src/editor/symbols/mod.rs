@@ -196,7 +196,7 @@ fn display_root(editor: &Editor, document: DocumentId) -> (&std::path::Path, sto
         .and_then(|doc| doc.remote_metadata())
     {
         let path = remote.file.path();
-        let fs = strop_workspace::Filesystem::Remote(remote.file.endpoint().clone());
+        let fs = strop_core::workspace::Filesystem::Remote(remote.file.endpoint().clone());
         return match editor.workspaces.resolve_path(&fs, path) {
             Some((id, ctx)) => (&ctx.root, Some((id, ctx.incarnation))),
             None => (path.parent().unwrap_or(path), None),
@@ -204,7 +204,7 @@ fn display_root(editor: &Editor, document: DocumentId) -> (&std::path::Path, sto
     }
     let workspace = editor
         .workspaces
-        .resolve_path(&strop_workspace::Filesystem::Local, &editor.cwd);
+        .resolve_path(&strop_core::workspace::Filesystem::Local, &editor.cwd);
     (
         &editor.cwd,
         workspace.map(|(id, ctx)| (id, ctx.incarnation)),
@@ -223,7 +223,7 @@ fn matches_document(editor: &Editor, document: DocumentId, list: &SymbolList) ->
         return false;
     };
     if let Some(remote) = doc.remote_metadata() {
-        return matches!(&list.location.filesystem, strop_workspace::Filesystem::Remote(e) if e == remote.file.endpoint())
+        return matches!(&list.location.filesystem, strop_core::workspace::Filesystem::Remote(e) if e == remote.file.endpoint())
             && remote.file.path() == list.location.path;
     }
     let Some(path) = doc.buf().path.as_deref() else {

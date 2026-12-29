@@ -3,8 +3,8 @@
 use crate::guard::Parent;
 use crate::{failure, io_failure, observation};
 use std::fs::File;
-use strop_workspace::operation::{FsFailure, FsFailureKind};
-use strop_workspace::ObjectId;
+use strop_core::workspace::operation::{FsFailure, FsFailureKind};
+use strop_core::workspace::ObjectId;
 
 pub(crate) use crate::context::nonce;
 #[tauten::must_finish]

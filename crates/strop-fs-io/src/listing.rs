@@ -3,10 +3,10 @@
 //! normalization. Only native entry names become child locations.
 use crate::{failure, io_failure, ExecutionContext, NamespaceView};
 use std::path::Path;
+use strop_core::fs::{ListedDirectory, ObservedEntry};
 use strop_core::worker::CancelToken;
-use strop_fs::{ListedDirectory, ObservedEntry};
-use strop_workspace::operation::{FsFailure, FsFailureKind};
-use strop_workspace::{
+use strop_core::workspace::operation::{FsFailure, FsFailureKind};
+use strop_core::workspace::{
     DirectoryEntry, DirectorySnapshot, EntryKind, EntryName, Filesystem, ListingState, Observation,
     ResourceLocation,
 };

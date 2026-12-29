@@ -1,10 +1,10 @@
 //! The mouse over an open picker: a click on a row selects it and a double
 //! click accepts it, the wheel moves the selection through the list or
 //! scrolls the preview, whichever is under the pointer (mouse RFC, #360).
-//! The rows are the display lines the painter draws (`strop_paint::results`).
+//! The rows are the display lines the painter draws (`crate::view::results`).
 
+use crate::view::CellRect;
 use strop_core::frontend_input::{Key, MouseButton, MouseEvent, MouseKind, Wheel};
-use strop_paint::CellRect;
 use strop_picker::Kind;
 
 use super::WHEEL_LINES;
@@ -27,7 +27,7 @@ fn row_under(editor: &Editor, column: u16, row: u16) -> Option<usize> {
     if glue.picker.kind == Kind::RemoteAddress {
         return None;
     }
-    strop_paint::results::row_at(
+    crate::view::results::row_at(
         &glue.picker,
         usize::from(area.height),
         usize::from(row.saturating_sub(area.y)),

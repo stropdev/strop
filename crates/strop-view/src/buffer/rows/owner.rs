@@ -11,13 +11,13 @@ use crate::block::gutter;
 use crate::block::Painted;
 use crate::diff;
 use crate::style::Tokens;
-use strop_paint::geometry::Gutter;
-use strop_paint::help::HelpPage;
-use strop_paint::rows::collection::CollectionRowInfo;
-use strop_paint::rows::directory::DirectoryRows;
-use strop_paint::rows::review::ReviewRow;
-use strop_paint::rows::status::StatusView;
-use strop_paint::surface::SurfaceView;
+use strop_engine::view::geometry::Gutter;
+use strop_engine::view::help::HelpPage;
+use strop_engine::view::rows::collection::CollectionRowInfo;
+use strop_engine::view::rows::directory::DirectoryRows;
+use strop_engine::view::rows::review::ReviewRow;
+use strop_engine::view::rows::status::StatusView;
+use strop_engine::view::surface::SurfaceView;
 
 /// A block surface's row (0100 §3.1): drawn by its surface's adapter.
 pub(super) enum Block<'a> {
@@ -220,7 +220,7 @@ impl<'a> Owner<'a> {
 
 /// Highlight navigable `path:line[:col]` spans inside `[Shell Output]` rows (#1193).
 fn shell_link_spans(t: &Tokens, text: &str) -> Vec<ratatui::text::Span<'static>> {
-    let links = strop_paint::rows::shell::link_spans(text);
+    let links = strop_engine::view::rows::shell::link_spans(text);
     if links.is_empty() {
         return Vec::new();
     }

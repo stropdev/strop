@@ -10,10 +10,10 @@ use std::sync::{mpsc, Arc};
 
 use strop_core::id::{BufferRevision, DocumentId, LineIndex};
 use strop_core::worker::{CancelReason, Completion, FailureKind, Outcome, Ticket};
+use strop_core::workspace::ResourceLocation;
 use strop_lsp::{LineSpan, ProtoSymbol, ServerColumn, ServerLocation, ServerPosition};
 use strop_syntax::languages::LanguageId;
 use strop_syntax::symbols::DeclExtractor;
-use strop_workspace::ResourceLocation;
 
 use crate::editor::analysis::AnalysisEvent;
 

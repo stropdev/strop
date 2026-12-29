@@ -4,9 +4,9 @@
 use ratatui::style::{Modifier, Style};
 use ratatui::widgets::Clear;
 use ratatui::Frame;
-use strop_paint::clip::{clip_end, width};
-use strop_paint::key_cards::{layout, INSET};
-use strop_paint::{Card, EchoView};
+use strop_engine::view::clip::{clip_end, width};
+use strop_engine::view::key_cards::{layout, INSET};
+use strop_engine::view::{Card, EchoView};
 
 use crate::style::Tokens;
 

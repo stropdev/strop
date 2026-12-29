@@ -85,7 +85,7 @@ fn say(text: &str) -> Action {
 }
 
 fn name(entry: &StatusEntry) -> String {
-    strop_workspace::directory::display_path(&entry.rel)
+    strop_core::workspace::directory::display_path(&entry.rel)
 }
 
 fn target(view: &StatusView, line: usize) -> Option<Target> {

@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use strop_core::id::{BufferRevision, DocumentId};
-use strop_workspace::RemoteEndpoint;
+use strop_core::workspace::RemoteEndpoint;
 
 use crate::editor::remote::RemoteControl;
 

@@ -28,17 +28,19 @@ ALLOWED = {
     "crates/strop-picker/src/line_edit.rs",
 }
 CORE = "crates/strop-core/"
-# `strop-rope-edit` holds the only calls of `Rope::insert` and `Rope::remove`
-# in the workspace. Its two callers: the rewrite of a document's rope and
-# the replay onto a scratch rope.
-ROPE_EDIT = re.compile(r"\bstrop_rope_edit\b")
+# `strop-core::buffer::rope_edit` holds the only calls of `Rope::insert` and
+# `Rope::remove` in the workspace. Its two callers: the rewrite of a
+# document's rope and the replay onto a scratch rope.
+ROPE_EDIT = re.compile(r"\brope_edit\b")
 ROPE_EDIT_CALLERS = {
+    "crates/strop-core/src/buffer.rs",
+    "crates/strop-core/src/buffer/rope_edit.rs",
     "crates/strop-core/src/buffer/mutation.rs",
     "crates/strop-core/src/history/validate.rs",
 }
 DIRECT_ROPE_MUT = re.compile(r"\bRope::(?:insert|remove)\b")
 ROPE_MUT_ALLOWED = {
-    "crates/strop-rope-edit/src/lib.rs",
+    "crates/strop-core/src/buffer/rope_edit.rs",
 }
 
 
@@ -59,7 +61,6 @@ def main() -> int:
         rel = str(path.relative_to(root))
         if (
             "target" not in path.parts
-            and not rel.startswith("crates/strop-rope-edit/")
             and rel not in ROPE_EDIT_CALLERS
         ):
             for number, line in enumerate(path.read_text().splitlines(), 1):

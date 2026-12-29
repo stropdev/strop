@@ -3,7 +3,7 @@ use super::*;
 use crate::editor::io::OpenDestination;
 
 fn remote_doc(e: &mut Editor, uri: &str, text: &str) -> strop_core::id::DocumentId {
-    let file = strop_workspace::RemoteFile::parse(uri).expect("canonical remote uri");
+    let file = strop_core::workspace::RemoteFile::parse(uri).expect("canonical remote uri");
     e.docs
         .try_insert(Document::remote(
             strop_core::Buffer::from_text(text),
@@ -20,7 +20,7 @@ fn remote_doc(e: &mut Editor, uri: &str, text: &str) -> strop_core::id::Document
 fn remote_arm(
     e: &mut Editor,
     document: strop_core::id::DocumentId,
-    endpoint: &strop_workspace::RemoteEndpoint,
+    endpoint: &strop_core::workspace::RemoteEndpoint,
     path: &std::path::Path,
 ) -> ReplyContext {
     let revision = e.docs.get(document).unwrap().buf().revision();
@@ -33,7 +33,7 @@ fn remote_arm(
             path: path.to_path_buf(),
             root: PathBuf::from("/w/proj"),
             language: "rust".into(),
-            target: strop_workspace::Filesystem::Remote(endpoint.clone()),
+            target: strop_core::workspace::Filesystem::Remote(endpoint.clone()),
         },
     );
     let stamp = RequestStamp {
@@ -54,7 +54,7 @@ fn remote_arm(
 /// diagnostics store: endpoints are part of the key.
 #[test]
 fn remote_diagnostics_never_alias_local_paths() {
-    let endpoint = strop_workspace::RemoteEndpoint::parse("ssh://builder.example").unwrap();
+    let endpoint = strop_core::workspace::RemoteEndpoint::parse("ssh://builder.example").unwrap();
     let mut e = editor("local twin\n");
     let path = Path::new("/w/proj/a file.rs");
     e.fixture_path(Some(path.to_owned()));
@@ -74,7 +74,7 @@ fn remote_diagnostics_never_alias_local_paths() {
             encoding: PositionEncoding::Utf8,
             version: Some(WireVersion::new(1)),
         },
-        doc: strop_workspace::ResourceLocation::remote(endpoint, path.to_owned()),
+        doc: strop_core::workspace::ResourceLocation::remote(endpoint, path.to_owned()),
         diags: vec![
             Diag {
                 line: LineIndex::new(0),
@@ -103,7 +103,7 @@ fn remote_diagnostics_never_alias_local_paths() {
     assert_eq!(item.facts().text, "remote problem");
     assert_eq!(item.facts().path, path.to_str());
     assert_eq!(item.badge.as_deref(), Some("E"));
-    e.prepare_view(strop_paint::ViewGeometry {
+    e.prepare_view(crate::view::ViewGeometry {
         columns: 100,
         rows: 30,
     });
@@ -115,7 +115,7 @@ fn remote_diagnostics_never_alias_local_paths() {
     assert_eq!(preview.authority.as_deref(), Some("ssh:builder.example"));
     assert_eq!(preview.path, "/w/proj/a file.rs");
     assert_eq!(preview.focus_line, Some(1));
-    let strop_paint::PreviewBody::Source { rope, .. } = preview.body else {
+    let crate::view::PreviewBody::Source { rope, .. } = preview.body else {
         panic!("expected the open remote document");
     };
     assert_eq!(rope, "remote twin\n");
@@ -141,7 +141,7 @@ fn remote_diagnostics_never_alias_local_paths() {
 /// binding — namespaces never cross (0049 §4.7).
 #[test]
 fn remote_navigation_context_never_binds_local_targets() {
-    let endpoint = strop_workspace::RemoteEndpoint::parse("ssh://builder.example").unwrap();
+    let endpoint = strop_core::workspace::RemoteEndpoint::parse("ssh://builder.example").unwrap();
     let mut e = editor("origin\n");
     e.fixture_path(Some(PathBuf::from("/w/proj/origin.rs")));
     let origin = e.current();
@@ -167,7 +167,7 @@ fn remote_navigation_context_never_binds_local_targets() {
 
 #[test]
 fn remote_goto_routes_to_the_remote_target_not_local() {
-    let endpoint = strop_workspace::RemoteEndpoint::parse("ssh://builder.example").unwrap();
+    let endpoint = strop_core::workspace::RemoteEndpoint::parse("ssh://builder.example").unwrap();
     let mut e = editor("origin\n");
     e.fixture_path(Some(PathBuf::from("/w/proj/origin.rs")));
     let origin = e.current();
@@ -177,7 +177,7 @@ fn remote_goto_routes_to_the_remote_target_not_local() {
     e.handle_lsp_event(LspEvent::GotoLocation {
         context,
         location: strop_lsp::ServerLocation {
-            doc: strop_workspace::ResourceLocation::remote(
+            doc: strop_core::workspace::ResourceLocation::remote(
                 endpoint,
                 PathBuf::from("/w/proj/other.rs"),
             ),
@@ -198,7 +198,7 @@ fn remote_goto_routes_to_the_remote_target_not_local() {
 /// local navigation.
 #[test]
 fn remote_goto_resolves_utf16_columns_against_the_remote_rope() {
-    let endpoint = strop_workspace::RemoteEndpoint::parse("ssh://builder.example").unwrap();
+    let endpoint = strop_core::workspace::RemoteEndpoint::parse("ssh://builder.example").unwrap();
     let mut e = editor("origin\n");
     e.fixture_path(Some(PathBuf::from("/w/proj/origin.rs")));
     let origin = e.current();
@@ -223,7 +223,7 @@ fn remote_goto_resolves_utf16_columns_against_the_remote_rope() {
 /// (0036): no orphan ssh client, no live placement.
 #[test]
 fn closing_the_last_remote_document_retires_its_server() {
-    let endpoint = strop_workspace::RemoteEndpoint::parse("ssh://builder.example").unwrap();
+    let endpoint = strop_core::workspace::RemoteEndpoint::parse("ssh://builder.example").unwrap();
     let mut e = editor("keepalive\n");
     e.fixture_path(Some(PathBuf::from("/w/keep.txt")));
     let remote = remote_doc(&mut e, "ssh://builder.example/w/proj/a.rs", "remote\n");
@@ -235,7 +235,7 @@ fn closing_the_last_remote_document_retires_its_server() {
     let ticket = issue_ticket(&mut e);
     e.lsp_state.attach.pending.insert(
         super::super::attach::AttachKey {
-            target: strop_workspace::Filesystem::Remote(endpoint.clone()),
+            target: strop_core::workspace::Filesystem::Remote(endpoint.clone()),
             language: "rust".into(),
             path: "/w/proj/a.rs".into(),
         },
@@ -247,7 +247,7 @@ fn closing_the_last_remote_document_retires_its_server() {
         language: "rust".into(),
         name: "rust-analyzer".into(),
         root: PathBuf::from("/w/proj"),
-        target: strop_workspace::Filesystem::Remote(endpoint),
+        target: strop_core::workspace::Filesystem::Remote(endpoint),
         outcome: AttachDecision::Attached,
         layers: Vec::new(),
     });
@@ -269,7 +269,7 @@ fn closing_the_last_remote_document_retires_its_server() {
 
 #[test]
 fn split_location_preserves_endpoint_encoding_and_the_original_server() {
-    let endpoint = strop_workspace::RemoteEndpoint::parse("ssh://builder.example").unwrap();
+    let endpoint = strop_core::workspace::RemoteEndpoint::parse("ssh://builder.example").unwrap();
     let mut e = editor("local twin\n");
     e.fixture_path(Some(PathBuf::from("/elsewhere/other.rs")));
     let origin = remote_doc(&mut e, "ssh://builder.example/w/proj/origin.rs", "origin\n");
@@ -280,7 +280,7 @@ fn split_location_preserves_endpoint_encoding_and_the_original_server() {
     context.kind = RequestKind::Locations(kind);
     context.encoding = PositionEncoding::Utf16;
     let location = |column| strop_lsp::ServerLocation {
-        doc: strop_workspace::ResourceLocation::remote(
+        doc: strop_core::workspace::ResourceLocation::remote(
             endpoint.clone(),
             "/elsewhere/other.rs".into(),
         ),

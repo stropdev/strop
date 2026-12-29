@@ -1,5 +1,5 @@
+use strop_core::workspace::RemoteEndpoint;
 use strop_core::Buffer;
-use strop_workspace::RemoteEndpoint;
 
 use super::model::{FeedbackEvent, FeedbackKind, TypedAction};
 use super::store::{FeedbackStore, FEEDBACK_HISTORY_BOUND};
@@ -181,7 +181,7 @@ fn remote_incarnation_change_stales_captured_recovery() {
     let endpoint = RemoteEndpoint::parse("ssh://fixture.example").unwrap();
     editor
         .workspaces
-        .select_root(strop_workspace::ResourceLocation::remote(
+        .select_root(strop_core::workspace::ResourceLocation::remote(
             endpoint.clone(),
             "/work".into(),
         ))
@@ -191,7 +191,7 @@ fn remote_incarnation_change_stales_captured_recovery() {
     let id = editor.feedback()[0].id();
     editor
         .workspaces
-        .note_disconnect(&strop_workspace::Filesystem::Remote(endpoint));
+        .note_disconnect(&strop_core::workspace::Filesystem::Remote(endpoint));
 
     editor.invoke_feedback_action(id, 0);
     assert!(editor.message.contains("stale"));

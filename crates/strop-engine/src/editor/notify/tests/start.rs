@@ -4,14 +4,14 @@ use crate::editor::trace::{drive::Action, seed::Seed, tests::replay_nodes};
 use std::cell::RefCell;
 use std::rc::Rc;
 use strop_core::frontend_input::{notation, Input};
+use strop_core::trace::replay::{Node, Tape, Tick};
 use strop_core::worker::FailureKind;
-use strop_trace::replay::{Node, Tape, Tick};
 
 // Unlike a fixture tape, a live sink runs the registration walk.
 #[derive(Default)]
 struct Capture(RefCell<Vec<Node>>);
 
-impl strop_trace::TapeSink for Capture {
+impl strop_core::trace::TapeSink for Capture {
     fn captures_content(&self) -> bool {
         true
     }
@@ -104,7 +104,7 @@ fn live_start_before_lane_attachment_and_cd_replay_without_a_watcher() {
     assert_eq!(requests.len(), 2);
     assert_eq!(requests[0]["request"], start.get());
     for (request, path) in requests.iter().zip([&root, &next]) {
-        let key = strop_workspace::ResourceLocation::local(path.clone());
+        let key = strop_core::workspace::ResourceLocation::local(path.clone());
         assert_eq!(request["key"], serde_json::to_value(key).unwrap());
     }
     drop(editor);

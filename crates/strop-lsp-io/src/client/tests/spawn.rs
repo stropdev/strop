@@ -62,10 +62,10 @@ fn initialize_carries_workspace_folders_and_config_answers_pulls() {
     let _trace_lock = super::super::trace_io::TRACE_SESSION.lock();
     let trace = strop_trace_io::start(
         &trace_path,
-        strop_trace::TraceOptions {
-            content: strop_trace::ContentPolicy::Full,
-            limits: strop_trace::Limits::default(),
-            clock: strop_trace::Clock::Wall,
+        strop_core::trace::TraceOptions {
+            content: strop_core::trace::ContentPolicy::Full,
+            limits: strop_core::trace::Limits::default(),
+            clock: strop_core::trace::Clock::Wall,
         },
     )
     .unwrap();
@@ -189,7 +189,7 @@ fn spec_for<'a>(command: &'a str, args: &'a [String]) -> registry::ServerSpec<'a
 
 fn remote(root: &std::path::Path) -> strop_lsp::target::Workspace {
     strop_lsp::target::Workspace::Remote {
-        endpoint: strop_workspace::RemoteEndpoint::parse("ssh://box.example").unwrap(),
+        endpoint: strop_core::workspace::RemoteEndpoint::parse("ssh://box.example").unwrap(),
         root: root.to_path_buf(),
     }
 }

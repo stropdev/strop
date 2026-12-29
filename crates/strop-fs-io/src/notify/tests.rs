@@ -7,7 +7,7 @@ use std::fs;
 use std::path::Path;
 
 use super::{Event, NotifyKind, Subscription};
-use strop_workspace::ResourceLocation;
+use strop_core::workspace::ResourceLocation;
 
 use super::{NotifyConfig, NotifyError, NotifyManager};
 

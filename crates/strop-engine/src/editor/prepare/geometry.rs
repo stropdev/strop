@@ -1,11 +1,11 @@
 //! The engine's side of cell geometry: the picker layout it commits and the
 //! gutter and caret-cell queries that need an `Editor`. The pure arithmetic
-//! lives in `strop_paint::geometry`.
+//! lives in `crate::view::geometry`.
 
+use crate::view::geometry::{number_gutter, Gutter, BLAME_GUTTER_WIDTH, LIST_GUTTER};
+use crate::view::source::RowFacts;
+use crate::view::ViewGeometry;
 use strop_core::id::{DisplayColumn, DocumentId};
-use strop_paint::geometry::{number_gutter, Gutter, BLAME_GUTTER_WIDTH, LIST_GUTTER};
-use strop_paint::source::RowFacts;
-use strop_paint::ViewGeometry;
 
 use super::{Editor, PreparedPicker, Surface};
 
@@ -13,7 +13,7 @@ impl Editor {
     /// Commit the picker's layout at the admitted view boundary.
     pub(super) fn prepare_picker(&self, geometry: ViewGeometry) -> Option<PreparedPicker> {
         let glue = self.picker.as_ref()?;
-        Some(strop_paint::geometry::prepare_picker(
+        Some(crate::view::geometry::prepare_picker(
             &glue.picker,
             geometry,
         ))

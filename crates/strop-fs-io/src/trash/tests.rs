@@ -55,16 +55,16 @@ fn committed_rename_with_io_error_retains_trash_metadata_and_verifiable_recovery
         let metadata = std::fs::read_to_string(info).unwrap();
         assert!(metadata.contains(&format!(
             "Path={}\n",
-            strop_workspace::addr::uri::encode_path(&source)
+            strop_core::workspace::addr::uri::encode_path(&source)
         )));
-        let receipt = strop_workspace::operation::StepReceipt {
+        let receipt = strop_core::workspace::operation::StepReceipt {
             step: 0,
             operation,
             outcome,
         };
         assert!(matches!(
             crate::local::verify(&receipt, context, &token).unwrap(),
-            strop_workspace::operation::VerifiedOutcome::Committed(_)
+            strop_core::workspace::operation::VerifiedOutcome::Committed(_)
         ));
     });
 }

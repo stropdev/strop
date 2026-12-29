@@ -3,7 +3,7 @@
 
 use strop_core::layout::printable_text;
 
-use strop_paint::{Chip, ChipTone, StatusLine};
+use crate::view::{Chip, ChipTone, StatusLine};
 
 use super::super::{Editor, LspPhase, Mode, Surface};
 
@@ -247,7 +247,7 @@ fn file_display(editor: &Editor) -> (String, String) {
         );
     };
     let root = editor
-        .workspace_root_path(&strop_workspace::Filesystem::Local, path)
+        .workspace_root_path(&strop_core::workspace::Filesystem::Local, path)
         .unwrap_or(editor.cwd());
     let relative = path
         .strip_prefix(root)

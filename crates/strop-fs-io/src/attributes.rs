@@ -5,7 +5,7 @@ use std::ffi::OsString;
 use std::fs::File;
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
-use strop_workspace::operation::{FsFailure, FsFailureKind};
+use strop_core::workspace::operation::{FsFailure, FsFailureKind};
 
 const ATTRIBUTE_LIMIT: usize = 64 * 1024;
 const TOTAL_LIMIT: usize = 1024 * 1024;

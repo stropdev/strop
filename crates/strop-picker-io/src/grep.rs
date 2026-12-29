@@ -106,7 +106,7 @@ pub(super) fn run(
         .then(|| symbols.as_mut().map(std::sync::Arc::make_mut))
         .flatten();
     if let Err(error) = crate::snapshots::emit_snapshots(
-        &strop_workspace::ResourceLocation::local(cwd.clone()),
+        &strop_core::workspace::ResourceLocation::local(cwd.clone()),
         &content,
         snapshots,
         &mut paths,
@@ -181,7 +181,7 @@ mod tests {
                 hidden: true,
                 respect_ignore: true,
             },
-            strop_workspace::ResourceLocation::local(cwd.to_path_buf()),
+            strop_core::workspace::ResourceLocation::local(cwd.to_path_buf()),
             Vec::new(),
             None,
             tx,
@@ -210,7 +210,7 @@ mod tests {
                 hidden: true,
                 respect_ignore: false,
             },
-            strop_workspace::ResourceLocation::local(directory.path().to_path_buf()),
+            strop_core::workspace::ResourceLocation::local(directory.path().to_path_buf()),
             Vec::new(),
             None,
             tx,

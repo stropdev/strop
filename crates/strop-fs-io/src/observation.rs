@@ -4,20 +4,20 @@ use sha2::{Digest, Sha256};
 use std::io::Read;
 use std::path::Path;
 use strop_core::worker::CancelToken;
-use strop_workspace::operation::{FsFailure, FsFailureKind};
-use strop_workspace::{FileTime, Observation};
+use strop_core::workspace::operation::{FsFailure, FsFailureKind};
+use strop_core::workspace::{FileTime, Observation};
 
 pub(crate) fn metadata(value: &std::fs::Metadata) -> Observation {
     let mut observation = Observation::unknown(crate::listing::file_kind(value.file_type()));
     observation.size = Some(value.len());
     use std::os::unix::fs::MetadataExt;
-    observation.identity = Some(strop_workspace::ObjectId {
+    observation.identity = Some(strop_core::workspace::ObjectId {
         device: value.dev(),
         inode: value.ino(),
     });
     observation.modified = time(value.mtime(), value.mtime_nsec());
     observation.changed = time(value.ctime(), value.ctime_nsec());
-    observation.permissions = Some(strop_workspace::Permissions::from_mode(value.mode()));
+    observation.permissions = Some(strop_core::workspace::Permissions::from_mode(value.mode()));
     observation.uid = Some(value.uid());
     observation.gid = Some(value.gid());
     observation.links = Some(value.nlink());

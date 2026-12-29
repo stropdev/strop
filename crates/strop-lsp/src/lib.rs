@@ -73,7 +73,7 @@ mod tests {
     fn server_location_trace_round_trips_native_path_bytes() {
         use std::os::unix::ffi::OsStringExt;
         let local = super::ServerLocation {
-            doc: strop_workspace::ResourceLocation::local(std::path::PathBuf::from(
+            doc: strop_core::workspace::ResourceLocation::local(std::path::PathBuf::from(
                 std::ffi::OsString::from_vec(b"/workspace/a\xff.rs".to_vec()),
             )),
             position: super::ServerPosition {
@@ -85,8 +85,8 @@ mod tests {
         let decoded: super::ServerLocation = serde_json::from_slice(&encoded).unwrap();
         assert_eq!(decoded, local);
         let remote = super::ServerLocation {
-            doc: strop_workspace::ResourceLocation::remote(
-                strop_workspace::RemoteEndpoint::parse("ssh://h:2222").unwrap(),
+            doc: strop_core::workspace::ResourceLocation::remote(
+                strop_core::workspace::RemoteEndpoint::parse("ssh://h:2222").unwrap(),
                 std::path::PathBuf::from(std::ffi::OsString::from_vec(b"/srv/a\xff.rs".to_vec())),
             ),
             position: local.position,

@@ -8,10 +8,10 @@ use std::collections::VecDeque;
 use std::fmt;
 use std::ops::ControlFlow;
 
+use crate::view::EchoKind;
 use strop_core::frontend_input::Key;
 use strop_core::id::{BufferRevision, DocumentId};
 use strop_core::{Buffer, Range, Replacement};
-use strop_paint::EchoKind;
 
 use super::replace::Template;
 use super::{SubstituteSpec, SubstitutionPlan};
@@ -364,7 +364,7 @@ pub(crate) fn confirm_range(editor: &Editor) -> Option<Range> {
 }
 
 /// Inline `old→new` preview for an active single-line `:s///c` match (#1191).
-pub(crate) fn confirm_preview(editor: &Editor) -> Option<strop_paint::overlays::ConfirmPreview> {
+pub(crate) fn confirm_preview(editor: &Editor) -> Option<crate::view::overlays::ConfirmPreview> {
     let confirm = editor.cmdline.ex.confirm.as_ref()?;
     if confirm.document != editor.current() {
         return None;
@@ -400,7 +400,7 @@ pub(crate) fn confirm_preview(editor: &Editor) -> Option<strop_paint::overlays::
     text.push_str(&new);
     let new_end = text.len();
     text.push_str(&suffix);
-    Some(strop_paint::overlays::ConfirmPreview {
+    Some(crate::view::overlays::ConfirmPreview {
         line,
         text,
         old: (old_start, old_end),
@@ -456,7 +456,7 @@ fn format_snippet(raw: &str, truncated: bool) -> String {
     if truncated {
         single_line.push(' ');
     }
-    let clipped = strop_paint::clip::clip_end(&single_line, SNIPPET_CELLS);
+    let clipped = crate::view::clip::clip_end(&single_line, SNIPPET_CELLS);
     if truncated && !clipped.ends_with('…') {
         let mut out = clipped.trim_end_matches(' ').to_owned();
         out.push('…');

@@ -19,7 +19,7 @@ fn one_excerpt() -> (Editor, DocumentId, DocumentId) {
         text: "a.txt:2".into(),
         facts: Default::default(),
         payload: Payload::Grep {
-            location: strop_workspace::ResourceLocation::local(path.clone()),
+            location: strop_core::workspace::ResourceLocation::local(path.clone()),
             line: 2,
             col: 1,
             match_len: 4,

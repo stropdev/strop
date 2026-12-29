@@ -20,7 +20,7 @@ use std::io::Read;
 use std::num::NonZeroU16;
 use std::path::{Path, PathBuf};
 
-use strop_workspace::RemoteEndpoint;
+use strop_core::workspace::RemoteEndpoint;
 
 #[cfg(test)]
 mod tests;

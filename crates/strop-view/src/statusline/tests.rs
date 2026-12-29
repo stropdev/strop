@@ -13,7 +13,7 @@ use crate::editor::Editor;
 
 use super::render;
 use crate::tokens;
-use strop_paint::clip::width;
+use strop_engine::view::clip::width;
 
 mod scope;
 mod stability;
@@ -55,7 +55,7 @@ fn attach(editor: &mut Editor, id: u64, outcome: strop_engine::editor::AttachDec
             language: "rust".into(),
             name: "rust-analyzer".into(),
             root: "/w".into(),
-            target: strop_workspace::Filesystem::Local,
+            target: strop_core::workspace::Filesystem::Local,
             outcome,
             layers: Vec::new(),
         })
@@ -116,10 +116,12 @@ fn the_chip_is_ten_cells_with_padding_in_every_mode() {
 fn modeline_relativizes_to_the_longest_selected_project_root() {
     let mut editor = editor("fn main() {}\n", Some("/w/one/src/main.rs"));
     editor
-        .select_root(strop_workspace::ResourceLocation::local("/w".into()))
+        .select_root(strop_core::workspace::ResourceLocation::local("/w".into()))
         .unwrap();
     editor
-        .select_root(strop_workspace::ResourceLocation::local("/w/one".into()))
+        .select_root(strop_core::workspace::ResourceLocation::local(
+            "/w/one".into(),
+        ))
         .unwrap();
     let row = row(&editor, 80, 4);
     assert!(row.contains("src/"), "{row:?}");
@@ -521,7 +523,7 @@ fn modeline_respects_its_rectangle_and_empty_areas() {
 /// The row paints from a `StatusLine` alone: no `Editor` is built.
 #[test]
 fn the_row_paints_from_a_value_without_an_editor() {
-    use strop_paint::{Chip, ChipTone, StatusLine};
+    use strop_engine::view::{Chip, ChipTone, StatusLine};
     let status = StatusLine {
         mode_chip: Chip {
             label: "NORMAL",
@@ -553,7 +555,7 @@ fn the_row_paints_from_a_value_without_an_editor() {
     terminal
         .draw(|frame| {
             render(
-                Some(&strop_paint::BottomRow::Status(status.clone())),
+                Some(&strop_engine::view::BottomRow::Status(status.clone())),
                 &tokens(),
                 frame,
                 frame.area(),

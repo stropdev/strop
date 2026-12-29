@@ -10,7 +10,7 @@ mod tests;
 use super::*;
 use imbl::{OrdMap, Vector};
 use std::sync::Arc;
-use strop_workspace::{DirectorySnapshot, Observation};
+use strop_core::workspace::{DirectorySnapshot, Observation};
 pub(crate) const ROW_LIMIT: usize = strop_fs_io::batch::STEP_LIMIT;
 const TEXT_LIMIT: usize = 1024 * 1024;
 pub(crate) const OVER_LIMIT: &str = "more than 512 entries; :filter first to edit names";
@@ -270,7 +270,7 @@ impl Draft {
             .flatten()
     }
     pub(crate) fn pending_changes(&self, buffer: &strop_core::Buffer) -> PendingChanges {
-        let trash = self.root.filesystem == strop_workspace::Filesystem::Local;
+        let trash = self.root.filesystem == strop_core::workspace::Filesystem::Local;
         if !self.editable() || self.geometry.error.is_some() {
             return PendingChanges {
                 trash,

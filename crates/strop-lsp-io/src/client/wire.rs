@@ -81,11 +81,11 @@ impl WorkspaceEditRefusal {
 pub(super) fn workspace_edits(
     env: &WireEnv,
     edit: lt::WorkspaceEdit,
-) -> Result<Vec<(strop_workspace::ResourceLocation, Vec<ServerEdit>)>, WorkspaceEditRefusal> {
+) -> Result<Vec<(strop_core::workspace::ResourceLocation, Vec<ServerEdit>)>, WorkspaceEditRefusal> {
     let location = |uri: &lt::Url| {
         env.workspace
             .decode(uri)
-            .map(|path| strop_workspace::ResourceLocation {
+            .map(|path| strop_core::workspace::ResourceLocation {
                 filesystem: env.workspace.target(),
                 path,
             })
@@ -144,7 +144,7 @@ pub(super) fn to_server_location(
 ) -> Result<ServerLocation, String> {
     match workspace.decode(&l.uri) {
         Some(path) => Ok(ServerLocation {
-            doc: strop_workspace::ResourceLocation {
+            doc: strop_core::workspace::ResourceLocation {
                 filesystem: workspace.target(),
                 path,
             },
@@ -187,7 +187,7 @@ fn source_lines(items: &[ServerLocation]) -> Vec<String> {
     items
         .iter()
         .map(|location| {
-            if location.doc.filesystem != strop_workspace::Filesystem::Local {
+            if location.doc.filesystem != strop_core::workspace::Filesystem::Local {
                 return String::new();
             }
             let path = location.doc.path.as_path();

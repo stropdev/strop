@@ -22,7 +22,7 @@
 
 use std::ffi::OsString;
 use std::path::Path;
-use strop_workspace::RemoteEndpoint;
+use strop_core::workspace::RemoteEndpoint;
 
 /// The safety options every invocation carries: no prompt, no unknown host key, no forwarding, no user
 /// `RemoteCommand`, plus the endpoint's own user and port.

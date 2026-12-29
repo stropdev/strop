@@ -35,7 +35,7 @@ pub(crate) struct Painted<'a> {
     /// range (in the row's own bytes) is emphasised over the tint.
     pub line: Option<(&'a strop_git::DiffLine, Option<(usize, usize)>)>,
     /// The Search review's exact edit ranges; text stays in the pane rope.
-    pub search_line: Option<&'a strop_paint::rows::review::SearchLine>,
+    pub search_line: Option<&'a strop_engine::view::rows::review::SearchLine>,
     /// A list row that runs past the last content cell ends in `…`
     /// there (0100 §3.9); it still scrolls sideways like any long line.
     pub cut: bool,

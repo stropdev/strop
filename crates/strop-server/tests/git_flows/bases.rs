@@ -6,7 +6,7 @@ use std::process::Command;
 
 use strop_engine::editor::test_support::git::{fixture, pump_hunks, settle};
 use strop_engine::editor::Editor;
-use strop_paint::hunks::Sign;
+use strop_engine::view::hunks::Sign;
 
 fn git(e: &Editor, args: &[&str]) {
     let out = Command::new("git")

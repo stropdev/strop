@@ -23,7 +23,7 @@ fn editor() -> Editor {
 }
 
 fn suppress(e: &mut Editor) {
-    e.tape = std::rc::Rc::new(strop_trace::replay::Tape::fixture(|_, _| {
+    e.tape = std::rc::Rc::new(strop_core::trace::replay::Tape::fixture(|_, _| {
         Err(std::io::Error::other(
             "unexpected remote-completion observation",
         ))
@@ -83,7 +83,7 @@ fn local_completion_preserves_native_names_and_opens_the_selected_file() {
     let mut editor = Editor::new_in(Buffer::from_text(""), root.path().to_owned());
     editor.feed_text(":e odd <tab>");
     complete_worker(&mut editor);
-    let uri = strop_workspace::ResourceLocation::local(canonical.clone())
+    let uri = strop_core::workspace::ResourceLocation::local(canonical.clone())
         .uri()
         .unwrap();
     assert_eq!(editor.cmdline.text(), format!(":e {uri}"));

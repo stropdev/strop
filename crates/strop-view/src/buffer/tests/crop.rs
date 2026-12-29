@@ -150,7 +150,7 @@ fn a_window_is_the_whole_document_cropped() {
         let width = 1 + rng.below(40);
         let height = 1 + rng.below(12);
         let cursor = editor.buf().line_start(rng.below(lines));
-        let over = strop_paint::overlays::Overlays::default();
+        let over = strop_engine::view::overlays::Overlays::default();
         let body = strop_engine::editor::paint_view::pane_body(&editor, doc).unwrap();
         let view = |top, origin| PaneView {
             body: &body,
@@ -159,7 +159,7 @@ fn a_window_is_the_whole_document_cropped() {
             view_top: top,
             hscroll: DisplayColumn::new(origin),
             overlays: false,
-            marks: &strop_paint::marks::NoMarks,
+            marks: &strop_engine::view::marks::NoMarks,
             now: 0,
             over: &over,
         };

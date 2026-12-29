@@ -6,11 +6,11 @@
 
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::Span;
+use strop_engine::view::git::log::LogColumns;
 use strop_git::log::{LogCommit, LogRow};
-use strop_paint::git::log::LogColumns;
 
 use super::super::style::Tokens;
-use strop_paint::clip;
+use strop_engine::view::clip;
 
 /// The widest the author column grows; longer names end in `…`.
 const AUTHOR_MAX: usize = 16;
@@ -182,7 +182,7 @@ fn graph_spans(t: &Tokens, graph: &str) -> Vec<Span<'static>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use strop_paint::git::log as log_text;
+    use strop_engine::view::git::log as log_text;
 
     fn joined(spans: &[Span<'static>]) -> String {
         spans.iter().map(|s| s.content.as_ref()).collect()

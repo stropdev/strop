@@ -106,7 +106,7 @@ fn same_name_workspace_rebind_retires_prepared_document_rows() {
     let mut e = editor("lib.rs", SOURCE);
     warm(&mut e);
     e.wait_analysis();
-    let root = strop_workspace::ResourceLocation::local(e.cwd.clone());
+    let root = strop_core::workspace::ResourceLocation::local(e.cwd.clone());
     e.workspaces.retire_root(root.clone());
     e.select_root(root).unwrap();
     open(&mut e);
@@ -170,7 +170,7 @@ fn a_retained_shard_requires_the_frozen_ropes_exact_bytes_and_grammar() {
         },
         root: dir.path().to_owned(),
         shard: Some(shard),
-        location: strop_workspace::ResourceLocation::local(path),
+        location: strop_core::workspace::ResourceLocation::local(path),
         rope: ropey::Rope::from_str(source),
         cancel: Default::default(),
     };
@@ -353,7 +353,7 @@ fn serve(e: &mut Editor) {
         name: "fake".into(),
         language: "rust".into(),
         root: PathBuf::from("/workspace"),
-        target: strop_workspace::Filesystem::Local,
+        target: strop_core::workspace::Filesystem::Local,
         client: None,
         ready: true,
     });
@@ -366,7 +366,7 @@ fn serve(e: &mut Editor) {
             path: PathBuf::from("/workspace/lib.rs"),
             root: PathBuf::from("/workspace"),
             language: "rust".into(),
-            target: strop_workspace::Filesystem::Local,
+            target: strop_core::workspace::Filesystem::Local,
         },
     );
 }
@@ -403,7 +403,7 @@ fn symbol(name: &str, container: &str, kind: &str, line: usize, column: usize) -
         container: container.into(),
         kind: crate::editor::symbols::lsp_kind(kind),
         location: ServerLocation {
-            doc: strop_workspace::ResourceLocation::local(PathBuf::from("/workspace/lib.rs")),
+            doc: strop_core::workspace::ResourceLocation::local(PathBuf::from("/workspace/lib.rs")),
             position: ServerPosition {
                 line: LineIndex::new(line),
                 column: ServerColumn::new(column),
@@ -467,7 +467,7 @@ fn the_servers_reply_opens_the_picker_and_accepting_jumps() {
 /// before the call held a ticket.
 #[test]
 fn preparing_a_server_list_records_the_context_it_always_recorded() {
-    use strop_trace::replay::{Node, Tape};
+    use strop_core::trace::replay::{Node, Tape};
     let mut e = editor("lib.rs", SOURCE);
     serve(&mut e);
     let context = request(&mut e, 0, false);

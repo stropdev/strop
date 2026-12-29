@@ -6,11 +6,11 @@ use std::ffi::OsStr;
 use std::time::Duration;
 use std::{ffi::OsString, path::PathBuf, sync::Arc};
 use strop_core::worker::{CancelReason, CancelToken, FailureKind, Outcome};
+use strop_core::workspace::ResourceLocation;
 use strop_core_io::process::{stream_with, StreamError, StreamPolicy};
 use strop_picker::query::{CaseMode, ContentPlan, Evidence, FileSelectionPlan, SearchQuery};
 use strop_picker::{PickerMsg, SelectionPolicy, SourceSnapshot, StreamSender};
 use strop_remote::exec::ExecHost;
-use strop_workspace::ResourceLocation;
 
 /// One `rg` run's wall-clock budget.
 const DEADLINE: Duration = Duration::from_secs(120);
@@ -32,7 +32,7 @@ pub(super) fn run_search(
     tx: &StreamSender,
     token: CancelToken,
 ) -> Outcome<()> {
-    let strop_workspace::Filesystem::Remote(endpoint) = &root.filesystem else {
+    let strop_core::workspace::Filesystem::Remote(endpoint) = &root.filesystem else {
         return Outcome::failed(FailureKind::Protocol, "remote search requires an SSH scope");
     };
     if host.endpoint() != endpoint {
@@ -64,8 +64,8 @@ fn search(
     token: &CancelToken,
 ) -> Result<(), String> {
     let backend = match &root.filesystem {
-        strop_workspace::Filesystem::Remote(endpoint) => endpoint.to_string(),
-        strop_workspace::Filesystem::Local => root.label(),
+        strop_core::workspace::Filesystem::Remote(endpoint) => endpoint.to_string(),
+        strop_core::workspace::Filesystem::Local => root.label(),
     };
     let selection = FileSelectionPlan::compile(query).map_err(|error| error.message)?;
     let content = ContentPlan::compile(query)

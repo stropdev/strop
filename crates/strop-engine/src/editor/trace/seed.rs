@@ -230,7 +230,7 @@ impl Seed {
     /// pure `new_in` construction, the given tape installed.
     pub(crate) fn into_editor(
         self,
-        tape: std::rc::Rc<strop_trace::replay::Tape>,
+        tape: std::rc::Rc<strop_core::trace::replay::Tape>,
     ) -> io::Result<Editor> {
         self.validate_semantics()?;
         let mut slots = Vec::with_capacity(self.documents.slots.len());
@@ -363,7 +363,7 @@ mod tests {
         editor.jump_back();
         let expected = editor.view().jumps.clone();
         let seed = Seed::capture(&editor).unwrap();
-        let tape = std::rc::Rc::new(strop_trace::replay::Tape::replay(Vec::new()));
+        let tape = std::rc::Rc::new(strop_core::trace::replay::Tape::replay(Vec::new()));
         let replayed = seed.into_editor(tape).unwrap();
         assert_eq!(replayed.view().jumps, expected);
     }
@@ -383,7 +383,7 @@ mod tests {
         let expected = editor.jump_record();
         editor.switch_to(other);
         let seed = Seed::capture(&editor).unwrap();
-        let tape = std::rc::Rc::new(strop_trace::replay::Tape::replay(Vec::new()));
+        let tape = std::rc::Rc::new(strop_core::trace::replay::Tape::replay(Vec::new()));
         let mut replayed = seed.into_editor(tape).unwrap();
         assert_eq!(replayed.doc(first).last_view.as_ref(), Some(&expected));
         replayed.switch_to(first);

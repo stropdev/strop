@@ -1,6 +1,6 @@
 //! The small cards' data: each is `Some` only while its card is up.
 
-use strop_paint::{BlameView, Cards, WelcomeLastHere, WelcomeView};
+use crate::view::{BlameView, Cards, WelcomeLastHere, WelcomeView};
 
 use super::super::{Editor, InputOwner};
 

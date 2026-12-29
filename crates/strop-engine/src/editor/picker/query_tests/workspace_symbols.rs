@@ -30,7 +30,7 @@ fn workspace_symbols_lists_and_jump_lands_on_the_declaration() {
     editor.feed(Key::Enter);
     editor.wait_io().unwrap();
     assert!(!editor.picker_open());
-    let path = strop_workspace::ResourceLocation::local(dir.path().join("lib.rs"));
+    let path = strop_core::workspace::ResourceLocation::local(dir.path().join("lib.rs"));
     assert!(editor
         .doc(editor.current())
         .matches_target(&crate::files::FileTarget::from_location(&path).unwrap()));
@@ -58,7 +58,7 @@ pub(in crate::editor::picker) fn arm_workspace_reply(editor: &mut Editor, root: 
                 root: root.to_owned(),
                 language: "rust".into(),
                 server,
-                target: strop_workspace::Filesystem::Local,
+                target: strop_core::workspace::Filesystem::Local,
             });
     }
     editor
@@ -91,7 +91,9 @@ fn workspace_reply_cannot_claim_a_nested_or_same_basename_sibling_project() {
             container: String::new(),
             span: strop_lsp::LineSpan::line(strop_core::id::LineIndex::new(0)),
             location: strop_lsp::ServerLocation {
-                doc: strop_workspace::ResourceLocation::local(root.join(child).join("lib.rs")),
+                doc: strop_core::workspace::ResourceLocation::local(
+                    root.join(child).join("lib.rs"),
+                ),
                 position: strop_lsp::ServerPosition {
                     line: strop_core::id::LineIndex::new(0),
                     column: strop_lsp::ServerColumn::new(3),
@@ -150,11 +152,11 @@ fn changed_disk_witness_refuses_a_same_coordinate_jump_before_focus_moves() {
 
 #[test]
 fn warm_server_workspace_symbols_merge_dedup_and_supersede() {
+    use strop_core::workspace::ResourceLocation;
     use strop_lsp::protocol::{
         ProtoSymbol, ServerColumn, ServerId, ServerLocation, ServerPosition,
     };
     use strop_lsp::LspEvent;
-    use strop_workspace::ResourceLocation;
 
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(
@@ -226,11 +228,11 @@ fn visible(editor: &Editor) -> Vec<String> {
 
 #[test]
 fn workspace_symbols_server_rows_are_filtered_like_syntax_rows() {
+    use strop_core::workspace::ResourceLocation;
     use strop_lsp::protocol::{
         ProtoSymbol, ServerColumn, ServerId, ServerLocation, ServerPosition,
     };
     use strop_lsp::LspEvent;
-    use strop_workspace::ResourceLocation;
 
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(
@@ -344,7 +346,7 @@ fn workspace_symbols_operator_free_keeps_static_list_fuzzy_narrowing() {
 
 #[test]
 fn workspace_symbols_wire_probe_never_carries_qualifiers() {
-    use strop_trace::replay::{Node, Tape};
+    use strop_core::trace::replay::{Node, Tape};
 
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(dir.path().join("lib.rs"), "fn wrap() {}\n").unwrap();
@@ -365,7 +367,7 @@ fn workspace_symbols_wire_probe_never_carries_qualifiers() {
             language: "rust".into(),
             root: dir.path().to_path_buf(),
             server: strop_lsp::protocol::ServerId::new(7),
-            target: strop_workspace::Filesystem::Local,
+            target: strop_core::workspace::Filesystem::Local,
         });
     let probes = || {
         tape.fixture_nodes()
@@ -397,7 +399,7 @@ fn workspace_symbols_wire_probe_never_carries_qualifiers() {
 
 #[test]
 fn workspace_symbols_field_edits_notify_exactly_once_per_completed_command() {
-    use strop_trace::replay::{Node, Tape};
+    use strop_core::trace::replay::{Node, Tape};
 
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(dir.path().join("lib.rs"), "fn wrap() {}\n").unwrap();
@@ -418,7 +420,7 @@ fn workspace_symbols_field_edits_notify_exactly_once_per_completed_command() {
             language: "rust".into(),
             root: dir.path().to_path_buf(),
             server: strop_lsp::protocol::ServerId::new(7),
-            target: strop_workspace::Filesystem::Local,
+            target: strop_core::workspace::Filesystem::Local,
         });
     let probes = || {
         tape.fixture_nodes()

@@ -9,7 +9,7 @@ use crate::editor::{paint_view::echo_view, Editor};
 fn assert_warning(e: &Editor, message: &str, hints: &[(&str, &str)]) {
     assert!(!e.should_quit());
     let echo = echo_view(e).unwrap();
-    assert_eq!(echo.kind, strop_paint::EchoKind::Warning);
+    assert_eq!(echo.kind, crate::view::EchoKind::Warning);
     assert_eq!(echo.text, message);
     assert_eq!(
         echo.hints

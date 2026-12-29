@@ -9,8 +9,8 @@ use ratatui::{
     style::{Modifier, Style},
     text::Span,
 };
-use strop_paint::rows::directory::{DirectoryRow, DirectoryRows, Placeholder};
-use strop_workspace::{EntryKind, Observation};
+use strop_core::workspace::{EntryKind, Observation};
+use strop_engine::view::rows::directory::{DirectoryRow, DirectoryRows, Placeholder};
 
 #[cfg(test)]
 mod tests;
@@ -82,7 +82,7 @@ pub(super) fn row(
     } else {
         Style::default().fg(color)
     };
-    let width = strop_paint::clip::width(&name);
+    let width = strop_engine::view::clip::width(&name);
     let quiet = match row_bg {
         Some(bg) => quiet.bg(bg),
         None => quiet,

@@ -330,12 +330,12 @@ fn rg_error_is_sticky_in_the_card() {
 
 #[test]
 fn directory_metadata_preserves_unknown_zero_and_native_row_identity() {
-    use strop_engine::editor::test_support::remote::snapshot_editor as editor;
-    use strop_engine::editor::{Directory, Document};
-    use strop_workspace::{
+    use strop_core::workspace::{
         DirectoryEntry, DirectorySnapshot, EntryKind, EntryName, ListingState, Observation,
         Permissions, ResourceLocation,
     };
+    use strop_engine::editor::test_support::remote::snapshot_editor as editor;
+    use strop_engine::editor::{Directory, Document};
     let entry = |name: &str, kind, permissions, size| {
         let mut observation = Observation::unknown(kind);
         observation.permissions = permissions;
@@ -347,7 +347,7 @@ fn directory_metadata_preserves_unknown_zero_and_native_row_identity() {
         }
     };
     let location = ResourceLocation::remote(
-        strop_workspace::RemoteEndpoint::parse("ssh://fixture").unwrap(),
+        strop_core::workspace::RemoteEndpoint::parse("ssh://fixture").unwrap(),
         "/repo".into(),
     );
     let directory = Directory::new(DirectorySnapshot {
@@ -548,8 +548,8 @@ fn the_focus_facts_place_the_layers_and_the_caret_without_an_editor() {
     use ratatui::backend::TestBackend;
     use ratatui::layout::Rect;
     use ratatui::Terminal;
-    use strop_paint::{Cards, Focus, PaneLayout, TabLine, View};
-    use strop_paint::{CellRect, ViewGeometry};
+    use strop_engine::view::{Cards, Focus, PaneLayout, TabLine, View};
+    use strop_engine::view::{CellRect, ViewGeometry};
     let cell = |x, y, width, height| CellRect {
         x,
         y,

@@ -8,7 +8,7 @@ use std::{
     os::unix::ffi::OsStrExt,
 };
 use strop_core::worker::CancelToken;
-use strop_workspace::{
+use strop_core::workspace::{
     operation::{FsFailure, FsFailureKind},
     EntryKind, ObjectId, Observation,
 };

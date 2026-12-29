@@ -42,9 +42,7 @@ path = "src/bin/strop-dev/main.rs"
 [dev-dependencies]
 # The reducer, frame and SSH journeys exercise these crates directly.
 strop-core = { path = "../strop-core" }
-strop-paint = { path = "../strop-paint" }
 strop-view = { path = "../strop-view" }
-strop-workspace = { path = "../strop-workspace" }
 strop-remote = { path = "../strop-remote" }
 libc = "0.2"
 vt100 = "0.15"

@@ -7,7 +7,7 @@ use crate::{Expect, Mutation, RemoteAttrs, RemoteError, RemoteFailureKind, Remot
 use std::sync::{mpsc, Arc};
 use std::time::Duration;
 use strop_core::worker::CancelToken;
-use strop_workspace::{RemoteEndpoint, RemoteFile, RemoteLocation};
+use strop_core::workspace::{RemoteEndpoint, RemoteFile, RemoteLocation};
 
 const CANCEL_POLL: Duration = Duration::from_millis(50);
 

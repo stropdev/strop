@@ -4,7 +4,7 @@ use ratatui::buffer::Buffer as Grid;
 use ratatui::style::Modifier;
 use ratatui::Terminal;
 use strop_core::Buffer;
-use strop_paint::{Card, CardRow};
+use strop_engine::view::{Card, CardRow};
 
 fn card_grid(editor: &mut Editor, columns: u16, rows: u16) -> Grid {
     let mut term = Terminal::new(TestBackend::new(columns, rows)).unwrap();

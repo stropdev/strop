@@ -70,8 +70,8 @@ pub(super) fn decode(text: &str) -> Result<PathBuf, String> {
     if bytes.contains(&0) {
         return Err("a filename cannot contain NUL".into());
     }
-    let path =
-        strop_workspace::addr::uri::bytes_to_path(bytes).map_err(|error| error.to_string())?;
+    let path = strop_core::workspace::addr::uri::bytes_to_path(bytes)
+        .map_err(|error| error.to_string())?;
     if path.is_absolute() || path.has_root() {
         return Err("draft destinations are relative to their Directory; use Move for an absolute destination".into());
     }

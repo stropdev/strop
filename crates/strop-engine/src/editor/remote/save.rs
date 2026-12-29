@@ -11,8 +11,8 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use strop_core::id::{BufferRevision, DocumentId};
 use strop_core::worker::{CancelReason, Completion, FailureKind, Outcome, Ticket, WorkerId};
+use strop_core::workspace::{RemoteFile, RemoteLocation};
 use strop_remote::{Expect, Stamp};
-use strop_workspace::{RemoteFile, RemoteLocation};
 
 use super::RemoteEvent;
 
@@ -301,7 +301,7 @@ impl Editor {
 mod tests {
     use super::destination;
     use std::path::Path;
-    use strop_workspace::RemoteFile;
+    use strop_core::workspace::RemoteFile;
 
     #[test]
     fn save_as_targets_stay_on_the_documents_host() {

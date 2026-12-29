@@ -10,10 +10,10 @@ use std::path::Path;
 
 use super::record::{DraftOrigin, DraftRecord};
 use super::StoredCohort;
+use crate::view::DraftComparison;
 use strop_core::id::BufferRevision;
 use strop_core::id::DocumentId;
 use strop_core::worker::WorkerId;
-use strop_paint::DraftComparison;
 
 /// One draft inherited from an earlier session.
 pub(crate) struct Inherited {

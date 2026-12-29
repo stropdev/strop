@@ -4,7 +4,7 @@
 
 use std::path::PathBuf;
 
-use strop_workspace::ResourceLocation;
+use strop_core::workspace::ResourceLocation;
 
 use crate::editor::Editor;
 

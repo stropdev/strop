@@ -20,7 +20,7 @@ use std::mem;
 use strop_core::id::DocumentId;
 
 use super::{Editor, Layout, Pane};
-use strop_paint::{CellRect, ViewGeometry};
+use crate::view::{CellRect, ViewGeometry};
 
 /// A tab page that is not on screen: its window tree, its panes in
 /// reading order, and the pane that has the focus when it comes back.

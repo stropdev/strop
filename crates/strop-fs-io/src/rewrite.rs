@@ -6,10 +6,10 @@ use crate::{Environment, ExecutionContext};
 use std::io::Read;
 use std::path::Path;
 use strop_core::worker::CancelToken;
-use strop_workspace::operation::{
+use strop_core::workspace::operation::{
     CopyVersion, FsFailure, FsFailureKind, OperationIntent, OperationKind, StepOutcome, StorePolicy,
 };
-use strop_workspace::ResourceLocation;
+use strop_core::workspace::ResourceLocation;
 
 /// Replace the bytes of the regular file at `path` with what `edit` makes
 /// of its current bytes. The path must be absolute. A file that changes
@@ -41,7 +41,7 @@ pub fn rewrite<E: From<FsFailure>>(
 
 fn store(
     path: &Path,
-    baseline: Option<strop_workspace::FileTime>,
+    baseline: Option<strop_core::workspace::FileTime>,
     text: String,
 ) -> Result<(), FsFailure> {
     use sha2::Digest;

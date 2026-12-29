@@ -116,10 +116,10 @@ pub(super) fn search_file(
         cancel,
         ..
     } = *scope;
-    let location = strop_workspace::ResourceLocation::local(cwd.join(path));
+    let location = strop_core::workspace::ResourceLocation::local(cwd.join(path));
     let relative = path.to_string_lossy();
     let label = std::cell::OnceCell::new();
-    let display = || label.get_or_init(|| strop_workspace::directory::display_path(path));
+    let display = || label.get_or_init(|| strop_core::workspace::directory::display_path(path));
     let mut terminal = None;
     let mut items = Vec::new();
     let mut matched = false;

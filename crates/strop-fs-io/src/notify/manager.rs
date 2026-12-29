@@ -38,7 +38,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use super::{Event, NotifyHint, NotifyKind, Subscription};
-use strop_workspace::{Filesystem, ResourceLocation};
+use strop_core::workspace::{Filesystem, ResourceLocation};
 
 use super::sys::Inotify;
 use super::{NotifyConfig, NotifyError};

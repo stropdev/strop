@@ -307,7 +307,7 @@ impl Editor {
                 let doc = self.docs.get(*document)?;
                 let line = doc.buf().line_of(*offset);
                 let text =
-                    strop_paint::clip::clip_end(doc.buf().line_text(line).trim(), 48).into_owned();
+                    crate::view::clip::clip_end(doc.buf().line_text(line).trim(), 48).into_owned();
                 Some((*name, line + 1, text))
             })
             .collect();

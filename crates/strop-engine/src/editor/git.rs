@@ -12,9 +12,9 @@ pub(super) use card::{feed_hunk_card, HunkCard};
 use command::AfterDiff;
 pub(super) use command::PendingHunk;
 
+use crate::view::hunks::Sign;
 use std::sync::Arc;
 use strop_core::worker::{CancelReason, Load, Outcome, WorkerId};
-use strop_paint::hunks::Sign;
 
 use crate::files::FileTarget;
 
@@ -117,7 +117,7 @@ impl Editor {
         };
         self.hunk_load = Load::Running(ticket.clone());
         self.scheduler.admitted.hunks += 1;
-        strop_trace_io::record_with(strop_trace::EventKind::JobStarted, || {
+        strop_trace_io::record_with(strop_core::trace::EventKind::JobStarted, || {
             serde_json::json!({
                 "service":"git","request":"hunks",
                 "target":if context.repo.is_remote() { "remote" } else { "local" },

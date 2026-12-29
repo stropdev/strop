@@ -9,9 +9,9 @@
 use super::*;
 use std::ffi::OsStr;
 use std::io::{BufRead as _, Write as _};
+use strop_core::workspace::RemoteFile;
 use strop_remote::exec::ExecHost;
 use strop_remote::{Expect, RemoteClient};
-use strop_workspace::RemoteFile;
 
 const WARMUP: usize = 3;
 const PATTERN: &str = "RemoteEndpoint";
@@ -120,7 +120,7 @@ fn remote_latency_over_real_sshd() {
         name: "first connect (auth + SFTP + list)",
         samples: Vec::new(),
     };
-    let listed: strop_workspace::RemoteLocation =
+    let listed: strop_core::workspace::RemoteLocation =
         RemoteFile::from_path(host_endpoint.clone(), ws.clone())
             .unwrap()
             .into();

@@ -10,9 +10,9 @@ use super::offer::{Choice, Comparison, Inherited, Offer};
 use super::record::{DraftOrigin, DraftRecord, Snapshot};
 use super::{Editor, SurfaceIntent};
 use crate::editor::Document;
+use crate::view::RecoveryOffer;
 use std::fmt::Write;
 use strop_core::Buffer;
-use strop_paint::RecoveryOffer;
 
 /// One row's recovery state: the source comparison the plan requires.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -422,10 +422,10 @@ impl Editor {
             path,
             saved: super::when::age(self.tape.now().unix_ms(), draft.captured_ms),
             comparison: if self.docs.get(offer.document)?.buf().revision() != offer.revision {
-                strop_paint::DraftComparison::Unavailable
+                crate::view::DraftComparison::Unavailable
             } else {
                 match offer.comparison {
-                    Comparison::Pending(_) => strop_paint::DraftComparison::Pending,
+                    Comparison::Pending(_) => crate::view::DraftComparison::Pending,
                     Comparison::Ready(result) => result,
                 }
             },

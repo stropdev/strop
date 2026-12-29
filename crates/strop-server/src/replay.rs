@@ -8,10 +8,10 @@ use std::io::{self, BufRead, Write};
 use std::path::Path;
 use strop_core::frontend_input::Key;
 
-/// The schema the input extractor understands (`strop_trace::SCHEMA_VERSION`).
+/// The schema the input extractor understands (`strop_core::trace::SCHEMA_VERSION`).
 /// It has chunked oversize carriers, which input extraction skips — a
 /// chunked seed still refuses loudly as "no initial document snapshot".
-const EXTRACT_SCHEMA: u32 = strop_trace::SCHEMA_VERSION;
+const EXTRACT_SCHEMA: u32 = strop_core::trace::SCHEMA_VERSION;
 
 pub fn write_script(path: &Path, out: &mut dyn Write) -> io::Result<()> {
     let source = io::BufReader::new(std::fs::File::open(path)?);
@@ -156,7 +156,7 @@ fn metadata_only(out: &mut dyn Write, path: Option<std::path::PathBuf>) -> io::R
 /// final logical state is printed; divergence is an error, not a diff.
 pub fn run_full(path: &Path, out: &mut dyn Write) -> io::Result<()> {
     let source = io::BufReader::new(std::fs::File::open(path)?);
-    let nodes = strop_trace::export::replay_nodes(source)?;
+    let nodes = strop_core::trace::export::replay_nodes(source)?;
     let editor = replay_nodes(nodes)?;
     writeln!(out, "{}", crate::editor::state_json(&editor))
 }
@@ -164,7 +164,7 @@ pub fn run_full(path: &Path, out: &mut dyn Write) -> io::Result<()> {
 /// The replay driver: every recorded action (including `Action::Viewport`)
 /// runs purely through the engine reducer with zero painting or host I/O (#1173).
 pub(crate) fn replay_nodes(
-    nodes: Vec<strop_trace::replay::Node>,
+    nodes: Vec<strop_core::trace::replay::Node>,
 ) -> io::Result<crate::editor::Editor> {
     let mut editor = crate::editor::Editor::replaying(nodes)?;
     while editor.replay_step()? {}

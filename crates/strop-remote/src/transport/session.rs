@@ -16,7 +16,7 @@ use std::pin::pin;
 use std::task::Poll;
 use std::time::Duration;
 use strop_core::worker::CancelToken;
-use strop_workspace::{RemoteFile, RemoteLocation};
+use strop_core::workspace::{RemoteFile, RemoteLocation};
 
 /// Total budget for one job's connection, transfer and close. Cleanup after
 /// failure is separately bounded by the actor and never waits on this.

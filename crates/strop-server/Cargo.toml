@@ -9,16 +9,13 @@ publish = false
 [dependencies]
 strop-bridge = { path = "../strop-bridge" }
 strop-engine = { path = "../strop-engine", default-features = false }
-strop-paint = { path = "../strop-paint" }
 strop-view = { path = "../strop-view" }
-strop-trace = { path = "../strop-trace" }
 strop-trace-io = { path = "../strop-trace-io" }
 strop-core = { path = "../strop-core" }
 strop-core-io = { path = "../strop-core-io" }
 strop-fs-io = { path = "../strop-fs-io" }
 strop-git = { path = "../strop-git" }
 strop-git-io = { path = "../strop-git-io" }
-strop-workspace = { path = "../strop-workspace" }
 strop-picker = { path = "../strop-picker" }
 strop-picker-io = { path = "../strop-picker-io" }
 ratatui = "0.29"
@@ -36,8 +33,7 @@ loom = "0.7"
 unexpected_cfgs = { level = "warn", check-cfg = ["cfg(strop_loom)"] }
 
 [dev-dependencies]
+strop-core = { path = "../strop-core", features = ["test-support"] }
 strop-engine = { path = "../strop-engine", default-features = false, features = ["test-support"] }
-strop-trace = { path = "../strop-trace", features = ["test-support"] }
 strop-trace-io = { path = "../strop-trace-io", features = ["test-support"] }
-strop-paint = { path = "../strop-paint" }
 tempfile = "3"

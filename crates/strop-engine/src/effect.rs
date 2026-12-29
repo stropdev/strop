@@ -102,7 +102,7 @@ pub enum Job {
 pub enum FsJob {
     /// The bounded read of one picker preview (`Read`).
     PreviewRead {
-        location: strop_workspace::ResourceLocation,
+        location: strop_core::workspace::ResourceLocation,
     },
 }
 

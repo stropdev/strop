@@ -1,8 +1,8 @@
 //! Presentation state: what the next frame paints beyond the documents
 //! themselves. None of it is part of the recorded observation except the
 //! palette, which the replay seed carries explicitly.
+use strop_core::trace::replay::Tick;
 use strop_core::Range;
-use strop_trace::replay::Tick;
 
 #[derive(Default)]
 pub(crate) struct Presentation {

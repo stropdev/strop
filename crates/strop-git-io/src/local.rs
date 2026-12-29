@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use strop_core::worker::CancelToken;
+use strop_core::workspace::RemoteEndpoint;
 use strop_git::log::LogRow;
 use strop_git::memory::{BlameCard, BlameLine, CommitDetail};
 use strop_git::port::{Git, HistoryRead, RemoteGutter, RemoteRepo, Repository};
@@ -15,7 +16,6 @@ use strop_git::{
     WorkingTree,
 };
 use strop_remote::exec::ExecHost;
-use strop_workspace::RemoteEndpoint;
 
 use crate::exec::Run;
 use crate::repo::gutter_from_contents;

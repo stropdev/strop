@@ -12,11 +12,11 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use strop_core::worker::{CancelToken, WorkerId};
+use strop_core::workspace::Filesystem;
 use strop_lsp::languages::LayerDiagnostic;
 use strop_lsp::registry::{self, ServerSpec};
 use strop_lsp::ServerId;
 use strop_lsp_io::{Client, Events};
-use strop_workspace::Filesystem;
 
 /// A live connection produced by discovery: the client handle plus the
 /// gate its events wait behind until the editor adopts it.
@@ -216,7 +216,7 @@ pub(crate) enum DiscoverPlace {
         member: Option<member::Request>,
     },
     Remote {
-        file: strop_workspace::RemoteFile,
+        file: strop_core::workspace::RemoteFile,
         client: strop_remote::RemoteClient,
     },
 }
@@ -467,7 +467,8 @@ mod tests {
 
     #[test]
     fn attach_keys_separate_local_from_remote_targets() {
-        let endpoint = strop_workspace::RemoteEndpoint::parse("ssh://builder.example").unwrap();
+        let endpoint =
+            strop_core::workspace::RemoteEndpoint::parse("ssh://builder.example").unwrap();
         let local = AttachKey {
             target: Filesystem::Local,
             language: "rust".into(),

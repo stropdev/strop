@@ -1,8 +1,8 @@
 //! One set of hints, selected by the same owner that receives the next key.
 use super::super::{actions::ReviewAction, Editor, InputOwner, Mode};
 use super::{chip, cmdline, status};
+use crate::view::{chords, BottomRow, Chip, ChipTone, KeyHint, KeyRow};
 use strop_core::layout::printable_text;
-use strop_paint::{chords, BottomRow, Chip, ChipTone, KeyHint, KeyRow};
 use strop_picker::{Field, Kind};
 
 pub fn bottom_row(editor: &Editor) -> Option<BottomRow> {
@@ -225,7 +225,7 @@ fn folder(editor: &Editor) -> Option<KeyRow> {
         hints.push(hint("-", "up", 0));
     }
     if !editor.buf().readonly {
-        let delete = if folder.location.filesystem == strop_workspace::Filesystem::Local {
+        let delete = if folder.location.filesystem == strop_core::workspace::Filesystem::Local {
             "trash"
         } else {
             "delete"
@@ -492,16 +492,16 @@ mod tests {
             panic!("expected CONFIRM keys")
         };
         let labels = |columns| {
-            strop_paint::keyrow::fit(&row, columns)
+            crate::view::keyrow::fit(&row, columns)
                 .into_iter()
                 .filter_map(|piece| match piece {
-                    strop_paint::keyrow::Piece::Quiet(label) => Some(label),
-                    strop_paint::keyrow::Piece::Chip(_, _)
-                    | strop_paint::keyrow::Piece::Gap(_)
-                    | strop_paint::keyrow::Piece::Name(_)
-                    | strop_paint::keyrow::Piece::Keys(_)
-                    | strop_paint::keyrow::Piece::Position(_)
-                    | strop_paint::keyrow::Piece::Recording => None,
+                    crate::view::keyrow::Piece::Quiet(label) => Some(label),
+                    crate::view::keyrow::Piece::Chip(_, _)
+                    | crate::view::keyrow::Piece::Gap(_)
+                    | crate::view::keyrow::Piece::Name(_)
+                    | crate::view::keyrow::Piece::Keys(_)
+                    | crate::view::keyrow::Piece::Position(_)
+                    | crate::view::keyrow::Piece::Recording => None,
                 })
                 .collect::<Vec<_>>()
         };
@@ -665,8 +665,8 @@ mod tests {
     #[test]
     fn remote_search_never_promises_replacement() {
         let mut e = Editor::new_in(Buffer::from_text(""), "/project".into());
-        let root = strop_workspace::ResourceLocation::remote(
-            strop_workspace::RemoteEndpoint::parse("ssh://fixture").unwrap(),
+        let root = strop_core::workspace::ResourceLocation::remote(
+            strop_core::workspace::RemoteEndpoint::parse("ssh://fixture").unwrap(),
             "/srv/app".into(),
         );
         e.open_search_in(crate::editor::picker::SearchScope { root }, false);

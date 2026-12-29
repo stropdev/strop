@@ -10,8 +10,8 @@
 mod conflict;
 
 use strop_core::id::{BufferRevision, DocumentId};
+use strop_core::workspace::ResourceLocation;
 use strop_picker::{Item, Kind, Payload, Picker};
-use strop_workspace::ResourceLocation;
 
 use super::Editor;
 

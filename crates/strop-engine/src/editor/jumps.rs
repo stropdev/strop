@@ -304,7 +304,7 @@ mod tests {
             e.feed(Key::CtrlO);
             assert_eq!(e.message(), "2 back · [scratch]:4 · 3 older");
             let notice = e.current_notice().unwrap();
-            assert_eq!(notice.kind, strop_paint::EchoKind::Trail);
+            assert_eq!(notice.kind, crate::view::EchoKind::Trail);
             assert_eq!(notice.hints[0].keys, "ctrl-i");
             assert_eq!(notice.hints[1].keys, "space j");
             e.feed_text("3");

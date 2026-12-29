@@ -1,9 +1,9 @@
 //! Grep hit rows and the rg JSON adapter for remote search.
 use base64::Engine;
 use std::path::{Component, PathBuf};
+use strop_core::workspace::ResourceLocation;
 use strop_picker::query::{ContentPlan, Evidence, RowFacts};
 use strop_picker::{Item, Payload};
-use strop_workspace::ResourceLocation;
 pub(super) const RECORD_LIMIT: usize = 1024 * 1024;
 const MATCH_LIMIT: usize = 4096;
 
@@ -14,8 +14,8 @@ pub(super) fn scoped_path(
     if !root.path.is_absolute() || bytes.is_empty() || bytes.contains(&0) {
         return Err("rg returned an invalid path or scope".into());
     }
-    let path =
-        strop_workspace::addr::uri::bytes_to_path(bytes).map_err(|error| error.to_string())?;
+    let path = strop_core::workspace::addr::uri::bytes_to_path(bytes)
+        .map_err(|error| error.to_string())?;
     if path
         .components()
         .any(|part| matches!(part, Component::ParentDir | Component::Prefix(_)))
@@ -112,7 +112,7 @@ pub(super) fn parse_json_match_with(
             return Err("rg match is outside its UTF-8 source line".into());
         }
     }
-    let display = strop_workspace::directory::display_path(relative);
+    let display = strop_core::workspace::directory::display_path(relative);
     let mut items = Vec::new();
     append_matches(&mut items, plan, &location, &display, line_no, &text, None)?;
     Ok(items)
@@ -265,7 +265,7 @@ mod tests {
     #[test]
     fn json_matches_retain_scope_and_exact_submatch_coordinates() {
         let root = ResourceLocation::remote(
-            strop_workspace::RemoteEndpoint::parse("ssh://fixture").unwrap(),
+            strop_core::workspace::RemoteEndpoint::parse("ssh://fixture").unwrap(),
             "/work".into(),
         );
         let line = br#"{"type":"match","data":{"path":{"text":"src/main.rs"},"lines":{"text":"    let x = sharpen(); sharpen();\n"},"line_number":12,"submatches":[{"start":12,"end":19},{"start":23,"end":30}]}}"#;

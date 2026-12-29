@@ -36,7 +36,7 @@ enum SourceIdentity {
         #[serde(with = "strop_core::path_serde")]
         path: PathBuf,
     },
-    Remote(strop_workspace::RemoteFile),
+    Remote(strop_core::workspace::RemoteFile),
 }
 impl SourceIdentity {
     fn capture(document: &Document) -> Result<Self, ContextRefusal> {
@@ -110,7 +110,7 @@ pub(super) struct LanguageContext {
     #[serde(with = "strop_core::path_serde")]
     root: PathBuf,
     language: String,
-    target: strop_workspace::Filesystem,
+    target: strop_core::workspace::Filesystem,
 }
 impl LanguageContext {
     pub(crate) fn capture(

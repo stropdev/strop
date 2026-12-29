@@ -67,7 +67,7 @@ impl Editor {
     ) -> Result<Option<WorkerId>, String> {
         let blocked = if let Some(target) = target.as_ref() {
             self.filesystem
-                .blocks(&strop_workspace::ResourceLocation::local(
+                .blocks(&strop_core::workspace::ResourceLocation::local(
                     self.cwd.join(target),
                 ))
         } else {
@@ -111,7 +111,7 @@ impl Editor {
         }
         if self
             .filesystem
-            .blocks_namespace(&strop_workspace::Filesystem::Local)
+            .blocks_namespace(&strop_core::workspace::Filesystem::Local)
         {
             return Err("local filesystem mutation is pending or unconfirmed; settle or verify its receipt before saving".into());
         }
@@ -263,7 +263,7 @@ impl Editor {
                     verified,
                 }),
                 Err(error)
-                    if error.kind == strop_workspace::operation::FsFailureKind::Cancelled =>
+                    if error.kind == strop_core::workspace::operation::FsFailureKind::Cancelled =>
                 {
                     Outcome::Cancelled(worker::CancelReason::Dismissed)
                 }
@@ -335,9 +335,9 @@ impl Editor {
         &mut self,
         key: &SaveKey,
         attempt: StoreAttempt,
-        verified: strop_workspace::operation::VerifiedOutcome,
+        verified: strop_core::workspace::operation::VerifiedOutcome,
     ) -> Result<(), String> {
-        use strop_workspace::operation::VerifiedOutcome;
+        use strop_core::workspace::operation::VerifiedOutcome;
         match verified {
             VerifiedOutcome::Committed(change) => {
                 // The kernel proved the intended bytes landed; adopt the
@@ -515,8 +515,8 @@ fn store_intent(
     plan: &strop_core::SavePlan,
     write_target: &std::path::Path,
     digest: [u8; 32],
-) -> strop_workspace::operation::OperationIntent {
-    use strop_workspace::operation::{OperationIntent, OperationKind, StorePolicy};
+) -> strop_core::workspace::operation::OperationIntent {
+    use strop_core::workspace::operation::{OperationIntent, OperationKind, StorePolicy};
     let (baseline, baseline_object) = super::open::store_baseline(plan.baseline);
     // the object is the buffer's own file: a save to another name has no
     // claim on whatever is already there, and `:w!` explicitly overrides
@@ -525,10 +525,10 @@ fn store_intent(
     OperationIntent {
         kind: OperationKind::Store,
         source: None,
-        destination: Some(strop_workspace::ResourceLocation::local(
+        destination: Some(strop_core::workspace::ResourceLocation::local(
             write_target.to_path_buf(),
         )),
-        copy_version: strop_workspace::operation::CopyVersion::Stored,
+        copy_version: strop_core::workspace::operation::CopyVersion::Stored,
         expected_content: Some(digest),
         store: Some(StorePolicy {
             baseline,
@@ -547,10 +547,10 @@ fn store_intent(
 
 fn disk_conflict(
     plan: &strop_core::SavePlan,
-    failure: &strop_workspace::operation::FsFailure,
+    failure: &strop_core::workspace::operation::FsFailure,
 ) -> Option<SaveOutcome> {
     use crate::editor::document::ExternalChange;
-    use strop_workspace::operation::FsFailureKind;
+    use strop_core::workspace::operation::FsFailureKind;
     if plan.new_name || plan.force || failure.kind != FsFailureKind::Conflict {
         return None;
     }
@@ -578,7 +578,7 @@ fn store_document(
     token: &worker::CancelToken,
 ) -> Outcome<SaveOutcome> {
     use sha2::Digest;
-    use strop_workspace::operation::{FsFailureKind, StepOutcome};
+    use strop_core::workspace::operation::{FsFailureKind, StepOutcome};
     // Write-path parity with the in-process writer: a plain `:w` resolves
     // the target's canonical spelling; save-as writes the name as given.
     let write_target = if plan.new_name {
@@ -604,7 +604,7 @@ fn store_document(
             return Outcome::failed(FailureKind::Io, error.to_string());
         }
     };
-    let attempt = |receipt: strop_workspace::operation::StepReceipt| {
+    let attempt = |receipt: strop_core::workspace::operation::StepReceipt| {
         Box::new(StoreAttempt {
             revision: plan.revision,
             origin: plan.origin.clone(),

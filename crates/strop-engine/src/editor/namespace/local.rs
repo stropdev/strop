@@ -6,13 +6,13 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use strop_core::worker::CancelToken;
-use strop_fs_io::batch::PreparedBatch;
-use strop_fs_io::{Environment, ExecutionContext};
-use strop_workspace::operation::{
+use strop_core::workspace::operation::{
     FsFailure, FsFailureKind, LocatedObservation, OperationIntent, PreparedOperation, StepOutcome,
     StepReceipt, VerifiedOutcome,
 };
-use strop_workspace::{DirectorySnapshot, EntryKind, ResourceLocation};
+use strop_core::workspace::{DirectorySnapshot, EntryKind, ResourceLocation};
+use strop_fs_io::batch::PreparedBatch;
+use strop_fs_io::{Environment, ExecutionContext};
 
 /// The editor's one local execution context. Cloning shares it.
 #[derive(Clone)]
@@ -74,8 +74,8 @@ impl LocalFs {
         &self,
         token: &CancelToken,
         location: &ResourceLocation,
-        limits: strop_fs::Limits,
-    ) -> Result<Option<strop_fs::Read>, FsFailure> {
+        limits: strop_core::fs::Limits,
+    ) -> Result<Option<strop_core::fs::Read>, FsFailure> {
         strop_fs_io::read(&self.context, location, limits, token)
     }
 

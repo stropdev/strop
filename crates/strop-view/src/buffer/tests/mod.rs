@@ -165,7 +165,7 @@ fn clipped_row(
         overlays: true,
         marks: e,
         now: e.tape().now().unix_seconds,
-        over: &strop_paint::overlays::Overlays::default(),
+        over: &strop_engine::view::overlays::Overlays::default(),
     };
     let text = e.buf().text().byte_slice(0..e.buf().line_end(0));
     let area = ratatui::layout::Rect::new(0, 0, width, 1);

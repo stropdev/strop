@@ -2,7 +2,7 @@
 
 use ratatui::backend::TestBackend;
 use ratatui::Terminal;
-use strop_paint::{BlameView, DraftComparison, RecoveryOffer};
+use strop_engine::view::{BlameView, DraftComparison, RecoveryOffer};
 
 use crate::tokens;
 
@@ -145,8 +145,8 @@ fn the_cards_paint_from_values_without_an_editor() {
     let text = paint(|frame| crate::blame_card::render_blame_card(Some(&uncommitted), &t, frame));
     assert!(!text.contains("dive"), "{text}");
 
-    let card = strop_paint::UnderCard {
-        content: strop_paint::DocumentationView {
+    let card = strop_engine::view::UnderCard {
+        content: strop_engine::view::DocumentationView {
             text: "fn main()".into(),
             spans: vec![],
             truncated: false,
@@ -165,7 +165,7 @@ fn the_cards_paint_from_values_without_an_editor() {
         "top hairline only; signature alone has no body divider: {text}"
     );
 
-    let welcome = strop_paint::WelcomeView {
+    let welcome = strop_engine::view::WelcomeView {
         version: "0.83.0",
         git_summary: None,
         last_here: None,

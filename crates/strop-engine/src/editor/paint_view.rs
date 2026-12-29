@@ -3,7 +3,7 @@
 //! `strop-view` stops reading the `Editor`; a surface that is here is
 //! painted from this value alone.
 
-use strop_paint::{TabEntry, TabLine, View};
+use crate::view::{TabEntry, TabLine, View};
 
 use super::{tabs, Editor};
 
@@ -79,7 +79,7 @@ pub(super) fn tab_line(editor: &Editor) -> TabLine {
                 .path
                 .as_deref()
                 .and_then(|path| {
-                    editor.workspace_root_path(&strop_workspace::Filesystem::Local, path)
+                    editor.workspace_root_path(&strop_core::workspace::Filesystem::Local, path)
                 })
                 .unwrap_or(editor.cwd());
             Some(TabEntry {

@@ -11,7 +11,7 @@ use super::{emphasis, finish, generic_row, plain, split_match_cols};
 use crate::card::row_marker;
 use crate::file_name::{self, Label, Role};
 use crate::style::Tokens;
-use strop_paint::clip;
+use strop_engine::view::clip;
 
 /// Cells a place keeps however narrow the row: enough for `…/name.rs`.
 const PLACE_FLOOR: usize = 12;
@@ -42,7 +42,7 @@ pub(super) fn location_row(
             ..
         } => (
             Label::from_location(
-                &strop_workspace::ResourceLocation::remote(endpoint.clone(), path.clone()),
+                &strop_core::workspace::ResourceLocation::remote(endpoint.clone(), path.clone()),
                 root,
             ),
             *line,

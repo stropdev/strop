@@ -9,8 +9,8 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use ratatui::Frame;
 use strop_core::layout::printable_text;
-use strop_paint::clip::{clip_end, width};
-use strop_paint::DocumentationView;
+use strop_engine::view::clip::{clip_end, width};
+use strop_engine::view::DocumentationView;
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::style::Tokens;

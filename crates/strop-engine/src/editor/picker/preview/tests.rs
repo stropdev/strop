@@ -10,8 +10,8 @@ use std::sync::{
 };
 use std::time::Instant;
 use strop_core::worker::{FailureKind, Load, Outcome};
+use strop_core::workspace::ResourceLocation;
 use strop_core::Buffer;
-use strop_workspace::ResourceLocation;
 
 type Read = Box<dyn Fn(&ResourceLocation) -> Outcome<PreparedPreview> + Send + Sync>;
 

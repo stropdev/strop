@@ -3,7 +3,7 @@
 use crate::Payload;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
-use strop_workspace::ResourceLocation;
+use strop_core::workspace::ResourceLocation;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 struct Position {
@@ -246,11 +246,11 @@ mod tests {
         };
         let local = payload(ResourceLocation::local("/work/file".into()));
         let remote = payload(ResourceLocation::remote(
-            strop_workspace::RemoteEndpoint::parse("ssh://one").unwrap(),
+            strop_core::workspace::RemoteEndpoint::parse("ssh://one").unwrap(),
             "/work/file".into(),
         ));
         let other = payload(ResourceLocation::remote(
-            strop_workspace::RemoteEndpoint::parse("ssh://two").unwrap(),
+            strop_core::workspace::RemoteEndpoint::parse("ssh://two").unwrap(),
             "/work/file".into(),
         ));
         let mut workset = Workset::default();

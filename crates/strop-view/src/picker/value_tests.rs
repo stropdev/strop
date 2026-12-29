@@ -2,8 +2,8 @@
 
 use ratatui::backend::TestBackend;
 use ratatui::Terminal;
-use strop_paint::geometry::{prepare_picker, PreparedPicker};
-use strop_paint::{
+use strop_engine::view::geometry::{prepare_picker, PreparedPicker};
+use strop_engine::view::{
     Cards, Focus, PaneLayout, PickerView, PreviewBody, PreviewView, TabLine, TabWidths, View,
     ViewGeometry,
 };
@@ -66,7 +66,7 @@ fn paint(preview: Option<PreviewView>) -> String {
             replacer: None,
             review_deletion: false,
             cwd,
-            tab_widths: TabWidths::new(|_| 4),
+            tab_widths: TabWidths::fixed(4),
             applied_theme: strop_core::theme::ThemeId::Copper,
             preview,
         }),

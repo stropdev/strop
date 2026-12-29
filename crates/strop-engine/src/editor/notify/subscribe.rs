@@ -4,11 +4,11 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Duration;
 
+use strop_core::fs::notify::{NotifyConfig, Subscription};
 use strop_core::id::DocumentId;
 use strop_core::worker::{CancelReason, CancelToken, FailureKind, Outcome};
-use strop_fs::notify::{NotifyConfig, Subscription};
+use strop_core::workspace::ResourceLocation;
 use strop_fs_io::notify::NotifyManager;
-use strop_workspace::ResourceLocation;
 
 use super::super::io::Opened;
 use super::super::{Document, Editor};
@@ -71,18 +71,19 @@ pub(super) fn reload_run(
     let location = ResourceLocation::local(path.to_path_buf());
     let observed = match local.observe(cancel, std::slice::from_ref(&location)) {
         Ok(mut observations) => observations.pop().and_then(|located| located.value),
-        Err(error) if error.kind == strop_workspace::operation::FsFailureKind::Cancelled => {
+        Err(error) if error.kind == strop_core::workspace::operation::FsFailureKind::Cancelled => {
             return Outcome::Cancelled(CancelReason::OwnerClosed)
         }
         Err(error) => return Outcome::failed(FailureKind::Io, error.to_string()),
     };
-    if observed.is_none_or(|observation| observation.kind != strop_workspace::EntryKind::File) {
+    if observed.is_none_or(|observation| observation.kind != strop_core::workspace::EntryKind::File)
+    {
         return Outcome::Success(None);
     }
-    let read = match local.read(cancel, &location, strop_fs::Limits::DOCUMENT) {
+    let read = match local.read(cancel, &location, strop_core::fs::Limits::DOCUMENT) {
         Ok(Some(read)) => read,
         Ok(None) => return Outcome::Success(None),
-        Err(error) if error.kind == strop_workspace::operation::FsFailureKind::Cancelled => {
+        Err(error) if error.kind == strop_core::workspace::operation::FsFailureKind::Cancelled => {
             return Outcome::Cancelled(CancelReason::OwnerClosed)
         }
         Err(error) => return Outcome::failed(FailureKind::Io, error.to_string()),
@@ -110,7 +111,7 @@ fn watch(scope: &ResourceLocation, queue: &NotifyQueue, cancel: &CancelToken) ->
     let owned_trace = strop_trace_io::active_path().and_then(|path| {
         path.strip_prefix(&root)
             .ok()
-            .map(|relative| strop_workspace::addr::uri::path_bytes(relative).to_vec())
+            .map(|relative| strop_core::workspace::addr::uri::path_bytes(relative).to_vec())
     });
     let mut manager = NotifyManager::new(NotifyConfig::default());
     let subscription = match manager.subscribe(scope, true) {

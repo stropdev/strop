@@ -1,6 +1,6 @@
 //! Filesystem notifications, editor half (0058 §2 amendments 2026-09-14/16).
 //! A watcher thread owns native watching of the local directory
-//! (`strop_fs::notify`); the editor owns application of observations to
+//! (`strop_core::fs::notify`); the editor owns application of observations to
 //! documents, Directory buffers, Git signs and the search baseline.
 //!
 //! - **Events are hints.** A hint triggers observation/reconciliation —

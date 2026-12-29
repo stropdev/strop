@@ -566,7 +566,7 @@ impl Editor {
                         .document
                         .remote_metadata()
                         .map(|source| {
-                            strop_workspace::ResourceLocation::remote(
+                            strop_core::workspace::ResourceLocation::remote(
                                 source.file.endpoint().clone(),
                                 source
                                     .file

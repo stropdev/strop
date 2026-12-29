@@ -4,12 +4,12 @@
 //! label says which surface owns the keys.
 
 use ratatui::style::{Modifier, Style};
-use strop_paint::{Chip, ChipTone};
+use strop_engine::view::{Chip, ChipTone};
 
 use crate::style::Tokens;
 
 /// Every chip is exactly this many cells wide.
-pub(super) use strop_paint::keyrow::CHIP_CELLS as WIDTH;
+pub(super) use strop_engine::view::keyrow::CHIP_CELLS as WIDTH;
 /// The longest label the chip holds whole.
 const LABEL: usize = WIDTH - 2;
 

@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use strop_core::id::{Arena, WorkspaceId, WorkspaceKind};
-use strop_workspace::{Filesystem, ResourceLocation};
+use strop_core::workspace::{Filesystem, ResourceLocation};
 
 /// The durable identity of one selected project root.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
@@ -222,7 +222,7 @@ impl super::Editor {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use strop_workspace::RemoteEndpoint;
+    use strop_core::workspace::RemoteEndpoint;
 
     fn remote(endpoint: &RemoteEndpoint, root: &str) -> ResourceLocation {
         ResourceLocation::remote(endpoint.clone(), PathBuf::from(root))

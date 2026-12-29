@@ -80,7 +80,7 @@ impl Editor {
                     && !self.io.save_pending_for(*document)
                     && !self
                         .filesystem
-                        .blocks_namespace(&strop_workspace::Filesystem::Local)
+                        .blocks_namespace(&strop_core::workspace::Filesystem::Local)
             }
             TypedAction::RetryRemote {
                 operation,

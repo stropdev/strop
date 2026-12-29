@@ -32,9 +32,9 @@ enum HunkTarget {
 
 fn say_hunk_discarded(editor: &mut Editor) {
     editor.say(crate::editor::feedback::Notice {
-        kind: strop_paint::EchoKind::Message,
+        kind: crate::view::EchoKind::Message,
         text: "hunk discarded".into(),
-        hints: vec![strop_paint::KeyHint {
+        hints: vec![crate::view::KeyHint {
             keys: "u",
             label: "brings it back".into(),
             short: None,

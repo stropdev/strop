@@ -1,7 +1,7 @@
 use super::super::attach::{AttachDecision, AttachKey, Attachment};
 use super::*;
+use strop_core::workspace::Filesystem;
 use strop_picker::{WarmHint, WarmProject};
-use strop_workspace::Filesystem;
 
 fn warm_editor(dir: &std::path::Path) -> Editor {
     let mut editor = Editor::new_in(Buffer::from_text(""), dir.to_path_buf());

@@ -7,7 +7,7 @@ use strop_core::layout::RopeGraphemes;
 use strop_kernel::viewport;
 
 use crate::editor::Editor;
-use strop_paint::CellRect;
+use crate::view::CellRect;
 
 /// A pointer cell resolved to a place in a pane's document.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -39,13 +39,13 @@ pub(crate) fn pane_at(editor: &Editor, column: u16, row: u16) -> Option<usize> {
 }
 
 /// The tab page whose label is under the cell: row 0 while there are two
-/// or more tab pages, the labels the painter draws (`strop_paint::tabline`).
+/// or more tab pages, the labels the painter draws (`crate::view::tabline`).
 pub(crate) fn tab_at(editor: &Editor, column: u16, row: u16) -> Option<usize> {
     if row != 0 {
         return None;
     }
     let columns = usize::from(editor.view.prepared.geometry.columns);
-    strop_paint::tabline::tab_at(
+    crate::view::tabline::tab_at(
         &crate::editor::paint_view::tab_line(editor),
         columns,
         usize::from(column),

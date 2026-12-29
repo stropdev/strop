@@ -7,9 +7,9 @@
 use super::*;
 use crate::editor::{Editor, ExternalChange};
 use std::time::{Duration, Instant};
+use strop_core::fs::notify::{Event, NotifyHint, NotifyKind, Subscription};
 use strop_core::worker::Outcome;
 use strop_core::Buffer;
-use strop_fs::notify::{Event, NotifyHint, NotifyKind, Subscription};
 
 mod disk_notice;
 mod start;
@@ -371,7 +371,7 @@ fn trace_owned_hints_do_not_wake_the_editor_but_other_files_still_do() {
     let directory = tempfile::tempdir().unwrap();
     let trace = strop_trace_io::start(
         &directory.path().join("capture.jsonl"),
-        strop_trace::TraceOptions::default(),
+        strop_core::trace::TraceOptions::default(),
     )
     .unwrap();
     let subscription = Subscription {
@@ -412,7 +412,7 @@ fn the_owned_trace_is_known_before_the_settlement_is_visible() {
     let directory = tempfile::tempdir().unwrap();
     let trace = strop_trace_io::start(
         &directory.path().join("capture.jsonl"),
-        strop_trace::TraceOptions::default(),
+        strop_core::trace::TraceOptions::default(),
     )
     .unwrap();
     let mut editor = Editor::new_in(Buffer::from_text(""), directory.path().to_path_buf());
@@ -648,7 +648,7 @@ fn save_echo_keeps_a_pending_hunk_but_git_changes_refresh_it() {
     e.wait_resolution();
     e.wait_io().unwrap();
     assert!(!e.buf().is_dirty());
-    let geometry = strop_paint::ViewGeometry {
+    let geometry = crate::view::ViewGeometry {
         columns: 80,
         rows: 24,
     };

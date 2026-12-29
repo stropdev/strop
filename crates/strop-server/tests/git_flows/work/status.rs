@@ -391,7 +391,7 @@ fn a_remote_repository_refuses_in_one_sentence() {
     let (_dir, mut e) = work_fixture();
     e.seam_set_git_context(strop_git::GitContext {
         repo: strop_git::RepoTarget::Remote {
-            endpoint: strop_workspace::RemoteEndpoint::parse("ssh://fixture").unwrap(),
+            endpoint: strop_core::workspace::RemoteEndpoint::parse("ssh://fixture").unwrap(),
             workdir: "/repo".into(),
         },
         head_sha: None,

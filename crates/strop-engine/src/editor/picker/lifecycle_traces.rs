@@ -17,9 +17,9 @@ mod tests {
     use crate::editor::lsp::attach::AttachKey;
     use std::path::PathBuf;
     use strop_core::worker::{Outcome, Ticket, WorkerId};
+    use strop_core::workspace::Filesystem;
     use strop_core::Buffer;
     use strop_picker::{Item, Payload, PickerMsg};
-    use strop_workspace::Filesystem;
 
     fn item(text: &str) -> Item {
         Item {
@@ -195,7 +195,7 @@ mod tests {
             container: String::new(),
             kind: strop_core::symbol_kind::SymbolKind::Function,
             location: ServerLocation {
-                doc: strop_workspace::ResourceLocation::local(dir.path().join("lib.rs")),
+                doc: strop_core::workspace::ResourceLocation::local(dir.path().join("lib.rs")),
                 position: ServerPosition {
                     line: strop_core::id::LineIndex::new(0),
                     column: ServerColumn::new(3),

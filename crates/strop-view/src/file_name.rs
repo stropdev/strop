@@ -15,7 +15,7 @@ use ratatui::style::{Modifier, Style};
 use ratatui::text::Span;
 
 use super::style::Tokens;
-use strop_paint::clip::{clip_start, width};
+use strop_engine::view::clip::{clip_start, width};
 
 /// What the name is doing where it appears (rule 7: bold = headings).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -85,15 +85,18 @@ impl<'a> Label<'a> {
 
     /// Workspace-relative for a local path under `root`; a remote path
     /// keeps its full form behind its `ssh:host` authority.
-    pub(crate) fn from_location(location: &strop_workspace::ResourceLocation, root: &Path) -> Self {
+    pub(crate) fn from_location(
+        location: &strop_core::workspace::ResourceLocation,
+        root: &Path,
+    ) -> Self {
         match location.filesystem.endpoint() {
             Some(endpoint) => Self {
                 authority: Some(format!("ssh:{}", endpoint.host()).into()),
-                path: strop_workspace::directory::display_path(&location.path).into(),
+                path: strop_core::workspace::directory::display_path(&location.path).into(),
             },
             None => {
                 let relative = location.path.strip_prefix(root).unwrap_or(&location.path);
-                Self::local(strop_workspace::directory::display_path(relative))
+                Self::local(strop_core::workspace::directory::display_path(relative))
             }
         }
     }
@@ -101,10 +104,10 @@ impl<'a> Label<'a> {
     /// A canonical `ssh://…/path` label splits into authority and path;
     /// anything else is a local label as written.
     pub(crate) fn parse(text: &'a str) -> Self {
-        match strop_workspace::RemoteFile::parse(text) {
+        match strop_core::workspace::RemoteFile::parse(text) {
             Ok(file) => Self {
                 authority: Some(format!("ssh:{}", file.endpoint().host()).into()),
-                path: strop_workspace::directory::display_path(file.path()).into(),
+                path: strop_core::workspace::directory::display_path(file.path()).into(),
             },
             Err(_) => Self::local(text),
         }
@@ -190,8 +193,8 @@ mod tests {
     #[test]
     fn a_remote_location_leads_with_its_authority_then_directory_then_name() {
         let t = Tokens::new(ThemeId::CopperLight);
-        let endpoint = strop_workspace::RemoteEndpoint::parse("ssh://dev@box:2299").unwrap();
-        let location = strop_workspace::ResourceLocation::remote(
+        let endpoint = strop_core::workspace::RemoteEndpoint::parse("ssh://dev@box:2299").unwrap();
+        let location = strop_core::workspace::ResourceLocation::remote(
             endpoint,
             PathBuf::from("/home/dev/proj/notes.txt"),
         );
@@ -219,7 +222,8 @@ mod tests {
 
     #[test]
     fn a_local_location_under_the_root_is_workspace_relative() {
-        let location = strop_workspace::ResourceLocation::local(PathBuf::from("/w/docs/remote.md"));
+        let location =
+            strop_core::workspace::ResourceLocation::local(PathBuf::from("/w/docs/remote.md"));
         assert_eq!(
             Label::from_location(&location, Path::new("/w")),
             Label::local("docs/remote.md")

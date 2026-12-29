@@ -9,7 +9,7 @@ use std::io;
 
 use serde::{de::DeserializeOwned, Serialize};
 use serde_json::Value;
-use strop_trace::replay::{Tape, Tick};
+use strop_core::trace::replay::{Tape, Tick};
 
 /// What a feature module may ask of its host while it reduces.
 pub trait Calls {

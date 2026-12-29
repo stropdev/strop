@@ -1,7 +1,7 @@
 //! Ephemeral presentation. Unlike a retained record, this owns no recovery
 //! action and is visible only while the editor still says the same thing.
+use crate::view::{EchoKind, EchoView, KeyHint};
 use strop_core::frontend_input::Key;
-use strop_paint::{EchoKind, EchoView, KeyHint};
 
 mod disk;
 mod unsaved;

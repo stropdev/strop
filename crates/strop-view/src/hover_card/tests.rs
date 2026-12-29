@@ -41,7 +41,7 @@ fn golden_hover_moves_above_and_keeps_the_line_it_explains() {
 #[test]
 fn clipping_counts_wrapped_display_rows_and_preserves_utf8_boundaries() {
     let card = UnderCard {
-        content: strop_paint::DocumentationView {
+        content: strop_engine::view::DocumentationView {
             text: "¢\n\n界界界界\nabcdef\nend".into(),
             spans: vec![],
             truncated: false,

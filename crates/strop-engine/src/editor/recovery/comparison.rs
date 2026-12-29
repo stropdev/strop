@@ -4,9 +4,9 @@
 use super::offer::Comparison;
 use super::{Editor, RecoveryDone, RecoveryReport};
 use crate::effect::{Class, End, EngineJob, Scope};
+use crate::view::DraftComparison;
 use strop_core::id::{BufferRevision, DocumentId};
 use strop_core::worker::Outcome;
-use strop_paint::DraftComparison;
 
 pub(super) fn start(
     editor: &mut Editor,

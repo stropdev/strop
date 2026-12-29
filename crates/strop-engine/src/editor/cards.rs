@@ -8,13 +8,13 @@ use strop_grammar::Op;
 
 use crate::keymap;
 
-use strop_paint::{Card, CardRow};
+use crate::view::{Card, CardRow};
 
 use super::Editor;
 
 /// The text a register or mark row shows: its first line, trimmed.
 fn first_line(text: &str) -> String {
-    strop_paint::clip::clip_end(text.lines().next().unwrap_or("").trim(), 48).into_owned()
+    crate::view::clip::clip_end(text.lines().next().unwrap_or("").trim(), 48).into_owned()
 }
 
 /// The registers a card lists, in `:reg`'s order: the ones a yank or a

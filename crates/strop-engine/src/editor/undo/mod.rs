@@ -5,12 +5,12 @@
 
 mod diff;
 
+use crate::view::geometry::{prepare_undo, ListLayout};
+use crate::view::{UndoDiffPreview, UndoView, ViewGeometry};
 use strop_core::frontend_input::{Key, MouseButton, MouseEvent, MouseKind, Wheel};
 use strop_core::history::RevisionRow;
 use strop_core::id::{BufferRevision, DocumentId};
 use strop_core::{Buffer, Range};
-use strop_paint::geometry::{prepare_undo, ListLayout};
-use strop_paint::{UndoDiffPreview, UndoView, ViewGeometry};
 
 use super::transact::{Change, Committed, Origin, Travel};
 use super::Editor;
@@ -113,7 +113,7 @@ impl Editor {
     fn undo_origin_identity(&self) -> (String, Option<String>) {
         if let Some(file) = self.remote_file() {
             return (
-                strop_workspace::directory::display_path(file.path()),
+                strop_core::workspace::directory::display_path(file.path()),
                 Some(format!("ssh:{}", file.endpoint().host())),
             );
         }
@@ -122,14 +122,17 @@ impl Editor {
             return (name, None);
         };
         let root = self
-            .workspace_root_path(&strop_workspace::Filesystem::Local, path)
+            .workspace_root_path(&strop_core::workspace::Filesystem::Local, path)
             .unwrap_or(self.cwd());
         let relative = path
             .strip_prefix(root)
             .ok()
             .filter(|p| !p.as_os_str().is_empty())
             .unwrap_or(path);
-        (strop_workspace::directory::display_path(relative), None)
+        (
+            strop_core::workspace::directory::display_path(relative),
+            None,
+        )
     }
 
     /// True while the undo tree browser is the active, visible surface.
@@ -439,8 +442,8 @@ impl Editor {
 mod tests {
     use super::*;
     use strop_core::history::Distance;
+    use strop_core::trace::replay::Tick;
     use strop_core::Buffer;
-    use strop_trace::replay::Tick;
 
     fn set_unix(e: &Editor, unix_seconds: i64) {
         let mut tick = e.tape().now();

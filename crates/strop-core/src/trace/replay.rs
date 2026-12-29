@@ -1,0 +1,606 @@
+//! The forensic tape: one ordered record stream that makes a full-content
+//! trace replayable. The tape is owned by the UI thread and never cloned
+//! into workers; the diagnostic logger stays the only disk writer.
+//!
+//! Record kinds:
+//! - `Seed` — the pure startup state a replay is reconstructed from.
+//! - `Action` — one external input, service delivery, frame or shutdown
+//!   step, stamped with a logical clock, emitted immediately before the
+//!   reducer/render work runs.
+//! - `Request` — admission of an asynchronous native launch. The owner
+//!   (ticket, stamps, loading state) is installed BEFORE the tape sees
+//!   the request; the tape only decides whether the native launch runs.
+//! - `Call` — a synchronous outside observation, including failures.
+//! - `Check` — a state observation both modes must reproduce exactly.
+//! - `End` — the deliberate end of the recording.
+//!
+//! Replay consumes `Request`/`Call`/`Check` synchronously inside the same
+//! production code that produced them, so divergence is detected at the
+//! exact producer, never patched over. Any failure is sticky: the tape
+//! refuses all further work until `healthy()` clears it (it never does).
+use std::cell::{Cell, RefCell};
+use std::collections::VecDeque;
+use std::io;
+use std::rc::Rc;
+
+use serde::{de::DeserializeOwned, Deserialize, Serialize};
+use serde_json::Value;
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Node {
+    Seed {
+        value: Value,
+    },
+    Action {
+        tick: Tick,
+        value: Value,
+    },
+    Request {
+        operation: String,
+        arguments: Value,
+    },
+    Call {
+        operation: String,
+        arguments: Value,
+        result: Value,
+    },
+    Check {
+        value: Value,
+    },
+    End,
+}
+
+/// The logical clock actions carry. Monotonic milliseconds order events;
+/// unix seconds feed age computations so replay needs no wall clock.
+#[derive(Debug, Default, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Tick {
+    pub monotonic_ms: u64,
+    pub unix_seconds: i64,
+}
+
+impl Tick {
+    /// Wall-clock milliseconds, at second resolution; before 1970 is 0.
+    pub fn unix_ms(&self) -> u64 {
+        u64::try_from(self.unix_seconds)
+            .unwrap_or(0)
+            .saturating_mul(1000)
+    }
+}
+
+enum Mode {
+    Live,
+    Replay(VecDeque<Node>),
+}
+
+/// Where a live tape writes and reads the host: the recorder's capture state, its
+/// records and the host clock. The tape owns none of them; `strop-trace-io` supplies a
+/// sink backed by the process capture, and a tape without a sink records nothing.
+pub trait TapeSink {
+    /// Whether full-content capture is on.
+    fn captures_content(&self) -> bool;
+    /// Record one node (chunked by the recorder when it exceeds a record).
+    fn record_node(&self, node: &Node);
+    /// End the capture visibly: a value beyond the assembled bound, a writer failure.
+    fn mark_incomplete(&self, message: &'static str);
+    /// The host clock: milliseconds since the capture began, and wall-clock seconds.
+    fn host_tick(&self) -> Tick;
+}
+
+pub struct Tape {
+    mode: RefCell<Mode>,
+    fault: Cell<Option<&'static str>>,
+    tick: Cell<Tick>,
+    finished: Cell<bool>,
+    sink: Option<Rc<dyn TapeSink>>,
+    #[cfg(feature = "test-support")]
+    fixture: Option<Fixture>,
+}
+
+#[cfg(feature = "test-support")]
+type FixtureResponder = dyn Fn(&str, &Value) -> io::Result<Value>;
+
+#[cfg(feature = "test-support")]
+struct Fixture {
+    nodes: RefCell<Vec<Node>>,
+    respond: Box<FixtureResponder>,
+}
+
+impl Default for Tape {
+    fn default() -> Self {
+        Self::live()
+    }
+}
+
+impl Tape {
+    /// A live tape: native launches run, and every record is emitted to the
+    /// diagnostic sink while full-content capture is on.
+    pub(crate) fn live() -> Self {
+        Self {
+            mode: RefCell::new(Mode::Live),
+            fault: Cell::new(None),
+            tick: Cell::new(Tick::default()),
+            finished: Cell::new(false),
+            sink: None,
+            #[cfg(feature = "test-support")]
+            fixture: None,
+        }
+    }
+
+    /// A live tape whose records and clock go through `sink`.
+    pub fn with_sink(sink: Rc<dyn TapeSink>) -> Self {
+        Self {
+            sink: Some(sink),
+            ..Self::live()
+        }
+    }
+
+    /// Alias of [`Tape::live`] matching the plain-constructor call sites
+    /// Main wires into `Editor::new_in`.
+    pub fn new() -> Self {
+        Self::live()
+    }
+
+    /// A replay tape over recorded nodes. It never consults the host.
+    pub fn replay(nodes: Vec<Node>) -> Self {
+        Self {
+            mode: RefCell::new(Mode::Replay(nodes.into())),
+            ..Self::live()
+        }
+    }
+
+    /// A hermetic fixture recorder (tests only): `request` suppresses native
+    /// launches and `call` is answered by `respond`, so recorded tapes are
+    /// built without any process, filesystem or network access.
+    #[cfg(feature = "test-support")]
+    pub fn fixture(respond: impl Fn(&str, &Value) -> io::Result<Value> + 'static) -> Self {
+        Self {
+            fixture: Some(Fixture {
+                nodes: RefCell::new(Vec::new()),
+                respond: Box::new(respond),
+            }),
+            ..Self::live()
+        }
+    }
+
+    /// The nodes a fixture recorded, for `Tape::replay` round-trips.
+    #[cfg(feature = "test-support")]
+    pub fn fixture_nodes(&self) -> Vec<Node> {
+        self.fixture
+            .as_ref()
+            .map(|fixture| fixture.nodes.borrow().clone())
+            .unwrap_or_default()
+    }
+
+    #[cfg(feature = "test-support")]
+    fn has_fixture(&self) -> bool {
+        self.fixture.is_some()
+    }
+
+    #[cfg(not(feature = "test-support"))]
+    fn has_fixture(&self) -> bool {
+        false
+    }
+
+    pub fn is_replay(&self) -> bool {
+        matches!(&*self.mode.borrow(), Mode::Replay(_))
+    }
+
+    /// Expensive state construction is lazy when neither recording nor replaying.
+    pub fn observes(&self) -> bool {
+        self.is_replay() || self.captures()
+    }
+
+    /// Only the live adapter samples the host clock. Fixtures and replay use
+    /// their explicit tick; reducers consume now() and never consult wall time.
+    pub fn sample_tick(&self) -> Tick {
+        // Only `with_sink` attaches a host; fixtures and replays have none.
+        let Some(sink) = &self.sink else {
+            return self.now();
+        };
+        let host = sink.host_tick();
+        Tick {
+            monotonic_ms: host.monotonic_ms.max(self.now().monotonic_ms),
+            unix_seconds: host.unix_seconds,
+        }
+    }
+
+    pub fn now(&self) -> Tick {
+        self.tick.get()
+    }
+
+    pub fn set_tick(&self, tick: Tick) -> io::Result<()> {
+        if tick.monotonic_ms < self.tick.get().monotonic_ms {
+            return self.fail("clock moved backwards");
+        }
+        self.tick.set(tick);
+        Ok(())
+    }
+
+    fn fail<T>(&self, message: &'static str) -> io::Result<T> {
+        if self.fault.get().is_none() {
+            self.fault.set(Some(message));
+        }
+        Err(io::Error::other(message))
+    }
+
+    /// The first failure stays put until the tape is dropped.
+    pub fn healthy(&self) -> io::Result<()> {
+        match self.fault.get() {
+            Some(message) => Err(io::Error::other(message)),
+            None => Ok(()),
+        }
+    }
+
+    fn pop(&self) -> io::Result<Node> {
+        self.healthy()?;
+        let node = match &mut *self.mode.borrow_mut() {
+            Mode::Replay(nodes) => nodes.pop_front(),
+            Mode::Live => None,
+        };
+        node.ok_or_else(|| {
+            if self.fault.get().is_none() {
+                self.fault.set(Some("unexpected end of replay"));
+            }
+            io::Error::other("unexpected end of replay")
+        })
+    }
+
+    fn captures(&self) -> bool {
+        if self.has_fixture() {
+            return true;
+        }
+        self.sink
+            .as_ref()
+            .is_some_and(|sink| sink.captures_content())
+    }
+
+    fn emit(&self, node: &Node) {
+        #[cfg(feature = "test-support")]
+        if let Some(fixture) = &self.fixture {
+            fixture.nodes.borrow_mut().push(node.clone());
+            return;
+        }
+        if let Some(sink) = &self.sink {
+            if sink.captures_content() {
+                sink.record_node(node);
+            }
+        }
+    }
+
+    /// Serialize through a bounded encoder sized to the assembled-value
+    /// bound: admission chunks whatever exceeds one record, and only a
+    /// value beyond a whole capture still degrades the session.
+    fn value<T: Serialize>(&self, value: &T) -> io::Result<Value> {
+        let mut bytes = crate::trace::bounded::Bytes::new(crate::trace::chunk::MAX_VALUE_BYTES);
+        if serde_json::to_writer(&mut bytes, value).is_err() {
+            if self.is_replay() || self.has_fixture() {
+                return self.fail("replay value exceeds capture bound");
+            }
+            // Live capture degrades honestly: the forensic stream is marked
+            // incomplete and the session continues as a plain diagnostic log.
+            if let Some(sink) = &self.sink {
+                sink.mark_incomplete("forensic value exceeds cap or cannot serialize");
+            }
+            return Ok(Value::Null);
+        }
+        match serde_json::from_slice(&bytes.into_vec()) {
+            Ok(value) => Ok(value),
+            Err(_) => self.fail("encoded replay value cannot decode"),
+        }
+    }
+
+    fn decode<T: DeserializeOwned>(&self, value: Value) -> io::Result<T> {
+        serde_json::from_value(value).map_err(|_source| {
+            if self.fault.get().is_none() {
+                self.fault.set(Some("replay payload does not decode"));
+            }
+            io::Error::other("replay payload does not decode")
+        })
+    }
+
+    /// Record the pure startup state. Live only, exactly once, before any
+    /// `Action`.
+    pub fn seed<S: Serialize>(&self, seed: &S) -> io::Result<()> {
+        if self.is_replay() {
+            return self.fail("live seed entered replay");
+        }
+        if self.finished.get() {
+            return self.fail("recording finished");
+        }
+        if self.captures() {
+            self.emit(&Node::Seed {
+                value: self.value(seed)?,
+            });
+        }
+        Ok(())
+    }
+
+    /// Replay-side seed consumption; must be the first record.
+    pub fn take_seed<S: DeserializeOwned>(&self) -> io::Result<S> {
+        match self.pop()? {
+            Node::Seed { value } => self.decode(value),
+            Node::Action { .. }
+            | Node::Request { .. }
+            | Node::Call { .. }
+            | Node::Check { .. }
+            | Node::End => self.fail("replay must start with seed"),
+        }
+    }
+
+    /// Live drivers call this immediately BEFORE reducer or render work.
+    pub fn action<A: Serialize>(&self, tick: Tick, action: &A) -> io::Result<()> {
+        if self.is_replay() {
+            return self.fail("live action entered replay");
+        }
+        if self.finished.get() {
+            return self.fail("recording finished");
+        }
+        self.set_tick(tick)?;
+        if self.captures() {
+            self.emit(&Node::Action {
+                tick,
+                value: self.value(action)?,
+            });
+        }
+        Ok(())
+    }
+
+    /// Replay driver: the next external action, or `None` at a clean `End`.
+    /// Any unconsumed observation left in place is a hard failure.
+    pub fn next<A: DeserializeOwned>(&self) -> io::Result<Option<A>> {
+        match self.pop()? {
+            Node::Action { tick, value } => {
+                self.set_tick(tick)?;
+                self.decode(value).map(Some)
+            }
+            Node::End => {
+                let empty = matches!(&*self.mode.borrow(), Mode::Replay(nodes) if nodes.is_empty());
+                if !empty {
+                    return self.fail("records after replay end");
+                }
+                Ok(None)
+            }
+            Node::Seed { .. } | Node::Request { .. } | Node::Call { .. } | Node::Check { .. } => {
+                self.fail("unconsumed replay observation")
+            }
+        }
+    }
+
+    /// Asynchronous native launch admission. The identical request owner
+    /// must ALREADY be installed; `true` grants the launch (live modes),
+    /// `false` means a recorded request matched and the native side is
+    /// suppressed. Replay never falls back to the host on mismatch.
+    pub fn request<A: Serialize>(&self, operation: &str, arguments: &A) -> io::Result<bool> {
+        self.healthy()?;
+        if self.finished.get() && !self.is_replay() {
+            return self.fail("recording finished");
+        }
+        if !self.is_replay() && !self.captures() && !self.has_fixture() {
+            return Ok(true);
+        }
+        let arguments = self.value(arguments)?;
+        #[cfg(feature = "test-support")]
+        if self.fixture.is_some() {
+            self.emit(&Node::Request {
+                operation: operation.into(),
+                arguments,
+            });
+            return Ok(false);
+        }
+        if self.is_replay() {
+            match self.pop()? {
+                Node::Request {
+                    operation: expected,
+                    arguments: wanted,
+                } if expected == operation && wanted == arguments => Ok(false),
+                Node::Seed { .. }
+                | Node::Action { .. }
+                | Node::Request { .. }
+                | Node::Call { .. }
+                | Node::Check { .. }
+                | Node::End => self.fail("request identity or arguments diverged"),
+            }
+        } else {
+            self.emit(&Node::Request {
+                operation: operation.into(),
+                arguments,
+            });
+            Ok(true)
+        }
+    }
+
+    /// Synchronous outside observation. The closure must contain the
+    /// ENTIRE native access including preflight (config/path probes);
+    /// replay returns the recorded result, including `Err` shapes, and
+    /// never invokes it.
+    pub fn call<A: Serialize, R: Serialize + DeserializeOwned>(
+        &self,
+        operation: &str,
+        arguments: &A,
+        native: impl FnOnce() -> R,
+    ) -> io::Result<R> {
+        self.healthy()?;
+        if self.finished.get() && !self.is_replay() {
+            return self.fail("recording finished");
+        }
+        if !self.is_replay() && !self.captures() && !self.has_fixture() {
+            return Ok(native());
+        }
+        let arguments = self.value(arguments)?;
+        #[cfg(feature = "test-support")]
+        if let Some(fixture) = &self.fixture {
+            let result = match (fixture.respond)(operation, &arguments) {
+                Ok(result) => result,
+                Err(error) => {
+                    if self.fault.get().is_none() {
+                        self.fault.set(Some("fixture observation missing"));
+                    }
+                    return Err(error);
+                }
+            };
+            self.emit(&Node::Call {
+                operation: operation.into(),
+                arguments,
+                result: result.clone(),
+            });
+            return self.decode(result);
+        }
+        if self.is_replay() {
+            match self.pop()? {
+                Node::Call {
+                    operation: expected,
+                    arguments: wanted,
+                    result,
+                } if expected == operation && wanted == arguments => self.decode(result),
+                Node::Seed { .. }
+                | Node::Action { .. }
+                | Node::Request { .. }
+                | Node::Call { .. }
+                | Node::Check { .. }
+                | Node::End => self.fail("synchronous service call diverged"),
+            }
+        } else {
+            let result = native();
+            self.emit(&Node::Call {
+                operation: operation.into(),
+                arguments,
+                result: self.value(&result)?,
+            });
+            Ok(result)
+        }
+    }
+
+    /// Snapshot editor-owned queued observations at their delivery turn.
+    /// Unlike native `call`, a hermetic recording fixture owns this queue
+    /// and must drain it instead of asking the fixture for an OS response.
+    /// Replay still consumes the captured result without touching the queue.
+    pub fn observe_owned<A: Serialize, R: Serialize + DeserializeOwned>(
+        &self,
+        operation: &str,
+        arguments: &A,
+        observe: impl FnOnce() -> R,
+    ) -> io::Result<R> {
+        #[cfg(feature = "test-support")]
+        if self.has_fixture() {
+            self.healthy()?;
+            if self.finished.get() {
+                return self.fail("recording finished");
+            }
+            let arguments = self.value(arguments)?;
+            let result = observe();
+            self.emit(&Node::Call {
+                operation: operation.into(),
+                arguments,
+                result: self.value(&result)?,
+            });
+            return Ok(result);
+        }
+        self.call(operation, arguments, observe)
+    }
+
+    /// Both modes must produce this observation bit-for-bit.
+    pub fn check<C: Serialize>(&self, state: &C) -> io::Result<()> {
+        self.healthy()?;
+        if self.finished.get() && !self.is_replay() {
+            return self.fail("recording finished");
+        }
+        if !self.is_replay() && !self.captures() {
+            return Ok(());
+        }
+        let value = self.value(state)?;
+        if self.is_replay() {
+            match self.pop()? {
+                Node::Check { value: expected } if value == expected => Ok(()),
+                Node::Check { value: expected } => {
+                    // Never print captured values (documents, registers,
+                    // paths or terminal output). The first differing
+                    // schema-owned field is enough to locate the
+                    // producer without leaking the private observation.
+                    let reason = [
+                        ("documents", "replay documents diverged"),
+                        ("panes", "replay panes diverged"),
+                        ("mru", "replay buffer order diverged"),
+                        ("active", "replay active pane diverged"),
+                        ("mode", "replay editor mode diverged"),
+                        ("theme", "replay editor theme diverged"),
+                        ("quit", "replay quit state diverged"),
+                        ("message", "replay status message diverged"),
+                        ("headless", "replay logical state diverged"),
+                        ("hover", "replay hover state diverged"),
+                        ("hunks", "replay hunk state diverged"),
+                        ("staged_hunks", "replay staged hunks diverged"),
+                        ("picker_items", "replay picker state diverged"),
+                    ]
+                    .into_iter()
+                    .find(|(field, _)| expected.get(field) != value.get(field))
+                    .map_or("editor state diverged", |(_, reason)| reason);
+                    let nested = if reason == "replay logical state diverged" {
+                        expected
+                            .get("headless")
+                            .and_then(Value::as_str)
+                            .zip(value.get("headless").and_then(Value::as_str))
+                            .and_then(|(left, right)| {
+                                serde_json::from_str::<Value>(left)
+                                    .ok()
+                                    .zip(serde_json::from_str::<Value>(right).ok())
+                            })
+                    } else {
+                        None
+                    };
+                    if let Some((left, right)) = nested {
+                        let reason = [
+                            ("mode", "replay logical mode diverged"),
+                            ("cursor", "replay logical cursor diverged"),
+                            ("line", "replay logical line diverged"),
+                            ("col", "replay logical column diverged"),
+                            ("pending", "replay pending input diverged"),
+                            ("message", "replay logical message diverged"),
+                            ("extra_cursors", "replay selection state diverged"),
+                            ("panes", "replay logical panes diverged"),
+                            ("active_pane", "replay logical active pane diverged"),
+                            ("picker", "replay logical picker diverged"),
+                            ("picker_input", "replay picker input diverged"),
+                            ("picker_items", "replay picker count diverged"),
+                            ("picker_streaming", "replay picker stream diverged"),
+                            ("register", "replay register state diverged"),
+                            ("dirty", "replay dirty state diverged"),
+                            ("should_quit", "replay logical quit diverged"),
+                            ("documents", "replay logical documents diverged"),
+                        ]
+                        .into_iter()
+                        .find(|(field, _)| left.get(field) != right.get(field))
+                        .map_or(reason, |(_, reason)| reason);
+                        return self.fail(reason);
+                    }
+                    self.fail(reason)
+                }
+                Node::Seed { .. }
+                | Node::Action { .. }
+                | Node::Request { .. }
+                | Node::Call { .. }
+                | Node::End => self.fail("editor state diverged"),
+            }
+        } else {
+            self.emit(&Node::Check { value });
+            Ok(())
+        }
+    }
+
+    /// Deliberate recording end. Live only; a replayed tape ends itself.
+    pub fn finish(&self) -> io::Result<()> {
+        self.healthy()?;
+        if self.is_replay() {
+            return self.fail("live finish entered replay");
+        }
+        if self.finished.get() {
+            return self.fail("recording finished");
+        }
+        self.finished.set(true);
+        self.emit(&Node::End);
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests;

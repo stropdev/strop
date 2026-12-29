@@ -3,15 +3,15 @@
 //! the current label alone sits on the text background, the label of the
 //! panes below it (0103 §4.3). The active name is accented; no close mark, nothing on the
 //! right. What the row says, and where each label is, is decided by
-//! `strop_paint::tabline`, which the mouse reads too.
+//! `strop_engine::view::tabline`, which the mouse reads too.
 
 use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use ratatui::Frame;
-use strop_paint::tabline::{runs, tabs, Part};
-use strop_paint::TabLine;
+use strop_engine::view::tabline::{runs, tabs, Part};
+use strop_engine::view::TabLine;
 
 use super::style::Tokens;
 

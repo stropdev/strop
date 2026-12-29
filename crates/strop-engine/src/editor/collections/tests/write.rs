@@ -232,7 +232,7 @@ fn two_collections_of_one_source_stay_in_step() {
         badge: None,
         text: "a.txt:2".into(),
         payload: Payload::Grep {
-            location: strop_workspace::ResourceLocation::local(a.clone()),
+            location: strop_core::workspace::ResourceLocation::local(a.clone()),
             line: 2,
             col: 1,
             match_len: 5,
@@ -262,7 +262,7 @@ fn a_source_without_a_final_newline_edits_like_any_other() {
         badge: None,
         text: "a.txt:2".into(),
         payload: Payload::Grep {
-            location: strop_workspace::ResourceLocation::local(path.clone()),
+            location: strop_core::workspace::ResourceLocation::local(path.clone()),
             line: 2,
             col: 1,
             match_len: 4,
@@ -335,7 +335,7 @@ fn batches_in_one_step_write_one_source_group_and_defer_the_terminator_check() {
         badge: None,
         text: "a.txt:2".into(),
         payload: Payload::Grep {
-            location: strop_workspace::ResourceLocation::local(path.clone()),
+            location: strop_core::workspace::ResourceLocation::local(path.clone()),
             line: 2,
             col: 1,
             match_len: 4,

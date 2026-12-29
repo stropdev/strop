@@ -6,9 +6,9 @@ use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Clear;
 use ratatui::Frame;
-use strop_paint::clip::{clip_end, width};
-use strop_paint::geometry::{text_budget, under_line};
-use strop_paint::{CompletionView, ViewGeometry};
+use strop_engine::view::clip::{clip_end, width};
+use strop_engine::view::geometry::{text_budget, under_line};
+use strop_engine::view::{CompletionView, ViewGeometry};
 
 use super::card::row_marker;
 use super::style::Tokens;

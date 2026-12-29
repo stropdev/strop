@@ -17,7 +17,7 @@ pub(crate) struct WorkspaceJump {
     pub query: u64,
     pub epoch: Option<Arc<AtomicBool>>,
     pub disk: Option<Arc<strop_picker::DiskShard>>,
-    pub root: strop_workspace::ResourceLocation,
+    pub root: strop_core::workspace::ResourceLocation,
     pub workspace: store::Workspace,
 }
 

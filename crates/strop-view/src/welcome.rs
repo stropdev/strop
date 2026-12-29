@@ -7,8 +7,8 @@ use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Clear, Paragraph};
 use ratatui::Frame;
-use strop_paint::clip::{clip_end, clip_start, width};
-use strop_paint::{WelcomeLastHere, WelcomeView};
+use strop_engine::view::clip::{clip_end, clip_start, width};
+use strop_engine::view::{WelcomeLastHere, WelcomeView};
 
 use super::style::Tokens;
 

@@ -1,7 +1,7 @@
 //! Shared request ownership, diagnostics and negotiated coordinate domains.
 use std::path::PathBuf;
 use strop_core::id::{BufferRevision, ByteColumn, DocumentId, LineIndex};
-use strop_workspace::ResourceLocation;
+use strop_core::workspace::ResourceLocation;
 
 /// Diagnostic severity (R13): a named domain, never a raw u8. Variant
 /// order matches the LSP rank, so `min_by_key` keeps the worst entry.

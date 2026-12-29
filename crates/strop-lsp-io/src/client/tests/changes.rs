@@ -133,7 +133,10 @@ fn rename_over_changes_map_and_document_changes_produce_workspace_edits() {
         // The changes map is delivered sorted by path, never hash order.
         assert_eq!(edits.len(), 2);
         assert_eq!(edits[0].0.path, PathBuf::from("/workspace/a.rs"));
-        assert_eq!(edits[0].0.filesystem, strop_workspace::Filesystem::Local);
+        assert_eq!(
+            edits[0].0.filesystem,
+            strop_core::workspace::Filesystem::Local
+        );
         assert_eq!(edits[0].1[0].start.column, ServerColumn::new(1));
         assert_eq!(edits[1].0.path, PathBuf::from("/workspace/b.rs"));
         assert_eq!(edits[1].1[0].start.line, LineIndex::new(1));

@@ -255,7 +255,7 @@ fn remote_picker_connects_to_typed_target_without_duplicating_configured_hosts()
     // Type a new host and press Enter: connects directly (intercepted by fixture tape).
     e.feed_text("build.example");
     e.wait_picker();
-    e.tape = std::rc::Rc::new(strop_trace::replay::Tape::fixture(|_, _| {
+    e.tape = std::rc::Rc::new(strop_core::trace::replay::Tape::fixture(|_, _| {
         Ok(serde_json::Value::Null)
     }));
     e.feed(strop_core::frontend_input::Key::Enter);
@@ -267,7 +267,7 @@ fn remote_picker_connects_to_typed_target_without_duplicating_configured_hosts()
     assert_eq!(
         ticket.key.path,
         crate::files::FileTarget::Remote(
-            strop_workspace::RemoteLocation::parse("ssh://build.example/").unwrap()
+            strop_core::workspace::RemoteLocation::parse("ssh://build.example/").unwrap()
         )
     );
     assert!(matches!(

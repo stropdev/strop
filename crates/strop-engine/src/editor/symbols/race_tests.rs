@@ -57,7 +57,7 @@ fn list(document: DocumentId, revision: u64, producer: Producer) -> Vec<ProtoSym
         container: String::new(),
         kind: strop_core::symbol_kind::SymbolKind::Function,
         location: ServerLocation {
-            doc: strop_workspace::ResourceLocation::local("/w/a.rs".into()),
+            doc: strop_core::workspace::ResourceLocation::local("/w/a.rs".into()),
             position: ServerPosition {
                 line: LineIndex::new(0),
                 column: ServerColumn::new(0),

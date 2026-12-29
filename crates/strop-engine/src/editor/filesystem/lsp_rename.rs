@@ -9,10 +9,10 @@ use crate::editor::changes::ChangeProducer;
 use crate::editor::Editor;
 use std::path::PathBuf;
 use strop_core::id::{ByteColumn, DocumentId, LineIndex};
+use strop_core::workspace::operation::OperationKind;
+use strop_core::workspace::ResourceLocation;
 use strop_lsp::protocol::ServerEdit;
 use strop_lsp::{ReplyContext, RequestInput, RequestKind, RequestStamp, ServerId};
-use strop_workspace::operation::OperationKind;
-use strop_workspace::ResourceLocation;
 
 /// Per-server rename pairs staged for the post-commit notification.
 pub(crate) type RenameServers = Vec<(ServerId, Vec<(PathBuf, PathBuf)>)>;
@@ -28,7 +28,7 @@ impl Editor {
         &self,
         proposal: &Proposal,
     ) -> Option<(Vec<RequestStamp>, RenameServers)> {
-        let pairs: Vec<(strop_workspace::Filesystem, PathBuf, PathBuf)> = proposal
+        let pairs: Vec<(strop_core::workspace::Filesystem, PathBuf, PathBuf)> = proposal
             .batch
             .steps
             .iter()

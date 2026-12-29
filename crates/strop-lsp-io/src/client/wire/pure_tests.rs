@@ -1,6 +1,6 @@
 use super::*;
 use std::io::Write;
-use strop_workspace::ResourceLocation;
+use strop_core::workspace::ResourceLocation;
 
 fn location_at(path: &std::path::Path, line: usize) -> ServerLocation {
     ServerLocation {
@@ -43,7 +43,7 @@ fn unreadable_remote_and_large_sources_leave_the_row_empty() {
     let exact = file_with(dir.path(), "exact.rs", &"y".repeat(SOURCE_BYTES as usize));
     let remote = ServerLocation {
         doc: ResourceLocation::remote(
-            strop_workspace::RemoteEndpoint::parse("ssh://h:22").unwrap(),
+            strop_core::workspace::RemoteEndpoint::parse("ssh://h:22").unwrap(),
             PathBuf::from("/srv/a.rs"),
         ),
         position: ServerPosition {

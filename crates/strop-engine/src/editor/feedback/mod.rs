@@ -24,7 +24,7 @@ pub(crate) use store::FeedbackStore;
 use std::path::PathBuf;
 
 use strop_core::id::{BufferRevision, DocumentId};
-use strop_workspace::RemoteEndpoint;
+use strop_core::workspace::RemoteEndpoint;
 
 use super::remote::RemoteControl;
 use super::Editor;
@@ -66,7 +66,7 @@ impl Editor {
     /// A command failed: say why, as a failure (plan 0110 §3.2).
     pub(crate) fn fail(&mut self, message: String) {
         self.say(Notice {
-            kind: strop_paint::EchoKind::Failed,
+            kind: crate::view::EchoKind::Failed,
             text: message,
             hints: Vec::new(),
             right: None,
@@ -102,7 +102,7 @@ impl Editor {
         self.workspaces
             .iter()
             .filter(|(_, context)| {
-                matches!(&context.filesystem, strop_workspace::Filesystem::Remote(current) if current == endpoint)
+                matches!(&context.filesystem, strop_core::workspace::Filesystem::Remote(current) if current == endpoint)
             })
             .map(|(_, context)| context.incarnation)
             .max()

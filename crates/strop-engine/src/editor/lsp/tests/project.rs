@@ -20,7 +20,7 @@ fn library_editor() -> (
         language: "rust".into(),
         root: PathBuf::from("/workspace"),
         server: ServerId::new(7),
-        target: strop_workspace::Filesystem::Local,
+        target: strop_core::workspace::Filesystem::Local,
     });
     (e, origin, library)
 }
@@ -67,14 +67,14 @@ fn a_crashed_server_restarts_within_its_budget_and_says_so() {
             language: "rust".into(),
             root: PathBuf::from("/workspace"),
             server,
-            target: strop_workspace::Filesystem::Local,
+            target: strop_core::workspace::Filesystem::Local,
         });
         e.lsp_servers.push(LspServer {
             id: server,
             name: "rust-analyzer".into(),
             language: "rust".into(),
             root: PathBuf::from("/workspace"),
-            target: strop_workspace::Filesystem::Local,
+            target: strop_core::workspace::Filesystem::Local,
             client: None,
             ready: true,
         });
@@ -88,7 +88,7 @@ fn a_crashed_server_restarts_within_its_budget_and_says_so() {
                     path: location.path,
                     root: PathBuf::from("/workspace"),
                     language: "rust".into(),
-                    target: strop_workspace::Filesystem::Local,
+                    target: strop_core::workspace::Filesystem::Local,
                     revision,
                 },
             );
@@ -130,7 +130,7 @@ fn a_crashed_server_restarts_within_its_budget_and_says_so() {
         name: "rust-analyzer".into(),
         language: "rust".into(),
         root: PathBuf::from("/workspace"),
-        target: strop_workspace::Filesystem::Local,
+        target: strop_core::workspace::Filesystem::Local,
         client: None,
         ready: false,
     });
@@ -158,7 +158,7 @@ fn cd_moves_the_project_whose_server_owns_outside_files() {
         language: "rust".into(),
         root: PathBuf::from("/elsewhere/crate"),
         server: ServerId::new(9),
-        target: strop_workspace::Filesystem::Local,
+        target: strop_core::workspace::Filesystem::Local,
     });
     assert_eq!(
         served_by(&e, library),

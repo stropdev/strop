@@ -139,7 +139,7 @@ pub(super) fn search(
                 emit_rope(
                     rope,
                     path,
-                    &strop_workspace::ResourceLocation::local(scope.cwd.join(path)),
+                    &strop_core::workspace::ResourceLocation::local(scope.cwd.join(path)),
                     scope.content,
                     RowEvidence::default(),
                     scope.tx,

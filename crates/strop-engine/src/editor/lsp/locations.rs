@@ -3,9 +3,9 @@
 //! row, so a list of places reads as places and filters by what is on
 //! the line.
 
+use strop_core::workspace::Filesystem;
 use strop_lsp::ServerLocation;
 use strop_picker::{Item, Payload};
-use strop_workspace::Filesystem;
 
 use crate::editor::Editor;
 
@@ -61,7 +61,7 @@ pub(crate) fn rows(editor: &Editor, items: Vec<ServerLocation>, sources: Vec<Str
                         },
                         text,
                         payload: Payload::Grep {
-                            location: strop_workspace::ResourceLocation::local(path.clone()),
+                            location: strop_core::workspace::ResourceLocation::local(path.clone()),
                             line,
                             col,
                             match_len: 1,
@@ -92,8 +92,8 @@ pub(crate) fn rows(editor: &Editor, items: Vec<ServerLocation>, sources: Vec<Str
 mod tests {
     use super::*;
     use std::path::PathBuf;
+    use strop_core::workspace::{RemoteEndpoint, ResourceLocation};
     use strop_lsp::{ServerColumn, ServerPosition};
-    use strop_workspace::{RemoteEndpoint, ResourceLocation};
 
     fn at(doc: ResourceLocation) -> ServerLocation {
         ServerLocation {

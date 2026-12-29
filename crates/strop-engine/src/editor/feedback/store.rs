@@ -87,7 +87,7 @@ impl FeedbackStore {
 
     pub(crate) fn resolve_remote(
         &mut self,
-        endpoint: &strop_workspace::RemoteEndpoint,
+        endpoint: &strop_core::workspace::RemoteEndpoint,
         kind: super::model::FeedbackKind,
     ) {
         for record in self.records.iter_mut().filter(|record| {

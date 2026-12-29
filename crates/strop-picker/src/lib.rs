@@ -57,7 +57,7 @@ pub enum Payload {
     Buffer(strop_core::id::DocumentId),
     /// A content hit with resolved namespace identity and 1-based source coordinates.
     Grep {
-        location: strop_workspace::ResourceLocation,
+        location: strop_core::workspace::ResourceLocation,
         line: usize,
         col: usize,
         match_len: usize,
@@ -65,26 +65,26 @@ pub enum Payload {
     },
     /// A declaration's exact target (zero-based).
     Symbol {
-        location: strop_workspace::ResourceLocation,
+        location: strop_core::workspace::ResourceLocation,
         line: strop_core::id::LineIndex,
         column: SymbolColumn,
     },
     /// A location on a validated remote endpoint. The native path can never
     /// be previewed or opened as an analogous local file.
     Remote {
-        endpoint: strop_workspace::RemoteEndpoint,
+        endpoint: strop_core::workspace::RemoteEndpoint,
         #[serde(with = "strop_core::path_serde")]
         path: PathBuf,
         line: usize,
         col: usize,
     },
     /// Select an exact project root in its existing filesystem namespace.
-    WorkspaceRoot(strop_workspace::ResourceLocation),
+    WorkspaceRoot(strop_core::workspace::ResourceLocation),
     /// Explicitly chosen SSH directory, never an analogous local path.
-    RemoteDirectory(strop_workspace::RemoteFile),
+    RemoteDirectory(strop_core::workspace::RemoteFile),
     /// Connect directly to a parsed destination (`Some`), or switch the
     /// same modal picker to its new-address field (`None`, `Add a host…`).
-    RemoteConnect(Option<strop_workspace::RemoteLocation>),
+    RemoteConnect(Option<strop_core::workspace::RemoteLocation>),
     /// Index into the editor's captured `Space a` list (its typed owners
     /// never cross the picker).
     Action(usize),

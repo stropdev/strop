@@ -112,7 +112,7 @@ pub(crate) fn release_unheld(editor: &mut Editor) {
     if !release.is_empty() {
         editor.lsp_retire_workspace_servers();
         strop_trace_io::record_with(
-            strop_trace::EventKind::JobFinished,
+            strop_core::trace::EventKind::JobFinished,
             || serde_json::json!({"service":"collection","result":"released","documents":release.len()}),
         );
     }

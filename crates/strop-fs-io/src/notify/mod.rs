@@ -54,6 +54,6 @@ mod tests;
 
 pub use manager::NotifyManager;
 
-pub(crate) use strop_fs::notify::{
+pub(crate) use strop_core::fs::notify::{
     Event, NotifyConfig, NotifyError, NotifyHint, NotifyKind, Subscription,
 };

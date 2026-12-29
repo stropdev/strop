@@ -16,7 +16,7 @@ use ratatui::Frame;
 use super::super::card::{band, row_marker};
 use super::super::file_name::{Label, Role};
 use super::super::style::Tokens;
-use strop_paint::clip;
+use strop_engine::view::clip;
 
 mod file;
 mod jump;
@@ -27,7 +27,7 @@ mod tests;
 
 use file::file_row;
 use search::{file_header, search_row, with_header, SearchMode};
-use strop_paint::rows::place::{file_name_column, PlaceRow};
+use strop_engine::view::rows::place::{file_name_column, PlaceRow};
 
 /// The main results list: one display line per logical row, plus a
 /// header line wherever a Search hit opens a new file group.
@@ -38,7 +38,7 @@ pub(super) fn render_results(
     picker: &strop_picker::Picker,
     replacer: Option<&strop_picker::Replacer>,
     root: &Path,
-    tab_for_path: &impl Fn(&strop_workspace::ResourceLocation) -> usize,
+    tab_for_path: &impl Fn(&strop_core::workspace::ResourceLocation) -> usize,
 ) {
     let selected = picker.selected;
     let height = usize::from(area.height);
@@ -106,10 +106,10 @@ pub(super) fn render_results(
         0
     };
     let jumps = (picker.kind == strop_picker::Kind::Jumps)
-        .then(|| strop_paint::rows::place::JumpColumns::measure(picker, area.width));
-    // the lines of the list come from `strop_paint::results`, which a click
+        .then(|| strop_engine::view::rows::place::JumpColumns::measure(picker, area.width));
+    // the lines of the list come from `strop_engine::view::results`, which a click
     // on the list reads too
-    for slot in strop_paint::results::lines(picker, height) {
+    for slot in strop_engine::view::results::lines(picker, height) {
         if lines.len() >= height {
             break;
         }
@@ -126,7 +126,7 @@ pub(super) fn render_results(
             (_, _) => None,
         };
         match (slot.part, grep) {
-            (strop_paint::results::Part::Header, Some(location)) => {
+            (strop_engine::view::results::Part::Header, Some(location)) => {
                 let header = if picker.replacement_visible {
                     with_header
                 } else {
@@ -140,7 +140,7 @@ pub(super) fn render_results(
                     area.width,
                 ));
             }
-            (strop_paint::results::Part::Row, Some(location)) => {
+            (strop_engine::view::results::Part::Row, Some(location)) => {
                 let tab = tab_for_path(location);
                 lines.push(search_row(
                     t,
@@ -156,7 +156,7 @@ pub(super) fn render_results(
                     tab,
                 ));
             }
-            (strop_paint::results::Part::Row, None) => lines.push(match picker.kind {
+            (strop_engine::view::results::Part::Row, None) => lines.push(match picker.kind {
                 strop_picker::Kind::Symbols | strop_picker::Kind::WorkspaceSymbols => {
                     symbol_row(t, item, match_cols, area.width, active)
                 }
@@ -217,7 +217,7 @@ pub(super) fn render_results(
                     generic_row(t, item, match_cols, area.width, active)
                 }
             }),
-            (strop_paint::results::Part::Header, None) => {}
+            (strop_engine::view::results::Part::Header, None) => {}
         }
     }
     lines.truncate(height);
@@ -520,7 +520,7 @@ fn diagnostic_row(
             ..
         } => (
             Label::from_location(
-                &strop_workspace::ResourceLocation::remote(endpoint.clone(), path.clone()),
+                &strop_core::workspace::ResourceLocation::remote(endpoint.clone(), path.clone()),
                 root,
             ),
             *line,

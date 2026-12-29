@@ -42,7 +42,7 @@ pub enum OpenIntent {
     Refresh,
     Browse,
     DirectoryParent {
-        child: strop_workspace::ResourceLocation,
+        child: strop_core::workspace::ResourceLocation,
     },
     RemoteDestination,
     Grep {
@@ -56,7 +56,7 @@ pub enum OpenIntent {
         query: Option<u64>,
         buffer: Option<(DocumentId, strop_core::id::BufferRevision)>,
         name: String,
-        location: strop_workspace::ResourceLocation,
+        location: strop_core::workspace::ResourceLocation,
         line: LineIndex,
         column: strop_picker::SymbolColumn,
     },
@@ -144,7 +144,7 @@ pub struct StoreAttempt {
     pub close: bool,
     pub force: bool,
     pub focus: u64,
-    pub receipt: strop_workspace::operation::StepReceipt,
+    pub receipt: strop_core::workspace::operation::StepReceipt,
 }
 
 /// The save completion payload (0058 WK09): a committed receipt as
@@ -164,7 +164,7 @@ pub enum SaveOutcome {
     },
     Verified {
         attempt: Box<StoreAttempt>,
-        verified: strop_workspace::operation::VerifiedOutcome,
+        verified: strop_core::workspace::operation::VerifiedOutcome,
     },
 }
 

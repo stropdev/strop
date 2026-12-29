@@ -10,11 +10,11 @@ use std::sync::{
     Arc,
 };
 use std::time::Duration;
+use strop_core::trace::replay::{Node, Tape};
 use strop_core::worker::{self, CancelToken, Failure, FailureKind, Outcome};
+use strop_core::workspace::ResourceLocation;
 use strop_core::Buffer;
 use strop_picker::{PickerMsg, SourceSink};
-use strop_trace::replay::{Node, Tape};
-use strop_workspace::ResourceLocation;
 
 /// A port whose streams the test drives by hand.
 #[derive(Default)]

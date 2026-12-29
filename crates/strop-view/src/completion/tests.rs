@@ -4,7 +4,7 @@ use ratatui::buffer::Buffer as Grid;
 use strop_core::Buffer;
 use strop_engine::editor::events;
 use strop_engine::editor::Editor;
-use strop_paint::{CompletionItem, DocumentationView, ProviderLine};
+use strop_engine::view::{CompletionItem, DocumentationView, ProviderLine};
 
 fn fixture(text: &str, keys: &str) -> Editor {
     let mut editor = Editor::new_in(Buffer::from_text(text), "/completion-cells".into());

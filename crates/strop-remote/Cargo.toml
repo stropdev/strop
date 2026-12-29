@@ -9,7 +9,6 @@ publish = false
 [dependencies]
 strop-core = { path = "../strop-core" }
 strop-core-io = { path = "../strop-core-io" }
-strop-workspace = { path = "../strop-workspace" }
 serde = { version = "1", features = ["derive"] }
 thiserror = "2"
 rustix = { version = "1", features = ["process"] }

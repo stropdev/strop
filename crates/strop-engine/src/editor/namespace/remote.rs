@@ -7,18 +7,18 @@
 //! no Trash on a host (removal is permanent), no lock against other
 //! programs, and no atomicity across steps.
 use strop_core::worker::CancelToken;
-use strop_fs_io::batch::StepKernel;
-use strop_fs_io::Environment;
-use strop_remote::{Mutation, RemoteAttrs, RemoteClient, RemoteError, RemoteFailureKind};
-use strop_workspace::operation::{
+use strop_core::workspace::operation::{
     CopyVersion, FsFailure, FsFailureKind, LocatedObservation, OperationCapability,
     OperationIntent, OperationKind, PreparedOperation, StepOutcome, StepReceipt, VerifiedChange,
     VerifiedOutcome,
 };
-use strop_workspace::{
+use strop_core::workspace::{
     EntryKind, FileTime, Filesystem, Observation, Permissions, RemoteEndpoint, RemoteFile,
     ResourceLocation,
 };
+use strop_fs_io::batch::StepKernel;
+use strop_fs_io::Environment;
+use strop_remote::{Mutation, RemoteAttrs, RemoteClient, RemoteError, RemoteFailureKind};
 
 /// The largest file a copy reads into memory.
 const COPY_LIMIT: u64 = strop_remote::MAX_TEXT;

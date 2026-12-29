@@ -8,7 +8,7 @@ mod anchor;
 mod keys;
 mod porcelain;
 pub mod rows {
-    pub use strop_paint::rows::status::{StatusRow, StatusView};
+    pub use crate::view::rows::status::{StatusRow, StatusView};
 }
 
 use std::collections::{HashMap, VecDeque};
@@ -52,7 +52,7 @@ fn working_tree(
 ) -> Result<strop_git::WorkingTree, strop_git::GitError> {
     let mut tree = repo.status()?;
     tree.entries
-        .retain(|entry| !strop_fs::is_protocol_path(&entry.rel));
+        .retain(|entry| !strop_core::fs::is_protocol_path(&entry.rel));
     Ok(tree)
 }
 
@@ -283,7 +283,7 @@ impl Editor {
                 again: false,
             },
         );
-        strop_trace_io::record_with(strop_trace::EventKind::JobStarted, || {
+        strop_trace_io::record_with(strop_core::trace::EventKind::JobStarted, || {
             serde_json::json!({
                 "service":"git","request":"status",
                 "document":{"slot":document.index(),"generation":document.generation()},

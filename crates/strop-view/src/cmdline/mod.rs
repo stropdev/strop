@@ -11,10 +11,10 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use ratatui::Frame;
 
-use strop_paint::CmdlineView;
+use strop_engine::view::CmdlineView;
 
 use super::style::Tokens;
-use strop_paint::clip::{clip_end, width};
+use strop_engine::view::clip::{clip_end, width};
 
 mod menu;
 #[cfg(test)]

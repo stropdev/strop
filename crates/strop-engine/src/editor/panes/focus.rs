@@ -4,7 +4,7 @@
 //! edge (vim's `win_horz_neighbor` / `win_vert_neighbor`).
 
 use crate::editor::Editor;
-use strop_paint::CellRect;
+use crate::view::CellRect;
 
 use super::layout;
 
@@ -100,7 +100,7 @@ impl Editor {
         let width = usize::from(frame.width).max(1);
         let height = usize::from(frame.height).max(2);
         let head = pane.sels.primary().head;
-        let budget = usize::from(strop_paint::geometry::text_budget(frame).width);
+        let budget = usize::from(crate::view::geometry::text_budget(frame).width);
         let line = self.doc(pane.doc).buf().line_of(head);
         let column = self
             .screen_column(pane.doc, head, pane.hscroll, line, budget)

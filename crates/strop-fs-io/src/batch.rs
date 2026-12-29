@@ -6,8 +6,8 @@
 //! namespace, so no local/remote policy twin can drift (0058 WK03).
 use crate::{Environment, ExecutionContext, NamespaceView};
 use strop_core::worker::CancelToken;
-use strop_workspace::operation::*;
-use strop_workspace::{Filesystem, ResourceLocation};
+use strop_core::workspace::operation::*;
+use strop_core::workspace::{Filesystem, ResourceLocation};
 
 /// One admitted namespace's step executor. Constructing one admits a context;
 /// the orchestration re-checks that every step stays inside it.
@@ -248,10 +248,9 @@ fn dependencies(steps: &mut Vec<PreparedOperation>) -> Result<(), FsFailure> {
             }
             for (parent, child) in [(step, other), (other, step)] {
                 if let Some(parent_source) = parent.source.as_ref().filter(|source| {
-                    source
-                        .value
-                        .as_ref()
-                        .is_some_and(|value| value.kind == strop_workspace::EntryKind::Directory)
+                    source.value.as_ref().is_some_and(|value| {
+                        value.kind == strop_core::workspace::EntryKind::Directory
+                    })
                 }) {
                     if child
                         .source

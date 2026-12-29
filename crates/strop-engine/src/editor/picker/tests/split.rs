@@ -2,8 +2,8 @@
 //! speculative pane left behind while ranking or I/O runs.
 use super::super::{Editor, Kind, Payload, Picker, PickerGlue, ProjectStatus};
 use crate::editor::{paint_view::bottom_row, Axis, Layout};
+use crate::view::BottomRow;
 use strop_core::{frontend_input::Key, Buffer};
-use strop_paint::BottomRow;
 use strop_picker::Listing;
 
 fn fixture() -> (tempfile::TempDir, Editor) {

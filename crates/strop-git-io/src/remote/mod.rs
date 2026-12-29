@@ -7,8 +7,8 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use strop_core::worker::CancelToken;
+use strop_core::workspace::RemoteEndpoint;
 use strop_remote::exec::ExecHost;
-use strop_workspace::RemoteEndpoint;
 
 use crate::exec::Run;
 use crate::repo::{gutter_from_contents, hunks_from_buffers};

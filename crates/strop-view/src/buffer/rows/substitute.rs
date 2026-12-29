@@ -7,7 +7,7 @@ use ratatui::style::{Modifier, Style};
 use ratatui::text::Span;
 
 use crate::style::Tokens;
-use strop_paint::overlays::{ConfirmPreview, PreviewLine};
+use strop_engine::view::overlays::{ConfirmPreview, PreviewLine};
 
 /// Inline `old→new` spans for the active `:s///c` confirmation line (#1191).
 pub(super) fn confirm_spans(
@@ -47,7 +47,7 @@ pub(super) fn confirm_spans(
         let cells = if c == '\t' {
             tab - column % tab
         } else {
-            strop_paint::clip::width(c.encode_utf8(&mut [0u8; 4]))
+            strop_engine::view::clip::width(c.encode_utf8(&mut [0u8; 4]))
         };
         let next = column + cells;
         if next <= hscroll {
@@ -102,7 +102,7 @@ pub(super) fn spans(
         let cells = if c == '\t' {
             tab - column % tab
         } else {
-            strop_paint::clip::width(c.encode_utf8(&mut [0u8; 4]))
+            strop_engine::view::clip::width(c.encode_utf8(&mut [0u8; 4]))
         };
         let next = column + cells;
         if next <= hscroll {

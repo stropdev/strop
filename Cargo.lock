@@ -1467,11 +1467,10 @@ dependencies = [
  "serde_json",
  "sha2",
  "strop-kernel",
- "strop-rope-edit",
- "strop-trace",
  "tauten",
  "tempfile",
  "thiserror",
+ "unicode-normalization",
  "unicode-segmentation",
  "unicode-width 0.2.0",
 ]
@@ -1486,7 +1485,6 @@ dependencies = [
  "rustix 1.1.6",
  "serde_json",
  "strop-core",
- "strop-trace",
  "strop-trace-io",
  "tauten",
  "tempfile",
@@ -1506,11 +1504,9 @@ dependencies = [
  "strop-bridge",
  "strop-core",
  "strop-engine",
- "strop-paint",
  "strop-remote",
  "strop-server",
  "strop-view",
- "strop-workspace",
  "tauten",
  "tempfile",
  "vt100",
@@ -1533,37 +1529,22 @@ dependencies = [
  "sha2",
  "strop-core",
  "strop-core-io",
- "strop-fs",
  "strop-fs-io",
  "strop-git",
  "strop-grammar",
  "strop-kernel",
  "strop-lsp",
  "strop-lsp-io",
- "strop-paint",
  "strop-picker",
  "strop-picker-io",
  "strop-remote",
  "strop-syntax",
- "strop-trace",
  "strop-trace-io",
- "strop-workspace",
  "tauten",
  "tempfile",
  "thiserror",
  "unicode-segmentation",
  "unicode-width 0.2.0",
-]
-
-[[package]]
-name = "strop-fs"
-version = "0.84.0"
-dependencies = [
- "ropey",
- "serde",
- "strop-workspace",
- "thiserror",
- "unicode-normalization",
 ]
 
 [[package]]
@@ -1578,8 +1559,6 @@ dependencies = [
  "sha2",
  "strop-core",
  "strop-core-io",
- "strop-fs",
- "strop-workspace",
  "tauten",
  "tempfile",
 ]
@@ -1593,7 +1572,6 @@ dependencies = [
  "strop-core",
  "strop-kernel",
  "strop-remote",
- "strop-workspace",
 ]
 
 [[package]]
@@ -1609,7 +1587,6 @@ dependencies = [
  "strop-git",
  "strop-kernel",
  "strop-remote",
- "strop-workspace",
  "tauten",
  "tempfile",
 ]
@@ -1642,8 +1619,6 @@ dependencies = [
  "serde",
  "serde_json",
  "strop-core",
- "strop-trace",
- "strop-workspace",
  "tempfile",
  "thiserror",
  "toml",
@@ -1662,30 +1637,11 @@ dependencies = [
  "strop-core",
  "strop-core-io",
  "strop-lsp",
- "strop-trace",
  "strop-trace-io",
- "strop-workspace",
  "tempfile",
  "thiserror",
  "tokio",
  "tokio-util",
-]
-
-[[package]]
-name = "strop-paint"
-version = "0.84.0"
-dependencies = [
- "ropey",
- "serde",
- "strop-core",
- "strop-git",
- "strop-grammar",
- "strop-kernel",
- "strop-picker",
- "strop-syntax",
- "strop-workspace",
- "unicode-segmentation",
- "unicode-width 0.2.0",
 ]
 
 [[package]]
@@ -1706,7 +1662,6 @@ dependencies = [
  "strop-lsp",
  "strop-remote",
  "strop-syntax",
- "strop-workspace",
  "tempfile",
 ]
 
@@ -1727,12 +1682,10 @@ dependencies = [
  "serde_json",
  "strop-core",
  "strop-core-io",
- "strop-fs",
  "strop-kernel",
  "strop-picker",
  "strop-remote",
  "strop-syntax",
- "strop-workspace",
  "tempfile",
 ]
 
@@ -1745,17 +1698,9 @@ dependencies = [
  "serde",
  "strop-core",
  "strop-core-io",
- "strop-workspace",
  "tempfile",
  "thiserror",
  "tokio",
-]
-
-[[package]]
-name = "strop-rope-edit"
-version = "0.84.0"
-dependencies = [
- "ropey",
 ]
 
 [[package]]
@@ -1772,13 +1717,10 @@ dependencies = [
  "strop-fs-io",
  "strop-git",
  "strop-git-io",
- "strop-paint",
  "strop-picker",
  "strop-picker-io",
- "strop-trace",
  "strop-trace-io",
  "strop-view",
- "strop-workspace",
  "tauten",
  "tempfile",
  "toml",
@@ -1816,23 +1758,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "strop-trace"
-version = "0.84.0"
-dependencies = [
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
-]
-
-[[package]]
 name = "strop-trace-io"
 version = "0.84.0"
 dependencies = [
  "parking_lot",
  "serde",
  "serde_json",
- "strop-trace",
+ "strop-core",
  "tauten",
  "tempfile",
  "thiserror",
@@ -1853,25 +1785,12 @@ dependencies = [
  "strop-grammar",
  "strop-kernel",
  "strop-lsp",
- "strop-paint",
  "strop-picker",
  "strop-syntax",
- "strop-trace",
- "strop-workspace",
  "tauten",
  "tempfile",
  "unicode-segmentation",
  "vt100",
-]
-
-[[package]]
-name = "strop-workspace"
-version = "0.84.0"
-dependencies = [
- "serde",
- "serde_json",
- "strop-core",
- "thiserror",
 ]
 
 [[package]]

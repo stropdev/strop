@@ -9,8 +9,8 @@
 //! an old session's prepared operation.
 
 use crate::failure;
-use strop_workspace::operation::{FsFailure, FsFailureKind, OperationCapability};
-use strop_workspace::{Filesystem, RemoteEndpoint, ResourceLocation};
+use strop_core::workspace::operation::{FsFailure, FsFailureKind, OperationCapability};
+use strop_core::workspace::{Filesystem, RemoteEndpoint, ResourceLocation};
 
 /// One admitted filesystem namespace, as data — never a client handle.
 /// `Native` is the filesystem of the process running the kernel, the only

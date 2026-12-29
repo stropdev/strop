@@ -8,7 +8,7 @@ use crate::{DiskShard, InventoryRoot, SearchHost, SelectionPolicy, SourceSink, S
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use strop_core::worker::{CancelHandle, Failure};
-use strop_workspace::ResourceLocation;
+use strop_core::workspace::ResourceLocation;
 
 /// One running source backend: the files walk, the workspace symbol walk and
 /// the content search, with the cache they share. A run that arrives while

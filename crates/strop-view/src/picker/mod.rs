@@ -119,7 +119,8 @@ fn buffers_miss(frame: &mut Frame, area: Rect, t: &Tokens, query: &str) {
         lines.push(Line::default());
     }
     let fixed = "  enter  look for  in all files".len();
-    let query = strop_paint::clip::clip_end(query, usize::from(area.width).saturating_sub(fixed));
+    let query =
+        strop_engine::view::clip::clip_end(query, usize::from(area.width).saturating_sub(fixed));
     let hint = if query.is_empty() {
         "  search all files".to_owned()
     } else {
@@ -151,7 +152,7 @@ fn diagnostic_line(t: &Tokens, column: u16, width: u16, message: &str) -> Line<'
 }
 
 pub(crate) fn render_picker(
-    view: &strop_paint::View<'_>,
+    view: &strop_engine::view::View<'_>,
     t: &Tokens,
     frame: &mut Frame,
     placed: &mut Option<(u16, u16)>,
@@ -234,7 +235,7 @@ pub(crate) fn render_picker(
     let row_count = p.rows.len();
     let track_h = usize::from(results.height);
     if results.width > 1
-        && strop_paint::results::display_height(p, track_h.saturating_add(1)) > track_h
+        && strop_engine::view::results::display_height(p, track_h.saturating_add(1)) > track_h
     {
         let track_x = results.x.saturating_add(results.width).saturating_sub(1);
         let thumb = p

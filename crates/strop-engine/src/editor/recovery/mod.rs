@@ -427,10 +427,10 @@ impl Editor {
         let incarnation = self
             .workspaces
             .iter()
-            .find(|(_, context)| context.filesystem == strop_workspace::Filesystem::Local)
+            .find(|(_, context)| context.filesystem == strop_core::workspace::Filesystem::Local)
             .map_or(0, |(_, context)| context.incarnation);
         record::WorkspaceBinding {
-            filesystem: strop_workspace::Filesystem::Local,
+            filesystem: strop_core::workspace::Filesystem::Local,
             root: Some(self.cwd.clone()),
             incarnation,
         }

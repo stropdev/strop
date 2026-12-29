@@ -4,7 +4,7 @@
 use super::{editor, render, tokens, Rect, Terminal, TestBackend};
 use ratatui::style::Modifier;
 use strop_engine::editor::paint_view::bottom_row;
-use strop_paint::{BottomRow, Chip, ChipTone, StatusLine};
+use strop_engine::view::{BottomRow, Chip, ChipTone, StatusLine};
 
 fn ledger() -> StatusLine {
     let e = editor("", Some("/w/src/ledger.rs"));
@@ -165,8 +165,8 @@ fn all_eight_states_at_the_three_design_widths() {
         ];
         for (y, (left, right)) in expected.iter().enumerate() {
             let gap = usize::from(columns)
-                - strop_paint::clip::width(left)
-                - strop_paint::clip::width(right);
+                - strop_engine::view::clip::width(left)
+                - strop_engine::view::clip::width(right);
             let shown: String = crate::row_symbols(grid, y as u16).collect();
             assert_eq!(
                 shown,

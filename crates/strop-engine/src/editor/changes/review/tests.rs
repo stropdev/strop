@@ -2,9 +2,9 @@ use super::super::ChangeProducer;
 use super::*;
 use std::path::PathBuf;
 use strop_core::id::LineIndex;
+use strop_core::workspace::ResourceLocation;
 use strop_core::Buffer;
 use strop_lsp::{PositionEncoding, ServerColumn, ServerEdit, ServerId, ServerPosition};
-use strop_workspace::ResourceLocation;
 
 fn at(line: usize, col: usize) -> ServerPosition {
     ServerPosition {
@@ -50,7 +50,7 @@ fn bind(e: &mut Editor, document: DocumentId) {
             path,
             root: PathBuf::from("/workspace"),
             language: "rust".into(),
-            target: strop_workspace::Filesystem::Local,
+            target: strop_core::workspace::Filesystem::Local,
         },
     );
 }
@@ -538,7 +538,7 @@ fn search_review_rows_survive_heading_and_refusals() {
 
 #[test]
 fn search_review_rail_fits_the_row_budget() {
-    use strop_paint::geometry::LIST_GUTTER;
+    use crate::view::geometry::LIST_GUTTER;
     let (mut editor, _dir) = search_review();
     let doc = editor.current();
     let file = editor.buf().line_of(editor.head());
@@ -555,7 +555,7 @@ fn search_review_rail_fits_the_row_budget() {
 fn review_double_click_selects_text_not_write() {
     use strop_core::frontend_input::{Input, Modifiers, MouseButton, MouseEvent, MouseKind};
     let (mut editor, _dir) = search_review();
-    editor.prepare_view(strop_paint::ViewGeometry {
+    editor.prepare_view(crate::view::ViewGeometry {
         columns: 80,
         rows: 24,
     });

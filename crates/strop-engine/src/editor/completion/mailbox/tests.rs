@@ -43,7 +43,7 @@ fn payload(query: Arc<CompletionQuery>, label: &str) -> CompletionDelivery {
             path: "/mailbox-fixture/source".into(),
             root: "/mailbox-fixture".into(),
             language: "c".into(),
-            target: strop_workspace::Filesystem::Local,
+            target: strop_core::workspace::Filesystem::Local,
             revision: source.revision,
         },
         None,

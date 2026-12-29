@@ -1,7 +1,7 @@
 //! The open picker as the paint model: borrowed state and derived facts.
 
-use strop_paint::geometry::preview_window_shifted;
-use strop_paint::{CellRect, PickerView, PreviewBody, PreviewView, SuggestionsView, TabWidths};
+use crate::view::geometry::preview_window_shifted;
+use crate::view::{CellRect, PickerView, PreviewBody, PreviewView, SuggestionsView};
 
 use crate::editor::{Editor, PreviewSource};
 
@@ -32,7 +32,7 @@ pub(super) fn picker_view(editor: &Editor) -> Option<PickerView<'_>> {
             && glue.picker.replace_input.text().is_empty()
             && glue.review_count().is_some(),
         cwd: editor.cwd(),
-        tab_widths: TabWidths::new(|location| editor.tab_width_for_location(location)),
+        tab_widths: editor.tab_widths(),
         applied_theme: editor.theme(),
         preview: prepared
             .and_then(|prepared| prepared.layout.preview_body())

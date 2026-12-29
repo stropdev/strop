@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use strop_workspace::operation::{FsFailure, FsFailureKind};
+use strop_core::workspace::operation::{FsFailure, FsFailureKind};
 use tauten::cap::{CapError, ReadDir, WriteDir};
 
 /// Narrow directory capabilities passed into `strop-fs-io` from startup.

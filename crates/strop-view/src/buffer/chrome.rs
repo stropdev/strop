@@ -8,7 +8,7 @@ use ratatui::style::{Modifier, Style};
 use ratatui::text::Span;
 use ratatui::Frame;
 
-use strop_paint::{FolderHead, PaneLayout, PaneTitle, ShellHead};
+use strop_engine::view::{FolderHead, PaneLayout, PaneTitle, ShellHead};
 
 use std::fmt::Write as _;
 
@@ -68,7 +68,7 @@ pub(super) fn render_title_rule(
     let label = if retain_authority {
         label.clipped(budget)
     } else {
-        crate::file_name::Label::local(strop_paint::clip::path_suffix(&label.path, budget))
+        crate::file_name::Label::local(strop_engine::view::clip::path_suffix(&label.path, budget))
     };
     let (dir, leaf) = crate::file_name::split(&label.path);
     let border = Style::default().fg(if active { t.muted } else { t.faint });
@@ -218,7 +218,7 @@ fn render_shell_bar(
         .add_modifier(Modifier::BOLD);
     let cmd_ink = Style::default().fg(if active { t.secondary } else { t.muted });
     let badge = if head.elapsed_ms >= 100 {
-        let elapsed = strop_paint::rows::shell::format_elapsed(head.elapsed_ms);
+        let elapsed = strop_engine::view::rows::shell::format_elapsed(head.elapsed_ms);
         match (head.failed, head.exit_code) {
             (false, Some(0) | None) => format!(" exit 0 · {elapsed} "),
             (_, Some(code)) => format!(" exit {code} · {elapsed} "),
@@ -266,7 +266,7 @@ fn render_shell_bar(
         .saturating_sub(tail_reserve)
         .saturating_sub(2);
     if cmd_room >= 3 && !head.command.is_empty() {
-        let cmd = strop_paint::clip::clip_end(&head.command, cmd_room);
+        let cmd = strop_engine::view::clip::clip_end(&head.command, cmd_room);
         push(scratch, &mut used, " ", border);
         push(scratch, &mut used, &cmd, cmd_ink);
     }
@@ -296,7 +296,7 @@ fn render_shell_bar(
 
 /// A static flag's cells.
 fn cells(text: &str) -> usize {
-    strop_paint::clip::width(text)
+    strop_engine::view::clip::width(text)
 }
 
 /// The divider glyph at one cell (plans/0104 §6 rule 3): whether a title
@@ -361,7 +361,7 @@ mod value_tests {
     use ratatui::backend::TestBackend;
     use ratatui::layout::Rect;
     use ratatui::Terminal;
-    use strop_paint::{CellRect, PaneLayout, PaneTitle};
+    use strop_engine::view::{CellRect, PaneLayout, PaneTitle};
 
     use super::*;
     use crate::tokens;

@@ -64,7 +64,7 @@ impl Editor {
 
     pub(crate) fn tab_width_for_location(
         &self,
-        location: &strop_workspace::ResourceLocation,
+        location: &strop_core::workspace::ResourceLocation,
     ) -> usize {
         let Ok(target) = crate::files::FileTarget::from_location(location) else {
             return self.config.tab_size;
@@ -73,6 +73,48 @@ impl Editor {
             .iter()
             .find(|(_, document)| document.matches_target(&target))
             .map_or(self.config.tab_size, |(_, document)| document.indent.tab)
+    }
+
+    pub(crate) fn tab_widths(&self) -> crate::view::TabWidths {
+        let default = self.config.tab_size;
+        let mut overrides = Vec::new();
+        for (_, document) in self.docs.iter() {
+            if document.indent.tab == default {
+                continue;
+            }
+            match &document.source {
+                super::document::DocumentSource::Remote(source) => {
+                    overrides.push((
+                        strop_core::workspace::ResourceLocation::remote(
+                            source.file.endpoint().clone(),
+                            source.file.path().to_path_buf(),
+                        ),
+                        document.indent.tab,
+                    ));
+                }
+                super::document::DocumentSource::Directory(source) => {
+                    overrides.push((source.location.clone(), document.indent.tab));
+                }
+                super::document::DocumentSource::File => {
+                    if let Some(path) = document.buf().path.as_deref() {
+                        overrides.push((
+                            strop_core::workspace::ResourceLocation::local(path.to_path_buf()),
+                            document.indent.tab,
+                        ));
+                    }
+                    if let Some(id) = document.buf().file_identity() {
+                        if document.buf().path.as_deref() != Some(id) {
+                            overrides.push((
+                                strop_core::workspace::ResourceLocation::local(id.to_path_buf()),
+                                document.indent.tab,
+                            ));
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        crate::view::TabWidths::new(default, overrides)
     }
 
     fn indent_target_at(

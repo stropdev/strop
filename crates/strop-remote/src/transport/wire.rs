@@ -5,7 +5,7 @@
 //! No path is ever interpreted by a shell.
 use super::error::{Fault, RemoteFailureKind, RemoteStage};
 use std::path::{Path, PathBuf};
-use strop_workspace::addr::uri::path_bytes;
+use strop_core::workspace::addr::uri::path_bytes;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
 #[path = "wire_files.rs"]
@@ -434,7 +434,7 @@ fn parse_attrs(reply: &mut Decoder<'_>) -> Result<Attrs, Fault> {
 /// Entry and expansion results are native bytes; platforms without byte
 /// filenames get strict UTF-8, never a lossy stand-in.
 fn native_name(bytes: &[u8]) -> Result<PathBuf, Fault> {
-    strop_workspace::addr::uri::bytes_to_path(bytes.to_vec())
+    strop_core::workspace::addr::uri::bytes_to_path(bytes.to_vec())
         .map_err(|error| protocol(RemoteStage::Transfer, error.to_string()))
 }
 

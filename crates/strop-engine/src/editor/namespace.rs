@@ -3,12 +3,12 @@
 //! operations over the endpoint's SFTP session ([`remote::RemoteKernel`]).
 
 use strop_core::worker::CancelToken;
-use strop_fs_io::batch::PreparedBatch;
-use strop_fs_io::Environment;
-use strop_workspace::operation::{
+use strop_core::workspace::operation::{
     FsFailure, FsFailureKind, OperationIntent, StepOutcome, StepReceipt, VerifiedOutcome,
 };
-use strop_workspace::{EntryKind, Filesystem, ResourceLocation};
+use strop_core::workspace::{EntryKind, Filesystem, ResourceLocation};
+use strop_fs_io::batch::PreparedBatch;
+use strop_fs_io::Environment;
 
 mod local;
 mod remote;
@@ -38,7 +38,7 @@ pub(crate) fn entry_kind(kind: strop_remote::RemoteEntryKind) -> EntryKind {
 /// listing rode an owned remote connection. The lease is client state; the
 /// kernel never holds transport handles.
 pub(crate) struct Listed {
-    pub directory: strop_fs::ListedDirectory,
+    pub directory: strop_core::fs::ListedDirectory,
     pub connection: Option<strop_remote::ConnectionLease>,
 }
 
@@ -59,14 +59,16 @@ pub(crate) fn list(
         Filesystem::Local => {
             let snapshot = local.list(token, location)?;
             Ok(Listed {
-                directory: strop_fs::ListedDirectory { snapshot },
+                directory: strop_core::fs::ListedDirectory { snapshot },
                 connection: None,
             })
         }
         Filesystem::Remote(endpoint) => {
-            let file =
-                strop_workspace::RemoteFile::from_path(endpoint.clone(), location.path.clone())
-                    .map_err(|error| failure(FsFailureKind::InvalidPath, error.to_string()))?;
+            let file = strop_core::workspace::RemoteFile::from_path(
+                endpoint.clone(),
+                location.path.clone(),
+            )
+            .map_err(|error| failure(FsFailureKind::InvalidPath, error.to_string()))?;
             let listed = client.list(&file.into(), token).map_err(|error| {
                 failure(
                     if error.is_cancellation() {
@@ -106,12 +108,12 @@ pub(crate) fn from_remote(
                 failure(FsFailureKind::Protocol, "remote child has no native name")
             })?;
         let kind = entry_kind(entry.kind);
-        entries.push(strop_fs::ObservedEntry {
+        entries.push(strop_core::fs::ObservedEntry {
             name: name.to_owned(),
             kind,
             size: entry.size,
             permissions: entry.permissions.map(|permissions| {
-                strop_workspace::Permissions::from_mode(u32::from(permissions.bits()))
+                strop_core::workspace::Permissions::from_mode(u32::from(permissions.bits()))
             }),
         });
     }

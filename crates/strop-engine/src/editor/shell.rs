@@ -108,15 +108,17 @@ impl Editor {
             crate::editor::privacy::EffectFamily::Process,
             crate::editor::privacy::EffectTarget::Local,
         );
-        strop_trace_io::record_with(strop_trace::EventKind::JobStarted, || match class.capture {
-            strop_trace::ContentPolicy::Full => serde_json::json!({
-                "service":"shell","request":request.get(),
-                "command":cmd,"cwd":self.cwd.to_string_lossy(),
-            }),
-            strop_trace::ContentPolicy::Metadata => serde_json::json!({
-                "service":"shell","request":request.get(),
-                "command_bytes":cmd.len(),"cwd":self.cwd.to_string_lossy(),
-            }),
+        strop_trace_io::record_with(strop_core::trace::EventKind::JobStarted, || {
+            match class.capture {
+                strop_core::trace::ContentPolicy::Full => serde_json::json!({
+                    "service":"shell","request":request.get(),
+                    "command":cmd,"cwd":self.cwd.to_string_lossy(),
+                }),
+                strop_core::trace::ContentPolicy::Metadata => serde_json::json!({
+                    "service":"shell","request":request.get(),
+                    "command_bytes":cmd.len(),"cwd":self.cwd.to_string_lossy(),
+                }),
+            }
         });
         self.shell.focus = Some(request);
         self.shell
@@ -180,15 +182,17 @@ impl Editor {
             crate::editor::privacy::EffectFamily::Process,
             crate::editor::privacy::EffectTarget::Local,
         );
-        strop_trace_io::record_with(strop_trace::EventKind::JobStarted, || match class.capture {
-            strop_trace::ContentPolicy::Full => serde_json::json!({
-                "service":"pipe","request":request.get(),"command":cmd,
-                "start_byte":s,"end_byte":e,"revision":revision.get(),
-            }),
-            strop_trace::ContentPolicy::Metadata => serde_json::json!({
-                "service":"pipe","request":request.get(),"command_bytes":cmd.len(),
-                "start_byte":s,"end_byte":e,"revision":revision.get(),
-            }),
+        strop_trace_io::record_with(strop_core::trace::EventKind::JobStarted, || {
+            match class.capture {
+                strop_core::trace::ContentPolicy::Full => serde_json::json!({
+                    "service":"pipe","request":request.get(),"command":cmd,
+                    "start_byte":s,"end_byte":e,"revision":revision.get(),
+                }),
+                strop_core::trace::ContentPolicy::Metadata => serde_json::json!({
+                    "service":"pipe","request":request.get(),"command_bytes":cmd.len(),
+                    "start_byte":s,"end_byte":e,"revision":revision.get(),
+                }),
+            }
         });
         self.message = format!("| {cmd} …");
         let input = intent.original.clone();
@@ -249,15 +253,17 @@ impl Editor {
             crate::editor::privacy::EffectFamily::Process,
             crate::editor::privacy::EffectTarget::Local,
         );
-        strop_trace_io::record_with(strop_trace::EventKind::JobStarted, || match class.capture {
-            strop_trace::ContentPolicy::Full => serde_json::json!({
-                "service":"read","request":request.get(),"command":cmd,
-                "at_byte":at,"revision":revision.get(),
-            }),
-            strop_trace::ContentPolicy::Metadata => serde_json::json!({
-                "service":"read","request":request.get(),"command_bytes":cmd.len(),
-                "at_byte":at,"revision":revision.get(),
-            }),
+        strop_trace_io::record_with(strop_core::trace::EventKind::JobStarted, || {
+            match class.capture {
+                strop_core::trace::ContentPolicy::Full => serde_json::json!({
+                    "service":"read","request":request.get(),"command":cmd,
+                    "at_byte":at,"revision":revision.get(),
+                }),
+                strop_core::trace::ContentPolicy::Metadata => serde_json::json!({
+                    "service":"read","request":request.get(),"command_bytes":cmd.len(),
+                    "at_byte":at,"revision":revision.get(),
+                }),
+            }
         });
         self.message = format!(":r !{cmd} …");
         self.launch_shell(intent, None, issued);
@@ -357,7 +363,7 @@ impl Editor {
             .buf()
             .slice_string(strop_core::Range::charwise(line_start, line_end));
         let rel_byte = head.saturating_sub(line_start);
-        let Some(target) = strop_paint::rows::shell::target_at_byte(&line, rel_byte) else {
+        let Some(target) = crate::view::rows::shell::target_at_byte(&line, rel_byte) else {
             self.message = "no file:line target on this line".into();
             return true;
         };

@@ -3,7 +3,7 @@
 use super::{persistence, SessionError};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
-use strop_workspace::RemoteFile;
+use strop_core::workspace::RemoteFile;
 
 pub(crate) const RETAINED: usize = 32;
 

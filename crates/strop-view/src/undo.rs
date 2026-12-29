@@ -1,5 +1,5 @@
 //! The undo-tree browser (`Space u`, #1049, #1067): A2 list-with-preview
-//! above the bottom key row. Pure paint over `strop_paint::UndoView`.
+//! above the bottom key row. Pure paint over `strop_engine::view::UndoView`.
 
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};
@@ -8,9 +8,9 @@ use ratatui::widgets::{Block, Clear, Paragraph};
 use ratatui::Frame;
 use strop_core::history::{age, Distance, RevisionRow};
 use strop_core::layout::printable_text;
-use strop_paint::clip::{clip_end, width};
-use strop_paint::geometry::Side;
-use strop_paint::{EchoView, UndoDiffKind, UndoDiffLine, UndoDiffPreview, UndoView};
+use strop_engine::view::clip::{clip_end, width};
+use strop_engine::view::geometry::Side;
+use strop_engine::view::{EchoView, UndoDiffKind, UndoDiffLine, UndoDiffPreview, UndoView};
 
 use crate::card::row_marker;
 use crate::file_name::{self, Label};
@@ -622,8 +622,8 @@ mod tests {
     use ratatui::backend::TestBackend;
     use ratatui::Terminal;
     use strop_core::theme::ThemeId;
-    use strop_paint::geometry::prepare_undo;
-    use strop_paint::ViewGeometry;
+    use strop_engine::view::geometry::prepare_undo;
+    use strop_engine::view::ViewGeometry;
 
     fn sample_rows(with_times: bool) -> Vec<RevisionRow> {
         let at = |t| with_times.then_some(t);

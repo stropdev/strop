@@ -190,7 +190,7 @@ fn verify_observed(
         synchronize(operation, target, destination.as_ref(), token)?;
     }
     Ok(if intended {
-        VerifiedOutcome::Committed(Box::new(strop_workspace::operation::VerifiedChange {
+        VerifiedOutcome::Committed(Box::new(strop_core::workspace::operation::VerifiedChange {
             source_after: source,
             destination_after: destination,
         }))

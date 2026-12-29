@@ -1,8 +1,8 @@
 //! The mouse over an open picker: rows, double click, wheel.
 
+use crate::view::ViewGeometry;
 use strop_core::frontend_input::{Input, Modifiers, MouseButton, MouseEvent, MouseKind, Wheel};
 use strop_core::Buffer;
-use strop_paint::ViewGeometry;
 
 use crate::editor::Editor;
 
@@ -45,7 +45,7 @@ fn selected(editor: &Editor) -> usize {
     editor.picker.as_ref().unwrap().picker.selected
 }
 
-fn results(editor: &Editor) -> strop_paint::CellRect {
+fn results(editor: &Editor) -> crate::view::CellRect {
     editor.prepared_view().picker.expect("a list").layout.list
 }
 

@@ -520,7 +520,7 @@ fn tab_pages_survive_the_seed_and_a_dead_parked_document_is_refused() {
     // the seed boundary precedes services; switching tab pages started
     // git discovery, which is not what is under test here
     e.git_discovery = strop_core::worker::Load::Idle;
-    let tape = || std::rc::Rc::new(strop_trace::replay::Tape::replay(Vec::new()));
+    let tape = || std::rc::Rc::new(strop_core::trace::replay::Tape::replay(Vec::new()));
     let replayed = Seed::capture(&e).unwrap().into_editor(tape()).unwrap();
     assert_eq!(
         serde_json::to_value(&replayed.tabs).unwrap(),
@@ -607,7 +607,7 @@ fn a_pane_keeps_its_id_through_splits_closes_and_tab_moves() {
 #[test]
 fn the_view_focus_carries_the_driven_panes_id() {
     use crate::editor::paint_view::view;
-    use strop_paint::ViewGeometry;
+    use crate::view::ViewGeometry;
     let geometry = ViewGeometry {
         columns: 60,
         rows: 12,

@@ -159,7 +159,7 @@ fn long_file_paths_keep_basename_and_preview_identity_visible() {
 /// The results-list track column for the open kind, read from the same
 /// layout the paint uses so both agree on the reserved column.
 fn track_column(editor: &mut Editor, width: u16, height: u16) -> (u16, std::ops::Range<u16>) {
-    editor.prepare_view(strop_paint::ViewGeometry {
+    editor.prepare_view(strop_engine::view::ViewGeometry {
         columns: width,
         rows: height,
     });
@@ -205,7 +205,7 @@ fn symbol_fixture(path: &std::path::Path, n: usize) -> strop_picker::Item {
         badge: Some("fn".into()),
         text: format!("dispatch_{n}  container.rs · :{n}"),
         payload: strop_picker::Payload::Grep {
-            location: strop_workspace::ResourceLocation::local(path.to_path_buf()),
+            location: strop_core::workspace::ResourceLocation::local(path.to_path_buf()),
             line: 1,
             col: 1,
             match_len: 0,

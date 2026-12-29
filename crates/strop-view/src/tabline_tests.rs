@@ -6,8 +6,8 @@ use ratatui::Terminal;
 use strop_core::Buffer;
 
 use crate::editor::Editor;
-use strop_paint::clip::width;
-use strop_paint::tabline::{fit, runs, Tab};
+use strop_engine::view::clip::width;
+use strop_engine::view::tabline::{fit, runs, Tab};
 
 fn tab(number: usize, name: &str, more: usize, unsaved: bool) -> Tab {
     Tab::new(number.to_string(), name.to_owned(), more, unsaved)
@@ -103,7 +103,7 @@ fn the_rows_of_the_plan() {
 }
 
 /// The kernel proves the current label always shows and the row fits
-/// (`strop_paint::tabline_fit`, property-tested); these boundary cases check
+/// (`strop_engine::view::tabline_fit`, property-tested); these boundary cases check
 /// the painted row against it: one tab page, a row narrower than the
 /// current label, a row exactly as wide as the whole labels and one cell
 /// short of it, and wide names that cut at a cell boundary.
@@ -226,7 +226,7 @@ fn the_tab_line_takes_the_top_row_from_the_panes() {
 /// The row paints from a `TabLine` alone: no `Editor` is built.
 #[test]
 fn the_row_paints_from_a_value_without_an_editor() {
-    use strop_paint::{TabEntry, TabLine};
+    use strop_engine::view::{TabEntry, TabLine};
     let entry = |number, name: &str| TabEntry {
         number,
         name: name.to_owned(),
@@ -248,10 +248,10 @@ fn the_row_paints_from_a_value_without_an_editor() {
 /// The hit map of a row, one character per cell: the tab page's number for a
 /// label, `.` for an arrow or the band past the labels.
 fn hit_map(tabs: &[Tab], current: usize, columns: usize) -> String {
-    let line = strop_paint::TabLine {
+    let line = strop_engine::view::TabLine {
         tabs: tabs
             .iter()
-            .map(|tab| strop_paint::TabEntry {
+            .map(|tab| strop_engine::view::TabEntry {
                 number: tab.number.parse().unwrap(),
                 name: tab.name.clone(),
                 more: tab.more,
@@ -262,7 +262,7 @@ fn hit_map(tabs: &[Tab], current: usize, columns: usize) -> String {
     };
     (0..columns)
         .map(|column| {
-            strop_paint::tabline::tab_at(&line, columns, column).map_or('.', |tab| {
+            strop_engine::view::tabline::tab_at(&line, columns, column).map_or('.', |tab| {
                 char::from_digit(u32::try_from(tab + 1).unwrap(), 10).unwrap()
             })
         })

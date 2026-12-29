@@ -187,7 +187,7 @@ pub(crate) struct FrameFacts {
     /// The window should route keys to a text field.
     pub text_input: bool,
     /// The driven pane's document and revision.
-    pub active: Option<strop_paint::ActivePane>,
+    pub active: Option<strop_engine::view::ActivePane>,
 }
 
 /// [`observe_frame`], leaving the frame's facts in `facts`.
@@ -210,7 +210,7 @@ pub(crate) fn observe_frame_facts(
         editor.recorded_action(action, editor.tape().sample_tick())?;
     } else {
         // The frame's one `View`: prepared for this geometry, built once, painted.
-        editor.prepare_view(strop_paint::ViewGeometry {
+        editor.prepare_view(strop_engine::view::ViewGeometry {
             columns: area.width,
             rows: area.height,
         });
@@ -254,7 +254,7 @@ mod tests {
     use crate::editor::test_support::remote::io_editor;
     use crate::editor::trace::seed::Seed;
     use ratatui::backend::TestBackend;
-    use strop_trace::replay::Node;
+    use strop_core::trace::replay::Node;
 
     fn recorded_frame() -> Vec<Node> {
         let mut editor = io_editor("hello\n");

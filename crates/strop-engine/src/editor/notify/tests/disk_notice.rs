@@ -3,7 +3,7 @@
 //! `:explain`, `:e!` / `:w!`, and background-buffer isolation.
 use super::*;
 use crate::editor::paint_view::echo_view;
-use strop_paint::EchoKind;
+use crate::view::EchoKind;
 
 fn hint_specs(editor: &Editor) -> Vec<(&'static str, String, u8)> {
     echo_view(editor)

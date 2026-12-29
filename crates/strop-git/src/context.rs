@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use strop_workspace::RemoteEndpoint;
+use strop_core::workspace::RemoteEndpoint;
 
 use crate::target::RepoTarget;
 
@@ -21,8 +21,8 @@ pub enum GitError {
     Unmerged,
 }
 
-impl From<strop_workspace::operation::FsFailure> for GitError {
-    fn from(failure: strop_workspace::operation::FsFailure) -> Self {
+impl From<strop_core::workspace::operation::FsFailure> for GitError {
+    fn from(failure: strop_core::workspace::operation::FsFailure) -> Self {
         Self::Native(failure.to_string())
     }
 }

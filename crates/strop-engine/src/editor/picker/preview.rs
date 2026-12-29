@@ -43,7 +43,7 @@ pub(super) struct WitnessCheck {
     item: usize,
     dataset: u64,
     document: Option<(strop_core::id::DocumentId, strop_core::id::BufferRevision)>,
-    path: Option<strop_workspace::ResourceLocation>,
+    path: Option<strop_core::workspace::ResourceLocation>,
     range: Option<strop_core::Range>,
 }
 
@@ -67,12 +67,12 @@ impl WitnessCheck {
 /// effects. `resource` is the location the selection reads, when it
 /// reads one: in-flight reads of any other location are superseded.
 struct PreviewPlan {
-    resource: Option<strop_workspace::ResourceLocation>,
+    resource: Option<strop_core::workspace::ResourceLocation>,
     preview: Option<(PreviewTitle, Option<usize>, PreviewSource)>,
 }
 
 impl Editor {
-    pub(super) fn selected_preview_path(&self) -> Option<strop_workspace::ResourceLocation> {
+    pub(super) fn selected_preview_path(&self) -> Option<strop_core::workspace::ResourceLocation> {
         let item = self.picker.as_ref()?.picker.current()?;
         self.preview_item_source(item).map(|(path, _)| path)
     }
@@ -122,8 +122,8 @@ impl Editor {
         };
         // the shifted window's start is kept on the source, so the shift
         // never grows past it
-        let top = strop_paint::geometry::preview_window(&rope, focus, visible).start;
-        let last = strop_paint::geometry::preview_source_lines(&rope).saturating_sub(1);
+        let top = crate::view::geometry::preview_window(&rope, focus, visible).start;
+        let last = crate::view::geometry::preview_source_lines(&rope).saturating_sub(1);
         let lowest = isize::try_from(top).map_or(isize::MIN, isize::saturating_neg);
         let highest = isize::try_from(last.saturating_sub(top)).unwrap_or(isize::MAX);
         let step = isize::try_from(lines).unwrap_or(isize::MAX);
@@ -238,7 +238,7 @@ impl Editor {
 
     /// The cache serves only a preview this picker instance owns (0050):
     /// a respawned search never paints the previous instance's rows.
-    fn preview_load_ready(&self, full: &strop_workspace::ResourceLocation) -> bool {
+    fn preview_load_ready(&self, full: &strop_core::workspace::ResourceLocation) -> bool {
         let Some(picker) = self.picker.as_ref().map(|glue| glue.id) else {
             return false;
         };
@@ -258,7 +258,7 @@ impl Editor {
     fn preview_item_source(
         &self,
         item: &strop_picker::Item,
-    ) -> Option<(strop_workspace::ResourceLocation, Option<usize>)> {
+    ) -> Option<(strop_core::workspace::ResourceLocation, Option<usize>)> {
         match &item.payload {
             Payload::WorkspaceRoot(_)
             | Payload::RemoteDirectory(_)
@@ -277,7 +277,7 @@ impl Editor {
                 ))
             }
             Payload::File(path) => Some((
-                strop_workspace::ResourceLocation::local(self.picker_path(path)),
+                strop_core::workspace::ResourceLocation::local(self.picker_path(path)),
                 None,
             )),
             Payload::Grep { location, line, .. } => Some((location.clone(), Some(*line))),
@@ -290,7 +290,7 @@ impl Editor {
                 line,
                 ..
             } => Some((
-                strop_workspace::ResourceLocation::remote(endpoint.clone(), path.clone()),
+                strop_core::workspace::ResourceLocation::remote(endpoint.clone(), path.clone()),
                 Some(*line),
             )),
         }
@@ -438,7 +438,7 @@ fn document_title(doc: &crate::editor::Document, cwd: &Path) -> PreviewTitle {
     }
     match doc.buf().path.as_deref() {
         Some(path) if matches!(&doc.source, crate::editor::DocumentSource::File) => {
-            PreviewTitle::local(strop_workspace::directory::display_path(path))
+            PreviewTitle::local(strop_core::workspace::directory::display_path(path))
         }
         _ => PreviewTitle::local(doc.label(cwd)),
     }
@@ -448,7 +448,7 @@ impl Editor {
     fn cancel_other_previews(
         &mut self,
         picker: super::PickerId,
-        current: Option<&strop_workspace::ResourceLocation>,
+        current: Option<&strop_core::workspace::ResourceLocation>,
     ) {
         let stale: Vec<_> = self
             .preview_loads
@@ -469,7 +469,7 @@ impl Editor {
     /// True when the preview is cached. Otherwise registers an owned
     /// request for this picker instance (cancelling any stale one) and
     /// launches the bounded read; the next tick picks the result up.
-    fn preview_ready(&mut self, path: &strop_workspace::ResourceLocation) -> bool {
+    fn preview_ready(&mut self, path: &strop_core::workspace::ResourceLocation) -> bool {
         let Some(picker) = self.picker.as_ref().map(|glue| glue.id) else {
             return false;
         };
@@ -514,7 +514,7 @@ impl Editor {
                 key: key.clone(),
             }),
         );
-        strop_trace_io::record_with(strop_trace::EventKind::JobStarted, || {
+        strop_trace_io::record_with(strop_core::trace::EventKind::JobStarted, || {
             serde_json::json!({
                 "service":"preview","request":request.get(),
                 "picker":picker.0.get(),"location":path,
@@ -632,7 +632,7 @@ impl Port for LocalPort {
 }
 
 fn read_resource_preview(
-    location: &strop_workspace::ResourceLocation,
+    location: &strop_core::workspace::ResourceLocation,
     client: &strop_remote::RemoteClient,
     token: &worker::CancelToken,
 ) -> Outcome<PreparedPreview> {
@@ -659,19 +659,21 @@ fn read_resource_preview(
 /// read goes through the port, which keeps the cap even if the file grows
 /// after it was opened.
 pub(crate) fn read_preview(path: &Path, token: &worker::CancelToken) -> Outcome<PreparedPreview> {
-    let location = strop_workspace::ResourceLocation::local(path.to_path_buf());
+    let location = strop_core::workspace::ResourceLocation::local(path.to_path_buf());
     let local = crate::editor::namespace::LocalFs::default();
-    match local.read(token, &location, strop_fs::Limits::PREVIEW) {
+    match local.read(token, &location, strop_core::fs::Limits::PREVIEW) {
         Ok(Some(read)) => Outcome::Success(PreparedPreview { rope: read.rope }),
         // ENOENT: a path that vanished reads as the OS says it, as before
         Ok(None) => Outcome::failed(
             FailureKind::Io,
             std::io::Error::from_raw_os_error(2).to_string(),
         ),
-        Err(error) if error.kind == strop_workspace::operation::FsFailureKind::Cancelled => {
+        Err(error) if error.kind == strop_core::workspace::operation::FsFailureKind::Cancelled => {
             Outcome::Cancelled(CancelReason::Superseded)
         }
-        Err(error) if error.kind == strop_workspace::operation::FsFailureKind::Unsupported => {
+        Err(error)
+            if error.kind == strop_core::workspace::operation::FsFailureKind::Unsupported =>
+        {
             Outcome::failed(FailureKind::Unavailable, error.detail)
         }
         Err(error) => Outcome::failed(FailureKind::Io, error.to_string()),

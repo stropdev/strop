@@ -1,8 +1,8 @@
 //! Double click in a list buffer, Alt-click and Ctrl-click.
 
+use crate::view::ViewGeometry;
 use strop_core::frontend_input::{Input, Modifiers, MouseButton, MouseEvent, MouseKind};
 use strop_core::Buffer;
-use strop_paint::ViewGeometry;
 
 use crate::editor::{Editor, Mode};
 

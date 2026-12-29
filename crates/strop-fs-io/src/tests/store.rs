@@ -6,7 +6,7 @@ use super::*;
 /// conditional policy.
 fn store_intent(
     destination: &Path,
-    baseline: Option<strop_workspace::FileTime>,
+    baseline: Option<strop_core::workspace::FileTime>,
     force: bool,
     expect_absent: bool,
     content: &[u8],
@@ -30,7 +30,7 @@ fn store_intent(
     }
 }
 
-fn modified(path: &Path) -> Option<strop_workspace::FileTime> {
+fn modified(path: &Path) -> Option<strop_core::workspace::FileTime> {
     observation::metadata(&std::fs::symlink_metadata(path).unwrap()).modified
 }
 
@@ -1001,7 +1001,7 @@ fn a_receiptless_store_verifies_only_when_every_preserved_field_of_the_before_st
         assert!(matches!(verdict(&lost), VerifiedOutcome::Committed(_)));
         // The same receipt with one field of its before-state missing, or different:
         // the bytes at the name no longer prove this save landed.
-        type Change = fn(&mut strop_workspace::Observation);
+        type Change = fn(&mut strop_core::workspace::Observation);
         let broken: [(&str, Change); 10] = [
             ("no permissions", |value| value.permissions = None),
             ("no uid", |value| value.uid = None),
@@ -1009,7 +1009,7 @@ fn a_receiptless_store_verifies_only_when_every_preserved_field_of_the_before_st
             ("no modified", |value| value.modified = None),
             ("no attributes", |value| value.attributes = None),
             ("other permissions", |value| {
-                value.permissions = strop_workspace::Permissions::new(0o111).ok();
+                value.permissions = strop_core::workspace::Permissions::new(0o111).ok();
             }),
             ("other uid", |value| {
                 value.uid = value.uid.map(|uid| uid + 1)
@@ -1018,7 +1018,7 @@ fn a_receiptless_store_verifies_only_when_every_preserved_field_of_the_before_st
                 value.gid = value.gid.map(|gid| gid + 1)
             }),
             ("other modified", |value| {
-                value.modified = Some(strop_workspace::FileTime {
+                value.modified = Some(strop_core::workspace::FileTime {
                     seconds: 1,
                     nanos: 0,
                 });

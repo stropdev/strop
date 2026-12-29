@@ -1,6 +1,6 @@
 //! `:remote` chooses a typed remote intent; transport work stays on jobs.
 use super::{Editor, RemoteControl};
-use strop_workspace::RemoteEndpoint;
+use strop_core::workspace::RemoteEndpoint;
 
 impl Editor {
     pub(crate) fn run_remote_ex(&mut self, command: &str, argument: &str) -> bool {

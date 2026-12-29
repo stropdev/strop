@@ -52,7 +52,8 @@ impl Editor {
             text.push_str(&format!(
                 "\n  document save: {} — {}",
                 attempt.receipt.operation.intent.kind.label(),
-                strop_workspace::ResourceLocation::local(attempt.write_target.clone()).label()
+                strop_core::workspace::ResourceLocation::local(attempt.write_target.clone())
+                    .label()
             ));
         }
         for record in self.feedback.unresolved() {

@@ -1,7 +1,7 @@
 use crate::editor::Editor;
+use crate::view::geometry::{PreparedPicker, Side};
+use crate::view::{CellRect, ViewGeometry};
 use strop_core::Buffer;
-use strop_paint::geometry::{PreparedPicker, Side};
-use strop_paint::{CellRect, ViewGeometry};
 use strop_picker::{Item, Kind, Payload};
 
 fn prepare(editor: &mut Editor, columns: u16, rows: u16) -> PreparedPicker {
@@ -150,11 +150,11 @@ fn selection_survives_resize_and_scroll() {
             if layout.list.height == 0 {
                 assert_eq!(p.scroll_top, previous);
             } else {
-                let lines = strop_paint::results::lines(p, usize::from(layout.list.height));
+                let lines = crate::view::results::lines(p, usize::from(layout.list.height));
                 assert!(
                     lines
                         .iter()
-                        .any(|line| line.row == 20 && line.part == strop_paint::results::Part::Row),
+                        .any(|line| line.row == 20 && line.part == crate::view::results::Part::Row),
                     "{layout:?} {lines:?}"
                 );
             }

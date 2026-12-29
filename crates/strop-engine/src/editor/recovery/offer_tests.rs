@@ -81,7 +81,7 @@ fn opening_a_file_with_a_draft_offers_it_and_recover_is_one_undo() {
     assert!(!offer.source_changed, "{offer:?}");
     assert_eq!(
         offer.comparison,
-        strop_paint::DraftComparison::Lines {
+        crate::view::DraftComparison::Lines {
             added: 1,
             removed: 1
         }
@@ -193,7 +193,7 @@ fn a_revision_change_invalidates_both_the_counts_and_the_recover_choice() {
     e.wait_io().unwrap();
     assert_eq!(
         e.recovery_offer().unwrap().comparison,
-        strop_paint::DraftComparison::Unavailable
+        crate::view::DraftComparison::Unavailable
     );
     e.feed_text("r");
     assert_eq!(e.buf().text(), "new original\n");
@@ -204,7 +204,7 @@ fn a_revision_change_invalidates_both_the_counts_and_the_recover_choice() {
 
 #[test]
 fn a_queued_comparison_cannot_answer_a_later_offer() {
-    use strop_paint::DraftComparison;
+    use crate::view::DraftComparison;
     let fixture = fixture();
     let file = fixture.write("one.txt", "old\n");
     let mut e = Editor::new_in(Buffer::from_text(""), fixture.cwd.clone());
@@ -244,8 +244,8 @@ fn a_queued_comparison_cannot_answer_a_later_offer() {
 fn offer_age_and_comparison_replay_after_the_checkpoint_is_gone() {
     use crate::editor::events::Completion;
     use crate::editor::trace::{drive::Action, seed::Seed, tests::replay_nodes};
+    use strop_core::trace::replay::{Tape, Tick};
     use strop_core::worker::Outcome;
-    use strop_trace::replay::{Tape, Tick};
     let fixture = fixture();
     let file = fixture.crashed_draft();
     let stored = store::load(&store::checkpoint_path(&fixture.state, &fixture.cwd))
@@ -307,7 +307,7 @@ fn offer_age_and_comparison_replay_after_the_checkpoint_is_gone() {
     assert_eq!(offered.saved, "3m ago");
     assert_eq!(
         offered.comparison,
-        strop_paint::DraftComparison::Lines {
+        crate::view::DraftComparison::Lines {
             added: 1,
             removed: 1
         }

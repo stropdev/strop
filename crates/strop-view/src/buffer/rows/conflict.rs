@@ -8,7 +8,7 @@ use ratatui::text::Span;
 use super::owner::Row;
 use crate::block::Painted;
 use crate::style::Tokens;
-use strop_paint::ConflictRow;
+use strop_engine::view::ConflictRow;
 
 /// Paint conflict markers and side grounds over an ordinary file row.
 pub(super) fn apply(

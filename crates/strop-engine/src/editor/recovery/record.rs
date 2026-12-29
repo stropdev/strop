@@ -82,7 +82,7 @@ pub struct DraftRecord {
 /// captured under (0042's registry identity + incarnation).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WorkspaceBinding {
-    pub filesystem: strop_workspace::Filesystem,
+    pub filesystem: strop_core::workspace::Filesystem,
     #[serde(with = "strop_core::path_serde::option")]
     pub root: Option<PathBuf>,
     /// The registry incarnation (binding epoch) at capture.

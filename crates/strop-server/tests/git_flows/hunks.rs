@@ -4,7 +4,7 @@ use strop_core::frontend_input::Key;
 use strop_engine::editor::test_support::git::{pump_hunks, settle};
 use strop_engine::editor::Editor;
 use strop_engine::editor::Surface;
-use strop_paint::hunks::Sign;
+use strop_engine::view::hunks::Sign;
 
 /// A git repo with one committed file, edited in-memory.
 fn fixture() -> (tempfile::TempDir, Editor) {

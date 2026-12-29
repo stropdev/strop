@@ -85,7 +85,7 @@ fn twin(seed: u64) -> Twin {
                 badge: None,
                 text: format!("f{file}:{line}"),
                 payload: Payload::Grep {
-                    location: strop_workspace::ResourceLocation::local(path.clone()),
+                    location: strop_core::workspace::ResourceLocation::local(path.clone()),
                     line,
                     col: 1,
                     match_len: 4,

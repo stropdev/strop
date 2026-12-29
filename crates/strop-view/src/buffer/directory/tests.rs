@@ -2,8 +2,10 @@ use super::*;
 use crate::editor::{Directory, Editor};
 use ratatui::{backend::TestBackend, buffer::Buffer as Grid, Terminal};
 use strop_core::id::LineIndex;
-use strop_workspace::ListingState;
-use strop_workspace::{DirectoryEntry, DirectorySnapshot, EntryName, FileTime, ResourceLocation};
+use strop_core::workspace::ListingState;
+use strop_core::workspace::{
+    DirectoryEntry, DirectorySnapshot, EntryName, FileTime, ResourceLocation,
+};
 
 const HOUR: i64 = 3600;
 const DAY: i64 = 24 * HOUR;

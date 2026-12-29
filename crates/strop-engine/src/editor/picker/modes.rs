@@ -3,9 +3,9 @@
 //! status row is built from the same state the source request reads, so
 //! the row cannot disagree with the search.
 
+use strop_core::workspace::ResourceLocation;
 use strop_picker::query::{SearchModes, SearchQuery};
 use strop_picker::{Kind, SelectionPolicy};
-use strop_workspace::ResourceLocation;
 
 /// What one Alt chord flips.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

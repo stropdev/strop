@@ -3,8 +3,8 @@ use std::ffi::{OsStr, OsString};
 use std::path::PathBuf;
 
 use strop_core::id::LineIndex;
+use strop_core::workspace::RemoteLocation;
 use strop_engine::files::FileTarget;
-use strop_workspace::RemoteLocation;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FileLocation {
@@ -17,7 +17,7 @@ pub enum LocationError {
     InvalidLine,
     MissingPath,
     DuplicateLine,
-    Remote(strop_workspace::AddressError),
+    Remote(strop_core::workspace::AddressError),
 }
 
 impl std::fmt::Display for LocationError {

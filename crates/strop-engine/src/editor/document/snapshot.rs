@@ -52,7 +52,7 @@ impl Editor {
                 .draft
                 .as_mut()
                 .ok_or(SnapshotError::DraftScopeChanged)?;
-            draft.latest = Some(strop_workspace::DirectorySnapshot {
+            draft.latest = Some(strop_core::workspace::DirectorySnapshot {
                 location: fresh.location.clone(),
                 entries: fresh.entries.clone(),
                 state: fresh.state.clone(),

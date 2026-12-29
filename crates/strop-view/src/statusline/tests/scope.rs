@@ -8,7 +8,7 @@ use super::super::Modeline;
 use super::{editor, grid, row};
 use crate::editor::Editor;
 use crate::tokens;
-use strop_paint::clip::width;
+use strop_engine::view::clip::width;
 
 /// A small Rust file: an impl with two methods, a free function, and a
 /// method three levels deep (`tests › impl Fixture ›
@@ -208,7 +208,7 @@ fn the_row_fits_every_width_with_a_43_cell_breadcrumb() {
     let mut e = outlined("feature/modeline-design");
     at_line(&mut e, DEEP);
     let t = tokens();
-    let strop_paint::BottomRow::Status(status) =
+    let strop_engine::view::BottomRow::Status(status) =
         strop_engine::editor::paint_view::bottom_row(&e).unwrap()
     else {
         panic!("expected the file row")

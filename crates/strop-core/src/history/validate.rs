@@ -83,7 +83,7 @@ pub(super) fn apply<'a>(
         match edit.kind {
             EditKind::Insert => {
                 let at = text.byte_to_char(edit.at);
-                strop_rope_edit::insert(text, at, &edit.text);
+                crate::buffer::rope_edit::insert(text, at, &edit.text);
             }
             EditKind::Delete => {
                 let end = edit
@@ -97,7 +97,7 @@ pub(super) fn apply<'a>(
                     return Err(HistoryError::TextMismatch);
                 }
                 let range = text.byte_to_char(edit.at)..text.byte_to_char(end);
-                strop_rope_edit::remove(text, range);
+                crate::buffer::rope_edit::remove(text, range);
             }
         }
     }

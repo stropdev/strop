@@ -15,8 +15,8 @@ use std::os::unix::fs::MetadataExt;
 #[cfg(test)]
 pub(crate) use store::test_support;
 use strop_core::worker::CancelToken;
-use strop_workspace::operation::*;
-use strop_workspace::{EntryKind, Observation, ResourceLocation};
+use strop_core::workspace::operation::*;
+use strop_core::workspace::{EntryKind, Observation, ResourceLocation};
 pub use verify::{verify, verify_recovered};
 pub(super) fn rename_error(error: rustix::io::Errno) -> FsFailure {
     if error == rustix::io::Errno::XDEV {
@@ -42,7 +42,7 @@ pub(super) fn witness(
 ) -> Result<PublicationWitness, FsFailure> {
     let metadata = file.metadata().map_err(io_failure)?;
     Ok(PublicationWitness {
-        identity: strop_workspace::ObjectId {
+        identity: strop_core::workspace::ObjectId {
             device: metadata.dev(),
             inode: metadata.ino(),
         },

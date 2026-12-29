@@ -83,8 +83,8 @@ pub struct SymbolList {
     pub(crate) rows: Arc<Vec<ProtoSymbol>>,
     pub(crate) catalog: strop_picker::Catalog,
     pub(crate) listing: Arc<Vec<strop_picker::Row>>,
-    pub(crate) root: Arc<strop_workspace::ResourceLocation>,
-    pub(crate) location: Arc<strop_workspace::ResourceLocation>,
+    pub(crate) root: Arc<strop_core::workspace::ResourceLocation>,
+    pub(crate) location: Arc<strop_core::workspace::ResourceLocation>,
     /// Set only from the owned build's dispatch stamp at admission.
     #[serde(skip)]
     pub(crate) workspace: Workspace,
@@ -94,13 +94,13 @@ impl SymbolList {
     pub(super) fn prepare(
         mut rows: Vec<ProtoSymbol>,
         root: &std::path::Path,
-        location: &strop_workspace::ResourceLocation,
+        location: &strop_core::workspace::ResourceLocation,
         server: Option<(ServerId, PositionEncoding)>,
     ) -> Self {
         rows.retain(|row| &row.location.doc == location);
         let catalog = super::super::lsp::document_symbol_items(&rows, root, server).into();
         let listing = (0..rows.len()).map(strop_picker::Row::listing).collect();
-        let root = Arc::new(strop_workspace::ResourceLocation {
+        let root = Arc::new(strop_core::workspace::ResourceLocation {
             filesystem: location.filesystem.clone(),
             path: root.to_owned(),
         });

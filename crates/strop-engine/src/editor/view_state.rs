@@ -13,7 +13,8 @@ pub(crate) struct ViewState {
     /// Picker preview file cache.
     pub(crate) previews: Previews,
     /// Insertion order for bounded preview cache eviction.
-    pub(crate) preview_cache_order: std::collections::VecDeque<strop_workspace::ResourceLocation>,
+    pub(crate) preview_cache_order:
+        std::collections::VecDeque<strop_core::workspace::ResourceLocation>,
     /// Last view-preparation stamp (AR01): preparation runs only when the
     /// view-relevant state or geometry changed; unchanged repaints stay pure.
     /// `None` until the first [`Editor::prepare_view`].

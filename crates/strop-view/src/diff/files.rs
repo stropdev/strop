@@ -7,15 +7,15 @@
 
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::Span;
+use strop_engine::view::geometry::LIST_GUTTER;
+use strop_engine::view::git::files::{FilesRow, PreparedFiles};
 use strop_git::memory::{ChangedFile, FileStatus};
-use strop_paint::geometry::LIST_GUTTER;
-use strop_paint::git::files::{FilesRow, PreparedFiles};
 
 use super::super::style::Tokens;
 use crate::block::gutter::{self, Sign};
 use crate::block::{self, heading, Painted};
 use crate::file_name::{self, Role};
-use strop_paint::clip;
+use strop_engine::view::clip;
 
 /// The least width of a list block with facts (0100 §3.9).
 const BLOCK_FLOOR: usize = 48;
@@ -28,7 +28,7 @@ pub(crate) fn block_cells(files: &PreparedFiles, pane: usize, now: i64) -> usize
     let list = "Files".len() + 2 + 3 + files_fact_width(files);
     let mut widest = commit.max(list);
     for file in files.iter() {
-        let row = clip::width(&strop_paint::git::files::file_row_text(file));
+        let row = clip::width(&strop_engine::view::git::files::file_row_text(file));
         widest = widest.max(row + 2 + file_fact_text(file).len());
     }
     (LIST_GUTTER + widest).max(BLOCK_FLOOR).min(pane)
@@ -215,8 +215,8 @@ fn file_row_spans(t: &Tokens, file: &ChangedFile, cells: usize) -> Vec<Span<'sta
 #[cfg(test)]
 mod tests {
     use super::*;
+    use strop_engine::view::git::files::file_row_text;
     use strop_git::memory::CommitSummary;
-    use strop_paint::git::files::file_row_text;
 
     fn joined(spans: &[Span<'static>]) -> String {
         spans.iter().map(|s| s.content.as_ref()).collect()

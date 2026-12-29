@@ -25,7 +25,7 @@ fn external_header_keeps_the_originating_server() {
         target,
         Path::new("/usr/include/vector.hpp"),
         "cpp",
-        &strop_workspace::Filesystem::Local,
+        &strop_core::workspace::Filesystem::Local,
     );
     assert_eq!(resolved, Some((ServerId::new(7), PathBuf::from("/proj"))));
     assert!(
@@ -85,7 +85,7 @@ fn a_second_project_never_switches_an_existing_binding() {
             path: PathBuf::from("/usr/include/vector.hpp"),
             root: PathBuf::from("/proj-a"),
             language: "cpp".into(),
-            target: strop_workspace::Filesystem::Local,
+            target: strop_core::workspace::Filesystem::Local,
         },
     );
     e.switch_to(e.current()); // no-op clarity: current is the target
@@ -117,7 +117,7 @@ fn manual_external_open_names_the_context_route() {
             language: "cpp".into(),
             root: PathBuf::from(root),
             server: ServerId::new(server),
-            target: strop_workspace::Filesystem::Local,
+            target: strop_core::workspace::Filesystem::Local,
         });
     }
     e.lsp_request(RequestKind::Goto);
@@ -151,7 +151,9 @@ fn doc_symbol(
         container: container.into(),
         kind: crate::editor::symbols::lsp_kind(kind),
         location: strop_lsp::ServerLocation {
-            doc: strop_workspace::ResourceLocation::local(PathBuf::from("/workspace/origin.txt")),
+            doc: strop_core::workspace::ResourceLocation::local(PathBuf::from(
+                "/workspace/origin.txt",
+            )),
             position: ServerPosition {
                 line: LineIndex::new(line),
                 column: ServerColumn::new(3),
@@ -168,7 +170,7 @@ fn symbols_picker(e: &mut Editor, symbols: Vec<strop_lsp::protocol::ProtoSymbol>
         name: "fixture".into(),
         language: "rust".into(),
         root: PathBuf::from("/workspace"),
-        target: strop_workspace::Filesystem::Local,
+        target: strop_core::workspace::Filesystem::Local,
         client: None,
         ready: true,
     });
@@ -287,7 +289,7 @@ fn document_symbols_flat_qualifiers_narrow_like_file_find() {
         container: String::new(),
         kind: crate::editor::symbols::lsp_kind(kind),
         location: strop_lsp::ServerLocation {
-            doc: strop_workspace::ResourceLocation::local(PathBuf::from(path)),
+            doc: strop_core::workspace::ResourceLocation::local(PathBuf::from(path)),
             position: ServerPosition {
                 line: LineIndex::new(line),
                 column: ServerColumn::new(0),
@@ -627,7 +629,7 @@ while True:
         name: "other-server".into(),
         language: "rust".into(),
         root: unrelated_root.clone(),
-        target: strop_workspace::Filesystem::Local,
+        target: strop_core::workspace::Filesystem::Local,
         client: None,
         ready: true,
     });

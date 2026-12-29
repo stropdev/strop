@@ -9,7 +9,7 @@ use strop_view::Painter;
 /// Prepare, build the view and paint it. Returns where the caret goes.
 pub fn draw(editor: &mut Editor, painter: &mut Painter, frame: &mut Frame) -> Option<(u16, u16)> {
     let area = frame.area();
-    editor.prepare_view(strop_paint::ViewGeometry {
+    editor.prepare_view(strop_engine::view::ViewGeometry {
         columns: area.width,
         rows: area.height,
     });

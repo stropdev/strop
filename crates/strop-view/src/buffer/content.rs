@@ -243,10 +243,10 @@ pub(super) fn paint_content(
                     at += to_stop;
                 } else {
                     expanded.push_str(strop_core::layout::printable_grapheme(grapheme));
-                    at += strop_paint::clip::width(grapheme);
+                    at += strop_engine::view::clip::width(grapheme);
                 }
             }
-            Some((strop_paint::clip::clip_end(&expanded, budget), *cell))
+            Some((strop_engine::view::clip::clip_end(&expanded, budget), *cell))
         } else {
             style
                 .diagnostic

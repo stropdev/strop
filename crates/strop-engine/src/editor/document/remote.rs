@@ -1,8 +1,8 @@
 //! Remote provenance stays with its real buffer. Live leases never cross replay.
 use super::{Document, DocumentSource, JumpRecord};
+use strop_core::workspace::RemoteFile;
 use strop_core::Buffer;
 use strop_remote::{ConnectionLease, RemoteSnapshot, Stamp};
-use strop_workspace::RemoteFile;
 
 #[derive(Clone)]
 pub struct RemoteDocument {

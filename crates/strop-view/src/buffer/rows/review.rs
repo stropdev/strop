@@ -1,8 +1,8 @@
 //! Real review text, with replacement file facts and the status diff rail.
 use ratatui::style::{Modifier, Style};
 use ratatui::text::Span;
+use strop_engine::view::rows::review::{ReviewRow, SearchTitle};
 use strop_git::LineOrigin;
-use strop_paint::rows::review::{ReviewRow, SearchTitle};
 
 use super::{PaneView, Row, Tokens};
 use crate::block::gutter::{self, Sign};

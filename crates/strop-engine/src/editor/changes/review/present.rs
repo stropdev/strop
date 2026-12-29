@@ -1,9 +1,9 @@
 //! What a review looks like: the two heading rows, the diff under them,
 //! the refused targets named at its end, and the buffer that holds them.
+use crate::view::rows::review::SearchTitle;
+use crate::view::rows::status::StatusRail;
 use strop_core::id::DocumentId;
 use strop_core::Buffer;
-use strop_paint::rows::review::SearchTitle;
-use strop_paint::rows::status::StatusRail;
 
 use super::render::{self, ReviewBuffer};
 use super::{refused_suffix, ChangeProposal, ReviewRow, HEADING_ROWS};
@@ -15,7 +15,7 @@ impl Editor {
     pub(super) fn review_name_refusals(
         &mut self,
         buffer: DocumentId,
-        fresh: &[(strop_workspace::ResourceLocation, String)],
+        fresh: &[(strop_core::workspace::ResourceLocation, String)],
         listed: bool,
     ) {
         if fresh.is_empty() || self.docs.get(buffer).is_none() {
@@ -93,7 +93,7 @@ impl Editor {
         for target in &plan.documents {
             view.line("", ReviewRow::Context);
             let label = match target.location.filesystem {
-                strop_workspace::Filesystem::Local => target
+                strop_core::workspace::Filesystem::Local => target
                     .location
                     .path
                     .strip_prefix(&self.cwd)

@@ -8,9 +8,9 @@ use super::cmdline::Sigil;
 use super::{trace, Editor};
 use std::path::{Path, PathBuf};
 
+use strop_core::workspace::{Filesystem, ResourceLocation};
 use strop_lsp::registry;
 use strop_lsp::ServerId;
-use strop_workspace::{Filesystem, ResourceLocation};
 
 pub(crate) mod attach;
 mod events;
@@ -95,8 +95,8 @@ impl Editor {
     /// still owns one — the `with_path` seed for remote navigation.
     pub(super) fn remote_file_for(
         &self,
-        endpoint: &strop_workspace::RemoteEndpoint,
-    ) -> Option<strop_workspace::RemoteFile> {
+        endpoint: &strop_core::workspace::RemoteEndpoint,
+    ) -> Option<strop_core::workspace::RemoteFile> {
         self.docs.iter().find_map(|(_, document)| {
             match &document.source {
                 crate::editor::document::DocumentSource::Remote(source) => Some(&source.file),

@@ -170,8 +170,8 @@ impl<'de> Deserialize<'de> for HunkSet {
     }
 }
 
-impl strop_paint::hunks::SignLines for HunkSet {
-    fn each(&self, each: &mut dyn FnMut(usize, strop_paint::hunks::Sign)) {
+impl crate::view::hunks::SignLines for HunkSet {
+    fn each(&self, each: &mut dyn FnMut(usize, crate::view::hunks::Sign)) {
         for (line, sign) in self.sign_lines() {
             each(line, crate::editor::git::paint_sign(sign));
         }

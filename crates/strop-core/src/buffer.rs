@@ -7,6 +7,7 @@ mod seed;
 pub use seed::BufferSeed;
 mod layout_cache;
 mod mutation;
+pub(crate) mod rope_edit;
 use crate::diagnostics::BufferTraceId;
 use crate::history::History;
 use crate::id;
@@ -73,7 +74,7 @@ impl Eq for DiskStamp {}
 pub struct Buffer {
     pub(crate) trace_identity: BufferTraceId,
     /// Where this buffer's mutations are reported; none records nothing.
-    pub(crate) trace_sink: Option<std::sync::Arc<dyn strop_trace::EventSink>>,
+    pub(crate) trace_sink: Option<std::sync::Arc<dyn crate::trace::EventSink>>,
     rope: Rope,
     /// Filesystem identity (0021 §3: Unix filenames aren't UTF-8 — a
     /// String path makes the filesystem model a UI model). Display via
@@ -131,15 +132,15 @@ impl Buffer {
         self.rope.clone()
     }
 
-    /// Diagnostic head excerpt: copies at most [`strop_trace::MAX_EXCERPT_BYTES`]
+    /// Diagnostic head excerpt: copies at most [`crate::trace::MAX_EXCERPT_BYTES`]
     /// instead of materializing the whole buffer, and reports whether the
     /// text was cut.
     pub fn text_excerpt(&self) -> (String, bool) {
         let rope = &self.rope;
-        if rope.len_bytes() <= strop_trace::MAX_EXCERPT_BYTES {
+        if rope.len_bytes() <= crate::trace::MAX_EXCERPT_BYTES {
             return (rope.to_string(), false);
         }
-        let mut end = strop_trace::MAX_EXCERPT_BYTES;
+        let mut end = crate::trace::MAX_EXCERPT_BYTES;
         while end > 0 && (rope.byte(end) & 0xC0) == 0x80 {
             end -= 1;
         }
@@ -552,7 +553,7 @@ mod excerpt_tests {
 
     #[test]
     fn the_excerpt_never_cuts_a_character_in_half() {
-        let max = strop_trace::MAX_EXCERPT_BYTES;
+        let max = crate::trace::MAX_EXCERPT_BYTES;
         assert_eq!(
             Buffer::from_text("abc").text_excerpt(),
             ("abc".into(), false)
