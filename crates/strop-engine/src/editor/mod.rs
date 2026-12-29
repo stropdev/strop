@@ -15,6 +15,7 @@ pub mod conformance;
 pub mod contract_probes;
 pub mod trace;
 mod view_state;
+pub(crate) mod wrap;
 
 pub(crate) mod analysis;
 pub(crate) mod cache;

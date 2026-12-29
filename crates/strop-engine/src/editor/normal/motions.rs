@@ -47,6 +47,9 @@ impl Editor {
                 grammar::Motion::ScreenDown { column, .. }
                 | grammar::Motion::ScreenUp { column, .. },
             ) => *column,
+            grammar::Target::Motion(grammar::Motion::ScreenLineEnd { .. }) => {
+                Some(strop_core::id::DisplayColumn::new(usize::MAX))
+            }
             _ => None,
         };
         let cursors = self.all_cursors();

@@ -172,6 +172,10 @@ pub(crate) fn moved(
         }
         Motion::ScreenDown { column, layout } | Motion::ScreenUp { column, layout } => {
             let down = matches!(motion, Motion::ScreenDown { .. });
+            if layout.wrap.wrap && layout.wrap_width > 0 {
+                let target = wrap_vertical(buf, cursor, down, count, *column, layout, pending)?;
+                return Ok(target.and_then(exclusive));
+            }
             let Some(target) = line_step(buf, cursor, down, count) else {
                 return Ok(None);
             };
@@ -181,6 +185,85 @@ pub(crate) fn moved(
             }
             let wanted = column.unwrap_or_else(|| shown_cell(buf, cursor, layout.tab_width));
             exclusive(buf.byte_at_cell(target, wanted, layout.tab_width, layout.allow_eol))
+        }
+        Motion::ScreenLineStart { layout } => {
+            if layout.wrap.wrap && layout.wrap_width > 0 {
+                let slice = buf.text().byte_slice(line_start..line_end);
+                let segs = strop_core::layout::wrap_line(
+                    slice,
+                    layout.wrap_width,
+                    layout.tab_width,
+                    layout.wrap,
+                );
+                let (seg_idx, _) = strop_core::layout::byte_to_visual_in(
+                    slice,
+                    &segs,
+                    cursor.saturating_sub(line_start),
+                    layout.wrap_width,
+                    layout.tab_width,
+                    true,
+                );
+                return Ok(exclusive(line_start + segs[seg_idx].start_byte));
+            }
+            exclusive(line_start)
+        }
+        Motion::ScreenFirstNonBlank { layout } => {
+            if layout.wrap.wrap && layout.wrap_width > 0 {
+                let slice = buf.text().byte_slice(line_start..line_end);
+                let segs = strop_core::layout::wrap_line(
+                    slice,
+                    layout.wrap_width,
+                    layout.tab_width,
+                    layout.wrap,
+                );
+                let (seg_idx, _) = strop_core::layout::byte_to_visual_in(
+                    slice,
+                    &segs,
+                    cursor.saturating_sub(line_start),
+                    layout.wrap_width,
+                    layout.tab_width,
+                    true,
+                );
+                let seg = segs[seg_idx];
+                let s = line_start + seg.start_byte;
+                let e = line_start + seg.end_byte;
+                let seg_last = if e > s {
+                    buf.cluster_start(buf.clamp_boundary(e - 1)).max(s)
+                } else {
+                    s
+                };
+                let to = (s..e)
+                    .find(|&at| !matches!(buf.byte(at), b' ' | b'\t'))
+                    .unwrap_or(seg_last)
+                    .min(seg_last);
+                return Ok(exclusive(to));
+            }
+            exclusive(first_non_blank(buf, line).min(last_char))
+        }
+        Motion::ScreenLineEnd { layout } => {
+            if layout.wrap.wrap && layout.wrap_width > 0 {
+                let Some((target_line, seg_start, seg_end)) =
+                    wrap_step_segment(buf, cursor, true, count - 1, layout)
+                else {
+                    return Ok(None);
+                };
+                let start = buf.line_start(target_line) + seg_start;
+                let end = buf.line_start(target_line) + seg_end;
+                let to = if end > start {
+                    buf.cluster_start(buf.clamp_boundary(end - 1)).max(start)
+                } else {
+                    start
+                };
+                return Ok(inclusive(to));
+            }
+            let Some(target) = line_step(buf, cursor, true, count - 1) else {
+                return Ok(None);
+            };
+            let (start, end) = (buf.line_start(target), buf.line_end(target));
+            let to = buf
+                .cluster_start(buf.clamp_boundary(end.saturating_sub(1)))
+                .max(start);
+            inclusive(to)
         }
         Motion::LineDown | Motion::LineUp => {
             let Some(target) = line_step(buf, cursor, *motion == Motion::LineDown, count) else {
@@ -402,8 +485,9 @@ pub(crate) fn name(motion: &Motion, op: Option<Op>) -> String {
         Motion::UnmatchedOpen(_) => "unmatched open",
         Motion::UnmatchedClose(_) => "unmatched close",
         Motion::MatchPair => "match pair %",
-        Motion::LineStart => "line start",
-        Motion::LineEnd => "line end",
+        Motion::LineStart | Motion::ScreenLineStart { .. } => "line start",
+        Motion::LineEnd | Motion::ScreenLineEnd { .. } => "line end",
+        Motion::ScreenFirstNonBlank { .. } => "first non-blank",
         Motion::LastNonBlank => "last non-blank",
         Motion::Column { .. } => "column",
         Motion::FirstLine => "gg",
@@ -425,4 +509,146 @@ pub(crate) fn name(motion: &Motion, op: Option<Op>) -> String {
         }
     };
     fixed.to_owned()
+}
+
+/// Step `steps` display rows down (`down = true`) or up (`down = false`) from
+/// `cursor` under soft line-wrap, returning `(target_line, seg_start, seg_end)`.
+fn wrap_step_segment(
+    buf: &Buffer,
+    cursor: usize,
+    down: bool,
+    steps: usize,
+    layout: &crate::ScreenLayout,
+) -> Option<(usize, usize, usize)> {
+    let last_line = buf.last_content_line();
+    let mut cur_line = buf.line_of(cursor).min(last_line);
+    let line_start = buf.line_start(cur_line);
+    let slice = buf.text().byte_slice(line_start..buf.line_end(cur_line));
+    let mut segs =
+        strop_core::layout::wrap_line(slice, layout.wrap_width, layout.tab_width, layout.wrap);
+    let (mut cur_seg, _) = strop_core::layout::byte_to_visual_in(
+        slice,
+        &segs,
+        cursor.saturating_sub(line_start),
+        layout.wrap_width,
+        layout.tab_width,
+        true,
+    );
+    let mut moved = 0usize;
+    while moved < steps {
+        if down {
+            if cur_seg + 1 < segs.len() {
+                cur_seg += 1;
+            } else if cur_line < last_line {
+                cur_line += 1;
+                let s = buf.line_start(cur_line);
+                let next_slice = buf.text().byte_slice(s..buf.line_end(cur_line));
+                segs = strop_core::layout::wrap_line(
+                    next_slice,
+                    layout.wrap_width,
+                    layout.tab_width,
+                    layout.wrap,
+                );
+                cur_seg = 0;
+            } else {
+                break;
+            }
+        } else if cur_seg > 0 {
+            cur_seg -= 1;
+        } else if cur_line > 0 {
+            cur_line -= 1;
+            let s = buf.line_start(cur_line);
+            let prev_slice = buf.text().byte_slice(s..buf.line_end(cur_line));
+            segs = strop_core::layout::wrap_line(
+                prev_slice,
+                layout.wrap_width,
+                layout.tab_width,
+                layout.wrap,
+            );
+            cur_seg = segs.len().saturating_sub(1);
+        } else {
+            break;
+        }
+        moved += 1;
+    }
+    let seg = segs[cur_seg];
+    Some((cur_line, seg.start_byte, seg.end_byte))
+}
+
+/// Resolve `gj` / `gk` under soft line-wrap, preserving desired visual column.
+fn wrap_vertical(
+    buf: &Buffer,
+    cursor: usize,
+    down: bool,
+    count: usize,
+    column: Option<strop_core::id::DisplayColumn>,
+    layout: &crate::ScreenLayout,
+    pending: bool,
+) -> Result<Option<usize>, QueryError> {
+    let last_line = buf.last_content_line();
+    let mut cur_line = buf.line_of(cursor).min(last_line);
+    let line_start = buf.line_start(cur_line);
+    let slice = buf.text().byte_slice(line_start..buf.line_end(cur_line));
+    let mut segs =
+        strop_core::layout::wrap_line(slice, layout.wrap_width, layout.tab_width, layout.wrap);
+    let (mut cur_seg, cur_vcol) = strop_core::layout::byte_to_visual_in(
+        slice,
+        &segs,
+        cursor.saturating_sub(line_start),
+        layout.wrap_width,
+        layout.tab_width,
+        true,
+    );
+    let wanted = column.map_or(cur_vcol, |c| c.get());
+    let mut moved = 0usize;
+    while moved < count {
+        if down {
+            if cur_seg + 1 < segs.len() {
+                cur_seg += 1;
+            } else if cur_line < last_line {
+                cur_line += 1;
+                let s = buf.line_start(cur_line);
+                let next_slice = buf.text().byte_slice(s..buf.line_end(cur_line));
+                segs = strop_core::layout::wrap_line(
+                    next_slice,
+                    layout.wrap_width,
+                    layout.tab_width,
+                    layout.wrap,
+                );
+                cur_seg = 0;
+            } else {
+                break;
+            }
+        } else if cur_seg > 0 {
+            cur_seg -= 1;
+        } else if cur_line > 0 {
+            cur_line -= 1;
+            let s = buf.line_start(cur_line);
+            let prev_slice = buf.text().byte_slice(s..buf.line_end(cur_line));
+            segs = strop_core::layout::wrap_line(
+                prev_slice,
+                layout.wrap_width,
+                layout.tab_width,
+                layout.wrap,
+            );
+            cur_seg = segs.len().saturating_sub(1);
+        } else {
+            break;
+        }
+        moved += 1;
+    }
+    if moved == 0 || (pending && moved < count) {
+        return Ok(None);
+    }
+    let target_start = buf.line_start(cur_line);
+    let target_slice = buf.text().byte_slice(target_start..buf.line_end(cur_line));
+    let rel = strop_core::layout::visual_to_byte_in(
+        target_slice,
+        &segs,
+        cur_seg,
+        wanted,
+        layout.tab_width,
+        layout.allow_eol,
+    );
+    Ok(Some(target_start + rel))
 }

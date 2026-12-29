@@ -31385,7 +31385,7 @@
       ]
     },
     "strop_engine::editor::trace::seed::Seed": {
-      "sha256": "de4dcf9d32c43ae83e569845cd0bb0d98010f66f0d8799f7c59278ad52c182da",
+      "sha256": "fa5cffce12bf2d4b7f3c16d9cfae328ea69d89a46d81cfb6193c26f409d56677",
       "covered_adts": {
         "strop_core::id::DisplayColumn": {
           "kind": "struct",
@@ -31743,6 +31743,22 @@
                 {
                   "name": "mouse",
                   "ty": "bool"
+                },
+                {
+                  "name": "wrap",
+                  "ty": "bool"
+                },
+                {
+                  "name": "linebreak",
+                  "ty": "bool"
+                },
+                {
+                  "name": "breakindent",
+                  "ty": "bool"
+                },
+                {
+                  "name": "textwidth",
+                  "ty": "usize"
                 },
                 {
                   "name": "completion",
@@ -32248,6 +32264,10 @@
                 },
                 {
                   "name": "view_top",
+                  "ty": "usize"
+                },
+                {
+                  "name": "view_top_subrow",
                   "ty": "usize"
                 },
                 {

@@ -112,6 +112,7 @@ impl Editor {
                         budget: text_budget(content),
                         cursor: pane.sels.primary().head,
                         view_top: pane.view_top,
+                        view_top_subrow: pane.view_top_subrow,
                         hscroll: pane.hscroll,
                         overlays: index == self.world.active_pane,
                         bounds: WindowBounds::Complete, // refreshed below
@@ -206,10 +207,14 @@ impl Editor {
             let h = usize::from(content.height);
             if h == 0 {
                 self.world.view_rows = 0;
+            } else if self.world.config.wrap {
+                self.world.view_rows = h;
+                let budget = usize::from(text_budget(content).width);
+                super::wrap::scroll_to_cursor(self, index, h, budget);
             } else {
                 self.scroll_to_cursor(h);
             }
-            if h != 0 {
+            if h != 0 && !self.world.config.wrap {
                 // 0064 §1: clamp against the same reserved budget paint
                 // draws into — the track column is never content.
                 let budget = usize::from(text_budget(content).width);
@@ -417,6 +422,9 @@ impl Editor {
         self.world.focus_epoch.hash(&mut stamp);
         usize::from(matches!(self.world.mode, Mode::Insert)).hash(&mut stamp);
         self.world.config.tab_size.hash(&mut stamp);
+        self.world.config.wrap.hash(&mut stamp);
+        self.world.config.linebreak.hash(&mut stamp);
+        self.world.config.breakindent.hash(&mut stamp);
         for pane in &self.world.panes {
             (pane.doc.index(), pane.doc.generation()).hash(&mut stamp);
             let document = self.world.docs.get(pane.doc);
@@ -434,6 +442,7 @@ impl Editor {
                 .hash(&mut stamp);
             pane.sels.primary().head.hash(&mut stamp);
             pane.view_top.hash(&mut stamp);
+            pane.view_top_subrow.hash(&mut stamp);
             pane.hscroll.get().hash(&mut stamp);
         }
         self.picker

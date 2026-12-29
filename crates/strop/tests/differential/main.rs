@@ -50,6 +50,7 @@ mod sweep;
 mod tabs;
 mod widths;
 mod windows;
+mod wrap_motions;
 
 /// A written case: name, initial buffer text, strop-token keys.
 type Case = (&'static str, &'static str, &'static str);

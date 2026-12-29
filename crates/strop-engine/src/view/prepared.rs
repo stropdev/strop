@@ -41,6 +41,8 @@ pub struct PreparedPane {
     pub budget: CellRect,
     pub cursor: usize,
     pub view_top: usize,
+    /// First visible wrapped segment within `view_top` when soft-wrap is enabled (#1183).
+    pub view_top_subrow: usize,
     pub hscroll: DisplayColumn,
     /// Preview/search/selection/flash overlays belong to the driven pane.
     pub overlays: bool,

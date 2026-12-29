@@ -66,6 +66,10 @@ pub struct Pane {
     pub doc: strop_core::id::DocumentId,
     pub sels: SelectionSet,
     pub view_top: usize,
+    /// First visible wrapped segment within `view_top` when `:set wrap` is active (#1183).
+    /// View-local transient scroll offset, never persisted.
+    #[serde(skip)]
+    pub view_top_subrow: usize,
     /// Horizontal display-cell origin (0031 R6): glyphs, overlays and
     /// every caret project through this; fixed left margins never do.
     pub hscroll: DisplayColumn,
@@ -102,6 +106,7 @@ impl Pane {
             doc,
             sels: SelectionSet::default(),
             view_top: 0,
+            view_top_subrow: 0,
             hscroll: DisplayColumn::new(0),
             desired_column: None,
             jumps,

@@ -19,7 +19,12 @@ use crate::id::DisplayColumn;
 use strop_kernel::viewport::Clip;
 
 mod index;
+pub mod wrap;
 pub use index::{LayoutCheckpoint, LineLayoutIndex, PreparedLineLayout, INLINE_LAYOUT_BYTES};
+pub use wrap::{
+    byte_to_visual, byte_to_visual_in, visual_to_byte, visual_to_byte_in, wrap_line, WrapOptions,
+    WrapSegment, WrapSegments,
+};
 
 /// A terminal cell must contain printable text, never protocol bytes. Use the
 /// same one-cell replacement in layout and emission; tab expansion is separate.

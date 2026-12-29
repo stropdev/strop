@@ -94,6 +94,21 @@ pub(crate) fn hit_in(
     }
     let x = column.clamp(budget.x, budget.x + budget.width - 1) - budget.x;
     let y = row.clamp(budget.y, budget.y + budget.height - 1) - budget.y;
+    if editor.world.config.wrap {
+        let (line, byte) = crate::editor::wrap::hit(
+            editor,
+            prepared.doc,
+            usize::from(budget.width),
+            (top, prepared.view_top_subrow),
+            (usize::from(x), usize::from(y)),
+            past_end,
+        );
+        return Some(Hit {
+            pane: index,
+            line,
+            byte,
+        });
+    }
     let buf = &document.buf();
     let line = viewport::line_at(
         top,

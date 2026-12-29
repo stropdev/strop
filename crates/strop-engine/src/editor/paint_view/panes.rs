@@ -100,6 +100,7 @@ pub fn pane_body(editor: &Editor, doc: strop_core::id::DocumentId) -> Option<Pan
         gutter,
         number_width,
         tab: document.indent.tab,
+        wrap: crate::editor::wrap::options(editor),
         blame: editor
             .blame_gutter_for(doc)
             .map(|blame| blame.lines.as_slice()),

@@ -1,0 +1,13 @@
+# Soft line-wrap with linebreak and breakindent: wrapped cells and cursor agree across frontends (#1183).
+#! file file "    alpha beta gamma delta epsilon zeta\n日本語の行とEnglish\n"
+#! open file
+#! expect "alpha"
+resize 26 12
+keys :set wrap linebreak breakindent<CR>
+frame
+keys gj
+frame
+keys g$
+frame
+keys g0
+frame

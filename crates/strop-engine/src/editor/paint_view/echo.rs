@@ -94,6 +94,16 @@ pub fn caret_cell(
     top: usize,
     origin: DisplayColumn,
 ) -> Option<(u16, u16)> {
+    if editor.world.config.wrap {
+        let subrow = editor
+            .view
+            .prepared
+            .panes
+            .iter()
+            .find(|p| p.doc == doc && p.view_top == top)
+            .map_or(editor.view().view_top_subrow, |p| p.view_top_subrow);
+        return crate::editor::wrap::caret_cell(editor, area, doc, byte, top, subrow);
+    }
     let line = editor.doc(doc).buf().line_of(byte);
     let row = line.checked_sub(top)?;
     if row >= usize::from(area.height) {

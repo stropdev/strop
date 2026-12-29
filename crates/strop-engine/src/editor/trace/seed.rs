@@ -103,7 +103,8 @@ use crate::world::tabs::Tabs;
 // Version 79: drop embedded terminal / Mode::Terminal / Opaque nodes (#1172).
 // Version 80: decouple replay tapes from painted cell grids; Action::Viewport + semantic checks only (#1173).
 // Version 81: V2-02 picker single-Esc close, Alt-N field normal mode, and Tab Files/Buffers scope toggle (#1190).
-const SEMANTIC_VERSION: u32 = 81;
+// Version 82: soft line-wrap (`Config.{wrap,linebreak,breakindent,textwidth}`) and `Pane::view_top_subrow` (#1183, #1184).
+const SEMANTIC_VERSION: u32 = 82;
 
 /// One seeded document: its buffer plus whether it came from a file.
 /// Surfaces (diff/log/output) are job-owned content, never startup state.

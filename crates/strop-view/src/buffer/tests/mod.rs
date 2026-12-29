@@ -161,6 +161,7 @@ fn clipped_row(
         doc: e.current(),
         cursor: e.head(),
         view_top: 0,
+        view_top_subrow: 0,
         hscroll: strop_core::id::DisplayColumn::new(origin),
         overlays: true,
         marks: e,

@@ -17,6 +17,7 @@ mod overlays;
 mod owner;
 mod review;
 mod substitute;
+mod wrap;
 use collection::CollectionProjection;
 use owner::{Cells, Pane, Row};
 
@@ -127,6 +128,33 @@ pub(super) fn render_pane(
     let cells_buf = frame.buffer_mut();
     // the pane's base fill: a cell no row writes reads as the base plane
     cells_buf.set_style(area, Style::default().bg(t.base));
+    if body.wrap.wrap
+        && width > 0
+        && surface.is_none()
+        && directory.is_none()
+        && body.help.is_none()
+        && !review
+        && gutter_kind == strop_engine::view::geometry::Gutter::Lines
+    {
+        wrap::render_wrapped(
+            t,
+            scratch,
+            cells_buf,
+            area,
+            view,
+            position,
+            &pane,
+            cells,
+            &margins,
+            &mut style,
+            cur_line,
+            width,
+            number_width,
+            directory,
+            review,
+        );
+        return;
+    }
     {
         for row in 0..rows {
             let line_idx = view.view_top.saturating_add(row);

@@ -91,6 +91,7 @@ mod value_tests {
                 .unwrap(),
             cursor: 0,
             view_top: 0,
+            view_top_subrow: 0,
             hscroll: DisplayColumn::new(0),
             overlays: true,
             marks,

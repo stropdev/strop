@@ -490,7 +490,7 @@ commands.
 - Visual: `=` `gq` `gw` `zf` — reindent, reflow and fold the selection
 - Insert: `ctrl-v` `ctrl-k` `ctrl-a` — insert a literal key, a digraph, the last inserted text
 - Ex: `:fold` `:mksession` `:digraphs` — folds, session files, digraphs
-- Ex: `:set wrap` `:set nowrap` `:set number` `:set tabstop=4` — soft wrap and every `:set` option except `ro` and `mouse`; long lines scroll sideways
+- Ex: `:set number` `:set tabstop=4` — `:set` options except `ro`, `mouse`, `wrap`, `linebreak`, `breakindent`
 - Ex: `:map` `:nmap` `:noremap` `:nnoremap` `:unmap` — key remapping; the keys are fixed
 - Ex: `:tabs` `:tabdo` `:tabfind` `:tcd` — list tab pages, run a command in each, find into one, a directory per tab page
 

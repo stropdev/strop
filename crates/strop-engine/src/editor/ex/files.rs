@@ -145,33 +145,113 @@ pub(crate) fn ex_view(editor: &mut Editor, call: &ExCall<'_>) -> ExResult {
     Ok(())
 }
 
-/// `:set`: vim's option surface, narrowly — `noro` (lift a read-only
-/// buffer; `-R` and `:view` make one), and `mouse=` (off) / `mouse=a` (on).
-pub(crate) fn ex_set(editor: &mut Editor, call: &ExCall<'_>) -> ExResult {
-    match call.arg {
-        "noro" | "noreadonly" => {
-            if editor
-                .directory()
-                .is_some_and(|source| source.draft.as_ref().is_none_or(|draft| !draft.editable()))
-            {
-                return Err(crate::editor::filesystem::draft::OVER_LIMIT.into());
-            }
-            editor.clear_readonly();
-            editor.world.message = "writable".into();
-        }
-        "mouse=" => {
-            editor.world.config.mouse = false;
-            editor.world.message = "mouse off".into();
-        }
-        "mouse=a" => {
-            editor.world.config.mouse = true;
-            editor.world.message = "mouse on".into();
-        }
-        arg if arg.starts_with("mouse=") => {
-            return Err(format!("mouse takes `a` (on) or nothing (off), not {arg}"))
-        }
-        arg => return Err(format!("unknown option: {arg}")),
+fn set_bool_option(flag: &mut bool, on: &str, off: &str, action: char) -> String {
+    match action {
+        '+' => *flag = true,
+        '-' => *flag = false,
+        '!' => *flag = !*flag,
+        _ => {}
     }
+    if *flag { on } else { off }.into()
+}
+
+/// `:set`: vim's option surface — `noro` (lift a read-only buffer), `mouse=` /
+/// `mouse=a`, and soft-wrap options (`wrap`, `linebreak`/`lbr`, `breakindent`/`bri`).
+pub(crate) fn ex_set(editor: &mut Editor, call: &ExCall<'_>) -> ExResult {
+    let tokens: Vec<&str> = call.arg.split_whitespace().collect();
+    if tokens.is_empty() {
+        return Err("unknown option: ".into());
+    }
+    let mut last_msg = String::new();
+    for token in tokens {
+        last_msg = match token {
+            "noro" | "noreadonly" => {
+                if editor.directory().is_some_and(|source| {
+                    source.draft.as_ref().is_none_or(|draft| !draft.editable())
+                }) {
+                    return Err(crate::editor::filesystem::draft::OVER_LIMIT.into());
+                }
+                editor.clear_readonly();
+                "writable".into()
+            }
+            "mouse=" => {
+                editor.world.config.mouse = false;
+                "mouse off".into()
+            }
+            "mouse=a" => {
+                editor.world.config.mouse = true;
+                "mouse on".into()
+            }
+            arg if arg.starts_with("mouse=") => {
+                return Err(format!("mouse takes `a` (on) or nothing (off), not {arg}"))
+            }
+            "wrap" | "nowrap" | "wrap!" | "wrap?" => {
+                let action = match token {
+                    "wrap" => '+',
+                    "nowrap" => '-',
+                    "wrap!" => '!',
+                    _ => '?',
+                };
+                let msg = set_bool_option(&mut editor.world.config.wrap, "wrap", "nowrap", action);
+                if editor.world.config.wrap {
+                    editor.view_mut().hscroll = strop_core::id::DisplayColumn::new(0);
+                } else {
+                    editor.view_mut().view_top_subrow = 0;
+                }
+                msg
+            }
+            "linebreak" | "lbr" => set_bool_option(
+                &mut editor.world.config.linebreak,
+                "linebreak",
+                "nolinebreak",
+                '+',
+            ),
+            "nolinebreak" | "nolbr" => set_bool_option(
+                &mut editor.world.config.linebreak,
+                "linebreak",
+                "nolinebreak",
+                '-',
+            ),
+            "linebreak!" | "lbr!" => set_bool_option(
+                &mut editor.world.config.linebreak,
+                "linebreak",
+                "nolinebreak",
+                '!',
+            ),
+            "linebreak?" | "lbr?" => set_bool_option(
+                &mut editor.world.config.linebreak,
+                "linebreak",
+                "nolinebreak",
+                '?',
+            ),
+            "breakindent" | "bri" => set_bool_option(
+                &mut editor.world.config.breakindent,
+                "breakindent",
+                "nobreakindent",
+                '+',
+            ),
+            "nobreakindent" | "nobri" => set_bool_option(
+                &mut editor.world.config.breakindent,
+                "breakindent",
+                "nobreakindent",
+                '-',
+            ),
+            "breakindent!" | "bri!" => set_bool_option(
+                &mut editor.world.config.breakindent,
+                "breakindent",
+                "nobreakindent",
+                '!',
+            ),
+            "breakindent?" | "bri?" => set_bool_option(
+                &mut editor.world.config.breakindent,
+                "breakindent",
+                "nobreakindent",
+                '?',
+            ),
+            arg => return Err(format!("unknown option: {arg}")),
+        };
+    }
+    editor.world.message = last_msg;
     Ok(())
 }
 

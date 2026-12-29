@@ -33,6 +33,13 @@ use serde::Deserialize;
 pub(crate) const TAB_SIZE_MIN: usize = 1;
 pub(crate) const TAB_SIZE_MAX: usize = 16;
 
+/// Default maximum line width for `gq` prose/comment reflow (#1184).
+pub const DEFAULT_TEXTWIDTH: usize = 80;
+
+fn default_textwidth() -> usize {
+    DEFAULT_TEXTWIDTH
+}
+
 #[derive(Debug, Clone, Deserialize, serde::Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
@@ -48,6 +55,18 @@ pub struct Config {
     /// the wheel go to the editor, Shift keeps the terminal's selection.
     /// Off requests nothing and leaves the mouse to the terminal.
     pub mouse: bool,
+    /// Soft line-wrap (`:set wrap`, default false).
+    #[serde(default)]
+    pub wrap: bool,
+    /// Break wrapped lines at word boundaries (`:set linebreak`, default false).
+    #[serde(default)]
+    pub linebreak: bool,
+    /// Indent continuation rows of wrapped lines (`:set breakindent`, default false).
+    #[serde(default)]
+    pub breakindent: bool,
+    /// Target column width for `gq` reflow (`:set textwidth=N`, default 80).
+    #[serde(default = "default_textwidth")]
+    pub textwidth: usize,
     /// Automatic completion requests (0059 C06).
     pub completion: CompletionSettings,
     /// The interface palette. `--theme` and `:theme` override
@@ -92,6 +111,10 @@ impl Default for Config {
             indent_style: IndentStyle::Spaces,
             auto_format: true,
             mouse: true,
+            wrap: false,
+            linebreak: false,
+            breakindent: false,
+            textwidth: DEFAULT_TEXTWIDTH,
             completion: CompletionSettings::default(),
             theme: strop_core::theme::ThemeId::default(),
         }
@@ -128,6 +151,26 @@ pub(crate) const KNOBS: &[Knob] = &[
         desc: "click, drag and the wheel go to the editor (Shift keeps the terminal's)",
     },
     Knob {
+        key: "wrap",
+        kind: "bool",
+        desc: "soft-wrap long lines inside the pane (`:set wrap`)",
+    },
+    Knob {
+        key: "linebreak",
+        kind: "bool",
+        desc: "break wrapped lines at word boundaries (`:set linebreak`)",
+    },
+    Knob {
+        key: "breakindent",
+        kind: "bool",
+        desc: "indent continuation rows of wrapped lines (`:set breakindent`)",
+    },
+    Knob {
+        key: "textwidth",
+        kind: "number",
+        desc: "maximum line width for gq reflow (`:set textwidth=N`)",
+    },
+    Knob {
         key: "completion.auto_popup",
         kind: "bool",
         desc: "automatic suggestions while typing; off keeps manual completion",
@@ -149,6 +192,10 @@ impl Config {
             "indent_style" => format!("{:?}", self.indent_style).to_lowercase(),
             "auto_format" => self.auto_format.to_string(),
             "mouse" => self.mouse.to_string(),
+            "wrap" => self.wrap.to_string(),
+            "linebreak" => self.linebreak.to_string(),
+            "breakindent" => self.breakindent.to_string(),
+            "textwidth" => self.textwidth.to_string(),
             "completion.auto_popup" => self.completion.auto_popup.to_string(),
             "theme" => self.theme.name().to_string(),
             _ => return None,

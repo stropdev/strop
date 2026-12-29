@@ -55,6 +55,7 @@ pub(crate) struct PaneView<'a> {
     pub(crate) body: &'a strop_engine::view::PaneBody<'a>,
     pub(crate) cursor: usize,
     pub(crate) view_top: usize,
+    pub(crate) view_top_subrow: usize,
     pub(crate) hscroll: DisplayColumn,
     pub(crate) overlays: bool,
     /// Diagnostics and Git signs, line by line.
@@ -112,6 +113,7 @@ pub(crate) fn render_panes(
             body,
             cursor: window.cursor,
             view_top: window.view_top,
+            view_top_subrow: window.view_top_subrow,
             hscroll: window.hscroll,
             overlays: active,
             marks: pane.marks,

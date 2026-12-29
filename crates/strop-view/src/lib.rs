@@ -80,6 +80,8 @@ mod welcome;
 #[cfg(test)]
 mod welcome_tests;
 mod which_key;
+#[cfg(test)]
+mod wrap;
 
 pub(crate) use style::Tokens;
 

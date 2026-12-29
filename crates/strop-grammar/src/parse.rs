@@ -162,10 +162,19 @@ fn fixed_motion(keys: &[u8]) -> Option<Option<Motion>> {
         b"B" => Motion::BigWordBackward,
         b"E" => Motion::BigWordEnd,
         b"%" => Motion::MatchPair,
-        b"0" | b"g0" => Motion::LineStart,
-        b"^" | b"g^" => Motion::FirstNonBlank,
+        b"0" => Motion::LineStart,
+        b"g0" => Motion::ScreenLineStart {
+            layout: Default::default(),
+        },
+        b"^" => Motion::FirstNonBlank,
+        b"g^" => Motion::ScreenFirstNonBlank {
+            layout: Default::default(),
+        },
         b"_" => Motion::Underscore,
-        b"$" | b"g$" => Motion::LineEnd,
+        b"$" => Motion::LineEnd,
+        b"g$" => Motion::ScreenLineEnd {
+            layout: Default::default(),
+        },
         b"g_" => Motion::LastNonBlank,
         b"|" => Motion::Column {
             layout: Default::default(),

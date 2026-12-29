@@ -53,6 +53,8 @@ pub struct PaneBody<'a> {
     pub number_width: usize,
     /// The document's tab width.
     pub tab: usize,
+    /// Soft line-wrap options (`:set wrap`, `linebreak`, `breakindent`).
+    pub wrap: strop_core::layout::WrapOptions,
     /// The blame column's lines, when it is on.
     pub blame: Option<&'a [strop_git::memory::BlameLine]>,
     /// A git surface's content.
@@ -97,6 +99,7 @@ impl<'a> PaneBody<'a> {
             gutter: crate::view::geometry::Gutter::Lines,
             number_width: 4,
             tab: 4,
+            wrap: strop_core::layout::WrapOptions::default(),
             blame: None,
             surface: None,
             directory: None,

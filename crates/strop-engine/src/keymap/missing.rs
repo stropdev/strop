@@ -110,8 +110,8 @@ pub(crate) const MISSING: &[Missing] = &[
     ),
     missing(
         Where::Ex,
-        &[":set wrap", ":set nowrap", ":set number", ":set tabstop=4"],
-        "soft wrap and every `:set` option except `ro` and `mouse`; long lines scroll sideways",
+        &[":set number", ":set tabstop=4"],
+        "`:set` options except `ro`, `mouse`, `wrap`, `linebreak`, `breakindent`",
     ),
     missing(
         Where::Ex,

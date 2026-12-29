@@ -156,6 +156,7 @@ fn a_window_is_the_whole_document_cropped() {
             doc,
             cursor,
             view_top: top,
+            view_top_subrow: 0,
             hscroll: DisplayColumn::new(origin),
             overlays: false,
             marks: &strop_engine::view::marks::NoMarks,

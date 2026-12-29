@@ -122,12 +122,18 @@ pub enum WindowLine {
     Bottom,
 }
 
-/// The editor's display geometry for a column motion. Without an editor,
-/// the grammar uses Neovim's default eight-cell tab stops and Normal cursor.
+/// The editor's display geometry for a column or screen-line motion. Without
+/// an editor, the grammar uses Neovim's default eight-cell tab stops, Normal
+/// cursor, and unwrapped lines.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ScreenLayout {
     pub tab_width: usize,
     pub allow_eol: bool,
+    #[serde(default)]
+    pub wrap: strop_core::layout::WrapOptions,
+    /// Pane text columns when soft-wrap is enabled (`0` = unwrapped).
+    #[serde(default)]
+    pub wrap_width: usize,
 }
 
 impl Default for ScreenLayout {
@@ -135,6 +141,8 @@ impl Default for ScreenLayout {
         Self {
             tab_width: 8,
             allow_eol: false,
+            wrap: strop_core::layout::WrapOptions::default(),
+            wrap_width: 0,
         }
     }
 }
@@ -185,6 +193,18 @@ pub enum Motion {
     },
     ScreenUp {
         column: Option<strop_core::id::DisplayColumn>,
+        layout: ScreenLayout,
+    },
+    /// `g0` — start of the current display line (segment 0 when unwrapped).
+    ScreenLineStart {
+        layout: ScreenLayout,
+    },
+    /// `g^` — first non-blank character of the current display line.
+    ScreenFirstNonBlank {
+        layout: ScreenLayout,
+    },
+    /// `g$` — last character of the current display line (`count - 1` display lines down).
+    ScreenLineEnd {
         layout: ScreenLayout,
     },
     /// f/F (till=false) and t/T (till=true).
