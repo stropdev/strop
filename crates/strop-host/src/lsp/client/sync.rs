@@ -57,6 +57,10 @@ impl SyncState {
         Some(next)
     }
 
+    pub(super) fn sent_version(&self, path: &Path) -> Option<WireVersion> {
+        self.documents.get(path).and_then(|open| open.version)
+    }
+
     pub(super) fn diagnostic_context(
         &self,
         path: &Path,
@@ -84,16 +88,6 @@ impl SyncState {
 /// Whether `stamp` still names the live open incarnation of its path.
 pub(super) fn owns(env: &WireEnv, stamp: &RequestStamp, path: &Path) -> bool {
     env.sync.lock().owns(env.id, stamp, path)
-}
-
-/// The wire version this connection last sent for `path` — the only
-/// version a server may legitimately name in a versioned edit.
-pub(super) fn sent_version(env: &WireEnv, path: &Path) -> Option<WireVersion> {
-    env.sync
-        .lock()
-        .documents
-        .get(path)
-        .and_then(|open| open.version)
 }
 
 impl Client {

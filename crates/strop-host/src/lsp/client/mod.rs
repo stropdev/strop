@@ -29,6 +29,18 @@ pub use frame_limits::{
 };
 pub use spawn::SpawnError;
 
+/// Pending server-initiated `workspace/applyEdit` reply channels (`#74`).
+pub(super) type ApplyEditReplies = Arc<
+    parking_lot::Mutex<
+        std::collections::HashMap<
+            u64,
+            tokio::sync::oneshot::Sender<async_lsp::lsp_types::ApplyWorkspaceEditResponse>,
+        >,
+    >,
+>;
+
+use std::sync::Arc;
+
 /// Clones share one connection, its wire queue and runtime thread.
 /// Shutdown is idempotent; wait joins once, never underneath another
 /// handle's shutdown path.
@@ -54,6 +66,7 @@ pub struct Client {
     completion: std::sync::Arc<completion::CompletionClient>,
     stop: std::sync::Arc<ServiceStop>,
     tasks: std::sync::Arc<TaskSupervisor>,
+    apply_edit_replies: ApplyEditReplies,
 }
 
 /// Structured supervisor for LSP async tasks: prunes completed tasks on
@@ -125,6 +138,17 @@ impl Client {
 
     pub fn id(&self) -> ServerId {
         self.id
+    }
+
+    /// Answer a server-initiated `workspace/applyEdit` request (`#74`).
+    pub fn reply_apply_edit(&self, request_id: u64, applied: bool, failure_reason: Option<String>) {
+        if let Some(tx) = self.apply_edit_replies.lock().remove(&request_id) {
+            let _ = tx.send(async_lsp::lsp_types::ApplyWorkspaceEditResponse {
+                applied,
+                failure_reason,
+                failed_change: None,
+            });
+        }
     }
 
     /// The LSP exit sequence: shutdown request, then exit notification.

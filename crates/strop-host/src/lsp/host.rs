@@ -115,6 +115,10 @@ impl LspClient for Client {
         Client::cancel_completion(self, stamp, reason)
     }
 
+    fn reply_apply_edit(&self, request_id: u64, applied: bool, failure_reason: Option<String>) {
+        Client::reply_apply_edit(self, request_id, applied, failure_reason);
+    }
+
     fn shutdown(&self) {
         Client::shutdown(self);
     }

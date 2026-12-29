@@ -21,6 +21,7 @@ pub(crate) fn chip(chip: &Chip, t: &Tokens) -> (String, Style) {
         ChipTone::Insert => filled(t.mode_insert),
         ChipTone::Pending => filled(t.mode_pending),
         ChipTone::Visual => filled(t.mode_visual),
+        ChipTone::Excerpt => filled(t.mode_excerpt),
     };
     (pad(chip.label), style.add_modifier(Modifier::BOLD))
 }
@@ -49,7 +50,7 @@ mod tests {
             "NORMAL", "INSERT", "VISUAL", "V-LINE", "V-BLOCK", "PENDING", "TERMINAL", "FILES",
             "SEARCH", "SYMBOLS", "BUFFERS", "COMMAND", "PIPE", "DIAG", "JUMPS", "THEME", "LOCS",
             "REMOTE", "TAB SIZE", "ACTIONS", "BRANCHES", "REVIEW", "UNDO", "FOLDER", "CONFIRM",
-            "SHELL", "FILTER", "",
+            "SHELL", "FILTER", "EXCERPT", "",
         ] {
             let chip = pad(label);
             assert_eq!(chip.chars().count(), WIDTH, "{label:?}");

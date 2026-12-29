@@ -33,24 +33,25 @@ struct Wire {
 impl Wire {
     /// An in-memory client: real mainloop, real wire queue, duplex peer.
     fn new() -> (Client, Receiver<LspEvent>, Self) {
-        Self::with_router(|_, _, _, _, _| Router::new(()))
+        Self::with_router(|_, _, _, _, _, _| Router::new(()))
     }
 
     /// The PRODUCTION router (spawn.rs's handlers), so notification
     /// tolerance is tested exactly as shipped.
     fn production() -> (Client, Receiver<LspEvent>, Self) {
-        Self::with_router(|_, tx, id, caps, sync| {
-            super::spawn::client_router(
+        Self::with_router(|_, tx, id, caps, sync, replies| {
+            super::spawn::client_router(super::spawn::RouterInit {
                 tx,
                 id,
                 caps,
                 sync,
-                strop_lsp::target::Workspace::Local {
+                workspace: strop_lsp::target::Workspace::Local {
                     root: PathBuf::from("/workspace"),
                 },
-                "prod".into(),
-                None,
-            )
+                name: "prod".into(),
+                config: None,
+                apply_edit_replies: replies,
+            })
         })
     }
 
@@ -63,6 +64,7 @@ impl Wire {
             ServerId,
             ServerCaps,
             Arc<parking_lot::Mutex<sync::SyncState>>,
+            super::ApplyEditReplies,
         ) -> Router<St>,
     ) -> (Client, Receiver<LspEvent>, Self) {
         let (raw, rx) = channel();
@@ -70,11 +72,14 @@ impl Wire {
         let id = ServerId::allocate();
         let caps = ServerCaps::default();
         let sync = Arc::new(parking_lot::Mutex::new(sync::SyncState::default()));
+        let apply_edit_replies: super::ApplyEditReplies =
+            Arc::new(parking_lot::Mutex::new(std::collections::HashMap::new()));
         let (mainloop, socket) = async_lsp::MainLoop::new_client({
             let tx = tx.clone();
             let caps = caps.clone();
             let sync = sync.clone();
-            move |server| build(server, tx, id, caps, sync)
+            let replies = apply_edit_replies.clone();
+            move |server| build(server, tx, id, caps, sync, replies)
         });
         let (client_io, peer_io) = tokio::io::duplex(65536);
         let (input, output) = tokio::io::split(client_io);
@@ -148,6 +153,7 @@ impl Wire {
             queue,
             completion,
             tasks,
+            apply_edit_replies,
         };
         let (reader, writer) = tokio::io::split(peer_io);
         (
@@ -695,6 +701,87 @@ fn content_modified_retries_once_and_keeps_the_original_context() {
         assert_eq!(text.page, "after retry");
         assert_eq!(text.markdown.as_deref(), Some("after retry"));
         assert_eq!(context.stamp, wanted);
+        wire.stop().await;
+    });
+}
+
+#[test]
+fn server_apply_edit_routes_to_engine_and_returns_real_decision() {
+    run(async {
+        let (client, rx, mut wire) = Wire::production();
+        initialize(&client);
+
+        // Server sends workspace/applyEdit #1 -> user applies it.
+        wire.respond(
+            json!(77),
+            json!({
+                "method": "workspace/applyEdit",
+                "params": {
+                    "label": "extract helper",
+                    "edit": {
+                        "changes": {
+                            "file:///workspace/a.rs": [{
+                                "range": {
+                                    "start": {"line": 0, "character": 0},
+                                    "end": {"line": 0, "character": 3}
+                                },
+                                "newText": "pub"
+                            }]
+                        }
+                    }
+                }
+            }),
+        )
+        .await;
+
+        let LspEvent::ServerApplyEdit {
+            request_id,
+            label,
+            edits,
+            ..
+        } = event(&rx).await
+        else {
+            panic!("expected ServerApplyEdit");
+        };
+        assert_eq!(label.as_deref(), Some("extract helper"));
+        assert_eq!(edits.len(), 1);
+        client.reply_apply_edit(request_id, true, None);
+
+        let resp1 = wire.next().await;
+        assert_eq!(resp1["id"], 77);
+        assert_eq!(resp1["result"]["applied"], true);
+
+        // Server sends workspace/applyEdit #2 -> user discards it.
+        wire.respond(
+            json!(78),
+            json!({
+                "method": "workspace/applyEdit",
+                "params": {
+                    "edit": {
+                        "changes": {
+                            "file:///workspace/a.rs": [{
+                                "range": {
+                                    "start": {"line": 0, "character": 0},
+                                    "end": {"line": 0, "character": 3}
+                                },
+                                "newText": "let"
+                            }]
+                        }
+                    }
+                }
+            }),
+        )
+        .await;
+
+        let LspEvent::ServerApplyEdit { request_id, .. } = event(&rx).await else {
+            panic!("expected second ServerApplyEdit");
+        };
+        client.reply_apply_edit(request_id, false, Some("discarded by user".into()));
+
+        let resp2 = wire.next().await;
+        assert_eq!(resp2["id"], 78);
+        assert_eq!(resp2["result"]["applied"], false);
+        assert_eq!(resp2["result"]["failureReason"], "discarded by user");
         wire.stop().await;
     });
 }

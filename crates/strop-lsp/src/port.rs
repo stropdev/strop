@@ -120,6 +120,10 @@ pub trait LspClient: Send + Sync {
 
     fn cancel_completion(&self, stamp: RequestStamp, reason: CancelReason);
 
+    /// Answer a server-initiated `workspace/applyEdit` request (#74) with the
+    /// user's real review decision (`applied: true` on commit, `false` on discard/refusal).
+    fn reply_apply_edit(&self, _request_id: u64, _applied: bool, _failure_reason: Option<String>) {}
+
     fn shutdown(&self);
 
     fn wait(&self, timeout: Duration);

@@ -163,6 +163,19 @@ pub(super) fn painted(
             };
             Painted::heading(t, &heading, text_cells)
         }
+        CollectionRow::ExcerptSeam { included } => {
+            let fg = if included { t.text } else { t.muted };
+            let mut style = Style::default().fg(fg);
+            if included {
+                style = style.add_modifier(Modifier::BOLD);
+            }
+            Painted::band(
+                t,
+                gutter::Cells::Blank(gutter_cells),
+                vec![Span::styled(text.to_string(), style)],
+                text_cells,
+            )
+        }
         CollectionRow::Gap => Painted::band(
             t,
             gutter::Cells::Spans(gutter::jump(

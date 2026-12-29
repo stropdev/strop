@@ -19,6 +19,14 @@ impl Editor {
     }
 
     pub(crate) fn request_save(&mut self, target: Option<PathBuf>, force: bool, close: bool) {
+        if self.collect.excerpts.contains_key(&self.current()) {
+            if target.is_some() {
+                self.world.message = "use :w without a target to apply excerpt changes".into();
+                return;
+            }
+            crate::editor::excerpt::commit_excerpt_set(self, close);
+            return;
+        }
         if self.directory().is_some() {
             self.request_save_document(self.current(), target, force, close);
             return;

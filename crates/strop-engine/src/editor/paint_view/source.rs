@@ -13,10 +13,13 @@ use crate::editor::Editor;
 impl RowFacts for Editor {
     fn collection_row(&self, doc: DocumentId, line: usize) -> Option<CollectionRowInfo> {
         self.collection_row_info(doc, line)
+            .or_else(|| crate::editor::excerpt::row_info(self, doc, line))
     }
 
     fn collection_source_lineno(&self, doc: DocumentId, line: usize) -> Option<usize> {
-        Editor::collection_source_lineno(self, doc, line).flatten()
+        Editor::collection_source_lineno(self, doc, line)
+            .or_else(|| crate::editor::excerpt::source_lineno(self, doc, line))
+            .flatten()
     }
 
     fn collection_title(&self, doc: DocumentId) -> Option<&str> {

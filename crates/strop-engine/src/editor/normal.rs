@@ -38,6 +38,25 @@ impl Editor {
             self.editing.walker.clear();
             return;
         }
+        // Unified multi-file `ExcerptSet` keys (`#1180`, `#1194`, `#85`, `#74`):
+        // `gf` opens the target file at its source line; `x` on a file seam
+        // header toggles skip; `u`/`Ctrl-R` undo/redo a committed cohort; `q` discards.
+        if self.collect.excerpts.contains_key(&self.current()) {
+            if self.editing.walker.at_prefix(&["g"]) && key == Key::Char('f') {
+                self.editing.walker.clear();
+                super::excerpt::jump_to_source_at_cursor(self);
+                return;
+            }
+            if self.editing.walker.is_ground() {
+                match key {
+                    Key::Char('x') if super::excerpt::toggle_skip_at_cursor(self) => return,
+                    Key::Char('q') => return super::excerpt::discard_excerpt_set(self),
+                    Key::Char('u') if super::excerpt::undo_excerpt_cohort(self) => return,
+                    Key::CtrlR if super::excerpt::redo_excerpt_cohort(self) => return,
+                    _ => {}
+                }
+            }
+        }
         // A collection's context keys: `+`/`-` widen and narrow the excerpt
         // under the caret (they are line motions everywhere else).
         if self.editing.walker.is_ground() && self.collect.collections.contains_key(&self.current())

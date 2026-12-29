@@ -129,6 +129,7 @@ pub(super) fn remap(
         collect:
             super::collections::CollectState {
                 collections,
+                excerpts: _,
                 changes: _,
                 review: _,
                 build: _,

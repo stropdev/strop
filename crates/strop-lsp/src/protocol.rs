@@ -519,4 +519,14 @@ pub enum LspEvent {
         context: ReplyContext,
         text: String,
     },
+    /// Server-initiated `workspace/applyEdit` request (#74): routes through
+    /// ONE unified ExcerptSet review buffer; the user's decision replies via
+    /// `LspClient::reply_apply_edit`.
+    ServerApplyEdit {
+        server: ServerId,
+        request_id: u64,
+        encoding: PositionEncoding,
+        label: Option<String>,
+        edits: Vec<(ResourceLocation, Vec<ServerEdit>)>,
+    },
 }

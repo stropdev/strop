@@ -107,10 +107,16 @@ impl super::Editor {
             .get(document)
             .ok_or(TransactError::NoDocument)?
             .buf();
-        // A collection admits the whole batch or none of it; the batch is
-        // placed in the sources when this document's lease settles.
+        // A collection or `ExcerptSet` admits the whole batch or none of it.
         for edit in &edits {
             self.collection_admit(
+                document,
+                edit.range.start.get(),
+                edit.range.end.get(),
+                &edit.text,
+            )?;
+            super::excerpt::admit_edit(
+                self,
                 document,
                 edit.range.start.get(),
                 edit.range.end.get(),
@@ -472,6 +478,7 @@ impl super::Editor {
         };
         self.sync_filename_draft(id, &changes, intent);
         self.collection_write_pending(id, &changes);
+        super::excerpt::remap_after_edit(self, id, &changes);
         if changes.is_empty() {
             return changes;
         }

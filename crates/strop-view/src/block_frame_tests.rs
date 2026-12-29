@@ -38,7 +38,9 @@ fn kinds(editor: &Editor) -> Vec<Kind> {
         .map(|line| {
             if let Some(kind) = editor.collection_row_kind(doc, line) {
                 return match kind {
-                    CollectionRow::Heading(_) => Kind::Heading { seam: true },
+                    CollectionRow::Heading(_) | CollectionRow::ExcerptSeam { .. } => {
+                        Kind::Heading { seam: true }
+                    }
                     CollectionRow::Gap => Kind::Break,
                     CollectionRow::Blank => Kind::Blank,
                     CollectionRow::Title => Kind::Other,

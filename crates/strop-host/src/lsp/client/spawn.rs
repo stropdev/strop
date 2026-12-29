@@ -31,6 +31,9 @@ pub(crate) struct ClientState {
     /// to be serialized into initializationOptions and ignored by every
     /// server that reads settings the standard way).
     config: Option<serde_json::Value>,
+    workspace: Workspace,
+    apply_edit_replies: super::ApplyEditReplies,
+    next_apply_edit: Arc<std::sync::atomic::AtomicU64>,
 }
 
 /// Why a client could not start. Every variant reaches the modeline
@@ -57,24 +60,41 @@ impl std::fmt::Display for SpawnError {
 
 impl std::error::Error for SpawnError {}
 
+/// Parameters needed to build the production LSP client router.
+pub(crate) struct RouterInit {
+    pub(crate) tx: Events,
+    pub(crate) id: ServerId,
+    pub(crate) caps: ServerCaps,
+    pub(crate) sync: Arc<parking_lot::Mutex<sync::SyncState>>,
+    pub(crate) workspace: Workspace,
+    pub(crate) name: String,
+    pub(crate) config: Option<serde_json::Value>,
+    pub(crate) apply_edit_replies: super::ApplyEditReplies,
+}
+
 /// The production client router: diagnostics, server messages, and a
 /// tolerant catch-all. A free function (not a closure inline in
 /// `spawn`) so tests drive the exact handlers a spawned client uses.
-pub(crate) fn client_router(
-    tx: Events,
-    id: ServerId,
-    caps: ServerCaps,
-    sync: Arc<parking_lot::Mutex<sync::SyncState>>,
-    workspace: Workspace,
-    name: String,
-    config: Option<serde_json::Value>,
-) -> Router<ClientState> {
+pub(crate) fn client_router(init: RouterInit) -> Router<ClientState> {
+    let RouterInit {
+        tx,
+        id,
+        caps,
+        sync,
+        workspace,
+        name,
+        config,
+        apply_edit_replies,
+    } = init;
     let mut router = Router::new(ClientState {
         tx,
         id,
         caps,
         sync,
         config,
+        workspace: workspace.clone(),
+        apply_edit_replies,
+        next_apply_edit: Arc::new(std::sync::atomic::AtomicU64::new(1)),
     });
     let diag_workspace = workspace;
     router.notification::<PublishDiagnostics>(move |st, params| {
@@ -153,6 +173,63 @@ pub(crate) fn client_router(
             Ok(answer)
         }
     });
+    // Server-initiated `workspace/applyEdit` (#74): decode through the exact
+    // same workspace decoder, route into ONE unified ExcerptSet review buffer,
+    // and return the user's real decision without bypassing revision checks.
+    router.request::<async_lsp::lsp_types::request::ApplyWorkspaceEdit, _>(|st, params| {
+        let decoded = super::wire::decode_workspace_edit(&st.workspace, &st.sync, params.edit);
+        let request_id = st
+            .next_apply_edit
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let tx = st.tx.clone();
+        let server = st.id;
+        let encoding = st.caps.encoding();
+        let replies = st.apply_edit_replies.clone();
+        let label = params.label;
+        let workspace_label = st.workspace.label();
+        async move {
+            let edits = match decoded {
+                Ok(edits) => edits,
+                Err(refusal) => {
+                    return Ok(async_lsp::lsp_types::ApplyWorkspaceEditResponse {
+                        applied: false,
+                        failure_reason: Some(
+                            refusal.note_text("workspace/applyEdit", &workspace_label),
+                        ),
+                        failed_change: None,
+                    });
+                }
+            };
+            let (reply_tx, reply_rx) = tokio::sync::oneshot::channel();
+            replies.lock().insert(request_id, reply_tx);
+            let delivered = strop_core::shutdown::send_or_shutdown(
+                &tx,
+                LspEvent::ServerApplyEdit {
+                    server,
+                    request_id,
+                    encoding,
+                    label,
+                    edits,
+                },
+            );
+            if !delivered {
+                replies.lock().remove(&request_id);
+                return Ok(async_lsp::lsp_types::ApplyWorkspaceEditResponse {
+                    applied: false,
+                    failure_reason: Some("editor unavailable".into()),
+                    failed_change: None,
+                });
+            }
+            match reply_rx.await {
+                Ok(resp) => Ok(resp),
+                Err(_) => Ok(async_lsp::lsp_types::ApplyWorkspaceEditResponse {
+                    applied: false,
+                    failure_reason: Some("review closed without applying".into()),
+                    failed_change: None,
+                }),
+            }
+        }
+    });
     // The spec permits notifications a client does not handle; the
     // correct response is to ignore them. Trace and continue.
     router.unhandled_notification(|st, notif| {
@@ -202,6 +279,8 @@ impl Client {
         let sync = Arc::new(parking_lot::Mutex::new(sync::SyncState::default()));
         let diag_workspace = workspace.clone();
         let name = spec.name.to_string();
+        let apply_edit_replies: super::ApplyEditReplies =
+            Arc::new(parking_lot::Mutex::new(std::collections::HashMap::new()));
         let (mainloop, socket) = async_lsp::MainLoop::new_client({
             let tx = tx.clone();
             let caps = self_caps.clone();
@@ -209,7 +288,19 @@ impl Client {
             let workspace = diag_workspace.clone();
             let name = name.clone();
             let config = spec.init_options.cloned();
-            move |_server| client_router(tx, id, caps, sync, workspace, name, config)
+            let replies = apply_edit_replies.clone();
+            move |_server| {
+                client_router(RouterInit {
+                    tx,
+                    id,
+                    caps,
+                    sync,
+                    workspace,
+                    name,
+                    config,
+                    apply_edit_replies: replies,
+                })
+            }
         });
 
         let rt = tokio::runtime::Builder::new_current_thread()
@@ -310,6 +401,7 @@ impl Client {
             completion,
             stop: Arc::new(super::ServiceStop::new(stop_signal, tasks.clone())),
             tasks,
+            apply_edit_replies,
         };
         let params = InitializeParams {
             #[allow(deprecated)] // root_uri is what every server still honors

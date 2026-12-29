@@ -46,6 +46,7 @@ Status: adopted on 2026-12-09 with the foundation plan ([RFC](../rfcs/2026-12-09
 | [wrap.md](wrap.md) | Soft line-wrap layout, `:set wrap`/`linebreak`/`breakindent`, and display-line motions | #1183 |
 | [external-formatter.md](external-formatter.md) | External per-language formatters in `languages.toml` and shared 3s formatting deadline | #1106 |
 | [user-keys.md](user-keys.md) | Declarative recursion-free `[keys.{normal,visual,insert}]` remapping and introspection | #80 |
+| [excerpt-set.md](excerpt-set.md) | Unified editable multi-file `ExcerptSet` buffer, atomic cohort commit/undo, and `workspace/applyEdit` | #1180, #1194, #74, #85 |
 | [bridge.md](bridge.md) | Protocol 2: handshake, capabilities, frames, facts, the typed end, the wire log | #461 |
 
 Language servers, the rest of Git and layout get a spec when those services are split (#532).

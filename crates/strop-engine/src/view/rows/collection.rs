@@ -12,6 +12,10 @@ pub enum CollectionRow {
     /// A file's heading (its text is the path); carries the excerpt index
     /// it precedes.
     Heading(usize),
+    /// A unified `ExcerptSet` file seam header (`[x] path  · N hunks` / `[ ] path  · skipped`, `#1194`).
+    ExcerptSeam {
+        included: bool,
+    },
     /// An omitted-lines gap between two excerpts of one file.
     Gap,
     Body,

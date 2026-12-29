@@ -137,6 +137,9 @@ pub(crate) struct CollectState {
     pub(crate) review: super::changes::review::ReviewState,
     /// Open source-backed collections by their buffer document (0044/0094).
     pub(crate) collections: std::collections::HashMap<DocumentId, Collection>,
+    /// Unified editable multi-file `ExcerptSet` review buffers (`#1180`, `#1194`).
+    pub(crate) excerpts:
+        std::collections::HashMap<DocumentId, crate::reducers::collect::excerpt_set::ExcerptSet>,
     /// A build waiting on background source loads (0044 v2).
     pub(crate) build: Option<CollectionBuild>,
 }
@@ -149,6 +152,7 @@ impl CollectState {
             changes: super::changes::ChangeState::default(),
             review: super::changes::review::ReviewState::new(events),
             collections: std::collections::HashMap::new(),
+            excerpts: std::collections::HashMap::new(),
             build: None,
         }
     }

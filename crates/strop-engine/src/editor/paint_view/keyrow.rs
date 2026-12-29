@@ -124,6 +124,33 @@ fn shell_output_row(editor: &Editor) -> KeyRow {
     row
 }
 
+fn excerpt_set_row(editor: &Editor, hunks: usize) -> KeyRow {
+    let mut row = keys(
+        Chip {
+            label: "EXCERPT",
+            tone: ChipTone::Excerpt,
+        },
+        vec![
+            KeyHint {
+                keys: ":w",
+                label: format!("apply {hunks}").into(),
+                short: Some((":w", "apply")),
+                rank: 0,
+            },
+            hint("x", "toggle skip", 0),
+            hint("gf", "open file", 1),
+            hint("u", "undo cohort", 1),
+            hint("q", "discard", 0),
+        ],
+    );
+    row.position = Some(format!(
+        "{}:{}",
+        editor.buf().line_of(editor.head()).saturating_add(1),
+        editor.buf().col_of(editor.head()).saturating_add(1)
+    ));
+    row
+}
+
 fn document(editor: &Editor) -> Option<KeyRow> {
     if editor.mode() == Mode::Insert {
         let menu = editor.completion_menu()?;
@@ -176,6 +203,9 @@ fn document(editor: &Editor) -> Option<KeyRow> {
         return Some(shell_output_row(editor));
     }
     let current = editor.current();
+    if let Some(hunks) = crate::editor::excerpt::active_included_hunks(editor, current) {
+        return Some(excerpt_set_row(editor, hunks));
+    }
     if let Some(files) = editor.collect.review.search_files(current) {
         let mut hints = Vec::new();
         if files != 0 {

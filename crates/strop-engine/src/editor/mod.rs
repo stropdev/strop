@@ -35,6 +35,7 @@ mod dot;
 mod editing;
 pub mod events;
 pub(crate) mod ex;
+pub mod excerpt;
 mod explain;
 pub mod feedback;
 pub(crate) mod field;

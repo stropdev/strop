@@ -39,7 +39,8 @@ impl Editor {
             | LspEvent::Ready { .. }
             | LspEvent::Failed { .. }
             | LspEvent::NotificationDropped { .. }
-            | LspEvent::ServerMessage { .. } => return,
+            | LspEvent::ServerMessage { .. }
+            | LspEvent::ServerApplyEdit { .. } => return,
         };
         self.lsp_untrack(key, outcome);
     }
@@ -269,6 +270,17 @@ impl Editor {
                 };
                 let plan = self.build_change_plan(producer, edits, context.encoding);
                 self.present_change_plan(plan);
+            }
+            LspEvent::ServerApplyEdit {
+                server,
+                request_id,
+                encoding,
+                label,
+                edits,
+            } => {
+                crate::editor::excerpt::open_server_apply_edit(
+                    self, server, request_id, encoding, label, edits,
+                );
             }
             LspEvent::Symbols { context, symbols } => {
                 crate::editor::symbols::build::server_reply(self, &context, Some(symbols), None);

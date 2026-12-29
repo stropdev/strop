@@ -1,4 +1,6 @@
-//! Collection & review reducer state and pure action types (`#501`, RFC D3).
+//! Collection & review reducer state and pure action types (`#501`, RFC D3, `#1180`).
+
+pub(crate) mod excerpt_set;
 
 /// Who produced a multi-edit change plan — provenance for the receipt and message.
 #[derive(Debug, Clone, Copy)]

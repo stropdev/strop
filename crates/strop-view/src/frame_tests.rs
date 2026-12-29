@@ -34,6 +34,48 @@ fn extra_cursors_render_without_panicking() {
     assert!(frame.contains("one") && frame.contains("two"));
 }
 
+/// `#1194`: unified `ExcerptSet` paints the `EXCERPT` mode chip, protected
+/// `[x]` / `[ ]` seam headers, and `:w apply N` bottom row hints.
+#[test]
+fn excerpt_set_renders_chip_seams_source_lines_and_skip_toggle() {
+    let dir = tempfile::tempdir().unwrap();
+    let file_a = dir.path().join("alpha.rs");
+    let file_b = dir.path().join("beta.rs");
+    std::fs::write(&file_a, "fn alpha() {}\n").unwrap();
+    std::fs::write(&file_b, "fn beta() {}\n").unwrap();
+
+    let mut e = crate::test_editor_in(Buffer::from_text(""), dir.path().to_owned());
+    strop_engine::editor::excerpt::open_search_excerpt_set(
+        &mut e,
+        strop_engine::editor::excerpt::ExcerptOrigin::SearchCollection,
+        "fn",
+        vec![
+            (strop_core::workspace::ResourceLocation::local(file_a), 0),
+            (strop_core::workspace::ResourceLocation::local(file_b), 0),
+        ],
+        0,
+    )
+    .unwrap();
+
+    let frame = crate::frame_string(&mut e, 90, 10).unwrap();
+    assert!(frame.contains("[x] alpha.rs"), "seam a missing:\n{frame}");
+    assert!(frame.contains("[x] beta.rs"), "seam b missing:\n{frame}");
+    assert!(frame.contains("EXCERPT"), "EXCERPT chip missing:\n{frame}");
+    assert!(frame.contains("apply 2"), "expected apply 2 hint:\n{frame}");
+
+    // Toggle alpha.rs off -> `[ ] alpha.rs  · skipped` and `apply 1`.
+    e.feed_text("ggx");
+    let after = crate::frame_string(&mut e, 90, 10).unwrap();
+    assert!(
+        after.contains("[ ] alpha.rs  · skipped"),
+        "skipped seam missing:\n{after}"
+    );
+    assert!(
+        after.contains("apply 1"),
+        "expected apply 1 hint after skip:\n{after}"
+    );
+}
+
 /// AR01: paint is a readonly query. Repeated draws with no engine/view
 /// change keep the view epoch, admit ZERO worker tickets (hunk/analysis/
 /// preview/pair counters stay flat) and leave the viewport untouched.

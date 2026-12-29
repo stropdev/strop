@@ -106,7 +106,8 @@ use crate::world::tabs::Tabs;
 // Version 82: soft line-wrap (`Config.{wrap,linebreak,breakindent,textwidth}`) and `Pane::view_top_subrow` (#1183, #1184).
 // Version 83: external formatter completion event `Completion::Format` (#1106).
 // Version 84: declarative `[keys.{normal,visual,insert}]` config table (#80).
-const SEMANTIC_VERSION: u32 = 84;
+// Version 85: unified `ExcerptSet` buffer + persisted `LspEvent::ServerApplyEdit` (#1180, #74).
+const SEMANTIC_VERSION: u32 = 85;
 
 /// One seeded document: its buffer plus whether it came from a file.
 /// Surfaces (diff/log/output) are job-owned content, never startup state.

@@ -235,6 +235,7 @@ pub enum ChipTone {
     Insert,
     Pending,
     Visual,
+    Excerpt,
 }
 
 /// The open command line (`: / ? |`), which owns the bottom row.

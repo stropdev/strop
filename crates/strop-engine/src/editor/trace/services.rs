@@ -191,6 +191,15 @@ pub(crate) fn lsp(sink: &dyn EventSink, event: &strop_lsp::LspEvent) {
             LspEvent::WorkspaceEdits { context, edits } => json!({
                 "service":"lsp","result":"workspace_edits","context":context,"targets":edits.len(),
             }),
+            LspEvent::ServerApplyEdit {
+                server,
+                request_id,
+                edits,
+                ..
+            } => json!({
+                "service":"lsp","result":"server_apply_edit","server":server,
+                "request_id":request_id,"targets":edits.len(),
+            }),
             LspEvent::Symbols { context, symbols } => json!({
                 "service":"lsp","result":"symbols","context":context,"count":symbols.len(),
             }),

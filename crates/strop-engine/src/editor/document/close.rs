@@ -100,6 +100,7 @@ impl Editor {
         self.revoke_git_requests_for(closed);
         self.git.blame_gutters.remove(&closed);
         self.collect.collections.remove(&closed);
+        super::super::excerpt::forget_excerpt_set(self, closed, "excerpt buffer closed");
         let review = self.collect.review.forget(closed);
         self.filesystem_forget_view(closed);
         let return_to = self

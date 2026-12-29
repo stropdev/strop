@@ -78,15 +78,19 @@ impl WorkspaceEditRefusal {
 /// groups on the server's own filesystem. URI decoding is the same
 /// workspace decode as locations; a `changes` map is sorted by path so
 /// delivery order never depends on hash seed (R11).
-pub(super) fn workspace_edits(
-    env: &WireEnv,
+/// Decode a server `WorkspaceEdit` against `workspace` and `sync` (shared by
+/// client-initiated rename/code-action replies and server-initiated
+/// `workspace/applyEdit` requests, `#74`).
+pub(super) fn decode_workspace_edit(
+    workspace: &strop_lsp::target::Workspace,
+    sync: &parking_lot::Mutex<super::sync::SyncState>,
     edit: lt::WorkspaceEdit,
 ) -> Result<Vec<(strop_core::workspace::ResourceLocation, Vec<ServerEdit>)>, WorkspaceEditRefusal> {
     let location = |uri: &lt::Url| {
-        env.workspace
+        workspace
             .decode(uri)
             .map(|path| strop_core::workspace::ResourceLocation {
-                filesystem: env.workspace.target(),
+                filesystem: workspace.target(),
                 path,
             })
     };
@@ -100,8 +104,7 @@ pub(super) fn workspace_edits(
                     return Err(WorkspaceEditRefusal::Undecodable(uri.to_string()));
                 };
                 if let Some(version) = document.text_document.version {
-                    if super::sync::sent_version(env, &doc.path) != Some(WireVersion::new(version))
-                    {
+                    if sync.lock().sent_version(&doc.path) != Some(WireVersion::new(version)) {
                         return Err(WorkspaceEditRefusal::VersionMismatch(uri.to_string()));
                     }
                 }
@@ -132,6 +135,13 @@ pub(super) fn workspace_edits(
             Ok(out)
         }
     }
+}
+
+pub(super) fn workspace_edits(
+    env: &WireEnv,
+    edit: lt::WorkspaceEdit,
+) -> Result<Vec<(strop_core::workspace::ResourceLocation, Vec<ServerEdit>)>, WorkspaceEditRefusal> {
+    decode_workspace_edit(&env.workspace, &env.sync, edit)
 }
 
 /// A wire location → typed server location on the server's own
