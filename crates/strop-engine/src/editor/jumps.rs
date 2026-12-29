@@ -50,6 +50,7 @@ impl Editor {
             }
         };
         if let Some(record) = self
+            .world
             .docs
             .get_mut(document)
             .and_then(|d| d.last_view.as_mut())
@@ -57,12 +58,14 @@ impl Editor {
             remap(record);
         }
         for record in self
+            .world
             .panes
             .iter_mut()
-            .chain(self.tabs.panes_mut())
+            .chain(self.world.tabs.panes_mut())
             .flat_map(|pane| pane.jumps.entries.iter_mut().chain(pane.seen.iter_mut()))
             .chain(
-                self.docs
+                self.world
+                    .docs
                     .values_mut()
                     .filter_map(|doc| doc.return_point_mut()),
             )
@@ -106,11 +109,11 @@ impl Editor {
     /// Append an origin without discarding newer entries. Vim retains one
     /// record per document line and bounds each window's history at 100.
     pub(crate) fn push_jump_record(&mut self, record: JumpRecord) {
-        let Some(document) = self.docs.get(record.document) else {
+        let Some(document) = self.world.docs.get(record.document) else {
             return;
         };
         let keep = other_lines(document.buf(), &record);
-        let jumps = &mut self.panes[self.active_pane].jumps;
+        let jumps = &mut self.world.panes[self.world.active_pane].jumps;
         jumps.entries.retain(keep);
         jumps.entries.push(record);
         let excess = jumps.entries.len().saturating_sub(JUMP_LIST_CAP);
@@ -125,7 +128,7 @@ impl Editor {
     pub(crate) fn push_jump(&mut self) {
         // Vim's global_busy: `:g` records its start once, and nothing it
         // runs records another
-        if self.docs.is_empty() || self.cmdline.ex.marked.busy() {
+        if self.world.docs.is_empty() || self.cmdline.ex.marked.busy() {
             return;
         }
         let record = self.jump_record();
@@ -138,7 +141,7 @@ impl Editor {
     /// live entry, skipping dead documents without changing list order.
     pub(crate) fn jump_to(&mut self, record: JumpRecord) {
         debug_assert!(
-            self.docs.get(record.document).is_some(),
+            self.world.docs.get(record.document).is_some(),
             "jump_to: dead entry"
         );
         if record.document != self.current() {
@@ -146,8 +149,8 @@ impl Editor {
             self.discover_git();
         }
         if let (Some(pane), Some(doc)) = (
-            self.panes.get_mut(self.active_pane),
-            self.docs.get(record.document),
+            self.world.panes.get_mut(self.world.active_pane),
+            self.world.docs.get(record.document),
         ) {
             pane.restore_record(doc.buf(), &record);
         }
@@ -175,7 +178,10 @@ impl Editor {
     /// Land on a NEW jump destination (picker jumplist menu): switch
     /// document when needed, then place the target deliberately.
     pub(crate) fn jump_land(&mut self, document: DocumentId, offset: usize) {
-        debug_assert!(self.docs.get(document).is_some(), "jump_land: dead entry");
+        debug_assert!(
+            self.world.docs.get(document).is_some(),
+            "jump_land: dead entry"
+        );
         if document != self.current() {
             self.switch_to_target(document);
             self.discover_git();
@@ -404,6 +410,7 @@ mod tests {
         let source = e.current();
         e.set_head(e.buf().line_start(1));
         let b = e
+            .world
             .docs
             .try_insert(Document::new(Buffer::from_text("other\n")))
             .unwrap();
@@ -449,7 +456,7 @@ mod tests {
         let before = e.view().jumps.clone();
         e.feed_text("`z");
         assert_eq!(e.view().jumps, before);
-        assert!(e.message.contains("mark z not set"));
+        assert!(e.world.message.contains("mark z not set"));
     }
 
     #[test]
@@ -497,8 +504,8 @@ mod tests {
         assert_eq!(e.view().jumps, original);
         e.feed_text("gg");
         assert_ne!(e.view().jumps, original);
-        assert_eq!(e.panes[0].jumps, original);
-        e.active_pane = 0;
+        assert_eq!(e.world.panes[0].jumps, original);
+        e.world.active_pane = 0;
         assert_eq!(e.view().jumps, original);
     }
 
@@ -509,8 +516,8 @@ mod tests {
         e.split_document(true, e.current());
         let original = e.view().jumps.entries[0].offset;
         e.feed_text("ggOnew\u{1b}");
-        assert_eq!(e.panes[0].jumps.entries[0].offset, original + 4);
-        assert_eq!(e.panes[1].jumps.entries[0].offset, original + 4);
+        assert_eq!(e.world.panes[0].jumps.entries[0].offset, original + 4);
+        assert_eq!(e.world.panes[1].jumps.entries[0].offset, original + 4);
     }
 
     #[test]
@@ -529,6 +536,7 @@ mod tests {
         let mut e = Editor::new(Buffer::from_text("a0\na1\na2\n"));
         e.push_jump();
         let b = e
+            .world
             .docs
             .try_insert(Document::new(Buffer::from_text("b0\nb1\nb2\n")))
             .unwrap();
@@ -542,7 +550,7 @@ mod tests {
         e.jump_back();
         assert_eq!(e.current(), e.view().jumps.entries[0].document);
         e.feed_text("j");
-        e.docs.remove(b);
+        e.world.docs.remove(b);
 
         e.jump_forward();
         assert_eq!(e.view().jumps.position, None);
@@ -568,6 +576,7 @@ mod tests {
         e.push_jump(); // (docA, line 2)
         e.feed_text("G"); // line 3
         let b = e
+            .world
             .docs
             .try_insert(Document::output(Buffer::from_text("x\ny\n")))
             .unwrap();
@@ -586,7 +595,7 @@ mod tests {
         // Returning on line 3 no longer deduplicates the initial line-1 origin.
         assert_eq!(e.buf().line_of(e.head()), 0);
         e.jump_back();
-        assert!(e.message.ends_with("oldest"));
+        assert!(e.world.message.ends_with("oldest"));
     }
 
     /// A tall document with the caret parked at `line`, the viewport
@@ -659,6 +668,7 @@ mod tests {
         let mut e = viewed_editor(200, 80, 75, 3);
         e.push_jump();
         let b = e
+            .world
             .docs
             .try_insert(Document::output(Buffer::from_text("x\ny\n")))
             .unwrap();

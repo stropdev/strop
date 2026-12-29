@@ -5,6 +5,7 @@ fn buffers() -> (Editor, DocumentId, DocumentId) {
     let mut editor = Editor::new(Buffer::from_text(&"abcdefghij\n".repeat(100)));
     let a = editor.current();
     let b = editor
+        .world
         .docs
         .try_insert(Document::new(Buffer::from_text("other\n")))
         .unwrap();
@@ -44,7 +45,7 @@ fn panes_keep_independent_places_and_a_new_pane_uses_the_last_one() {
     e.switch_to(a);
     assert_eq!(e.buf().line_of(e.head()), 19);
     e.feed_text("30G:q<cr>");
-    assert_eq!(e.panes.len(), 1);
+    assert_eq!(e.world.panes.len(), 1);
     e.split_document(true, a);
     assert_eq!(e.buf().line_of(e.head()), 29);
     e.focus_pane(0);
@@ -73,19 +74,19 @@ fn remembered_offsets_survive_edits_switches_and_shorter_unicode_reloads() {
             0 => e.feed_text("ggOété<esc>"),
             1 => e.feed_text("Gdd"),
             2 => e.switch_to(if e.current() == a { b } else { a }),
-            3 => e.focus_pane(1 - e.active_pane),
+            3 => e.focus_pane(1 - e.world.active_pane),
             _ => {
                 let text = "界é\n".repeat((seed % 8) as usize);
                 e.publish_source_snapshot(a, Document::new(Buffer::from_text(&text)))
                     .unwrap();
             }
         }
-        for record in e
-            .panes
-            .iter()
-            .flat_map(|p| &p.seen)
-            .chain(e.docs.iter().filter_map(|(_, d)| d.last_view.as_ref()))
-        {
+        for record in e.world.panes.iter().flat_map(|p| &p.seen).chain(
+            e.world
+                .docs
+                .iter()
+                .filter_map(|(_, d)| d.last_view.as_ref()),
+        ) {
             assert!(
                 record.valid_for(e.doc(record.document).buf()),
                 "{seed}: {record:?}"
@@ -104,7 +105,7 @@ fn explicit_target_drops_the_old_selection_and_a_delete_forgets_it() {
     assert!(e.extra_selections().is_empty());
     e.switch_to(b);
     e.feed_text(":bd 1<cr>");
-    assert!(e.docs.get(a).is_none());
+    assert!(e.world.docs.get(a).is_none());
     assert!(!e.view().seen.iter().any(|record| record.document == a));
 }
 
@@ -115,6 +116,7 @@ fn eviction_preserves_the_document_fallback() {
     e.switch_to(b);
     for _ in 0..SEEN_CAP {
         let id = e
+            .world
             .docs
             .try_insert(Document::new(Buffer::from_text("new")))
             .unwrap();

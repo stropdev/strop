@@ -29,7 +29,7 @@ impl Editor {
     pub(crate) fn collection_file_step(&mut self, forward: bool) {
         let id = self.current();
         let Some(collection) = self.collect.collections.get(&id) else {
-            self.message = "]f and [f move between the files of a collection".into();
+            self.world.message = "]f and [f move between the files of a collection".into();
             return;
         };
         let caret = self.buf().line_of(self.head());
@@ -45,7 +45,7 @@ impl Editor {
             tops.iter().copied().rev().find(|row| *row < caret)
         };
         let Some(row) = target else {
-            self.message = if forward { "last file" } else { "first file" }.into();
+            self.world.message = if forward { "last file" } else { "first file" }.into();
             return;
         };
         self.push_jump();

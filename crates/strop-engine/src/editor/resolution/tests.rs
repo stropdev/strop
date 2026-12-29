@@ -34,9 +34,9 @@ fn a_stopping_resolution_actor_holds_a_ticket_until_it_has_stopped() {
 
 fn fixture(text: &str) -> (Editor, events::EventReceiver) {
     let mut editor = Editor::new(Buffer::from_text(text));
-    editor.session_policy = crate::session::SessionPolicy::Disabled;
+    editor.world.session_policy = crate::session::SessionPolicy::Disabled;
     editor.analysis.resolution.enabled = true;
-    editor.config.completion.auto_popup = false;
+    editor.world.config.completion.auto_popup = false;
     let (tx, rx) = events::channel();
     editor.lane = Some(events::TestLane::arc(tx));
     (editor, rx)
@@ -96,10 +96,14 @@ fn a_resolution_delivery_takes_one_key_then_hands_off_to_a_resume_ticket() {
     let delivery = editor.recv_resolution(10).expect("motion resolved");
     editor.handle_delivery(delivery);
     assert_eq!(editor.head(), 6);
-    assert_eq!(editor.mode, crate::editor::Mode::Insert, "i ran, Esc waits");
+    assert_eq!(
+        editor.world.mode,
+        crate::editor::Mode::Insert,
+        "i ran, Esc waits"
+    );
     resume_ticket(&editor);
     deliver_resume(&mut editor, &rx);
-    assert_eq!(editor.mode, crate::editor::Mode::Normal);
+    assert_eq!(editor.world.mode, crate::editor::Mode::Normal);
     assert!(!editor.async_pending());
 }
 
@@ -200,12 +204,12 @@ fn replay_checks_the_launch_without_posting_to_the_lane() {
     use strop_core::trace::replay::Tape;
 
     let (mut recorded, _) = fixture("abc\n");
-    recorded.tape = Rc::new(Tape::fixture(|_, _| panic!("unexpected call")));
+    recorded.world.tape = Rc::new(Tape::fixture(|_, _| panic!("unexpected call")));
     recorded.feed_text("qalq@a");
     let (mut replayed, rx) = fixture("abc\n");
-    replayed.tape = Rc::new(Tape::replay(recorded.tape.fixture_nodes()));
+    replayed.world.tape = Rc::new(Tape::replay(recorded.world.tape.fixture_nodes()));
     replayed.feed_text("qalq@a");
-    replayed.tape.healthy().unwrap();
+    replayed.world.tape.healthy().unwrap();
     assert_eq!(resume_ticket(&replayed), resume_ticket(&recorded));
     assert!(matches!(rx.try_recv(), Err(events::TryRecvError::Empty)));
     replayed.handle_app_event(events::Completion::ResumeInput);

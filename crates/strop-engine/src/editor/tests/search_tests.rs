@@ -84,7 +84,7 @@ fn unmatched_and_invalid_queries_do_not_edit_or_leave_jumped_cursors() {
         e.feed(Key::Enter);
         assert_eq!(selection_pairs(&e), origin);
         assert_eq!(e.buf().text().to_string(), "aa foo\nbb\n");
-        assert!(!e.message.is_empty());
+        assert!(!e.world.message.is_empty());
         if query == "[" {
             assert!(e.editing.repeat.last_search.is_none());
         }
@@ -105,7 +105,7 @@ fn prompt_edit_cancel_matrix_uses_identical_modal_rules_on_all_surfaces() {
                 e.feed_text(open);
                 if readonly && open == " |" {
                     assert!(!e.cmdline.is_open());
-                    assert!(!e.message.is_empty());
+                    assert!(!e.world.message.is_empty());
                     continue;
                 }
                 e.feed_text("fox<left><bs>");
@@ -121,7 +121,7 @@ fn prompt_edit_cancel_matrix_uses_identical_modal_rules_on_all_surfaces() {
                 } else {
                     Mode::Normal
                 };
-                assert_eq!(e.mode, expected);
+                assert_eq!(e.world.mode, expected);
             }
         }
     }
@@ -151,8 +151,8 @@ fn prompt_accept_matrix_reaches_ex_search_and_pipe_error_effects() {
         }
         e.feed_text(" |<cr>");
         assert!(!e.cmdline.is_open());
-        assert_eq!(e.mode, Mode::Normal);
-        assert!(!e.message.is_empty()); // pipe_run rejected the empty command
+        assert_eq!(e.world.mode, Mode::Normal);
+        assert!(!e.world.message.is_empty()); // pipe_run rejected the empty command
         assert_eq!(e.buf().text().to_string(), "a\nb\n");
     }
 }
@@ -243,6 +243,7 @@ fn document_switch_cancels_before_rebinding_and_never_executes_the_old_operator(
     let mut e = Editor::new(Buffer::from_text("a foo\n"));
     let first = e.current();
     let other = e
+        .world
         .docs
         .try_insert(Document::scratch(Buffer::from_text("different\n")))
         .unwrap();
@@ -310,6 +311,7 @@ fn unrelated_document_commit_preserves_the_live_prompt_and_focus() {
     let mut e = Editor::new(Buffer::from_text("a hit\n"));
     let doc = e.current();
     let other = e
+        .world
         .docs
         .try_insert(Document::scratch(Buffer::from_text("other\n")))
         .unwrap();
@@ -337,9 +339,10 @@ fn equal_revision_and_reused_slot_cannot_accept_another_documents_prompt() {
         let original = e.current();
         e.feed_text("d/hit");
         if reuse_slot {
-            e.docs.remove(original);
+            e.world.docs.remove(original);
         }
         let other = e
+            .world
             .docs
             .try_insert(Document::scratch(Buffer::from_text("other\n")))
             .unwrap();

@@ -14,7 +14,7 @@ use crate::world::Mode;
 impl Editor {
     fn cmdline_origin(&self) -> Origin {
         Origin {
-            pane_index: self.active_pane,
+            pane_index: self.world.active_pane,
             pane: self.view().clone(),
             revision: self.buf().revision(),
         }
@@ -37,12 +37,12 @@ impl Editor {
         // marks `'<` and `'>` (`feed_visual` recorded it on this key), and the
         // line opens with that range typed.
         let visual = matches!(
-            self.mode,
+            self.world.mode,
             Mode::Visual | Mode::VisualLine | Mode::VisualBlock
         );
         if sigil == Sigil::Ex && visual {
             let selection = self.sels().primary();
-            self.mode = Mode::Normal;
+            self.world.mode = Mode::Normal;
             // Vim leaves the cursor at the selection's start.
             let start = selection.anchor.min(selection.head);
             self.sels_mut().stretch_primary(start, start);
@@ -62,7 +62,7 @@ impl Editor {
             },
             Sigil::Pipe => {
                 if self.buf().readonly {
-                    self.message = "readonly buffer".into();
+                    self.world.message = "readonly buffer".into();
                     return;
                 }
                 let range = if visual {
@@ -91,12 +91,14 @@ impl Editor {
     /// same document incarnation, unchanged revision. Service results
     /// and edits invalidate it; delivery-time checks are the backstop.
     pub(crate) fn cmdline_origin_valid(&self, origin: &Origin) -> bool {
-        self.active_pane == origin.pane_index
+        self.world.active_pane == origin.pane_index
             && self
+                .world
                 .panes
                 .get(origin.pane_index)
                 .is_some_and(|p| p.doc == origin.pane.doc)
             && self
+                .world
                 .docs
                 .get(origin.pane.doc)
                 .is_some_and(|d| d.buf().revision() == origin.revision)
@@ -108,7 +110,7 @@ impl Editor {
         }
         // Never clamp/normalize: those operations would change saved
         // anchors, duplicate cursors or a deliberately parked viewport.
-        self.panes[origin.pane_index] = origin.pane.clone();
+        self.world.panes[origin.pane_index] = origin.pane.clone();
         true
     }
 
@@ -132,7 +134,7 @@ impl Editor {
             return true;
         }
         self.cancel_cmdline();
-        self.message = "input cancelled: document or pane changed".into();
+        self.world.message = "input cancelled: document or pane changed".into();
         false
     }
 
@@ -177,7 +179,7 @@ impl Editor {
             return;
         }
         if text.contains(['\r', '\n']) {
-            self.message = "input line cannot contain a newline".into();
+            self.world.message = "input line cannot contain a newline".into();
             return;
         }
         if let Some(line) = self.cmdline.line_mut() {
@@ -216,7 +218,7 @@ impl Editor {
             }
             Action::Register => return line.await_register(),
             Action::Repaint => {
-                self.needs_repaint = true;
+                self.world.needs_repaint = true;
                 return;
             }
             Action::Complete | Action::CompleteBack | Action::List | Action::Accept => {
@@ -261,7 +263,7 @@ impl Editor {
         let Some(origin) = self.cmdline.line().map(|line| line.origin().clone()) else {
             return;
         };
-        let Some(document) = self.docs.get(origin.pane.doc) else {
+        let Some(document) = self.world.docs.get(origin.pane.doc) else {
             return;
         };
         let buf = &document.buf();
@@ -376,7 +378,7 @@ impl Editor {
                 }
                 self.pipe_run(range.start.get(), range.end.get(), line.body());
                 if *visual {
-                    self.mode = Mode::Normal;
+                    self.world.mode = Mode::Normal;
                 }
             }
             Context::Search { .. } => {
@@ -500,7 +502,7 @@ impl Editor {
             }
             Err(error) => {
                 self.analysis.resolution.cancel_preview();
-                self.message = error;
+                self.world.message = error;
                 return;
             }
         };
@@ -521,7 +523,7 @@ impl Editor {
                 self.sels_mut().set_extras(heads);
                 self.clamp_cursor();
             }
-            Err(error) => self.message = error,
+            Err(error) => self.world.message = error,
         }
     }
 

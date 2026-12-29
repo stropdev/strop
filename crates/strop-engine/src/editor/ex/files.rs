@@ -43,7 +43,7 @@ pub(crate) fn ex_write(editor: &mut Editor, call: &ExCall<'_>) -> ExResult {
 pub(crate) fn write_all(editor: &mut Editor, force: bool, quit: bool) -> ExResult {
     let mut named: Vec<DocumentId> = Vec::new();
     let mut unnamed = 0;
-    for (id, document) in editor.docs.iter() {
+    for (id, document) in editor.world.docs.iter() {
         if !document.buf().is_dirty() || editor.collect.collections.contains_key(&id) {
             continue;
         }
@@ -65,9 +65,9 @@ pub(crate) fn write_all(editor: &mut Editor, force: bool, quit: bool) -> ExResul
         }
     }
     let plural = |count: usize| if count == 1 { "" } else { "s" };
-    editor.message = format!("{written} buffer{} written", plural(written));
+    editor.world.message = format!("{written} buffer{} written", plural(written));
     if unnamed > 0 {
-        editor.message.push_str(&format!(
+        editor.world.message.push_str(&format!(
             "; {unnamed} modified buffer{} without a file name not written (:w NAME)",
             plural(unnamed)
         ));
@@ -138,7 +138,7 @@ pub(crate) fn ex_edit(editor: &mut Editor, call: &ExCall<'_>) -> ExResult {
 pub(crate) fn ex_view(editor: &mut Editor, call: &ExCall<'_>) -> ExResult {
     if call.arg.is_empty() {
         editor.set_readonly(strop_core::ReadonlyReason::Command);
-        editor.message = "readonly".into();
+        editor.world.message = "readonly".into();
     } else {
         editor.request_user_open(call.arg, OpenIntent::Switch { readonly: true });
     }
@@ -157,15 +157,15 @@ pub(crate) fn ex_set(editor: &mut Editor, call: &ExCall<'_>) -> ExResult {
                 return Err(crate::editor::filesystem::draft::OVER_LIMIT.into());
             }
             editor.clear_readonly();
-            editor.message = "writable".into();
+            editor.world.message = "writable".into();
         }
         "mouse=" => {
-            editor.config.mouse = false;
-            editor.message = "mouse off".into();
+            editor.world.config.mouse = false;
+            editor.world.message = "mouse off".into();
         }
         "mouse=a" => {
-            editor.config.mouse = true;
-            editor.message = "mouse on".into();
+            editor.world.config.mouse = true;
+            editor.world.message = "mouse on".into();
         }
         arg if arg.starts_with("mouse=") => {
             return Err(format!("mouse takes `a` (on) or nothing (off), not {arg}"))

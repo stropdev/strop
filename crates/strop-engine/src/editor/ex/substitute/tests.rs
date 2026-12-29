@@ -290,7 +290,7 @@ fn cursor_identity_no_target_and_offscreen_counts_are_truthful() {
     assert!(editor.preview().unwrap().is_none());
 
     let mut editor = Editor::new(Buffer::from_text(&"alpha\n".repeat(6)));
-    editor.view_rows = 2;
+    editor.world.view_rows = 2;
     editor.view_mut().view_top = 1;
     editor.feed_text(":%s/alpha/omega/g");
     let preview = ready(&editor);
@@ -342,7 +342,7 @@ fn whole_buffer_offsets_are_invalid_instead_of_substituting_everything() {
     let mut editor = Editor::new(Buffer::from_text(original));
     editor.feed_text(":%+1s/alpha/omega/g\r");
     assert_eq!(editor.buf().text(), original);
-    assert!(editor.message.contains("not an editor command"));
+    assert!(editor.world.message.contains("not an editor command"));
 }
 
 #[test]

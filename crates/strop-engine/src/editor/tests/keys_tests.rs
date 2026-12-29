@@ -19,14 +19,14 @@ fn an_operator_strop_lacks_takes_its_motion_and_says_so() {
         e.feed_text(keys);
         assert_eq!(text(&e), "  one\n  two\n", "{keys}");
         assert_eq!(
-            e.mode,
+            e.world.mode,
             Mode::Normal,
             "{keys}: `ip` must not be typed as i then p"
         );
         assert!(
-            e.message.contains("is not supported"),
+            e.world.message.contains("is not supported"),
             "{keys}: {}",
-            e.message
+            e.world.message
         );
         assert!(e.editing.walker.is_ground());
     }
@@ -41,9 +41,9 @@ fn the_alternate_file_register() {
     ));
     e.feed_text("\"#yy");
     assert!(
-        e.message.contains('#'),
+        e.world.message.contains('#'),
         "the register is read-only: {}",
-        e.message
+        e.world.message
     );
 }
 
@@ -52,7 +52,7 @@ fn q_records_only_into_a_register() {
     let mut e = editor_with("one\n");
     e.feed_text("q-");
     assert!(e.editing.repeat.recording.is_none());
-    assert!(e.message.contains("not a register"));
+    assert!(e.world.message.contains("not a register"));
     // `q:` is the command-line window, never a recording
     e.feed_text("q:");
     assert!(e.editing.repeat.recording.is_none());

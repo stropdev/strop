@@ -165,7 +165,7 @@ pub(crate) fn apply_operator(editor: &mut Editor, operation: Operation<'_>) {
             editor.toggle_comments(lines);
         }
         Op::Reindent | Op::Format | Op::FormatKeep | Op::Fold => {
-            editor.message = format!(
+            editor.world.message = format!(
                 "{} ({}) is not supported — `strop compat` lists what is missing",
                 op.key(),
                 op.name()

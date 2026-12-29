@@ -41,34 +41,34 @@ impl Editor {
             "restore" => match rest.parse::<usize>() {
                 Ok(n) if n >= 1 => self.request_recovery_load(SurfaceIntent::Restore(n - 1)),
                 _ => {
-                    self.message =
+                    self.world.message =
                         ":recover restore N — the record number from :recover".into()
                 }
             },
             "discard" => match rest.parse::<usize>() {
                 Ok(n) if n >= 1 => self.request_recovery_load(SurfaceIntent::Discard(n - 1)),
                 _ => {
-                    self.message =
+                    self.world.message =
                         ":recover discard N — the record number from :recover".into()
                 }
             },
             "consent" => match rest {
                 "remote" => {
                     self.recovery_set_remote_consent(true);
-                    self.message = "remote draft persistence consented for this session".into();
+                    self.world.message = "remote draft persistence consented for this session".into();
                 }
                 "off" => {
                     self.recovery_set_remote_consent(false);
-                    self.message = "remote draft persistence consent revoked".into();
+                    self.world.message = "remote draft persistence consent revoked".into();
                 }
                 _ => {
-                    self.message =
+                    self.world.message =
                         ":recover consent remote|off — session-scoped, never from project config"
                             .into()
                 }
             },
             _ => {
-                self.message =
+                self.world.message =
                     ":recover [list] · :recover restore N · :recover discard N · :recover consent remote|off"
                         .into()
             }
@@ -87,7 +87,7 @@ impl Editor {
         // the read can land after the last document closed (`:q` while
         // the startup read is in flight): there is no file to offer a
         // draft for and no pane to show a surface in
-        let live = !self.docs.is_empty();
+        let live = !self.world.docs.is_empty();
         if std::mem::take(&mut self.files.recovery.reading_prior) {
             self.files.recovery.prior = stored.clone().map(Inherited::adopt).unwrap_or_default();
             // the file the session opened with may have been waiting
@@ -118,7 +118,7 @@ impl Editor {
             .prior
             .iter()
             .any(|draft| draft.same_draft(record));
-        if let Some(live) = self.docs.get(record.document).filter(|_| !inherited) {
+        if let Some(live) = self.world.docs.get(record.document).filter(|_| !inherited) {
             if live.buf().revision() > record.revision {
                 notes.push(format!(
                     "newer unsaved edits (r{}) since the checkpoint",
@@ -193,7 +193,7 @@ impl Editor {
             Some(Ok((record.clone(), text)))
         });
         let Some(restored) = restored else {
-            self.message = format!(
+            self.world.message = format!(
                 "no recovery record #{} — :recover lists the durable checkpoint",
                 index + 1
             );
@@ -202,7 +202,7 @@ impl Editor {
         let (record, text) = match restored {
             Ok(restored) => restored,
             Err(message) => {
-                self.message = message;
+                self.world.message = message;
                 return;
             }
         };
@@ -213,7 +213,7 @@ impl Editor {
         let Ok(id) = self.insert_document(Document::scratch(buffer)) else {
             // The durable checkpoint is untouched; the user can retry
             // after closing documents.
-            self.message = format!(
+            self.world.message = format!(
                 "checkpoint r{revision} survived, but the document identity space is exhausted — close buffers and :recover again"
             );
             return;
@@ -222,7 +222,7 @@ impl Editor {
         self.switch_to(id);
         self.set_head(0);
         self.forget_prior_draft(&record);
-        self.message = format!(
+        self.world.message = format!(
             "restored checkpoint r{revision} into a checked draft — the source is untouched; :w {{path}} saves through the normal admission path"
         );
     }
@@ -231,13 +231,13 @@ impl Editor {
     /// transport/window loss — the republication drops the record's bytes.
     fn recovery_discard(&mut self, index: usize) {
         let Some(cohort) = self.files.recovery.loaded.take() else {
-            self.message = "no durable recovery checkpoint to discard from".into();
+            self.world.message = "no durable recovery checkpoint to discard from".into();
             return;
         };
         if index >= cohort.header.records.len() {
             let total = cohort.header.records.len();
             self.files.recovery.loaded = Some(cohort);
-            self.message = format!(
+            self.world.message = format!(
                 "no recovery record #{} — the durable checkpoint has {total} record(s)",
                 index + 1
             );
@@ -271,7 +271,7 @@ impl Editor {
         match status.durable_cohort {
             Some((_, ms)) => {
                 let summary =
-                    super::checkpoint(self.tape.now().unix_ms(), ms, status.durable_records);
+                    super::checkpoint(self.world.tape.now().unix_ms(), ms, status.durable_records);
                 let _ = writeln!(text, "durable checkpoint this session: {summary}");
             }
             None => text.push_str("durable checkpoint: none completed this session\n"),
@@ -301,7 +301,7 @@ impl Editor {
                     text,
                     "  {} — workspace {}\n",
                     super::checkpoint(
-                        self.tape.now().unix_ms(),
+                        self.world.tape.now().unix_ms(),
                         cohort.header.captured_ms,
                         cohort.texts.iter().flatten().count()
                     ),
@@ -321,6 +321,7 @@ impl Editor {
         }
 
         let pending: Vec<String> = self
+            .world
             .docs
             .iter()
             .filter(|(id, doc)| {
@@ -330,7 +331,7 @@ impl Editor {
             .map(|(_, doc)| {
                 format!(
                     "  - {} r{} (checkpoint pending)\n",
-                    doc.label(&self.cwd),
+                    doc.label(&self.world.cwd),
                     doc.buf().revision()
                 )
             })
@@ -352,7 +353,7 @@ impl Editor {
         };
         // set_readonly keeps the first owner; the checkpoint surface is a
         // more specific owner than the generic output surface.
-        if let Some(doc) = self.docs.get_mut(document) {
+        if let Some(doc) = self.world.docs.get_mut(document) {
             doc.meta().clear_readonly();
             doc.meta()
                 .set_readonly(strop_core::ReadonlyReason::RecoveryCheckpoint);
@@ -372,7 +373,9 @@ impl Editor {
     /// A file just opened (or the startup read just landed): offer its
     /// earlier-session draft, vim `ATTENTION` style.
     pub(crate) fn recovery_offer_for(&mut self, document: strop_core::id::DocumentId) {
-        if self.files.recovery.offer.is_some() || self.docs.is_empty() || self.current() != document
+        if self.files.recovery.offer.is_some()
+            || self.world.docs.is_empty()
+            || self.current() != document
         {
             return;
         }
@@ -417,7 +420,7 @@ impl Editor {
         let draft = self.files.recovery.prior.get(offer.draft)?;
         let path = match &draft.record.origin {
             DraftOrigin::LocalFile { path, .. } => path
-                .strip_prefix(&self.cwd)
+                .strip_prefix(&self.world.cwd)
                 .unwrap_or(path)
                 .display()
                 .to_string(),
@@ -425,8 +428,8 @@ impl Editor {
         };
         Some(RecoveryOffer {
             path,
-            saved: super::when::age(self.tape.now().unix_ms(), draft.captured_ms),
-            comparison: if self.docs.get(offer.document)?.buf().revision() != offer.revision {
+            saved: super::when::age(self.world.tape.now().unix_ms(), draft.captured_ms),
+            comparison: if self.world.docs.get(offer.document)?.buf().revision() != offer.revision {
                 crate::view::DraftComparison::Unavailable
             } else {
                 match offer.comparison {
@@ -459,39 +462,40 @@ impl Editor {
             return;
         };
         let Some(choice) = Choice::from_key(key) else {
-            self.message =
+            self.world.message =
                 "a recovery draft exists: r recover · o read-only · d delete draft · e edit anyway"
                     .into();
             return;
         };
         self.dismiss_recovery_offer();
         if self
+            .world
             .docs
             .get(offer.document)
             .is_none_or(|doc| doc.buf().revision() != offer.revision)
         {
-            self.message = "the buffer changed — the draft is kept; :recover lists it".into();
+            self.world.message = "the buffer changed — the draft is kept; :recover lists it".into();
             return;
         }
         match choice {
             Choice::Recover => self.recover_into(offer),
             Choice::ReadOnly => {
                 self.files.recovery.prior[offer.draft].declined = true;
-                if let Some(doc) = self.docs.get_mut(offer.document) {
+                if let Some(doc) = self.world.docs.get_mut(offer.document) {
                     doc.meta().set_readonly(strop_core::ReadonlyReason::Command);
                 }
-                self.message =
+                self.world.message =
                     "opened read-only — the draft is kept; :recover lists it, :set noro edits"
                         .into();
             }
             Choice::Delete => {
                 let record = self.files.recovery.prior[offer.draft].record.clone();
                 self.forget_prior_draft(&record);
-                self.message = "deleted the recovery draft — its bytes are gone".into();
+                self.world.message = "deleted the recovery draft — its bytes are gone".into();
             }
             Choice::EditAnyway => {
                 self.files.recovery.prior[offer.draft].declined = true;
-                self.message =
+                self.world.message =
                     "editing the file on disk — the draft is kept; :recover lists it".into();
             }
         }
@@ -517,7 +521,7 @@ impl Editor {
         self.set_head(0);
         self.clamp_cursor();
         self.forget_prior_draft(&record);
-        self.message = if offer.source_changed {
+        self.world.message = if offer.source_changed {
             "recovered the draft — the file changed on disk after it was saved; check before :w (u undoes)"
         } else {
             "recovered the draft — :w saves it, u returns to the file on disk"

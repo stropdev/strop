@@ -164,14 +164,15 @@ pub(crate) fn at_primary(editor: &mut Editor, act: impl FnOnce(&mut Editor)) {
     if several > 1 {
         editor.sels_mut().collapse_extras();
     }
-    let before = editor.message.clone();
+    let before = editor.world.message.clone();
     act(editor);
     if several > 1 {
         let note = format!("1 of {several} cursors");
-        editor.message = if editor.message == before || editor.message.is_empty() {
+        editor.world.message = if editor.world.message == before || editor.world.message.is_empty()
+        {
             note
         } else {
-            format!("{} · {note}", editor.message)
+            format!("{} · {note}", editor.world.message)
         };
     }
 }

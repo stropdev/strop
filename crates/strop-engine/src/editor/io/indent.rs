@@ -39,7 +39,7 @@ impl Editor {
     /// Re-resolve every open document (config lands after the startup
     /// buffer's construction in main).
     pub fn reresolve_indents(&mut self) {
-        let ids: Vec<_> = self.docs.iter().map(|(id, _)| id).collect();
+        let ids: Vec<_> = self.world.docs.iter().map(|(id, _)| id).collect();
         for id in ids {
             self.resolve_indent_for(id);
         }
@@ -51,7 +51,7 @@ impl Editor {
     /// then `tab_size`/`indent_style`. Overrides live on the document, so
     /// reloads and config refreshes preserve them.
     pub(crate) fn resolve_indent_for(&mut self, document: DocumentId) {
-        let Some(doc) = self.docs.get(document) else {
+        let Some(doc) = self.world.docs.get(document) else {
             return;
         };
         let row =
@@ -100,10 +100,10 @@ impl Editor {
         };
         let resolved = indent::resolve(
             &[manual, detected, language],
-            self.config.indent_style.core_style(),
-            columns(self.config.tab_size),
+            self.world.config.indent_style.core_style(),
+            columns(self.world.config.tab_size),
         );
-        let Some(doc) = self.docs.get_mut(document) else {
+        let Some(doc) = self.world.docs.get_mut(document) else {
             return;
         };
         doc.indent = Indent {

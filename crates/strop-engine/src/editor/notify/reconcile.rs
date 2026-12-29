@@ -24,7 +24,7 @@ impl Editor {
     /// tape is replay-safe: the tape then holds neither the wake nor its drain, and replay never
     /// reads the live queue to decide (it has no watcher).
     pub fn notify_wake_is_noop(&self) -> bool {
-        !self.tape.is_replay() && self.files.notify.queue.is_idle()
+        !self.world.tape.is_replay() && self.files.notify.queue.is_idle()
     }
 
     /// Apply registration before hints from the same drain. A hint
@@ -34,16 +34,18 @@ impl Editor {
         // settled refusal or coalesced overflow. Replay has no watcher
         // thread to refill it, so consume the same typed drain in both
         // modes rather than guessing from Completion::Notify.
-        let (records, queue_rescan) = match self
-            .tape
-            .observe_owned("notify.drain", &(), || self.files.notify.queue.drain())
-        {
-            Ok(drained) => drained,
-            Err(error) => {
-                self.message = error.to_string();
-                return;
-            }
-        };
+        let (records, queue_rescan) =
+            match self
+                .world
+                .tape
+                .observe_owned("notify.drain", &(), || self.files.notify.queue.drain())
+            {
+                Ok(drained) => drained,
+                Err(error) => {
+                    self.world.message = error.to_string();
+                    return;
+                }
+            };
         if records.is_empty() && !queue_rescan {
             return;
         }
@@ -97,8 +99,8 @@ impl Editor {
             // even if this batch also contains an overflow.
             self.retire_warm_discovery();
             let port = self.scheduler.port();
-            port.retire_root(&self.cwd);
-            port.watching(&self.cwd, self.files.notify.push_coverage());
+            port.retire_root(&self.world.cwd);
+            port.watching(&self.world.cwd, self.files.notify.push_coverage());
             rescan = true;
         }
         if rescan {
@@ -140,7 +142,7 @@ impl Editor {
                 let watched = self.files.notify.subscription.take().is_some();
                 self.files.notify.root = None;
                 self.files.notify.queue.set_owned_trace(None);
-                self.message = format!(
+                self.world.message = format!(
                     "filesystem notifications unavailable: {}; freshness is on demand",
                     failure.message
                 );
@@ -152,7 +154,7 @@ impl Editor {
         }
         self.scheduler
             .port()
-            .watching(&self.cwd, self.files.notify.push_coverage());
+            .watching(&self.world.cwd, self.files.notify.push_coverage());
     }
 
     /// Hints against open state: every named document is observed by the
@@ -171,7 +173,7 @@ impl Editor {
         // Every name an open local document or directory answers to.
         let mut files: HashMap<&Path, Vec<DocumentId>> = HashMap::new();
         let mut directories: HashMap<&Path, DocumentId> = HashMap::new();
-        for (id, document) in self.docs.iter() {
+        for (id, document) in self.world.docs.iter() {
             match &document.source {
                 DocumentSource::File => {
                     for name in [
@@ -202,7 +204,7 @@ impl Editor {
         let mut git_touched = false;
         for hint in hints {
             let relative = PathBuf::from(std::ffi::OsStr::from_bytes(&hint.path));
-            let absolute = self.cwd.join(&relative);
+            let absolute = self.world.cwd.join(&relative);
             if relative
                 .components()
                 .any(|component| component.as_os_str() == ".git")
@@ -222,6 +224,7 @@ impl Editor {
                 .flatten();
             for &id in bound {
                 if self
+                    .world
                     .docs
                     .get(id)
                     .is_some_and(|document| document.buf().is_dirty())
@@ -267,7 +270,7 @@ impl Editor {
         self.refresh_status_buffers();
         self.scheduler
             .port()
-            .invalidate(&self.cwd, &picker_paths, false);
+            .invalidate(&self.world.cwd, &picker_paths, false);
     }
 
     /// The editor's own git verbs rewrote these files (a discard): each
@@ -276,6 +279,7 @@ impl Editor {
     /// directory covers everything under it.
     pub(crate) fn files_rewritten(&mut self, paths: &[PathBuf]) {
         let open: Vec<(DocumentId, bool)> = self
+            .world
             .docs
             .iter()
             .filter(|(_, document)| {
@@ -299,10 +303,10 @@ impl Editor {
     /// replacement, lease loss): invalidate the whole affected baseline
     /// and reobserve before freshness is claimed again.
     pub(crate) fn notify_rescan(&mut self) {
-        self.scheduler.port().invalidate(&self.cwd, &[], true);
+        self.scheduler.port().invalidate(&self.world.cwd, &[], true);
         self.cancel_hunk_owner();
         self.refresh_status_buffers();
-        let documents: Vec<DocumentId> = self.docs.iter().map(|(id, _)| id).collect();
+        let documents: Vec<DocumentId> = self.world.docs.iter().map(|(id, _)| id).collect();
         for id in documents {
             let source_matches = {
                 let document = self.doc(id);
@@ -311,10 +315,10 @@ impl Editor {
                         .buf()
                         .path
                         .as_ref()
-                        .is_some_and(|path| path.starts_with(&self.cwd)),
+                        .is_some_and(|path| path.starts_with(&self.world.cwd)),
                     DocumentSource::Directory(directory) => {
                         matches!(directory.location.filesystem, Filesystem::Local)
-                            && directory.location.path.starts_with(&self.cwd)
+                            && directory.location.path.starts_with(&self.world.cwd)
                     }
                     _ => false,
                 }
@@ -336,15 +340,15 @@ impl Editor {
     /// A dirty (or vanished-from-under-clean) document gains
     /// external-change state; the buffer and its edits are preserved.
     pub(super) fn notify_mark_external(&mut self, document: DocumentId, change: ExternalChange) {
-        let Some(doc) = self.docs.get_mut(document) else {
+        let Some(doc) = self.world.docs.get_mut(document) else {
             return;
         };
         if doc.external_change == Some(change) {
             return;
         }
         doc.external_change = Some(change);
-        if !self.docs.is_empty() && self.current() == document {
-            let label = self.doc(document).label(&self.cwd).into_owned();
+        if !self.world.docs.is_empty() && self.current() == document {
+            let label = self.doc(document).label(&self.world.cwd).into_owned();
             self.say(Notice::disk_change(&label, change, true));
         }
     }
@@ -362,14 +366,14 @@ impl Editor {
     /// Spawn the guarded reload job for one local document.
     /// Re-hints during flight record one owed re-observation.
     fn request_notify_reload(&mut self, document: DocumentId) {
-        if self.finishing {
+        if self.world.finishing {
             return;
         }
         if self.files.notify.reloading.contains_key(&document) {
             self.files.notify.reload_again.insert(document);
             return;
         }
-        let Some(document_ref) = self.docs.get(document) else {
+        let Some(document_ref) = self.world.docs.get(document) else {
             return;
         };
         if !matches!(document_ref.source, DocumentSource::File) {
@@ -395,7 +399,7 @@ impl Editor {
         {
             Ok(issued) => issued.id,
             Err(error) => {
-                self.message = error.message;
+                self.world.message = error.message;
                 return;
             }
         };
@@ -447,7 +451,7 @@ impl Editor {
             return;
         }
         let reobserve = self.files.notify.reload_again.remove(&key.document);
-        let Some(document) = self.docs.get(key.document) else {
+        let Some(document) = self.world.docs.get(key.document) else {
             return;
         };
         let still_bound = matches!(document.source, DocumentSource::File)
@@ -483,16 +487,16 @@ impl Editor {
                     // The baseline already covers this observation — an
                     // own-save receipt or a duplicate hint. Nothing to do.
                 } else {
-                    let label = self.doc(key.document).label(&self.cwd).into_owned();
+                    let label = self.doc(key.document).label(&self.world.cwd).into_owned();
                     let readonly = self.doc(key.document).buf().readonly;
                     let mut replacement = opened.document;
                     replacement.meta().set_readonly_flag(readonly);
                     match self.publish_source_snapshot(key.document, replacement) {
                         Ok(()) => {
-                            self.message = format!("{label}: reloaded — changed on disk");
+                            self.world.message = format!("{label}: reloaded — changed on disk");
                         }
                         Err(error) => {
-                            self.message = format!("{label}: reload failed: {error}");
+                            self.world.message = format!("{label}: reload failed: {error}");
                         }
                     }
                 }
@@ -506,6 +510,7 @@ impl Editor {
         }
         if reobserve
             && self
+                .world
                 .docs
                 .get(key.document)
                 .is_some_and(|document| !document.buf().is_dirty())

@@ -142,6 +142,7 @@ fn the_focus_row_is_found_in_a_later_page() {
     let (_d, mut e) = fake_fixture();
     let (doc, ticket) = surface(&mut e);
     if let Some(Surface::CommitLog { focus, .. }) = e
+        .world
         .docs
         .get_mut(doc)
         .and_then(|document| document.surface_payload_mut())
@@ -174,10 +175,10 @@ fn stale_pages_are_dropped() {
             commit: None,
         }],
     );
-    for (_, document) in e.docs.iter() {
+    for (_, document) in e.world.docs.iter() {
         assert!(!document.buf().text().to_string().contains("POISON"));
     }
-    assert!(e.docs.get(doc).is_none());
+    assert!(e.world.docs.get(doc).is_none());
     // superseded: a newer request owns the surface
     let (doc, old) = surface(&mut e);
     let (_, newer) = {

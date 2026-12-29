@@ -90,7 +90,7 @@ fn find_enter_opens_sources_in_both_presentations_and_resume_keeps_scope() {
         assert_eq!(editor.head(), editor.buf().line_start(line - 1) + col - 1);
         assert!(!editor.buf().is_dirty());
         let unrelated = tempfile::tempdir().unwrap();
-        editor.cwd = unrelated.path().to_path_buf();
+        editor.world.cwd = unrelated.path().to_path_buf();
         editor.open_search(false);
         editor.wait_picker();
         assert_eq!(editor.search_scope().unwrap().root.path, root.path());
@@ -193,6 +193,7 @@ fn included_same_line_matches_drive_both_collect_and_review() {
     editor.wait_io().unwrap();
     editor.review_apply_pub();
     let source = editor
+        .world
         .docs
         .iter()
         .find(|(_, doc)| doc.buf().path.as_deref() == Some(root.path().join("a.txt").as_path()))
@@ -286,11 +287,16 @@ fn obsolete_review_completion_cannot_publish_after_search_reentry() {
     editor.wait_picker();
     assert!(editor.picker_open());
     assert!(editor
+        .world
         .docs
         .iter()
         .all(|(_, doc)| doc.buf().name.as_deref() != Some("review: replace")));
     editor.review_apply_pub();
-    assert!(editor.docs.iter().all(|(_, doc)| !doc.buf().is_dirty()));
+    assert!(editor
+        .world
+        .docs
+        .iter()
+        .all(|(_, doc)| !doc.buf().is_dirty()));
 }
 
 #[test]
@@ -308,6 +314,7 @@ fn late_review_does_not_steal_typing_and_stale_collect_refuses() {
     assert_eq!(editor.current(), origin);
     assert_eq!(editor.buf().text(), "typing origin\n");
     assert!(editor
+        .world
         .docs
         .iter()
         .any(|(_, doc)| doc.buf().name.as_deref() == Some("review: replace")));
@@ -338,9 +345,9 @@ fn stale_open_cannot_retire_the_original_pristine_scratch() {
     editor.feed(Key::Enter);
     editor.wait_io().unwrap();
     assert_eq!(editor.current(), origin);
-    assert_eq!(editor.docs.len(), 1);
+    assert_eq!(editor.world.docs.len(), 1);
     assert_eq!(editor.buf().text(), "");
-    assert!(!editor.message.is_empty());
+    assert!(!editor.world.message.is_empty());
 }
 
 #[test]
@@ -383,6 +390,7 @@ fn canonical_aliases_prepare_only_one_edit_plan_for_the_source() {
     editor.wait_io().unwrap();
     editor.review_apply_pub();
     let source = editor
+        .world
         .docs
         .iter()
         .find(|(_, doc)| doc.buf().path.as_deref() == Some(root.path().join("a.txt").as_path()))
@@ -437,7 +445,7 @@ fn dirty_source_identity_survives_cwd_and_relative_display_spelling() {
     );
     editor.close_picker();
     let other = tempfile::tempdir().unwrap();
-    editor.cwd = other.path().to_path_buf();
+    editor.world.cwd = other.path().to_path_buf();
     editor.open_search(false);
     editor.wait_picker();
     let hit = &editor
@@ -478,7 +486,7 @@ fn search_defaults_to_the_focused_documents_selected_root_not_cwd() {
         &items[0].payload,
         Payload::Grep { location, .. } if location.path == source
     ));
-    assert_eq!(editor.cwd, one);
+    assert_eq!(editor.world.cwd, one);
 }
 
 #[test]
@@ -545,6 +553,7 @@ fn stale_search_results_cannot_publish_after_disconnect_and_new_query() {
         .clone()
         .unwrap();
     let workspace = editor
+        .world
         .workspaces
         .resolve(&strop_core::workspace::ResourceLocation::local(
             root.path().to_path_buf(),
@@ -552,9 +561,13 @@ fn stale_search_results_cannot_publish_after_disconnect_and_new_query() {
         .unwrap()
         .0;
     editor
+        .world
         .workspaces
         .note_disconnect(&strop_core::workspace::Filesystem::Local);
-    assert_eq!(editor.workspaces.get(workspace).unwrap().incarnation, 1);
+    assert_eq!(
+        editor.world.workspaces.get(workspace).unwrap().incarnation,
+        1
+    );
     assert_eq!(
         editor
             .select_root(strop_core::workspace::ResourceLocation::local(
@@ -611,7 +624,10 @@ fn ctrl_o_before_the_search_finishes_collects_when_it_does() {
     editor.feed(Key::CtrlO);
     assert!(editor.picker_open(), "the list is not complete yet");
     assert!(editor.collect.collections.is_empty());
-    assert_eq!(editor.message, "collecting when the list is complete…");
+    assert_eq!(
+        editor.world.message,
+        "collecting when the list is complete…"
+    );
     editor.wait_picker();
     editor.wait_io().unwrap();
     assert!(!editor.picker_open());

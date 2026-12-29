@@ -327,7 +327,7 @@ impl Editor {
         {
             Ok(issued) => issued.id,
             Err(error) => {
-                self.message = error.message;
+                self.world.message = error.message;
                 return;
             }
         };
@@ -344,7 +344,7 @@ impl Editor {
             }) {
                 Ok(context) => glue.search = Some(context),
                 Err(error) => {
-                    self.message = error;
+                    self.world.message = error;
                     self.end_engine_ticket(
                         id,
                         &Outcome::<()>::Cancelled(CancelReason::OwnerClosed),
@@ -388,7 +388,7 @@ impl Editor {
         } else if glue.rank_alive {
             self.retire_model(Some(glue.id), glue.picker);
         } else if let Err(error) = self.scheduler.port().rank_retire(glue.id, glue.picker) {
-            self.message = format!("picker cleanup failed: {error}");
+            self.world.message = format!("picker cleanup failed: {error}");
         }
     }
 
@@ -430,20 +430,22 @@ impl Editor {
         let Some(glue) = self.picker.active.as_mut() else {
             return false;
         };
-        let current = match self
-            .tape
-            .observe_owned("picker.action_inventory", &glue.id, || {
-                glue.inventory.is_current()
-            }) {
-            Ok(current) => current,
-            Err(error) => {
-                self.message = error.to_string();
-                return true;
-            }
-        };
+        let current =
+            match self
+                .world
+                .tape
+                .observe_owned("picker.action_inventory", &glue.id, || {
+                    glue.inventory.is_current()
+                }) {
+                Ok(current) => current,
+                Err(error) => {
+                    self.world.message = error.to_string();
+                    return true;
+                }
+            };
         if !current {
             glue.deferred = None;
-            self.message = "project changed; refresh the list".into();
+            self.world.message = "project changed; refresh the list".into();
             return true;
         }
         false
@@ -478,7 +480,7 @@ impl Editor {
         };
         if matches!(glue.picker.kind, Kind::Files | Kind::Search) {
             if let Some(error) = &glue.picker.error {
-                self.message = error.clone();
+                self.world.message = error.clone();
                 return;
             }
         }
@@ -549,7 +551,7 @@ impl Editor {
         // width (the RemoteHosts draft pattern, 0.21.0).
         if glue.picker.kind == Kind::Theme {
             let Some(strop_picker::Payload::ThemeChoice(id)) = payload else {
-                self.message = "no matching entries".into();
+                self.world.message = "no matching entries".into();
                 return;
             };
             self.close_picker();
@@ -559,11 +561,12 @@ impl Editor {
         if glue.picker.kind == Kind::TabSize {
             let draft = glue.picker.input.text().trim().to_string();
             let Some(Payload::IndentChoice(choice)) = payload else {
-                self.message = "no matching entries".into();
+                self.world.message = "no matching entries".into();
                 return;
             };
             let Some(document) = glue.indent_target else {
-                self.message = "indentation selector lost its source — reopen :tab-size".into();
+                self.world.message =
+                    "indentation selector lost its source — reopen :tab-size".into();
                 return;
             };
             self.close_picker();
@@ -573,7 +576,7 @@ impl Editor {
         if glue.picker.kind == Kind::Branches {
             let typed = glue.picker.input.text().trim().to_string();
             let Some(Payload::Branch(choice)) = payload else {
-                self.message = "no matching branch".into();
+                self.world.message = "no matching branch".into();
                 return;
             };
             self.close_picker();
@@ -582,33 +585,33 @@ impl Editor {
         }
         if glue.picker.kind == Kind::Actions {
             let Some(Payload::Action(index)) = payload else {
-                self.message = "no matching action".into();
+                self.world.message = "no matching action".into();
                 return;
             };
             self.accept_action(index);
             return;
         }
         let Some(payload) = payload else {
-            self.message = "no matching entries".into();
+            self.world.message = "no matching entries".into();
             return;
         };
         match walk::Walk::accept(glue, &self.lsp_state.bindings) {
             Ok(Some(visit)) => return visit.open(self, destination),
             Ok(None) => {}
             Err(message) => {
-                self.message = message;
+                self.world.message = message;
                 return;
             }
         }
         if glue.picker.kind == Kind::Files && !matches!(payload, Payload::Buffer(_)) {
             let Payload::File(path) = payload else {
-                self.message = "no matching files".into();
+                self.world.message = "no matching files".into();
                 return;
             };
             let target = match self.picker_file_target(&path) {
                 Ok(target) => target,
                 Err(error) => {
-                    self.message = error;
+                    self.world.message = error;
                     return;
                 }
             };
@@ -654,18 +657,18 @@ impl Editor {
                     }
                 };
                 if !admitted || glue.query_diagnosed() {
-                    self.message = "workspace symbols changed — reopen the list".into();
+                    self.world.message = "workspace symbols changed — reopen the list".into();
                     return;
                 }
                 let buffer = glue.ws_buffers.get(&location.path).copied();
-                let live = self.docs.iter().find_map(|(id, doc)| {
-                    (doc.file_target(&self.cwd)?
+                let live = self.world.docs.iter().find_map(|(id, doc)| {
+                    (doc.file_target(&self.world.cwd)?
                         .resource_location()?
                         .eq(location))
                     .then_some((id, doc.buf().revision()))
                 });
                 if buffer != live {
-                    self.message = "workspace symbol target changed — reopen the list".into();
+                    self.world.message = "workspace symbol target changed — reopen the list".into();
                     return;
                 }
                 let Some(root) = glue.file_root.as_ref() else {
@@ -681,6 +684,7 @@ impl Editor {
                     disk,
                     root: root.clone(),
                     workspace: self
+                        .world
                         .workspaces
                         .resolve(root)
                         .map(|(id, context)| (id, context.incarnation)),
@@ -691,12 +695,12 @@ impl Editor {
                     || super::symbols::current_of(self, owner.document) != Some(owner)
                 {
                     self.close_picker();
-                    self.message = "document symbols changed — reopen the list".into();
+                    self.world.message = "document symbols changed — reopen the list".into();
                     return;
                 }
                 (None, Some((owner.document, owner.revision)))
             } else {
-                self.message = "symbol list has no source — reopen it".into();
+                self.world.message = "symbol list has no source — reopen it".into();
                 return;
             };
             let intent = super::io::OpenIntent::Symbol {

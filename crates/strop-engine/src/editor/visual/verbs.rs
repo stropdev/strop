@@ -57,7 +57,7 @@ fn perform(
     );
     if editor.buf().readonly && !reads_only {
         editor.refuse_readonly();
-        editor.mode = Mode::Normal;
+        editor.world.mode = Mode::Normal;
         return;
     }
     let writes_register = matches!(verb, VisualVerb::Operator(_) | VisualVerb::Lines(_));
@@ -85,7 +85,7 @@ fn perform(
         }
         VisualVerb::Join { spaces } => {
             let (first, last) = selected_lines(editor);
-            editor.mode = Mode::Normal;
+            editor.world.mode = Mode::Normal;
             editor.set_head(editor.buf().line_start(first));
             crate::editor::normal::edits::join_lines(editor, Some(last - first + 1), spaces);
             true
@@ -152,7 +152,7 @@ pub(crate) fn lines_of(editor: &Editor, selection: Selection) -> (usize, usize) 
 /// block, or one per selection (many-selections RFC §3): the lines of
 /// selections that share lines are one range.
 fn selected_ranges(editor: &Editor, whole_lines: bool) -> Vec<Range> {
-    let lines = whole_lines || editor.mode == Mode::VisualLine;
+    let lines = whole_lines || editor.world.mode == Mode::VisualLine;
     if lines && editor.sels().count() == 1 {
         return vec![editor.selected_line_range()];
     }
@@ -177,7 +177,7 @@ fn selected_ranges(editor: &Editor, whole_lines: bool) -> Vec<Range> {
             .map(|(start, end)| Range::linewise(start, end))
             .collect();
     }
-    if editor.mode == Mode::VisualBlock {
+    if editor.world.mode == Mode::VisualBlock {
         return editor.block_row_ranges();
     }
     if editor.sels().count() == 1 {
@@ -209,13 +209,13 @@ fn visual_operate(
     }
     if op == Op::Filter {
         let (first, _) = selected_lines(editor);
-        editor.mode = Mode::Normal;
+        editor.world.mode = Mode::Normal;
         editor.sels_mut().collapse_extras();
         editor.set_head(editor.buf().line_start(first));
         editor.open_ex_line("'<,'>!");
         return;
     }
-    let block = editor.mode == Mode::VisualBlock && !whole_lines;
+    let block = editor.world.mode == Mode::VisualBlock && !whole_lines;
     if block && matches!(op, Op::Delete | Op::Yank | Op::Change) {
         // a block has its own register shape and its own Insert
         match op {
@@ -225,7 +225,7 @@ fn visual_operate(
         }
         return;
     }
-    let occurrences = editor.mode == Mode::Visual && editor.sels().count() > 1;
+    let occurrences = editor.world.mode == Mode::Visual && editor.sels().count() > 1;
     if occurrences && matches!(op, Op::Delete | Op::Yank | Op::Change) {
         // occurrence selections (0049 §7.4) keep their own cursors
         editor.visual_operate_cascade(op, register);
@@ -233,7 +233,7 @@ fn visual_operate(
     }
     let ranges = selected_ranges(editor, whole_lines);
     let Some(first) = ranges.first().copied() else {
-        editor.mode = Mode::Normal;
+        editor.world.mode = Mode::Normal;
         return;
     };
     let head = editor.head();
@@ -266,7 +266,7 @@ fn visual_operate(
         .collect();
     let column = crate::editor::normal::operators::kept_column(editor, op, &operands[primary]);
     let linewise = first.is_linewise();
-    editor.mode = Mode::Normal;
+    editor.world.mode = Mode::Normal;
     editor.sels_mut().collapse_extras();
     // several ranges: each cursor lands on its own (many-selections RFC §3)
     let lines: Vec<usize> = operands
@@ -328,12 +328,13 @@ fn land_on_lines(
 /// refused.
 fn visual_put(editor: &mut Editor, name: Option<char>, count: usize, keep: bool) -> bool {
     let register = editor.register(name);
-    if matches!(register.shape, RegisterShape::Blockwise { .. }) || editor.mode == Mode::VisualBlock
+    if matches!(register.shape, RegisterShape::Blockwise { .. })
+        || editor.world.mode == Mode::VisualBlock
     {
-        editor.message = "put over a selection: block text is not supported".into();
+        editor.world.message = "put over a selection: block text is not supported".into();
         return false;
     }
-    let linewise = editor.mode == Mode::VisualLine;
+    let linewise = editor.world.mode == Mode::VisualLine;
     let Some(range) = editor.visual_range() else {
         return false;
     };
@@ -356,7 +357,7 @@ fn visual_put(editor: &mut Editor, name: Option<char>, count: usize, keep: bool)
         };
         editor.delete_register(None, replaced, false);
     }
-    editor.mode = Mode::Normal;
+    editor.world.mode = Mode::Normal;
     land_put(editor, range.start.get() + land, linewise || register_lines);
     editor.flash(Range::charwise(editor.head(), editor.head()));
     true
@@ -413,7 +414,7 @@ fn visual_replace(editor: &mut Editor, c: char) {
             editor.apply_placed(vec![Replacement::new(*range, replaced)], EditIntent::Plain);
         }
     });
-    editor.mode = Mode::Normal;
+    editor.world.mode = Mode::Normal;
     editor.sels_mut().collapse_extras();
     editor.set_head(first.start.get());
     editor.clamp_cursor();
@@ -426,14 +427,14 @@ fn visual_replace(editor: &mut Editor, c: char) {
 /// column 1 of the first line; `A` after the selection's last
 /// character, or in column 1 of the last line of a linewise one.
 fn visual_insert(editor: &mut Editor, append: bool) {
-    if editor.mode == Mode::VisualBlock {
+    if editor.world.mode == Mode::VisualBlock {
         editor.block_insert(append);
         return;
     }
     let (first, last) = selected_lines(editor);
-    let linewise = editor.mode == Mode::VisualLine;
+    let linewise = editor.world.mode == Mode::VisualLine;
     let after = editor.visual_range().map(|range| range.end.get());
-    editor.mode = Mode::Normal;
+    editor.world.mode = Mode::Normal;
     editor.sels_mut().collapse_extras();
     let at = match (append, linewise, after) {
         (true, false, Some(after)) => {
@@ -468,11 +469,11 @@ fn visual_search(editor: &mut Editor, backward: bool) {
     let query = match grammar::CompiledQuery::compile(&pattern, false) {
         Ok(query) => query,
         Err(error) => {
-            editor.message = error.to_string();
+            editor.world.message = error.to_string();
             return;
         }
     };
-    editor.mode = Mode::Normal;
+    editor.world.mode = Mode::Normal;
     editor.set_head(range.start.get());
     editor.editing.repeat.last_search = Some(LastSearch { query, backward });
     editor.repeat_search(false);
@@ -482,17 +483,17 @@ fn visual_search(editor: &mut Editor, backward: bool) {
 fn visual_add(editor: &mut Editor, delta: i64) {
     let Some(range) = editor
         .visual_range()
-        .or_else(|| (editor.mode == Mode::VisualBlock).then(|| editor.selected_line_range()))
+        .or_else(|| (editor.world.mode == Mode::VisualBlock).then(|| editor.selected_line_range()))
     else {
         return;
     };
     let (first, last) = selected_lines(editor);
-    let from = if editor.mode == Mode::Visual {
+    let from = if editor.world.mode == Mode::Visual {
         range.start.get()
     } else {
         editor.buf().line_start(first)
     };
-    editor.mode = Mode::Normal;
+    editor.world.mode = Mode::Normal;
     editor.step(editor.current(), |editor, _step| {
         add_on_lines(editor, from, first, last, delta);
     });

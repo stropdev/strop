@@ -23,7 +23,11 @@ fn pathless_save_is_an_error_not_a_lie() {
     // 0015: :w on a scratch must never report "written"
     let mut e = Editor::new(Buffer::from_text("unsaved\n"));
     e.feed_text(":w\r");
-    assert!(e.message.contains("no file name"), "{}", e.message);
+    assert!(
+        e.world.message.contains("no file name"),
+        "{}",
+        e.world.message
+    );
     // :wq must not close the dirty scratch either
     e.feed_text(":wq\r");
     assert_eq!(e.buf().text().to_string(), "unsaved\n");
@@ -46,12 +50,16 @@ fn failed_pipe_never_touches_the_source() {
     let result = e.recv_shell(crate::editor::test_support::PATIENCE).unwrap();
     e.handle_shell_result(result);
     assert_eq!(e.buf().text().to_string(), "keep me\n");
-    assert!(e.message.starts_with("pipe failed"), "{}", e.message);
+    assert!(
+        e.world.message.starts_with("pipe failed"),
+        "{}",
+        e.world.message
+    );
 }
 fn tall_editor() -> Editor {
     let text: String = (1..=100).map(|i| format!("line {i:03}\n")).collect();
     let mut e = Editor::new(Buffer::from_text(&text));
-    e.view_rows = 20;
+    e.world.view_rows = 20;
     e
 }
 
@@ -99,7 +107,7 @@ fn gv_reselects_and_gi_reinserts() {
     e.feed_text("vll");
     e.feed(strop_core::frontend_input::Key::Esc);
     e.feed_text("gv");
-    assert_eq!(e.mode, crate::editor::Mode::Visual);
+    assert_eq!(e.world.mode, crate::editor::Mode::Visual);
     let p = e.sels().primary();
     assert_eq!((p.anchor.min(p.head), p.anchor.max(p.head)), (0, 2));
     e.feed(strop_core::frontend_input::Key::Esc);
@@ -107,7 +115,7 @@ fn gv_reselects_and_gi_reinserts() {
     e.feed(strop_core::frontend_input::Key::Esc);
     e.feed_text("gg");
     e.feed_text("gi");
-    assert_eq!(e.mode, crate::editor::Mode::Insert);
+    assert_eq!(e.world.mode, crate::editor::Mode::Insert);
     assert_eq!(e.buf().line_of(e.head()), 1);
 }
 
@@ -133,7 +141,7 @@ fn diagnostic_jumps_wrap() {
     let p = dir.path().join("d.txt");
     std::fs::write(&p, "aaa\nbbb\nccc\nddd\n").unwrap();
     let mut e = Editor::new(crate::editor::test_support::open_buffer(p.to_str().unwrap()).unwrap());
-    e.cwd = dir.path().to_path_buf();
+    e.world.cwd = dir.path().to_path_buf();
     let mk = |line: usize, msg: &str| strop_lsp::ResolvedDiag {
         line: strop_core::id::LineIndex::new(line),
         col: strop_core::id::ByteColumn::new(0),
@@ -142,7 +150,7 @@ fn diagnostic_jumps_wrap() {
         severity: strop_lsp::Severity::Error,
         message: msg.into(),
     };
-    e.diagnostics.insert(
+    e.world.diagnostics.insert(
         e.current(),
         crate::editor::DocumentDiagnostics {
             revision: e.buf().revision(),
@@ -226,7 +234,7 @@ fn grep_respawns_reach_the_production_event_source() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(dir.path().join("hit.txt"), "needle here\n").unwrap();
     let mut e = Editor::new(Buffer::from_text("x\n"));
-    e.cwd = dir.path().to_path_buf();
+    e.world.cwd = dir.path().to_path_buf();
     let (tx, rx) = crate::editor::events::channel();
     e.connect_events(crate::editor::events::TestLane::arc(tx));
     e.open_picker(strop_picker::Listing::Search);
@@ -263,7 +271,7 @@ fn grep_respawns_reach_the_production_event_source() {
         request: strop_core::worker::WorkerId::new(u64::MAX), // never allocated
         key: crate::editor::picker::PickerKey {
             picker: e.picker.active.as_ref().unwrap().id,
-            cwd: e.cwd.clone(),
+            cwd: e.world.cwd.clone(),
         },
     };
     e.handle_app_event(crate::editor::events::Completion::Stream(
@@ -273,7 +281,7 @@ fn grep_respawns_reach_the_production_event_source() {
                 vec![strop_picker::Item {
                     badge: None,
                     text: "STALE".into(),
-                    payload: strop_picker::Payload::Buffer(*e.mru.first().unwrap()),
+                    payload: strop_picker::Payload::Buffer(*e.world.mru.first().unwrap()),
                     facts: Default::default(),
                 }]
                 .into(),
@@ -318,13 +326,13 @@ fn failed_open_keeps_the_scratch_document() {
     let dir = tempfile::tempdir().unwrap();
     e.feed_text(&format!(":e {}\r", dir.path().display()));
     assert!(
-        e.message.contains("error")
-            || e.message.contains("Is a directory")
-            || !e.message.is_empty()
+        e.world.message.contains("error")
+            || e.world.message.contains("Is a directory")
+            || !e.world.message.is_empty()
     );
     // the editor still has a live current document (no panic on render)
     let _ = e.buf();
-    assert_eq!(e.docs.len(), 1);
+    assert_eq!(e.world.docs.len(), 1);
 }
 #[test]
 fn edits_map_marks_jumps_and_other_panes() {
@@ -340,7 +348,7 @@ fn edits_map_marks_jumps_and_other_panes() {
     let (_, mpos) = e.editing.places.marks[&'a'];
     assert_eq!(e.buf().line_of(mpos), 2);
     // pane 2's cursor tracked the edit: still on TARGET (line 2 now)
-    let pane2 = &e.panes[1];
+    let pane2 = &e.world.panes[1];
     assert_eq!(e.buf().line_of(pane2.sels.primary().head), 2);
     assert!(e
         .buf()
@@ -440,14 +448,14 @@ fn readonly_occurrences_can_be_selected_but_not_deleted() {
     let mut e = Editor::new(Buffer::from_text("foo foo foo\n"));
     e.fixture_readonly(true);
     e.feed_text("gbgb");
-    assert_eq!(e.mode, Mode::Visual);
+    assert_eq!(e.world.mode, Mode::Visual);
     assert_eq!(e.sels().count(), 2);
     e.feed_text(" mx");
     assert_eq!(e.sels().count(), 1);
     e.feed_text("gB");
     assert_eq!(e.sels().count(), 2);
     e.feed_text("d");
-    assert!(e.message.contains("readonly"), "{}", e.message);
+    assert!(e.world.message.contains("readonly"), "{}", e.world.message);
     assert_eq!(e.buf().text(), "foo foo foo\n");
     assert!(!e.buf().is_dirty());
 }
@@ -462,7 +470,7 @@ fn readonly_navigation_and_replayed_edits_check_the_resolved_operation() {
     assert_eq!(e.head(), 1);
     e.feed_text("0\"ayl");
     e.feed_text("@a");
-    assert!(e.message.contains("readonly"), "{}", e.message);
+    assert!(e.world.message.contains("readonly"), "{}", e.world.message);
     assert_eq!(e.buf().text(), "xaxax\n");
     assert!(!e.buf().is_dirty());
 }
@@ -474,7 +482,7 @@ fn readonly_write_quit_refuses_a_dirty_buffer() {
     assert!(e.buf().is_dirty());
     e.fixture_readonly(true);
     e.feed_text("ZZ");
-    assert!(!e.should_quit);
-    assert!(e.message.contains("readonly"), "{}", e.message);
+    assert!(!e.world.should_quit);
+    assert!(e.world.message.contains("readonly"), "{}", e.world.message);
     assert_eq!(e.buf().text(), "new old\n");
 }

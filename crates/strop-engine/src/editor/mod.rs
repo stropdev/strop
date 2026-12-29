@@ -74,7 +74,8 @@ pub mod remote;
 mod repeat;
 pub mod resolution;
 pub(crate) mod selecting;
-mod shell;
+#[cfg(test)]
+mod shell_tests;
 mod snippet;
 mod structural_indent;
 pub(crate) mod symbols;
@@ -128,31 +129,20 @@ use strop_core::Buffer;
 pub(crate) const FLASH_FOR: Duration = Duration::from_millis(280);
 
 pub struct Editor {
-    /// Document arena (0056 AR02): frontends read through
-    /// [`Editor::document`]/[`Editor::has_documents`] and admit new
-    /// documents through [`Editor::admit_document`].
-    pub(crate) docs: strop_core::id::Arena<strop_core::id::DocumentKind, Document>,
+    /// Disjoint shared editor world state (`#501`, RFC D3).
+    pub(crate) world: crate::world::World,
     pub(crate) files: files_state::FileState,
     pub(crate) completion: completion::CompletionState,
     /// Worker numbers, the cancel handles of running jobs and the ticket
     /// table (#499).
     pub(crate) scheduler: crate::effect::Scheduler<events::EngineEvent>,
-    pub(crate) focus_epoch: u64,
-    pub(crate) finishing: bool,
-    pub(crate) tape: std::rc::Rc<strop_core::trace::replay::Tape>,
     pub(crate) git: git_work::GitState,
-    pub(crate) mode: Mode,
     pub(crate) cmdline: cmdline::Cmdline,
     pub(crate) editing: editing::EditingState,
     /// What only painting reads (#501 group 2, `docs/specs/state.md`): never
     /// read by a command.
     pub(crate) view: view_state::ViewState,
-    pub(crate) message: String,
     pub(crate) feedback: feedback::FeedbackStore,
-    pub(crate) should_quit: bool,
-    /// Text area height in rows — the render loop feeds it via
-    /// scroll_to_cursor; viewport motions read it.
-    pub(crate) view_rows: usize,
     /// The app event channel (0018): set by connect_events; late LSP
     /// attaches forward through it.
     pub(crate) lane: Option<std::sync::Arc<dyn crate::editor::events::Lane>>,
@@ -160,37 +150,9 @@ pub struct Editor {
     pub(crate) picker: picker::PickerState,
     pub(crate) analysis: analysis::AnalysisState,
     pub(crate) shell: crate::reducers::shell::ShellState,
-    pub(crate) cwd: PathBuf,
-    /// Selected project contexts, keyed by exact filesystem namespace and root.
-    pub(crate) workspaces: workspaces::WorkspaceRegistry,
     pub(crate) collect: collections::CollectState,
-    /// MRU document order (most recent first); drives `Space b`.
-    pub(crate) mru: Vec<strop_core::id::DocumentId>,
-    /// Bumped on every buffer-list mutation; git jobs carry the
-    /// generation they were spawned under so results for dead
-    /// surfaces are dropped (0011 §2).
-    pub(crate) generation: u64,
-    /// Ctrl-L requests a full repaint (vim's redraw).
-    pub(crate) needs_repaint: bool,
     /// Clipboard reads, staged writes, and output queue.
     pub(crate) clipboard: registers::ClipboardReads,
-    pub(crate) diagnostics: crate::world::DiagnosticsState,
-    /// Splits: the current tab page's panes, in reading order.
-    /// Frontends read through [`Editor::panes`]/[`Editor::active_pane`]/
-    /// [`Editor::layout`] and act through admitted actions (0056 AR02).
-    pub(crate) panes: Vec<Pane>,
-    pub(crate) active_pane: usize,
-    /// The window trees (plans/0104, 0113): `tabs.layout` is the current
-    /// tab page's, leaf `k` is `panes[k]`; the other tab pages are parked
-    /// there.
-    pub(crate) tabs: crate::world::tabs::Tabs,
-    /// User config (0005-lite: TOML, embedded defaults, never bricks).
-    /// Frontends read [`Editor::config`] and replace it through
-    /// [`Editor::set_config`].
-    pub(crate) config: crate::config::Config,
-    /// Shared state root for explicit trust and optional session persistence.
-    pub(crate) state_dir: Option<PathBuf>,
-    pub(crate) session_policy: crate::session::SessionPolicy,
 }
 
 /// The compiled query owns matching semantics for repeat, preview and highlighting.
@@ -239,9 +201,9 @@ impl Editor {
     /// Install the host diagnostic event sink (#500) and attach it to existing buffers.
     pub fn set_trace_sink(&mut self, sink: std::sync::Arc<dyn strop_core::trace::EventSink>) {
         self.scheduler.trace_sink = sink.clone();
-        let ids: Vec<_> = self.docs.iter().map(|(id, _)| id).collect();
+        let ids: Vec<_> = self.world.docs.iter().map(|(id, _)| id).collect();
         for id in ids {
-            if let Some(doc) = self.docs.get_mut(id) {
+            if let Some(doc) = self.world.docs.get_mut(id) {
                 doc.meta().set_trace_sink(sink.clone());
             }
         }
@@ -249,7 +211,7 @@ impl Editor {
 
     /// Install the host forensic tape sink on a live editor without resetting tape state (#500).
     pub fn set_tape_sink(&mut self, sink: std::rc::Rc<dyn strop_core::trace::TapeSink>) {
-        self.tape.attach_sink(sink);
+        self.world.tape.attach_sink(sink);
     }
 
     pub(crate) fn trace_sink(&self) -> std::sync::Arc<dyn strop_core::trace::EventSink> {
@@ -266,10 +228,10 @@ impl Editor {
 
     pub(crate) fn insert_document(
         &mut self,
-        mut doc: Document,
+        doc: Document,
     ) -> Result<strop_core::id::DocumentId, strop_core::id::ArenaExhausted> {
-        doc.meta().set_trace_sink(self.scheduler.trace_sink.clone());
-        self.docs.try_insert(doc)
+        self.world
+            .insert_document(doc, self.scheduler.trace_sink.clone())
     }
 
     /// Install the host local filesystem, watcher, and private-state port (#500).
@@ -294,8 +256,8 @@ impl Editor {
         self.scheduler.clock = source.scheduler.clock.clone();
         self.set_local_fs(source.files.filesystem.local().port());
         self.set_trace_sink(source.scheduler.trace_sink.clone());
-        if !source.tape.is_replay() {
-            self.tape = source.tape.clone();
+        if !source.world.tape.is_replay() {
+            self.world.tape = source.world.tape.clone();
         }
     }
 
@@ -333,7 +295,6 @@ impl Editor {
         let scheduler = crate::effect::Scheduler::new(std::sync::Arc::new(port));
         let engine_sender = scheduler.engine_sender();
         let git_tx = git_memory::GitTx::new(engine_sender.clone());
-        let mut docs = strop_core::id::Arena::default();
         let tape = {
             #[cfg(test)]
             {
@@ -346,74 +307,24 @@ impl Editor {
                 std::rc::Rc::new(strop_core::trace::replay::Tape::new())
             }
         };
-        // the source identity is set at construction, not by convention
-        let file_window = buf.path.is_some();
-        let mut doc = if file_window {
-            Document::new(buf)
-        } else {
-            Document::scratch(buf)
-        };
-        doc.meta().set_trace_sink(scheduler.trace_sink.clone());
-        let Ok(current) = docs.try_insert(doc) else {
-            unreachable!("a fresh arena cannot exhaust its identity space")
-        };
-        // Vim starts every window with its first position in the jumplist,
-        // whether or not the buffer has a path (#897).
-        let jumps = JumpList {
-            entries: vec![JumpRecord {
-                document: current,
-                offset: 0,
-                view_top: 0,
-                hscroll: strop_core::id::DisplayColumn::new(0),
-                anchor: 0,
-                extras: Vec::new(),
-            }],
-            ..Default::default()
-        };
+        let world = crate::world::World::new(buf, cwd, scheduler.trace_sink.clone(), tape);
         Self {
-            docs,
+            world,
             files: files_state::FileState::new(remote_state, engine_sender.clone()),
             completion: completion::CompletionState::default(),
             analysis: analysis::AnalysisState::new(engine_sender.clone()),
             shell: crate::reducers::shell::ShellState::default(),
             scheduler,
-            focus_epoch: 0,
-            finishing: false,
-            tape,
             git: git_work::GitState::new(git_tx),
-            mru: vec![current],
             collect: collections::CollectState::new(engine_sender.clone()),
-            mode: Mode::Normal,
             editing: editing::EditingState::default(),
             cmdline: cmdline::Cmdline::default(),
             view: view_state::ViewState::new(),
-            message: String::new(),
             feedback: feedback::FeedbackStore::default(),
-            should_quit: false,
-            view_rows: 24,
             lane: None,
             lsp_state: lsp::state::LspState::new(engine_sender.clone()),
             picker: picker::PickerState::default(),
-            workspaces: {
-                let mut registry = workspaces::WorkspaceRegistry::default();
-                let Ok(_) = registry
-                    .select_root(strop_core::workspace::ResourceLocation::local(cwd.clone()))
-                else {
-                    unreachable!("a fresh workspace registry cannot exhaust its identity space")
-                };
-                registry
-            },
-            cwd,
-            generation: 0,
-            needs_repaint: false,
             clipboard: registers::ClipboardReads::new(engine_sender),
-            diagnostics: crate::world::DiagnosticsState::default(),
-            panes: vec![Pane::fresh(current, jumps)],
-            active_pane: 0,
-            tabs: crate::world::tabs::Tabs::default(),
-            config: crate::config::Config::default(),
-            state_dir: None,
-            session_policy: crate::session::SessionPolicy::Automatic,
         }
     }
 
@@ -451,7 +362,7 @@ impl Editor {
             editor.feed_inner(key);
             // the set stays honest after every command (many-selections RFC
             // §2)
-            if !editor.docs.is_empty() {
+            if !editor.world.docs.is_empty() {
                 editor.merge_cursors();
             }
             editor.prepare_resolution_preview();
@@ -476,11 +387,11 @@ impl Editor {
             preparing.focus_ready = false;
         }
         self.revoke_shell_focus();
-        self.message.clear();
+        self.world.message.clear();
         self.feedback.notice = None;
         self.feedback.log.forget_echo();
         if key == Key::Esc
-            && self.mode == Mode::Normal
+            && self.world.mode == Mode::Normal
             && !self.cmdline.is_open()
             && self.collect.review.preparing.is_some()
         {
@@ -491,7 +402,7 @@ impl Editor {
             && !self.cmdline.is_open()
             && self.cancel_open(strop_core::worker::CancelReason::Dismissed)
         {
-            self.message = "open cancelled".into();
+            self.world.message = "open cancelled".into();
         }
         // macro recording (0016): q at ground stops and never reaches
         // the machine; every other TYPED key records before it runs, so
@@ -501,7 +412,7 @@ impl Editor {
         if self.editing.repeat.recording.is_some() && self.editing.repeat.macro_depth == 0 {
             let at_ground = self.editing.walker.is_ground()
                 && !self.cmdline.is_open()
-                && self.mode != Mode::Insert;
+                && self.world.mode != Mode::Insert;
             if at_ground && key == Key::Char('q') {
                 self.macro_stop();
                 return;
@@ -567,8 +478,8 @@ impl Drop for Editor {
 /// prints that). The binary's headless driver prints it; the forensic
 /// observation embeds it.
 pub fn state_json(editor: &Editor) -> String {
-    if editor.docs.is_empty() {
-        return serde_json::json!({"should_quit":editor.should_quit,"documents":0,"message":editor.message}).to_string();
+    if editor.world.docs.is_empty() {
+        return serde_json::json!({"should_quit":editor.world.should_quit,"documents":0,"message":editor.world.message}).to_string();
     }
     match serde_json::to_string(&editor.observation_with_text(false)) {
         Ok(json) => json,

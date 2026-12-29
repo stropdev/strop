@@ -164,7 +164,7 @@ fn ex_normal_abandons_what_the_keys_leave_open() {
     for keys in ["ihi", "d", "v", ":s/one/x"] {
         let mut e = editor("one\n");
         e.ex_normal(None, keys);
-        assert_eq!(e.mode, Mode::Normal, "{keys}");
+        assert_eq!(e.world.mode, Mode::Normal, "{keys}");
         assert!(e.editing.walker.is_ground(), "{keys}");
         assert!(!e.cmdline.is_open(), "{keys}");
     }

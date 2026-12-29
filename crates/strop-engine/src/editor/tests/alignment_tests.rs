@@ -12,7 +12,7 @@ fn document_set_stays_honest() {
     std::fs::write(&b, "b\n").unwrap();
     let mut e = Editor::new(crate::editor::test_support::open_buffer(a.to_str().unwrap()).unwrap());
     e.open_fixture(&b).unwrap();
-    assert_eq!(e.docs.len(), 2);
+    assert_eq!(e.world.docs.len(), 2);
     e.fixture_git_context();
     e.open_delta(
         "delta",
@@ -20,13 +20,13 @@ fn document_set_stays_honest() {
         None,
         None,
     );
-    assert_eq!(e.docs.len(), 3);
+    assert_eq!(e.world.docs.len(), 3);
     assert!(e.cur().surface_payload().is_some());
     e.close_buffer(true);
-    assert_eq!(e.docs.len(), 2);
+    assert_eq!(e.world.docs.len(), 2);
     e.close_buffer(true);
     e.close_buffer(true);
-    assert!(e.should_quit, "closing the last document quits");
+    assert!(e.world.should_quit, "closing the last document quits");
 }
 
 #[test]
@@ -40,9 +40,9 @@ fn qa_quits_everything_and_refuses_dirty_buffers() {
     e.open_fixture(&b).unwrap();
     e.feed_text("x"); // dirty the current buffer
     e.feed_text(":qa\r");
-    assert!(!e.should_quit, "dirty buffer refuses");
-    assert!(e.message.contains("unsaved"), "{}", e.message);
+    assert!(!e.world.should_quit, "dirty buffer refuses");
+    assert!(e.world.message.contains("unsaved"), "{}", e.world.message);
     e.feed_text(":qa!\r");
-    assert!(e.should_quit, "forced quit-all quits");
-    assert_eq!(e.docs.len(), 0);
+    assert!(e.world.should_quit, "forced quit-all quits");
+    assert_eq!(e.world.docs.len(), 0);
 }

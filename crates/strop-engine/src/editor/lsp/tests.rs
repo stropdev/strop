@@ -131,7 +131,7 @@ fn equal_revision_documents_do_not_share_hover_ownership() {
     let old = arm(&mut e, 0, RequestKind::Hover, PositionEncoding::Utf8);
     let mut buffer = Buffer::from_text("b\n");
     buffer.path = Some(PathBuf::from("/workspace/other.txt"));
-    let other = e.docs.try_insert(Document::new(buffer)).unwrap();
+    let other = e.world.docs.try_insert(Document::new(buffer)).unwrap();
     e.switch_to(other);
     e.feed_text("iy");
     e.feed(Key::Esc);
@@ -151,13 +151,13 @@ fn a_hover_card_arriving_mid_insert_swallows_no_keystroke() {
     // key died dismissing it. Now the card dismisses AND the key lands.
     let mut e = editor("a\n");
     e.feed_text("i");
-    assert_eq!(e.mode, crate::editor::Mode::Insert);
+    assert_eq!(e.world.mode, crate::editor::Mode::Insert);
     e.fixture_set_hover_card(Some("late answer".into()))
         .unwrap();
     e.feed(Key::Esc);
     assert!(e.lsp_state.hover_card.is_none(), "card dismissed");
     assert_eq!(
-        e.mode,
+        e.world.mode,
         crate::editor::Mode::Normal,
         "esc still exits insert"
     );
@@ -177,17 +177,17 @@ fn revision_zero_is_valid_but_does_not_bypass_edit_rejection() {
         context: zero,
         text: "valid zero".into(),
     });
-    assert_eq!(e.message, "valid zero");
+    assert_eq!(e.world.message, "valid zero");
     let stale = arm(&mut e, 1, RequestKind::SwitchHeader, PositionEncoding::Utf8);
     e.feed_text("ix");
     e.feed(Key::Esc);
     assert_ne!(e.buf().revision(), stale.stamp.revision);
-    e.message = "after edit".into();
+    e.world.message = "after edit".into();
     e.handle_lsp_event(LspEvent::Note {
         context: stale,
         text: "stale zero".into(),
     });
-    assert_eq!(e.message, "after edit");
+    assert_eq!(e.world.message, "after edit");
 }
 
 #[test]
@@ -197,11 +197,11 @@ fn close_reopen_same_path_rejects_old_incarnation_reply() {
     let path = e.buf().path.clone().unwrap();
     let mut other = Buffer::from_text("keep editor alive\n");
     other.path = Some(PathBuf::from("/workspace/other.txt"));
-    e.docs.try_insert(Document::new(other)).unwrap();
+    e.world.docs.try_insert(Document::new(other)).unwrap();
     assert!(e.close_buffer(true));
     let mut reopened = Buffer::from_text("externally replaced content\n");
     reopened.path = Some(path);
-    let replacement = e.docs.try_insert(Document::new(reopened)).unwrap();
+    let replacement = e.world.docs.try_insert(Document::new(reopened)).unwrap();
     e.switch_to(replacement);
     let new = arm(&mut e, 1, RequestKind::Hover, PositionEncoding::Utf8);
     assert_ne!(old.stamp.document, new.stamp.document);
@@ -266,7 +266,7 @@ fn cpp_editor() -> Editor {
 fn insert_target(e: &mut Editor, path: &str, text: &str) -> strop_core::id::DocumentId {
     let mut buffer = Buffer::from_text(text);
     buffer.path = Some(PathBuf::from(path));
-    e.docs.try_insert(Document::new(buffer)).unwrap()
+    e.world.docs.try_insert(Document::new(buffer)).unwrap()
 }
 
 fn at_origin() -> ServerPosition {
@@ -297,14 +297,17 @@ fn server_message_reaches_the_modeline_from_its_owner() {
         name: "pyright".into(),
         text: "stubPath is not a valid directory".into(),
     });
-    assert_eq!(e.message, "lsp: pyright: stubPath is not a valid directory");
-    e.message = "later state".into();
+    assert_eq!(
+        e.world.message,
+        "lsp: pyright: stubPath is not a valid directory"
+    );
+    e.world.message = "later state".into();
     e.handle_lsp_event(LspEvent::ServerMessage {
         server: ServerId::new(99),
         name: "ghost".into(),
         text: "stale".into(),
     });
-    assert_eq!(e.message, "later state");
+    assert_eq!(e.world.message, "later state");
 }
 
 #[test]
@@ -326,16 +329,16 @@ fn a_dropped_notification_is_said_for_its_owner_only() {
         tokens: 2_000_000,
     });
     assert_eq!(
-        e.message,
+        e.world.message,
         "lsp: pyright: a notification too large to decode (over 512 MiB) was ignored"
     );
-    e.message = "later state".into();
+    e.world.message = "later state".into();
     e.handle_lsp_event(LspEvent::NotificationDropped {
         server: ServerId::new(99),
         name: "ghost".into(),
         tokens: 2_000_000,
     });
-    assert_eq!(e.message, "later state");
+    assert_eq!(e.world.message, "later state");
 }
 
 #[test]
@@ -469,7 +472,7 @@ fn a_crash_posted_by_the_clients_sink_ends_the_tickets_it_owed_a_reply_for() {
 fn a_retired_client_holds_a_ticket_until_it_is_joined() {
     use strop_lsp::registry::ServerSpec;
     let mut e = editor("a\n");
-    let root = e.cwd.clone();
+    let root = e.world.cwd.clone();
     let spec = ServerSpec {
         name: "rust-analyzer",
         command: "strop-test-no-such-lsp-server",

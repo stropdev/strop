@@ -36,7 +36,8 @@ fn many(root: &std::path::Path) -> (Editor, Vec<std::path::PathBuf>) {
 }
 
 fn text_at(e: &Editor, path: &std::path::Path) -> String {
-    e.docs
+    e.world
+        .docs
         .iter()
         .find_map(|(_, doc)| {
             (doc.buf().path.as_deref() == Some(path)).then(|| doc.buf().text().to_string())
@@ -57,7 +58,7 @@ fn hits_are_visited_in_their_files_and_copen_returns_to_the_current_one() {
     e.feed_text("]q");
     assert_eq!(e.buf().path.as_deref(), Some(paths[0].as_path()));
     assert_eq!(e.buf().line_of(e.head()), 322);
-    assert_eq!(e.message, "hit 2 of 6: a.txt:323");
+    assert_eq!(e.world.message, "hit 2 of 6: a.txt:323");
     e.feed_text(":cnext<cr>");
     assert_eq!(e.buf().path.as_deref(), Some(paths[1].as_path()));
     assert_eq!(e.buf().line_of(e.head()), 0);
@@ -67,15 +68,19 @@ fn hits_are_visited_in_their_files_and_copen_returns_to_the_current_one() {
     assert_eq!(e.buf().path.as_deref(), Some(paths[2].as_path()));
     assert_eq!(e.buf().line_of(e.head()), 322);
     e.feed_text("]q");
-    assert_eq!(e.message, "last hit");
+    assert_eq!(e.world.message, "last hit");
     e.feed_text(":cc 7<cr>");
-    assert_eq!(e.message, "there are 6 hits");
+    assert_eq!(e.world.message, "there are 6 hits");
     e.feed_text(":cc 1<cr>[q");
-    assert_eq!(e.message, "first hit");
+    assert_eq!(e.world.message, "first hit");
     e.feed_text(":cc 4<cr>:copen<cr>");
     assert_eq!(e.current(), list);
     assert_eq!(e.head(), e.collection_hits(list)[3].view);
-    assert!(e.message.starts_with("6 hits in 3 files"), "{}", e.message);
+    assert!(
+        e.world.message.starts_with("6 hits in 3 files"),
+        "{}",
+        e.world.message
+    );
 }
 
 #[test]
@@ -86,9 +91,9 @@ fn cdo_substitutes_at_every_hit_line_and_cfdo_once_per_file() {
     e.feed_text(":cdo s/old/new/<cr>");
     assert_eq!(e.current(), list, "focus returns to where it was");
     assert!(
-        e.message.contains("ran on 6 lines in 3 files"),
+        e.world.message.contains("ran on 6 lines in 3 files"),
         "{}",
-        e.message
+        e.world.message
     );
     for path in &paths {
         let text = text_at(&e, path);
@@ -101,7 +106,11 @@ fn cdo_substitutes_at_every_hit_line_and_cfdo_once_per_file() {
     assert!(e.buf().text().to_string().contains("new top"));
 
     e.feed_text(":cfdo %s/old/OLD/g<cr>");
-    assert!(e.message.contains("ran in 3 files"), "{}", e.message);
+    assert!(
+        e.world.message.contains("ran in 3 files"),
+        "{}",
+        e.world.message
+    );
     for path in &paths {
         assert!(text_at(&e, path).ends_with("new end OLD\n"));
     }
@@ -114,7 +123,7 @@ fn cdo_substitutes_at_every_hit_line_and_cfdo_once_per_file() {
             .unwrap()
             .ends_with("new end OLD\n"));
     }
-    assert!(e.docs.iter().all(|(_, doc)| !doc.buf().is_dirty()));
+    assert!(e.world.docs.iter().all(|(_, doc)| !doc.buf().is_dirty()));
 }
 
 #[test]
@@ -122,9 +131,17 @@ fn cdo_needs_a_command_and_does_not_nest() {
     let dir = tempfile::tempdir().unwrap();
     let (mut e, _) = many(dir.path());
     e.feed_text(":cdo<cr>");
-    assert!(e.message.contains("needs a command"), "{}", e.message);
+    assert!(
+        e.world.message.contains("needs a command"),
+        "{}",
+        e.world.message
+    );
     e.feed_text(":cdo cdo s/a/b/<cr>");
-    assert!(e.message.contains("does not nest"), "{}", e.message);
+    assert!(
+        e.world.message.contains("does not nest"),
+        "{}",
+        e.world.message
+    );
 }
 
 /// `:cdo` runs whatever the `:` line runs (0095 §2.6): `:norm` types
@@ -137,11 +154,11 @@ fn cdo_runs_normal_keys_and_line_commands_at_every_hit() {
     let list = e.current();
     e.feed_text(":cdo norm A;<cr>");
     assert_eq!(e.current(), list, "focus returns to where it was");
-    assert_eq!(e.mode, crate::editor::Mode::Normal);
+    assert_eq!(e.world.mode, crate::editor::Mode::Normal);
     assert!(
-        e.message.contains("ran on 6 lines in 3 files"),
+        e.world.message.contains("ran on 6 lines in 3 files"),
         "{}",
-        e.message
+        e.world.message
     );
     for path in &paths {
         let text = text_at(&e, path);

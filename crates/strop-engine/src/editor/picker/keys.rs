@@ -103,7 +103,7 @@ impl Editor {
                 let origin = glue.search.as_ref().map(|context| context.origin.clone());
                 self.close_picker();
                 if let Some(origin) =
-                    origin.filter(|origin| self.docs.get(origin.document).is_some())
+                    origin.filter(|origin| self.world.docs.get(origin.document).is_some())
                 {
                     self.jump_to(origin);
                 }
@@ -116,7 +116,7 @@ impl Editor {
                 if glue.search.as_ref().is_some_and(|context| {
                     context.scope.root.filesystem != strop_core::workspace::Filesystem::Local
                 }) {
-                    self.message =
+                    self.world.message =
                         "SSH Search is read-only; With and Review are unavailable".into();
                 } else {
                     glue.field_keys.clear();
@@ -129,14 +129,14 @@ impl Editor {
                 if glue.picker.toggle_file_excluded() {
                     self.search_intent_changed();
                 } else {
-                    self.message = "no source match selected".into();
+                    self.world.message = "no source match selected".into();
                 }
             }
             Key::CtrlX if search => {
                 if glue.picker.toggle_excluded() {
                     self.search_intent_changed();
                 } else {
-                    self.message = "no source match selected".into();
+                    self.world.message = "no source match selected".into();
                 }
             }
             Key::CtrlX if matches!(glue.picker.kind, Kind::Files | Kind::Buffers) => {
@@ -158,7 +158,7 @@ impl Editor {
                     self.picker_input_changed();
                 }
             }
-            Key::CtrlL => self.needs_repaint = true,
+            Key::CtrlL => self.world.needs_repaint = true,
             Key::CtrlT if search => self.toggle_search_replacement(),
             Key::Alt(letter) => self.toggle_search_mode(letter),
             // readline's unix-line-discard: in a query field the field's
@@ -243,7 +243,9 @@ impl Editor {
                                 crate::editor::registers::PasteDestination::Picker,
                             );
                         }
-                        super::super::field::FieldReply::Refused(message) => self.message = message,
+                        super::super::field::FieldReply::Refused(message) => {
+                            self.world.message = message
+                        }
                     }
                 } else if let Key::Char(c) = key {
                     if replace && glue.picker.field == strop_picker::Field::Replace {
@@ -271,7 +273,7 @@ impl Editor {
             return;
         };
         if text.contains(['\r', '\n']) {
-            self.message = "picker input cannot contain a newline".into();
+            self.world.message = "picker input cannot contain a newline".into();
             return;
         }
         if glue.picker.paste(text) {

@@ -6,7 +6,8 @@ use strop_core::frontend_input::Key;
 use strop_core::id::DocumentId;
 
 fn source(e: &Editor, path: &std::path::Path) -> DocumentId {
-    e.docs
+    e.world
+        .docs
         .iter()
         .find_map(|(id, doc)| (doc.buf().path.as_deref() == Some(path)).then_some(id))
         .unwrap()
@@ -24,7 +25,7 @@ fn at(e: &mut Editor, needle: &str) {
 /// The view is what a fresh rendering of its sources would be.
 pub(super) fn assert_view_is_its_sources(e: &Editor, view: DocumentId) {
     let mut fresh = e.collect.collections[&view].clone();
-    let rendered = super::super::projection::render(&e.docs, &e.cwd, &mut fresh);
+    let rendered = super::super::projection::render(&e.world.docs, &e.world.cwd, &mut fresh);
     assert_eq!(text(e, view), rendered, "the view drifted from its sources");
     let live = &e.collect.collections[&view];
     for (now, expected) in live.excerpts.iter().zip(&fresh.excerpts) {
@@ -110,7 +111,7 @@ fn borders_gaps_and_the_title_are_not_text() {
     // running from one file's excerpt into the next.
     at(&mut e, "alpha two");
     type_keys(&mut e, "J");
-    assert!(e.message.contains("not text"), "{}", e.message);
+    assert!(e.world.message.contains("not text"), "{}", e.world.message);
     type_keys(&mut e, "dG");
     assert_eq!((current_text(&e), text(&e, a), text(&e, b)), before);
     type_keys(&mut e, "Vjjjd");
@@ -141,9 +142,9 @@ fn w_writes_every_changed_file_the_collection_shows() {
     );
     assert!(!e.doc(a).buf().is_dirty());
     assert!(!e.doc(b).buf().is_dirty());
-    assert_eq!(e.message, "collection: wrote 2 file(s)");
+    assert_eq!(e.world.message, "collection: wrote 2 file(s)");
     type_keys(&mut e, ":w<cr>");
-    assert_eq!(e.message, "collection: no changed files to write");
+    assert_eq!(e.world.message, "collection: no changed files to write");
 }
 
 #[test]
@@ -216,7 +217,7 @@ fn a_source_edit_made_elsewhere_restarts_the_collections_history() {
     e.switch_to(view);
     assert_view_is_its_sources(&e, view);
     type_keys(&mut e, "u");
-    assert_eq!(e.message, "already at oldest change");
+    assert_eq!(e.world.message, "already at oldest change");
     assert_eq!(text(&e, a), "lpha one\nlpha two\n");
 }
 
@@ -316,7 +317,11 @@ fn a_read_only_source_refuses_by_name() {
     e.doc_mut(a).test_buf_mut().readonly = true;
     at(&mut e, "alpha one");
     type_keys(&mut e, "x");
-    assert!(e.message.contains("a.txt is read-only"), "{}", e.message);
+    assert!(
+        e.world.message.contains("a.txt is read-only"),
+        "{}",
+        e.world.message
+    );
     assert_eq!(text(&e, a), "alpha one\nalpha two\n");
 }
 

@@ -103,13 +103,17 @@ fn picker_field_refusals_are_surfaced_never_swallowed() {
     e.feed_text("main");
     e.feed(strop_core::frontend_input::Key::Alt('n'));
     e.feed_text("qa"); // macros belong to the document surface
-    assert!(e.message.contains("record macro"), "{}", e.message);
+    assert!(
+        e.world.message.contains("record macro"),
+        "{}",
+        e.world.message
+    );
     e.feed_text("md\"");
-    assert!(e.message.contains("surround"), "{}", e.message);
+    assert!(e.world.message.contains("surround"), "{}", e.world.message);
     e.feed_text(":");
-    assert!(e.message.contains("prompt"), "{}", e.message);
+    assert!(e.world.message.contains("prompt"), "{}", e.world.message);
     e.feed_text(">w");
-    assert!(e.message.contains("indent"), "{}", e.message);
+    assert!(e.world.message.contains("indent"), "{}", e.world.message);
     assert_eq!(
         e.picker.active.as_ref().unwrap().picker.input.text(),
         "main",
@@ -186,7 +190,7 @@ fn paste_newline_into_picker_is_rejected_with_a_message() {
     e.open_picker(strop_picker::Listing::Files);
     e.paste_bracketed("a\nb");
     assert_eq!(
-        e.message, "picker input cannot contain a newline",
+        e.world.message, "picker input cannot contain a newline",
         "a refused paste says so — silence reads as a broken terminal"
     );
     assert_eq!(e.picker.active.as_ref().unwrap().picker.input.text(), "");

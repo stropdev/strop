@@ -22,11 +22,11 @@ impl Editor {
     // is wired in.
 
     pub fn seam_set_cwd(&mut self, cwd: std::path::PathBuf) {
-        self.cwd = cwd;
+        self.world.cwd = cwd;
     }
 
     pub fn seam_clear_message(&mut self) {
-        self.message.clear();
+        self.world.message.clear();
     }
 
     pub fn seam_open_log(&mut self, file_scoped: bool) {
@@ -168,15 +168,16 @@ impl Editor {
     }
 
     pub fn seam_doc_count(&self) -> usize {
-        self.docs.len()
+        self.world.docs.len()
     }
 
     pub fn seam_pane_count(&self) -> usize {
-        self.panes.len()
+        self.world.panes.len()
     }
 
     pub fn seam_document_texts(&self) -> Vec<String> {
-        self.docs
+        self.world
+            .docs
             .iter()
             .map(|(_, document)| document.buf().text().to_string())
             .collect()
@@ -185,12 +186,14 @@ impl Editor {
     /// A second pane on the first document.
     pub fn seam_split_on_first_doc(&mut self) {
         let first = self.first_doc();
-        self.panes.push(Pane::fresh(first, Default::default()));
+        self.world
+            .panes
+            .push(Pane::fresh(first, Default::default()));
     }
 
     /// Point the active pane back at the most recent surface whose name contains `part`.
     pub fn seam_focus_surface_named(&mut self, part: &str) -> bool {
-        let found = self.mru.iter().copied().find(|&id| {
+        let found = self.world.mru.iter().copied().find(|&id| {
             self.doc(id)
                 .buf()
                 .name
@@ -265,7 +268,7 @@ impl Editor {
     pub fn fixture_git_context(&mut self) {
         self.git.context = Some(strop_git::GitContext {
             repo: strop_git::RepoTarget::Local {
-                workdir: self.cwd.clone(),
+                workdir: self.world.cwd.clone(),
             },
             head_sha: None,
             head_branch: None,
@@ -365,7 +368,7 @@ impl Editor {
                 .scheduler
                 .recv_matching(std::time::Duration::from_secs(60), is_not_engine);
             let Some(delivery) = received else {
-                self.message = "the picker did not settle".into();
+                self.world.message = "the picker did not settle".into();
                 return;
             };
             self.handle_delivery(delivery);
@@ -426,7 +429,7 @@ impl Editor {
                 .scheduler
                 .recv_matching(std::time::Duration::from_secs(60), is_engine);
             let Some(delivery) = received else {
-                self.message = "analysis did not settle".into();
+                self.world.message = "analysis did not settle".into();
                 return;
             };
             self.handle_delivery(delivery);
@@ -473,7 +476,7 @@ impl Editor {
                 .scheduler
                 .recv_matching(std::time::Duration::from_secs(60), is_engine);
             let Some(delivery) = received else {
-                self.message = "analysis did not settle".into();
+                self.world.message = "analysis did not settle".into();
                 return;
             };
             turn(self, super::events::Completion::from(delivery).into());
@@ -842,7 +845,7 @@ pub mod git {
         std::fs::write(root.join("f.rs"), "fn a() {}\nfn b() {}\n").unwrap();
         let mut e = Editor::new(open_buffer(root.join("f.rs").to_str().unwrap()).unwrap());
         e.set_git_service(Arc::new(FakeGit));
-        e.cwd = root.to_path_buf();
+        e.world.cwd = root.to_path_buf();
         e.discover_git();
         settle(&mut e, |editor| editor.git.context.is_some());
         (dir, e)
@@ -877,7 +880,7 @@ pub mod git {
         let mut e = Editor::new(
             crate::editor::test_support::open_buffer(root.join("f.rs").to_str().unwrap()).unwrap(),
         );
-        e.cwd = root.to_path_buf();
+        e.world.cwd = root.to_path_buf();
         e.discover_git();
         settle(&mut e, |editor| editor.git.context.is_some());
         (dir, e)
@@ -903,7 +906,7 @@ pub mod git {
         let mut e = Editor::new(
             crate::editor::test_support::open_buffer(root.join("a.rs").to_str().unwrap()).unwrap(),
         );
-        e.cwd = root.to_path_buf();
+        e.world.cwd = root.to_path_buf();
         e.discover_git();
         settle(&mut e, |editor| editor.git.context.is_some());
         (dir, e)
@@ -938,7 +941,7 @@ pub mod git {
         let mut e = Editor::new(
             crate::editor::test_support::open_buffer(root.join(file).to_str().unwrap()).unwrap(),
         );
-        e.cwd = root.to_path_buf();
+        e.world.cwd = root.to_path_buf();
         e.discover_git();
         settle(&mut e, |editor| editor.git.context.is_some());
         e
@@ -1050,7 +1053,7 @@ pub mod remote {
     /// every other native observation.
     pub fn io_editor(text: &str) -> Editor {
         let mut editor = Editor::new_in(Buffer::from_text(text), "/isolated".into());
-        editor.tape = Rc::new(Tape::fixture(|operation, _| match operation {
+        editor.world.tape = Rc::new(Tape::fixture(|operation, _| match operation {
             "analysis.start" => Ok(serde_json::json!({"Ok": null})),
             _ => Err(std::io::Error::other("native work forbidden")),
         }));
@@ -1060,10 +1063,10 @@ pub mod remote {
     /// An isolated editor showing one remote snapshot document.
     pub fn snapshot_editor(text: &str) -> Editor {
         let mut editor = Editor::new_in(Buffer::from_text("keepalive\n"), "/isolated".into());
-        editor.tape = Rc::new(Tape::fixture(|_, _| {
+        editor.world.tape = Rc::new(Tape::fixture(|_, _| {
             Err(std::io::Error::other("native work forbidden"))
         }));
-        let id = editor.docs.try_insert(document(text)).unwrap();
+        let id = editor.world.docs.try_insert(document(text)).unwrap();
         editor.switch_to(id);
         editor
     }

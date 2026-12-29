@@ -89,7 +89,7 @@ impl Editor {
             };
             let (end, _) = editor.cluster_cells(editor.buf().line_end(line));
             // the cells a cursor can sit on: past the end outside Normal
-            let reach = end.get() + usize::from(editor.mode != Mode::Normal);
+            let reach = end.get() + usize::from(editor.world.mode != Mode::Normal);
             if right && moved >= reach {
                 return;
             }
@@ -105,7 +105,7 @@ impl Editor {
     /// The rows pane `index` shows: the active pane's are fed every frame;
     /// another pane's are its text area in the frame on screen.
     fn pane_rows(&self, index: usize) -> usize {
-        if index == self.active_pane {
+        if index == self.world.active_pane {
             return self.view_rows();
         }
         self.view
@@ -118,12 +118,12 @@ impl Editor {
     /// Run `action` with pane `index` as the one the editor's helpers
     /// read; focus does not move.
     fn on_pane(&mut self, index: usize, action: impl FnOnce(&mut Editor)) {
-        if index >= self.panes.len() {
+        if index >= self.world.panes.len() {
             return;
         }
-        let active = std::mem::replace(&mut self.active_pane, index);
+        let active = std::mem::replace(&mut self.world.active_pane, index);
         action(self);
-        self.active_pane = active;
+        self.world.active_pane = active;
     }
 
     pub(crate) fn scroll_by(&mut self, rows: usize, down: bool) {
@@ -226,11 +226,12 @@ impl Editor {
     pub(crate) fn alternate_buffer(&mut self) {
         let cur = self.current();
         let Some(&alt) = self
+            .world
             .mru
             .iter()
-            .find(|&&id| id != cur && self.docs.get(id).is_some())
+            .find(|&&id| id != cur && self.world.docs.get(id).is_some())
         else {
-            self.message = "no alternate buffer".into();
+            self.world.message = "no alternate buffer".into();
             return;
         };
         self.push_jump();
@@ -261,25 +262,25 @@ impl Editor {
             anchor, head, mode, ..
         }) = self.last_visual_here()
         else {
-            self.message = "no previous visual selection".into();
+            self.world.message = "no previous visual selection".into();
             return;
         };
         let a = self.buf().clamp_boundary(anchor.offset(self.buf()));
         let h = self.buf().clamp_boundary(head.offset(self.buf()));
         self.sels_mut().stretch_primary(a, h);
-        self.mode = mode;
+        self.world.mode = mode;
     }
 
     /// `gi`: insert where the last insert session ended (vim).
     pub(crate) fn insert_at_last(&mut self) {
         let Some(pos) = self.last_insert_here() else {
-            self.message = "no previous insert".into();
+            self.world.message = "no previous insert".into();
             return;
         };
         let pos = self.buf().clamp_boundary(pos.offset(self.buf()));
         self.set_head(pos);
         self.own_insert_step(None);
-        self.mode = Mode::Insert;
+        self.world.mode = Mode::Insert;
     }
 
     /// `g;` / `g,`: walk the change list — derived from the undo
@@ -288,7 +289,7 @@ impl Editor {
     pub(crate) fn change_jump(&mut self, back: bool) {
         let positions = self.change_positions();
         if positions.is_empty() {
-            self.message = "change list is empty".into();
+            self.world.message = "change list is empty".into();
             return;
         }
         // g; starts at the newest change and walks older; g, back
@@ -300,7 +301,7 @@ impl Editor {
                 if back {
                     0
                 } else {
-                    self.message = "at the newest change".into();
+                    self.world.message = "at the newest change".into();
                     return;
                 }
             }

@@ -70,7 +70,7 @@ impl Editor {
             Candidate::Exhausted => {
                 let message = format!("no more occurrences of {}", quoted(&state.needle));
                 self.editing.places.selecting.occurrence = Some(state);
-                self.message = message;
+                self.world.message = message;
             }
         }
     }
@@ -131,11 +131,11 @@ impl Editor {
             if session.is_some() {
                 // dropping the seed ends the session: the caret stays on it
                 self.sels_mut().collapse_primary(primary.range().0);
-                self.mode = Mode::Normal;
+                self.world.mode = Mode::Normal;
                 self.apply_pending_diagnostics();
-                self.message = "occurrence selection cleared".into();
+                self.world.message = "occurrence selection cleared".into();
             } else {
-                self.message = "one selection: nothing to drop".into();
+                self.world.message = "one selection: nothing to drop".into();
             }
             return;
         }
@@ -171,7 +171,7 @@ impl Editor {
             }
             None => {
                 let n = self.sels().count();
-                self.message = format!("{n} cursor{}", if n > 1 { "s" } else { "" });
+                self.world.message = format!("{n} cursor{}", if n > 1 { "s" } else { "" });
             }
         }
     }
@@ -215,7 +215,7 @@ impl Editor {
     /// the word under the caret. Selects the seed as the stretched
     /// primary in Visual mode — the operator cascade owns the edits.
     fn occurrence_seed(&mut self) {
-        let seed = if self.mode == Mode::Visual && self.anchor() != self.head() {
+        let seed = if self.world.mode == Mode::Visual && self.anchor() != self.head() {
             // visual seeds keep their direction — no re-stretch
             self.visual_range()
                 .map(|range| (self.buf().slice_string(range), range, false))
@@ -229,11 +229,11 @@ impl Editor {
             })
         };
         let Some((needle, range, restretch)) = seed else {
-            self.message = "no word under cursor".into();
+            self.world.message = "no word under cursor".into();
             return;
         };
         if needle.is_empty() {
-            self.message = "empty selection — nothing to match".into();
+            self.world.message = "empty selection — nothing to match".into();
             return;
         }
         let range = (range.start.get(), range.end.get());
@@ -245,7 +245,7 @@ impl Editor {
                 .iter()
                 .any(|e| range.0 >= e.view_start && range.1 <= e.view_end);
             if !inside {
-                self.message = "not on a source excerpt".into();
+                self.world.message = "not on a source excerpt".into();
                 return;
             }
         }
@@ -255,7 +255,7 @@ impl Editor {
         }
         // the session owns the whole selection set
         self.sels_mut().collapse_extras();
-        self.mode = Mode::Visual;
+        self.world.mode = Mode::Visual;
         self.editing.places.selecting.occurrence = Some(OccurrenceState {
             document: self.current(),
             revision: self.buf().revision(),
@@ -265,7 +265,7 @@ impl Editor {
             next_from: range.1,
             wrapped: false,
         });
-        self.message = format!("1 occurrence of {}", quoted(&needle));
+        self.world.message = format!("1 occurrence of {}", quoted(&needle));
     }
 
     /// The next unselected, unskipped literal match from the scan
@@ -297,7 +297,7 @@ impl Editor {
             return;
         };
         let n = state.added.len();
-        self.message = format!(
+        self.world.message = format!(
             "{n} occurrence{} of {}",
             if n == 1 { "" } else { "s" },
             quoted(&state.needle)

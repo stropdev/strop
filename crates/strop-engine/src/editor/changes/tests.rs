@@ -31,7 +31,7 @@ fn edit(sl: usize, sc: usize, el: usize, ec: usize, text: &str) -> ServerEdit {
 fn arm(e: &mut Editor, document: DocumentId, id: u64, kind: RequestKind) -> ReplyContext {
     let server = ServerId::new(7);
     let (revision, path) = {
-        let doc = e.docs.get(document).unwrap();
+        let doc = e.world.docs.get(document).unwrap();
         (doc.buf().revision(), doc.buf().path.clone().unwrap())
     };
     e.lsp_state.bindings.insert(
@@ -157,7 +157,9 @@ fn auto_format_chains_the_save_on_formatter_refusal() {
         std::fs::read_to_string(dir.path().join("chain3.txt")).unwrap(),
         "hello world\n"
     );
-    assert!(e.message.contains("format warning") && e.message.contains("not supported"));
+    assert!(
+        e.world.message.contains("format warning") && e.world.message.contains("not supported")
+    );
 }
 
 #[test]
@@ -185,7 +187,7 @@ fn format_applies_edits_and_records_a_receipt() {
         edits: vec![edit(0, 0, 0, 5, "hi")],
     }));
     assert_eq!(e.buf().text().to_string(), "hi   world\n");
-    assert_eq!(e.message, "format: applied to 1 buffer(s)");
+    assert_eq!(e.world.message, "format: applied to 1 buffer(s)");
 }
 
 #[test]
@@ -217,24 +219,24 @@ fn rename_applies_across_open_documents() {
     let review = e.current();
     assert_ne!(review, second, "the review buffer is focused");
     assert_eq!(
-        e.docs.get(second).unwrap().buf().text().to_string(),
+        e.world.docs.get(second).unwrap().buf().text().to_string(),
         "alpha there\n",
         "unapplied"
     );
     e.review_apply_pub();
     assert_eq!(
-        e.docs.get(second).unwrap().buf().text().to_string(),
+        e.world.docs.get(second).unwrap().buf().text().to_string(),
         "omega there\n"
     );
     // `u` in the review restores both buffers and both files.
     e.wait_io().unwrap();
     e.feed_text("u");
     assert_eq!(
-        e.docs.get(second).unwrap().buf().text().to_string(),
+        e.world.docs.get(second).unwrap().buf().text().to_string(),
         "alpha there\n"
     );
     assert_eq!(
-        e.docs.get(first).unwrap().buf().text().to_string(),
+        e.world.docs.get(first).unwrap().buf().text().to_string(),
         "alpha here\n"
     );
 }
@@ -259,16 +261,16 @@ fn unbound_targets_are_named_refusals_never_silent() {
     }));
     // a plan carrying refusals opens the review (0049 §8)
     assert_eq!(
-        e.docs.get(document).unwrap().buf().text().to_string(),
+        e.world.docs.get(document).unwrap().buf().text().to_string(),
         "alpha here\n",
         "unapplied"
     );
     e.review_apply_pub();
     assert_eq!(
-        e.docs.get(document).unwrap().buf().text().to_string(),
+        e.world.docs.get(document).unwrap().buf().text().to_string(),
         "omega here\n"
     );
-    assert!(e.message.contains("refused"), "{}", e.message);
+    assert!(e.world.message.contains("refused"), "{}", e.world.message);
 }
 
 #[test]
@@ -285,8 +287,12 @@ fn a_document_edited_since_the_plan_is_refused_by_name() {
     e.feed_text("0rx"); // revision moves past the plan's base
     e.apply_change_plan(plan);
     assert_eq!(e.buf().text().to_string(), "xlpha here\n");
-    assert!(e.message.contains("refused"), "{}", e.message);
-    assert!(e.message.contains("0 buffer(s) applied"), "{}", e.message);
+    assert!(e.world.message.contains("refused"), "{}", e.world.message);
+    assert!(
+        e.world.message.contains("0 buffer(s) applied"),
+        "{}",
+        e.world.message
+    );
 }
 
 #[test]
@@ -300,7 +306,7 @@ fn stale_edit_replies_never_touch_the_buffer() {
         edits: vec![edit(0, 0, 0, 5, "SNEAKY")],
     }));
     assert_eq!(e.buf().text().to_string(), "alpha here\n");
-    assert_ne!(e.message, "format: applied to 1 buffer(s)");
+    assert_ne!(e.world.message, "format: applied to 1 buffer(s)");
 }
 
 #[test]
@@ -333,14 +339,22 @@ fn review_undo_skips_buffers_edited_since_the_apply() {
     e.feed_text("0rZ"); // edit b.txt after the rename
     e.switch_to(review);
     e.feed_text("u");
-    assert!(e.message.contains("could not revert"), "{}", e.message);
-    assert!(e.message.contains("b.txt (edited since)"), "{}", e.message);
+    assert!(
+        e.world.message.contains("could not revert"),
+        "{}",
+        e.world.message
+    );
+    assert!(
+        e.world.message.contains("b.txt (edited since)"),
+        "{}",
+        e.world.message
+    );
     assert_eq!(
-        e.docs.get(second).unwrap().buf().text().to_string(),
+        e.world.docs.get(second).unwrap().buf().text().to_string(),
         "Zmega there\n"
     );
     assert_eq!(
-        e.docs.get(first).unwrap().buf().text().to_string(),
+        e.world.docs.get(first).unwrap().buf().text().to_string(),
         "alpha here\n"
     );
 }
@@ -371,7 +385,7 @@ fn a_stale_formatter_does_not_save_newer_user_input() {
         "NEW original\n"
     );
     assert!(editor.doc(document).buf().is_dirty());
-    assert!(editor.message.contains("write not started"));
+    assert!(editor.world.message.contains("write not started"));
 }
 
 #[test]
@@ -394,5 +408,9 @@ fn readonly_code_action_is_refused_at_apply() {
     assert_eq!(e.buf().text(), "one\n");
     assert_eq!(e.buf().revision(), revision);
     assert!(!e.buf().is_dirty());
-    assert!(e.message.contains("1 target(s) refused"), "{}", e.message);
+    assert!(
+        e.world.message.contains("1 target(s) refused"),
+        "{}",
+        e.world.message
+    );
 }

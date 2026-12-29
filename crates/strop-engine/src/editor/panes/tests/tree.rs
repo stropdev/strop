@@ -80,7 +80,7 @@ fn only_keeps_the_current_pane_of_a_nest() {
     e.feed_text(":sp<cr>:vs<cr>");
     e.feed_text(":only<cr>");
     assert_eq!(
-        (outline(&e), e.active_pane(), e.panes.len()),
+        (outline(&e), e.active_pane(), e.world.panes.len()),
         ("1".into(), 0, 1)
     );
 }

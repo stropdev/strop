@@ -131,7 +131,7 @@ pub(in crate::editor) fn deliver(editor: &mut Editor, done: Done) {
     let end = editor
         .scheduler
         .settle(done.ticket.request, &done.outcome, |scope| {
-            scope.holds(|id| editor.docs.get(id).map(|d| d.buf().revision()))
+            scope.holds(|id| editor.world.docs.get(id).map(|d| d.buf().revision()))
         });
     if editor.lsp_state.preparing_hover.as_ref() != Some(&done.ticket) {
         return;

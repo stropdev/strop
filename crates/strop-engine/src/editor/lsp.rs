@@ -40,14 +40,14 @@ impl Editor {
         document.set_return_point(self.jump_record());
         let Ok(id) = self.insert_document(document) else {
             self.lsp_state.hover_card = Some(card);
-            self.message = "document identity space exhausted".into();
+            self.world.message = "document identity space exhausted".into();
             return;
         };
         self.push_jump();
         self.switch_to(id);
         self.set_head(0);
         self.view_mut().view_top = 0;
-        self.message = "documentation: search/scroll normally; Ctrl-O returns".into();
+        self.world.message = "documentation: search/scroll normally; Ctrl-O returns".into();
     }
 }
 
@@ -60,12 +60,12 @@ impl Editor {
         &self,
         document: strop_core::id::DocumentId,
     ) -> Option<ResourceLocation> {
-        self.docs.get(document)?;
+        self.world.docs.get(document)?;
         self.lsp_doc_path(document)
     }
 
     fn lsp_doc_path(&self, document: strop_core::id::DocumentId) -> Option<ResourceLocation> {
-        let document = self.docs.get(document)?;
+        let document = self.world.docs.get(document)?;
         match &document.source {
             crate::editor::document::DocumentSource::Remote(file) => {
                 Some(ResourceLocation::remote(
@@ -77,7 +77,7 @@ impl Editor {
                 .buf()
                 .path
                 .as_ref()
-                .map(|path| ResourceLocation::local(self.cwd.join(path))),
+                .map(|path| ResourceLocation::local(self.world.cwd.join(path))),
         }
     }
 
@@ -87,7 +87,7 @@ impl Editor {
         &self,
         endpoint: &strop_core::workspace::RemoteEndpoint,
     ) -> Option<strop_core::workspace::RemoteFile> {
-        self.docs.iter().find_map(|(_, document)| {
+        self.world.docs.iter().find_map(|(_, document)| {
             match &document.source {
                 crate::editor::document::DocumentSource::Remote(source) => Some(&source.file),
                 _ => None,
@@ -146,11 +146,12 @@ impl Editor {
         };
         if warning.is_some()
             && self
+                .world
                 .docs
                 .get(document)
                 .is_none_or(|source| source.buf().revision() != request.revision)
         {
-            self.message = "write not started: source changed while formatting — repeat :w to save newer edits".into();
+            self.world.message = "write not started: source changed while formatting — repeat :w to save newer edits".into();
             return;
         }
         let admitted = self.request_save_document(document, None, force, close);
@@ -158,7 +159,8 @@ impl Editor {
             if admitted {
                 self.files.io.format_warnings.insert(document, warning);
             } else {
-                self.message
+                self.world
+                    .message
                     .push_str(&format!(" — format warning: {warning}"));
             }
         }
@@ -187,7 +189,7 @@ impl Editor {
             .take_while(|c| word(*c))
             .collect();
         if name.is_empty() {
-            self.message = "rename: no name under the cursor".into();
+            self.world.message = "rename: no name under the cursor".into();
             return;
         }
         self.begin_text_line(Sigil::Ex, Default::default());
@@ -223,7 +225,7 @@ impl Editor {
             .diags_for(self.current())
             .filter(|diags| !diags.is_empty())
         else {
-            self.message = "no diagnostics".into();
+            self.world.message = "no diagnostics".into();
             return;
         };
         let cur = self.buf().line_of(self.head());
@@ -256,6 +258,7 @@ impl Editor {
         use strop_picker::{Item, Kind, Payload};
         // Deterministic row order across hash seeds (R11).
         let mut by_doc: Vec<_> = self
+            .world
             .diagnostics
             .keys()
             .filter_map(|&id| Some((self.lsp_doc_path(id)?, self.diags_for(id)?)))
@@ -268,7 +271,7 @@ impl Editor {
             // what path filters judge: one shared path per file (0109)
             let path: Option<std::sync::Arc<str>> = doc
                 .path
-                .strip_prefix(&self.cwd)
+                .strip_prefix(&self.world.cwd)
                 .unwrap_or(&doc.path)
                 .to_str()
                 .map(Into::into);
@@ -286,7 +289,7 @@ impl Editor {
                 let mut text = format!("{endpoint}{}:{line} {badge} ", doc.path.display());
                 let end = text.len().saturating_add(d.message.len());
                 let (Ok(start), Ok(end)) = (u32::try_from(text.len()), u32::try_from(end)) else {
-                    self.message = "diagnostic too long for picker".into();
+                    self.world.message = "diagnostic too long for picker".into();
                     return;
                 };
                 text.push_str(&d.message);
@@ -319,7 +322,7 @@ impl Editor {
             }
         }
         if items.is_empty() {
-            self.message = "no diagnostics".into();
+            self.world.message = "no diagnostics".into();
             return;
         }
         self.set_picker(super::picker::PickerGlue::diagnostics(
@@ -345,7 +348,7 @@ impl Editor {
     /// request, no parse, no allocation.
     pub fn scope_path(&self) -> Option<crate::world::scope::ScopePath<'_>> {
         let scope = self.analysis.symbols.scope.as_ref()?;
-        if self.docs.is_empty()
+        if self.world.docs.is_empty()
             || scope.document != self.current()
             || scope.revision != self.buf().revision()
             || scope.slot() == 0

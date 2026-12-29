@@ -33,13 +33,13 @@ mod tests {
         editor.say(notice());
         assert_eq!(editor.message(), text);
         assert_eq!(echo_view(&editor), Some(notice().view()));
-        editor.message = "written".into();
+        editor.world.message = "written".into();
         let view = echo_view(&editor).unwrap();
         assert_eq!(view.text, "written");
         assert!(view.hints.is_empty() && view.right.is_none() && view.second.is_none());
         editor.say(notice());
         editor.feed_text("l");
-        editor.message = text.into();
+        editor.world.message = text.into();
         assert!(echo_view(&editor).unwrap().hints.is_empty());
         editor.fail(text.into());
         assert!(editor.message_failed());
@@ -56,7 +56,7 @@ mod tests {
             (Key::CtrlS, "Ctrl-S does not save", ":w", "saves"),
         ] {
             editor.feed(key);
-            assert!(!editor.should_quit, "{key:?} must not quit");
+            assert!(!editor.world.should_quit, "{key:?} must not quit");
             assert!(!editor.message_failed(), "{key:?} is info, not failure");
             let view = echo_view(&editor).expect("notice visible");
             assert_eq!(view.kind, EchoKind::Info, "{key:?}");

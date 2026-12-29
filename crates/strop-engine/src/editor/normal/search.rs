@@ -33,7 +33,7 @@ impl Editor {
     /// line-local like the original find, cascading over cursors.
     pub(crate) fn repeat_find(&mut self, reverse: bool) {
         let Some((ch, backward, till)) = self.editing.repeat.last_find else {
-            self.message = "no previous find".into();
+            self.world.message = "no previous find".into();
             return;
         };
         let backward = backward ^ reverse;
@@ -65,7 +65,7 @@ impl Editor {
                 self.set_head(h);
                 self.flash(Range::charwise(self.head(), self.head()));
             }
-            None => self.message = "find: no more matches".into(),
+            None => self.world.message = "find: no more matches".into(),
         }
         self.merge_cursors();
     }
@@ -75,7 +75,7 @@ impl Editor {
         let bound = match crate::editor::normal::bind::bind_command(self, command) {
             Ok(bound) => bound.into_owned(),
             Err(message) => {
-                self.message = message;
+                self.world.message = message;
                 return;
             }
         };
@@ -85,11 +85,11 @@ impl Editor {
                     self.sels_mut().collapse_extras();
                     let last = self.buf().clamp_boundary(hit.range.end.get() - 1);
                     self.sels_mut().stretch_primary(hit.range.start.get(), last);
-                    self.mode = crate::editor::Mode::Visual;
+                    self.world.mode = crate::editor::Mode::Visual;
                 }
-                _ => self.message = "pattern not found".into(),
+                _ => self.world.message = "pattern not found".into(),
             },
-            Err(error) => self.message = error,
+            Err(error) => self.world.message = error,
         }
     }
 
@@ -99,7 +99,7 @@ impl Editor {
     /// dialect live inside it, never re-filtered here.
     pub(crate) fn repeat_search(&mut self, invert: bool) {
         let Some(search) = self.editing.repeat.last_search.clone() else {
-            self.message = "no previous search".into();
+            self.world.message = "no previous search".into();
             return;
         };
         let motion = if search.backward ^ invert {
@@ -137,7 +137,7 @@ impl Editor {
         let buf_len = self.buf().len_bytes();
         let head = self.buf().clamp_boundary(self.head());
         if head >= buf_len {
-            self.message = "no word under cursor".into();
+            self.world.message = "no word under cursor".into();
             return;
         }
         let char_at = |position: usize| -> Option<char> {
@@ -148,7 +148,7 @@ impl Editor {
             })
         };
         if !char_at(head).is_some_and(word_char) {
-            self.message = "no word under cursor".into();
+            self.world.message = "no word under cursor".into();
             return;
         }
         let mut start = head;
@@ -171,7 +171,7 @@ impl Editor {
         let query = match grammar::CompiledQuery::compile(&pattern, whole_word) {
             Ok(query) => query,
             Err(error) => {
-                self.message = error.to_string();
+                self.world.message = error.to_string();
                 return;
             }
         };

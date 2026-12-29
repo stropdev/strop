@@ -106,8 +106,8 @@ fn same_name_workspace_rebind_retires_prepared_document_rows() {
     let mut e = editor("lib.rs", SOURCE);
     warm(&mut e);
     e.wait_analysis();
-    let root = strop_core::workspace::ResourceLocation::local(e.cwd.clone());
-    e.workspaces.retire_root(root.clone());
+    let root = strop_core::workspace::ResourceLocation::local(e.world.cwd.clone());
+    e.world.workspaces.retire_root(root.clone());
     e.select_root(root).unwrap();
     open(&mut e);
     assert!(
@@ -338,9 +338,9 @@ fn a_file_with_no_grammar_and_no_server_says_so() {
     open(&mut e);
     assert_eq!(rows(&e), None);
     assert!(
-        e.message.contains("document symbols"),
+        e.world.message.contains("document symbols"),
         "the refusal names the verb: {}",
-        e.message
+        e.world.message
     );
 }
 
@@ -473,7 +473,7 @@ fn preparing_a_server_list_records_the_context_it_always_recorded() {
     let mut e = editor("lib.rs", SOURCE);
     serve(&mut e);
     let context = request(&mut e, 0, false);
-    e.tape = std::rc::Rc::new(Tape::fixture(|operation, _| match operation {
+    e.world.tape = std::rc::Rc::new(Tape::fixture(|operation, _| match operation {
         "analysis.start" => Ok(serde_json::json!({"Ok": null})),
         _ => Ok(serde_json::Value::Null),
     }));
@@ -482,6 +482,7 @@ fn preparing_a_server_list_records_the_context_it_always_recorded() {
         symbols: vec![symbol("alpha", "", "Function", 0, 3)],
     });
     let asked: Vec<_> = e
+        .world
         .tape
         .fixture_nodes()
         .into_iter()
@@ -522,7 +523,7 @@ fn a_second_press_at_the_same_revision_asks_nobody() {
     e.feed(Key::Esc);
     open(&mut e);
     assert_eq!(rows(&e), None);
-    assert!(e.message.starts_with("lsp:"), "{}", e.message);
+    assert!(e.world.message.starts_with("lsp:"), "{}", e.world.message);
 }
 
 #[test]
@@ -540,7 +541,11 @@ fn a_reply_for_text_that_has_changed_is_dropped() {
         .symbols
         .store
         .has(e.current(), Producer::Server(SERVER), asked_at));
-    assert!(e.message.contains("the buffer changed"), "{}", e.message);
+    assert!(
+        e.world.message.contains("the buffer changed"),
+        "{}",
+        e.world.message
+    );
 }
 
 #[test]
@@ -586,11 +591,11 @@ fn an_empty_reply_names_the_document_and_is_kept() {
     let context = request(&mut e, 0, true);
     reply(&mut e, context, Vec::new());
     assert_eq!(rows(&e), None);
-    assert_eq!(e.message, "no symbols in this document");
-    e.message.clear();
+    assert_eq!(e.world.message, "no symbols in this document");
+    e.world.message.clear();
     open(&mut e);
     assert!(!e.analysis.symbols.pending());
-    assert_eq!(e.message, "no symbols in this document");
+    assert_eq!(e.world.message, "no symbols in this document");
 }
 
 #[test]
@@ -630,7 +635,7 @@ fn a_failed_background_build_of_a_huge_buffer_says_nothing_and_is_not_asked_agai
     // binary journey `tests/symbols.rs` shows the ask on a live server.
     let mut e = editor("lib.rs", &"fn f() {}\n".repeat(6_000));
     serve(&mut e);
-    e.message = "before".into();
+    e.world.message = "before".into();
     warm(&mut e);
     let decided = e.analysis.symbols.settled;
     assert_eq!(
@@ -646,7 +651,10 @@ fn a_failed_background_build_of_a_huge_buffer_says_nothing_and_is_not_asked_agai
                limit 1315860 (512 MiB) (jsonrpc error -32603)"
             .into(),
     });
-    assert_eq!(e.message, "before", "a background failure says nothing");
+    assert_eq!(
+        e.world.message, "before",
+        "a background failure says nothing"
+    );
     assert!(!e.analysis.symbols.pending());
     let (document, revision) = (e.current(), e.buf().revision());
     assert!(!e

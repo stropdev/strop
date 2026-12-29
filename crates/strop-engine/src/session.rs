@@ -17,11 +17,7 @@ mod tests;
 const UNDO_CAP: usize = 200;
 const UNDO_BYTES: usize = 1024 * 1024;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum SessionPolicy {
-    Automatic,
-    Disabled,
-}
+pub use crate::world::SessionPolicy;
 
 #[derive(Debug, thiserror::Error)]
 pub enum SessionError {
@@ -174,7 +170,7 @@ pub(crate) fn capture(editor: &Editor) -> Option<Session> {
     let mut buffers = Vec::new();
     let mut current = 0;
     let mut captured = Vec::new();
-    for (id, doc) in editor.docs.iter() {
+    for (id, doc) in editor.world.docs.iter() {
         let buf = &doc.buf();
         if buf.readonly {
             continue;
@@ -236,7 +232,7 @@ fn capture_jumps(editor: &Editor, buffers: &[BufferState]) -> JumpListState {
         if source.position == Some(index) {
             position = Some(entries.len());
         }
-        let Some(document) = editor.docs.get(record.document) else {
+        let Some(document) = editor.world.docs.get(record.document) else {
             continue;
         };
         if document.buf().readonly {
@@ -271,15 +267,15 @@ fn capture_jumps(editor: &Editor, buffers: &[BufferState]) -> JumpListState {
 pub(crate) fn capture_save(editor: &Editor) -> Option<SaveRequest> {
     // Closing the last document captures before teardown. Finish must not
     // replace that capture with the now-dismantled editor.
-    if editor.session_policy == SessionPolicy::Disabled || editor.docs.is_empty() {
+    if editor.world.session_policy == SessionPolicy::Disabled || editor.world.docs.is_empty() {
         return None;
     }
-    let path = session_path(editor.state_dir.as_deref(), &editor.cwd)?;
+    let path = session_path(editor.world.state_dir.as_deref(), &editor.world.cwd)?;
     let recent = editor.recent_files();
     Some(SaveRequest {
         path,
         session: capture(editor),
-        recent: recent::path(editor.state_dir.as_deref(), &editor.cwd)
+        recent: recent::path(editor.world.state_dir.as_deref(), &editor.world.cwd)
             .filter(|_| !recent.is_empty())
             .map(|path| (path, recent.clone())),
     })
@@ -372,7 +368,7 @@ impl Session {
             let path = if b.path.is_absolute() {
                 b.path.clone()
             } else {
-                editor.cwd.join(&b.path)
+                editor.world.cwd.join(&b.path)
             };
             let mut buf = crate::editor::io::open_startup_file(
                 editor.files.filesystem.local().port(),
@@ -395,12 +391,12 @@ impl Session {
         // arena generations cannot accidentally alias an outstanding old ID.
         // Preflight capacity (0056 AR13): refusal leaves every existing
         // document/edit untouched — no half-published restore.
-        if (editor.docs.insert_capacity() as usize) < documents.len() {
+        if (editor.world.docs.insert_capacity() as usize) < documents.len() {
             return Err(SessionError::Invalid(
                 "document identity space exhausted".into(),
             ));
         }
-        let old: Vec<_> = editor.docs.iter().map(|(id, _)| id).collect();
+        let old: Vec<_> = editor.world.docs.iter().map(|(id, _)| id).collect();
         for &id in &old {
             editor.lsp_close_document(id);
         }
@@ -409,17 +405,22 @@ impl Session {
             let Ok(id) = editor.insert_document(doc) else {
                 unreachable!("restore preflighted the arena's capacity");
             };
-            if let Some(doc) = editor.docs.get_mut(id) {
+            if let Some(doc) = editor.world.docs.get_mut(id) {
                 doc.last_view = Some(saved.place(id, doc.buf()));
             }
             ids.push(id);
         }
         let current = ids[self.current];
-        let jumps = restore_jumps(&self.jumps, &self.buffers, &ids, &editor.docs);
-        for pane in editor.panes.iter_mut().chain(editor.tabs.panes_mut()) {
+        let jumps = restore_jumps(&self.jumps, &self.buffers, &ids, &editor.world.docs);
+        for pane in editor
+            .world
+            .panes
+            .iter_mut()
+            .chain(editor.world.tabs.panes_mut())
+        {
             pane.jumps = Default::default();
             pane.seen.clear();
-            pane.bind(current, editor.docs.get(current));
+            pane.bind(current, editor.world.docs.get(current));
         }
         editor.view_mut().jumps = jumps;
         let history = std::mem::take(&mut self.history);
@@ -428,15 +429,15 @@ impl Session {
         editor.cmdline.history.search =
             crate::editor::cmdline::history::History::from_lines(history.search);
         for id in old {
-            editor.docs.remove(id);
+            editor.world.docs.remove(id);
         }
-        editor.mru = ids;
+        editor.world.mru = ids;
         editor.touch_mru(current);
         editor.clamp_cursor();
-        editor.generation += 1;
-        editor.focus_epoch += 1;
+        editor.world.generation += 1;
+        editor.world.focus_epoch += 1;
         if let Some(message) = warning {
-            editor.message = message;
+            editor.world.message = message;
         }
         Ok(())
     }
@@ -502,8 +503,8 @@ fn restore_jumps(
 pub fn restore(editor: &mut Editor) -> Result<bool, SessionError> {
     let Some(session) = load(
         editor.files.filesystem.local().as_port(),
-        editor.state_dir.as_deref(),
-        &editor.cwd,
+        editor.world.state_dir.as_deref(),
+        &editor.world.cwd,
     )?
     else {
         return Ok(false);

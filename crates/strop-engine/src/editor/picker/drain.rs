@@ -59,13 +59,14 @@ impl Editor {
         }
         let current =
             match self
+                .world
                 .tape
                 .observe_owned("picker.delivery_inventory", &event.ticket, || {
                     glue.inventory.is_current()
                 }) {
                 Ok(current) => current,
                 Err(error) => {
-                    self.message = error.to_string();
+                    self.world.message = error.to_string();
                     return;
                 }
             };
@@ -308,7 +309,7 @@ impl Editor {
                 self.picker.preview_loads.insert(path, Load::Ready(key));
             }
             Outcome::Failed { failure, .. } => {
-                self.message = format!("preview: {}", failure.message);
+                self.world.message = format!("preview: {}", failure.message);
                 self.picker
                     .preview_loads
                     .insert(path, Load::Failed { key, failure });

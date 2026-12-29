@@ -171,18 +171,19 @@ impl Editor {
     }
     pub(crate) fn retire_filesystem_review(&mut self, reason: &str) {
         if let Some(proposal) = self.files.filesystem.pending.take() {
-            if self.docs.get(proposal.report).is_some() {
+            if self.world.docs.get(proposal.report).is_some() {
                 let text = format!("{reason}\nnothing changed\n");
                 if let Err(error) = self.replace_system(proposal.report, &text) {
-                    self.message = error.to_string();
+                    self.world.message = error.to_string();
                 }
             }
         }
     }
     pub(crate) fn filesystem_blocks_document(&self, document: DocumentId) -> bool {
-        self.docs
+        self.world
+            .docs
             .get(document)
-            .and_then(|document| document.file_target(&self.cwd))
+            .and_then(|document| document.file_target(&self.world.cwd))
             .and_then(|target| target.resource_location())
             .is_some_and(|location| self.files.filesystem.blocks(&location))
     }
@@ -192,6 +193,7 @@ impl Editor {
             return Err("language-server rename preparation is still in flight".into());
         }
         if self
+            .world
             .docs
             .get(proposal.report)
             .is_none_or(|document| document.buf().revision() != proposal.view_revision)
@@ -269,7 +271,7 @@ impl Editor {
         };
         if let Err(error) = self.validate_filesystem_review(&proposal) {
             self.files.filesystem.pending = Some(proposal);
-            self.message = error;
+            self.world.message = error;
             return true;
         }
         if let Some((stamps, servers)) = self.admit_will_rename(&proposal) {
@@ -278,7 +280,7 @@ impl Editor {
                 stamps,
                 servers,
             });
-            self.message = "awaiting language-server rename preparation…".into();
+            self.world.message = "awaiting language-server rename preparation…".into();
             return true;
         }
         self.dispatch_filesystem_apply(proposal, Vec::new());
@@ -302,7 +304,7 @@ impl Editor {
         {
             Ok(issued) => issued,
             Err(error) => {
-                self.message = error.message;
+                self.world.message = error.message;
                 self.files.filesystem.pending = Some(proposal);
                 return;
             }
@@ -348,7 +350,7 @@ impl Editor {
                 break;
             }
         }
-        self.message = format!("applying {}", changes(proposal.batch.steps.len()));
+        self.world.message = format!("applying {}", changes(proposal.batch.steps.len()));
         let tx = self.files.io.tx.clone();
         let local = self.files.filesystem.local().clone();
         let client = self.remote_client();
@@ -393,7 +395,7 @@ impl Editor {
             if let Some(handle) = self.scheduler.handles.remove(&request) {
                 handle.cancel(worker::CancelReason::Dismissed);
             }
-            self.message = "stopping; changes already made are kept".into();
+            self.world.message = "stopping; changes already made are kept".into();
             return true;
         }
         if self
@@ -410,7 +412,7 @@ impl Editor {
         };
         // Cancelling is closing the confirm buffer: the folder comes back
         // with its edits still pending.
-        self.message = "nothing changed; the edits are still pending".into();
+        self.world.message = "nothing changed; the edits are still pending".into();
         if proposal.report == self.current() {
             self.close_buffer(true);
         }
@@ -433,15 +435,16 @@ impl Editor {
                         batch,
                         draft_targets,
                     }) => {
-                        if self.docs.is_empty()
+                        if self.world.docs.is_empty()
                             || self.current() != ticket.key.origin
-                            || self.focus_epoch != ticket.key.focus
+                            || self.world.focus_epoch != ticket.key.focus
                             || self.buf().revision() != ticket.key.revision
                         {
                             // A dropped review must never be silent: the
                             // user asked for this operation and gets no
                             // other signal.
-                            self.message = "the folder changed while preparing; :w again".into();
+                            self.world.message =
+                                "the folder changed while preparing; :w again".into();
                             return;
                         }
                         if let Some(stamp) = &ticket.key.draft {
@@ -453,6 +456,7 @@ impl Editor {
                                 return;
                             }
                             if let Some(draft) = self
+                                .world
                                 .docs
                                 .get_mut(ticket.key.origin)
                                 .and_then(|doc| doc.directory_metadata_mut())
@@ -462,7 +466,7 @@ impl Editor {
                             }
                         }
                         if batch.steps.is_empty() && batch.refused.is_empty() {
-                            self.message = "no changes to write".into();
+                            self.world.message = "no changes to write".into();
                             return;
                         }
                         self.retire_text_review_for_filesystem();
@@ -484,10 +488,10 @@ impl Editor {
                             report,
                             view_revision: self.doc(report).buf().revision(),
                         });
-                        self.message = format!("{} — y applies, q cancels", changes(count));
+                        self.world.message = format!("{} — y applies, q cancels", changes(count));
                     }
-                    Outcome::Failed { failure, .. } => self.message = failure.message,
-                    Outcome::Cancelled(_) => self.message = "nothing changed".into(),
+                    Outcome::Failed { failure, .. } => self.world.message = failure.message,
+                    Outcome::Cancelled(_) => self.world.message = "nothing changed".into(),
                 }
             }
             FsEvent::Applied(completion) => {
@@ -616,7 +620,7 @@ impl Editor {
             .position(|receipt| receipt.outcome.is_unconfirmed());
         let operation = attempt.ticket.request;
         if done == total {
-            self.message = format!("{} applied", changes(done));
+            self.world.message = format!("{} applied", changes(done));
             if self.current() == report {
                 self.close_buffer(true);
             }
@@ -625,17 +629,17 @@ impl Editor {
         let root = attempt.ticket.key.draft.as_ref().map(|stamp| &stamp.root);
         let label = root.map_or_else(|| "changes".into(), |root| self.folder_label(root));
         let (text, rows) = render::outcome(&label, root, &attempt.batch, &attempt.receipts);
-        if self.docs.get(report).is_some() {
+        if self.world.docs.get(report).is_some() {
             if let Err(error) = self.replace_system(report, &text) {
-                self.message = error.to_string();
+                self.world.message = error.to_string();
                 return;
             }
             self.set_filesystem_review_rows(report, rows);
         }
-        self.message = format!("{done} of {} applied", changes(total));
+        self.world.message = format!("{done} of {} applied", changes(total));
         if let Some(step) = unconfirmed {
             if let Err(error) = self.verify_filesystem_step(operation, step) {
-                self.message = error;
+                self.world.message = error;
             }
         }
     }

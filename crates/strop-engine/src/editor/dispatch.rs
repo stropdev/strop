@@ -35,7 +35,8 @@ impl Editor {
         // The undo browser owns keys only while its buffer is live and
         // current (the stale-state guard stays in feed_undo_browser).
         if self.editing.places.undo_browser.as_ref().is_some_and(|ub| {
-            self.docs
+            self.world
+                .docs
                 .get(ub.browser)
                 .is_some_and(|d| d.buf().name.as_deref() == Some("undo tree"))
         }) {
@@ -49,7 +50,7 @@ impl Editor {
     /// consumes. The document owner is the mode machine.
     pub(super) fn dispatch_owned(&mut self, key: Key) {
         let owner = self.input_owner();
-        if self.mode == Mode::Insert && owner.forwards_in_insert() {
+        if self.world.mode == Mode::Insert && owner.forwards_in_insert() {
             self.dismiss_overlay(owner);
             self.feed_document(key);
             return;
@@ -108,11 +109,263 @@ impl Editor {
 
     /// The mode machine: insert/visual/normal dispatch.
     pub(crate) fn feed_document(&mut self, key: Key) {
-        match self.mode {
+        match self.world.mode {
             Mode::Insert => self.feed_insert(key),
             Mode::Visual | Mode::VisualLine | Mode::VisualBlock => self.feed_visual(key),
             Mode::Normal => self.feed_normal(key),
         }
+    }
+
+    /// Execute scheduler effects and drain cross-feature intents emitted by
+    /// a feature reducer step in bounded FIFO order (RFC D3).
+    pub(crate) fn drain_step_out(&mut self, mut out: crate::reducers::StepOut) {
+        use crate::reducers::{Intent, ReducerEffect, MAX_INTENT_DEPTH};
+        for effect in out.effects.drain(..) {
+            match effect {
+                ReducerEffect::LaunchShell {
+                    ticket,
+                    intent,
+                    input,
+                } => self.launch_shell_effect(ticket, intent, input),
+                ReducerEffect::CancelTicket { request, reason } => {
+                    self.scheduler.cancel(request, reason);
+                }
+            }
+        }
+        let mut depth = 0usize;
+        while let Some(intent) = out.intents.pop_front() {
+            depth += 1;
+            debug_assert!(depth <= MAX_INTENT_DEPTH, "reducer intent cycle detected");
+            if depth > MAX_INTENT_DEPTH {
+                break;
+            }
+            match intent {
+                Intent::OpenUserPath { path, intent } => self.request_user_open(&path, intent),
+                Intent::RefuseReadonly => self.refuse_readonly(),
+                Intent::OpenShellOutput {
+                    buffer,
+                    meta,
+                    status,
+                    focus,
+                } => {
+                    let buffer = *buffer;
+                    let doc_id = if focus {
+                        self.open_temporary_output(buffer)
+                    } else {
+                        match self.insert_document(super::Document::output(buffer)) {
+                            Ok(doc) => {
+                                self.world.mru.push(doc);
+                                Some(doc)
+                            }
+                            Err(_) => {
+                                self.world.message = "document identity space exhausted".into();
+                                None
+                            }
+                        }
+                    };
+                    if let Some(doc_id) = doc_id {
+                        self.shell.outputs.insert(doc_id, meta);
+                    }
+                    self.world.generation += 1;
+                    if focus {
+                        self.world.message = format!("sh: {status} — q closes");
+                    }
+                }
+                Intent::ApplyShellEdit {
+                    document,
+                    revision,
+                    edits,
+                    land_at,
+                    flash_cursor,
+                    success_message,
+                    error_prefix,
+                    reject_label,
+                } => {
+                    if let Err(error) = self.apply(document, revision, edits, false) {
+                        if self.current() == document {
+                            self.world.message = format!("{error_prefix}: {error}");
+                        }
+                        crate::world::trace::rejected(
+                            &*self.scheduler.trace_sink,
+                            "shell",
+                            reject_label,
+                        );
+                        continue;
+                    }
+                    if document == self.current() {
+                        self.set_head(self.buf().clamp_boundary(land_at));
+                        self.clamp_cursor();
+                        if flash_cursor {
+                            self.flash(strop_core::Range::charwise(self.head(), self.head()));
+                        }
+                        self.world.message = success_message;
+                    }
+                }
+            }
+        }
+    }
+
+    fn launch_shell_effect(
+        &mut self,
+        issued: crate::effect::Ticket,
+        intent: crate::reducers::shell::ShellIntent,
+        input: Option<String>,
+    ) {
+        use crate::reducers::shell::{process, ShellKey, ShellResult};
+        use strop_core::worker::{CancelReason, Outcome};
+        let command = intent.command.clone();
+        let cwd = intent.cwd.clone();
+        let ticket = intent.ticket.clone();
+        let operation = match ticket.key {
+            ShellKey::Display { .. } => "shell.display",
+            ShellKey::Pipe { .. } => "shell.pipe",
+            ShellKey::Read { .. } => "shell.read",
+        };
+        let tx = self.scheduler.engine_sender();
+        let process_port = self.process_port();
+        let job =
+            crate::effect::EngineJob::spawning(operation, &intent, move |runtime, failure| {
+                if let Some(failure) = failure {
+                    strop_core::shutdown::ShutdownSender::deliver(
+                        &tx,
+                        super::events::EngineEvent::Shell(Box::new(ShellResult {
+                            ticket,
+                            outcome: Outcome::failed(failure.kind, failure.message),
+                        })),
+                    );
+                    return None;
+                }
+                Some(strop_core::worker::spawn_with(
+                    runtime,
+                    "strop-shell",
+                    move |outcome| {
+                        strop_core::shutdown::ShutdownSender::deliver(
+                            &tx,
+                            super::events::EngineEvent::Shell(Box::new(ShellResult {
+                                ticket,
+                                outcome,
+                            })),
+                        );
+                    },
+                    move |token| {
+                        if token.is_cancelled() {
+                            return Outcome::Cancelled(CancelReason::OwnerClosed);
+                        }
+                        process::run_shell(&*process_port, &command, &cwd, input, &token)
+                    },
+                ))
+            })
+            .key_only();
+        let effect = crate::effect::Effect::Launch {
+            ticket: issued,
+            job: crate::effect::Job::Engine(job),
+        };
+        self.scheduler.launch(effect, &self.world.tape);
+    }
+
+    pub(crate) fn shell_run(&mut self, cmd: &str) {
+        let mut out = crate::reducers::StepOut::default();
+        let policy = self.effect_policy();
+        let sink = self.scheduler.trace_sink.clone();
+        let scheduler = &mut self.scheduler;
+        self.shell.run(
+            &mut self.world,
+            &*sink,
+            policy,
+            cmd,
+            || scheduler.issue(crate::effect::Scope::Session, crate::effect::Class::Read),
+            &mut out,
+        );
+        self.drain_step_out(out);
+    }
+
+    pub(crate) fn pipe_run(&mut self, start: usize, end: usize, cmd: &str) {
+        let mut out = crate::reducers::StepOut::default();
+        let policy = self.effect_policy();
+        let sink = self.scheduler.trace_sink.clone();
+        let scheduler = &mut self.scheduler;
+        self.shell.pipe_run(
+            &mut self.world,
+            &*sink,
+            policy,
+            start,
+            end,
+            cmd,
+            || scheduler.issue(crate::effect::Scope::Session, crate::effect::Class::Read),
+            &mut out,
+        );
+        self.drain_step_out(out);
+    }
+
+    pub(crate) fn read_command(&mut self, arg: &str) {
+        let mut out = crate::reducers::StepOut::default();
+        let policy = self.effect_policy();
+        let sink = self.scheduler.trace_sink.clone();
+        let scheduler = &mut self.scheduler;
+        self.shell.read_command(
+            &mut self.world,
+            &*sink,
+            policy,
+            arg,
+            || scheduler.issue(crate::effect::Scope::Session, crate::effect::Class::Read),
+            &mut out,
+        );
+        self.drain_step_out(out);
+    }
+
+    pub(crate) fn revoke_shell_focus(&mut self) {
+        self.shell.revoke_focus();
+    }
+
+    pub(crate) fn shell_output_meta(
+        &self,
+        doc: strop_core::id::DocumentId,
+    ) -> Option<&crate::reducers::shell::ShellOutputMeta> {
+        self.shell.output_meta(doc)
+    }
+
+    pub(crate) fn current_shell_output(&self) -> Option<&crate::reducers::shell::ShellOutputMeta> {
+        self.shell.current_output(&self.world)
+    }
+
+    pub(crate) fn rerun_shell_output(&mut self) {
+        let mut out = crate::reducers::StepOut::default();
+        let policy = self.effect_policy();
+        let sink = self.scheduler.trace_sink.clone();
+        let scheduler = &mut self.scheduler;
+        self.shell.rerun_output(
+            &mut self.world,
+            &*sink,
+            policy,
+            || scheduler.issue(crate::effect::Scope::Session, crate::effect::Class::Read),
+            &mut out,
+        );
+        self.drain_step_out(out);
+    }
+
+    pub(crate) fn jump_shell_target(&mut self) -> bool {
+        let mut out = crate::reducers::StepOut::default();
+        let handled = self.shell.jump_target(&mut self.world, &mut out);
+        self.drain_step_out(out);
+        handled
+    }
+
+    pub(crate) fn shell_document_closed(&mut self, document: strop_core::id::DocumentId) {
+        let mut out = crate::reducers::StepOut::default();
+        self.shell.document_closed(document, &mut out);
+        self.drain_step_out(out);
+    }
+
+    pub(crate) fn handle_shell_result(&mut self, result: crate::reducers::shell::ShellResult) {
+        super::trace::services::shell(&*self.scheduler.trace_sink, &result);
+        if !self.end_engine_ticket(result.ticket.request, &result.outcome) {
+            return;
+        }
+        let mut out = crate::reducers::StepOut::default();
+        let sink = self.scheduler.trace_sink.clone();
+        self.shell
+            .handle_result(&mut self.world, &*sink, result, &mut out);
+        self.drain_step_out(out);
     }
 }
 
@@ -141,7 +394,7 @@ mod tests {
         e.feed_text("i");
         e.fixture_set_hover_card(Some("late docs".into())).unwrap();
         e.feed(strop_core::frontend_input::Key::Esc);
-        assert_eq!(e.mode, Mode::Normal, "esc landed through the overlay");
+        assert_eq!(e.world.mode, Mode::Normal, "esc landed through the overlay");
         assert!(e.lsp_state.hover_card.is_none());
         e.fixture_set_hover_card(Some("docs".into())).unwrap();
         e.feed(strop_core::frontend_input::Key::Char('j'));

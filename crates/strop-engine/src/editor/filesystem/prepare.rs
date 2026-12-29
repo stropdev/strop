@@ -16,7 +16,7 @@ impl Editor {
             .id;
         let ticket = Ticket { request, key };
         self.files.filesystem.preparing = Some(ticket.clone());
-        self.message = "preparing the changes; nothing applied yet".into();
+        self.world.message = "preparing the changes; nothing applied yet".into();
         let tx = self.files.io.tx.clone();
         let recorded = ticket.key.clone();
         let job = crate::effect::EngineJob::worker(

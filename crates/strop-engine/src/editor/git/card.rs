@@ -66,7 +66,7 @@ pub(in crate::editor) fn feed_hunk_card(editor: &mut Editor, key: Key) {
         } else if key == Key::Char('X') {
             editor.discard_hunk();
         } else if key == Key::CtrlL {
-            editor.needs_repaint = true;
+            editor.world.needs_repaint = true;
         } else if matches!(key, Key::Char(' ' | ']' | '[')) {
             editor.feed_document(key);
         } else {
@@ -104,11 +104,12 @@ fn open_hunk_card_full_view(editor: &mut Editor) {
     };
     let same_doc = card.origin.buffer == editor.current()
         && editor
+            .world
             .docs
             .get(card.origin.buffer)
             .is_some_and(|d| d.buf().revision() == card.origin.revision);
     if !same_doc {
-        editor.message = "buffer changed — reopen the hunk preview".into();
+        editor.world.message = "buffer changed — reopen the hunk preview".into();
         return;
     }
     let same_git = editor
@@ -116,7 +117,7 @@ fn open_hunk_card_full_view(editor: &mut Editor) {
         .is_some_and(|context| context.repo == card.repo)
         && editor.git.view == card.git_view;
     if !same_git {
-        editor.message = "git state changed — reopen the hunk preview".into();
+        editor.world.message = "git state changed — reopen the hunk preview".into();
         return;
     }
     let label = strop_core::layout::printable_text(card.origin.rel.to_string_lossy()).into_owned();

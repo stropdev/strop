@@ -86,14 +86,14 @@ fn context_expansion_preserves_marks_selections_and_return_points() {
     editor.set_head(needle + 3);
     editor.feed_text("gma");
     editor.view_mut().sels.plant_extra(needle + 1);
-    let original = editor.active_pane;
+    let original = editor.world.active_pane;
     editor.split(true, None);
     editor.set_head(needle);
     editor.feed_text("+");
     let new_needle = current_text(&editor).find("needle here").unwrap();
     assert_ne!(needle, new_needle);
     assert_eq!(editor.head(), new_needle);
-    let split = &editor.panes[original].sels;
+    let split = &editor.world.panes[original].sels;
     assert_eq!(split.primary().head, new_needle + 3);
     assert_eq!(split.extra_heads()[0].head, new_needle + 1);
     editor.feed_text("`a");
@@ -116,6 +116,7 @@ fn closing_a_source_removes_only_its_excerpts_and_keeps_the_view_usable() {
     editor.feed(strop_core::frontend_input::Key::CtrlO);
     let collection = editor.current();
     let source = editor
+        .world
         .docs
         .iter()
         .find_map(|(id, doc)| (doc.buf().path.as_ref() == Some(&path)).then_some(id))
@@ -145,6 +146,7 @@ fn indentation_controls_capture_the_excerpt_source_not_the_projection() {
     let (mut editor, a, b) = fixture();
     let source = |editor: &Editor, path: &std::path::Path| {
         editor
+            .world
             .docs
             .iter()
             .find_map(|(id, doc)| (doc.buf().path.as_deref() == Some(path)).then_some(id))
@@ -174,6 +176,7 @@ fn source_edits_preserve_collection_carets_and_jump_anchors() {
     editor.feed(strop_core::frontend_input::Key::CtrlO);
     let collection = editor.current();
     let source = editor
+        .world
         .docs
         .iter()
         .find_map(|(id, doc)| (doc.buf().path.as_ref() == Some(&a)).then_some(id))
@@ -325,7 +328,7 @@ fn structural_source_edit_preserves_parked_collection_viewport() {
     let (mut editor, source, _) = gap_fixture(dir.path());
     let collection = editor.current();
     crate::editor::tabs::open_document(&mut editor, collection);
-    editor.view_rows = 3;
+    editor.world.view_rows = 3;
     let later = current_text(&editor).find("alpha 14").unwrap();
     let old_top = editor.buf().line_of(later);
     editor.set_head(later);

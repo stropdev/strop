@@ -160,7 +160,7 @@ impl Editor {
                 return;
             }
             Err(error) => {
-                self.message = format!("completion preparation diverged: {error}");
+                self.world.message = format!("completion preparation diverged: {error}");
                 return;
             }
         };
@@ -196,14 +196,14 @@ impl Editor {
                 if let Some(session) = &mut self.completion.session {
                     session.request = None;
                 }
-                self.message = format!("completion launch diverged: {error}");
+                self.world.message = format!("completion launch diverged: {error}");
             }
         }
     }
 
     fn completion_input(&self, query: &CompletionQuery, kind: RequestKind) -> Option<RequestInput> {
         let target = query.context.primary()?;
-        let source = self.docs.get(target.source)?;
+        let source = self.world.docs.get(target.source)?;
         let binding = self.lsp_state.bindings.get(&target.source)?;
         let line = source.buf().line_of(target.caret);
         Some(RequestInput {
@@ -302,7 +302,7 @@ impl Editor {
                 return;
             }
             Err(error) => {
-                self.message = format!("completion resolve diverged: {error}");
+                self.world.message = format!("completion resolve diverged: {error}");
                 return;
             }
         };
@@ -336,7 +336,7 @@ impl Editor {
                     session.resolve = super::session::ResolveState::Idle;
                     session.acceptance = super::session::Acceptance::Idle;
                 }
-                self.message = format!("completion resolve launch diverged: {error}");
+                self.world.message = format!("completion resolve launch diverged: {error}");
             }
         }
     }
@@ -357,7 +357,7 @@ impl Editor {
                 session.acceptance = super::session::Acceptance::Idle;
             }
         }
-        self.message = match refusal {
+        self.world.message = match refusal {
             RequestRefusal::Overloaded => "completion resolve is waiting for server capacity",
             RequestRefusal::StaleRevision | RequestRefusal::NotReady => {
                 "completion resolve is waiting for source synchronization"

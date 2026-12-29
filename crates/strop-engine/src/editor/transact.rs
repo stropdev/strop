@@ -75,7 +75,7 @@ impl super::Editor {
         undo_open: bool,
         intent: EditIntent,
     ) -> Result<Committed, TransactError> {
-        if self.docs.get(document).is_none() {
+        if self.world.docs.get(document).is_none() {
             return Err(TransactError::NoDocument);
         }
         // a step opened here joins the one the command holds
@@ -102,6 +102,7 @@ impl super::Editor {
         intent: EditIntent,
     ) -> Result<Committed, TransactError> {
         let buffer = &self
+            .world
             .docs
             .get(document)
             .ok_or(TransactError::NoDocument)?
@@ -204,6 +205,7 @@ impl super::Editor {
         map: &strop_core::SnapshotMap,
     ) -> Result<Committed, TransactError> {
         let buffer = &self
+            .world
             .docs
             .get(document)
             .ok_or(TransactError::NoDocument)?
@@ -253,6 +255,7 @@ impl super::Editor {
         travel: Travel,
     ) -> Result<Committed, TransactError> {
         let current = self
+            .world
             .docs
             .get(document)
             .ok_or(TransactError::NoDocument)?
@@ -316,7 +319,7 @@ impl super::Editor {
             Ok(_) => true,
             Err(error) => {
                 self.collection_refused(document);
-                self.message = error.to_string();
+                self.world.message = error.to_string();
                 false
             }
         }
@@ -330,6 +333,7 @@ impl super::Editor {
         text: &str,
     ) -> Result<(), EditError> {
         let base = self
+            .world
             .docs
             .get(document)
             .map_or(BufferRevision::new(0), |doc| doc.buf().revision());
@@ -352,11 +356,12 @@ impl super::Editor {
         text: &str,
     ) -> Result<(), EditError> {
         let end = self
+            .world
             .docs
             .get(document)
             .map_or(0, |doc| doc.buf().len_bytes());
         self.generate(document, strop_core::Range::charwise(0, end), text)?;
-        if let Some(doc) = self.docs.get_mut(document) {
+        if let Some(doc) = self.world.docs.get_mut(document) {
             doc.meta().forget_history();
         }
         Ok(())
@@ -382,7 +387,7 @@ impl super::Editor {
         let outermost = !self.doc(document).buf().history().open();
         // a step already open keeps the selections it began from
         let began = outermost.then(|| self.sels().clone());
-        let core = match self.docs.get_mut(document) {
+        let core = match self.world.docs.get_mut(document) {
             Some(doc) => doc.text_mut().open_step(),
             None => unreachable!("a step opens on a live document"),
         };
@@ -399,8 +404,8 @@ impl super::Editor {
             core,
             began,
         } = step;
-        let at = u64::try_from(self.tape.now().unix_seconds).ok();
-        let Some(doc) = self.docs.get_mut(document) else {
+        let at = u64::try_from(self.world.tape.now().unix_seconds).ok();
+        let Some(doc) = self.world.docs.get_mut(document) else {
             core.abandon();
             return Closed::Empty;
         };
@@ -411,7 +416,7 @@ impl super::Editor {
         if let (Closed::Committed(_), Some(before)) = (closed, began) {
             let after = self.sels().clone();
             if document == self.current() && (before.count() > 1 || after.count() > 1) {
-                if let Some(doc) = self.docs.get_mut(document) {
+                if let Some(doc) = self.world.docs.get_mut(document) {
                     doc.meta().keep_selections(depth, before, after);
                 }
             }
@@ -437,7 +442,8 @@ impl super::Editor {
     /// The document's text, to change it. Only a transaction may reach it;
     /// each write is followed by `settle`.
     fn text_of(&mut self, document: DocumentId) -> Result<&mut strop_core::Buffer, TransactError> {
-        self.docs
+        self.world
+            .docs
             .get_mut(document)
             .map(|doc| doc.text_mut())
             .ok_or(TransactError::NoDocument)
@@ -457,6 +463,7 @@ impl super::Editor {
     ) -> Vec<strop_core::Change> {
         // The journal is taken once and handed to every reader below.
         let Some(changes) = self
+            .world
             .docs
             .get_mut(id)
             .map(|doc| doc.text_mut().take_changes())
@@ -475,7 +482,8 @@ impl super::Editor {
             .collections
             .iter()
             .filter(|(cid, collection)| {
-                self.docs
+                self.world
+                    .docs
                     .get(**cid)
                     .is_some_and(|doc| doc.buf().revision() == collection.revision)
             })
@@ -489,31 +497,31 @@ impl super::Editor {
                 .iter()
                 .any(|excerpt| excerpt.source == id)
             {
-                if let Some(document) = self.docs.get_mut(*view) {
+                if let Some(document) = self.world.docs.get_mut(*view) {
                     document.meta().forget_history();
                 }
             }
         }
         let collection_updates = self.prepare_collection_updates(id, &changes, &clean_views);
-        let Some(document) = self.docs.get(id) else {
+        let Some(document) = self.world.docs.get(id) else {
             return changes;
         };
         let applied = super::holders::Applied::of(document.buf(), &changes);
         let position_through =
             |offset, journal: &[(usize, usize, usize)]| positions.at(offset, journal);
         super::holders::remap(self, id, &applied, &changes, &position_through);
-        let Some(document) = self.docs.get_mut(id) else {
+        let Some(document) = self.world.docs.get_mut(id) else {
             return changes;
         };
         self.analysis.edits(id, &changes);
         if let Err(error) = self.completion.edits(
-            &*self.tape,
+            &*self.world.tape,
             id,
             document.buf().revision(),
             document.buf().text(),
             &changes,
         ) {
-            self.message = error;
+            self.world.message = error;
         }
         self.publish_collection_updates(collection_updates);
         self.collection_settle(id);

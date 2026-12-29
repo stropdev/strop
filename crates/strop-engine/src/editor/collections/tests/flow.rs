@@ -56,13 +56,13 @@ fn ctrl_o_lands_on_the_hit_under_the_bar() {
     e.feed(Key::CtrlO);
     assert_eq!(under_cursor(&e), "hit ten", "the third row's matched text");
     assert_eq!(
-        e.message,
+        e.world.message,
         "4 hits in 2 files — ]q next, Enter opens the file, :w writes"
     );
     // that hit is the current one: from a file, `]q` goes to the one after
     e.feed(Key::CtrlO);
     e.feed_text("]q");
-    assert_eq!(e.message, "hit 4 of 4: b.txt:2");
+    assert_eq!(e.world.message, "hit 4 of 4: b.txt:2");
     assert_eq!(under_cursor(&e), "hit");
 }
 
@@ -94,7 +94,11 @@ fn the_collection_says_what_was_searched_and_counts_in_words() {
         "{}",
         current_text(&e)
     );
-    assert!(e.message.starts_with("1 hit in 1 file — "), "{}", e.message);
+    assert!(
+        e.world.message.starts_with("1 hit in 1 file — "),
+        "{}",
+        e.world.message
+    );
     assert_eq!(under_cursor(&e), "b hit");
 }
 
@@ -108,23 +112,23 @@ fn bracket_q_steps_every_hit_from_the_cursor_and_stays_in_the_collection() {
     // two hits in one excerpt line are two steps
     e.feed_text("]q");
     assert_eq!(under_cursor(&e), "hit(); }");
-    assert_eq!(e.message, "hit 2 of 4: a.txt:2");
+    assert_eq!(e.world.message, "hit 2 of 4: a.txt:2");
     e.feed_text("]q]q");
     assert_eq!(under_cursor(&e), "hit");
-    assert_eq!(e.message, "hit 4 of 4: b.txt:2");
+    assert_eq!(e.world.message, "hit 4 of 4: b.txt:2");
     let last = e.head();
     e.feed_text("]q");
-    assert_eq!((e.message.as_str(), e.head()), ("last hit", last));
+    assert_eq!((e.world.message.as_str(), e.head()), ("last hit", last));
     // from wherever the cursor is, not from the hit last stepped to
     e.feed_text("gg]q");
-    assert_eq!(e.message, "hit 1 of 4: a.txt:2");
+    assert_eq!(e.world.message, "hit 1 of 4: a.txt:2");
     e.feed_text("/ten<cr>[q");
-    assert_eq!(e.message, "hit 3 of 4: a.txt:10");
+    assert_eq!(e.world.message, "hit 3 of 4: a.txt:10");
     e.feed_text("2[q");
-    assert_eq!(e.message, "hit 1 of 4: a.txt:2");
+    assert_eq!(e.world.message, "hit 1 of 4: a.txt:2");
     let first = e.head();
     e.feed_text("[q");
-    assert_eq!((e.message.as_str(), e.head()), ("first hit", first));
+    assert_eq!((e.world.message.as_str(), e.head()), ("first hit", first));
     assert_eq!(e.current(), list, "never left the collection");
 }
 
@@ -145,7 +149,7 @@ fn enter_opens_the_file_at_the_cursor_and_ctrl_o_returns() {
     );
     // it is the current hit: `]q` in the file goes on from it
     e.feed_text("]q");
-    assert_eq!(e.message, "hit 3 of 4: a.txt:10");
+    assert_eq!(e.world.message, "hit 3 of 4: a.txt:10");
     e.feed(Key::CtrlO);
     e.feed(Key::CtrlO);
     assert_eq!(e.current(), list, "Ctrl-O returns to the collection");
@@ -156,7 +160,7 @@ fn enter_opens_the_file_at_the_cursor_and_ctrl_o_returns() {
     assert_eq!(e.current(), a);
     assert_eq!(under_cursor(&e), "three");
     e.feed_text("]q");
-    assert_eq!(e.message, "hit 3 of 4: a.txt:10");
+    assert_eq!(e.world.message, "hit 3 of 4: a.txt:10");
     e.feed_text(":copen<cr>");
 
     // on a card's top border: the file, at the card's first line
@@ -224,16 +228,19 @@ fn nothing_to_collect_says_why() {
     }
     e.feed(Key::CtrlO);
     assert!(e.picker_open());
-    assert_eq!(e.message, "nothing to collect — every hit is excluded");
+    assert_eq!(
+        e.world.message,
+        "nothing to collect — every hit is excluded"
+    );
 
     let mut e = Editor::new(Buffer::from_text("x\n"));
     e.open_picker(strop_picker::Listing::Search);
     e.feed(Key::CtrlO);
-    assert_eq!(e.message, "nothing to collect — the list is empty");
+    assert_eq!(e.world.message, "nothing to collect — the list is empty");
     e.open_picker(strop_picker::Listing::Buffers);
     e.feed(Key::CtrlO);
     assert_eq!(
-        e.message,
+        e.world.message,
         "Ctrl-O collects search results, references or diagnostics"
     );
 }

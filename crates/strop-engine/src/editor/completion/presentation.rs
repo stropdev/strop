@@ -40,7 +40,7 @@ impl Editor {
             return None;
         }
         let primary = session.query.context.primary()?;
-        let source = self.docs.get(primary.source)?;
+        let source = self.world.docs.get(primary.source)?;
         let original = session
             .preview
             .as_ref()
@@ -122,7 +122,7 @@ impl Editor {
             })
         });
         json!({
-            "auto_popup": self.config.completion.auto_popup,
+            "auto_popup": self.world.config.completion.auto_popup,
             "settings_generation": self.completion.settings_generation,
             "worker": match self.completion.worker {
                 WorkerLifecycle::Idle => "idle",

@@ -23,18 +23,22 @@ fn fixture() -> Editor {
 fn fixture_with(text: &str) -> Editor {
     let mut editor = Editor::new_in(strop_core::Buffer::from_text(text), "/recorded".into());
     // Completion has its own recorded service journey.
-    editor.config.completion.auto_popup = false;
-    editor.tape = Rc::new(Tape::fixture(|operation, _| match operation {
+    editor.world.config.completion.auto_popup = false;
+    editor.world.tape = Rc::new(Tape::fixture(|operation, _| match operation {
         "analysis.start" => Ok(serde_json::json!({"Ok": null})),
         _ => Err(io::Error::other("unexpected native observation")),
     }));
-    editor.tape.seed(&Seed::capture(&editor).unwrap()).unwrap();
+    editor
+        .world
+        .tape
+        .seed(&Seed::capture(&editor).unwrap())
+        .unwrap();
     editor
 }
 
 fn action(editor: &mut Editor, event: impl Into<Event>) {
     let event = event.into();
-    let mut tick = editor.tape.now();
+    let mut tick = editor.world.tape.now();
     tick.monotonic_ms += 1;
     editor.recorded_action(Action::Event(event), tick).unwrap();
 }
@@ -74,8 +78,8 @@ pub(crate) fn replay_nodes(nodes: Vec<strop_core::trace::replay::Node>) -> io::R
 }
 
 fn replay_fixture(editor: &Editor) -> Editor {
-    editor.tape.finish().unwrap();
-    replay_nodes(editor.tape.fixture_nodes()).unwrap()
+    editor.world.tape.finish().unwrap();
+    replay_nodes(editor.world.tape.fixture_nodes()).unwrap()
 }
 
 /// Reordered shell completions: the newest focus wins in both modes, the
@@ -96,7 +100,7 @@ fn recorded_reordered_shell_outputs_keep_both_but_only_newest_focus() {
     let replayed = replay_fixture(&editor);
     assert_eq!(replayed.current(), focused);
     assert_eq!(replayed.buf().text().to_string(), displayed);
-    assert!(replayed.docs.iter().any(|(_, document)| document
+    assert!(replayed.world.docs.iter().any(|(_, document)| document
         .buf()
         .text()
         .lines()
@@ -214,8 +218,8 @@ fn recorded_picker_field_dw_replays() {
 fn changing_recorded_request_identity_fails_before_native_launch() {
     let mut editor = fixture();
     keys(&mut editor, ":!first<cr>");
-    editor.tape.finish().unwrap();
-    let mut nodes = editor.tape.fixture_nodes();
+    editor.world.tape.finish().unwrap();
+    let mut nodes = editor.world.tape.fixture_nodes();
     let request = nodes
         .iter_mut()
         .find(|node| {
@@ -247,8 +251,8 @@ fn seed_refuses_mid_session_capture() {
 #[test]
 fn recording_after_finish_is_refused() {
     let mut editor = fixture();
-    editor.tape.finish().unwrap();
-    let mut tick = editor.tape.now();
+    editor.world.tape.finish().unwrap();
+    let mut tick = editor.world.tape.now();
     tick.monotonic_ms += 1;
     assert!(editor.recorded_action(Action::Finish, tick).is_err());
 }
@@ -267,7 +271,7 @@ fn replay_preserves_rejected_filesystem_notification_status() {
                 open: None,
                 watch: true,
             },
-            editor.tape.now(),
+            editor.world.tape.now(),
         )
         .unwrap();
     assert!(editor.files.notify.subscribing());
@@ -280,12 +284,12 @@ fn replay_preserves_rejected_filesystem_notification_status() {
             "worker refused: capability not admitted here: Notify",
         )));
     action(&mut editor, events::Completion::Notify);
-    assert!(editor.message.contains("freshness is on demand"));
+    assert!(editor.world.message.contains("freshness is on demand"));
     assert!(!editor.files.notify.subscribing());
     assert!(!editor.files.notify.push_coverage());
     let replayed = replay_fixture(&editor);
     assert!(!replayed.files.notify.subscribing());
-    assert_eq!(replayed.message, editor.message);
+    assert_eq!(replayed.world.message, editor.world.message);
 }
 
 #[test]
@@ -305,7 +309,7 @@ fn queued_notification_after_last_pane_close_replays_to_quit() {
         .queue
         .push_record(Record::Settled(Outcome::Success(SubscribedScope {
             subscription,
-            root: editor.cwd.clone(),
+            root: editor.world.cwd.clone(),
             owned_trace: None,
         })));
     editor.files.notify.queue.push_hints(
@@ -319,14 +323,14 @@ fn queued_notification_after_last_pane_close_replays_to_quit() {
     tx.send(events::Completion::Notify).unwrap();
 
     keys(&mut editor, ":q!<cr>");
-    assert!(editor.panes.is_empty());
+    assert!(editor.world.panes.is_empty());
     action(&mut editor, rx.try_recv().unwrap());
     editor
-        .recorded_action(Action::Finish, editor.tape.now())
+        .recorded_action(Action::Finish, editor.world.tape.now())
         .unwrap();
 
     let replayed = replay_fixture(&editor);
     assert!(replayed.should_quit());
-    assert!(replayed.panes.is_empty());
+    assert!(replayed.world.panes.is_empty());
     assert!(!replayed.async_pending());
 }

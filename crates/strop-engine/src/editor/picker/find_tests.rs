@@ -114,7 +114,7 @@ fn a_burst_typed_query_opens_the_top_ranked_file_of_a_streaming_catalog() {
         "scripts/Makefile",
         "tools/Makefile.include",
     ]);
-    let root = editor.cwd.clone();
+    let root = editor.world.cwd.clone();
     let ticket = own_files_stream(&mut editor);
     editor.feed_text("Makefile");
     for batch in [
@@ -153,7 +153,7 @@ fn a_burst_typed_query_opens_the_top_ranked_file_of_a_streaming_catalog() {
 #[test]
 fn enter_ahead_of_the_ranking_opens_what_the_ranking_puts_first() {
     let (_dir, mut editor) = project(&["Documentation/Makefile", "Makefile"]);
-    let root = editor.cwd.clone();
+    let root = editor.world.cwd.clone();
     let ticket = own_files_stream(&mut editor);
     editor.feed_text("Makefile");
     editor.handle_picker_event(PickerEvent {
@@ -187,12 +187,13 @@ fn enter_ahead_of_the_ranking_opens_what_the_ranking_puts_first() {
 #[test]
 fn the_empty_finder_leads_with_open_files_then_frecent_ones() {
     let (_dir, mut editor) = project(&["a.rs", "b.rs", "c.rs", "old.rs", "zz/never.rs"]);
-    let root = editor.cwd.clone();
+    let root = editor.world.cwd.clone();
     // a frecent file that is no longer open, then three open ones
     for name in ["old.rs", "a.rs", "b.rs", "c.rs"] {
         editor.open_fixture(&root.join(name)).unwrap();
     }
     let old = editor
+        .world
         .docs
         .iter()
         .find(|(_, document)| document.buf().path.as_deref() == Some(root.join("old.rs").as_path()))
@@ -220,7 +221,7 @@ fn the_empty_finder_leads_with_open_files_then_frecent_ones() {
 #[test]
 fn an_early_current_file_yields_to_a_later_batch_but_is_still_searchable() {
     let (_dir, mut editor) = project(&["a.rs", "z.rs"]);
-    editor.open_fixture(&editor.cwd.join("a.rs")).unwrap();
+    editor.open_fixture(&editor.world.cwd.join("a.rs")).unwrap();
     let ticket = own_files_stream(&mut editor);
     for name in ["a.rs", "z.rs"] {
         editor.handle_picker_event(PickerEvent {
@@ -239,7 +240,7 @@ fn an_early_current_file_yields_to_a_later_batch_but_is_still_searchable() {
 #[test]
 fn a_frecent_file_leads_its_equals_once_a_query_is_typed() {
     let (_dir, mut editor) = project(&["one/mod.rs", "two/mod.rs", "six/mod.rs", "x.rs"]);
-    let root = editor.cwd.clone();
+    let root = editor.world.cwd.clone();
     editor.open_picker(strop_picker::Listing::Files);
     editor.feed_text("mod.rs");
     editor.wait_picker();
@@ -261,7 +262,7 @@ fn a_frecent_file_leads_its_equals_once_a_query_is_typed() {
 #[test]
 fn the_buffer_list_rests_on_the_alternate_buffer() {
     let (_dir, mut editor) = project(&["a.rs", "b.rs", "c.rs"]);
-    let root = editor.cwd.clone();
+    let root = editor.world.cwd.clone();
     for name in ["a.rs", "b.rs", "c.rs"] {
         editor.open_fixture(&root.join(name)).unwrap();
     }
@@ -339,7 +340,7 @@ fn ctrl_u_clears_the_query_back_to_the_start() {
 #[test]
 fn alt_h_and_alt_i_toggle_hidden_and_ignored_files_in_the_finder() {
     let (_dir, mut editor) = project(&[".env", "src/main.rs", "target/out.rs"]);
-    let root = editor.cwd.clone();
+    let root = editor.world.cwd.clone();
     std::fs::create_dir(root.join(".git")).unwrap();
     std::fs::write(root.join(".gitignore"), "target/\n").unwrap();
     editor.open_picker(strop_picker::Listing::Files);
@@ -388,7 +389,7 @@ fn alt_h_and_alt_i_toggle_hidden_and_ignored_files_in_the_finder() {
 #[test]
 fn search_toggles_change_what_matches_and_name_themselves() {
     let (_dir, mut editor) = project(&[]);
-    let root = editor.cwd.clone();
+    let root = editor.world.cwd.clone();
     std::fs::write(
         root.join("blade.txt"),
         "edge\nEdge\nhedgerow\nedges\nfo+ literal\nfooo\n",
@@ -447,7 +448,7 @@ fn search_toggles_change_what_matches_and_name_themselves() {
 #[test]
 fn project_search_is_smart_case() {
     let (_dir, mut editor) = project(&[]);
-    std::fs::write(editor.cwd.join("a.txt"), "needle\nNeedle\nNEEDLE\n").unwrap();
+    std::fs::write(editor.world.cwd.join("a.txt"), "needle\nNeedle\nNEEDLE\n").unwrap();
     let count = |editor: &mut Editor, query: &str| {
         editor.feed(Key::CtrlU);
         editor.feed_text(query);
@@ -472,7 +473,7 @@ fn project_search_is_smart_case() {
 #[test]
 fn a_toggle_supersedes_the_running_search_and_the_new_one_settles() {
     let (_dir, mut editor) = project(&[]);
-    std::fs::write(editor.cwd.join("a.txt"), "Edge\nedge\n").unwrap();
+    std::fs::write(editor.world.cwd.join("a.txt"), "Edge\nedge\n").unwrap();
     editor.open_search(false);
     editor.feed_text("edge");
     let first = editor
@@ -507,7 +508,7 @@ fn a_toggle_supersedes_the_running_search_and_the_new_one_settles() {
 fn tab_toggles_between_files_and_buffers_preserving_query() {
     let (_dir, mut editor) = project(&["src/main.rs", "src/lib.rs"]);
     editor
-        .open_fixture(&editor.cwd.join("src/main.rs"))
+        .open_fixture(&editor.world.cwd.join("src/main.rs"))
         .unwrap();
     editor.open_picker(strop_picker::Listing::Files);
     editor.wait_picker();

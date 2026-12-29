@@ -45,7 +45,7 @@ fn counted_block_after_a_wide_character_extends_an_unterminated_last_row() {
 #[test]
 fn configured_tabs_and_empty_rows_keep_block_paste_columns() {
     let mut e = editor("\tabcdef\n\tghijkl\n");
-    e.config.tab_size = 4;
+    e.world.config.tab_size = 4;
     block(&mut e, "bc\nhi", 2);
     e.set_head(1);
     e.feed_text("p");
@@ -74,7 +74,7 @@ fn block_eol_register_width_counts_cells_and_keeps_ragged_bytes() {
 #[test]
 fn tab_intersection_preserves_unselected_cells_and_full_tabs() {
     let mut e = editor("aXbc\n\tz\n");
-    e.config.tab_size = 4;
+    e.world.config.tab_size = 4;
     e.feed_text("l<c-v>jld");
     assert_eq!(e.register(None).text, "Xbc\n   z");
     assert_eq!(e.buf().text().to_string(), "a\n \n");
@@ -138,7 +138,7 @@ fn a_plain_yank_reaches_the_system_clipboard_and_a_delete_does_not() {
     let mut e = editor(&"x".repeat((1 << 20) + 1));
     e.feed_text("yy");
     assert_eq!(e.clipboard.write, None);
-    assert!(e.message.contains("too large"), "{}", e.message);
+    assert!(e.world.message.contains("too large"), "{}", e.world.message);
     // (a linewise register ends in a break, as in Vim)
     assert_eq!(e.register(None).text.len(), (1 << 20) + 2);
 }

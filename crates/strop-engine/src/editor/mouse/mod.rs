@@ -117,7 +117,7 @@ fn scroll(editor: &mut Editor, wheel: Wheel, column: u16, row: u16) {
 
 fn visual(editor: &Editor) -> bool {
     matches!(
-        editor.mode,
+        editor.world.mode,
         Mode::Visual | Mode::VisualLine | Mode::VisualBlock
     )
 }
@@ -128,14 +128,14 @@ fn point(editor: &mut Editor, column: u16, row: u16) -> Option<hit::Hit> {
     let index = hit::pane_at(editor, column, row)?;
     let top = editor.view.prepared.panes.get(index)?.view_top;
     // resolve before anything moves: the frame on screen decides
-    let past_end = editor.mode == Mode::Insert;
+    let past_end = editor.world.mode == Mode::Insert;
     let hit = hit::hit_in(editor, index, column, row, top, past_end)?;
-    if index != editor.active_pane {
+    if index != editor.world.active_pane {
         editor.focus_pane(index);
     }
     editor.editing.walker.clear();
     if visual(editor) {
-        editor.mode = Mode::Normal;
+        editor.world.mode = Mode::Normal;
     }
     // a click is one cursor again (many-selections RFC, as built)
     editor.editing.places.selecting.occurrence = None;
@@ -155,7 +155,7 @@ fn chrome_press(editor: &mut Editor, column: u16, row: u16) -> bool {
     if let Some(pane) = hit::title_at(editor, column, row) {
         editor.editing.walker.clear();
         if visual(editor) {
-            editor.mode = Mode::Normal;
+            editor.world.mode = Mode::Normal;
         }
         editor.focus_pane(pane);
         return true;
@@ -171,7 +171,7 @@ fn left_press(editor: &mut Editor, column: u16, row: u16, clicks: u8) -> bool {
     };
     editor.set_head(hit.byte);
     editor.clamp_cursor();
-    if editor.mode == Mode::Insert {
+    if editor.world.mode == Mode::Insert {
         return true;
     }
     match clicks {
@@ -207,7 +207,7 @@ fn list_buffer(editor: &Editor) -> bool {
 /// that is there. On another pane it is a plain click; in Visual it does
 /// nothing.
 fn alt_press(editor: &mut Editor, column: u16, row: u16, clicks: u8) {
-    if hit::pane_at(editor, column, row) != Some(editor.active_pane) {
+    if hit::pane_at(editor, column, row) != Some(editor.world.active_pane) {
         left_press(editor, column, row, clicks);
         return;
     }
@@ -218,18 +218,18 @@ fn alt_press(editor: &mut Editor, column: u16, row: u16, clicks: u8) {
         .view
         .prepared
         .panes
-        .get(editor.active_pane)
+        .get(editor.world.active_pane)
         .map(|pane| pane.view_top)
     else {
         return;
     };
     let Some(hit) = hit::hit_in(
         editor,
-        editor.active_pane,
+        editor.world.active_pane,
         column,
         row,
         top,
-        editor.mode == Mode::Insert,
+        editor.world.mode == Mode::Insert,
     ) else {
         return;
     };
@@ -253,7 +253,7 @@ fn alt_press(editor: &mut Editor, column: u16, row: u16, clicks: u8) {
 /// Ctrl-left: place the cursor, then go to the definition (`gd`).
 fn ctrl_press(editor: &mut Editor, column: u16, row: u16, clicks: u8) {
     let placed = left_press(editor, column, row, clicks.min(1));
-    if placed && editor.mode == Mode::Normal {
+    if placed && editor.world.mode == Mode::Normal {
         editor.lsp_goto_definition();
     }
 }
@@ -262,7 +262,7 @@ fn ctrl_press(editor: &mut Editor, column: u16, row: u16, clicks: u8) {
 /// caret to the pointer. Past the pane's top or bottom edge each report
 /// scrolls a line.
 fn left_drag(editor: &mut Editor, column: u16, row: u16) {
-    let index = editor.active_pane;
+    let index = editor.world.active_pane;
     let Some(budget) = editor
         .view
         .prepared
@@ -290,7 +290,7 @@ fn left_drag(editor: &mut Editor, column: u16, row: u16) {
     let Some(hit) = hit::hit_in(editor, index, column, row, top, true) else {
         return;
     };
-    if editor.mode == Mode::Insert {
+    if editor.world.mode == Mode::Insert {
         editor.set_head(hit.byte);
         return;
     }
@@ -302,7 +302,7 @@ fn extend_to(editor: &mut Editor, column: u16, row: u16) {
     let Some(index) = hit::pane_at(editor, column, row) else {
         return;
     };
-    if index != editor.active_pane || editor.mode == Mode::Insert {
+    if index != editor.world.active_pane || editor.world.mode == Mode::Insert {
         return;
     }
     let top = editor.view.prepared.panes[index].view_top;
@@ -320,7 +320,7 @@ fn select_to(editor: &mut Editor, byte: usize) {
     } else {
         // a drag selects one range: the other cursors go
         editor.sels_mut().collapse_extras();
-        editor.mode = Mode::Visual;
+        editor.world.mode = Mode::Visual;
         editor.head()
     };
     editor.sels_mut().stretch_primary(anchor, byte);
@@ -334,7 +334,7 @@ fn put_at(editor: &mut Editor, column: u16, row: u16) {
     };
     editor.set_head(hit.byte);
     editor.clamp_cursor();
-    if editor.mode == Mode::Insert {
+    if editor.world.mode == Mode::Insert {
         editor.paste_from(Some('*'), PasteDestination::Insert);
     } else {
         editor.paste(Some('*'), 1, true);

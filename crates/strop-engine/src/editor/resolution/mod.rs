@@ -126,7 +126,7 @@ impl Editor {
         {
             Ok(issued) => issued.id,
             Err(error) => {
-                self.message = error.message;
+                self.world.message = error.message;
                 return;
             }
         };
@@ -199,10 +199,10 @@ impl Editor {
         operation: &Operation,
         cursors: &[usize],
     ) -> bool {
-        !self.docs.is_empty()
+        !self.world.docs.is_empty()
             && key.document == self.current()
             && key.revision == self.buf().revision()
-            && key.pane == self.active_pane
+            && key.pane == self.world.active_pane
             && key.tab == self.cur_indent().tab.max(1)
             && &key.operation == operation
             && key.cursors == cursors
@@ -251,7 +251,7 @@ impl Editor {
         ResolutionKey {
             document: self.current(),
             revision: self.buf().revision(),
-            pane: self.active_pane,
+            pane: self.world.active_pane,
             operation: Operation::Substitute(spec.clone()),
             cursors: cursors.to_vec(),
             tab: self.cur_indent().tab.max(1),
@@ -338,7 +338,7 @@ impl Editor {
         let key = ResolutionKey {
             document: self.current(),
             revision: self.buf().revision(),
-            pane: self.active_pane,
+            pane: self.world.active_pane,
             operation: Operation::Grammar(command.clone()),
             cursors,
             tab: self.cur_indent().tab.max(1),
@@ -420,12 +420,12 @@ impl Editor {
             // the tree's owner runs it (launch_indentation); started before
             // the request, so a replay meets the same tape records
             if let Err(error) = self.start_analysis() {
-                self.message = format!("analysis: {error}");
+                self.world.message = format!("analysis: {error}");
                 return true;
             }
         } else if !self.analysis.resolution.started {
             if let Err(error) = self.start_resolution_actor() {
-                self.message = format!("grammar: {error}");
+                self.world.message = format!("grammar: {error}");
                 return true;
             }
         }
@@ -435,14 +435,14 @@ impl Editor {
         {
             Ok(issued) => issued,
             Err(error) => {
-                self.message = error.message;
+                self.world.message = error.message;
                 return true;
             }
         };
         let key = ResolutionKey {
             document: self.current(),
             revision: self.buf().revision(),
-            pane: self.active_pane,
+            pane: self.world.active_pane,
             operation,
             cursors,
             tab: self.cur_indent().tab.max(1),
@@ -478,7 +478,7 @@ impl Editor {
             ticket: issued,
             job: crate::effect::Job::Engine(job),
         };
-        self.scheduler.launch(effect, &self.tape);
+        self.scheduler.launch(effect, &self.world.tape);
         true
     }
 
@@ -546,10 +546,10 @@ impl Editor {
             return;
         };
         let key = completion.ticket.key;
-        let current = !self.finishing
-            && !self.docs.is_empty()
+        let current = !self.world.finishing
+            && !self.world.docs.is_empty()
             && self.current() == key.document
-            && self.active_pane == key.pane
+            && self.world.active_pane == key.pane
             && self.buf().revision() == key.revision
             && (!pending.purpose.blocks_input() || self.all_cursors() == key.cursors)
             && match &key.operation {
@@ -557,7 +557,7 @@ impl Editor {
                 Operation::Indentation(request) => {
                     self.indentation_request(request.trigger).as_ref() == Some(request)
                         && matches!(
-                            (request.trigger, self.mode),
+                            (request.trigger, self.world.mode),
                             (
                                 Trigger::Enter | Trigger::Closer(_) | Trigger::Label,
                                 super::Mode::Insert
@@ -567,20 +567,25 @@ impl Editor {
             };
         if !current {
             deferred::discard(self, CancelReason::Superseded);
-            if !self.finishing {
-                self.message =
+            if !self.world.finishing {
+                self.world.message =
                     "resolution cancelled: source, cursor, mode or settings changed".into();
             }
             return;
         }
         let ready = match completion.outcome {
             Outcome::Success(data) => {
-                if !self.docs.get_mut(key.document).is_some_and(|document| {
-                    document
-                        .meta()
-                        .install_line_layouts(key.revision, &data.layouts)
-                }) {
-                    self.message = "invalid layout publication".into();
+                if !self
+                    .world
+                    .docs
+                    .get_mut(key.document)
+                    .is_some_and(|document| {
+                        document
+                            .meta()
+                            .install_line_layouts(key.revision, &data.layouts)
+                    })
+                {
+                    self.world.message = "invalid layout publication".into();
                     deferred::discard(self, CancelReason::Superseded);
                     return;
                 }
@@ -594,7 +599,7 @@ impl Editor {
         };
         let succeeded = ready.is_ok();
         if let Err(error) = &ready {
-            self.message = error.clone();
+            self.world.message = error.clone();
         }
         self.analysis.resolution.ready = Some((key.clone(), ready));
         if succeeded {
@@ -605,7 +610,7 @@ impl Editor {
                 if let Operation::Indentation(request) = &key.operation {
                     if editor.indentation_request(request.trigger).as_ref() == Some(request)
                         && matches!(
-                            (request.trigger, editor.mode),
+                            (request.trigger, editor.world.mode),
                             (
                                 Trigger::Enter | Trigger::Closer(_) | Trigger::Label,
                                 super::Mode::Insert

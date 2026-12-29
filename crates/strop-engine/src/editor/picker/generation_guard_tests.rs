@@ -70,7 +70,7 @@ struct Run<'a> {
 
 fn editor(root: &std::path::Path) -> Editor {
     let mut editor = Editor::new_in(Buffer::from_text("x\n"), root.to_path_buf());
-    editor.tape = Rc::new(Tape::fixture(|_, _| {
+    editor.world.tape = Rc::new(Tape::fixture(|_, _| {
         Err(std::io::Error::other("native work forbidden"))
     }));
     editor

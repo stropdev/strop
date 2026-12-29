@@ -123,9 +123,10 @@ fn run(recipe: &[Step]) -> Result<(), String> {
         model.step(Event::Observe {
             documents: vec![after],
             panes: editor
+                .world
                 .panes
                 .iter()
-                .chain(editor.tabs.panes())
+                .chain(editor.world.tabs.panes())
                 .map(|pane| pane.doc)
                 .collect(),
         })?;

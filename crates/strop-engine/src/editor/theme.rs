@@ -29,7 +29,7 @@ impl Editor {
         match ThemeId::from_name(arg) {
             Some(id) => self.apply_theme(id),
             None => {
-                self.message = format!("theme takes {} — not {arg:?}", ThemeId::choices());
+                self.world.message = format!("theme takes {} — not {arg:?}", ThemeId::choices());
             }
         }
     }
@@ -55,6 +55,6 @@ impl Editor {
     /// land here alike.
     pub(crate) fn apply_theme(&mut self, id: ThemeId) {
         self.view.presentation.theme = id;
-        self.message = format!("theme: {} palette", id.name());
+        self.world.message = format!("theme: {} palette", id.name());
     }
 }

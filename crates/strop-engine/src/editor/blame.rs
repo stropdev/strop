@@ -31,14 +31,14 @@ impl Editor {
             }
         }
         let Some(context) = self.git_context().cloned() else {
-            self.message = "not a git repo".into();
+            self.world.message = "not a git repo".into();
             return;
         };
         // the context must be this buffer's repository: a remote file
         // blames on its own endpoint, never any local workdir
         if let Some(file) = &remote {
             if context.repo.endpoint() != Some(file.endpoint()) {
-                self.message = "buffer's repository is not the current context".into();
+                self.world.message = "buffer's repository is not the current context".into();
                 return;
             }
         }
@@ -56,7 +56,7 @@ impl Editor {
         }
         let doc = self.current();
         let revision = self.buf().revision();
-        let Some(file) = self.doc(doc).file_target(&self.cwd) else {
+        let Some(file) = self.doc(doc).file_target(&self.world.cwd) else {
             return;
         };
         // the loading marker owns its ticket BEFORE any launch decision
@@ -155,7 +155,7 @@ impl Editor {
     /// voids the line↔buffer-line pairing. A remote buffer pairs only
     /// with its endpoint-qualified entry.
     pub fn blame_gutter_for(&self, buffer: strop_core::id::DocumentId) -> Option<&BlameGutter> {
-        let document = self.docs.get(buffer)?;
+        let document = self.world.docs.get(buffer)?;
         let buf = &document.buf();
         let gutter = self.git.blame_gutters.get(&buffer)?;
         // len_lines counts the trailing newline's phantom line — the
@@ -171,7 +171,7 @@ impl Editor {
         let dirty_file =
             self.buf().is_dirty() && (self.buf().path.is_some() || self.remote_file().is_some());
         if dirty_file {
-            self.message = "blame reads the file on disk; save unsaved changes first".into();
+            self.world.message = "blame reads the file on disk; save unsaved changes first".into();
         }
         dirty_file
     }
@@ -194,17 +194,17 @@ impl Editor {
             }
             None => match self.buf().path.clone() {
                 Some(path) => self.blame_line_local(path),
-                None => self.message = "blame works on file buffers".into(),
+                None => self.world.message = "blame works on file buffers".into(),
             },
         }
     }
     fn blame_line_local(&mut self, path: PathBuf) {
         let Some(context) = self.git_context().cloned() else {
-            self.message = "not a git repo".into();
+            self.world.message = "not a git repo".into();
             return;
         };
         if context.repo.is_remote() {
-            self.message = "buffer's repository is not the current context".into();
+            self.world.message = "buffer's repository is not the current context".into();
             return;
         }
         if let Some(ticket) = self.git.card_request.take() {
@@ -213,7 +213,7 @@ impl Editor {
         let doc = self.current();
         let revision = self.buf().revision();
         let line = self.buf().line_of(self.head()) + 1;
-        let Some(file) = self.doc(doc).file_target(&self.cwd) else {
+        let Some(file) = self.doc(doc).file_target(&self.world.cwd) else {
             return;
         };
         let Some(ticket) = self.git_ticket(CardKey {
@@ -256,11 +256,11 @@ impl Editor {
 
     fn blame_line_remote(&mut self, file: strop_core::workspace::RemoteFile) {
         let Some(context) = self.git_context().cloned() else {
-            self.message = "not a git repo".into();
+            self.world.message = "not a git repo".into();
             return;
         };
         if context.repo.endpoint() != Some(file.endpoint()) {
-            self.message = "buffer's repository is not the current context".into();
+            self.world.message = "buffer's repository is not the current context".into();
             return;
         }
         if let Some(ticket) = self.git.card_request.take() {

@@ -72,7 +72,7 @@ impl Editor {
             TypedAction::Dismiss => true,
             TypedAction::RetrySave(retry) => self.save_retry_valid(retry),
             TypedAction::VerifySave { document, revision } => {
-                self.docs.get(*document).is_some()
+                self.world.docs.get(*document).is_some()
                     && self
                         .files
                         .io
@@ -102,7 +102,7 @@ impl Editor {
     }
 
     fn save_retry_valid(&self, retry: &SaveRetry) -> bool {
-        let Some(document) = self.docs.get(retry.document) else {
+        let Some(document) = self.world.docs.get(retry.document) else {
             return false;
         };
         if document.buf().revision() != retry.revision
@@ -126,25 +126,25 @@ impl Editor {
                 (action, valid)
             })
         }) else {
-            self.message = "that feedback action no longer exists; reopen actions".into();
+            self.world.message = "that feedback action no longer exists; reopen actions".into();
             return;
         };
         if !valid {
-            self.message =
+            self.world.message =
                 "that feedback action is stale; reopen actions for current recovery".into();
             return;
         }
         match action {
             TypedAction::Dismiss => {
                 self.feedback.dismiss(id);
-                self.message =
+                self.world.message =
                     "notice dismissed; the operation and its guards are unchanged".into();
             }
             TypedAction::RetrySave(retry) => {
-                let remote = self
-                    .docs
-                    .get(retry.document)
-                    .is_some_and(|document| matches!(&document.source, DocumentSource::Remote(_)));
+                let remote =
+                    self.world.docs.get(retry.document).is_some_and(|document| {
+                        matches!(&document.source, DocumentSource::Remote(_))
+                    });
                 if remote {
                     if let Err(reason) = self.request_remote_save(
                         retry.document,
@@ -152,7 +152,7 @@ impl Editor {
                         retry.force,
                         retry.close,
                     ) {
-                        self.message = reason;
+                        self.world.message = reason;
                     }
                 } else {
                     self.request_save_document(
@@ -165,7 +165,7 @@ impl Editor {
             }
             TypedAction::VerifySave { document, .. } => {
                 if let Err(reason) = self.request_store_verification(document) {
-                    self.message = reason;
+                    self.world.message = reason;
                 }
             }
             TypedAction::RetryRemote { operation, .. } => {

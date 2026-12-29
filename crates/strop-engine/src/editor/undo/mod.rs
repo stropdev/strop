@@ -56,18 +56,18 @@ impl Editor {
     /// `Space u`: open the undo tree of the current buffer.
     pub(crate) fn open_undo_tree(&mut self) {
         if self.buf().readonly {
-            self.message = "undo tree: not available in a readonly buffer".into();
+            self.world.message = "undo tree: not available in a readonly buffer".into();
             return;
         }
         self.cancel_cmdline();
         let rows = self.buf().history().tree_rows(self.buf().text());
         if rows.is_empty() {
-            self.message = "undo tree: undo history is empty".into();
+            self.world.message = "undo tree: undo history is empty".into();
             return;
         }
         let origin = self.current();
         let (origin_label, origin_authority) = self.undo_origin_identity();
-        let now = u64::try_from(self.tape.now().unix_seconds).unwrap_or(0);
+        let now = u64::try_from(self.world.tape.now().unix_seconds).unwrap_or(0);
         let mut text = String::new();
         for row in &rows {
             let dist = match row.at {
@@ -141,6 +141,7 @@ impl Editor {
             && self.editing.places.undo_browser.as_ref().is_some_and(|ub| {
                 ub.browser == self.current()
                     && self
+                        .world
                         .docs
                         .get(ub.browser)
                         .is_some_and(|d| d.buf().name.as_deref() == Some("undo tree"))
@@ -155,9 +156,9 @@ impl Editor {
         let head = self.head();
         let (origin, selected, rows_len, row_target, cached_ok) = {
             let ub = self.editing.places.undo_browser.as_ref()?;
-            let browser_buf = self.docs.get(ub.browser)?.buf();
+            let browser_buf = self.world.docs.get(ub.browser)?.buf();
             let selected = ub.selected_line(browser_buf, head);
-            let origin_rev = self.docs.get(ub.origin).map(|d| d.buf().revision());
+            let origin_rev = self.world.docs.get(ub.origin).map(|d| d.buf().revision());
             let cached_ok = origin_rev.is_some_and(|rev| {
                 ub.preview
                     .as_ref()
@@ -171,7 +172,9 @@ impl Editor {
             ub.reveal(selected, usize::from(layout.list.height));
         }
         if !cached_ok && layout.preview.is_some() {
-            if let (Some(doc), Some((rev_idx, is_current))) = (self.docs.get(origin), row_target) {
+            if let (Some(doc), Some((rev_idx, is_current))) =
+                (self.world.docs.get(origin), row_target)
+            {
                 let preview = diff::preview(doc.buf(), rev_idx, is_current);
                 let origin_rev = doc.buf().revision();
                 if let Some(ub) = self.editing.places.undo_browser.as_mut() {
@@ -188,7 +191,7 @@ impl Editor {
             return None;
         }
         let ub = self.editing.places.undo_browser.as_ref()?;
-        let browser_buf = self.docs.get(ub.browser)?.buf();
+        let browser_buf = self.world.docs.get(ub.browser)?.buf();
         let selected = ub.selected_line(browser_buf, self.head());
         let layout = self
             .prepared_view()
@@ -222,8 +225,8 @@ impl Editor {
             return;
         };
         let (rev, browser, origin) = (row.index, ub.browser, ub.origin);
-        if self.docs.get(origin).is_none() {
-            self.message = "undo origin is closed".into();
+        if self.world.docs.get(origin).is_none() {
+            self.world.message = "undo origin is closed".into();
             return;
         }
         if self.doc(origin).buf().history().committed_position() == Some(rev) {
@@ -231,7 +234,7 @@ impl Editor {
             self.view_mut().doc = browser;
             self.close_buffer(true);
             self.view_mut().doc = origin;
-            self.message = format!("already at revision {rev}");
+            self.world.message = format!("already at revision {rev}");
             return;
         }
         let base = self.doc(origin).buf().revision();
@@ -246,7 +249,7 @@ impl Editor {
             }) => moved,
             Ok(_) => return,
             Err(error) => {
-                self.message = error.to_string();
+                self.world.message = error.to_string();
                 return;
             }
         };
@@ -258,7 +261,7 @@ impl Editor {
         self.set_head(self.buf().clamp_boundary(at.min(self.buf().len_bytes())));
         self.clamp_cursor();
         self.flash(Range::charwise(self.head(), self.head()));
-        self.message = format!("restored revision {rev} — u to walk back");
+        self.world.message = format!("restored revision {rev} — u to walk back");
     }
 
     /// Browser key intercept: Enter restores; everything else falls
@@ -270,6 +273,7 @@ impl Editor {
         };
         // stale state guard: the browser buffer must still be current
         let alive = self
+            .world
             .docs
             .get(ub.browser)
             .is_some_and(|d| d.buf().name.as_deref() == Some("undo tree"));
@@ -364,8 +368,8 @@ impl Editor {
                 self.restore_step_selections(undone, true);
                 self.flash(Range::charwise(self.head(), self.head()));
             }
-            Ok(_) => self.message = "already at oldest change".into(),
-            Err(error) => self.message = error.to_string(),
+            Ok(_) => self.world.message = "already at oldest change".into(),
+            Err(error) => self.world.message = error.to_string(),
         }
     }
 
@@ -432,8 +436,8 @@ impl Editor {
                 self.restore_step_selections(redone, false);
                 self.flash(Range::charwise(self.head(), self.head()));
             }
-            Ok(_) => self.message = "nothing to redo".into(),
-            Err(error) => self.message = error.to_string(),
+            Ok(_) => self.world.message = "nothing to redo".into(),
+            Err(error) => self.world.message = error.to_string(),
         }
     }
 }

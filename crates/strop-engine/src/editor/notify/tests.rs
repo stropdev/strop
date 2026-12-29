@@ -97,9 +97,14 @@ fn own_rename_before_a_clean_wq_receipt_does_not_invent_an_edit() {
     let revision = editor.buf().revision();
     editor.feed_text(":wq<cr>");
     let receipt = observe_before_receipt(&mut editor, subscription);
-    assert_eq!(editor.buf().revision(), revision, "{}", editor.message);
+    assert_eq!(
+        editor.buf().revision(),
+        revision,
+        "{}",
+        editor.world.message
+    );
     editor.handle_io(receipt);
-    assert!(editor.should_quit, "{}", editor.message);
+    assert!(editor.world.should_quit, "{}", editor.world.message);
     assert_eq!(std::fs::read_to_string(path).unwrap(), "one two\n");
 }
 
@@ -145,7 +150,7 @@ fn a_refused_save_still_rechecks_the_outside_write() {
     let receipt = observe_before_receipt(&mut editor, subscription);
     editor.handle_io(receipt);
     editor.wait_io().unwrap();
-    assert!(!editor.should_quit);
+    assert!(!editor.world.should_quit);
     assert_eq!(editor.buf().text(), "mine one\n");
     assert!(editor.buf().is_dirty());
     assert_eq!(editor.cur().external_change, Some(ExternalChange::Changed));
@@ -167,7 +172,7 @@ fn a_hint_reloads_a_clean_buffer() {
     pump_until(&mut editor, |e| e.buf().text() == "two\n");
     assert!(!editor.buf().is_dirty());
     assert_eq!(editor.cur().external_change, None);
-    assert_eq!(editor.message, "note.txt: reloaded — changed on disk");
+    assert_eq!(editor.world.message, "note.txt: reloaded — changed on disk");
 }
 
 /// A dirty buffer is never clobbered: the hint sets external-change
@@ -202,7 +207,7 @@ fn the_echo_of_our_own_write_is_not_an_external_change() {
     editor.open_fixture(&path).unwrap();
     editor.feed_text("imine <esc>:w<cr>");
     editor.wait_io().unwrap();
-    assert!(!editor.buf().is_dirty(), "{}", editor.message);
+    assert!(!editor.buf().is_dirty(), "{}", editor.world.message);
     assert_eq!(std::fs::read_to_string(&path).unwrap(), "mine one\n");
     // dirty again before the watcher's report of the write arrives
     editor.feed_text("gg0ix <esc>");
@@ -214,11 +219,16 @@ fn the_echo_of_our_own_write_is_not_an_external_change() {
         .push_hints(subscription, vec![modified("note.txt")]);
     editor.drain_notify();
     settle_observations(&mut editor);
-    assert_eq!(editor.cur().external_change, None, "{}", editor.message);
-    assert!(
-        !editor.message.contains("changed on disk"),
+    assert_eq!(
+        editor.cur().external_change,
+        None,
         "{}",
-        editor.message
+        editor.world.message
+    );
+    assert!(
+        !editor.world.message.contains("changed on disk"),
+        "{}",
+        editor.world.message
     );
     assert!(editor.buf().is_dirty(), "edits are preserved");
 }
@@ -342,7 +352,7 @@ fn a_removed_file_preserves_the_buffer() {
         "the binding never relocated"
     );
     assert_eq!(
-        editor.message,
+        editor.world.message,
         "note.txt was deleted on disk; your buffer is kept"
     );
 }
@@ -547,22 +557,22 @@ fn a_dirty_file_warns_again_after_a_forced_refresh() {
     let warning = "note.txt changed on disk; your edits are kept";
     editor.feed_text("imine <esc>");
     rewrite(&mut editor, "first rewrite\n", 1);
-    assert_eq!(editor.message, warning);
+    assert_eq!(editor.world.message, warning);
     assert_eq!(editor.buf().text(), "mine original\n");
 
     editor.feed_text(":e!<cr>");
     editor.wait_io().unwrap();
-    assert_eq!(editor.message, "file refreshed");
+    assert_eq!(editor.world.message, "file refreshed");
     assert_eq!(editor.buf().text(), "first rewrite\n");
     assert!(!editor.buf().is_dirty());
     editor.feed_text("gg0inew <esc>");
     rewrite(&mut editor, "second rewrite\n", 2);
-    assert_eq!(editor.message, warning);
+    assert_eq!(editor.world.message, warning);
     assert_eq!(editor.buf().text(), "new first rewrite\n");
 
     editor.feed_text(":w<cr>");
     editor.wait_io().unwrap();
-    assert_eq!(editor.message, warning);
+    assert_eq!(editor.world.message, warning);
     assert!(editor.buf().is_dirty());
     assert_eq!(std::fs::read_to_string(path).unwrap(), "second rewrite\n");
 }
@@ -635,6 +645,7 @@ fn a_flood_of_hints_finds_the_one_open_document_it_names() {
     editor.drain_notify();
     settle_observations(&mut editor);
     let marked: Vec<_> = editor
+        .world
         .docs
         .iter()
         .filter(|(_, document)| document.external_change == Some(ExternalChange::Changed))

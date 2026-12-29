@@ -177,7 +177,12 @@ impl Editor {
                     }
                 }
             }
-            let Some(base) = self.docs.get(id).map(|document| document.buf().revision()) else {
+            let Some(base) = self
+                .world
+                .docs
+                .get(id)
+                .map(|document| document.buf().revision())
+            else {
                 continue;
             };
             let landed = self.transact_projected(
@@ -207,7 +212,7 @@ impl Editor {
         error: strop_core::EditError,
     ) {
         // A stale representation must never keep source write authority.
-        if let Some(document) = self.docs.get_mut(id) {
+        if let Some(document) = self.world.docs.get_mut(id) {
             document
                 .meta()
                 .set_readonly(strop_core::ReadonlyReason::CollectionProjection);
@@ -216,7 +221,8 @@ impl Editor {
                 .set_name(Some("stale collection — projection failed".into()));
         }
         self.collect.collections.remove(&id);
-        self.message = format!("collection projection failed: {error}; source edits are retained");
+        self.world.message =
+            format!("collection projection failed: {error}; source edits are retained");
         crate::editor::collections::loans::release_unheld(self);
     }
 }

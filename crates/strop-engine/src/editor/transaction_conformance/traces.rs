@@ -81,13 +81,14 @@ fn deliver_on_dead_document_is_no_document() {
     let mut e = Editor::new(Buffer::from_text("one\n"));
     let survivor = e.current();
     let dead = e
+        .world
         .docs
         .try_insert(Document::new(Buffer::from_text("two\n")))
         .unwrap();
     // Arm(r) on the doomed document.
     let base = e.doc(dead).buf().revision();
     // CloseDoc.
-    e.docs.remove(dead);
+    e.world.docs.remove(dead);
     let survivor_before = observation(&e, survivor);
     // Deliver(r): the guard's dead-doc arm.
     let got = e.apply(dead, base, cs("x"), false);
@@ -109,12 +110,14 @@ fn deliver_on_dead_document_is_no_document() {
 fn reincarnation_never_accepts_the_old_ticket() {
     let mut e = Editor::new(Buffer::from_text("one\n"));
     let dead = e
+        .world
         .docs
         .try_insert(Document::new(Buffer::from_text("two\n")))
         .unwrap();
     let base = e.doc(dead).buf().revision();
-    e.docs.remove(dead);
+    e.world.docs.remove(dead);
     let fresh = e
+        .world
         .docs
         .try_insert(Document::new(Buffer::from_text("again\n")))
         .unwrap();
@@ -147,6 +150,7 @@ fn fresh_deliver_lands_on_exactly_the_asked_document() {
     let mut e = Editor::new(Buffer::from_text("d1\n"));
     let d1 = e.current();
     let d2 = e
+        .world
         .docs
         .try_insert(Document::new(Buffer::from_text("d2\n")))
         .unwrap();
@@ -156,7 +160,7 @@ fn fresh_deliver_lands_on_exactly_the_asked_document() {
     e.apply(d2, e.doc(d2).buf().revision(), cs("w"), false)
         .expect("the interleaved publication is fresh");
     let d2_before = observation(&e, d2);
-    let focus = (e.current(), e.active_pane);
+    let focus = (e.current(), e.world.active_pane);
     // Deliver(r): Fresh(r) holds — the ticket lands.
     let committed = e
         .apply(d1, base, cs("v"), false)
@@ -174,7 +178,11 @@ fn fresh_deliver_lands_on_exactly_the_asked_document() {
     );
     // ...and nothing else moved: the delivery cannot cross documents.
     assert_eq!(observation(&e, d2), d2_before, "Deliver touched d2");
-    assert_eq!((e.current(), e.active_pane), focus, "Deliver moved focus");
+    assert_eq!(
+        (e.current(), e.world.active_pane),
+        focus,
+        "Deliver moved focus"
+    );
 }
 
 /// Trace: Arm(r), Deliver(r) (APPLIED), Deliver(r) again — the ticket is

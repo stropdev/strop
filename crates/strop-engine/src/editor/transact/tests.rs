@@ -132,6 +132,7 @@ fn a_step_belongs_to_its_document_and_another_documents_edit_is_recorded_there()
     let mut e = Editor::new(Buffer::from_text("first\n"));
     let first = e.current();
     let second = e
+        .world
         .docs
         .try_insert(crate::editor::Document::new(Buffer::from_text("second\n")))
         .unwrap();
@@ -227,6 +228,7 @@ fn a_joined_step_leaves_the_selections_to_the_outermost() {
 fn a_step_of_another_document_keeps_no_selections_of_this_one() {
     let mut e = Editor::new(Buffer::from_text("first\n"));
     let second = e
+        .world
         .docs
         .try_insert(crate::editor::Document::new(Buffer::from_text("second\n")))
         .unwrap();
@@ -275,6 +277,7 @@ fn an_edit_naming_another_documents_step_is_refused() {
     let mut e = Editor::new(Buffer::from_text("first\n"));
     let first = e.current();
     let second = e
+        .world
         .docs
         .try_insert(crate::editor::Document::new(Buffer::from_text("second\n")))
         .unwrap();

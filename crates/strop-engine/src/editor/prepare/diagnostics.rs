@@ -14,34 +14,39 @@ impl Editor {
         &self,
         document: DocumentId,
     ) -> Vec<crate::view::rows::diagnostics::Diagnostic> {
-        let rev = self.docs.get(document).map(|doc| doc.buf().revision());
-        self.diagnostics.paint(document, rev)
+        let rev = self
+            .world
+            .docs
+            .get(document)
+            .map(|doc| doc.buf().revision());
+        self.world.diagnostics.paint(document, rev)
     }
 
     /// Publish one diagnostic set for a document (0009 insert-mode freeze).
     pub(crate) fn record_diagnostics(&mut self, document: DocumentId, set: DocumentDiagnostics) {
-        self.diagnostics
-            .record(self.mode, self.current(), document, set);
+        self.world
+            .diagnostics
+            .record(self.world.mode, self.current(), document, set);
     }
 
     /// InsertLeave: apply the stashed publish when it still names the
     /// buffer's revision.
     pub(crate) fn apply_pending_diagnostics(&mut self) {
         let current = self.current();
-        let rev = self.docs.get(current).map(|doc| doc.buf().revision());
-        self.diagnostics.apply_pending(current, rev);
+        let rev = self.world.docs.get(current).map(|doc| doc.buf().revision());
+        self.world.diagnostics.apply_pending(current, rev);
     }
 
     /// (errors, warnings) on the buffer — the modeline's diag chips.
     pub(crate) fn diag_counts(&self, idx: DocumentId) -> (usize, usize) {
-        let rev = self.docs.get(idx).map(|doc| doc.buf().revision());
-        self.diagnostics.counts(idx, rev)
+        let rev = self.world.docs.get(idx).map(|doc| doc.buf().revision());
+        self.world.diagnostics.counts(idx, rev)
     }
 
     /// Cached diagnostics for `idx` at its current revision.
     pub(in crate::editor) fn diags_for(&self, idx: DocumentId) -> Option<&[ResolvedDiag]> {
-        let rev = self.docs.get(idx).map(|doc| doc.buf().revision());
-        self.diagnostics.for_doc(idx, rev)
+        let rev = self.world.docs.get(idx).map(|doc| doc.buf().revision());
+        self.world.diagnostics.for_doc(idx, rev)
     }
 
     /// A jump lands at the start of a diagnostic. Prefer that destination
@@ -105,8 +110,8 @@ impl Editor {
 
     /// Worst diagnostic severity for a 1-based line of buffer `idx`.
     pub(crate) fn diag_severity_at(&self, idx: DocumentId, line_1based: usize) -> Option<Severity> {
-        let rev = self.docs.get(idx).map(|doc| doc.buf().revision());
-        self.diagnostics.severity_at(idx, rev, line_1based)
+        let rev = self.world.docs.get(idx).map(|doc| doc.buf().revision());
+        self.world.diagnostics.severity_at(idx, rev, line_1based)
     }
 }
 
@@ -238,7 +243,7 @@ mod tests {
             assert_eq!(echo.kind, EchoKind::Failed);
             assert_eq!(echo.text, "partial word");
         }
-        e.message = "written".into();
+        e.world.message = "written".into();
         assert_eq!(echo_view(&e).unwrap().text, "written");
         e.note_save_failure(
             doc,
@@ -289,10 +294,10 @@ mod tests {
         let other = arena.try_insert(()).unwrap();
         e.record_diagnostics(other, diag_set(0));
         assert!(
-            e.diagnostics.has_live(other),
+            e.world.diagnostics.has_live(other),
             "a non-current document's publish is not stashed"
         );
-        assert!(!e.diagnostics.has_pending(other));
+        assert!(!e.world.diagnostics.has_pending(other));
     }
 
     #[test]
@@ -305,6 +310,6 @@ mod tests {
         e.feed_text("xy");
         e.feed(strop_core::frontend_input::Key::Esc);
         assert_eq!(e.diag_counts(doc), (0, 0), "stale stash dropped");
-        assert!(!e.diagnostics.has_pending(doc));
+        assert!(!e.world.diagnostics.has_pending(doc));
     }
 }

@@ -48,7 +48,7 @@ fn clipboard_paste_reports_missing_provider() {
         outcome: Outcome::failed(FailureKind::Unavailable, "no clipboard provider succeeded"),
     });
     e.drain_clipboard();
-    assert!(e.message.contains("clipboard"));
+    assert!(e.world.message.contains("clipboard"));
     assert_eq!(e.buf().text().to_string(), "ab\n");
 }
 
@@ -127,12 +127,12 @@ fn wq_never_closes_a_failed_save() {
         .unwrap();
     e.feed_text(":wq\r");
     e.wait_io().unwrap();
-    assert!(!e.should_quit, "failed save must not close");
+    assert!(!e.world.should_quit, "failed save must not close");
     assert!(e.buf().is_dirty(), "still dirty");
     assert_eq!(std::fs::read_to_string(&f).unwrap(), "external\n");
     e.feed_text(":wq!\r");
     e.wait_io().unwrap();
-    assert!(e.should_quit, "forced write quits");
+    assert!(e.world.should_quit, "forced write quits");
     assert_eq!(std::fs::read_to_string(&f).unwrap(), "xone\n");
 }
 #[test]
@@ -144,19 +144,19 @@ fn ex_open_and_close_buffers() {
     e.feed_text(&format!(":e {}<cr>", path.display()));
     e.wait_io().unwrap();
 
-    assert_eq!(e.docs.len(), 2);
+    assert_eq!(e.world.docs.len(), 2);
     assert_eq!(text(&e), "second\n");
     e.feed_text(":q<cr>");
-    assert_eq!(e.docs.len(), 1);
+    assert_eq!(e.world.docs.len(), 1);
     assert_eq!(text(&e), "first\n");
     // dirty buffer refuses :q, allows :q!
     e.feed_text("ix");
     e.feed(strop_core::frontend_input::Key::Esc);
     e.feed_text(":q<cr>");
-    assert_eq!(e.docs.len(), 1);
-    assert!(e.message.contains("unsaved"));
+    assert_eq!(e.world.docs.len(), 1);
+    assert!(e.world.message.contains("unsaved"));
     e.feed_text(":q!<cr>");
-    assert!(e.should_quit);
+    assert!(e.world.should_quit);
 }
 
 const PUT: crate::editor::registers::PasteDestination =

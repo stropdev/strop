@@ -194,7 +194,7 @@ impl Editor {
             .collect();
         documents.sort();
         documents.dedup();
-        let current = (!self.docs.is_empty()).then(|| self.current());
+        let current = (!self.world.docs.is_empty()).then(|| self.current());
         let representative = current
             .filter(inside)
             .or_else(|| documents.iter().copied().find(inside))?;
@@ -266,7 +266,7 @@ impl Editor {
             return;
         };
         for document in std::mem::take(&mut restart.documents) {
-            if self.docs.get(document).is_some() {
+            if self.world.docs.get(document).is_some() {
                 self.lsp_did_open_document(document);
             }
         }

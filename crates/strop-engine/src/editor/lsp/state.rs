@@ -177,7 +177,7 @@ impl Editor {
             }
             self.lsp_close_document(document);
         }
-        let Some(source) = self.docs.get(document) else {
+        let Some(source) = self.world.docs.get(document) else {
             return;
         };
         let revision = source.buf().revision();
@@ -218,7 +218,7 @@ impl Editor {
             }
             // A replayed refusal or a vanished connection: no binding.
             Ok(_) => {}
-            Err(error) => self.message = format!("lsp open diverged from trace: {error}"),
+            Err(error) => self.world.message = format!("lsp open diverged from trace: {error}"),
         }
     }
 
@@ -230,7 +230,7 @@ impl Editor {
             .bindings
             .iter()
             .filter_map(|(&id, binding)| {
-                let doc = self.docs.get(id)?;
+                let doc = self.world.docs.get(id)?;
                 let revision = doc.buf().revision();
                 (revision != binding.revision).then(|| {
                     (
@@ -261,8 +261,8 @@ impl Editor {
                         binding.revision = revision;
                     }
                 }
-                Ok(_) => self.message = "lsp: document change refused".into(),
-                Err(error) => self.message = error.to_string(),
+                Ok(_) => self.world.message = "lsp: document change refused".into(),
+                Err(error) => self.world.message = error.to_string(),
             }
         }
     }
@@ -279,8 +279,8 @@ impl Editor {
             self.lsp_state.after_format = None;
         }
         self.lsp_state.jump_contexts.remove(&document);
-        self.diagnostics.remove(document);
-        if !self.docs.is_empty() && document == self.current() {
+        self.world.diagnostics.remove(document);
+        if !self.world.docs.is_empty() && document == self.current() {
             self.lsp_state.hover_card = None;
         }
         // Model owner removal happens in both modes; only the native
@@ -347,10 +347,11 @@ impl Editor {
         } else {
             self.lsp_state.navigation
         };
-        !self.docs.is_empty()
+        !self.world.docs.is_empty()
             && stamp.document == self.current()
             && newer.is_none_or(|owner| owner == stamp)
             && self
+                .world
                 .docs
                 .get(stamp.document)
                 .is_some_and(|d| d.buf().revision() == stamp.revision)
@@ -428,7 +429,7 @@ impl Editor {
                 RequestKind::Locations(k) => k.label(),
                 other => other.label(),
             };
-            self.message = format!("lsp: {label} …");
+            self.world.message = format!("lsp: {label} …");
         }
         if let Err(error) = self.lsp_launch(server, prepared) {
             if hover {
@@ -436,13 +437,13 @@ impl Editor {
             } else {
                 self.lsp_state.navigation = None;
             }
-            self.message = error;
+            self.world.message = error;
         }
     }
 
     /// Admit one request for the current document: find its server, open
     /// and sync the document there, and capture the request's stamp.
-    /// Nothing is sent. `None`: refused, and `self.message` says why.
+    /// Nothing is sent. `None`: refused, and `self.world.message` says why.
     pub(in crate::editor) fn lsp_prepare(
         &mut self,
         kind: RequestKind,
@@ -452,13 +453,13 @@ impl Editor {
         // and `Space k` must say why nothing opened.
         let label = kind.label();
         let Some(doc) = self.lsp_document_location(self.current()) else {
-            self.message = format!(
+            self.world.message = format!(
                 "{label}: language services require a complete file buffer, not a partial/follow view"
             );
             return None;
         };
         let Some(language) = self.lsp_doc_language(self.current(), &doc.path) else {
-            self.message = format!("{label}: no language server for this file type");
+            self.world.message = format!("{label}: no language server for this file type");
             return None;
         };
         let Some((server, _)) =
@@ -471,7 +472,7 @@ impl Editor {
             // project's own failed server (0092 §2.3). Other failed
             // roots stay isolated.
             let outside = doc.filesystem == strop_core::workspace::Filesystem::Local
-                && !doc.path.starts_with(&self.cwd);
+                && !doc.path.starts_with(&self.world.cwd);
             let failed = self
                 .lsp_state
                 .failures
@@ -481,8 +482,8 @@ impl Editor {
                         && failure.target == doc.filesystem
                         && (doc.path.starts_with(&failure.root)
                             || (outside
-                                && (failure.root.starts_with(&self.cwd)
-                                    || self.cwd.starts_with(&failure.root))))
+                                && (failure.root.starts_with(&self.world.cwd)
+                                    || self.world.cwd.starts_with(&failure.root))))
                 })
                 .max_by_key(|failure| failure.root.as_os_str().len())
                 .map(|failure| (failure.name.clone(), failure.root.clone()));
@@ -493,7 +494,7 @@ impl Editor {
                 let inside = if doc.path.starts_with(&root) {
                     Some(self.current())
                 } else {
-                    self.docs.iter().map(|(id, _)| id).find(|id| {
+                    self.world.docs.iter().map(|(id, _)| id).find(|id| {
                         self.lsp_document_location(*id).is_some_and(|other| {
                             other.filesystem == doc.filesystem
                                 && other.path.starts_with(&root)
@@ -501,7 +502,7 @@ impl Editor {
                         })
                     })
                 };
-                self.message = match inside {
+                self.world.message = match inside {
                     Some(_) if self.lsp_state.attach.enabled => format!(
                         "lsp: {name} failed — reattaching; repeat {} after ready — :explain for details",
                         kind.label()
@@ -520,7 +521,7 @@ impl Editor {
                 }
                 return None;
             }
-            self.message = match doc.filesystem {
+            self.world.message = match doc.filesystem {
                 strop_core::workspace::Filesystem::Local => {
                     // 0049 §4.6: a server that simply doesn't cover this
                     // path is a different story from one that isn't
@@ -574,7 +575,7 @@ impl Editor {
         match prepared {
             Ok(Ok(prepared)) => Some((server, prepared)),
             Ok(Err(refusal)) => {
-                self.message = match refusal {
+                self.world.message = match refusal {
                     RequestRefusal::NotOpen => {
                         "lsp: the document is not open on this server".into()
                     }
@@ -600,7 +601,7 @@ impl Editor {
                 None
             }
             Err(error) => {
-                self.message = format!("lsp prepare diverged from trace: {error}");
+                self.world.message = format!("lsp prepare diverged from trace: {error}");
                 None
             }
         }
@@ -657,7 +658,7 @@ impl Editor {
         {
             Ok(issued) => issued.id,
             Err(failure) => {
-                self.message = format!("lsp close failed: {}", failure.message);
+                self.world.message = format!("lsp close failed: {}", failure.message);
                 return;
             }
         };
@@ -682,7 +683,7 @@ impl Editor {
         };
         self.end_engine_ticket(issued, &outcome);
         if let Some(error) = error {
-            self.message = format!("lsp close diverged from trace: {error}");
+            self.world.message = format!("lsp close diverged from trace: {error}");
         }
     }
 

@@ -344,10 +344,10 @@ fn mode_and_view_changes_are_key_changes() {
     let text = "()\n";
     let mut e = rust_editor(text);
     assert_eq!(settled(&mut e, 1, false), [Some(0), Some(1)]);
-    e.mode = Mode::Insert;
+    e.world.mode = Mode::Insert;
     let doc = e.current();
     let interim = e.pair_highlight(doc, 1, true);
     assert_eq!(interim, [None, None], "mode is part of the key");
     assert_eq!(settled(&mut e, 1, true), [Some(0), Some(1)]);
-    e.mode = Mode::Normal;
+    e.world.mode = Mode::Normal;
 }

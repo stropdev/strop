@@ -24,7 +24,7 @@ impl Editor {
         insert: bool,
     ) -> [Option<usize>; 2] {
         const NONE: [Option<usize>; 2] = [None, None];
-        if self.finishing {
+        if self.world.finishing {
             return NONE;
         }
         // Pairing happens in the underlying source (0051 §7): a
@@ -32,7 +32,7 @@ impl Editor {
         let Some((source, source_caret)) = self.source_position(doc, caret) else {
             return NONE;
         };
-        let near = match self.docs.get(source) {
+        let near = match self.world.docs.get(source) {
             Some(document) => near_delimiter(document.buf(), source_caret, insert),
             None => return NONE,
         };
@@ -43,7 +43,7 @@ impl Editor {
                 .cancel_target(&AnalysisTarget::Document(source));
             return NONE;
         }
-        let Some(document) = self.docs.get(source) else {
+        let Some(document) = self.world.docs.get(source) else {
             return NONE;
         };
         let key = MatchKey {
@@ -76,20 +76,20 @@ impl Editor {
         insert: bool,
     ) -> [Option<usize>; 2] {
         const NONE: [Option<usize>; 2] = [None, None];
-        if self.finishing {
+        if self.world.finishing {
             return NONE;
         }
         let Some((source, source_caret)) = self.source_position(doc, caret) else {
             return NONE;
         };
-        let near = match self.docs.get(source) {
+        let near = match self.world.docs.get(source) {
             Some(document) => near_delimiter(document.buf(), source_caret, insert),
             None => return NONE,
         };
         if !near {
             return NONE;
         }
-        let Some(document) = self.docs.get(source) else {
+        let Some(document) = self.world.docs.get(source) else {
             return NONE;
         };
         let key = MatchKey {
@@ -122,8 +122,8 @@ impl Editor {
             return (source == doc).then_some(byte);
         }
         let collection = self.collect.collections.get(&doc)?;
-        let source_buf = &self.docs.get(source)?.buf();
-        let view_buf = &self.docs.get(doc)?.buf();
+        let source_buf = &self.world.docs.get(source)?.buf();
+        let view_buf = &self.world.docs.get(doc)?.buf();
         let target_line = source_buf.line_of(byte.min(source_buf.len_bytes()));
         for excerpt in &collection.excerpts {
             if excerpt.source != source {
@@ -151,7 +151,7 @@ impl Editor {
             return; // the owned job already computes this key
         }
         if let Err(error) = self.start_analysis() {
-            self.message = format!("analysis: {error}");
+            self.world.message = format!("analysis: {error}");
             return;
         }
         self.analysis.pair.cancel_target(&key.target);
@@ -161,7 +161,7 @@ impl Editor {
         {
             Ok(issued) => issued,
             Err(error) => {
-                self.message = error.message;
+                self.world.message = error.message;
                 return;
             }
         };
@@ -207,7 +207,7 @@ impl Editor {
             ticket: issued,
             job: crate::effect::Job::Engine(job),
         };
-        self.scheduler.launch(effect, &self.tape);
+        self.scheduler.launch(effect, &self.world.tape);
     }
 
     /// Land a match completion (0051 §7): only the live request counts;
@@ -232,6 +232,7 @@ impl Editor {
         }
         let current = match &key.target {
             AnalysisTarget::Document(document) => self
+                .world
                 .docs
                 .get(*document)
                 .is_some_and(|document| document.buf().revision() == key.revision),

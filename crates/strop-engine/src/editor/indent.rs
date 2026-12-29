@@ -67,18 +67,21 @@ impl Editor {
         location: &strop_core::workspace::ResourceLocation,
     ) -> usize {
         let Ok(target) = crate::files::FileTarget::from_location(location) else {
-            return self.config.tab_size;
+            return self.world.config.tab_size;
         };
-        self.docs
+        self.world
+            .docs
             .iter()
             .find(|(_, document)| document.matches_target(&target))
-            .map_or(self.config.tab_size, |(_, document)| document.indent.tab)
+            .map_or(self.world.config.tab_size, |(_, document)| {
+                document.indent.tab
+            })
     }
 
     pub(crate) fn tab_widths(&self) -> crate::view::TabWidths {
-        let default = self.config.tab_size;
+        let default = self.world.config.tab_size;
         let mut overrides = Vec::new();
-        for (_, document) in self.docs.iter() {
+        for (_, document) in self.world.docs.iter() {
             if document.indent.tab == default {
                 continue;
             }
@@ -125,7 +128,7 @@ impl Editor {
         if let Some((source, _)) = self.source_position(document, byte) {
             return Some(source);
         }
-        let view = self.docs.get(document)?;
+        let view = self.world.docs.get(document)?;
         let collection = self.collect.collections.get(&document)?;
         match collection.rows.get(view.buf().line_of(byte)) {
             Some(super::collections::CollectionRow::Heading(index)) => collection
@@ -139,7 +142,7 @@ impl Editor {
     fn indent_command_target(&mut self) -> Option<strop_core::id::DocumentId> {
         let target = self.indent_target_at(self.current(), self.head());
         if target.is_none() {
-            self.message = "place the caret in a source excerpt to change indentation".into();
+            self.world.message = "place the caret in a source excerpt to change indentation".into();
         }
         target
     }
@@ -167,7 +170,7 @@ impl Editor {
                 self.set_width_override(document, Some(width));
             }
             _ => {
-                self.message = format!(
+                self.world.message = format!(
                     "tab-size takes a width {}–{} or auto, not {arg:?}",
                     crate::config::TAB_SIZE_MIN,
                     crate::config::TAB_SIZE_MAX,
@@ -191,7 +194,8 @@ impl Editor {
             "tabs" => self.set_style_override(document, Some(IndentStyle::Tabs)),
             "auto" => self.set_style_override(document, None),
             other => {
-                self.message = format!("indent-style takes spaces, tabs or auto, not {other:?}")
+                self.world.message =
+                    format!("indent-style takes spaces, tabs or auto, not {other:?}")
             }
         }
     }
@@ -310,14 +314,14 @@ impl Editor {
                     self.set_width_override(document, Some(width));
                 }
                 _ if draft.is_empty() => {
-                    self.message = format!(
+                    self.world.message = format!(
                         "type a width {}–{} first, then enter",
                         crate::config::TAB_SIZE_MIN,
                         crate::config::TAB_SIZE_MAX,
                     );
                 }
                 _ => {
-                    self.message = format!(
+                    self.world.message = format!(
                         "tab-size takes a width {}–{}, not {draft:?}",
                         crate::config::TAB_SIZE_MIN,
                         crate::config::TAB_SIZE_MAX,
@@ -328,8 +332,8 @@ impl Editor {
     }
 
     fn set_width_override(&mut self, document: strop_core::id::DocumentId, width: Option<usize>) {
-        let Some(doc) = self.docs.get_mut(document) else {
-            self.message = "indentation source was closed".into();
+        let Some(doc) = self.world.docs.get_mut(document) else {
+            self.world.message = "indentation source was closed".into();
             return;
         };
         doc.indent_override.width = width;
@@ -337,7 +341,7 @@ impl Editor {
             doc.redetect_indent();
         }
         self.resolve_indent_for(document);
-        self.message = self.indent_status(document);
+        self.world.message = self.indent_status(document);
     }
 
     fn set_style_override(
@@ -345,8 +349,8 @@ impl Editor {
         document: strop_core::id::DocumentId,
         style: Option<IndentStyle>,
     ) {
-        let Some(doc) = self.docs.get_mut(document) else {
-            self.message = "indentation source was closed".into();
+        let Some(doc) = self.world.docs.get_mut(document) else {
+            self.world.message = "indentation source was closed".into();
             return;
         };
         doc.indent_override.style = style;
@@ -354,7 +358,7 @@ impl Editor {
             doc.redetect_indent();
         }
         self.resolve_indent_for(document);
-        self.message = self.indent_status(document);
+        self.world.message = self.indent_status(document);
     }
 
     /// The post-command feedback: effective setting with per-side
@@ -363,7 +367,7 @@ impl Editor {
         let indent = self.doc(document).indent;
         format!(
             "{}: {} (width {}, style {})",
-            self.doc(document).label(&self.cwd),
+            self.doc(document).label(&self.world.cwd),
             indent.label(),
             indent.width_source.label(),
             indent.style_source.label(),

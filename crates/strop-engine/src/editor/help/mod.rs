@@ -151,6 +151,7 @@ impl Editor {
     pub(crate) fn open_help(&mut self) {
         // already open → switch, don't stack copies
         let existing = self
+            .world
             .docs
             .iter()
             .find(|(_, d)| d.help_page().is_some())
@@ -195,7 +196,7 @@ impl Editor {
         }
         match topic_line(page, self.buf().text(), topic) {
             Some(line) => self.help_land(line),
-            None => self.message = format!("no help topic {topic:?}; :help shows the index"),
+            None => self.world.message = format!("no help topic {topic:?}; :help shows the index"),
         }
     }
 

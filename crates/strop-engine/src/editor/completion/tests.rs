@@ -99,7 +99,7 @@ fn explicit_word_acceptance_changes_text_once_and_one_escape_commits_one_undo_gr
     });
     assert_eq!(editor.buf().text().to_string(), "result\nresult\n");
     editor.feed(Key::Esc);
-    assert_eq!(editor.mode, Mode::Normal);
+    assert_eq!(editor.world.mode, Mode::Normal);
     editor.feed_text("u");
     assert_eq!(editor.buf().text().to_string(), original);
 }
@@ -149,13 +149,13 @@ fn automatic_results_do_not_steal_newline_or_indent_without_selection() {
         editor.buf().text().to_string(),
         format!("result\nre\n{indentation}\n")
     );
-    assert_eq!(editor.mode, Mode::Insert);
+    assert_eq!(editor.world.mode, Mode::Insert);
 }
 
 #[test]
 fn manual_only_stays_idle_until_requested_then_keeps_up_with_typing() {
     let (mut editor, events) = fixture("result\n\n", 7);
-    let mut config = editor.config.clone();
+    let mut config = editor.world.config.clone();
     config.completion.auto_popup = false;
     editor.set_config(config);
     editor.feed_text("re");
@@ -173,7 +173,7 @@ fn manual_only_stays_idle_until_requested_then_keeps_up_with_typing() {
         editor.buf().revision()
     );
     editor.feed(Key::CtrlE);
-    assert_eq!(editor.mode, Mode::Insert);
+    assert_eq!(editor.world.mode, Mode::Insert);
     editor.feed(Key::Char('u'));
     assert!(editor.completion.session.is_none());
     assert_eq!(editor.buf().text().to_string(), "result\nresu\n");
@@ -248,7 +248,7 @@ fn escape_revokes_a_cold_query_without_a_second_escape_or_text_change() {
     let (mut editor, events) = fixture(&text, text.len());
     editor.feed(Key::CtrlN);
     editor.feed(Key::Esc);
-    assert_eq!(editor.mode, Mode::Normal);
+    assert_eq!(editor.world.mode, Mode::Normal);
     assert!(editor.completion.session.is_none());
     editor.stop_completion();
     until(&mut editor, &events, |editor| !editor.completion_retiring());
@@ -295,7 +295,7 @@ fn macro_completion_waits_for_its_query_and_acceptance_without_overtaking_escape
     }
     until(&mut editor, &events, |editor| {
         !editor.analysis.resolution.pending()
-            && editor.mode == Mode::Normal
+            && editor.world.mode == Mode::Normal
             && editor.completion.session.is_none()
     });
     assert_eq!(editor.buf().text().to_string(), "result\nresult\nresult\n");
@@ -341,9 +341,9 @@ fn a_panicking_completion_worker_is_reported_and_retired() {
         !matches!(editor.completion.worker, WorkerLifecycle::Running { .. })
     });
     assert!(
-        editor.message.contains("completion worker panicked"),
+        editor.world.message.contains("completion worker panicked"),
         "{:?}",
-        editor.message
+        editor.world.message
     );
     until(&mut editor, &events, |editor| !editor.completion_retiring());
     assert!(matches!(editor.completion.worker, WorkerLifecycle::Idle));

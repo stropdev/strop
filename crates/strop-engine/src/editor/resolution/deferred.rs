@@ -53,7 +53,7 @@ pub(in crate::editor) fn schedule(editor: &mut Editor) {
             ticket,
             job: Job::Engine(job),
         },
-        &editor.tape,
+        &editor.world.tape,
     );
     let failure = failed.lock().take();
     if let Some(failure) = failure {
@@ -69,7 +69,7 @@ pub(in crate::editor) fn schedule(editor: &mut Editor) {
 }
 
 fn fail(editor: &mut Editor, failure: Failure) {
-    editor.message = failure.message.clone();
+    editor.world.message = failure.message.clone();
     editor.analysis.resolution.resume = Resume::Failed(failure.message);
 }
 
@@ -199,7 +199,7 @@ fn run_macro_step(
     depth: usize,
 ) {
     let Some(&key) = keys.get(position) else {
-        editor.message = "invalid macro position".into();
+        editor.world.message = "invalid macro position".into();
         return;
     };
     let next = position.saturating_add(1);

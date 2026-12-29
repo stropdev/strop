@@ -20,7 +20,7 @@ fn empty_hover_is_silent_and_does_not_consume_the_next_key() {
         e.wait_analysis();
         assert!(e.hover_card().is_none());
         assert!(e.lsp_state.hover.is_none());
-        assert!(e.message.is_empty(), "{}", e.message);
+        assert!(e.world.message.is_empty(), "{}", e.world.message);
     }
     e.feed_text("ix");
     assert_eq!(e.buf().text().to_string(), "xabc");

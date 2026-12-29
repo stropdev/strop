@@ -93,7 +93,7 @@ impl Editor {
 
     pub(crate) fn picker_path(&self, path: &std::path::Path) -> PathBuf {
         self.captured_picker_root()
-            .map_or(&self.cwd, |root| &root.path)
+            .map_or(&self.world.cwd, |root| &root.path)
             .join(path)
     }
 
@@ -177,11 +177,11 @@ impl Editor {
 
     pub(crate) fn open_search_in(&mut self, scope: SearchScope, replacement: bool) {
         if !scope.root.path.is_absolute() {
-            self.message = "Search requires an absolute workspace root".into();
+            self.world.message = "Search requires an absolute workspace root".into();
             return;
         }
         if replacement && scope.root.filesystem != Filesystem::Local {
-            self.message = "SSH Search is read-only; With and Review are unavailable".into();
+            self.world.message = "SSH Search is read-only; With and Review are unavailable".into();
             return;
         }
         self.cancel_open(CancelReason::Superseded);
@@ -221,7 +221,7 @@ impl Editor {
                 let context = match self.new_search_context(scope) {
                     Ok(context) => context,
                     Err(error) => {
-                        self.message = error;
+                        self.world.message = error;
                         return;
                     }
                 };
@@ -284,7 +284,7 @@ impl Editor {
         {
             Ok(issued) => issued,
             Err(error) => {
-                self.message = error.message;
+                self.world.message = error.message;
                 return;
             }
         };
@@ -312,7 +312,7 @@ impl Editor {
         let error = sent.lock().take();
         if let Some(error) = error {
             self.picker.ranking.retiring.remove(&id);
-            self.message = format!("search retirement failed: {error}");
+            self.world.message = format!("search retirement failed: {error}");
             self.end_engine_ticket(
                 issued.id,
                 &Outcome::<()>::failed(strop_core::worker::FailureKind::Protocol, error),
@@ -350,7 +350,8 @@ impl Editor {
                 .as_ref()
                 .is_some_and(|context| context.scope.root.filesystem != Filesystem::Local)
             {
-                self.message = "SSH Search is read-only; With and Review are unavailable".into();
+                self.world.message =
+                    "SSH Search is read-only; With and Review are unavailable".into();
                 return;
             }
             glue.picker.toggle_replacement();
@@ -436,7 +437,7 @@ impl Editor {
                 .as_ref()
                 .is_some_and(|context| context.stamp.session == stamp.session)
         }) else {
-            self.message = "the original Search investigation is no longer retained".into();
+            self.world.message = "the original Search investigation is no longer retained".into();
             return;
         };
         let Some(context) = glue.search.as_ref() else {
@@ -444,7 +445,7 @@ impl Editor {
         };
         let scope = context.scope.clone();
         let origin = context.origin.clone();
-        if self.docs.get(origin.document).is_some() {
+        if self.world.docs.get(origin.document).is_some() {
             self.jump_to(origin);
         }
         self.open_search_in(scope, false);

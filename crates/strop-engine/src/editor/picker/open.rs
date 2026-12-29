@@ -39,13 +39,13 @@ impl Editor {
         let current = self.current();
         let mut rows: Vec<(DocumentId, Item, OpenRow, Option<PathBuf>)> = Vec::new();
         let mut others = Vec::new();
-        for &id in &self.mru {
-            let Some(doc) = self.docs.get(id) else {
+        for &id in &self.world.mru {
+            let Some(doc) = self.world.docs.get(id) else {
                 continue;
             };
             let buf = doc.buf();
             let location = doc
-                .file_target(&self.cwd)
+                .file_target(&self.world.cwd)
                 .and_then(|t| t.resource_location());
             let file = location.is_some() && doc.directory_metadata_ref().is_none();
             if files
@@ -76,7 +76,7 @@ impl Editor {
                     "buffer"
                 };
                 (
-                    doc.label(&self.cwd).into_owned(),
+                    doc.label(&self.world.cwd).into_owned(),
                     Some(detail.to_owned()),
                     None,
                 )
@@ -135,7 +135,8 @@ impl Editor {
             vec![]
         };
         let history = history.into_iter().filter_map(|path| {
-            self.cwd
+            self.world
+                .cwd
                 .join(path)
                 .strip_prefix(&root.path)
                 .ok()

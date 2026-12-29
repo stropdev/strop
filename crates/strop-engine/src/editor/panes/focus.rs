@@ -10,16 +10,16 @@ use crate::world::panes as layout;
 impl Editor {
     /// `Space w` navigation: h/l/j/k direction, w cycle, 1-9 direct focus.
     pub(crate) fn pane_move(&mut self, key: char) {
-        let n = self.panes.len();
+        let n = self.world.panes.len();
         if n < 2 {
-            self.message = "no other pane".into();
+            self.world.message = "no other pane".into();
             return;
         }
         let next = match key {
             '1'..='9' => {
                 let index = key as usize - '1' as usize;
                 if index >= n {
-                    self.message = format!("no pane {key}");
+                    self.world.message = format!("no pane {key}");
                     return;
                 }
                 index
@@ -28,7 +28,7 @@ impl Editor {
                 Some(index) => index,
                 None => return,
             },
-            'w' => (self.active_pane + 1) % n,
+            'w' => (self.world.active_pane + 1) % n,
             _ => return,
         };
         self.focus_pane(next);
@@ -38,17 +38,17 @@ impl Editor {
     /// frontend pointer/focus action. State is already per-pane: no
     /// sync. Unknown indexes are ignored.
     pub fn focus_pane(&mut self, index: usize) {
-        if index >= self.panes.len() {
+        if index >= self.world.panes.len() {
             return;
         }
-        if index != self.active_pane {
+        if index != self.world.active_pane {
             self.cancel_cmdline();
             self.close_hunk_card();
             self.remember_place(false);
-            self.panes[self.active_pane].focused = self.focus_epoch;
+            self.world.panes[self.world.active_pane].focused = self.world.focus_epoch;
         }
-        self.active_pane = index;
-        self.focus_epoch += 1;
+        self.world.active_pane = index;
+        self.world.focus_epoch += 1;
         self.cancel_open(strop_core::worker::CancelReason::Superseded);
         self.discover_git();
         self.clamp_cursor();
@@ -60,7 +60,7 @@ impl Editor {
         // the prepared geometry, widened to the tree's minimum so every
         // window has cells even before the first prepare
         let view = crate::editor::tabs::pane_area(self, self.view.prepared.geometry);
-        let (columns, rows) = layout::minimum(&self.tabs.layout);
+        let (columns, rows) = layout::minimum(&self.world.tabs.layout);
         let area = CellRect::new(
             0,
             view.y,
@@ -68,8 +68,8 @@ impl Editor {
             u16::try_from(rows.max(usize::from(view.height.saturating_sub(1))) + 1)
                 .unwrap_or(u16::MAX),
         );
-        let frames = self.tabs.layout.place(area).frames;
-        let frame = *frames.get(self.active_pane)?;
+        let frames = self.world.tabs.layout.place(area).frames;
+        let frame = *frames.get(self.world.active_pane)?;
         let (cx, cy) = self.cursor_cell(frame);
         let (x, y) = match key {
             'j' => (cx, usize::from(frame.y) + usize::from(frame.height)),

@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn tab_size_from_config() {
     let mut e = Editor::new(Buffer::from_text("a\nb\n"));
-    e.config = crate::config::Config {
+    e.world.config = crate::config::Config {
         tab_size: 2,
         ..Default::default()
     };
@@ -32,7 +32,7 @@ fn new_file_opens_empty_and_saves() {
 #[test]
 fn tabs_style_config_indents_with_tabs() {
     let mut e = Editor::new(Buffer::from_text("a\nb\n"));
-    e.config = crate::config::Config {
+    e.world.config = crate::config::Config {
         indent_style: crate::config::IndentStyle::Tabs,
         ..Default::default()
     };
@@ -48,7 +48,7 @@ fn tabs_style_config_indents_with_tabs() {
 #[test]
 fn detected_tabs_keep_the_configured_width() {
     let mut e = Editor::new(Buffer::from_text("\ta;\n\tb;\n\t\tc;\n\td;\n"));
-    e.config = crate::config::Config {
+    e.world.config = crate::config::Config {
         tab_size: 8,
         ..Default::default()
     };
@@ -88,9 +88,9 @@ fn tab_size_override_beats_detection() {
         crate::editor::document::IndentSource::Detected
     );
     assert!(
-        e.message.contains("manual"),
+        e.world.message.contains("manual"),
         "feedback names the provenance: {}",
-        e.message
+        e.world.message
     );
     e.feed_text(">>");
     assert_eq!(e.buf().line_text(0), "        fn f() {");
@@ -122,9 +122,9 @@ fn tab_size_out_of_range_is_refused_visibly() {
     for bad in ["0", "17", "4000", "banana", "4.5"] {
         e.tab_size_command(bad);
         assert!(
-            e.message.contains("1–16"),
+            e.world.message.contains("1–16"),
             "{bad:?}: refusal names the range: {}",
-            e.message
+            e.world.message
         );
         assert_eq!(e.cur().indent.width, 4, "{bad:?}: nothing changed");
         assert_eq!(e.cur().indent_override.width, None);
@@ -161,9 +161,9 @@ fn indent_style_override_and_refusal() {
     assert_eq!(e.cur().indent.width, 2, "detection decides again");
     e.indent_style_command("bogus");
     assert!(
-        e.message.contains("spaces, tabs or auto"),
+        e.world.message.contains("spaces, tabs or auto"),
         "visible refusal: {}",
-        e.message
+        e.world.message
     );
 }
 
@@ -232,10 +232,14 @@ fn tab_size_selector_applies_and_validates() {
     e.accept_indent_choice(e.current(), strop_picker::IndentChoice::CustomWidth, "5");
     assert_eq!(e.cur().indent.width, 5);
     e.accept_indent_choice(e.current(), strop_picker::IndentChoice::CustomWidth, "99");
-    assert!(e.message.contains("1–16"), "{}", e.message);
+    assert!(e.world.message.contains("1–16"), "{}", e.world.message);
     assert_eq!(e.cur().indent.width, 5, "refusal changes nothing");
     e.accept_indent_choice(e.current(), strop_picker::IndentChoice::CustomWidth, "");
-    assert!(e.message.contains("type a width"), "{}", e.message);
+    assert!(
+        e.world.message.contains("type a width"),
+        "{}",
+        e.world.message
+    );
 }
 
 /// The ex surface: `:indent-style tabs` reaches the same override.

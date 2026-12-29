@@ -148,7 +148,11 @@ fn changed_disk_witness_refuses_a_same_coordinate_jump_before_focus_moves() {
     editor.feed(Key::Enter);
     editor.wait_io().unwrap();
     assert_eq!(editor.current(), origin);
-    assert!(editor.message.contains("changed"), "{}", editor.message);
+    assert!(
+        editor.world.message.contains("changed"),
+        "{}",
+        editor.world.message
+    );
 }
 
 #[test]
@@ -359,7 +363,7 @@ fn workspace_symbols_wire_probe_never_carries_qualifiers() {
     let tape = std::rc::Rc::new(Tape::fixture(|_, _| {
         Err(std::io::Error::other("native observation forbidden"))
     }));
-    editor.tape = tape.clone();
+    editor.world.tape = tape.clone();
     editor
         .lsp_state
         .attach
@@ -413,7 +417,7 @@ fn workspace_symbols_field_edits_notify_exactly_once_per_completed_command() {
     let tape = std::rc::Rc::new(Tape::fixture(|_, _| {
         Err(std::io::Error::other("native observation forbidden"))
     }));
-    editor.tape = tape.clone();
+    editor.world.tape = tape.clone();
     editor
         .lsp_state
         .attach

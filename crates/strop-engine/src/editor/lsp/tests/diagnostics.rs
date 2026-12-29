@@ -92,12 +92,12 @@ fn attached_server_diagnostics_survive_full_replay() {
     use strop_core::trace::replay::{Tape, Tick};
     let mut e = editor("a\n");
     e.fixture_path(Some(PathBuf::from("/workspace/origin.rs")));
-    e.tape = std::rc::Rc::new(Tape::fixture(|operation, _| match operation {
+    e.world.tape = std::rc::Rc::new(Tape::fixture(|operation, _| match operation {
         "lsp.open" => Ok(serde_json::json!(true)),
         "env.path" => Ok(serde_json::Value::Null),
         _ => Err(std::io::Error::other("unexpected native observation")),
     }));
-    e.tape.seed(&Seed::capture(&e).unwrap()).unwrap();
+    e.world.tape.seed(&Seed::capture(&e).unwrap()).unwrap();
     e.recorded_action(
         Action::Start {
             open: None,
@@ -146,7 +146,7 @@ fn attached_server_diagnostics_survive_full_replay() {
     )
     .unwrap();
     assert_eq!(e.diag_counts(e.current()), (1, 0));
-    e.tape.finish().unwrap();
-    let replayed = crate::editor::trace::tests::replay_nodes(e.tape.fixture_nodes()).unwrap();
+    e.world.tape.finish().unwrap();
+    let replayed = crate::editor::trace::tests::replay_nodes(e.world.tape.fixture_nodes()).unwrap();
     assert_eq!(replayed.diag_counts(replayed.current()), (1, 0));
 }

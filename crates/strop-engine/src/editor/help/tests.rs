@@ -198,7 +198,7 @@ fn closing_help_on_a_fresh_launch_returns_to_the_scratch() {
     e.feed_text(" ?");
     assert_eq!(e.buf().name.as_deref(), Some("help"));
     e.feed_text("q");
-    assert!(!e.should_quit, "q on help must not quit the editor");
+    assert!(!e.world.should_quit, "q on help must not quit the editor");
     assert_eq!(e.buf().name, None);
     assert_eq!(e.buf().path, None);
 }

@@ -72,7 +72,7 @@ fn stale_source_load_cannot_complete_a_newer_collection() {
     editor.handle_io(old_event.unwrap());
     assert!(editor.collect.collections.is_empty());
     assert_eq!(
-        editor.docs.len(),
+        editor.world.docs.len(),
         1,
         "an obsolete read cannot publish a document"
     );

@@ -23,8 +23,8 @@ fn workspace_picker_selects_the_exact_remote_project_root() {
         None,
         crate::editor::io::OpenDestination::Current,
     );
-    assert!(e.workspaces.resolve(&root).is_some());
-    assert_eq!(e.message, "project root selected");
+    assert!(e.world.workspaces.resolve(&root).is_some());
+    assert_eq!(e.world.message, "project root selected");
 }
 
 #[test]
@@ -57,7 +57,7 @@ fn same_path_snapshots_never_share_cached_gutters() {
     );
     // Same path, line count and buffer revision still do not make two
     // captured contents the same document.
-    let other = e.docs.try_insert(document("uvwxyz\n")).unwrap();
+    let other = e.world.docs.try_insert(document("uvwxyz\n")).unwrap();
     assert!(e.blame_gutter_for(full).is_some());
     assert!(e.blame_gutter_for(other).is_none());
 }
@@ -257,7 +257,7 @@ fn remote_picker_connects_to_typed_target_without_duplicating_configured_hosts()
     // Type a new host and press Enter: connects directly (intercepted by fixture tape).
     e.feed_text("build.example");
     e.wait_picker();
-    e.tape = std::rc::Rc::new(strop_core::trace::replay::Tape::fixture(|_, _| {
+    e.world.tape = std::rc::Rc::new(strop_core::trace::replay::Tape::fixture(|_, _| {
         Ok(serde_json::Value::Null)
     }));
     e.feed(strop_core::frontend_input::Key::Enter);

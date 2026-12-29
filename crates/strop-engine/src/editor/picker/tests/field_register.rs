@@ -125,7 +125,7 @@ fn read_only_registers_are_views_of_editor_state() {
     // an operator cannot write them, and the refused delete edits nothing
     e.feed_text("\":dd");
     assert_eq!(e.buf().text(), "one two\n");
-    assert!(e.message.contains("read-only"), "{}", e.message);
+    assert!(e.world.message.contains("read-only"), "{}", e.world.message);
 }
 
 #[test]
@@ -141,7 +141,7 @@ fn a_one_line_linewise_register_pastes_its_line_and_more_lines_refuse() {
     e.feed_text("keep");
     ctrl_r(&mut e, '"');
     assert_eq!(query(&e), "keep");
-    assert!(e.message.contains("newline"));
+    assert!(e.world.message.contains("newline"));
 }
 
 #[test]
@@ -195,7 +195,11 @@ fn the_system_clipboard_lands_in_the_field_that_asked_or_nowhere() {
     e.clipboard.pending = Some((PasteDestination::Prompt, read.clone()));
     deliver(&mut e, read);
     assert_eq!(e.buf().text(), "doc\n");
-    assert!(e.message.contains("destination changed"), "{}", e.message);
+    assert!(
+        e.world.message.contains("destination changed"),
+        "{}",
+        e.world.message
+    );
     e.open_picker(strop_picker::Listing::Files);
     let read = ticket(&mut e);
     e.clipboard.pending = Some((PasteDestination::Picker, read.clone()));

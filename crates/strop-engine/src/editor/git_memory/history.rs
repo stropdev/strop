@@ -59,7 +59,7 @@ pub(super) fn open(
     range: Option<(usize, usize)>,
 ) {
     let Some(context) = editor.git_context().cloned() else {
-        editor.message = "not a git repo".into();
+        editor.world.message = "not a git repo".into();
         return;
     };
     // `git log -L` speaks file line numbers: a partial remote
@@ -179,6 +179,7 @@ fn live_request(editor: &Editor, ticket: &Ticket<LogKey>) -> Option<LogRequest> 
     // only the still-live CommitLog surface at the request's
     // revision accepts rows — a closed/recycled slot cannot
     editor
+        .world
         .docs
         .get(doc)
         .is_some_and(|d| {
@@ -219,7 +220,7 @@ pub(crate) fn publish_rows(
     rows: Vec<LogRow>,
     append: bool,
 ) -> bool {
-    let shown = match editor.docs.get(doc).and_then(|d| d.surface_payload()) {
+    let shown = match editor.world.docs.get(doc).and_then(|d| d.surface_payload()) {
         Some(Surface::CommitLog { rows, columns, .. }) if append => Some((*columns, rows)),
         _ => None,
     };
@@ -252,7 +253,7 @@ pub(crate) fn publish_rows(
     };
     if let Err(error) = landed {
         trace::rejected(&*editor.scheduler.trace_sink, "git", "log publish failed");
-        editor.message = format!("git log publish failed: {error}");
+        editor.world.message = format!("git log publish failed: {error}");
         return false;
     }
     let mut focus_row = None;
@@ -261,7 +262,11 @@ pub(crate) fn publish_rows(
         columns: widths,
         focus,
         ..
-    })) = editor.docs.get_mut(doc).map(|d| d.surface_payload_mut())
+    })) = editor
+        .world
+        .docs
+        .get_mut(doc)
+        .map(|d| d.surface_payload_mut())
     {
         *widths = columns;
         if !append {
@@ -300,11 +305,14 @@ fn publish_status(editor: &mut Editor, doc: DocumentId, status: &str) {
             "git",
             "log status publish failed",
         );
-        editor.message = format!("git log publish failed: {error}");
+        editor.world.message = format!("git log publish failed: {error}");
         return;
     }
-    if let Some(Some(Surface::CommitLog { rows, columns, .. })) =
-        editor.docs.get_mut(doc).map(|d| d.surface_payload_mut())
+    if let Some(Some(Surface::CommitLog { rows, columns, .. })) = editor
+        .world
+        .docs
+        .get_mut(doc)
+        .map(|d| d.surface_payload_mut())
     {
         rows.clear();
         *columns = LogColumns::default();
@@ -343,8 +351,8 @@ pub(super) fn handle_completion(editor: &mut Editor, completion: Completion<LogK
                 doc,
                 &format!("git log failed: {}\n", failure.message),
             );
-            if !editor.docs.is_empty() && editor.current() == doc {
-                editor.message = failure.message;
+            if !editor.world.docs.is_empty() && editor.current() == doc {
+                editor.world.message = failure.message;
             }
         }
         Outcome::Cancelled(_) => publish_status(editor, doc, "git log cancelled\n"),

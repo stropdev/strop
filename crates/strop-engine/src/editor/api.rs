@@ -11,39 +11,39 @@ impl Editor {
     /// Whether the frontend asks the terminal for mouse reports (mouse
     /// RFC): `:set mouse=a`, the default; `:set mouse=` withdraws them.
     pub(crate) fn mouse_capture(&self) -> bool {
-        self.config.mouse
+        self.world.config.mouse
     }
 
     /// Focus identity for frame-preparation stamps (AR01).
     pub fn focus_epoch(&self) -> u64 {
-        self.focus_epoch
+        self.world.focus_epoch
     }
 
     /// Readonly user config (0056 AR02): frontends never mutate it
     /// field-by-field; startup/reload replaces it whole.
     pub fn config(&self) -> &crate::config::Config {
-        &self.config
+        &self.world.config
     }
 
     /// Replace the user config (startup load, settings reload).
     pub fn set_config(&mut self, config: crate::config::Config) {
-        let completion = self.config.completion;
-        self.config = config;
+        let completion = self.world.config.completion;
+        self.world.config = config;
         self.completion_settings_changed(completion);
         self.completion_after_action();
     }
 
     /// The shared state root for trust/session/recovery, when enabled.
     pub fn state_dir(&self) -> Option<&std::path::Path> {
-        self.state_dir.as_deref()
+        self.world.state_dir.as_deref()
     }
 
     pub fn set_state_dir(&mut self, state_dir: Option<PathBuf>) {
-        self.state_dir = state_dir;
+        self.world.state_dir = state_dir;
     }
 
     pub fn set_session_policy(&mut self, policy: crate::session::SessionPolicy) {
-        self.session_policy = policy;
+        self.world.session_policy = policy;
     }
 
     /// This project's frecent files (0093 §3.4).
@@ -56,14 +56,14 @@ impl Editor {
     /// that cannot be read is reported and started afresh — the finder
     /// works without its memory.
     pub fn load_recent_files(&mut self) {
-        if self.session_policy == crate::session::SessionPolicy::Automatic {
+        if self.world.session_policy == crate::session::SessionPolicy::Automatic {
             match crate::session::recent::load(
                 self.files.filesystem.local().as_port(),
-                self.state_dir.as_deref(),
-                &self.cwd,
+                self.world.state_dir.as_deref(),
+                &self.world.cwd,
             ) {
                 Ok(recent) => self.picker.ranking.recent = recent,
-                Err(error) => self.message = format!("recent files unavailable: {error}"),
+                Err(error) => self.world.message = format!("recent files unavailable: {error}"),
             }
         }
         self.note_file_visit(self.current());
@@ -73,7 +73,7 @@ impl Editor {
     /// input through [`Editor::feed`]/[`Editor::handle_frontend_input`]
     /// is the only way it changes.
     pub fn mode(&self) -> Mode {
-        self.mode
+        self.world.mode
     }
 
     /// The forensic tape (0056 AR02 readonly borrow): the frontend
@@ -85,7 +85,7 @@ impl Editor {
     }
 
     pub fn tape(&self) -> &strop_core::trace::replay::Tape {
-        &self.tape
+        &self.world.tape
     }
 
     /// The open picker, when one is up (readonly; AR02).
@@ -149,7 +149,7 @@ impl Editor {
 
     /// The statusline message (readonly; AR02).
     pub fn message(&self) -> &str {
-        &self.message
+        &self.world.message
     }
 
     /// The message says why a command failed (drawn in error ink).
@@ -163,20 +163,20 @@ impl Editor {
     /// field directly.
     pub fn set_message(&mut self, message: impl Into<String>) {
         self.feedback.notice = None;
-        self.message = message.into();
+        self.world.message = message.into();
     }
 
     /// Whether the editor is quitting (readonly; AR02): quit itself is
     /// an admitted action (`close_buffer`, GUI close request or
     /// [`Editor::request_quit`]).
     pub fn should_quit(&self) -> bool {
-        self.should_quit
+        self.world.should_quit
     }
 
     /// The frontend's quit request (0056 AR02): the input/event stream
     /// ended underneath the editor (terminal disconnect, scripted EOF).
     pub fn request_quit(&mut self) {
-        self.should_quit = true;
+        self.world.should_quit = true;
     }
 
     /// Request a TUI suspend (`Ctrl-Z`, `:suspend`, `:stop`).
@@ -189,11 +189,11 @@ impl Editor {
     pub fn host_outputs(&mut self) -> frontend::HostOutputs {
         frontend::HostOutputs {
             set_clipboard: self.clipboard.out.take(),
-            repaint: std::mem::take(&mut self.needs_repaint),
+            repaint: std::mem::take(&mut self.world.needs_repaint),
             cursor_style: self.cursor_style(),
             mouse_capture: self.mouse_capture(),
             suspend: std::mem::take(&mut self.shell.suspend_requested),
-            quit: self.should_quit,
+            quit: self.world.should_quit,
         }
     }
 
@@ -222,7 +222,7 @@ impl Editor {
 
     /// The process-wide project directory (readonly; AR02).
     pub fn cwd(&self) -> &std::path::Path {
-        &self.cwd
+        &self.world.cwd
     }
 
     /// Whether a background grammar/substitute/indent resolution is in flight (AR02).
@@ -244,7 +244,7 @@ impl Editor {
 
     /// MRU document order, most recent first (readonly; AR02).
     pub fn mru(&self) -> &[strop_core::id::DocumentId] {
-        &self.mru
+        &self.world.mru
     }
 
     /// Fixture hook (tests only): plant a git context without discovery.
@@ -301,7 +301,7 @@ impl Editor {
         document: strop_core::id::DocumentId,
         diagnostics: DocumentDiagnostics,
     ) {
-        self.diagnostics.insert(document, diagnostics);
+        self.world.diagnostics.insert(document, diagnostics);
     }
 
     /// Whether the first-launch welcome screen covers the active scratch pane.

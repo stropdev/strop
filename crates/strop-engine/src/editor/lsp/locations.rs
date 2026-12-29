@@ -23,7 +23,7 @@ fn open_line(editor: &Editor, location: &ServerLocation) -> Option<String> {
     if location.doc.filesystem != Filesystem::Local {
         return None;
     }
-    let (_, document) = editor.docs.iter().find(|(_, document)| {
+    let (_, document) = editor.world.docs.iter().find(|(_, document)| {
         document.remote_metadata().is_none()
             && document.buf().path.as_deref() == Some(location.doc.path.as_path())
     })?;
@@ -47,7 +47,7 @@ pub(crate) fn rows(editor: &Editor, items: Vec<ServerLocation>, sources: Vec<Str
             match location.doc.filesystem {
                 Filesystem::Local => {
                     let path = &location.doc.path;
-                    let relative = path.strip_prefix(&editor.cwd).unwrap_or(path);
+                    let relative = path.strip_prefix(&editor.world.cwd).unwrap_or(path);
                     let label = strop_picker::display_path(relative);
                     let text = format!("{label}:{line}  {source}");
                     // content filters match the source line (0109)
@@ -108,7 +108,7 @@ mod tests {
     #[test]
     fn a_local_row_filters_on_its_source_line_and_names_its_relative_path() {
         let mut editor = Editor::new(strop_core::Buffer::from_text("x\n"));
-        editor.cwd = PathBuf::from("/work");
+        editor.world.cwd = PathBuf::from("/work");
         let rows = rows(
             &editor,
             vec![at(ResourceLocation::local(PathBuf::from("/work/src/a.rs")))],

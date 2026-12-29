@@ -6,8 +6,8 @@ fn quit_leaves_editor_drain_safe() {
     // post-feed drain tick panicked indexing buffers[current]
     let mut e = Editor::new(Buffer::from_text("x\n"));
     e.feed_text(":q!\r");
-    assert!(e.should_quit);
-    assert!(e.docs.is_empty());
+    assert!(e.world.should_quit);
+    assert!(e.world.docs.is_empty());
     e.drain_picker();
     e.drain_git_jobs();
     e.drain_lsp();
@@ -51,5 +51,5 @@ fn crlf_unterminated_and_multibyte_edits_match_vim() {
     assert_eq!(e.head(), 9);
     let mut e = Editor::new(Buffer::from_text("abcdefgh\n\tx\nabcdefgh\n"));
     e.feed_text("j0dk");
-    assert_eq!(e.head(), e.config.tab_size - 1);
+    assert_eq!(e.head(), e.world.config.tab_size - 1);
 }

@@ -65,19 +65,19 @@ fn job(kind: SearchKind) -> SearchJob {
 }
 
 fn recorded(editor: &mut Editor, kind: SearchKind) -> (String, serde_json::Value) {
-    editor.tape = std::rc::Rc::new(Tape::fixture(|_, _| Ok(serde_json::Value::Null)));
+    editor.world.tape = std::rc::Rc::new(Tape::fixture(|_, _| Ok(serde_json::Value::Null)));
     let ticket = editor.scheduler.issue(Scope::Session, Class::Read).unwrap();
     let job = job(kind);
     let effect = Effect::Launch {
         ticket,
         job: Job::Search(job.clone()),
     };
-    editor.scheduler.launch(effect, &editor.tape);
+    editor.scheduler.launch(effect, &editor.world.tape);
     let expected_ticket = serde_json::json!({
         "request": ticket.id.get(),
         "key": serde_json::to_value(&job.key).unwrap(),
     });
-    let nodes = editor.tape.fixture_nodes();
+    let nodes = editor.world.tape.fixture_nodes();
     let Some(Node::Request {
         operation,
         arguments,
@@ -252,16 +252,17 @@ fn a_launch_returns_the_inventory_the_stream_observes() {
 #[test]
 fn ranking_records_the_requests_it_recorded_before_the_actors_moved() {
     let mut editor = Editor::new(Buffer::from_text("x\n"));
-    editor.tape = std::rc::Rc::new(Tape::fixture(|_, _| Ok(serde_json::Value::Null)));
+    editor.world.tape = std::rc::Rc::new(Tape::fixture(|_, _| Ok(serde_json::Value::Null)));
     editor.open_picker(strop_picker::Listing::Files);
     let id = editor.picker.active.as_ref().unwrap().id;
     let mut retired = Editor::new(Buffer::from_text("x\n"));
-    retired.tape = std::rc::Rc::new(Tape::fixture(|_, _| Ok(serde_json::Value::Null)));
+    retired.world.tape = std::rc::Rc::new(Tape::fixture(|_, _| Ok(serde_json::Value::Null)));
     let model = strop_picker::Picker::new(strop_picker::Kind::Files, Vec::new(), false);
     retired.retire_picker_model(model);
 
     let requests = |editor: &Editor| -> Vec<(String, serde_json::Value)> {
         editor
+            .world
             .tape
             .fixture_nodes()
             .into_iter()
@@ -381,7 +382,7 @@ mod rank_tickets {
             ticket: issued,
             job: Job::Rank(RankJob::new(key, filter)),
         };
-        editor.scheduler.launch(effect, &editor.tape);
+        editor.scheduler.launch(effect, &editor.world.tape);
         issued.id
     }
 

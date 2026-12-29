@@ -28,8 +28,8 @@ fn text(editor: &Editor) -> String {
 fn add_file(editor: &mut Editor, path: &Path, text: &str) -> DocumentId {
     let mut buffer = Buffer::from_text(text);
     buffer.path = Some(path.to_owned());
-    let id = editor.docs.try_insert(Document::new(buffer)).unwrap();
-    editor.mru.push(id);
+    let id = editor.world.docs.try_insert(Document::new(buffer)).unwrap();
+    editor.world.mru.push(id);
     id
 }
 

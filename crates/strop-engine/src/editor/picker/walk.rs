@@ -200,7 +200,7 @@ impl Visit {
             self.walk.index.checked_sub(1)
         };
         let Some(index) = next.filter(|&index| index < self.walk.hits.rows.len()) else {
-            editor.message = if forward { "last hit" } else { "first hit" }.into();
+            editor.world.message = if forward { "last hit" } else { "first hit" }.into();
             return false;
         };
         self.walk.index = index;
@@ -247,7 +247,7 @@ impl Visit {
             editor.close_picker();
             if let Source::References { context, .. } = &self.walk.hits.source {
                 if !editor.lsp_context_fresh(context) {
-                    editor.message = "references changed — reopen the list".into();
+                    editor.world.message = "references changed — reopen the list".into();
                     return;
                 }
             }
@@ -263,7 +263,7 @@ impl Visit {
                     }
                 }
                 Err(message) => {
-                    editor.message = message;
+                    editor.world.message = message;
                     return;
                 }
             }
@@ -347,7 +347,7 @@ impl Visit {
         match self.reason {
             Reason::Search(Some(search)) => editor.editing.repeat.last_search = Some(search),
             Reason::Search(None) => {
-                editor.message = "n needs one search term; ]q walks the hits".into();
+                editor.world.message = "n needs one search term; ]q walks the hits".into();
                 return;
             }
             Reason::Location | Reason::Step { .. } => {}

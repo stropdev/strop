@@ -127,7 +127,7 @@ fn reference_steps_cross_projects_and_skip_failed_reads_and_invalid_utf16_places
     let start = e.current();
     let other = tempfile::tempdir().unwrap();
     std::fs::write(other.path().join("last.txt"), "wrong project\n").unwrap();
-    e.cwd = other.path().to_owned();
+    e.world.cwd = other.path().to_owned();
     e.select_root(diag_key(other.path())).unwrap();
     e.feed_text("]q");
     e.wait_io().unwrap();
@@ -139,7 +139,11 @@ fn reference_steps_cross_projects_and_skip_failed_reads_and_invalid_utf16_places
         crate::editor::paint_view::echo_view(&e).unwrap().second,
         Some("readonly — outside workspace (:set noro to edit)")
     );
-    assert_eq!(e.docs.len(), 3, "no missing or stale document admitted");
+    assert_eq!(
+        e.world.docs.len(),
+        3,
+        "no missing or stale document admitted"
+    );
     assert_eq!(e.register(Some('/')).text, "needle");
     e.feed_text("[q");
     e.wait_io().unwrap();
@@ -177,7 +181,7 @@ fn cancelled_or_stale_reference_opens_cannot_split_or_replace_the_diagnostic_wal
             _ => {}
         }
         e.handle_io(event);
-        assert_eq!((e.panes().len(), e.docs.len()), (1, 1), "{failure}");
+        assert_eq!((e.panes().len(), e.world.docs.len()), (1, 1), "{failure}");
         assert_eq!((e.current(), e.head()), (origin, 1));
         e.feed_text("]q");
         assert_eq!((e.head(), e.message()), (2, "hit 2 of 2"), "{failure}");

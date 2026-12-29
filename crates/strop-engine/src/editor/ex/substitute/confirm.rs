@@ -590,7 +590,7 @@ fn finish_confirm(editor: &mut Editor, ending: Ending) {
         }
         editor.clamp_cursor();
     }
-    editor.message = format!(
+    editor.world.message = format!(
         "{} substitution{}",
         confirm.replaced,
         if confirm.replaced == 1 { "" } else { "s" }
@@ -604,7 +604,7 @@ fn stop_failed(editor: &mut Editor, error: String) {
 
 fn stop_changed(editor: &mut Editor) {
     finish_confirm(editor, Ending::Stopped);
-    editor.message = "substitute stopped: the buffer changed".into();
+    editor.world.message = "substitute stopped: the buffer changed".into();
 }
 
 /// One answer: `y` replace, `n` skip, `a` all the rest, `l` this one
@@ -621,7 +621,7 @@ pub(crate) fn feed_confirm(editor: &mut Editor, key: Key) {
         if let Some(confirm) = editor.cmdline.ex.confirm.take() {
             editor.close_step(confirm.step);
         }
-        editor.message = "substitute stopped: the buffer changed".into();
+        editor.world.message = "substitute stopped: the buffer changed".into();
         return;
     }
     if key == Key::Char('y') {

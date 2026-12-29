@@ -39,7 +39,7 @@ impl Editor {
         if !matches!(keys, "o" | "O") {
             self.editing.insert_session.insert_open = None;
         }
-        self.mode = Mode::Insert;
+        self.world.mode = Mode::Insert;
         self.editing.insert_session.insert_keys.origin = None;
         self.editing.insert_session.insert_keys.replaced = None;
         self.editing.insert_session.recording_insert = Some(String::new());
@@ -119,7 +119,7 @@ impl Editor {
             return match key {
                 Key::Char('"') => self.insert_register(None),
                 Key::Char(name) => self.insert_register(Some(name)),
-                _ => self.message = "register insertion needs a register name".into(),
+                _ => self.world.message = "register insertion needs a register name".into(),
             };
         }
         // 0069 D05: a live snippet tabstop session owns Tab/Esc/etc.
@@ -186,7 +186,7 @@ impl Editor {
             Key::CtrlT => crate::editor::insert::keys::insert_shift(self, true),
             Key::CtrlD => crate::editor::insert::keys::insert_shift(self, false),
             Key::CtrlO => crate::editor::insert::keys::insert_one_command(self),
-            Key::CtrlL => self.needs_repaint = true, // desync recovery
+            Key::CtrlL => self.world.needs_repaint = true, // desync recovery
             Key::CtrlX | Key::CtrlA | Key::CtrlSpace | Key::CtrlZ => {}
             Key::Backspace if self.editing.insert_session.insert_keys.replaced.is_some() => {
                 crate::editor::insert::keys::replace_backspace(self)
@@ -211,7 +211,7 @@ impl Editor {
                     return;
                 }
                 self.editing.insert_session.last_insert_replay = self.editing.insert_session.insert_replay.take().unwrap_or_default();
-                self.mode = Mode::Normal;
+                self.world.mode = Mode::Normal;
                 self.editing.insert_session.insert_keys.replaced = None;
                 self.editing.insert_session.insert_keys.origin = None;
                 self.apply_pending_diagnostics();
@@ -412,7 +412,7 @@ mod tests {
     #[test]
     fn dot_repeat_includes_insert_mode_tab() {
         let mut editor = Editor::new(Buffer::from_text("ab\ncd\n"));
-        editor.config = crate::config::Config {
+        editor.world.config = crate::config::Config {
             indent_style: crate::config::IndentStyle::Tabs,
             ..Default::default()
         };

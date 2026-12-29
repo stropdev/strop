@@ -83,7 +83,14 @@ fn dirty_source_search_and_cancelled_replace_preserve_working_context() {
     editor.feed(Key::Enter);
     assert!(!editor.picker_open());
     assert_eq!(
-        editor.docs.get(source).unwrap().buf().text().to_string(),
+        editor
+            .world
+            .docs
+            .get(source)
+            .unwrap()
+            .buf()
+            .text()
+            .to_string(),
         "unsaved disk old\n"
     );
     editor.feed(Key::Esc);
@@ -171,7 +178,7 @@ fn a_source_warning_keeps_results_acceptable() {
         request,
         key: PickerKey {
             picker,
-            cwd: editor.cwd.clone(),
+            cwd: editor.world.cwd.clone(),
         },
     };
     editor.picker.active.as_mut().unwrap().active = Some(ticket.clone());
@@ -230,7 +237,9 @@ fn qualifier_edits_do_not_clear_ranked_results() {
         badge: None,
         text: "src/a.rs:1 · hit".into(),
         payload: Payload::Grep {
-            location: strop_core::workspace::ResourceLocation::local(editor.cwd.join("src/a.rs")),
+            location: strop_core::workspace::ResourceLocation::local(
+                editor.world.cwd.join("src/a.rs"),
+            ),
             line: 1,
             col: 1,
             match_len: 3,

@@ -172,7 +172,7 @@ impl Seed {
             || editor.picker.active.is_some()
             || !editor.lsp_state.servers.is_empty()
             || matches!(editor.git.discovery, Load::Running(_))
-            || editor.docs.iter().any(|(_, document)| {
+            || editor.world.docs.iter().any(|(_, document)| {
                 !matches!(
                     document.source,
                     DocumentSource::File | DocumentSource::Scratch
@@ -183,28 +183,28 @@ impl Seed {
         }
         Ok(Self {
             semantic_version: SEMANTIC_VERSION,
-            documents: editor.docs.seed_with(|document| DocSeed {
+            documents: editor.world.docs.seed_with(|document| DocSeed {
                 buffer: document.buf().seed(),
                 file: matches!(document.source, DocumentSource::File),
                 last_view: document.last_view.clone(),
             }),
-            panes: editor.panes.clone(),
-            mru: editor.mru.clone(),
-            active: editor.active_pane,
-            tabs: editor.tabs.clone(),
-            cwd: editor.cwd.clone(),
-            state_dir: editor.state_dir.clone(),
-            session_policy: editor.session_policy,
-            config: editor.config.clone(),
+            panes: editor.world.panes.clone(),
+            mru: editor.world.mru.clone(),
+            active: editor.world.active_pane,
+            tabs: editor.world.tabs.clone(),
+            cwd: editor.world.cwd.clone(),
+            state_dir: editor.world.state_dir.clone(),
+            session_policy: editor.world.session_policy,
+            config: editor.world.config.clone(),
             theme: Some(editor.view.presentation.theme),
             git: editor.git.context.clone(),
             git_view: editor.git.view,
             git_discovery: editor.git.discovery.clone(),
             worker_ids: editor.scheduler.ids.clone(),
-            focus_epoch: editor.focus_epoch,
+            focus_epoch: editor.world.focus_epoch,
             completion_settings_generation,
-            generation: editor.generation,
-            message: editor.message.clone(),
+            generation: editor.world.generation,
+            message: editor.world.message.clone(),
             recent: editor.recent_files().clone(),
         })
     }
@@ -325,27 +325,27 @@ impl Seed {
             }
         }
         let mut editor = Editor::new_in(Buffer::from_text(""), self.cwd);
-        editor.docs = docs;
-        editor.panes = self.panes;
-        editor.mru = self.mru;
-        editor.active_pane = self.active;
-        editor.tabs = self.tabs;
-        editor.state_dir = self.state_dir;
-        editor.session_policy = self.session_policy;
-        editor.config = self.config;
-        editor.view.presentation.theme = self.theme.unwrap_or(editor.config.theme);
+        editor.world.docs = docs;
+        editor.world.panes = self.panes;
+        editor.world.mru = self.mru;
+        editor.world.active_pane = self.active;
+        editor.world.tabs = self.tabs;
+        editor.world.state_dir = self.state_dir;
+        editor.world.session_policy = self.session_policy;
+        editor.world.config = self.config;
+        editor.view.presentation.theme = self.theme.unwrap_or(editor.world.config.theme);
         editor.git.context = self.git;
         editor.git.view = self.git_view;
         editor.git.discovery = self.git_discovery;
         editor.scheduler.ids = self.worker_ids;
-        editor.focus_epoch = self.focus_epoch;
+        editor.world.focus_epoch = self.focus_epoch;
         editor.completion = crate::editor::completion::CompletionState::from_seed(
             self.completion_settings_generation,
         );
-        editor.generation = self.generation;
-        editor.message = self.message;
+        editor.world.generation = self.generation;
+        editor.world.message = self.message;
         editor.picker.ranking.recent = self.recent;
-        editor.tape = tape;
+        editor.world.tape = tape;
         Ok(editor)
     }
 }
@@ -377,6 +377,7 @@ mod tests {
         );
         let first = editor.current();
         let other = editor
+            .world
             .docs
             .try_insert(Document::new(Buffer::from_text("other")))
             .unwrap();

@@ -33,7 +33,7 @@ impl Editor {
             mode: if self.cmdline.is_open() {
                 "COMMAND"
             } else {
-                self.mode.chip()
+                self.world.mode.chip()
             }
             .to_owned(),
             cursor: self.head(),
@@ -42,11 +42,11 @@ impl Editor {
             selections,
             extra_cursors: self.extra_selections().iter().map(|s| s.head).collect(),
             cmdline: self.cmdline.text().to_owned(),
-            message: self.message.clone(),
-            panes: self.panes.len(),
-            active_pane: self.active_pane,
+            message: self.world.message.clone(),
+            panes: self.world.panes.len(),
+            active_pane: self.world.active_pane,
             layout: self.layout().outline(),
-            tabs: self.tabs.layouts().map(Layout::outline).collect(),
+            tabs: self.world.tabs.layouts().map(Layout::outline).collect(),
             active_tab: tabs::current(self),
             picker: self.picker_open(),
             picker_input: self
@@ -68,6 +68,7 @@ impl Editor {
             registers,
             dirty: self.buf().is_dirty(),
             dirty_buffers: self
+                .world
                 .docs
                 .iter()
                 .filter(|(_, doc)| doc.buf().is_dirty())

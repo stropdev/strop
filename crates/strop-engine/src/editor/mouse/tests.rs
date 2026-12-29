@@ -73,7 +73,7 @@ fn in_insert_a_click_may_sit_after_the_last_glyph() {
     editor.feed_text("i");
     let at = cell(&editor, 0, 1, 9);
     press(&mut editor, at);
-    assert_eq!(editor.mode, Mode::Insert);
+    assert_eq!(editor.world.mode, Mode::Insert);
     assert_eq!(editor.head(), 7);
 }
 
@@ -90,7 +90,7 @@ fn a_click_ends_visual_and_cancels_a_pending_operator() {
     editor.feed_text("v");
     let at = cell(&editor, 0, 0, 6);
     press(&mut editor, at);
-    assert_eq!(editor.mode, Mode::Normal);
+    assert_eq!(editor.world.mode, Mode::Normal);
     assert_eq!(editor.head(), 6);
 }
 
@@ -99,10 +99,10 @@ fn a_click_focuses_the_pane_under_the_pointer() {
     let mut editor = editor("left\nright\n");
     editor.feed_text(":vs<cr>");
     editor.prepare_view(GEOMETRY);
-    let other = 1 - editor.active_pane;
+    let other = 1 - editor.world.active_pane;
     let at = cell(&editor, other, 1, 3);
     press(&mut editor, at);
-    assert_eq!(editor.active_pane, other);
+    assert_eq!(editor.world.active_pane, other);
     assert_eq!(editor.head(), 8);
 }
 
@@ -130,7 +130,7 @@ fn a_drag_selects_from_the_press_to_the_pointer() {
     send(&mut editor, MouseKind::Drag(left), at, 1);
     let at = cell(&editor, 0, 1, 3);
     send(&mut editor, MouseKind::Release(left), at, 1);
-    assert_eq!(editor.mode, Mode::Visual);
+    assert_eq!(editor.world.mode, Mode::Visual);
     assert_eq!((editor.anchor(), editor.head()), (2, 14));
     editor.feed_text("d");
     assert_eq!(editor.buf().text().to_string(), "ala delta\n");
@@ -148,7 +148,7 @@ fn a_drag_past_the_bottom_edge_scrolls_a_line_per_report() {
     send(&mut editor, MouseKind::Drag(left), below, 1);
     send(&mut editor, MouseKind::Drag(left), below, 1);
     assert_eq!(editor.view_top(), 2);
-    assert_eq!(editor.mode, Mode::Visual);
+    assert_eq!(editor.world.mode, Mode::Visual);
     assert_eq!(editor.buf().line_of(editor.head()), rows + 1);
 }
 
@@ -158,10 +158,10 @@ fn double_and_triple_clicks_select_the_word_and_the_line() {
     let at = cell(&editor, 0, 0, 7);
     send(&mut editor, MouseKind::Press(MouseButton::Left), at, 1);
     send(&mut editor, MouseKind::Press(MouseButton::Left), at, 2);
-    assert_eq!(editor.mode, Mode::Visual);
+    assert_eq!(editor.world.mode, Mode::Visual);
     assert_eq!((editor.anchor(), editor.head()), (6, 9));
     send(&mut editor, MouseKind::Press(MouseButton::Left), at, 3);
-    assert_eq!(editor.mode, Mode::VisualLine);
+    assert_eq!(editor.world.mode, Mode::VisualLine);
 }
 
 #[test]
@@ -171,7 +171,7 @@ fn a_right_press_extends_the_selection_to_the_pointer() {
     press(&mut editor, at);
     let at = cell(&editor, 0, 0, 8);
     send(&mut editor, MouseKind::Press(MouseButton::Right), at, 1);
-    assert_eq!(editor.mode, Mode::Visual);
+    assert_eq!(editor.world.mode, Mode::Visual);
     assert_eq!((editor.anchor(), editor.head()), (2, 8));
 }
 
@@ -181,18 +181,18 @@ fn the_wheel_scrolls_the_pane_under_the_pointer_and_the_next_frame_keeps_it() {
     let mut editor = editor(&text);
     editor.feed_text(":vs<cr>");
     editor.prepare_view(GEOMETRY);
-    let active = editor.active_pane;
+    let active = editor.world.active_pane;
     let other = 1 - active;
     let over = cell(&editor, other, 2, 1);
     for _ in 0..2 {
         send(&mut editor, MouseKind::Wheel(Wheel::Down), over, 1);
     }
-    assert_eq!(editor.active_pane, active, "the wheel does not focus");
-    assert_eq!(editor.panes[other].view_top, 6);
-    let head = editor.panes[other].sels.primary().head;
+    assert_eq!(editor.world.active_pane, active, "the wheel does not focus");
+    assert_eq!(editor.world.panes[other].view_top, 6);
+    let head = editor.world.panes[other].sels.primary().head;
     assert_eq!(editor.buf().line_of(head), 6, "the cursor is pulled in");
     editor.prepare_view(GEOMETRY);
-    assert_eq!(editor.panes[other].view_top, 6);
+    assert_eq!(editor.world.panes[other].view_top, 6);
     // the focused pane: the next frame's follow leaves the wheel's top
     let here = cell(&editor, active, 2, 1);
     send(&mut editor, MouseKind::Wheel(Wheel::Down), here, 1);
@@ -369,6 +369,6 @@ fn clicks_and_drags_with_several_cursors() {
     send(&mut editor, MouseKind::Press(left), at, 1);
     let at = cell(&editor, 0, 1, 4);
     send(&mut editor, MouseKind::Drag(left), at, 1);
-    assert_eq!(editor.mode, Mode::Visual);
+    assert_eq!(editor.world.mode, Mode::Visual);
     assert_eq!(editor.sels().count(), 1);
 }

@@ -18,7 +18,7 @@ enum Focus {
 
 impl Editor {
     pub(crate) fn completion_normalize_key(&self, key: Key) -> Key {
-        let document_insert = self.mode == Mode::Insert
+        let document_insert = self.world.mode == Mode::Insert
             && matches!(
                 self.input_owner(),
                 InputOwner::Document
@@ -27,7 +27,7 @@ impl Editor {
                     | InputOwner::BlameCard
             );
         // Normal and Visual in a document: Ctrl-E / Ctrl-Y scroll.
-        let document_keys = self.mode != Mode::Insert
+        let document_keys = self.world.mode != Mode::Insert
             && matches!(
                 self.input_owner(),
                 InputOwner::Document | InputOwner::HunkCard
@@ -256,7 +256,8 @@ impl Editor {
             return;
         }
         let Some(invocation) = invocation.or_else(|| {
-            self.config
+            self.world
+                .config
                 .completion
                 .auto_popup
                 .then_some(Invocation::Automatic)
@@ -370,18 +371,19 @@ impl Editor {
             return;
         };
         if self
+            .world
             .docs
             .get(active.document)
             .is_none_or(|document| document.buf().revision() != active.revision)
         {
             debug_assert!(false, "completion preview revision guard");
-            self.message = "completion preview diverged from its document".into();
+            self.world.message = "completion preview diverged from its document".into();
             return;
         }
         let outcome = self.apply(active.document, active.revision, active.inverse, true);
         if let Err(error) = outcome {
             debug_assert!(false, "completion preview revert failed: {error}");
-            self.message = format!("completion preview revert diverged: {error}");
+            self.world.message = format!("completion preview revert diverged: {error}");
             return;
         }
         // If a server saw the speculative text, restore the exact source before
@@ -455,7 +457,7 @@ impl Editor {
         let generation = match self.scheduler.ids.allocate() {
             Ok(generation) => generation,
             Err(error) => {
-                self.message = error.message;
+                self.world.message = error.message;
                 return;
             }
         };
@@ -565,7 +567,7 @@ impl Editor {
             }) {
             Ok(trigger) => trigger,
             Err(error) => {
-                self.message = format!("completion trigger diverged: {error}");
+                self.world.message = format!("completion trigger diverged: {error}");
                 false
             }
         }

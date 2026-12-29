@@ -97,7 +97,7 @@ fn a_listed_key_does_what_its_command_does() {
             e.buf().text().to_string(),
             e.head(),
             e.panes().len(),
-            e.active_pane,
+            e.world.active_pane,
             crate::editor::tabs::current(e),
             e.picker_open(),
             e.sels().heads(),

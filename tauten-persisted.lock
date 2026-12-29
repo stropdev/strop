@@ -31385,7 +31385,7 @@
       ]
     },
     "strop_engine::editor::trace::seed::Seed": {
-      "sha256": "113b91c8ce7ef952e04c93250924244d21f40878b18fb745d4b32031afe00c93",
+      "sha256": "de4dcf9d32c43ae83e569845cd0bb0d98010f66f0d8799f7c59278ad52c182da",
       "covered_adts": {
         "strop_core::id::DisplayColumn": {
           "kind": "struct",
@@ -31869,9 +31869,9 @@
                 },
                 {
                   "name": "session_policy",
-                  "ty": "session::SessionPolicy",
+                  "ty": "world::SessionPolicy",
                   "adt_paths": [
-                    "strop_engine::session::SessionPolicy"
+                    "strop_engine::world::SessionPolicy"
                   ]
                 },
                 {
@@ -32043,7 +32043,7 @@
             }
           ]
         },
-        "strop_engine::session::SessionPolicy": {
+        "strop_engine::world::SessionPolicy": {
           "kind": "enum",
           "variants": [
             {

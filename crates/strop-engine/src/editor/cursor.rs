@@ -3,7 +3,7 @@
 
 use strop_core::{Range, Replacement};
 
-use super::{Editor, Mode, FLASH_FOR};
+use super::{Editor, FLASH_FOR};
 
 impl Editor {
     /// The primary cursor's byte offset (was the `cursor` field).
@@ -18,18 +18,7 @@ impl Editor {
     /// occurrence seed, a snippet placeholder) keeps its anchor.
     #[inline]
     pub fn set_head(&mut self, pos: impl Into<strop_core::id::ByteOffset>) {
-        self.view_mut().desired_column = None;
-        let pos = pos.into().get();
-        let primary = self.sels().primary();
-        let visual = matches!(
-            self.mode,
-            Mode::Visual | Mode::VisualLine | Mode::VisualBlock
-        );
-        if !visual && primary.anchor == primary.head {
-            self.sels_mut().collapse_primary(pos);
-        } else {
-            self.sels_mut().set_head(pos);
-        }
+        self.world.set_head(pos.into().get());
     }
 
     /// The visual anchor (== head when not in visual mode).
@@ -44,57 +33,29 @@ impl Editor {
     }
 
     pub(crate) fn flash(&mut self, range: Range) {
-        self.view.presentation.flash = Some((range, self.tape.now()));
+        self.view.presentation.flash = Some((range, self.world.tape.now()));
     }
 
     pub fn flash_range(&self) -> Option<Range> {
         self.view.presentation.flash.and_then(|(range, at)| {
-            (self.tape.now().monotonic_ms.saturating_sub(at.monotonic_ms)
+            (self
+                .world
+                .tape
+                .now()
+                .monotonic_ms
+                .saturating_sub(at.monotonic_ms)
                 < FLASH_FOR.as_millis() as u64)
                 .then_some(range)
         })
     }
 
     pub(crate) fn clamp_cursor(&mut self) {
-        let line = self.buf().line_of(self.head());
-        let start = self.buf().line_start(line);
-        let end = self.buf().line_end(line);
-        // Insert types there; charwise Visual selects the line break there
-        let max = if matches!(self.mode, Mode::Insert | Mode::Visual) {
-            end
-        } else {
-            end.max(start + 1) - 1
-        };
-        let pos = self
-            .buf()
-            .clamp_boundary(self.head().clamp(start, max.max(start)));
-        // a composing mark is part of the cell before it (Vim's cursor
-        // never rests on one)
-        let pos = if self.mode == Mode::Insert {
-            pos
-        } else {
-            self.buf().cluster_start(pos)
-        };
-        self.set_head(pos);
+        self.world.clamp_cursor();
     }
 
     /// Clamp one position the way clamp_cursor clamps the primary.
     pub(crate) fn clamp_pos(&self, pos: usize) -> usize {
-        let line = self.buf().line_of(pos);
-        let start = self.buf().line_start(line);
-        let end = self.buf().line_end(line);
-        // Insert types there; charwise Visual selects the line break there
-        let max = if matches!(self.mode, Mode::Insert | Mode::Visual) {
-            end
-        } else {
-            end.max(start + 1) - 1
-        };
-        let pos = self.buf().clamp_boundary(pos.clamp(start, max.max(start)));
-        if self.mode == Mode::Insert {
-            pos
-        } else {
-            self.buf().cluster_start(pos)
-        }
+        self.world.clamp_pos(pos)
     }
 
     /// The charwise-inclusive `[start, end)` byte span a selection
@@ -185,9 +146,9 @@ impl Editor {
         }
         if self.sels().count() > 1 {
             self.sels_mut().collapse_extras();
-            self.message = "1 cursor".into();
+            self.world.message = "1 cursor".into();
         } else if occurrence {
-            self.message = "occurrence selection cleared".into();
+            self.world.message = "occurrence selection cleared".into();
         }
     }
 
@@ -195,7 +156,7 @@ impl Editor {
     /// render loop calls this every frame, so it doubles as the
     /// viewport-height feed for the H/M/L/zz/ctrl-d family.
     pub fn scroll_to_cursor(&mut self, rows: usize) {
-        self.view_rows = rows;
+        self.world.view_rows = rows;
         let line = self.buf().line_of(self.head());
         let lines = self.buf().len_lines();
         self.view_mut().view_top =
@@ -213,7 +174,7 @@ impl Editor {
             .places
             .marks
             .insert(mark, (self.current(), self.head()));
-        self.message = format!("mark {mark} set");
+        self.world.message = format!("mark {mark} set");
     }
 
     /// Where mark `name` points in the current buffer.
@@ -267,7 +228,7 @@ impl Editor {
             .marks
             .iter()
             .filter_map(|(name, (document, offset))| {
-                let doc = self.docs.get(*document)?;
+                let doc = self.world.docs.get(*document)?;
                 let line = doc.buf().line_of(*offset);
                 let text =
                     crate::view::clip::clip_end(doc.buf().line_text(line).trim(), 48).into_owned();
@@ -288,7 +249,7 @@ impl Editor {
                 .map(|offset| (self.current(), offset)),
         };
         match target {
-            Some((buf, offset)) if self.docs.get(buf).is_some() => {
+            Some((buf, offset)) if self.world.docs.get(buf).is_some() => {
                 self.push_jump();
                 if buf != self.current() {
                     self.switch_to_target(buf);
@@ -308,12 +269,12 @@ impl Editor {
                 self.clamp_cursor();
                 self.place_jump_target();
             }
-            Some(_) => self.message = format!("mark {mark} is no longer available"),
+            Some(_) => self.world.message = format!("mark {mark} is no longer available"),
             // a Vim hand that typed `ma` learns the key at the first jump
             None if mark.is_ascii_alphabetic() => {
-                self.message = format!("mark {mark} not set (gm{mark} sets it)")
+                self.world.message = format!("mark {mark} not set (gm{mark} sets it)")
             }
-            None => self.message = format!("mark {mark} not set"),
+            None => self.world.message = format!("mark {mark} not set"),
         }
     }
 }

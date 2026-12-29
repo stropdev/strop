@@ -17,7 +17,7 @@ impl Editor {
         {
             Ok(issued) => issued.id,
             Err(error) => {
-                self.message = error.message;
+                self.world.message = error.message;
                 return;
             }
         };
@@ -201,8 +201,8 @@ impl Editor {
                     target: target.clone(),
                 });
                 match warning {
-                    Some(warning) => self.message = format!("lsp: {warning}"),
-                    None => self.message = format!("lsp: {name} starting"),
+                    Some(warning) => self.world.message = format!("lsp: {warning}"),
+                    None => self.world.message = format!("lsp: {name} starting"),
                 }
                 let transport = self
                     .lsp_state
@@ -284,7 +284,7 @@ impl Editor {
                 if sticky && !first {
                     return;
                 }
-                self.message = match decision {
+                self.world.message = match decision {
                     attach::AttachDecision::NoServer => format!("no language server for {name}"),
                     attach::AttachDecision::TrustRequired { .. } => {
                         format!("lsp: {name} needs :trust for this project — :explain for details")
@@ -311,7 +311,7 @@ impl Editor {
                     }
                 };
                 if let Some(warning) = warning {
-                    self.message = format!("{} — {}", self.message, warning);
+                    self.world.message = format!("{} — {}", self.world.message, warning);
                 }
             }
         }
@@ -399,7 +399,7 @@ mod tests {
     #[test]
     fn a_server_that_is_never_adopted_drops_its_held_events() {
         let mut editor = Editor::new(Buffer::from_text("x\n"));
-        let root = editor.cwd.clone();
+        let root = editor.world.cwd.clone();
         let (lane, events_rx) = crate::editor::events::channel();
         editor.connect_events(crate::editor::events::TestLane::arc(lane));
         let spec = ServerSpec {
@@ -473,7 +473,7 @@ mod tests {
     #[test]
     fn late_ready_and_failed_events_survive_a_full_semantic_lane() {
         let mut editor = Editor::new(Buffer::from_text("x\n"));
-        let root = editor.cwd.clone();
+        let root = editor.world.cwd.clone();
         let spec = ServerSpec {
             name: "rust-analyzer",
             command: "strop-test-no-such-lsp-server",

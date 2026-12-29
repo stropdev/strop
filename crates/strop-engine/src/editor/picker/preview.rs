@@ -86,9 +86,11 @@ impl Editor {
             return false;
         };
         let rope = match source {
-            PreviewSource::Buffer(document) => {
-                self.docs.get(document).map(|doc| doc.buf().snapshot())
-            }
+            PreviewSource::Buffer(document) => self
+                .world
+                .docs
+                .get(document)
+                .map(|doc| doc.buf().snapshot()),
             PreviewSource::Cached(path) => {
                 self.previews().get(&path).map(|entry| entry.rope.clone())
             }
@@ -151,10 +153,10 @@ impl Editor {
     fn preview_plan(&self) -> Option<PreviewPlan> {
         let item = self.picker.active.as_ref()?.picker.current()?;
         let document = |document: strop_core::id::DocumentId, offset: Option<usize>| {
-            let doc = self.docs.get(document)?;
+            let doc = self.world.docs.get(document)?;
             let line =
                 offset.map(|offset| doc.buf().line_of(offset.min(doc.buf().len_bytes())) + 1);
-            let title = document_title(doc, &self.cwd);
+            let title = document_title(doc, &self.world.cwd);
             Some((title, line, PreviewSource::Buffer(document)))
         };
         let (full, focus_line) = match &item.payload {
@@ -162,6 +164,7 @@ impl Editor {
                 return Some(PreviewPlan {
                     resource: None,
                     preview: self
+                        .world
                         .docs
                         .get(*id)
                         .and_then(|_| document(*id, Some(self.buffer_landing(*id)))),
@@ -170,7 +173,7 @@ impl Editor {
             Payload::Jump {
                 document: id,
                 offset,
-            } if self.docs.get(*id).is_some() => {
+            } if self.world.docs.get(*id).is_some() => {
                 return Some(PreviewPlan {
                     resource: None,
                     preview: document(*id, Some(*offset)),
@@ -192,6 +195,7 @@ impl Editor {
         let source = match crate::files::FileTarget::from_location(&full) {
             Err(error) => PreviewSource::Failed(error.to_string()),
             Ok(target) => match self
+                .world
                 .docs
                 .iter()
                 .find(|(_, document)| document.matches_target(&target))
@@ -336,7 +340,7 @@ impl Editor {
             .map_err(|_invalid| "invalid source identity")?;
         let (rope, document, path) = match source {
             PreviewSource::Buffer(id) => {
-                let Some(doc) = self.docs.get(*id) else {
+                let Some(doc) = self.world.docs.get(*id) else {
                     return Err("source closed — refresh Search");
                 };
                 if !doc.matches_target(&target) {
@@ -479,7 +483,7 @@ impl Editor {
         let issued = match self.scheduler.issue(Scope::Session, Class::Read) {
             Ok(issued) => issued,
             Err(error) => {
-                self.message = error.message;
+                self.world.message = error.message;
                 return false;
             }
         };
@@ -507,7 +511,7 @@ impl Editor {
                     location: path.clone(),
                 }),
             },
-            &self.tape,
+            &self.world.tape,
         );
         false
     }

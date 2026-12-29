@@ -116,7 +116,7 @@ fn forced_write_recovers_after_atomic_inode_replacement() {
 
     editor.feed_text(":w!<cr>");
     editor.wait_io().unwrap();
-    assert_eq!(editor.message, "written");
+    assert_eq!(editor.world.message, "written");
     assert_eq!(std::fs::read_to_string(&path).unwrap(), "mine\noriginal\n");
     assert!(!editor.buf().is_dirty());
     assert_eq!(editor.cur().external_change, None);
@@ -175,7 +175,7 @@ fn deleted_on_disk_names_its_own_ways_out_and_allows_write_back() {
 
     editor.feed_text(":w!<cr>");
     editor.wait_io().unwrap();
-    assert_eq!(editor.message, "written");
+    assert_eq!(editor.world.message, "written");
     assert_eq!(std::fs::read_to_string(&path).unwrap(), "mine\noriginal\n");
     assert!(!editor.buf().is_dirty());
     assert_eq!(editor.cur().external_change, None);
@@ -208,7 +208,7 @@ fn background_external_change_records_state_without_hijacking_current_buffer() {
         Some(ExternalChange::Changed)
     );
     assert_eq!(editor.cur().external_change, None);
-    assert_eq!(editor.message, "staying in b");
+    assert_eq!(editor.world.message, "staying in b");
     assert!(echo_view(&editor).unwrap().hints.is_empty());
 
     editor.switch_to(doc_a);

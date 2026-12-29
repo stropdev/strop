@@ -31,7 +31,7 @@ pub(crate) fn surround(editor: &mut Editor, typed: &Command) {
     let command = match crate::editor::normal::bind::bind_command(editor, typed) {
         Ok(bound) => bound.into_owned(),
         Err(message) => {
-            editor.message = message;
+            editor.world.message = message;
             return;
         }
     };
@@ -40,7 +40,7 @@ pub(crate) fn surround(editor: &mut Editor, typed: &Command) {
         Ok(resolutions) => resolutions,
         // a refused query surfaces its error: surround never guesses past one
         Err(error) => {
-            editor.message = error;
+            editor.world.message = error;
             return;
         }
     };
@@ -71,7 +71,7 @@ pub(crate) fn surround(editor: &mut Editor, typed: &Command) {
         });
     }
     if edits.is_empty() {
-        editor.message = "no surrounding pair here".into();
+        editor.world.message = "no surrounding pair here".into();
         return;
     }
     let past_open = matches!(command.target, Target::SurroundAdd { .. });
@@ -85,7 +85,7 @@ pub(crate) fn surround(editor: &mut Editor, typed: &Command) {
 /// delimiter on its own line and indents the body one level.
 pub(crate) fn visual_surround(editor: &mut Editor, key: char) -> bool {
     let (open, close) = wrap(key);
-    let linewise = editor.mode == Mode::VisualLine;
+    let linewise = editor.world.mode == Mode::VisualLine;
     let mut selections = vec![editor.sels().primary()];
     selections.extend_from_slice(editor.extra_selections());
     let mut edits = Vec::with_capacity(2 * selections.len());
@@ -93,7 +93,7 @@ pub(crate) fn visual_surround(editor: &mut Editor, key: char) -> bool {
         if linewise {
             line_edits(editor, *selection, &open, &close, cursor, &mut edits);
         } else {
-            let (start, end) = match editor.mode {
+            let (start, end) = match editor.world.mode {
                 Mode::VisualBlock => match editor.visual_range() {
                     Some(range) => (range.start.get(), range.end.get()),
                     None => continue,
@@ -116,7 +116,7 @@ pub(crate) fn visual_surround(editor: &mut Editor, key: char) -> bool {
             });
         }
     }
-    editor.mode = Mode::Normal;
+    editor.world.mode = Mode::Normal;
     !edits.is_empty() && apply_batch(editor, edits, selections.len(), !linewise)
 }
 
@@ -231,7 +231,7 @@ fn apply_batch(
         .map(|edit| Replacement::new(Range::charwise(edit.start, edit.end), edit.text.clone()))
         .collect();
     if let Err(error) = editor.apply(editor.current(), editor.buf().revision(), edits, false) {
-        editor.message = error.to_string();
+        editor.world.message = error.to_string();
         return false;
     }
     // where each kept edit starts once the whole batch is applied

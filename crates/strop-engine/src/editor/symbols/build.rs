@@ -39,10 +39,10 @@ pub(super) fn record_finish(editor: &Editor, result: &'static str, symbols: usiz
 /// Ask the current document's server. A background build is silent: a
 /// refusal changes no message.
 pub(super) fn start_server(editor: &mut Editor, open: bool) {
-    let silent = (!open).then(|| editor.message.clone());
+    let silent = (!open).then(|| editor.world.message.clone());
     let prepared = editor.lsp_prepare(RequestKind::DocumentSymbols, None);
     if let Some(message) = silent.clone() {
-        editor.message = message;
+        editor.world.message = message;
     }
     let Some((server, prepared)) = prepared else {
         return;
@@ -63,7 +63,7 @@ pub(super) fn start_server(editor: &mut Editor, open: bool) {
     if let Err(error) = editor.lsp_launch(server, prepared) {
         editor.analysis.symbols.store.abandon();
         if silent.is_none() {
-            editor.message = error;
+            editor.world.message = error;
         }
     }
 }
@@ -72,7 +72,7 @@ pub(super) fn start_outline(editor: &mut Editor, document: DocumentId, open: boo
     let (Some(language), Some(location), Some(doc)) = (
         outline_language(editor, document),
         editor.lsp_document_location(document),
-        editor.docs.get(document),
+        editor.world.docs.get(document),
     ) else {
         return;
     };
@@ -85,7 +85,7 @@ pub(super) fn start_outline(editor: &mut Editor, document: DocumentId, open: boo
         Ok(issued) => issued,
         Err(error) => {
             if open {
-                editor.message = error.message;
+                editor.world.message = error.message;
             }
             return;
         }
@@ -115,7 +115,7 @@ pub(super) fn start_outline(editor: &mut Editor, document: DocumentId, open: boo
     record_start(editor, &build);
     let shard = location.local_path().and_then(|path| {
         let port = editor.scheduler.port();
-        let root = port.inventory_root(&editor.cwd)?;
+        let root = port.inventory_root(&editor.world.cwd)?;
         port.disk_shard(&root, path)
     });
     let root = display_root(editor, document).0.to_owned();
@@ -153,7 +153,7 @@ pub(super) fn start_outline(editor: &mut Editor, document: DocumentId, open: boo
         ticket: issued,
         job: crate::effect::Job::Engine(job),
     };
-    editor.scheduler.launch(effect, &editor.tape);
+    editor.scheduler.launch(effect, &editor.world.tape);
 }
 
 /// An outline job ended.
@@ -311,7 +311,7 @@ pub(crate) fn server_reply(
         ticket: issued,
         job: crate::effect::Job::Engine(job),
     };
-    editor.scheduler.launch(effect, &editor.tape);
+    editor.scheduler.launch(effect, &editor.world.tape);
     let error = failed.lock().take();
     if let Some(error) = error {
         editor
@@ -386,18 +386,19 @@ fn settle(
             );
             record_finish(editor, "stale", 0);
             if build.open {
-                editor.message = "document symbols: the buffer changed — press again".into();
+                editor.world.message = "document symbols: the buffer changed — press again".into();
             }
         }
         Delivery::Failed(build) => {
             record_finish(editor, "failed", 0);
             if build.open {
-                editor.message = failure.unwrap_or_else(|| "document symbols cancelled".into());
+                editor.world.message =
+                    failure.unwrap_or_else(|| "document symbols cancelled".into());
             }
         }
         Delivery::Fresh(build, symbols) => {
             record_finish(editor, "fresh", symbols.rows.len());
-            if build.open && !editor.docs.is_empty() && editor.current() == build.document {
+            if build.open && !editor.world.docs.is_empty() && editor.current() == build.document {
                 show(editor, build.producer, symbols);
             }
         }
@@ -407,7 +408,7 @@ fn settle(
 /// Open the picker on one list.
 pub(super) fn show(editor: &mut Editor, producer: Producer, symbols: SymbolList) {
     if symbols.rows.is_empty() {
-        editor.message = "no symbols in this document".into();
+        editor.world.message = "no symbols in this document".into();
         return;
     }
     let mut picker = strop_picker::Picker::new(strop_picker::Kind::Symbols, Vec::new(), false);
@@ -418,7 +419,8 @@ pub(super) fn show(editor: &mut Editor, producer: Producer, symbols: SymbolList)
     glue.ranked_query = Some(String::new());
     editor.set_picker(glue);
     if producer == Producer::Outline {
-        editor.message = "symbols from the syntax tree: no language server serves this file".into();
+        editor.world.message =
+            "symbols from the syntax tree: no language server serves this file".into();
     }
 }
 

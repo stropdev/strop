@@ -153,13 +153,16 @@ impl Editor {
     /// Only registration is pending. The worker owns the manager from the
     /// recursive registration walk through the last poll.
     pub(crate) fn start_notifications(&mut self) {
-        if self.finishing || self.files.notify.subscribing() || self.files.notify.push_coverage() {
+        if self.world.finishing
+            || self.files.notify.subscribing()
+            || self.files.notify.push_coverage()
+        {
             return;
         }
         let id = match self.scheduler.issue(Scope::Session, Class::Read) {
             Ok(ticket) => ticket.id,
             Err(error) => {
-                self.message = error.message;
+                self.world.message = error.message;
                 return;
             }
         };
@@ -173,7 +176,7 @@ impl Editor {
         }
         self.files.notify.queue = queue.clone();
         let report = queue.clone();
-        let scope = ResourceLocation::local(self.cwd.clone());
+        let scope = ResourceLocation::local(self.world.cwd.clone());
         let recorded = scope.clone();
         let local = self.files.filesystem.local().clone();
         let job = EngineJob::worker(
@@ -200,7 +203,7 @@ impl Editor {
     /// so cancel and end the slot here rather than waiting for a drain.
     pub(crate) fn stop_notifications(&mut self) {
         if let Some(id) = self.files.notify.starting.take() {
-            debug_assert!(self.finishing);
+            debug_assert!(self.world.finishing);
             self.scheduler.cancel(id, CancelReason::Shutdown);
             let cancelled = Outcome::<()>::Cancelled(CancelReason::Shutdown);
             self.end_engine_ticket(id, &cancelled);

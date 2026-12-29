@@ -22,7 +22,7 @@ pub(crate) fn buffer_number(id: DocumentId) -> usize {
 
 /// Help, listings and git surfaces are Vim's unlisted buffers.
 pub(crate) fn buffer_listed(editor: &Editor, id: DocumentId) -> bool {
-    editor.docs.get(id).is_some_and(|document| {
+    editor.world.docs.get(id).is_some_and(|document| {
         !matches!(
             document.source,
             DocumentSource::Output { .. }
@@ -39,22 +39,24 @@ pub(crate) fn buffer_listed(editor: &Editor, id: DocumentId) -> bool {
 pub(crate) fn buffer_listing(editor: &Editor, all: bool) -> String {
     let current = editor.current();
     let alternate = editor
+        .world
         .mru
         .iter()
         .copied()
-        .find(|id| *id != current && editor.docs.get(*id).is_some());
+        .find(|id| *id != current && editor.world.docs.get(*id).is_some());
     let mut text = String::new();
-    for (id, document) in editor.docs.iter() {
+    for (id, document) in editor.world.docs.iter() {
         let listed = buffer_listed(editor, id);
         if !listed && !all {
             continue;
         }
         let pane = editor
+            .world
             .panes
             .iter()
             .enumerate()
             .filter(|(_, pane)| pane.doc == id)
-            .max_by_key(|(index, _)| *index == editor.active_pane)
+            .max_by_key(|(index, _)| *index == editor.world.active_pane)
             .map(|(_, pane)| pane);
         let state = if document.buf().readonly { '=' } else { ' ' };
         let row = format!(
@@ -71,7 +73,7 @@ pub(crate) fn buffer_listing(editor: &Editor, all: bool) -> String {
             if pane.is_some() { 'a' } else { 'h' },
             state,
             if document.buf().is_dirty() { '+' } else { ' ' },
-            document.label(&editor.cwd),
+            document.label(&editor.world.cwd),
         );
         // Zero means no window has ever shown this buffer.
         let line = pane
@@ -147,7 +149,7 @@ pub(crate) fn mark_listing(editor: &Editor) -> String {
     names.sort_by_key(|name| (name.is_ascii_uppercase(), *name));
     let current = editor.current();
     let mut row = |name: char, document: DocumentId, offset: usize| {
-        let Some(owner) = editor.docs.get(document) else {
+        let Some(owner) = editor.world.docs.get(document) else {
             return;
         };
         let offset = offset.min(owner.buf().len_bytes());
@@ -155,7 +157,7 @@ pub(crate) fn mark_listing(editor: &Editor) -> String {
         let what = if document == current {
             owner.buf().line_text(line).trim_start().to_owned()
         } else {
-            owner.label(&editor.cwd).into_owned()
+            owner.label(&editor.world.cwd).into_owned()
         };
         text.push_str(&format!(
             " {name} {:>6} {:>4} {what}\n",

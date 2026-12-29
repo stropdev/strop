@@ -173,7 +173,7 @@ fn stale_search_witness_cannot_split_an_existing_or_newly_read_target() {
         assert_eq!(e.view().jumps, history);
         if !open {
             assert_eq!(e.current(), source);
-            assert_eq!(e.docs.len(), 1);
+            assert_eq!(e.world.docs.len(), 1);
         }
     }
 }
@@ -195,7 +195,10 @@ fn missing_directory_and_unreadable_results_do_not_create_a_split() {
         e.feed(Key::Alt('v'));
         e.wait_io().unwrap();
         assert!(!e.message().is_empty(), "{replacement}");
-        assert_eq!((e.panes().len(), e.docs.len(), e.current()), (1, 1, source));
+        assert_eq!(
+            (e.panes().len(), e.world.docs.len(), e.current()),
+            (1, 1, source)
+        );
         if replacement == "missing" {
             e.feed_text(":split target.txt<cr>");
             e.wait_io().unwrap();
@@ -221,7 +224,7 @@ fn late_success_after_cancellation_or_a_focus_change_cannot_split() {
         let panes = e.panes().to_vec();
         e.handle_io(success);
         assert_eq!(e.panes(), panes);
-        assert_eq!(e.docs.len(), 1);
+        assert_eq!(e.world.docs.len(), 1);
     }
 }
 

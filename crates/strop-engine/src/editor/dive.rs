@@ -14,7 +14,7 @@ impl Editor {
         if let Some(sha) = commit {
             self.open_log_at(&sha);
         } else {
-            self.message = "uncommitted line".into();
+            self.world.message = "uncommitted line".into();
         }
     }
 
@@ -77,10 +77,10 @@ impl Editor {
             _ => return,
         };
         let Some(context) = self.git_context().cloned() else {
-            self.message = "not a git repo".into();
+            self.world.message = "not a git repo".into();
             return;
         };
-        self.message = "loading…".into();
+        self.world.message = "loading…".into();
         self.register_dive(DiveKey {
             document: doc,
             repo: context.repo.clone(),

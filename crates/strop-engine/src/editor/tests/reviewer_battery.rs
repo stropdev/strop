@@ -7,7 +7,7 @@ fn i_caret_tilde_s_work() {
     assert_eq!(e.head(), 4);
     let mut e = Editor::new(Buffer::from_text("    let x = 1;\n"));
     e.feed_text("I"); // insert at first non-blank
-    assert_eq!(e.mode, crate::editor::Mode::Insert);
+    assert_eq!(e.world.mode, crate::editor::Mode::Insert);
     assert_eq!(e.head(), 4);
     e.feed(strop_core::frontend_input::Key::Esc);
     // ~ toggles case and advances
@@ -28,7 +28,7 @@ fn rejected_commands_report_and_leave_input_reusable() {
         let mut editor = Editor::new(Buffer::from_text("abc\n"));
         editor.feed_text(keys);
         assert!(
-            !editor.message.is_empty(),
+            !editor.world.message.is_empty(),
             "{keys} must report its rejection"
         );
         assert!(

@@ -13,8 +13,8 @@ impl Editor {
     ) {
         match payload {
             Payload::WorkspaceRoot(root) => match self.select_root(root) {
-                Ok(_) => self.message = "project root selected".into(),
-                Err(error) => self.message = error.to_string(),
+                Ok(_) => self.world.message = "project root selected".into(),
+                Err(error) => self.world.message = error.to_string(),
             },
             Payload::RemoteDirectory(directory) => self.request_target(
                 crate::files::FileTarget::Remote(directory.into()),
@@ -31,35 +31,39 @@ impl Editor {
             // Indentation choices retain a captured source owner and are
             // handled before closing the selector, never against current focus.
             Payload::IndentChoice(_) => {
-                self.message = "indentation choice requires its original selector".into()
+                self.world.message = "indentation choice requires its original selector".into()
             }
             // Theme rows apply through their own selector, never the
             // generic accept path (same owner rule as indentation).
             Payload::ThemeChoice(_) => {
-                self.message = "theme choice requires its original selector".into()
+                self.world.message = "theme choice requires its original selector".into()
             }
-            Payload::Action(_) => self.message = "action choice requires its original list".into(),
+            Payload::Action(_) => {
+                self.world.message = "action choice requires its original list".into()
+            }
             // Branch rows carry the typed filter text for the create
             // row: they are accepted by the branch picker itself.
-            Payload::Branch(_) => self.message = "branch choice requires its original list".into(),
+            Payload::Branch(_) => {
+                self.world.message = "branch choice requires its original list".into()
+            }
             // A project status row (0063 §2): Enter browses the project
             // root as a directory — never a symbol location jump.
             Payload::ProjectStatus(root) => {
                 self.request_open(root, super::super::io::OpenIntent::Browse);
             }
             Payload::File(_) => {
-                self.message = "file choice requires its captured project scope".into()
+                self.world.message = "file choice requires its captured project scope".into()
             }
             Payload::Buffer(i) => {
                 if (i != self.current() || destination != OpenDestination::Current)
-                    && self.docs.get(i).is_some()
+                    && self.world.docs.get(i).is_some()
                 {
                     self.begin_jump_in(destination);
                     self.switch_to(i);
                 }
             }
             Payload::Symbol { .. } => {
-                self.message = "symbol choice requires its original list".into();
+                self.world.message = "symbol choice requires its original list".into();
             }
             Payload::Grep { .. } | Payload::Remote { .. } => {
                 if context.is_some_and(|context| !self.lsp_context_fresh(&context)) {
@@ -69,7 +73,7 @@ impl Editor {
                     Ok((location, intent)) => {
                         self.request_navigation_target(location, intent, destination)
                     }
-                    Err(message) => self.message = message,
+                    Err(message) => self.world.message = message,
                 }
             }
         }

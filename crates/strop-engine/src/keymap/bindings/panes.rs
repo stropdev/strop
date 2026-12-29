@@ -132,7 +132,7 @@ pub(super) const ROWS: &[Binding] = &[
         live: true,
         readonly: true,
         id: "redraw",
-        handler: Handler::Leaf(|e, _| e.needs_repaint = true),
+        handler: Handler::Leaf(|e, _| e.world.needs_repaint = true),
     },
     Binding {
         keys: "ctrl-z",

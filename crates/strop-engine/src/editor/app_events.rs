@@ -16,7 +16,7 @@ impl Editor {
             .scheduler
             .connect(move |delivery| sink.post_blocking(Completion::from(delivery)))
         {
-            self.message = format!("job results unavailable: {}", failure.message);
+            self.world.message = format!("job results unavailable: {}", failure.message);
         }
         self.completion.connect_events(std::sync::Arc::clone(&lane));
         self.files.notify.queue.connect(lane.clone());
@@ -27,7 +27,7 @@ impl Editor {
     /// channel. At EOF a headless script can also finish with a pane intact.
     /// In either case owned jobs still settle, but the view takes no new work.
     pub(super) fn view_is_live(&self) -> bool {
-        !self.should_quit && !self.finishing
+        !self.world.should_quit && !self.world.finishing
     }
 
     /// Route one event to its handler (the per-event halves of the old
@@ -62,7 +62,7 @@ impl Editor {
                 self.after_event(false);
             }
             Request::Quit => {
-                self.should_quit = true;
+                self.world.should_quit = true;
                 self.after_event(false);
             }
             Request::Close => {
@@ -192,7 +192,7 @@ impl Editor {
             .map(|(class, count)| format!("{count}×{class}"))
             .collect::<Vec<_>>()
             .join(", ");
-        self.message = format!("event queue full — refused: {summary}");
+        self.world.message = format!("event queue full — refused: {summary}");
     }
 
     /// Whether the analysis worker (syntax, indent guides, search highlights) owes a result for
@@ -231,7 +231,7 @@ impl Editor {
     /// cancel observational work so shutdown cannot depend on a slow reader.
     #[doc(hidden)]
     pub fn finish_background_work(&mut self) {
-        self.finishing = true;
+        self.world.finishing = true;
         self.lsp_state.attach.enabled = false;
         self.lsp_stop_initializing();
         self.stop_remote_work();

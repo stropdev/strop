@@ -174,7 +174,7 @@ pub(crate) fn insert_one_command(editor: &mut Editor) {
         at_line_end: (editor.head() >= editor.buf().line_end(line)).then_some(line),
         armed: false,
     });
-    editor.mode = Mode::Normal;
+    editor.world.mode = Mode::Normal;
     // stepping back onto the last character keeps the wanted column
     let wanted = editor.view().desired_column;
     editor.clamp_cursor();
@@ -201,11 +201,13 @@ pub(crate) fn resume_insert(editor: &mut Editor) {
     let at_end = one.at_line_end;
     // Vim: `$` (and any motion after it) wants the end of the line
     let wants_end = editor.view().desired_column == Some(DisplayColumn::new(usize::MAX));
-    if editor.mode == Mode::Insert {
+    if editor.world.mode == Mode::Insert {
         editor.editing.insert_session.insert_keys.one_command = None;
         return;
     }
-    if editor.mode != Mode::Normal || !editor.editing.walker.is_ground() || editor.cmdline.is_open()
+    if editor.world.mode != Mode::Normal
+        || !editor.editing.walker.is_ground()
+        || editor.cmdline.is_open()
     {
         return;
     }
@@ -213,7 +215,7 @@ pub(crate) fn resume_insert(editor: &mut Editor) {
     // the command may have moved the caret or edited anywhere: Insert
     // resumes as a new insert, with a fresh origin (vim's Insstart)
     editor.editing.insert_session.insert_keys.origin = None;
-    editor.mode = Mode::Insert;
+    editor.world.mode = Mode::Insert;
     let line = editor.buf().line_of(editor.head());
     let line_end = editor.buf().line_end(line);
     // the cursor stood past the last character of this line, or the

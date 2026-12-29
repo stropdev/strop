@@ -49,6 +49,7 @@ fn collect(e: &mut Editor, query: &str) {
 /// The file names `Space b` would list.
 fn open_files(e: &Editor) -> Vec<String> {
     let mut names: Vec<String> = e
+        .world
         .docs
         .iter()
         .filter_map(|(_, document)| document.buf().path.as_ref())
@@ -79,7 +80,7 @@ fn files_never_visited_close_with_the_collection() {
     assert!(e.collect.collections.is_empty());
     assert_eq!(e.current(), origin);
     assert_eq!(e.head(), pressed_at, "back where Ctrl-O was pressed");
-    assert!(!e.should_quit);
+    assert!(!e.world.should_quit);
 }
 
 #[test]
@@ -127,13 +128,14 @@ fn a_dirty_file_is_never_closed_and_the_close_says_so() {
     keys(&mut e, ":q<cr>");
     assert_eq!(open_files(&e), ["two.txt"]);
     let (_, kept) = e
+        .world
         .docs
         .iter()
         .find(|(_, d)| d.buf().path.as_deref() == Some(paths[1].as_path()))
         .unwrap();
     assert!(kept.buf().is_dirty(), "still dirty, still open");
     assert_eq!(
-        e.message,
+        e.world.message,
         "1 file the collection opened has unsaved changes and stays open"
     );
 }
@@ -219,7 +221,11 @@ fn every_hit_changed_closes_what_the_build_loaded() {
     }
     turn(&mut e, Key::CtrlO);
     e.wait_io().unwrap();
-    assert!(e.message.starts_with("nothing collected"), "{}", e.message);
+    assert!(
+        e.world.message.starts_with("nothing collected"),
+        "{}",
+        e.world.message
+    );
     assert!(open_files(&e).is_empty(), "{:?}", open_files(&e));
 }
 
@@ -230,9 +236,9 @@ fn closing_the_only_buffer_lands_on_a_file_that_stays() {
     // a pristine scratch is replaced by the collection
     let mut e = Editor::new_in(Buffer::from_text(""), dir.path().to_path_buf());
     collect(&mut e, "needle");
-    assert_eq!(e.docs.len(), 4, "the collection and its three files");
+    assert_eq!(e.world.docs.len(), 4, "the collection and its three files");
     keys(&mut e, ":q<cr>");
-    assert!(!e.should_quit, "the editor does not quit");
+    assert!(!e.world.should_quit, "the editor does not quit");
     let landed = e.buf().path.clone().expect("landed on a file");
     let name = landed.file_name().unwrap().to_string_lossy().into_owned();
     assert_eq!(open_files(&e), [name]);

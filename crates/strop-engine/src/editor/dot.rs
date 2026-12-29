@@ -51,12 +51,12 @@ pub(crate) fn repeat(editor: &mut Editor, count: Option<usize>) {
         Some(Change::Put(put)) => put.again(count).run(editor),
         None => {}
     }
-    if change.as_ref().is_some_and(Change::opens_insert) && editor.mode != Mode::Insert {
+    if change.as_ref().is_some_and(Change::opens_insert) && editor.world.mode != Mode::Insert {
         // the change found no target here
         return;
     }
     if let Some(text) = insert {
-        let was_insert = editor.mode == Mode::Insert;
+        let was_insert = editor.world.mode == Mode::Insert;
         if !was_insert && !editor.analysis.resolution.blocked() {
             editor.enter_insert_from("i", None);
         }
@@ -70,6 +70,6 @@ pub(crate) fn repeat(editor: &mut Editor, count: Option<usize>) {
             }
         }
         editor.replay_insert_key(Key::Esc);
-        editor.message = "repeated".into();
+        editor.world.message = "repeated".into();
     }
 }

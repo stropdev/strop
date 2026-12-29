@@ -32,7 +32,7 @@ fn files_walk_and_accept_in_the_focused_documents_selected_root() {
         .doc(editor.current())
         .matches_target(&crate::files::FileTarget::Local(two_file)));
     assert_eq!(
-        editor.cwd, one,
+        editor.world.cwd, one,
         "the editor's process-root binding is intact"
     );
     assert_eq!(std::env::current_dir().unwrap(), process_cwd);
@@ -170,6 +170,6 @@ fn directory_browsing_uses_its_selected_parent_root_without_chdir() {
             project.clone()
         ))
     );
-    assert_eq!(editor.cwd, project);
+    assert_eq!(editor.world.cwd, project);
     assert_eq!(std::env::current_dir().unwrap(), process_cwd);
 }

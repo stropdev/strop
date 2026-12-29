@@ -94,10 +94,10 @@ impl Editor {
         let write = collection
             .place(start, end, text, line_start)
             .ok_or(ExcerptRefusal::Chrome)?;
-        match self.docs.get(write.source) {
+        match self.world.docs.get(write.source) {
             Some(source) if !source.buf().readonly => Ok(Some(write)),
             Some(source) => Err(ExcerptRefusal::ReadonlySource(
-                source.label(&self.cwd).into_owned(),
+                source.label(&self.world.cwd).into_owned(),
             )),
             None => Err(ExcerptRefusal::Chrome),
         }
@@ -147,7 +147,7 @@ impl Editor {
         edits: Vec<Replacement>,
         undo_open: bool,
     ) -> Result<Committed, TransactError> {
-        if self.docs.get(source).is_none() {
+        if self.world.docs.get(source).is_none() {
             return Err(TransactError::NoDocument);
         }
         if !undo_open {
@@ -318,7 +318,7 @@ impl Editor {
                 edits.push(writes[at].1.clone());
                 at += 1;
             }
-            let Some(base) = self.docs.get(source).map(|doc| doc.buf().revision()) else {
+            let Some(base) = self.world.docs.get(source).map(|doc| doc.buf().revision()) else {
                 self.collection_write_failed(document, "a source was closed");
                 return;
             };
@@ -362,6 +362,7 @@ impl Editor {
             !(added
                 && shown > 0
                 && self
+                    .world
                     .docs
                     .get(excerpt.source)
                     .and_then(|source| source.buf().byte_at(excerpt.end - 1))
@@ -375,7 +376,8 @@ impl Editor {
         if let Some(collection) = self.collect.collections.get_mut(&document) {
             collection.rerender = true;
         }
-        self.message = format!("collection: {reason}; the view was reloaded from its sources");
+        self.world.message =
+            format!("collection: {reason}; the view was reloaded from its sources");
     }
 
     /// The view's lease is settled: its text is what the sources say, and
@@ -385,7 +387,7 @@ impl Editor {
             return;
         };
         let rerender = std::mem::take(&mut collection.rerender);
-        let Some(doc) = self.docs.get_mut(document) else {
+        let Some(doc) = self.world.docs.get_mut(document) else {
             return;
         };
         collection.revision = doc.buf().revision();
@@ -432,9 +434,9 @@ impl Editor {
         {
             self.close_step(step);
         }
-        let at = u64::try_from(self.tape.now().unix_seconds).ok();
+        let at = u64::try_from(self.world.tape.now().unix_seconds).ok();
         for source in self.collection_source_documents(document) {
-            if let Some(doc) = self.docs.get_mut(source) {
+            if let Some(doc) = self.world.docs.get_mut(source) {
                 doc.meta().settle_group(at);
             }
         }
@@ -448,12 +450,13 @@ impl Editor {
     pub(crate) fn collection_save(&mut self, close: bool) {
         let mut sources = self.collection_source_documents(self.current());
         sources.retain(|source| {
-            self.docs
+            self.world
+                .docs
                 .get(*source)
                 .is_some_and(|doc| doc.buf().is_dirty())
         });
         if sources.is_empty() {
-            self.message = "collection: no changed files to write".into();
+            self.world.message = "collection: no changed files to write".into();
         } else {
             self.write_documents("collection", sources, None);
         }

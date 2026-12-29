@@ -52,7 +52,7 @@ pub(super) const ROWS: &[ExCommand] = &[
         "narrow the folder to matching names; alone it clears",
         |e, c| {
             if let Err(error) = e.filter_directory(c.arg.to_owned()) {
-                e.message = error;
+                e.world.message = error;
             }
             Ok(())
         },
@@ -101,7 +101,7 @@ pub(super) const ROWS: &[ExCommand] = &[
         "rename the symbol under the cursor",
         |e, c| {
             if c.arg.is_empty() {
-                e.message = ":rename needs a new name".into();
+                e.world.message = ":rename needs a new name".into();
             } else {
                 e.lsp_rename(c.arg);
             }

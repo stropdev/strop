@@ -10,20 +10,25 @@ use crate::world::jumps::{ClosedJump, JumpList};
 use strop_core::id::DocumentId;
 
 pub(super) fn retain(editor: &mut Editor, closed: DocumentId) {
-    let Some(doc) = editor.docs.get(closed) else {
+    let Some(doc) = editor.world.docs.get(closed) else {
         return;
     };
     if !matches!(doc.source, DocumentSource::File | DocumentSource::Remote(_)) {
         return;
     }
     let Some(target) = doc
-        .file_target(&editor.cwd)
+        .file_target(&editor.world.cwd)
         .filter(|t| t.resource_location().is_some())
     else {
         return;
     };
     let buf = doc.buf();
-    for pane in editor.panes.iter_mut().chain(editor.tabs.panes_mut()) {
+    for pane in editor
+        .world
+        .panes
+        .iter_mut()
+        .chain(editor.world.tabs.panes_mut())
+    {
         let jumps = &mut pane.jumps;
         for record in jumps.entries.iter().filter(|r| r.document == closed) {
             if jumps.closed_jump(closed, record.offset).is_some() {
@@ -45,13 +50,18 @@ pub(super) fn retain(editor: &mut Editor, closed: DocumentId) {
 /// An ordinary `:e` of this file must also put its jumps back under
 /// edit remapping, even in a parked tab.
 pub(super) fn rebind(editor: &mut Editor, id: DocumentId) {
-    let Some(doc) = editor.docs.get(id) else {
+    let Some(doc) = editor.world.docs.get(id) else {
         return;
     };
     if !matches!(doc.source, DocumentSource::File | DocumentSource::Remote(_)) {
         return;
     }
-    for pane in editor.panes.iter_mut().chain(editor.tabs.panes_mut()) {
+    for pane in editor
+        .world
+        .panes
+        .iter_mut()
+        .chain(editor.world.tabs.panes_mut())
+    {
         let JumpList {
             entries, closed, ..
         } = &mut pane.jumps;
@@ -95,7 +105,7 @@ pub(super) fn accept(
     offset: usize,
     destination: OpenDestination,
 ) {
-    if editor.docs.get(document).is_some() {
+    if editor.world.docs.get(document).is_some() {
         editor.begin_jump_in(destination);
         editor.jump_land(document, offset);
     } else {
@@ -108,7 +118,7 @@ pub use crate::world::jumps::JumpRequest;
 impl JumpRequest {
     pub(in crate::editor) fn fresh(&self, editor: &Editor, target: &FileTarget) -> bool {
         editor.head() == self.origin
-            && editor.docs.get(self.document).is_none()
+            && editor.world.docs.get(self.document).is_none()
             && target
                 .resource_location()
                 .is_some_and(|location| !editor.files.filesystem.blocks(&location))

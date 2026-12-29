@@ -17,7 +17,7 @@ impl Editor {
         self.completion_refresh_language_owner();
         if self.completion.source.as_ref().is_some_and(|source| {
             !source.binding.matches(self)
-                || self.docs.is_empty()
+                || self.world.docs.is_empty()
                 || self.current() != source.binding.document
         }) {
             if let Some(source) = self.completion.source.take() {
@@ -32,7 +32,8 @@ impl Editor {
                     }
                     Ok(false) => {}
                     Err(error) => {
-                        self.message = format!("completion source retirement diverged: {error}")
+                        self.world.message =
+                            format!("completion source retirement diverged: {error}")
                     }
                 }
             }
@@ -75,7 +76,7 @@ impl Editor {
             Err(refusal) => {
                 self.completion_close(CancelReason::Superseded);
                 if intent.invocation.manual() {
-                    self.message = refusal.to_string();
+                    self.world.message = refusal.to_string();
                 }
                 return;
             }
@@ -88,7 +89,7 @@ impl Editor {
         if intent.invocation == Invocation::Automatic
             && !triggered
             && context.primary().is_none_or(|target| {
-                self.docs.get(target.source).is_none_or(|source| {
+                self.world.docs.get(target.source).is_none_or(|source| {
                     source
                         .buf()
                         .text()
@@ -120,13 +121,13 @@ impl Editor {
             .filter(|key| matches!(key, super::model::CandidateKey::Word(_)) || cache.is_some());
         self.completion_close(CancelReason::Superseded);
         if let Err(failure) = self.completion_worker() {
-            self.message = failure.message;
+            self.world.message = failure.message;
             return;
         }
         let request = match self.scheduler.ids.allocate() {
             Ok(request) => request,
             Err(error) => {
-                self.message = error.message;
+                self.world.message = error.message;
                 return;
             }
         };
@@ -143,7 +144,7 @@ impl Editor {
             let generation = match self.scheduler.ids.allocate() {
                 Ok(generation) => generation,
                 Err(error) => {
-                    self.message = error.message;
+                    self.world.message = error.message;
                     return;
                 }
             };
@@ -156,10 +157,10 @@ impl Editor {
             }
         }
         if session.query.context.invocation.words() {
-            match work_ticket(&mut self.scheduler, &self.tape, "completion.words") {
+            match work_ticket(&mut self.scheduler, &self.world.tape, "completion.words") {
                 Ok(ticket) => session.words_ticket = Some(ticket),
                 Err(error) => {
-                    self.message = error;
+                    self.world.message = error;
                     return;
                 }
             }
@@ -193,7 +194,7 @@ impl Editor {
     }
 
     pub(super) fn completion_query_worker(&mut self) {
-        let calls: &dyn crate::effect::Calls = &*self.tape;
+        let calls: &dyn crate::effect::Calls = &*self.world.tape;
         let Some(session) = &mut self.completion.session else {
             return;
         };

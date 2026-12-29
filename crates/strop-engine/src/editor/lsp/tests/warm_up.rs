@@ -263,7 +263,10 @@ fn warm_completion_records_no_server_status_row() {
         layers: Vec::new(),
     });
     // The transient status line keeps its exact behavior.
-    assert_eq!(editor.message, "no language server for nosuchlanguage");
+    assert_eq!(
+        editor.world.message,
+        "no language server for nosuchlanguage"
+    );
     let glue = editor.picker.active.as_ref().unwrap();
     assert_eq!(glue.project_statuses.len(), 1);
     assert_eq!(glue.project_statuses[0].0, root);

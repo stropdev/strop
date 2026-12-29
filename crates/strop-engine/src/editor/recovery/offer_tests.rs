@@ -28,7 +28,7 @@ impl Fixture {
     /// A started session: the earlier session's drafts are read first.
     fn session(&self) -> Editor {
         let mut editor = Editor::new_in(Buffer::from_text(""), self.cwd.clone());
-        editor.state_dir = Some(self.state.clone());
+        editor.world.state_dir = Some(self.state.clone());
         editor.recovery_read_prior();
         editor.wait_io().unwrap();
         editor
@@ -262,14 +262,14 @@ fn offer_age_and_comparison_replay_after_the_checkpoint_is_gone() {
     let mut source = Buffer::from_text("alpha\n");
     source.path = Some(file);
     let mut e = Editor::new_in(source, fixture.cwd.clone());
-    e.state_dir = Some(fixture.state.clone());
-    e.tape = std::rc::Rc::new(Tape::fixture(|operation, _| match operation {
+    e.world.state_dir = Some(fixture.state.clone());
+    e.world.tape = std::rc::Rc::new(Tape::fixture(|operation, _| match operation {
         "analysis.start" => Ok(serde_json::json!({"Ok":null})),
         _ => Err(std::io::Error::other(format!(
             "unexpected observation: {operation}"
         ))),
     }));
-    e.tape.seed(&Seed::capture(&e).unwrap()).unwrap();
+    e.world.tape.seed(&Seed::capture(&e).unwrap()).unwrap();
     let tick = Tick {
         monotonic_ms: 1,
         unix_seconds: i64::try_from(stored.header.captured_ms / 1000).unwrap() + 180,
@@ -327,8 +327,8 @@ fn offer_age_and_comparison_replay_after_the_checkpoint_is_gone() {
             removed: 1
         }
     );
-    e.tape.finish().unwrap();
-    let nodes = e.tape.fixture_nodes();
+    e.world.tape.finish().unwrap();
+    let nodes = e.world.tape.fixture_nodes();
     drop(fixture);
     let replay = replay_nodes(nodes).unwrap();
     assert_eq!(replay.recovery_offer(), Some(offered));
@@ -342,7 +342,7 @@ fn the_startup_read_can_land_after_the_session_closed() {
     let fixture = fixture();
     let file = fixture.crashed_draft();
     let mut editor = Editor::new_in(Buffer::from_text(""), fixture.cwd.clone());
-    editor.state_dir = Some(fixture.state.clone());
+    editor.world.state_dir = Some(fixture.state.clone());
     editor.recovery_read_prior();
     editor.feed_text(":q\r");
     assert!(editor.should_quit());

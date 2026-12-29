@@ -15,7 +15,7 @@ fn closed_local() -> (tempfile::TempDir, Editor, DocumentId) {
     e.push_jump();
     e.switch_to(origin);
     e.feed_text(":bd file.txt<cr>");
-    assert!(e.docs.get(closed).is_none());
+    assert!(e.world.docs.get(closed).is_none());
     assert_eq!(e.current(), origin);
     (root, e, closed)
 }
@@ -86,7 +86,7 @@ fn a_missing_jump_never_opens_an_empty_document_or_splits() {
     e.feed(Key::Alt('s'));
     e.wait_io().unwrap();
     assert_eq!(e.panes(), &[original]);
-    assert_eq!(e.docs.len(), 1);
+    assert_eq!(e.world.docs.len(), 1);
 }
 
 #[test]
@@ -133,7 +133,7 @@ fn a_closed_remote_jump_keeps_its_endpoint_and_readonly_policy() {
         remote::deliver(&mut e, stale, "stale\n");
         assert_eq!(e.current(), origin);
         assert_eq!(e.view().jumps, before);
-        assert_eq!(e.docs.len(), 1);
+        assert_eq!(e.world.docs.len(), 1);
     }
     e.feed(Key::CtrlO);
     let ticket = remote::ticket(&e);
@@ -164,7 +164,7 @@ fn stale_split_cannot_take_focus_and_a_successful_one_keeps_the_source() {
     remote::deliver(&mut e, stale, "wrong\n");
     assert_eq!(e.view().jumps, history);
     assert_eq!(e.panes().len(), 1);
-    assert_eq!(e.docs.len(), 1);
+    assert_eq!(e.world.docs.len(), 1);
     e.accept_jump(closed, 6, OpenDestination::Right);
     let ticket = remote::ticket(&e);
     remote::deliver(&mut e, ticket, "first\nsecond\n");

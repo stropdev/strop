@@ -9,7 +9,7 @@ impl Editor {
             || !self.files.io.store_attempts.is_empty()
             || matches!(self.lsp_state.after_format.as_ref(),
                 Some(crate::editor::lsp::state::AfterFormat::Save { document, .. })
-                    if self.docs.get(*document).is_some_and(|doc| matches!(doc.source, crate::editor::document::DocumentSource::File)))
+                    if self.world.docs.get(*document).is_some_and(|doc| matches!(doc.source, crate::editor::document::DocumentSource::File)))
     }
 
     pub(crate) fn request_save(&mut self, target: Option<PathBuf>, force: bool, close: bool) {
@@ -20,7 +20,7 @@ impl Editor {
         // auto_format (helix parity): a plain `:w` formats through the
         // language server first; the save chains on the reply. A
         // formatter failure or refusal never holds the save hostage.
-        if self.config.auto_format && target.is_none() && self.lsp_format_available() {
+        if self.world.config.auto_format && target.is_none() && self.lsp_format_available() {
             let before = self.lsp_state.navigation;
             self.lsp_format();
             if let Some(request) = self
@@ -50,7 +50,7 @@ impl Editor {
         match self.admit_document_save(document, target, force, close) {
             Ok(_) => true,
             Err(reason) => {
-                self.message = reason;
+                self.world.message = reason;
                 false
             }
         }
@@ -69,7 +69,7 @@ impl Editor {
             self.files
                 .filesystem
                 .blocks(&strop_core::workspace::ResourceLocation::local(
-                    self.cwd.join(target),
+                    self.world.cwd.join(target),
                 ))
         } else {
             self.filesystem_blocks_document(document)
@@ -81,6 +81,7 @@ impl Editor {
             );
         }
         if self
+            .world
             .docs
             .get(document)
             .is_some_and(|doc| doc.directory_metadata_ref().is_some())
@@ -93,7 +94,7 @@ impl Editor {
             }
             return Err(crate::editor::filesystem::draft::OVER_LIMIT.into());
         }
-        if self.docs.get(document).is_some_and(|doc| {
+        if self.world.docs.get(document).is_some_and(|doc| {
             matches!(
                 doc.source,
                 crate::editor::document::DocumentSource::Remote(_)
@@ -126,11 +127,11 @@ impl Editor {
         if self.files.io.store_attempts.contains_key(&document) {
             return self.request_store_verification(document).map(Some);
         }
-        let Some(buffer) = self.docs.get(document).map(|doc| doc.buf()) else {
+        let Some(buffer) = self.world.docs.get(document).map(|doc| doc.buf()) else {
             return Err("write refused: source buffer closed".into());
         };
         let revision = buffer.revision();
-        let target = target.map(|path| self.cwd.join(path));
+        let target = target.map(|path| self.world.cwd.join(path));
         let work = match buffer.prepare_save(target.clone(), force) {
             Ok(work) => work,
             Err(error) => {
@@ -167,7 +168,7 @@ impl Editor {
                 return Err(error.message);
             }
         };
-        let focus = self.focus_epoch;
+        let focus = self.world.focus_epoch;
         let ticket = Ticket {
             request,
             key: SaveKey {
@@ -179,7 +180,7 @@ impl Editor {
                 force,
             },
         };
-        self.message = "saving".into();
+        self.world.message = "saving".into();
         self.register_save_ticket(&ticket);
         let tx = self.files.io.tx.clone();
         // Store protects the same native Trash destinations as folder edits.
@@ -194,7 +195,7 @@ impl Editor {
             // no process state. (`:cd` makes such names absolute first.)
             // `origin` stays untouched — save acceptance keys on it.
             if !plan.target.is_absolute() {
-                plan.target = self.cwd.join(&plan.target);
+                plan.target = self.world.cwd.join(&plan.target);
             }
             plan
         };
@@ -239,13 +240,13 @@ impl Editor {
             key: SaveKey {
                 document,
                 revision: attempt.revision,
-                focus: self.focus_epoch,
+                focus: self.world.focus_epoch,
                 close: attempt.close,
                 target: Some(attempt.target.clone()),
                 force: attempt.force,
             },
         };
-        self.message = "verifying the unconfirmed write; nothing rewrites".into();
+        self.world.message = "verifying the unconfirmed write; nothing rewrites".into();
         self.register_save_ticket(&ticket);
         let tx = self.files.io.tx.clone();
         let local = self.files.filesystem.local().clone();
@@ -290,8 +291,8 @@ impl Editor {
     /// retires the saved revision.
     pub(super) fn accept_store_receipt(&mut self, key: &SaveKey, receipt: SaveReceipt) {
         self.resolve_save_feedback(key.document, false);
-        let Some(document) = self.docs.get_mut(key.document) else {
-            self.message = "snapshot written; source buffer closed".into();
+        let Some(document) = self.world.docs.get_mut(key.document) else {
+            self.world.message = "snapshot written; source buffer closed".into();
             return;
         };
         let previous_path = document.buf().path.clone();
@@ -311,11 +312,11 @@ impl Editor {
             // a first save or :saveas may change the language row
             self.resolve_indent_for(key.document);
             self.lsp_close_document(key.document);
-            if !self.docs.is_empty() && self.current() == key.document {
+            if !self.world.docs.is_empty() && self.current() == key.document {
                 self.lsp_attach_document(self.current());
             }
         }
-        self.message = if saved {
+        self.world.message = if saved {
             "written"
         } else {
             "snapshot written; newer edits remain unsaved"
@@ -325,9 +326,9 @@ impl Editor {
         self.recovery_note_saved();
         if saved
             && key.close
-            && !self.docs.is_empty()
+            && !self.world.docs.is_empty()
             && self.current() == key.document
-            && self.focus_epoch == key.focus
+            && self.world.focus_epoch == key.focus
         {
             self.close_pane_or_buffer(false);
         }
@@ -399,7 +400,7 @@ impl Editor {
             }
             Outcome::Success(SaveOutcome::Conflict { change, detail }) => {
                 let reason = format!("write failed: {detail}");
-                if let Some(doc) = self.docs.get_mut(key.document) {
+                if let Some(doc) = self.world.docs.get_mut(key.document) {
                     doc.external_change = Some(change);
                 }
                 self.note_save_failure(
@@ -479,12 +480,12 @@ impl Editor {
         if self.finish_batch_write(request, Some(reason)) {
             return;
         }
-        let Some(doc) = self.docs.get(document) else {
-            self.message = reason.to_owned();
+        let Some(doc) = self.world.docs.get(document) else {
+            self.world.message = reason.to_owned();
             return;
         };
-        let label = doc.label(&self.cwd).into_owned();
-        let current = !self.docs.is_empty() && self.current() == document;
+        let label = doc.label(&self.world.cwd).into_owned();
+        let current = !self.world.docs.is_empty() && self.current() == document;
         let mut notice = crate::editor::feedback::Notice::disk_change(&label, change, current);
         if let Some(warning) = warning {
             notice
@@ -506,10 +507,11 @@ impl Editor {
             return;
         }
         if let Err(reason) = result {
-            self.message = reason;
+            self.world.message = reason;
         }
         if let Some(warning) = warning {
-            self.message
+            self.world
+                .message
                 .push_str(&format!(" — format warning: {warning}"));
         }
     }

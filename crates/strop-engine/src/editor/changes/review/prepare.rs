@@ -91,11 +91,11 @@ impl Editor {
             return;
         };
         let Some(context) = glue.search.as_ref() else {
-            self.message = "Search has no captured scope".into();
+            self.world.message = "Search has no captured scope".into();
             return;
         };
         if context.scope.root.filesystem != strop_core::workspace::Filesystem::Local {
-            self.message = "SSH Search is read-only; With and Review are unavailable".into();
+            self.world.message = "SSH Search is read-only; With and Review are unavailable".into();
             return;
         }
         if glue.partial_coverage
@@ -103,7 +103,7 @@ impl Editor {
             || glue.rank_pending.is_some()
             || glue.picker.error.is_some()
         {
-            self.message =
+            self.world.message =
                 "Search dataset is incomplete; finish or refresh it before Review".into();
             return;
         }
@@ -117,23 +117,23 @@ impl Editor {
         });
         let target = match target.as_ref().map(|plan| plan.replacement_target()) {
             None => {
-                self.message = "Review needs a content search expression".into();
+                self.world.message = "Review needs a content search expression".into();
                 return;
             }
             Some(strop_picker::query::ReplacementTarget::Single(regex)) => Some(regex),
             Some(strop_picker::query::ReplacementTarget::Ambiguous(count)) => {
-                self.message = format!(
+                self.world.message = format!(
                     "With needs exactly one positive term to replace — this query has {count}"
                 );
                 return;
             }
             Some(strop_picker::query::ReplacementTarget::Missing) => {
-                self.message = "With needs a positive term to replace".into();
+                self.world.message = "With needs a positive term to replace".into();
                 return;
             }
         };
         if glue.picker.rows.len() <= glue.picker.excluded_count() {
-            self.message = "Review has no included matches".into();
+            self.world.message = "Review has no included matches".into();
             return;
         }
         let stamp = context.stamp;
@@ -142,6 +142,7 @@ impl Editor {
         let workset = glue.picker.workset_snapshot();
         let replacement: Arc<str> = glue.picker.replace_input.text().into();
         let snapshots: Vec<_> = self
+            .world
             .docs
             .iter()
             .filter_map(|(document, doc)| {
@@ -151,7 +152,7 @@ impl Editor {
                 Some(Snapshot {
                     document,
                     revision: doc.buf().revision(),
-                    path: self.cwd.join(doc.buf().path.as_ref()?),
+                    path: self.world.cwd.join(doc.buf().path.as_ref()?),
                     identity: doc.buf().file_identity().map(ToOwned::to_owned),
                     text: doc.buf().text().clone(),
                     readonly: doc.buf().readonly,
@@ -168,7 +169,7 @@ impl Editor {
         {
             Ok(issued) => issued,
             Err(error) => {
-                self.message = error.message;
+                self.world.message = error.message;
                 return;
             }
         };
@@ -187,9 +188,9 @@ impl Editor {
         self.collect.review.preparing = Some(Preparation {
             ticket: ticket.clone(),
             focus_ready: true,
-            focus_epoch: self.focus_epoch,
+            focus_epoch: self.world.focus_epoch,
         });
-        self.message = "preparing replacement review".into();
+        self.world.message = "preparing replacement review".into();
         let input = Input {
             scope,
             catalog,
@@ -223,7 +224,7 @@ impl Editor {
             ticket: issued,
             job: crate::effect::Job::Engine(job),
         };
-        self.scheduler.launch(effect, &self.tape);
+        self.scheduler.launch(effect, &self.world.tape);
     }
 
     pub(crate) fn cancel_review_preparation(&mut self) {
@@ -252,7 +253,9 @@ impl Editor {
             return;
         }
         let focus = self.collect.review.preparing.take().is_some_and(|pending| {
-            pending.focus_ready && pending.focus_epoch == self.focus_epoch && !self.picker_open()
+            pending.focus_ready
+                && pending.focus_epoch == self.world.focus_epoch
+                && !self.picker_open()
         });
         let key = completion.ticket.key;
         if self.search_stamp(key.stamp.session) != Some(key.stamp)
@@ -263,11 +266,11 @@ impl Editor {
         let prepared = match completion.outcome {
             Outcome::Success(prepared) => prepared,
             Outcome::Cancelled(_) => {
-                self.message = "replacement review cancelled".into();
+                self.world.message = "replacement review cancelled".into();
                 return;
             }
             Outcome::Failed { failure, .. } => {
-                self.message = format!("replacement review failed: {}", failure.message);
+                self.world.message = format!("replacement review failed: {}", failure.message);
                 return;
             }
         };
@@ -280,7 +283,7 @@ impl Editor {
         for target in prepared.targets {
             let document = match target.source {
                 Source::Existing { document, revision } => {
-                    if self.docs.get(document).is_none_or(|doc| {
+                    if self.world.docs.get(document).is_none_or(|doc| {
                         doc.buf().revision() != revision
                             || doc.buf().readonly
                             || !doc.matches_target(&FileTarget::Local(target.location.path.clone()))
@@ -295,6 +298,7 @@ impl Editor {
                 }
                 Source::Loaded(opened) => {
                     if self
+                        .world
                         .docs
                         .iter()
                         .any(|(_, doc)| doc.matches_target(&opened.canonical))
@@ -315,8 +319,8 @@ impl Editor {
                             continue;
                         }
                     };
-                    self.mru.push(id);
-                    self.generation += 1;
+                    self.world.mru.push(id);
+                    self.world.generation += 1;
                     self.resolve_indent_for(id);
                     id
                 }

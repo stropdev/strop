@@ -338,7 +338,7 @@ impl Editor {
         {
             Ok(issued) => issued.id,
             Err(error) => {
-                self.message = error.message;
+                self.world.message = error.message;
                 return;
             }
         };
@@ -357,7 +357,7 @@ impl Editor {
         left: usize,
         width: usize,
     ) -> Option<AnalysisKey> {
-        let doc = self.docs.get(document)?;
+        let doc = self.world.docs.get(document)?;
         let guides = matches!(
             doc.source,
             DocumentSource::File | DocumentSource::Scratch | DocumentSource::Remote(_)
@@ -416,7 +416,7 @@ impl Editor {
         let Some(key) = self.analysis_key(document, first, last, left, width) else {
             return false;
         };
-        self.finishing || self.exact_entry(&key).is_none()
+        self.world.finishing || self.exact_entry(&key).is_none()
     }
 
     /// The 0066 interim frame: previously accepted syntax, mapped
@@ -427,7 +427,7 @@ impl Editor {
             AnalysisTarget::Document(document) => *document,
             AnalysisTarget::Preview(_) => return None,
         };
-        let doc = self.docs.get(document)?;
+        let doc = self.world.docs.get(document)?;
         let presentation = self.analysis.presentations.get(&key.target)?;
         if presentation.mapped_revision() != doc.buf().revision() {
             return None; // an edit this presentation never saw
@@ -450,7 +450,7 @@ impl Editor {
         left: usize,
         width: usize,
     ) -> Option<Arc<FrameAnalysis>> {
-        if self.finishing {
+        if self.world.finishing {
             return None;
         }
         let key = self.analysis_key(document, first, last, left, width)?;
@@ -468,7 +468,7 @@ impl Editor {
         left: usize,
         width: usize,
     ) -> Option<Arc<FrameAnalysis>> {
-        if self.finishing {
+        if self.world.finishing {
             return None;
         }
         let key = self.analysis_key(document, first, last, left, width)?;
@@ -490,7 +490,7 @@ impl Editor {
             }
             return interim;
         }
-        let rope = self.docs.get(document)?.buf().snapshot();
+        let rope = self.world.docs.get(document)?.buf().snapshot();
         self.request_analysis(key, rope);
         interim
     }
@@ -503,7 +503,7 @@ impl Editor {
         last: usize,
         width: usize,
     ) -> Option<Arc<FrameAnalysis>> {
-        if self.finishing {
+        if self.world.finishing {
             return None;
         }
         let entry = self.view.previews.get(path)?;
@@ -540,7 +540,7 @@ impl Editor {
         last: usize,
         width: usize,
     ) -> Option<Arc<FrameAnalysis>> {
-        if self.finishing {
+        if self.world.finishing {
             return None;
         }
         let entry = self.view.previews.get(path)?;
@@ -600,7 +600,7 @@ impl Editor {
 
     fn request_analysis(&mut self, key: AnalysisKey, rope: ropey::Rope) {
         if let Err(error) = self.start_analysis() {
-            self.message = format!("analysis: {error}");
+            self.world.message = format!("analysis: {error}");
             self.analysis.remember(key, None);
             return;
         }
@@ -610,7 +610,7 @@ impl Editor {
         {
             Ok(issued) => issued,
             Err(error) => {
-                self.message = error.message;
+                self.world.message = error.message;
                 return;
             }
         };
@@ -651,7 +651,7 @@ impl Editor {
             ticket: issued,
             job: crate::effect::Job::Engine(job),
         };
-        self.scheduler.launch(effect, &self.tape);
+        self.scheduler.launch(effect, &self.world.tape);
     }
 
     /// A display worker's one answer ends its table ticket first, whoever
@@ -681,12 +681,12 @@ impl Editor {
             self.analysis.trees.insert(*document, tree);
         }
         if let AnalysisTarget::Document(document) = key.target {
-            if let Some(document) = self.docs.get_mut(document) {
+            if let Some(document) = self.world.docs.get_mut(document) {
                 if !document
                     .meta()
                     .install_line_layouts(key.revision, &frame.layouts)
                 {
-                    self.message = "invalid layout publication".into();
+                    self.world.message = "invalid layout publication".into();
                     return None;
                 }
             }
@@ -744,6 +744,7 @@ impl Editor {
         }
         let current = match &key.target {
             AnalysisTarget::Document(document) => self
+                .world
                 .docs
                 .get(*document)
                 .is_some_and(|document| document.buf().revision() == key.revision),
@@ -765,7 +766,7 @@ impl Editor {
                 Some(frame)
             }
             Outcome::Failed { failure, .. } => {
-                self.message = format!("analysis: {}", failure.message);
+                self.world.message = format!("analysis: {}", failure.message);
                 if let AnalysisTarget::Document(_) = key.target {
                     if let Some(presentation) = self.analysis.presentations.get_mut(&key.target) {
                         presentation.fail(&key);

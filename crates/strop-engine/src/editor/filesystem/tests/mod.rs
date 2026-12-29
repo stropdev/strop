@@ -31,7 +31,7 @@ pub(super) fn folder_at(editor: &mut Editor, folder: &std::path::Path, name: &st
         .directory()
         .unwrap()
         .line_for(&ResourceLocation::local(folder.join(name)))
-        .unwrap_or_else(|| panic!("{name} is not listed; message: {:?}", editor.message));
+        .unwrap_or_else(|| panic!("{name} is not listed; message: {:?}", editor.world.message));
     editor.set_head(editor.buf().line_start(line.get()));
 }
 /// Rename `from` to `to` in `folder` and `:w`: the confirm buffer opens
@@ -43,7 +43,7 @@ pub(super) fn rename(editor: &mut Editor, folder: &std::path::Path, from: &str, 
     assert!(
         editor.files.filesystem.pending.is_some(),
         "no confirm buffer; message: {:?}",
-        editor.message
+        editor.world.message
     );
 }
 
@@ -177,13 +177,13 @@ fn a_folder_copy_lands_beside_its_source_without_changing_ex_open_scope() {
     command(&mut editor, "y");
     assert_eq!(
         std::fs::read(nested.join("sibling.txt"))
-            .unwrap_or_else(|error| { panic!("{error}; message: {:?}", editor.message) }),
+            .unwrap_or_else(|error| { panic!("{error}; message: {:?}", editor.world.message) }),
         b"source\n"
     );
     assert!(!root.path().join("sibling.txt").exists());
     command(&mut editor, ":e root.txt<cr>");
     assert_eq!(editor.buf().text().to_string(), "workspace\n");
-    assert_eq!(editor.cwd, root.path());
+    assert_eq!(editor.world.cwd, root.path());
 }
 
 #[test]
@@ -197,7 +197,7 @@ fn a_copy_of_a_file_with_unsaved_changes_is_refused() {
     command(&mut editor, ":w<cr>");
     assert!(editor.files.filesystem.pending.is_none());
     assert_eq!(
-        editor.message,
+        editor.world.message,
         "main.rs has unsaved changes; write it first"
     );
     assert!(!root.path().join("copy.rs").exists());
@@ -241,7 +241,7 @@ fn the_cursor_tracks_the_original_entry_across_name_reuse() {
         editor.buf().file_identity(),
         Some(root.path().join("b.txt").as_path()),
         "message: {:?}",
-        editor.message
+        editor.world.message
     );
     assert_eq!(editor.buf().text().to_string(), "selected\n");
 }
@@ -286,7 +286,7 @@ fn committed_rename_retires_completion_candidates_for_the_old_name() {
     assert!(
         editor.apply_filesystem_review(),
         "message: {:?}",
-        editor.message
+        editor.world.message
     );
     editor.switch_to(document);
     editor.feed_text(":e orig");
@@ -298,7 +298,7 @@ fn committed_rename_retires_completion_candidates_for_the_old_name() {
             .unwrap()
             .id,
         key: RemoteCompletionKey {
-            focus: editor.focus_epoch,
+            focus: editor.world.focus_epoch,
             document,
             revision: editor.buf().revision(),
             text: prompt.clone(),
@@ -356,7 +356,7 @@ fn a_nested_new_name_creates_every_parent_on_write() {
         ""
     );
     assert_eq!(editor.buf().text().to_string(), "one/\nkeep.txt\n");
-    assert_eq!(editor.message, "3 changes applied");
+    assert_eq!(editor.world.message, "3 changes applied");
 }
 
 #[test]
@@ -376,7 +376,7 @@ fn dirty_file_rename_preserves_document_undo_and_writes_the_new_name() {
         editor.buf().file_identity(),
         Some(new.as_path()),
         "message: {:?}",
-        editor.message
+        editor.world.message
     );
     command(&mut editor, ":w<cr>");
     assert!(!old.exists());
@@ -407,7 +407,7 @@ fn directory_move_keeps_dirty_descendants_and_their_document_ids() {
         (first, "a.txt", "one A\n"),
         (second, "sub/b.txt", "two B\n"),
     ] {
-        let entry = editor.docs.get(document).unwrap();
+        let entry = editor.world.docs.get(document).unwrap();
         assert!(entry.buf().is_dirty());
         assert_eq!(
             entry.buf().file_identity(),
@@ -452,10 +452,11 @@ fn another_folder_with_pending_edits_holds_its_paths() {
     command(&mut editor, "y");
     assert!(
         editor
+            .world
             .message
             .ends_with("has pending edits; write (:w) or drop (:e!) them first"),
         "{}",
-        editor.message
+        editor.world.message
     );
     assert!(root.path().join("child/a.txt").exists());
 }

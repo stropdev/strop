@@ -42,7 +42,7 @@ fn register_display(e: &mut Editor) -> Ticket<ShellKey> {
         ShellIntent {
             ticket: ticket.clone(),
             command: "injected".into(),
-            cwd: e.cwd.clone(),
+            cwd: e.world.cwd.clone(),
             original: None,
         },
     );
@@ -72,7 +72,7 @@ fn register_pipe(e: &mut Editor, start: usize, end: usize) -> Ticket<ShellKey> {
         ShellIntent {
             ticket: ticket.clone(),
             command: "injected".into(),
-            cwd: e.cwd.clone(),
+            cwd: e.world.cwd.clone(),
             original: Some(original),
         },
     );
@@ -107,7 +107,8 @@ fn failed(kind: FailureKind, message: &str, stderr: &str) -> Outcome<ProcessOutp
 
 /// Every `sh: …` output document with its text.
 fn sh_outputs(e: &Editor) -> Vec<String> {
-    e.docs
+    e.world
+        .docs
         .iter()
         .filter(|(_, d)| {
             d.buf()
@@ -137,12 +138,12 @@ fn display_reorder_cannot_steal_focus_and_duplicates_die() {
     deliver(&mut e, b.clone(), success("B\n"));
     assert!(e.buf().text().to_string().lines().any(|line| line == "B"));
     assert!(e.buf().readonly);
-    assert!(e.message.contains("q closes"));
+    assert!(e.world.message.contains("q closes"));
     // the older job lands later: output preserved, view untouched
-    let (owner, message) = (e.current(), e.message.clone());
+    let (owner, message) = (e.current(), e.world.message.clone());
     deliver(&mut e, a.clone(), success("A\n"));
     assert_eq!(e.current(), owner);
-    assert_eq!(e.message, message);
+    assert_eq!(e.world.message, message);
     assert!(sh_outputs(&e)
         .iter()
         .any(|text| text.lines().any(|line| line == "A")));
@@ -209,7 +210,7 @@ fn unowned_result_is_rejected_without_side_effects() {
     let before = e.buf().text().to_string();
     deliver(&mut e, ghost, success("REPLACED\n"));
     assert_eq!(e.buf().text().to_string(), before);
-    assert!(!e.message.contains("piped"));
+    assert!(!e.world.message.contains("piped"));
 }
 
 #[test]
@@ -226,7 +227,7 @@ fn pipe_failure_never_mutates_and_reports_stderr() {
         ),
     );
     assert_eq!(e.buf().text().to_string(), "keep me\n");
-    assert_eq!(e.message, "pipe failed: boom");
+    assert_eq!(e.world.message, "pipe failed: boom");
     assert!(e.shell.requests.is_empty(), "failed request is consumed");
 }
 
@@ -236,7 +237,7 @@ fn pipe_failure_without_stderr_reports_the_failure() {
     let a = register_whole_pipe(&mut e);
     deliver(&mut e, a, failed(FailureKind::Panic, "worker panicked", ""));
     assert_eq!(e.buf().text().to_string(), "keep\n");
-    assert_eq!(e.message, "pipe failed: worker panicked");
+    assert_eq!(e.world.message, "pipe failed: worker panicked");
 }
 
 #[test]
@@ -253,7 +254,7 @@ fn pipe_revision_rejects_after_edit_and_undo_restores_bytes() {
         "beta\nalpha\n",
         "stale pipe must not apply even when the bytes match again"
     );
-    assert!(e.message.contains("changed under the job"));
+    assert!(e.world.message.contains("changed under the job"));
 }
 
 #[test]
@@ -279,13 +280,13 @@ fn pipe_range_mismatch_rejects_at_same_revision() {
         ShellIntent {
             ticket: ticket.clone(),
             command: "injected".into(),
-            cwd: e.cwd.clone(),
+            cwd: e.world.cwd.clone(),
             original: Some("WRONG".into()),
         },
     );
     deliver(&mut e, ticket, success("X"));
     assert_eq!(e.buf().text().to_string(), "ab\n");
-    assert!(e.message.contains("changed under the job"));
+    assert!(e.world.message.contains("changed under the job"));
 }
 
 #[test]
@@ -307,7 +308,7 @@ fn pipe_readonly_refuses() {
     e.fixture_readonly(true);
     deliver(&mut e, a, success("X\n"));
     assert_eq!(e.buf().text().to_string(), "locked\n");
-    assert_eq!(e.message, "pipe: readonly buffer");
+    assert_eq!(e.world.message, "pipe: readonly buffer");
 }
 
 #[test]
@@ -333,6 +334,7 @@ fn closed_document_invalidation_kills_pipe_owner() {
     let mut e = editor_with("main\n");
     let main = e.current();
     let other = e
+        .world
         .docs
         .try_insert(Document::scratch(strop_core::Buffer::from_text("piped\n")))
         .unwrap();
@@ -358,7 +360,7 @@ fn sort_pipe_replaces_selection_in_one_undo_unit() {
     let result = next_shell_result(&mut e);
     e.handle_shell_result(result);
     assert_eq!(e.buf().text().to_string(), "alpha\nbeta\n");
-    assert_eq!(e.message, "piped");
+    assert_eq!(e.world.message, "piped");
     e.feed(key('u'));
     assert_eq!(e.buf().text().to_string(), "beta\nalpha\n");
 }
@@ -370,7 +372,11 @@ fn failed_exit_never_touches_source() {
     let result = next_shell_result(&mut e);
     e.handle_shell_result(result);
     assert_eq!(e.buf().text().to_string(), "keep me\n");
-    assert!(e.message.starts_with("pipe failed"), "{}", e.message);
+    assert!(
+        e.world.message.starts_with("pipe failed"),
+        "{}",
+        e.world.message
+    );
 }
 
 #[test]
@@ -398,7 +404,7 @@ fn bang_opens_focused_output_buffer_with_both_streams() {
     assert!(e.buf().readonly);
     let output = e.current();
     e.feed(key('q')); // closes like any readonly buffer
-    assert!(e.docs.get(output).is_none());
+    assert!(e.world.docs.get(output).is_none());
 }
 
 #[test]
@@ -477,7 +483,7 @@ fn head_early_exit_still_replaces() {
     let result = next_shell_result(&mut e);
     e.handle_shell_result(result);
     assert_eq!(e.buf().text().to_string(), "A".repeat(16));
-    assert_eq!(e.message, "piped");
+    assert_eq!(e.world.message, "piped");
 }
 
 #[test]
@@ -499,13 +505,13 @@ fn failed_pipe_then_new_pipe_progresses() {
 fn read_command_inserts_output_below_the_cursor_line_as_one_undo_unit() {
     let mut e = editor_with("first\nsecond\n");
     e.feed_text(":r !printf 'a\\nb\\n'\r");
-    assert!(e.message.starts_with(":r !"), "{}", e.message);
+    assert!(e.world.message.starts_with(":r !"), "{}", e.world.message);
     let result = next_shell_result(&mut e);
     e.handle_shell_result(result);
     assert_eq!(e.buf().text().to_string(), "first\na\nb\nsecond\n");
     // vim: the cursor lands on the first new line
     assert_eq!(e.buf().line_of(e.head()), 1);
-    assert_eq!(e.message, "read 2 lines");
+    assert_eq!(e.world.message, "read 2 lines");
     e.feed_text("u");
     assert_eq!(e.buf().text().to_string(), "first\nsecond\n");
 }
@@ -527,22 +533,30 @@ fn read_command_failure_and_stale_revision_never_touch_the_text() {
     let result = next_shell_result(&mut e);
     e.handle_shell_result(result);
     assert_eq!(e.buf().text().to_string(), "keep\n");
-    assert!(e.message.contains("nope"), "{}", e.message);
+    assert!(e.world.message.contains("nope"), "{}", e.world.message);
     e.feed_text(":r !printf 'late\\n'\r");
     e.feed_text("x"); // the text moves on before the job lands
     let result = next_shell_result(&mut e);
     e.handle_shell_result(result);
     assert_eq!(e.buf().text().to_string(), "eep\n");
-    assert!(e.message.contains("text changed"), "{}", e.message);
+    assert!(
+        e.world.message.contains("text changed"),
+        "{}",
+        e.world.message
+    );
 }
 
 #[test]
 fn read_command_without_a_bang_or_command_explains_itself() {
     let mut e = editor_with("x\n");
     e.feed_text(":r notes.txt\r");
-    assert!(e.message.contains(":r !cmd"), "{}", e.message);
+    assert!(e.world.message.contains(":r !cmd"), "{}", e.world.message);
     e.feed_text(":r !\r");
-    assert!(e.message.contains("needs a command"), "{}", e.message);
+    assert!(
+        e.world.message.contains("needs a command"),
+        "{}",
+        e.world.message
+    );
     assert!(e.shell.requests.is_empty());
 }
 
@@ -580,7 +594,7 @@ fn shell_output_carries_meta_reruns_with_r_and_jumps_with_gf() {
         e.buf().path.as_deref(),
         Some(target.as_path()),
         "message: {}",
-        e.message
+        e.world.message
     );
     assert_eq!(e.buf().line_of(e.head()), 1);
     assert_eq!(e.buf().col_of(e.head()), 4);

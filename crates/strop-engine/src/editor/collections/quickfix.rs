@@ -62,7 +62,7 @@ impl Editor {
             .filter(|id| self.collect.collections.contains_key(id));
         if list.is_none() {
             self.collect.changes.quickfix = None;
-            self.message =
+            self.world.message =
                 "nothing collected yet — Ctrl-O in search results, references or diagnostics collects them"
                     .into();
         }
@@ -76,7 +76,7 @@ impl Editor {
         };
         let mut hits = Vec::new();
         for excerpt in &collection.excerpts {
-            let Some(source) = self.docs.get(excerpt.source) else {
+            let Some(source) = self.world.docs.get(excerpt.source) else {
                 continue;
             };
             for at in excerpt_hits(excerpt, source.buf()) {
@@ -112,14 +112,14 @@ impl Editor {
         let Some(hit) = hits.get(index) else {
             return;
         };
-        let Some(source) = self.docs.get(hit.source) else {
+        let Some(source) = self.world.docs.get(hit.source) else {
             return;
         };
-        self.message = format!(
+        self.world.message = format!(
             "hit {} of {}: {}:{}",
             index + 1,
             hits.len(),
-            source.label(&self.cwd),
+            source.label(&self.world.cwd),
             source.buf().line_of(hit.at) + 1
         );
     }
@@ -140,7 +140,7 @@ impl Editor {
                 self.place_jump_target();
             }
         }
-        self.message = format!(
+        self.world.message = format!(
             "{} — ]q next, Enter opens the file, :cdo runs a command at each",
             hits_in_files(hits.len(), Self::files_of(&hits))
         );
@@ -160,7 +160,8 @@ impl Editor {
         {
             self.quickfix_step(forward);
         } else {
-            self.message = "no hits yet — open a search result, reference or diagnostic".into();
+            self.world.message =
+                "no hits yet — open a search result, reference or diagnostic".into();
         }
     }
 
@@ -188,8 +189,10 @@ impl Editor {
         };
         match target.filter(|index| *index < hits.len()) {
             Some(index) => self.quickfix_visit(list, &hits, index),
-            None if hits.is_empty() => self.message = "the collection has no hits left".into(),
-            None => self.message = if forward { "last hit" } else { "first hit" }.into(),
+            None if hits.is_empty() => {
+                self.world.message = "the collection has no hits left".into()
+            }
+            None => self.world.message = if forward { "last hit" } else { "first hit" }.into(),
         }
     }
 
@@ -204,7 +207,7 @@ impl Editor {
             number => match number.parse::<usize>() {
                 Ok(number) if number > 0 => number - 1,
                 _ => {
-                    self.message = ":cc takes a hit number, counted from 1".into();
+                    self.world.message = ":cc takes a hit number, counted from 1".into();
                     return;
                 }
             },
@@ -212,7 +215,7 @@ impl Editor {
         if index < hits.len() {
             self.quickfix_visit(list, &hits, index);
         } else {
-            self.message = format!("there are {}", counted(hits.len(), "hit"));
+            self.world.message = format!("there are {}", counted(hits.len(), "hit"));
         }
     }
 
@@ -244,8 +247,8 @@ impl Editor {
         let Some((source, at)) = self.navigation_source() else {
             return false;
         };
-        if self.docs.get(source).is_none() {
-            self.message = "that file was closed".into();
+        if self.world.docs.get(source).is_none() {
+            self.world.message = "that file was closed".into();
             return true;
         }
         let line_end = self.buf().line_end(self.buf().line_of(self.head()));
@@ -270,13 +273,13 @@ impl Editor {
         let name = if per_file { "cfdo" } else { "cdo" };
         let command = command.trim().trim_start_matches(':');
         if command.is_empty() {
-            self.message = format!(":{name} needs a command, e.g. :{name} s/old/new/g");
+            self.world.message = format!(":{name} needs a command, e.g. :{name} s/old/new/g");
             return;
         }
         if crate::editor::ex::split_command(command)
             .is_some_and(|nested| matches!(nested.command.name(), "cdo" | "cfdo"))
         {
-            self.message = format!(":{name} does not nest");
+            self.world.message = format!(":{name} does not nest");
             return;
         }
         let Some(list) = self.hit_list() else {
@@ -302,7 +305,7 @@ impl Editor {
             crate::editor::ex::run_ex_in_batch(self, command);
             ran += 1;
         }
-        if self.docs.get(origin.0).is_some() {
+        if self.world.docs.get(origin.0).is_some() {
             self.switch_to(origin.0);
             let head = self
                 .buf()
@@ -310,7 +313,7 @@ impl Editor {
             self.set_head(head);
             self.clamp_cursor();
         }
-        self.message = if per_file {
+        self.world.message = if per_file {
             format!(":cfdo {command} — ran in {}", counted(ran, "file"))
         } else {
             format!(
@@ -327,7 +330,7 @@ impl Editor {
         let mut lines: Vec<(DocumentId, usize)> = Vec::new();
         let mut last = None;
         for hit in self.collection_hits(list) {
-            let Some(source) = self.docs.get(hit.source) else {
+            let Some(source) = self.world.docs.get(hit.source) else {
                 continue;
             };
             let line = (hit.source, source.buf().line_of(hit.at));

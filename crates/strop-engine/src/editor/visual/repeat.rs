@@ -22,7 +22,7 @@ impl VisualRepeat {
         register: Option<char>,
         arg: char,
     ) -> Option<Self> {
-        if editor.mode == Mode::VisualBlock {
+        if editor.world.mode == Mode::VisualBlock {
             return None;
         }
         let (verb, count, register) = match verb {
@@ -38,7 +38,8 @@ impl VisualRepeat {
             }
             verb => (verb, count, register),
         };
-        let linewise = editor.mode == Mode::VisualLine || matches!(verb, VisualVerb::Lines(_));
+        let linewise =
+            editor.world.mode == Mode::VisualLine || matches!(verb, VisualVerb::Lines(_));
         Some(Self {
             extent: extent(editor, linewise),
             verb,
@@ -114,7 +115,7 @@ pub(crate) fn replay(editor: &mut Editor, repeat: &VisualRepeat) {
     if wanted.is_some() {
         editor.view_mut().desired_column = wanted;
     }
-    editor.mode = mode;
+    editor.world.mode = mode;
     run_verb(editor, *repeat);
     editor.finish_visual_action();
 }

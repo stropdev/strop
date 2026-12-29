@@ -39,7 +39,7 @@ fn open_second(e: &mut Editor, dir: &tempfile::TempDir, name: &str, text: &str) 
 /// location — the inverse map the live LSP path maintains.
 fn bind(e: &mut Editor, document: DocumentId) {
     let (revision, path) = {
-        let doc = e.docs.get(document).unwrap();
+        let doc = e.world.docs.get(document).unwrap();
         (doc.buf().revision(), doc.buf().path.clone().unwrap())
     };
     e.lsp_state.bindings.insert(
@@ -56,7 +56,7 @@ fn bind(e: &mut Editor, document: DocumentId) {
 }
 
 fn text_of(e: &Editor, document: DocumentId) -> String {
-    e.docs.get(document).unwrap().buf().text().to_string()
+    e.world.docs.get(document).unwrap().buf().text().to_string()
 }
 
 /// A two-document rename proposal with one unopened (refused) target.
@@ -118,9 +118,9 @@ fn multi_target_plan_opens_a_diff_review_without_mutating() {
     // Nothing has mutated yet.
     assert_eq!(text_of(&e, first), "alpha here\n");
     assert!(
-        e.message.contains("Enter applies and writes"),
+        e.world.message.contains("Enter applies and writes"),
         "{}",
-        e.message
+        e.world.message
     );
 }
 
@@ -134,9 +134,9 @@ fn enter_applies_and_writes_and_u_reverts_buffers_and_files() {
     e.wait_io().unwrap();
     assert_eq!(disk(&dir, "a.txt"), "omega here\n");
     assert_eq!(disk(&dir, "b.txt"), "omega there\n");
-    assert!(!e.docs.get(first).unwrap().buf().is_dirty());
-    assert!(!e.docs.get(second).unwrap().buf().is_dirty());
-    assert_eq!(e.message, "rename: wrote 2 file(s)");
+    assert!(!e.world.docs.get(first).unwrap().buf().is_dirty());
+    assert!(!e.world.docs.get(second).unwrap().buf().is_dirty());
+    assert_eq!(e.world.message, "rename: wrote 2 file(s)");
     // The same buffer keeps the diff under a heading that says what happened.
     let after = text_of(&e, review);
     assert!(
@@ -152,8 +152,8 @@ fn enter_applies_and_writes_and_u_reverts_buffers_and_files() {
     e.wait_io().unwrap();
     assert_eq!(disk(&dir, "a.txt"), "alpha here\n");
     assert_eq!(disk(&dir, "b.txt"), "alpha there\n");
-    assert!(!e.docs.get(first).unwrap().buf().is_dirty());
-    assert!(!e.docs.get(second).unwrap().buf().is_dirty());
+    assert!(!e.world.docs.get(first).unwrap().buf().is_dirty());
+    assert!(!e.world.docs.get(second).unwrap().buf().is_dirty());
     let after = text_of(&e, review);
     assert!(
         after.starts_with("rename: reverted and wrote 2 file(s), 1 refused\nEnter applies again"),
@@ -215,7 +215,7 @@ fn batch_save_overlap_reports_the_refusal_only_to_the_collection() {
     e.feed(Key::Enter);
     e.switch_to(collection);
     e.feed_text(":w<cr>");
-    let collection_report = e.message.clone();
+    let collection_report = e.world.message.clone();
     deliver_review_saves(&mut e, b, a);
 
     assert_eq!(disk(&dir, "a.txt"), "omega here\n");
@@ -227,9 +227,9 @@ fn batch_save_overlap_reports_the_refusal_only_to_the_collection() {
         collection_report,
         "collection: wrote 0 file(s); could not write a.txt (write already in progress)",
         "after both completions: {}; review: {heading}",
-        e.message
+        e.world.message
     );
-    assert_eq!(e.message, "rename: wrote 2 file(s)");
+    assert_eq!(e.world.message, "rename: wrote 2 file(s)");
     assert!(heading.starts_with("rename: changed and wrote 2 file(s), 1 refused\nu reverts"));
 }
 
@@ -247,7 +247,7 @@ fn batch_save_success_reports_the_snapshot_and_keeps_newer_edits_dirty() {
     assert!(e.doc(a).buf().is_dirty());
     assert_eq!(disk(&dir, "b.txt"), "omega there\n");
     assert!(!e.doc(b).buf().is_dirty());
-    assert_eq!(e.message, "rename: wrote 2 file(s)");
+    assert_eq!(e.world.message, "rename: wrote 2 file(s)");
     assert!(text_of(&e, review)
         .starts_with("rename: changed and wrote 2 file(s), 1 refused\nu reverts"));
 }
@@ -275,13 +275,13 @@ fn closing_an_unapplied_review_cancels_it() {
     let (mut e, dir, first, second) = two_file_editor();
     let review = e.current();
     e.feed_text("q");
-    assert!(e.docs.get(review).is_none(), "q closes the review");
+    assert!(e.world.docs.get(review).is_none(), "q closes the review");
     assert_eq!(text_of(&e, first), "alpha here\n");
     assert_eq!(text_of(&e, second), "alpha there\n");
     assert_eq!(disk(&dir, "a.txt"), "alpha here\n");
-    assert!(e.message.contains("cancelled"), "{}", e.message);
+    assert!(e.world.message.contains("cancelled"), "{}", e.world.message);
     e.review_apply_pub();
-    assert_eq!(e.message, "no review to apply");
+    assert_eq!(e.world.message, "no review to apply");
 }
 
 #[test]
@@ -335,7 +335,7 @@ fn a_single_clean_document_applies_directly() {
     e.present_change_plan(plan);
     assert_eq!(e.current(), document, "focus stays on the edited file");
     assert_eq!(text_of(&e, document), "omega here\n");
-    assert_eq!(e.message, "rename: applied to 1 buffer(s)");
+    assert_eq!(e.world.message, "rename: applied to 1 buffer(s)");
     // One buffer: its own `u` is the undo.
     e.feed_text("u");
     assert_eq!(text_of(&e, document), "alpha here\n");
@@ -428,9 +428,9 @@ fn editing_a_review_cannot_apply_the_hidden_original_plan() {
     assert_eq!(text_of(&editor, first), "alpha here\n");
     assert_eq!(text_of(&editor, second), "alpha there\n");
     assert!(
-        editor.message.contains("review changed"),
+        editor.world.message.contains("review changed"),
         "{}",
-        editor.message
+        editor.world.message
     );
 }
 
@@ -444,7 +444,7 @@ fn batch_save_failure_names_the_file_and_reason_and_keeps_it_dirty() {
     editor.review_apply_pub();
     editor.wait_io().unwrap();
     assert_eq!(disk(&dir, "a.txt"), "omega here\n");
-    assert!(editor.docs.get(second).unwrap().buf().is_dirty());
+    assert!(editor.world.docs.get(second).unwrap().buf().is_dirty());
     let after = text_of(&editor, review);
     assert!(
         after.contains("could not write b.txt (write failed:"),
@@ -456,10 +456,11 @@ fn batch_save_failure_names_the_file_and_reason_and_keeps_it_dirty() {
     );
     assert!(
         editor
+            .world
             .message
             .contains("wrote 1 file(s); could not write b.txt (write failed:"),
         "{}",
-        editor.message
+        editor.world.message
     );
 }
 
@@ -490,15 +491,15 @@ fn search_hunks_take_counts_and_stop_at_the_ends() {
     editor.feed_text("]c");
     assert_eq!(current(&editor), "-foo last");
     editor.feed_text("]c");
-    assert_eq!(editor.message, "no more hunks");
+    assert_eq!(editor.world.message, "no more hunks");
     assert_eq!(current(&editor), "-foo last");
     editor.feed_text("2[c");
     assert_eq!(current(&editor), "-foo first");
     editor.feed_text("[c");
-    assert_eq!(editor.message, "no more hunks");
+    assert_eq!(editor.world.message, "no more hunks");
     assert_eq!(current(&editor), "-foo first");
     editor.feed_text("99]c");
-    assert_eq!(editor.message, "no more hunks");
+    assert_eq!(editor.world.message, "no more hunks");
     assert_eq!(current(&editor), "-foo last");
     editor.feed_text("j");
     assert_eq!(current(&editor), "+bar last");

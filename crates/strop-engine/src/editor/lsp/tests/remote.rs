@@ -4,7 +4,8 @@ use crate::editor::io::OpenDestination;
 
 fn remote_doc(e: &mut Editor, uri: &str, text: &str) -> strop_core::id::DocumentId {
     let file = strop_core::workspace::RemoteFile::parse(uri).expect("canonical remote uri");
-    e.docs
+    e.world
+        .docs
         .try_insert(Document::remote(
             strop_core::Buffer::from_text(text),
             crate::world::document::RemoteDocument {
@@ -23,7 +24,7 @@ fn remote_arm(
     endpoint: &strop_core::workspace::RemoteEndpoint,
     path: &std::path::Path,
 ) -> ReplyContext {
-    let revision = e.docs.get(document).unwrap().buf().revision();
+    let revision = e.world.docs.get(document).unwrap().buf().revision();
     let server = ServerId::new(11);
     e.lsp_state.bindings.insert(
         document,
@@ -148,7 +149,7 @@ fn remote_navigation_context_never_binds_local_targets() {
     let context = remote_arm(&mut e, origin, &endpoint, Path::new("/w/proj/origin.rs"));
     let mut buffer = Buffer::from_text("local\n");
     buffer.path = Some(PathBuf::from("/usr/include/twin.hpp"));
-    let local = e.docs.try_insert(Document::new(buffer)).unwrap();
+    let local = e.world.docs.try_insert(Document::new(buffer)).unwrap();
     e.switch_to(origin);
     e.finish_lsp_jump(
         local,
@@ -258,7 +259,7 @@ fn closing_the_last_remote_document_retires_its_server() {
     assert!(status.target.label().contains("builder.example"));
     // Another remote project on the same endpoint must not retain this server.
     e.lsp_close_document(remote);
-    e.docs.remove(remote);
+    e.world.docs.remove(remote);
     e.lsp_retire_workspace_servers();
     assert!(
         e.lsp_state.servers.is_empty(),

@@ -48,7 +48,7 @@ fn compatible_multicursors_keep_exact_selection_ownership() {
 fn disabled_and_manual_only_admission_do_not_depend_on_callbacks() {
     let mut editor = editing("alpha al", 8);
     let automatic = capture(&editor, Invocation::Automatic, 0, None).unwrap();
-    editor.config.completion.auto_popup = false;
+    editor.world.config.completion.auto_popup = false;
     assert!(!automatic.still_owns(&editor, 0));
     assert_eq!(
         capture(&editor, Invocation::Automatic, 0, None),
@@ -67,11 +67,12 @@ fn identity_changes_revoke_even_when_bytes_and_revision_match() {
     editor.set_head(8);
     let context = capture(&editor, Invocation::ManualCombined, 0, None).unwrap();
     let source = editor.current();
-    *editor.docs.get_mut(source).unwrap().meta().path_mut() =
+    *editor.world.docs.get_mut(source).unwrap().meta().path_mut() =
         Some(PathBuf::from("/completion-fixture/two.rs"));
     assert!(!context.still_owns(&editor, 0));
     let renamed = capture(&editor, Invocation::ManualCombined, 0, None).unwrap();
     editor
+        .world
         .docs
         .get_mut(source)
         .unwrap()

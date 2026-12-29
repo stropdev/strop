@@ -29,7 +29,7 @@ fn external_header_keeps_the_originating_server() {
     );
     assert_eq!(resolved, Some((ServerId::new(7), PathBuf::from("/proj"))));
     assert!(
-        e.docs.get(target).unwrap().buf().readonly,
+        e.world.docs.get(target).unwrap().buf().readonly,
         "outside-root content stays read-only"
     );
 }
@@ -81,7 +81,7 @@ fn a_second_project_never_switches_an_existing_binding() {
         first,
         state::Binding {
             server: ServerId::new(9),
-            revision: e.docs.get(first).unwrap().buf().revision(),
+            revision: e.world.docs.get(first).unwrap().buf().revision(),
             path: PathBuf::from("/usr/include/vector.hpp"),
             root: PathBuf::from("/proj-a"),
             language: "cpp".into(),
@@ -122,18 +122,18 @@ fn manual_external_open_names_the_context_route() {
     }
     e.lsp_request(RequestKind::Goto);
     assert!(
-        e.message.contains("no language context"),
+        e.world.message.contains("no language context"),
         "truthful context route, got: {}",
-        e.message
+        e.world.message
     );
     // And with no server at all, the install advice is the honest one.
     let mut e = Editor::new_in(Buffer::from_text("int main() {}\n"), PathBuf::from("/proj"));
     e.fixture_path(Some(PathBuf::from("/usr/include/lonely.hpp")));
     e.lsp_request(RequestKind::Goto);
     assert!(
-        e.message.contains("no language server"),
+        e.world.message.contains("no language server"),
         "install advice only when nothing serves the language: {}",
-        e.message
+        e.world.message
     );
 }
 
@@ -431,7 +431,7 @@ fn goto_completion_uses_target_encoding_and_records_original_jump() {
     let context = arm(&mut e, 0, RequestKind::Goto, PositionEncoding::Utf8);
     let mut target = Buffer::from_text("a😀z\n");
     target.path = Some(PathBuf::from("/workspace/target.txt"));
-    let target = e.docs.try_insert(Document::new(target)).unwrap();
+    let target = e.world.docs.try_insert(Document::new(target)).unwrap();
     e.finish_lsp_jump(
         target,
         ServerPosition {
@@ -453,6 +453,7 @@ fn navigation_changed_during_load_does_not_switch_or_consume_new_request() {
     let old = arm(&mut e, 0, RequestKind::Goto, PositionEncoding::Utf8);
     let current = arm(&mut e, 1, RequestKind::Goto, PositionEncoding::Utf8);
     let target = e
+        .world
         .docs
         .try_insert(Document::new(Buffer::from_text("target\n")))
         .unwrap();

@@ -14,7 +14,7 @@ pub struct DocumentEdit<'a> {
 impl<'a> DocumentEdit<'a> {
     pub(crate) fn new(editor: &'a mut Editor, document: DocumentId) -> Self {
         assert!(
-            editor.docs.get(document).is_some(),
+            editor.world.docs.get(document).is_some(),
             "mutation lease requires a live document"
         );
         Self { editor, document }
@@ -23,7 +23,7 @@ impl<'a> DocumentEdit<'a> {
     /// The buffer, to set up text the engine would not produce by itself;
     /// the lease publishes the journal when it drops.
     pub(crate) fn test_buf_mut(&mut self) -> &mut Buffer {
-        match self.editor.docs.get_mut(self.document) {
+        match self.editor.world.docs.get_mut(self.document) {
             Some(document) => document.text_mut(),
             None => unreachable!("exclusive mutation lease preserves its document"),
         }
@@ -32,7 +32,7 @@ impl<'a> DocumentEdit<'a> {
 impl Deref for DocumentEdit<'_> {
     type Target = Document;
     fn deref(&self) -> &Document {
-        match self.editor.docs.get(self.document) {
+        match self.editor.world.docs.get(self.document) {
             Some(document) => document,
             None => unreachable!("exclusive mutation lease preserves its document"),
         }

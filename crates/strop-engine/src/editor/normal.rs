@@ -59,7 +59,7 @@ impl Editor {
                 let path = if last.path.is_absolute() {
                     last.path
                 } else {
-                    self.cwd.join(last.path)
+                    self.world.cwd.join(last.path)
                 };
                 let line = strop_core::id::LineIndex::new(last.line.saturating_sub(1));
                 self.request_open(
@@ -89,10 +89,12 @@ impl Editor {
         match action {
             super::input::Action::Pending => {}
             super::input::Action::Invalid(keys) => {
-                self.message = format!("not an editor command: {keys}")
+                self.world.message = format!("not an editor command: {keys}")
             }
-            super::input::Action::Unbound(keys) => self.message = format!("{keys} is not bound"),
-            super::input::Action::QueryError(error) => self.message = error.to_string(),
+            super::input::Action::Unbound(keys) => {
+                self.world.message = format!("{keys} is not bound")
+            }
+            super::input::Action::QueryError(error) => self.world.message = error.to_string(),
             super::input::Action::EnterText { sigil, state } => self.begin_text_line(sigil, state),
             super::input::Action::Grammar(command) => self.dispatch_grammar(&command),
             super::input::Action::Row {
@@ -106,7 +108,7 @@ impl Editor {
     }
 
     pub(crate) fn refuse_readonly(&mut self) {
-        self.message = if self.directory().is_some() {
+        self.world.message = if self.directory().is_some() {
             crate::editor::filesystem::draft::OVER_LIMIT.into()
         } else if self.collect.review.live(self.current()) {
             "a review is read-only — Enter applies and writes, u reverts, q closes".into()
@@ -216,7 +218,7 @@ impl Editor {
                     // a count is the tab page to go to, not a repeat
                     "tab-step" => crate::editor::tabs::step(self, last == 'T', count),
                     "tab-previous" => crate::editor::tabs::previous(self),
-                    "scroll-lines" => self.scroll_pane(self.active_pane, n, last == 'e'),
+                    "scroll-lines" => self.scroll_pane(self.world.active_pane, n, last == 'e'),
                     // Space y: the clipboard yank is typed operator
                     // state in the Walker — `2 yw` yanks two words to
                     // `+`, no synthetic grammar text (R7)
@@ -239,9 +241,9 @@ impl Editor {
                     }
                     self.dispatch_grammar(&cmd);
                 }
-                Parse::QueryError(error) => self.message = error.to_string(),
+                Parse::QueryError(error) => self.world.message = error.to_string(),
                 Parse::Incomplete | Parse::Invalid => {
-                    self.message = format!("not an editor command: {key}");
+                    self.world.message = format!("not an editor command: {key}");
                 }
             },
             Handler::AbsorbChar(kind) => {

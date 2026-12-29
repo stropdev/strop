@@ -36,7 +36,7 @@ impl Editor {
     ) {
         match self.navigation_target(location) {
             Ok(target) => self.request_target_in(target, intent, destination),
-            Err(message) => self.message = message,
+            Err(message) => self.world.message = message,
         }
     }
 
@@ -112,7 +112,7 @@ impl Editor {
         destination: OpenDestination,
         root: &std::path::Path,
     ) -> bool {
-        let Some(target_doc) = self.docs.get(target) else {
+        let Some(target_doc) = self.world.docs.get(target) else {
             return false;
         };
         let outside = match &target_doc.source {
@@ -126,7 +126,7 @@ impl Editor {
                 .buf()
                 .path
                 .as_ref()
-                .is_some_and(|path| !self.cwd.join(path).starts_with(root)),
+                .is_some_and(|path| !self.world.cwd.join(path).starts_with(root)),
         };
         let head = position
             .navigation_offset(target_doc.buf(), context.encoding)
@@ -135,7 +135,7 @@ impl Editor {
         self.switch_to_target(target);
         if outside && !self.buf().readonly {
             self.set_readonly(strop_core::ReadonlyReason::OutsideWorkspace);
-            self.message = Self::OUTSIDE_WORKSPACE.into();
+            self.world.message = Self::OUTSIDE_WORKSPACE.into();
         }
         self.set_head(head);
         self.clamp_cursor();

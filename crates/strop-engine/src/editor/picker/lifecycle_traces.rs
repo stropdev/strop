@@ -45,7 +45,7 @@ mod tests {
             request,
             key: PickerKey {
                 picker,
-                cwd: e.cwd.clone(),
+                cwd: e.world.cwd.clone(),
             },
         };
         let glue = e.picker.active.as_mut().unwrap();

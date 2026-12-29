@@ -145,7 +145,7 @@ impl Editor {
         for view in self.all_cursors() {
             let source = self.current();
             let at = view;
-            let document = self.docs.get(source)?;
+            let document = self.world.docs.get(source)?;
             if document.buf().readonly {
                 return None;
             }

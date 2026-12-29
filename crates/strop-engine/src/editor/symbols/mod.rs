@@ -154,7 +154,7 @@ impl SymbolState {
 /// The grammar an outline of `document` would use: a file-backed buffer
 /// whose language has a symbols query. A table lookup.
 fn outline_language(editor: &Editor, document: DocumentId) -> Option<LanguageId> {
-    let doc = editor.docs.get(document)?;
+    let doc = editor.world.docs.get(document)?;
     if doc.buf().path.is_none() && doc.remote_metadata().is_none() {
         return None;
     }
@@ -184,6 +184,7 @@ fn source(editor: &Editor, document: DocumentId) -> Option<Producer> {
 fn display_root(editor: &Editor, document: DocumentId) -> (&std::path::Path, store::Workspace) {
     if let Some(binding) = editor.lsp_state.bindings.get(&document) {
         let workspace = editor
+            .world
             .workspaces
             .resolve_path(&binding.target, &binding.root);
         return (
@@ -192,22 +193,24 @@ fn display_root(editor: &Editor, document: DocumentId) -> (&std::path::Path, sto
         );
     }
     if let Some(remote) = editor
+        .world
         .docs
         .get(document)
         .and_then(|doc| doc.remote_metadata())
     {
         let path = remote.file.path();
         let fs = strop_core::workspace::Filesystem::Remote(remote.file.endpoint().clone());
-        return match editor.workspaces.resolve_path(&fs, path) {
+        return match editor.world.workspaces.resolve_path(&fs, path) {
             Some((id, ctx)) => (&ctx.root, Some((id, ctx.incarnation))),
             None => (path.parent().unwrap_or(path), None),
         };
     }
     let workspace = editor
+        .world
         .workspaces
-        .resolve_path(&strop_core::workspace::Filesystem::Local, &editor.cwd);
+        .resolve_path(&strop_core::workspace::Filesystem::Local, &editor.world.cwd);
     (
-        &editor.cwd,
+        &editor.world.cwd,
         workspace.map(|(id, ctx)| (id, ctx.incarnation)),
     )
 }
@@ -220,7 +223,7 @@ fn matches_display(editor: &Editor, document: DocumentId, list: &SymbolList) -> 
 }
 
 fn matches_document(editor: &Editor, document: DocumentId, list: &SymbolList) -> bool {
-    let Some(doc) = editor.docs.get(document) else {
+    let Some(doc) = editor.world.docs.get(document) else {
         return false;
     };
     if let Some(remote) = doc.remote_metadata() {
@@ -231,12 +234,13 @@ fn matches_document(editor: &Editor, document: DocumentId, list: &SymbolList) ->
         return false;
     };
     list.location.local_path().is_some_and(|location| {
-        path == location || (path.is_relative() && location.strip_prefix(&editor.cwd) == Ok(path))
+        path == location
+            || (path.is_relative() && location.strip_prefix(&editor.world.cwd) == Ok(path))
     })
 }
 
 pub(crate) fn current_of(editor: &Editor, document: DocumentId) -> Option<Current> {
-    let doc = editor.docs.get(document)?;
+    let doc = editor.world.docs.get(document)?;
     Some(Current {
         revision: doc.buf().revision(),
         document,
@@ -250,7 +254,7 @@ pub(crate) fn current_of(editor: &Editor, document: DocumentId) -> Option<Curren
 /// O(1) when nothing changed; never in Insert mode, so typing does not
 /// start a build per character.
 pub(crate) fn warm(editor: &mut Editor) {
-    if editor.finishing || editor.docs.is_empty() || editor.mode == Mode::Insert {
+    if editor.world.finishing || editor.world.docs.is_empty() || editor.world.mode == Mode::Insert {
         return;
     }
     if editor.analysis.symbols.store.building().is_some() {
@@ -301,14 +305,14 @@ pub(crate) fn follow(editor: &mut Editor) {
         .as_ref()
         .and_then(|g| g.document_symbols)
     {
-        if editor.docs.is_empty()
+        if editor.world.docs.is_empty()
             || editor.current() != owner.document
             || current_of(editor, owner.document) != Some(owner)
         {
             editor.close_picker();
         }
     }
-    if editor.docs.is_empty() {
+    if editor.world.docs.is_empty() {
         editor.analysis.symbols.scope = None;
         return;
     }
@@ -327,7 +331,7 @@ pub(crate) fn follow(editor: &mut Editor) {
         }
     }
     let list = symbols.store.lookup(document, producer, revision);
-    match (list, editor.docs.get(document)) {
+    match (list, editor.world.docs.get(document)) {
         (Some(list), Some(doc)) => {
             let rope = doc.buf().text();
             symbols.scope = Some(Scopes::build(document, producer, revision, list.rows, rope));

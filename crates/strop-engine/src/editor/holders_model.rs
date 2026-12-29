@@ -265,7 +265,7 @@ fn plant(editor: &mut Editor, ids: &[DocumentId; 2], holders: &Holders) {
             .insert(name, (ids[slot], offset));
     }
     let linepos = |editor: &Editor, slot: usize, (row, col): (usize, usize)| {
-        let buf = &editor.docs.get(ids[slot]).unwrap().buf();
+        let buf = &editor.world.docs.get(ids[slot]).unwrap().buf();
         let at = buf.line_start(row).saturating_add(col);
         LinePos::at(buf, at.min(buf.len_bytes()))
     };
@@ -280,7 +280,7 @@ fn plant(editor: &mut Editor, ids: &[DocumentId; 2], holders: &Holders) {
     if let Some((slot, at)) = holders.insert {
         editor.editing.places.last_insert_pos = Some((ids[slot], linepos(editor, slot, at)));
     }
-    let pane = &mut editor.panes[0];
+    let pane = &mut editor.world.panes[0];
     pane.jumps.entries.clear();
     for &(slot, caret, anchor, top, (extra_anchor, extra_head)) in &holders.jumps {
         let hscroll = pane
@@ -355,7 +355,7 @@ fn observe(editor: &Editor, ids: &[DocumentId; 2], texts: &[String; 2]) -> Holde
     marks.sort_unstable();
     // rows are observed as the (row, column) of the offset they resolve to
     let place = |slot: usize, at: LinePos| {
-        let buf = &editor.docs.get(ids[slot]).unwrap().buf();
+        let buf = &editor.world.docs.get(ids[slot]).unwrap().buf();
         let offset = at.offset(buf);
         (row_of(&texts[slot], offset), offset)
     };
@@ -374,7 +374,7 @@ fn observe(editor: &Editor, ids: &[DocumentId; 2], texts: &[String; 2]) -> Holde
             let slot = slot_of(id);
             (slot, place(slot, at))
         });
-    let jumps = editor.panes[0]
+    let jumps = editor.world.panes[0]
         .jumps
         .entries
         .iter()
@@ -419,6 +419,7 @@ fn run(seed: u64, ops: &[Op], holders: &Holders) -> Option<String> {
     let mut editor = Editor::new(Buffer::from_text(&texts[0]));
     let first = editor.current();
     let second = editor
+        .world
         .docs
         .try_insert(Document::new(Buffer::from_text(&texts[1])))
         .unwrap();
@@ -427,7 +428,7 @@ fn run(seed: u64, ops: &[Op], holders: &Holders) -> Option<String> {
     let mut model = holders.clone();
     for (index, op) in ops.iter().enumerate() {
         let Op::Land { slot, cuts } = op;
-        let base = editor.docs.get(ids[*slot]).unwrap().buf().revision();
+        let base = editor.world.docs.get(ids[*slot]).unwrap().buf().revision();
         let edits = cuts
             .iter()
             .map(|cut| Replacement::new(raw(cut.start, cut.end), cut.text))
@@ -441,7 +442,7 @@ fn run(seed: u64, ops: &[Op], holders: &Holders) -> Option<String> {
         texts[*slot] = after;
         let expected = resolve(&raw_expected, &texts);
         let seen = observe(&editor, &ids, &texts);
-        if editor.docs.get(ids[*slot]).unwrap().buf().text() != texts[*slot].as_str() {
+        if editor.world.docs.get(ids[*slot]).unwrap().buf().text() != texts[*slot].as_str() {
             return Some(format!("seed {seed} op {index} {op:?}: the text differs"));
         }
         if seen != expected {

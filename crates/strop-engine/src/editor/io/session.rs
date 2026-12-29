@@ -24,7 +24,7 @@ impl Editor {
         {
             Ok(issued) => issued.id,
             Err(error) => {
-                self.message = error.message;
+                self.world.message = error.message;
                 return;
             }
         };
@@ -59,8 +59,8 @@ impl Editor {
         }
         self.files.io.session = None;
         if let Outcome::Failed { failure, .. } = outcome {
-            self.message = format!("session save failed: {}", failure.message);
-            self.files.io.session_error = Some(self.message.clone());
+            self.world.message = format!("session save failed: {}", failure.message);
+            self.files.io.session_error = Some(self.world.message.clone());
         }
         if let Some(work) = self.files.io.queued_session.take() {
             self.start_session_save(work);

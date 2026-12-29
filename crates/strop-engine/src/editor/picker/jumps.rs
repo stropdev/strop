@@ -15,7 +15,8 @@ fn file_label(editor: &Editor, path: &std::path::Path, remote: Option<&RemoteFil
     let (filesystem, evidence) = match remote {
         None => (
             Filesystem::Local,
-            strop_picker::display_path(path.strip_prefix(&editor.cwd).unwrap_or(path)).into_owned(),
+            strop_picker::display_path(path.strip_prefix(&editor.world.cwd).unwrap_or(path))
+                .into_owned(),
         ),
         Some(file) => (
             Filesystem::Remote(file.endpoint().clone()),
@@ -24,7 +25,7 @@ fn file_label(editor: &Editor, path: &std::path::Path, remote: Option<&RemoteFil
     };
     let root = editor
         .workspace_root_path(&filesystem, path)
-        .or_else(|| remote.is_none().then_some(editor.cwd.as_path()));
+        .or_else(|| remote.is_none().then_some(editor.world.cwd.as_path()));
     let relative = root
         .and_then(|root| path.strip_prefix(root).ok())
         .unwrap_or(path);
@@ -51,7 +52,7 @@ fn jump_label(editor: &Editor, doc: &Document) -> Label {
         return file_label(editor, path, None);
     }
     Label {
-        name: doc.label(&editor.cwd).into_owned(),
+        name: doc.label(&editor.world.cwd).into_owned(),
         folder: String::new(),
         path: None,
     }
@@ -66,7 +67,7 @@ pub(in crate::editor) fn jump_item(
     record: &JumpRecord,
     lead: String,
 ) -> Option<(Item, JumpRow)> {
-    let (label, line, excerpt) = if let Some(doc) = editor.docs.get(record.document) {
+    let (label, line, excerpt) = if let Some(doc) = editor.world.docs.get(record.document) {
         let buf = doc.buf();
         let line = buf.line_of(record.offset);
         let excerpt: String = buf

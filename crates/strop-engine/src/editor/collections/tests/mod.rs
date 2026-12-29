@@ -116,7 +116,7 @@ fn collection_header_refuses_mutation() {
     let at = before.find("a.txt").unwrap();
     e.set_head(at);
     e.feed_text("x");
-    assert!(e.message.contains("not text"), "{}", e.message);
+    assert!(e.world.message.contains("not text"), "{}", e.world.message);
     assert_eq!(current_text(&e), before);
 }
 
@@ -127,6 +127,7 @@ fn a_source_edited_elsewhere_refreshes_the_view() {
     let collection_id = e.current();
     // edit the source directly in its own buffer
     let source_id = e
+        .world
         .docs
         .iter()
         .find_map(|(id, d)| (d.buf().path.as_ref() == Some(&a)).then_some(id))
@@ -148,7 +149,8 @@ fn a_view_keeps_its_positions_through_a_splice_and_a_rebuild() {
     e.feed(strop_core::frontend_input::Key::CtrlO);
     let view = e.current();
     let find = |e: &Editor, path: &std::path::PathBuf| {
-        e.docs
+        e.world
+            .docs
             .iter()
             .find_map(|(id, d)| (d.buf().path.as_ref() == Some(path)).then_some(id))
             .unwrap()
@@ -209,6 +211,7 @@ fn a_refused_projection_leaves_no_rule_set() {
 fn stale_search_witness_is_not_projected() {
     let (mut e, a, _) = fixture();
     let source = e
+        .world
         .docs
         .iter()
         .find_map(|(id, d)| (d.buf().path.as_ref() == Some(&a)).then_some(id))
@@ -218,7 +221,11 @@ fn stale_search_witness_is_not_projected() {
     let view = current_text(&e);
     assert!(view.contains("beta two"), "{view}");
     assert!(!view.contains("alpha one"), "stale hit projected: {view}");
-    assert!(e.message.contains("1 hit left out"), "{}", e.message);
+    assert!(
+        e.world.message.contains("1 hit left out"),
+        "{}",
+        e.world.message
+    );
 }
 
 #[test]
@@ -227,11 +234,13 @@ fn anchors_remap_when_the_source_grows() {
     e.feed(strop_core::frontend_input::Key::CtrlO);
     let collection_id = e.current();
     let source_id = e
+        .world
         .docs
         .iter()
         .find_map(|(id, d)| (d.buf().path.as_ref() == Some(&a)).then_some(id))
         .unwrap();
     let other_id = e
+        .world
         .docs
         .iter()
         .find_map(|(id, d)| (d.buf().path.as_ref() == Some(&b)).then_some(id))
@@ -273,7 +282,7 @@ fn unopened_sources_load_in_the_background_and_assemble() {
         facts: Default::default(),
     }]);
     e.feed(strop_core::frontend_input::Key::CtrlO);
-    assert!(e.message.contains("loading"), "{}", e.message);
+    assert!(e.world.message.contains("loading"), "{}", e.world.message);
     assert!(e.collect.collections.is_empty(), "not yet");
     e.wait_io().unwrap();
     assert!(e.collect.collections.len() == 1, "assembled after the load");
@@ -300,7 +309,7 @@ fn remote_sources_join_collections() {
             return_to: None,
         },
     );
-    let remote = e.docs.try_insert(remote_doc).unwrap();
+    let remote = e.world.docs.try_insert(remote_doc).unwrap();
     e.open_picker(strop_picker::Listing::Search);
     e.picker_items_fixture(vec![
         Item {
@@ -388,7 +397,7 @@ fn relative_startup_path_collects_all_hits() {
         "relative-spelled source: {text}"
     );
     assert!(text.contains("beta needle two"), "{text}");
-    assert!(!e.message.contains("skipped"), "{}", e.message);
+    assert!(!e.world.message.contains("skipped"), "{}", e.world.message);
 }
 
 #[test]
@@ -397,6 +406,7 @@ fn collection_close_keeps_dirty_sources() {
     e.feed(strop_core::frontend_input::Key::CtrlO);
     let collection = e.current();
     let source = e
+        .world
         .docs
         .iter()
         .find_map(|(id, d)| (d.buf().path.as_ref() == Some(&a)).then_some(id))
@@ -405,7 +415,7 @@ fn collection_close_keeps_dirty_sources() {
     e.feed_text("0rX");
     e.switch_to(collection);
     e.feed_text(":q\r");
-    assert!(e.docs.get(collection).is_none());
+    assert!(e.world.docs.get(collection).is_none());
     assert_eq!(e.doc(source).buf().text(), "Xlpha one\nalpha two\n");
     assert!(
         e.doc(source).buf().is_dirty(),
@@ -426,9 +436,9 @@ fn occurrence_selection_skips_collection_chrome() {
     e.set_head(at_txt);
     e.occurrence_all_pub();
     assert!(
-        e.message.contains("no") || e.message.contains("0"),
+        e.world.message.contains("no") || e.world.message.contains("0"),
         "headers never match: {}",
-        e.message
+        e.world.message
     );
     assert_eq!(
         e.sels().heads().len(),
@@ -439,9 +449,9 @@ fn occurrence_selection_skips_collection_chrome() {
     e.set_head(e.buf().line_start(3) + 1);
     e.occurrence_all_pub();
     assert!(
-        e.sels().heads().len() > 1 || e.message.contains("occurrence"),
+        e.sels().heads().len() > 1 || e.world.message.contains("occurrence"),
         "body occurrences select: {}",
-        e.message
+        e.world.message
     );
 }
 
@@ -484,9 +494,9 @@ fn collection_loads_unopened_sources_in_the_background() {
     ]);
     e.feed(strop_core::frontend_input::Key::CtrlO);
     assert!(
-        e.message.contains("loading"),
+        e.world.message.contains("loading"),
         "the build is pending: {}",
-        e.message
+        e.world.message
     );
     e.wait_io().unwrap();
     let text = e.buf().text().to_string();
@@ -563,9 +573,9 @@ fn one_card_per_file_with_gap_rows() {
         // `x` on a word, `iq` on the empty row: both edit chrome
         e.feed_text(if line == 1 { "iq" } else { "x" });
         assert!(
-            e.message.contains("not text"),
+            e.world.message.contains("not text"),
             "row {line} refuses: {}",
-            e.message
+            e.world.message
         );
         assert_eq!(current_text(&e), text);
     }

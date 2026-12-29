@@ -151,7 +151,7 @@ impl Editor {
         };
         if let CollectionRow::Heading(first) = kind {
             let source = collection.excerpts.get(first).map(|excerpt| excerpt.source);
-            if let Some(doc) = source.and_then(|source| self.docs.get(source)) {
+            if let Some(doc) = source.and_then(|source| self.world.docs.get(source)) {
                 info.hits = collection.excerpts[first..]
                     .iter()
                     .take_while(|excerpt| Some(excerpt.source) == source)
@@ -166,7 +166,7 @@ impl Editor {
             .checked_sub(1)
             .and_then(|index| collection.excerpts.get(index))
         {
-            if let Some(source) = self.docs.get(excerpt.source) {
+            if let Some(source) = self.world.docs.get(excerpt.source) {
                 info.source_dirty = source.buf().is_dirty();
                 info.source_readonly = source.buf().readonly;
             }
@@ -182,7 +182,7 @@ impl Editor {
                 && line > excerpt.view_line
                 && line <= excerpt.view_line + excerpt.view_lines
             {
-                let source = self.docs.get(excerpt.source)?;
+                let source = self.world.docs.get(excerpt.source)?;
                 let source_line =
                     source.buf().line_of(excerpt.start) + line - excerpt.view_line - 1;
                 let start = source.buf().line_start(source_line);
@@ -236,7 +236,7 @@ impl Editor {
             .and_then(|index| collection.excerpts.get(index))
         {
             if line <= excerpt.view_line + excerpt.view_lines {
-                let source = self.docs.get(excerpt.source)?;
+                let source = self.world.docs.get(excerpt.source)?;
                 return Some(Some(
                     source.buf().line_of(excerpt.start) + line - excerpt.view_line,
                 ));
@@ -260,7 +260,7 @@ impl Editor {
         let collection = self.collect.collections.get(&doc)?;
         let mut largest = 1;
         for excerpt in &collection.excerpts {
-            if let Some(source) = self.docs.get(excerpt.source) {
+            if let Some(source) = self.world.docs.get(excerpt.source) {
                 let last = source.buf().line_of(excerpt.start) + excerpt.view_lines;
                 largest = largest.max(last);
             }
@@ -274,7 +274,8 @@ impl Editor {
             .get(&document)
             .is_some_and(|collection| {
                 collection.excerpts.iter().any(|excerpt| {
-                    self.docs
+                    self.world
+                        .docs
                         .get(excerpt.source)
                         .is_some_and(|source| source.buf().is_dirty())
                 })
@@ -287,7 +288,7 @@ impl Editor {
         document: DocumentId,
         byte: usize,
     ) -> Option<(DocumentId, usize)> {
-        let view = self.docs.get(document)?;
+        let view = self.world.docs.get(document)?;
         let Some(collection) = self.collect.collections.get(&document) else {
             return Some((
                 document,
@@ -301,7 +302,7 @@ impl Editor {
         if byte >= excerpt.view_end {
             return None;
         }
-        let source = self.docs.get(excerpt.source)?;
+        let source = self.world.docs.get(excerpt.source)?;
         let offset = (excerpt.start + byte - excerpt.view_start).min(excerpt.end);
         Some((
             excerpt.source,

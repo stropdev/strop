@@ -8,7 +8,7 @@ impl Editor {
             return false;
         }
         if let Err(message) = self.remote_ex(argument.trim()) {
-            self.message = message;
+            self.world.message = message;
         }
         true
     }

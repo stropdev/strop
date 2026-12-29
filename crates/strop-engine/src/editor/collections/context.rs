@@ -12,7 +12,7 @@ impl Editor {
         let Some(index) = collection.excerpts.iter().position(|excerpt| {
             line >= excerpt.view_line && line <= excerpt.view_line + excerpt.view_lines
         }) else {
-            self.message = "put the cursor in a file's block to change its context".into();
+            self.world.message = "put the cursor in a file's block to change its context".into();
             return;
         };
         let excerpt = &collection.excerpts[index];
@@ -22,7 +22,7 @@ impl Editor {
         } else {
             excerpt.context.saturating_sub(1)
         };
-        let Some(document) = self.docs.get(source) else {
+        let Some(document) = self.world.docs.get(source) else {
             return;
         };
         let mut resized: Vec<Excerpt> = Vec::new();
@@ -84,7 +84,7 @@ impl Editor {
         }
         self.rebuild_collection_sources(id, previous);
         self.scroll_to_cursor(self.view_rows());
-        self.message = format!(
+        self.world.message = format!(
             "context: {} around each hit — + more, - less",
             super::counted(context, "line")
         );

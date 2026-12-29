@@ -58,7 +58,7 @@ pub(super) fn deliver(editor: &mut Editor, done: RecoveryDone) {
     let end = editor
         .scheduler
         .settle(done.request, &done.outcome, |scope| {
-            scope.holds(|id| editor.docs.get(id).map(|doc| doc.buf().revision()))
+            scope.holds(|id| editor.world.docs.get(id).map(|doc| doc.buf().revision()))
         });
     let Some(offer) = editor.files.recovery.offer.as_mut() else {
         return;

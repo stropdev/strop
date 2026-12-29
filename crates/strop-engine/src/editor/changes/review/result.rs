@@ -147,6 +147,7 @@ impl Accepted {
         }
         for file in &mut receipt.files {
             file.stamp = editor
+                .world
                 .docs
                 .get(file.applied.document)
                 .and_then(|doc| doc.buf().disk_stamp());
@@ -154,7 +155,7 @@ impl Accepted {
         let noun = if n == 1 { "file" } else { "files" };
         let text = format!("Replaced {count} in {n} {noun}, all written.");
         editor.review_heading(buffer, &text, "", false);
-        let doc = editor.docs.get(buffer);
+        let doc = editor.world.docs.get(buffer);
         if let Some(doc) = doc {
             receipt.diff = doc.buf().text().clone();
         } else {
@@ -167,10 +168,10 @@ impl Accepted {
         let origin = doc
             .and_then(|doc| doc.return_point())
             .cloned()
-            .filter(|point| editor.docs.get(point.document).is_some());
+            .filter(|point| editor.world.docs.get(point.document).is_some());
         let stale = receipt.validate(editor).err();
         editor.collect.review.result = Some(receipt);
-        if editor.focus_epoch != focus
+        if editor.world.focus_epoch != focus
             || !editor.has_documents()
             || editor.current() != buffer
             || editor.input_owner() != crate::editor::InputOwner::Document
@@ -231,9 +232,9 @@ impl Receipt {
             } else {
                 receipt.closed_rows = Some(rows);
             }
-        } else if editor.docs.get(receipt.buffer).is_some() {
+        } else if editor.world.docs.get(receipt.buffer).is_some() {
             let point = editor.jump_record();
-            if let Some(doc) = editor.docs.get_mut(receipt.buffer) {
+            if let Some(doc) = editor.world.docs.get_mut(receipt.buffer) {
                 doc.set_return_point(point);
             }
             editor.push_jump();
@@ -249,7 +250,7 @@ impl Receipt {
             let applied = &file.applied;
             let refusal =
                 |why: &str| format!("Cannot undo replacement: {} {why}", file.location.label());
-            let Some(doc) = editor.docs.get(applied.document) else {
+            let Some(doc) = editor.world.docs.get(applied.document) else {
                 return Err(refusal("was closed"));
             };
             let buf = doc.buf();
@@ -284,7 +285,7 @@ impl Receipt {
             return;
         };
         if editor.collect.review.checking_undo.is_some() {
-            editor.message = "checking replacement files…".into();
+            editor.world.message = "checking replacement files…".into();
             return;
         }
         if let Err(reason) = receipt.validate(editor) {
@@ -335,7 +336,7 @@ impl Receipt {
             },
             move |cancel| verify(&local, checks, &cancel),
         );
-        editor.message = "checking replacement files…".into();
+        editor.world.message = "checking replacement files…".into();
         editor.launch_engine_job(request, job);
     }
 }
@@ -393,7 +394,7 @@ pub(crate) fn checked(editor: &mut Editor, done: Completion<DocumentId, ()>) {
         return;
     }
     editor.collect.review.checking_undo = None;
-    if !live || editor.finishing {
+    if !live || editor.world.finishing {
         return;
     }
     let Some(result) = editor
@@ -412,7 +413,7 @@ pub(crate) fn checked(editor: &mut Editor, done: Completion<DocumentId, ()>) {
             return;
         }
         Outcome::Cancelled(_) => {
-            editor.message = "replacement undo cancelled".into();
+            editor.world.message = "replacement undo cancelled".into();
             return;
         }
         Outcome::Success(()) => {}

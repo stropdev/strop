@@ -29,7 +29,7 @@ pub(super) fn selected(editor: &mut Editor) {
         report(editor, EchoKind::Warning, "that file is not open".into());
         return;
     };
-    let Some(doc) = editor.docs.get(id) else {
+    let Some(doc) = editor.world.docs.get(id) else {
         report(
             editor,
             EchoKind::Warning,
@@ -44,7 +44,7 @@ pub(super) fn selected(editor: &mut Editor) {
             "open it"
         } else if doc.directory_metadata_ref().is_some() {
             "open it, then :w to review"
-        } else if doc.file_target(&editor.cwd).is_none() {
+        } else if doc.file_target(&editor.world.cwd).is_none() {
             "open it, then :w NAME"
         } else {
             "open it, then :w"
@@ -65,7 +65,7 @@ pub(super) fn selected(editor: &mut Editor) {
     }
     // :bd of the final clean document normally exits. Here the list is a
     // continuing interaction, so give the window a buffer to return to.
-    if editor.docs.len() == 1 {
+    if editor.world.docs.len() == 1 {
         if editor.files.filesystem.unconfirmed() > 0 {
             report(
                 editor,
@@ -75,6 +75,7 @@ pub(super) fn selected(editor: &mut Editor) {
             return;
         }
         if editor
+            .world
             .docs
             .try_insert(Document::scratch(Buffer::from_text("")))
             .is_err()
@@ -92,7 +93,7 @@ pub(super) fn selected(editor: &mut Editor) {
     let kind = picker.kind;
     let root = glue.file_root.clone();
     editor.delete_buffer_by_id(id, false);
-    if editor.docs.get(id).is_some() || editor.should_quit {
+    if editor.world.docs.get(id).is_some() || editor.world.should_quit {
         return;
     }
     let Some(glue) = editor.picker.active.as_mut() else {

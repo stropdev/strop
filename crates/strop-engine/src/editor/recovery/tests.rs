@@ -28,7 +28,7 @@ fn fixture() -> Fixture {
 impl Fixture {
     fn editor(&self) -> Editor {
         let mut editor = Editor::new_in(Buffer::from_text(""), self.cwd.clone());
-        editor.state_dir = Some(self.state.clone());
+        editor.world.state_dir = Some(self.state.clone());
         editor
     }
     fn checkpoint(&self) -> PathBuf {
@@ -238,7 +238,7 @@ fn an_over_bound_draft_is_reported_not_truncated() {
         editor.buf().path.as_deref(),
         Some(huge.as_path()),
         "{}",
-        editor.message
+        editor.world.message
     );
     editor.feed_text("x");
     settle(&mut editor);
@@ -287,9 +287,9 @@ fn an_over_bound_draft_is_reported_not_truncated() {
     editor.feed_text(&format!(":recover restore {huge_index}<cr>"));
     settle(&mut editor);
     assert!(
-        editor.message.contains("over the capture limit"),
+        editor.world.message.contains("over the capture limit"),
         "{}",
-        editor.message
+        editor.world.message
     );
 }
 
@@ -309,7 +309,7 @@ fn memory_only_mode_persists_nothing_and_says_so() {
 
     // A disabled session policy is memory-only even with a state directory.
     let mut disabled = fixture.editor();
-    disabled.session_policy = crate::session::SessionPolicy::Disabled;
+    disabled.world.session_policy = crate::session::SessionPolicy::Disabled;
     disabled.feed_text("idraft<esc>");
     settle(&mut disabled);
     assert!(disabled.recovery_memory_only());
@@ -321,6 +321,7 @@ fn remote_drafts_persist_only_with_explicit_session_consent() {
     let fixture = fixture();
     let mut editor = fixture.editor();
     let document = editor
+        .world
         .docs
         .try_insert(crate::editor::test_support::remote::document(
             "remote bytes\n",
@@ -426,16 +427,16 @@ fn a_persistence_failure_is_visible_and_writes_nothing() {
     std::fs::write(&blocked, b"not a directory").unwrap();
     let file = fixture.write("a.txt", "alpha\n");
     let mut editor = Editor::new_in(Buffer::from_text(""), fixture.cwd.clone());
-    editor.state_dir = Some(blocked);
+    editor.world.state_dir = Some(blocked);
     editor.open_fixture(&file).unwrap();
     editor.feed_text("x");
     settle(&mut editor);
     let status = editor.recovery_status();
     assert!(status.last_error.is_some(), "the failure reaches status");
     assert!(
-        editor.message.contains("checkpoint failed"),
+        editor.world.message.contains("checkpoint failed"),
         "{}",
-        editor.message
+        editor.world.message
     );
     assert_eq!(std::fs::read_to_string(&file).unwrap(), "alpha\n");
     assert!(editor.buf().is_dirty(), "recovery failure is not a save");
@@ -481,9 +482,10 @@ fn a_suppressed_tape_never_launches_recovery_natively() {
     let file = fixture.write("a.txt", "alpha\n");
     let mut editor = fixture.editor();
     editor.open_fixture(&file).unwrap();
-    editor.tape = std::rc::Rc::new(strop_core::trace::replay::Tape::fixture(|operation, _| {
-        panic!("no synchronous native query belongs to recovery: {operation}")
-    }));
+    editor.world.tape =
+        std::rc::Rc::new(strop_core::trace::replay::Tape::fixture(|operation, _| {
+            panic!("no synchronous native query belongs to recovery: {operation}")
+        }));
     editor.feed_text("x");
     editor.recovery_after_event();
     assert!(editor.buf().is_dirty(), "the draft itself is untouched");
@@ -505,11 +507,16 @@ fn a_suppressed_tape_never_launches_recovery_natively() {
         "no checkpoint bytes on disk"
     );
     assert!(
-        editor.tape.fixture_nodes().iter().any(|node| matches!(
-            node,
-            strop_core::trace::replay::Node::Request { operation, .. }
-                if operation == "io.recovery"
-        )),
+        editor
+            .world
+            .tape
+            .fixture_nodes()
+            .iter()
+            .any(|node| matches!(
+                node,
+                strop_core::trace::replay::Node::Request { operation, .. }
+                    if operation == "io.recovery"
+            )),
         "the request was recorded, never launched"
     );
 }
@@ -547,7 +554,7 @@ fn cd_moves_this_sessions_drafts_to_the_new_projects_checkpoint() {
 
     crate::editor::ex::change_directory(&mut editor, other.clone());
     settle(&mut editor);
-    assert_eq!(editor.cwd, other);
+    assert_eq!(editor.world.cwd, other);
     // a later session in the old project is not offered text that went
     // on living here
     assert!(drafts_in(&fixture, &fixture.cwd).is_empty());
@@ -568,7 +575,7 @@ fn cd_keeps_the_drafts_an_earlier_session_left_in_the_new_project() {
     std::fs::write(other.join("left.txt"), "left\n").unwrap();
     // An earlier session crashed in `other` with an unsaved draft.
     let mut earlier = Editor::new_in(Buffer::from_text(""), other.clone());
-    earlier.state_dir = Some(fixture.state.clone());
+    earlier.world.state_dir = Some(fixture.state.clone());
     earlier.open_fixture(&other.join("left.txt")).unwrap();
     earlier.feed_text("x");
     settle(&mut earlier);

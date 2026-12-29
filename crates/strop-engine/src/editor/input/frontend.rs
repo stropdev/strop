@@ -272,7 +272,7 @@ mod tests {
         let mut editor = Editor::new(strop_core::Buffer::from_text(""));
         editor.feed_text("iwritewrite");
         send(&mut editor, KeyCode::Char('h'), true, false);
-        assert_eq!(editor.mode, Mode::Normal);
+        assert_eq!(editor.world.mode, Mode::Normal);
         assert_eq!(editor.buf().text().to_string(), "writewrite");
         assert_eq!(editor.head(), 8);
     }
@@ -281,7 +281,7 @@ mod tests {
         let mut editor = Editor::new(strop_core::Buffer::from_text(""));
         editor.feed_text("iwritewrite");
         send(&mut editor, KeyCode::Char('x'), true, false);
-        assert_eq!(editor.mode, Mode::Normal);
+        assert_eq!(editor.world.mode, Mode::Normal);
         assert_eq!(editor.buf().text().to_string(), "writewrit");
     }
     #[test]
@@ -292,10 +292,10 @@ mod tests {
         event.kind = KeyKind::Release;
         event.modifiers.alt = true;
         editor.handle_app_event(Request::Input(Input::Key(event)));
-        assert_eq!(editor.mode, Mode::Insert);
+        assert_eq!(editor.world.mode, Mode::Insert);
         assert_eq!(editor.buf().text().to_string(), "abc");
         send(&mut editor, KeyCode::Function(7), true, false);
-        assert_eq!(editor.mode, Mode::Normal);
+        assert_eq!(editor.world.mode, Mode::Normal);
         assert_eq!(editor.buf().text().to_string(), "abc");
     }
     /// #433: Caps Lock reaches text, prompts and Normal commands (`j` is `J`, as in

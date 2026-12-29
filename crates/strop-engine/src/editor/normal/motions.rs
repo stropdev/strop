@@ -7,7 +7,7 @@ impl Editor {
         let bound = match crate::editor::normal::bind::bind_command(self, command) {
             Ok(bound) => bound.into_owned(),
             Err(message) => {
-                self.message = message;
+                self.world.message = message;
                 return;
             }
         };
@@ -53,7 +53,7 @@ impl Editor {
         let resolutions = match self.resolved_many(command, &cursors) {
             Ok(resolutions) => resolutions,
             Err(error) => {
-                self.message = error.to_string();
+                self.world.message = error.to_string();
                 return;
             }
         };
@@ -82,7 +82,7 @@ impl Editor {
             self.push_jump();
         }
         let visual = matches!(
-            self.mode,
+            self.world.mode,
             crate::editor::Mode::Visual | crate::editor::Mode::VisualLine
         );
         let extras: Vec<_> = {
@@ -170,7 +170,7 @@ impl Editor {
     pub fn run_motion(&mut self, keys: &str) {
         match grammar::parse(keys) {
             Parse::Complete(cmd) => self.move_cursor(&cmd),
-            Parse::QueryError(error) => self.message = error.to_string(),
+            Parse::QueryError(error) => self.world.message = error.to_string(),
             Parse::Incomplete | Parse::Invalid => {}
         }
     }

@@ -46,8 +46,9 @@ impl Editor {
                 )
             }) {
                 if source.filesystem == Filesystem::Local
-                    && (self.cwd.starts_with(&source.path)
+                    && (self.world.cwd.starts_with(&source.path)
                         || self
+                            .world
                             .state_dir
                             .as_ref()
                             .is_some_and(|state| state.starts_with(&source.path)))
@@ -58,9 +59,9 @@ impl Editor {
                     ));
                 }
             }
-            for (document, entry) in self.docs.iter() {
+            for (document, entry) in self.world.docs.iter() {
                 let Some(location) = entry
-                    .file_target(&self.cwd)
+                    .file_target(&self.world.cwd)
                     .and_then(|target| target.resource_location())
                 else {
                     continue;
@@ -143,9 +144,9 @@ impl Editor {
         let mut affected = Vec::new();
         if moving || removing {
             if let Some(source) = source {
-                for (document, entry) in self.docs.iter() {
+                for (document, entry) in self.world.docs.iter() {
                     let Some(location) = entry
-                        .file_target(&self.cwd)
+                        .file_target(&self.world.cwd)
                         .and_then(|target| target.resource_location())
                     else {
                         continue;
@@ -184,7 +185,7 @@ impl Editor {
                 if directory {
                     // A folder that moved lists again at its new path. Its
                     // rows named the old one, so pending edits go with it.
-                    let dropped = self.docs.get_mut(*document).is_some_and(|entry| {
+                    let dropped = self.world.docs.get_mut(*document).is_some_and(|entry| {
                         let dropped = entry.buf().is_dirty();
                         if let Some(source) = entry.directory_metadata_mut() {
                             source.location = destination.clone();
@@ -198,7 +199,7 @@ impl Editor {
                         dropped
                     });
                     if dropped {
-                        self.message = format!(
+                        self.world.message = format!(
                             "{} moved; its pending edits were dropped",
                             destination.label()
                         );
@@ -208,7 +209,7 @@ impl Editor {
                         crate::reducers::files::directory::DirectoryTask::Reload,
                         None,
                     ) {
-                        self.message = error;
+                        self.world.message = error;
                     }
                 } else if destination.filesystem == Filesystem::Local {
                     let stamp = if source == Some(old) {
@@ -224,7 +225,7 @@ impl Editor {
                     } else {
                         None
                     };
-                    if let Some(entry) = self.docs.get_mut(*document) {
+                    if let Some(entry) = self.world.docs.get_mut(*document) {
                         entry
                             .meta()
                             .relocate_file_binding(destination.path.clone(), stamp);
@@ -237,7 +238,7 @@ impl Editor {
                         endpoint.clone(),
                         destination.path.clone(),
                     );
-                    match (file, self.docs.get_mut(*document)) {
+                    match (file, self.world.docs.get_mut(*document)) {
                         (Ok(file), Some(entry)) => {
                             let name = file.to_string();
                             if let DocumentSource::Remote(source) = &mut entry.source {
@@ -246,14 +247,14 @@ impl Editor {
                             }
                         }
                         (Err(error), _) => {
-                            self.message = format!("relocation refused: {error}");
+                            self.world.message = format!("relocation refused: {error}");
                         }
                         _ => {}
                     }
                 }
             } else {
                 self.drop_remote_write(*document);
-                if let Some(entry) = self.docs.get_mut(*document) {
+                if let Some(entry) = self.world.docs.get_mut(*document) {
                     entry.meta().detach_file_binding();
                     entry
                         .meta()
@@ -317,13 +318,14 @@ impl Editor {
                 .forget(super::super::analysis::AnalysisTarget::Preview(path));
         }
         let directories: Vec<_> = self
+            .world
             .docs
             .iter()
             .filter_map(|(id, entry)| entry.directory_metadata_ref().map(|_| id))
             .collect();
         let mut remote_reloads = Vec::new();
         for id in directories {
-            let Some(entry) = self.docs.get_mut(id) else {
+            let Some(entry) = self.world.docs.get_mut(id) else {
                 continue;
             };
             if let Some(directory) = entry.directory_metadata_mut() {
@@ -388,7 +390,7 @@ impl Editor {
             }
         }
         self.filesystem_picker_changed();
-        if !self.docs.is_empty() && documents.contains(&self.current()) {
+        if !self.world.docs.is_empty() && documents.contains(&self.current()) {
             self.discover_git();
             self.lsp_attach_document(self.current());
         }

@@ -32,12 +32,12 @@ fn cd(editor: &mut Editor, argument: &str) {
 fn cd_moves_the_root_and_pwd_says_where() {
     let (_dir, one, two, mut e) = two_projects();
     cd(&mut e, "../two");
-    assert_eq!(e.cwd, two);
+    assert_eq!(e.world.cwd, two);
     assert_eq!(e.message(), two.display().to_string());
     e.feed_text(":pwd<cr>");
     assert_eq!(e.message(), two.display().to_string());
     cd(&mut e, &one.display().to_string());
-    assert_eq!(e.cwd, one, "an absolute directory");
+    assert_eq!(e.world.cwd, one, "an absolute directory");
 }
 
 #[test]
@@ -47,19 +47,19 @@ fn cd_dash_goes_back() {
     assert_eq!(e.message(), "no previous directory");
     cd(&mut e, "../two");
     cd(&mut e, "-");
-    assert_eq!(e.cwd, one);
+    assert_eq!(e.world.cwd, one);
     cd(&mut e, "-");
-    assert_eq!(e.cwd, two);
+    assert_eq!(e.world.cwd, two);
 }
 
 #[test]
 fn cd_to_nothing_or_to_a_file_stays_and_says_why() {
     let (_dir, one, _two, mut e) = two_projects();
     cd(&mut e, "missing");
-    assert_eq!(e.cwd, one);
+    assert_eq!(e.world.cwd, one);
     assert!(e.message().contains("missing"), "{}", e.message());
     cd(&mut e, "a.txt");
-    assert_eq!(e.cwd, one);
+    assert_eq!(e.world.cwd, one);
     assert!(
         e.message().ends_with("a.txt is not a directory"),
         "{}",
@@ -86,7 +86,7 @@ fn buffer_names_are_shown_relative_to_the_new_root() {
     let (_dir, one, two, mut e) = two_projects();
     std::fs::write(two.join("b.txt"), "beta\n").unwrap();
     e.open_fixture(&two.join("b.txt")).unwrap();
-    let label = |e: &Editor| e.doc(e.current()).label(&e.cwd).into_owned();
+    let label = |e: &Editor| e.doc(e.current()).label(&e.world.cwd).into_owned();
     assert_eq!(label(&e), two.join("b.txt").display().to_string());
     cd(&mut e, "../two");
     assert_eq!(label(&e), "b.txt");
@@ -114,7 +114,11 @@ fn files_search_and_new_terminals_scope_to_the_new_root() {
     assert_eq!(e.search_scope().unwrap().root, root);
     e.close_picker();
     // the old root is no longer a selected project
-    assert!(e.workspaces.iter().all(|(_, context)| context.root != one));
+    assert!(e
+        .world
+        .workspaces
+        .iter()
+        .all(|(_, context)| context.root != one));
 }
 
 #[test]
@@ -122,7 +126,7 @@ fn cd_waits_for_a_write_admitted_against_the_old_root() {
     let (_dir, one, two, mut e) = two_projects();
     e.feed_text("x:w<cr>");
     super::super::change_directory(&mut e, two);
-    assert_eq!(e.cwd, one);
+    assert_eq!(e.world.cwd, one);
     assert_eq!(
         e.message(),
         "a file is still being written; :cd again in a moment"

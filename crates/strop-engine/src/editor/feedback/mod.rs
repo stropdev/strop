@@ -46,11 +46,11 @@ impl Editor {
     /// After every event: retain whatever the echo row now says.
     pub(crate) fn log_echo_message(&mut self) {
         let failed = self.message_failed();
-        self.feedback.log.observe(&self.message, failed);
+        self.feedback.log.observe(&self.world.message, failed);
     }
 
     pub(crate) fn say(&mut self, notice: Notice) {
-        self.message.clone_from(&notice.text);
+        self.world.message.clone_from(&notice.text);
         self.feedback.notice = Some((self.picker.active.as_ref().map(|glue| glue.id), notice));
     }
 
@@ -60,7 +60,7 @@ impl Editor {
             .as_ref()
             .filter(|(owner, _)| *owner == self.picker.active.as_ref().map(|glue| glue.id))
             .map(|(_, notice)| notice)
-            .filter(|notice| !self.message.is_empty() && self.message == notice.text)
+            .filter(|notice| !self.world.message.is_empty() && self.world.message == notice.text)
     }
 
     /// A command failed: say why, as a failure (plan 0110 §3.2).
@@ -99,7 +99,7 @@ impl Editor {
         // root happens to iterate first. A disconnect advances every root;
         // the maximum remains the conservative endpoint epoch if an exhausted
         // root is retired and later reselected from incarnation zero.
-        self.workspaces
+        self.world.workspaces
             .iter()
             .filter(|(_, context)| {
                 matches!(&context.filesystem, strop_core::workspace::Filesystem::Remote(current) if current == endpoint)

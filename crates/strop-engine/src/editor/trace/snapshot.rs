@@ -36,8 +36,8 @@ impl Editor {
         self.files
             .io
             .trace_documents
-            .retain(|id, _| self.docs.get(*id).is_some());
-        for (id, document) in self.docs.iter() {
+            .retain(|id, _| self.world.docs.get(*id).is_some());
+        for (id, document) in self.world.docs.iter() {
             if self
                 .files
                 .io
@@ -79,12 +79,12 @@ impl Editor {
                 );
             }
         }
-        let documents: Vec<_> = self.docs.iter().map(|(id, document)| json!({
+        let documents: Vec<_> = self.world.docs.iter().map(|(id, document)| json!({
             "document":id,"buffer":document.buf().trace_id(),"revision":document.buf().revision(),
             "bytes":document.buf().len_bytes(),"dirty":document.buf().is_dirty(),"history_nodes":document.buf().history().depth(),
         })).collect();
-        let cursor = self.panes.get(self.active_pane).and_then(|pane| {
-            let document = self.docs.get(pane.doc)?;
+        let cursor = self.world.panes.get(self.world.active_pane).and_then(|pane| {
+            let document = self.world.docs.get(pane.doc)?;
             let selection = pane.sels.primary();
             Some(json!({"document":pane.doc,"head_byte":selection.head,"anchor_byte":selection.anchor,
                 "line":document.buf().line_of(selection.head),"byte_column":document.buf().col_of(selection.head)}))
@@ -93,17 +93,17 @@ impl Editor {
             &*self.scheduler.trace_sink,
             EventKind::State,
             &json!({
-                "mode":self.mode.chip(),"pending":pending_state(self),"walker":self.editing.walker.display(),
+                "mode":self.world.mode.chip(),"pending":pending_state(self),"walker":self.editing.walker.display(),
                 "last_search":self.editing.repeat.last_search.as_ref().map(|search|json!({
                     "pattern":capture_content.then(||search.query.source()),"backward":search.backward,
                     "whole_word":search.query.whole_word(),
                     "project":search.query.is_project()})),
-                "cursor":cursor,"documents":documents,"panes":self.panes,"layout":self.tabs.layout,"active_pane":self.active_pane,"tabs":self.tabs,
-                "view_rows":self.view_rows,"message":Some(self.message.as_str()),"should_quit":self.should_quit,
+                "cursor":cursor,"documents":documents,"panes":self.world.panes,"layout":self.world.tabs.layout,"active_pane":self.world.active_pane,"tabs":self.world.tabs,
+                "view_rows":self.world.view_rows,"message":Some(self.world.message.as_str()),"should_quit":self.world.should_quit,
                 "picker":self.picker.active.as_ref().map(|glue|json!({"id":glue.id.0.get(),
                     "request":glue.active.as_ref().map(|ticket|ticket.request.get()),"query":Some(glue.picker.input.text()),
                     "items":glue.picker.items.len(),"streaming":glue.picker.streaming})),
-                "config":self.config,
+                "config":self.world.config,
                 "completion":self.completion_snapshot(capture_content),
             }),
         );

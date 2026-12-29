@@ -80,7 +80,7 @@ fn a_crashed_server_restarts_within_its_budget_and_says_so() {
         });
         for document in [origin, library] {
             let location = e.lsp_document_location(document).unwrap();
-            let revision = e.docs.get(document).unwrap().buf().revision();
+            let revision = e.world.docs.get(document).unwrap().buf().revision();
             e.lsp_state.bindings.insert(
                 document,
                 state::Binding {
@@ -102,12 +102,13 @@ fn a_crashed_server_restarts_within_its_budget_and_says_so() {
     for attempt in 1..=RESTART_BUDGET {
         crash(&mut e, 10 + u64::from(attempt));
         assert!(
-            e.message
+            e.world
+                .message
                 .contains(&format!("restarting ({attempt}/{RESTART_BUDGET})")),
             "{}",
-            e.message
+            e.world.message
         );
-        assert!(e.message.contains(":explain"), "{}", e.message);
+        assert!(e.world.message.contains(":explain"), "{}", e.world.message);
         let restart = &e.lsp_state.restarts[0];
         assert_eq!(restart.attempts, attempt);
         assert_eq!(
@@ -119,7 +120,11 @@ fn a_crashed_server_restarts_within_its_budget_and_says_so() {
         assert!(e.lsp_state.bindings.is_empty());
     }
     crash(&mut e, 99);
-    assert!(e.message.contains("not restarted"), "{}", e.message);
+    assert!(
+        e.world.message.contains("not restarted"),
+        "{}",
+        e.world.message
+    );
     assert!(e.lsp_state.restarts[0].documents.is_empty());
     // A server that never finished its handshake is a start failure,
     // not a crash: restarting it would only fail the same way.
@@ -141,7 +146,11 @@ fn a_crashed_server_restarts_within_its_budget_and_says_so() {
         hint: "cannot run".into(),
     });
     assert!(e.lsp_state.restarts.is_empty());
-    assert!(e.message.contains("failed — :explain"), "{}", e.message);
+    assert!(
+        e.world.message.contains("failed — :explain"),
+        "{}",
+        e.world.message
+    );
 }
 
 #[test]
@@ -152,7 +161,7 @@ fn cd_moves_the_project_whose_server_owns_outside_files() {
     let (mut e, _origin, library) = library_editor();
     assert!(served_by(&e, library).is_some());
     crate::editor::ex::change_directory(&mut e, PathBuf::from("/elsewhere"));
-    assert_eq!(e.cwd, PathBuf::from("/elsewhere"));
+    assert_eq!(e.world.cwd, PathBuf::from("/elsewhere"));
     assert_eq!(served_by(&e, library), None);
     e.lsp_state.attach.attached.push(super::attach::Attachment {
         language: "rust".into(),

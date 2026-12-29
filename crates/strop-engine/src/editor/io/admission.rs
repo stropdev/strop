@@ -24,7 +24,8 @@ impl Editor {
     }
 
     pub(crate) fn existing_target(&self, path: &FileTarget) -> Option<DocumentId> {
-        self.docs
+        self.world
+            .docs
             .iter()
             .find_map(|(id, document)| document.matches_target(path).then_some(id))
     }
@@ -41,7 +42,7 @@ impl Editor {
             .resource_location()
             .is_some_and(|location| self.files.filesystem.blocks(&location))
         {
-            self.message = "a change to this path is still being applied or checked".into();
+            self.world.message = "a change to this path is still being applied or checked".into();
             return;
         }
         if matches!(intent, OpenIntent::Refresh) && self.directory().is_some() {
@@ -50,13 +51,13 @@ impl Editor {
                 crate::reducers::files::directory::DirectoryTask::Reload,
                 None,
             ) {
-                self.message = error;
+                self.world.message = error;
             }
             return;
         }
         if matches!(intent, OpenIntent::Refresh) && self.remote_write_blocks_refresh(self.current())
         {
-            self.message =
+            self.world.message =
                 "save pending or unconfirmed; settle or verify before refreshing this snapshot"
                     .into();
             return;
@@ -69,11 +70,11 @@ impl Editor {
         if !matches!(target, FileTarget::Remote(_))
             && matches!(intent, OpenIntent::RemoteDestination)
         {
-            self.message = "a remote destination requires a remote target".into();
+            self.world.message = "a remote destination requires a remote target".into();
             return;
         }
         let path = match target {
-            FileTarget::Local(path) => FileTarget::Local(self.cwd.join(path)),
+            FileTarget::Local(path) => FileTarget::Local(self.world.cwd.join(path)),
             remote => remote,
         };
         self.cancel_open(worker::CancelReason::Superseded);
@@ -90,7 +91,7 @@ impl Editor {
             if (requires_file && self.doc(id).directory_metadata_ref().is_some())
                 || (browse && self.doc(id).directory_metadata_ref().is_none())
             {
-                self.message = if browse {
+                self.world.message = if browse {
                     "browse requires a directory"
                 } else {
                     "this view requires a regular file"
@@ -110,7 +111,7 @@ impl Editor {
         {
             Ok(issued) => issued.id,
             Err(error) => {
-                self.message = error.message;
+                self.world.message = error.message;
                 return;
             }
         };
@@ -118,7 +119,7 @@ impl Editor {
             path: path.clone(),
             origin: self.current(),
             revision: self.buf().revision(),
-            focus: self.focus_epoch,
+            focus: self.world.focus_epoch,
             intent,
             destination,
         };
@@ -129,13 +130,14 @@ impl Editor {
             self.files.io.navigation = Some(Navigation { request, visit });
         }
         self.files.io.open.insert(request, key.clone());
-        self.message = format!("loading {path}");
+        self.world.message = format!("loading {path}");
         let tx = self.files.io.tx.clone();
         let ticket = Ticket { request, key };
         let work = super::open::OpenRead {
             local: self.files.filesystem.local().clone(),
             previous_directories: {
                 let mut previous: Vec<_> = self
+                    .world
                     .docs
                     .iter()
                     .filter_map(|(_, doc)| doc.directory_metadata_ref().cloned())
@@ -213,12 +215,12 @@ impl Editor {
     }
 
     fn open_fresh(&self, key: &OpenKey, visit: Option<&Visit>) -> bool {
-        if self.finishing {
+        if self.world.finishing {
             return false;
         }
         // Background work owns its operation generation, not the current focus.
         if let OpenIntent::CollectionSource { owner } = key.intent {
-            return !self.docs.is_empty()
+            return !self.world.docs.is_empty()
                 && self
                     .collect
                     .build
@@ -239,9 +241,9 @@ impl Editor {
         // A folder listed again under the request (after `:w` applied, or
         // an outside change) moved its rows, not the user: still fresh
         // while it holds no edits of theirs.
-        !self.docs.is_empty()
+        !self.world.docs.is_empty()
             && self.current() == key.origin
-            && self.focus_epoch == key.focus
+            && self.world.focus_epoch == key.focus
             && if let OpenIntent::Jump(jump) = &key.intent {
                 self.buf().revision() == key.revision && jump.fresh(self, &key.path)
             } else {
@@ -278,9 +280,9 @@ impl Editor {
                     .as_ref()
                     .and_then(|visit| visit.position(self.doc(document).buf().text(), &hit))
                 else {
-                    self.message = format!(
+                    self.world.message = format!(
                         "{}: search hit changed; refresh Search before opening it",
-                        self.doc(document).label(&self.cwd)
+                        self.doc(document).label(&self.world.cwd)
                     );
                     return;
                 };
@@ -306,27 +308,30 @@ impl Editor {
                         .jump
                         .take()
                         .filter(|jump| jump.query == query);
-                    let evidence =
-                        self.tape
-                            .observe_owned("symbols.navigation_evidence", &query, || {
-                                jump.map(|j| {
-                                    let root_live = self
-                                        .workspaces
-                                        .resolve(&j.root)
-                                        .map(|(id, ctx)| (id, ctx.incarnation))
-                                        == j.workspace;
-                                    let scan_live = if j.root.local_path().is_some() {
-                                        j.epoch.is_some_and(|v| {
-                                            v.load(std::sync::atomic::Ordering::Acquire)
-                                        })
-                                    } else {
-                                        j.workspace.is_some()
-                                    };
-                                    (root_live && scan_live, j.disk.is_some())
-                                })
-                            });
+                    let evidence = self.world.tape.observe_owned(
+                        "symbols.navigation_evidence",
+                        &query,
+                        || {
+                            jump.map(|j| {
+                                let root_live = self
+                                    .world
+                                    .workspaces
+                                    .resolve(&j.root)
+                                    .map(|(id, ctx)| (id, ctx.incarnation))
+                                    == j.workspace;
+                                let scan_live = if j.root.local_path().is_some() {
+                                    j.epoch.is_some_and(|v| {
+                                        v.load(std::sync::atomic::Ordering::Acquire)
+                                    })
+                                } else {
+                                    j.workspace.is_some()
+                                };
+                                (root_live && scan_live, j.disk.is_some())
+                            })
+                        },
+                    );
                     let Ok(Some((true, disk))) = evidence else {
-                        self.message = stale();
+                        self.world.message = stale();
                         return;
                     };
                     disk_verified = disk && buffer.is_none();
@@ -335,7 +340,7 @@ impl Editor {
                 if self.lsp_document_location(document).as_ref() != Some(&location)
                     || buffer.is_some_and(|b| b != (document, doc.buf().revision()))
                 {
-                    self.message = stale();
+                    self.world.message = stale();
                     return;
                 }
                 let source = column;
@@ -366,7 +371,7 @@ impl Editor {
                                         && location.path.starts_with(&a.root)
                                 }))
                         {
-                            self.message = stale();
+                            self.world.message = stale();
                             return;
                         }
                         (column, encoding)
@@ -378,7 +383,7 @@ impl Editor {
                     strop_lsp::ServerPosition { line, column },
                     encoding,
                 ) else {
-                    self.message = stale();
+                    self.world.message = stale();
                     return;
                 };
                 // Unversioned workspace/symbol ranges do not certify the
@@ -401,7 +406,7 @@ impl Editor {
                         }
                     }
                 {
-                    self.message = stale();
+                    self.world.message = stale();
                     return;
                 }
                 self.begin_jump_in(destination);
@@ -519,7 +524,7 @@ impl Editor {
                 if matches!(key.intent, OpenIntent::Jump(_))
                     && (opened.canonical != key.path || !opened.document.matches_target(&key.path))
                 {
-                    self.message = "jump target changed — reopen the list".into();
+                    self.world.message = "jump target changed — reopen the list".into();
                     return;
                 }
                 if !self.cur().matches_target(&opened.canonical) {
@@ -538,25 +543,26 @@ impl Editor {
                     if let Some(step) = visit.filter(Visit::can_skip) {
                         step.next(self);
                     } else if matches!(key.intent, OpenIntent::SearchHit(_)) {
-                        self.message = format!(
+                        self.world.message = format!(
                             "{}: search hit changed; refresh Search before opening it",
                             key.path
                         );
                     } else {
-                        self.message = "location changed — reopen the list".into();
+                        self.world.message = "location changed — reopen the list".into();
                     }
                     return;
                 }
                 if existing.is_some()
                     && matches!(key.intent, OpenIntent::Symbol { buffer: None, .. })
                 {
-                    self.message = "symbol target opened while loading — reopen the list".into();
+                    self.world.message =
+                        "symbol target opened while loading — reopen the list".into();
                     return;
                 }
                 let id = if let Some(id) = existing {
                     if self.doc(id).directory_metadata_ref().is_some() {
                         if let Err(error) = self.publish_source_snapshot(id, opened.document) {
-                            self.message = error.to_string();
+                            self.world.message = error.to_string();
                             return;
                         }
                     }
@@ -588,13 +594,15 @@ impl Editor {
                                 .directory_metadata_ref()
                                 .map(|directory| directory.location.clone())
                         });
-                    if let Some(root) = root.filter(|root| self.workspaces.resolve(root).is_none())
+                    if let Some(root) =
+                        root.filter(|root| self.world.workspaces.resolve(root).is_none())
                     {
                         if self.select_root(root).is_err() {
                             if let OpenIntent::CollectionSource { owner } = key.intent {
                                 self.collection_source_ready(owner);
                             }
-                            self.message = format!("open {}: identity space exhausted", key.path);
+                            self.world.message =
+                                format!("open {}: identity space exhausted", key.path);
                             return;
                         }
                     }
@@ -610,7 +618,7 @@ impl Editor {
                         if let OpenIntent::CollectionSource { owner } = key.intent {
                             self.collection_source_ready(owner);
                         }
-                        self.message = format!("open {}: identity space exhausted", key.path);
+                        self.world.message = format!("open {}: identity space exhausted", key.path);
                         return;
                     };
                     if takes_focus
@@ -619,11 +627,11 @@ impl Editor {
                     {
                         self.drop_stale_scratch(id);
                     }
-                    self.generation += 1;
-                    self.mru.push(id);
+                    self.world.generation += 1;
+                    self.world.mru.push(id);
                     id
                 };
-                self.message.clear();
+                self.world.message.clear();
                 let user_open = matches!(
                     key.intent,
                     OpenIntent::Switch { .. } | OpenIntent::Split { .. } | OpenIntent::Tab
@@ -637,7 +645,8 @@ impl Editor {
                 {
                     // Vim's `"name" [New]`: the path did not exist, so an
                     // empty buffer was opened and only `:w` creates it.
-                    self.message = format!("\"{}\" [new file]", self.cur().label(&self.cwd));
+                    self.world.message =
+                        format!("\"{}\" [new file]", self.cur().label(&self.world.cwd));
                 }
             }
             Outcome::Failed { failure, .. } => {
@@ -651,13 +660,14 @@ impl Editor {
                     self.collection_source_ready(owner);
                 }
                 if let Some(source) = self
+                    .world
                     .docs
                     .get_mut(key.origin)
                     .and_then(|doc| doc.directory_metadata_mut())
                 {
                     source.stale = Some(failure.message.clone());
                 }
-                self.message = format!("open {}: {}", key.path, failure.message);
+                self.world.message = format!("open {}: {}", key.path, failure.message);
             }
             Outcome::Cancelled(_) => {}
         }

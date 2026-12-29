@@ -234,7 +234,7 @@ fn compound_end(editor: &mut Editor, (_, deferring): (DocumentId, bool)) {
 /// then run the command with the cursor on each that still exists.
 pub(crate) fn ex_global(editor: &mut Editor, call: &ExCall<'_>) {
     if editor.cmdline.ex.marked.document.is_some() {
-        editor.message = "cannot do :global recursive".into();
+        editor.world.message = "cannot do :global recursive".into();
         return;
     }
     let invert = call.bang || call.name == "vglobal";
@@ -244,7 +244,7 @@ pub(crate) fn ex_global(editor: &mut Editor, call: &ExCall<'_>) {
         .next()
         .filter(|c| !c.is_alphanumeric() && !matches!(c, '\\' | '"' | '|' | ' '))
     else {
-        editor.message = "regular expression missing from :global".into();
+        editor.world.message = "regular expression missing from :global".into();
         return;
     };
     let (raw, command, _) = split_pattern(&call.arg[delimiter.len_utf8()..], delimiter);
@@ -252,7 +252,7 @@ pub(crate) fn ex_global(editor: &mut Editor, call: &ExCall<'_>) {
         match ExPattern::last_search(editor) {
             Some(pattern) => pattern,
             None => {
-                editor.message = "no previous regular expression".into();
+                editor.world.message = "no previous regular expression".into();
                 return;
             }
         }
@@ -261,13 +261,13 @@ pub(crate) fn ex_global(editor: &mut Editor, call: &ExCall<'_>) {
     };
     let command = command.trim_start();
     if command.is_empty() {
-        editor.message = ":g needs a command to run on the lines".into();
+        editor.world.message = ":g needs a command to run on the lines".into();
         return;
     }
     let query = match pattern.compile(None) {
         Ok(query) => query,
         Err(error) => {
-            editor.message = error;
+            editor.world.message = error;
             return;
         }
     };
@@ -287,7 +287,7 @@ pub(crate) fn ex_global(editor: &mut Editor, call: &ExCall<'_>) {
         std::ops::ControlFlow::Continue(())
     });
     if let Err(error) = visited {
-        editor.message = error.to_string();
+        editor.world.message = error.to_string();
         return;
     }
     let lines: Vec<(usize, usize)> = (first..=last)
@@ -299,7 +299,7 @@ pub(crate) fn ex_global(editor: &mut Editor, call: &ExCall<'_>) {
         backward: false,
     });
     if lines.is_empty() {
-        editor.message = if invert {
+        editor.world.message = if invert {
             format!("pattern found in every line: {}", pattern.source())
         } else {
             format!("pattern not found: {}", pattern.source())
@@ -311,7 +311,7 @@ pub(crate) fn ex_global(editor: &mut Editor, call: &ExCall<'_>) {
     let compound = compound_begin(editor);
     editor.cmdline.ex.marked = MarkedLines::new(compound.0, lines.into_iter());
     while let Some(line) = editor.cmdline.ex.marked.pop_front() {
-        if editor.current() != compound.0 || editor.should_quit {
+        if editor.current() != compound.0 || editor.world.should_quit {
             break;
         }
         if interrupted(editor) {
@@ -339,14 +339,14 @@ pub(crate) fn run_ex_in_batch(editor: &mut Editor, command: &str) {
 /// Whether `Ctrl-C` stops the running compound command before its next
 /// line (vim's `got_int`); it says so.
 fn interrupted(editor: &mut Editor) -> bool {
-    match editor.cmdline.ex.interrupt.raised(&*editor.tape) {
+    match editor.cmdline.ex.interrupt.raised(&*editor.world.tape) {
         Ok(false) => false,
         Ok(true) => {
-            editor.message = "Interrupted".into();
+            editor.world.message = "Interrupted".into();
             true
         }
         Err(error) => {
-            editor.message = error.to_string();
+            editor.world.message = error.to_string();
             true
         }
     }
@@ -355,7 +355,7 @@ fn interrupted(editor: &mut Editor) -> bool {
 /// `:[range]norm[al][!] {keys}`
 pub(crate) fn ex_normal_command(editor: &mut Editor, call: &ExCall<'_>) {
     if call.arg.is_empty() {
-        editor.message = "argument required".into();
+        editor.world.message = "argument required".into();
         return;
     }
     ex_normal(
@@ -380,7 +380,7 @@ pub(crate) fn ex_normal(editor: &mut Editor, range: Option<(usize, usize)>, keys
             // starts; keys that add or remove lines do not move them,
             // and a number past the end is the last line.
             for line in first..=last {
-                if editor.current() != compound.0 || editor.should_quit {
+                if editor.current() != compound.0 || editor.world.should_quit {
                     break;
                 }
                 if interrupted(editor) {
@@ -399,12 +399,12 @@ pub(crate) fn ex_normal(editor: &mut Editor, range: Option<(usize, usize)>, keys
 fn type_normal(editor: &mut Editor, keys: &[Key]) {
     let depth = editor.editing.repeat.macro_depth;
     if depth >= 64 {
-        editor.message = ":normal recursion too deep".into();
+        editor.world.message = ":normal recursion too deep".into();
         return;
     }
     editor.editing.repeat.macro_depth = depth + 1;
     for key in keys {
-        if editor.should_quit {
+        if editor.world.should_quit {
             break;
         }
         editor.feed(*key);
@@ -413,12 +413,12 @@ fn type_normal(editor: &mut Editor, keys: &[Key]) {
     if editor.cmdline.is_open() {
         editor.cancel_cmdline();
     }
-    if editor.mode != Mode::Normal || !editor.editing.walker.is_ground() {
-        let message = std::mem::take(&mut editor.message);
+    if editor.world.mode != Mode::Normal || !editor.editing.walker.is_ground() {
+        let message = std::mem::take(&mut editor.world.message);
         editor.feed(Key::Esc);
-        if editor.mode != Mode::Normal {
+        if editor.world.mode != Mode::Normal {
             editor.feed(Key::Esc);
         }
-        editor.message = message;
+        editor.world.message = message;
     }
 }

@@ -48,15 +48,15 @@ impl Editor {
     /// Quit and the end of the input stream can race an accepted write.
     /// Record the start of shutdown once; its completions follow on the tape.
     pub fn begin_shutdown(&mut self) -> io::Result<()> {
-        if !self.finishing {
-            self.recorded_action(Action::Finish, self.tape.sample_tick())?;
+        if !self.world.finishing {
+            self.recorded_action(Action::Finish, self.world.tape.sample_tick())?;
         }
         Ok(())
     }
 
     /// Live drivers: record the action, then run the shared body.
     pub fn recorded_action(&mut self, action: Action, tick: Tick) -> io::Result<()> {
-        self.tape.action(tick, &action)?;
+        self.world.tape.action(tick, &action)?;
         self.apply_recorded(action)
     }
 
@@ -66,7 +66,7 @@ impl Editor {
         match action {
             Action::Start { open, watch } => {
                 self.analysis.resolution.enabled = true;
-                let startup_message = self.message.clone();
+                let startup_message = self.world.message.clone();
                 self.recovery_read_prior();
                 if let Some(open) = open {
                     self.lsp_start_services();
@@ -79,7 +79,7 @@ impl Editor {
                     self.start_notifications();
                 }
                 if !startup_message.is_empty() {
-                    self.message = startup_message;
+                    self.world.message = startup_message;
                 }
             }
             Action::Event(event) => {
@@ -94,7 +94,7 @@ impl Editor {
                 }
                 if let Some(text) = self.clipboard.write.take() {
                     // The tape key is a recorded format name; old traces must still replay.
-                    if self.tape.request("terminal.osc52", &text)? {
+                    if self.world.tape.request("terminal.osc52", &text)? {
                         self.clipboard.out = Some(text);
                     }
                 }
@@ -110,14 +110,14 @@ impl Editor {
             }
         }
         self.log_echo_message();
-        self.tape.healthy()?;
-        if !self.finishing {
+        self.world.tape.healthy()?;
+        if !self.world.finishing {
             if let Some(error) = self.analysis.resolution.resume_error() {
                 return Err(io::Error::other(error.to_owned()));
             }
         }
-        if self.tape.observes() {
-            self.tape.check(&self.witness())?;
+        if self.world.tape.observes() {
+            self.world.tape.check(&self.witness())?;
         }
         Ok(())
     }
@@ -128,7 +128,7 @@ impl Editor {
     /// need to ship it again.
     fn witness(&self) -> serde_json::Value {
         let documents: Vec<_> = self
-            .docs
+            .world.docs
             .iter()
             .map(|(id, document)| {
                 serde_json::json!({"document": id, "buffer": document.buf().witness()})
@@ -136,14 +136,14 @@ impl Editor {
             .collect();
         serde_json::json!({
             "documents": documents,
-            "panes": self.panes,
-            "mru": self.mru,
-            "active": self.active_pane,
-            "tabs": self.tabs,
-            "mode": self.mode.chip(),
+            "panes": self.world.panes,
+            "mru": self.world.mru,
+            "active": self.world.active_pane,
+            "tabs": self.world.tabs,
+            "mode": self.world.mode.chip(),
             "theme": self.theme().name(),
-            "quit": self.should_quit,
-            "message": self.message,
+            "quit": self.world.should_quit,
+            "message": self.world.message,
             "headless": crate::editor::state_json(self),
             "hover": self.hover_card(),
             "hunks": self.hunks(),
@@ -167,8 +167,8 @@ impl Editor {
 
     /// Consume the next recorded action; `false` after the last one.
     pub fn replay_step(&mut self) -> io::Result<bool> {
-        let Some(action) = self.tape.next::<Action>()? else {
-            self.tape.healthy()?;
+        let Some(action) = self.world.tape.next::<Action>()? else {
+            self.world.tape.healthy()?;
             return Ok(false);
         };
         self.apply_recorded(action)?;

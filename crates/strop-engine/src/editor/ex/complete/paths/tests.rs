@@ -23,7 +23,7 @@ fn editor() -> Editor {
 }
 
 fn suppress(e: &mut Editor) {
-    e.tape = std::rc::Rc::new(strop_core::trace::replay::Tape::fixture(|_, _| {
+    e.world.tape = std::rc::Rc::new(strop_core::trace::replay::Tape::fixture(|_, _| {
         Err(std::io::Error::other(
             "unexpected remote-completion observation",
         ))
@@ -210,7 +210,7 @@ fn focus_change_rejects_delivery() {
         .remote_completion
         .ticket()
         .expect("request in flight");
-    e.focus_epoch += 1; // a pane switch happened after the request
+    e.world.focus_epoch += 1; // a pane switch happened after the request
     deliver(&mut e, ticket, hosts_result(&["ssh://alpha.example.com"]));
     assert_eq!(e.cmdline.text(), ":e ssh://al");
     assert!(e.cmdline_menu().is_none());
@@ -264,8 +264,8 @@ fn path_completion_never_connects_and_says_so() {
         },
     );
     assert_eq!(e.cmdline.text(), ":e ssh://build/var/l");
-    assert!(e.message.contains("no live connection"));
-    assert!(e.message.contains("never connects"));
+    assert!(e.world.message.contains("no live connection"));
+    assert!(e.world.message.contains("never connects"));
     assert!(e.cmdline_menu().is_none());
 }
 
@@ -336,7 +336,7 @@ fn directories_route_as_prefixes_files_as_full_uris() {
         },
     );
     assert_eq!(e.cmdline.text(), ":e ssh://build/var/log/syslog");
-    assert!(e.message.is_empty(), "{}", e.message);
+    assert!(e.world.message.is_empty(), "{}", e.world.message);
 }
 
 #[test]
@@ -401,12 +401,12 @@ fn home_paths_are_refused_not_guessed() {
     let mut e = editor();
     e.feed_text(":e ssh://build/~");
     e.feed_text("<tab>");
-    assert!(e.message.contains("home"));
+    assert!(e.world.message.contains("home"));
     assert!(e.files.remote_completion.ticket().is_none());
     e.feed_text("<esc>");
     e.feed_text(":e ssh://~/notes");
     e.feed_text("<tab>");
-    assert!(e.message.contains("home"));
+    assert!(e.world.message.contains("home"));
     assert!(e.files.remote_completion.ticket().is_none());
 }
 
@@ -418,7 +418,7 @@ fn only_file_commands_complete_paths_and_the_write_family_refuses_remote() {
     assert!(e.files.remote_completion.ticket().is_none());
     e.feed_text("<esc>:w ssh://build/x<tab>");
     assert!(e.files.remote_completion.ticket().is_none());
-    assert_eq!(e.message, "remote save-as completion is unsupported");
+    assert_eq!(e.world.message, "remote save-as completion is unsupported");
     e.feed_text("<esc>:he");
     e.feed_text("<tab>");
     assert_eq!(e.cmdline.text(), ":help");
@@ -430,7 +430,10 @@ fn raw_spaces_refuse_with_a_hint_and_a_mid_line_cursor_completes_before_it() {
     suppress(&mut e);
     e.feed_text(":e ssh://build/a b");
     e.feed_text("<tab>");
-    assert!(e.message.contains("%20"), "raw space gets an escape hint");
+    assert!(
+        e.world.message.contains("%20"),
+        "raw space gets an escape hint"
+    );
     e.feed_text("<esc>");
     e.feed_text(":e ssh://build/lo x");
     e.feed_text("<left><left><tab>");

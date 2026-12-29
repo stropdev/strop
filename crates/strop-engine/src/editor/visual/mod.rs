@@ -43,7 +43,7 @@ impl Editor {
             document: self.current(),
             anchor: LinePos::at(self.buf(), p.anchor),
             head: LinePos::at(self.buf(), p.head),
-            mode: self.mode,
+            mode: self.world.mode,
         });
         // A status range is a batch of file rows, not Visual's normal
         // select-by-pattern `s`. Never steal a pending motion's argument.
@@ -52,7 +52,7 @@ impl Editor {
             && self.status_view().is_some()
             && self.status_key(key);
         if key == Key::Esc || stage {
-            self.mode = Mode::Normal;
+            self.world.mode = Mode::Normal;
             self.editing.walker.clear();
             self.leave_visual_at_heads();
             self.clamp_cursor();
@@ -66,7 +66,7 @@ impl Editor {
     /// Both a typed key and `.` can leave Visual. Only `gv` and the marks
     /// keep the selection; the next edit needs a caret, not a stale anchor.
     fn finish_visual_action(&mut self) {
-        if matches!(self.mode, Mode::Normal | Mode::Insert) {
+        if matches!(self.world.mode, Mode::Normal | Mode::Insert) {
             let head = self.head();
             self.sels_mut().collapse_primary(head);
         }
@@ -76,19 +76,19 @@ impl Editor {
     /// same key leaves it and another switches kind, keeping the anchor.
     pub(crate) fn enter_visual_mode(&mut self, target: Mode) {
         let visual = matches!(
-            self.mode,
+            self.world.mode,
             Mode::Visual | Mode::VisualLine | Mode::VisualBlock
         );
         if target == Mode::VisualBlock {
             // a block is one rectangle (keymap::cursors)
             self.sels_mut().collapse_extras();
         }
-        if self.mode == target {
-            self.mode = Mode::Normal;
+        if self.world.mode == target {
+            self.world.mode = Mode::Normal;
             self.leave_visual_at_heads();
             self.clamp_cursor();
         } else if visual {
-            self.mode = target;
+            self.world.mode = target;
         } else {
             // every cursor stretches (many-selections RFC §3)
             let head = self.head();
@@ -99,7 +99,7 @@ impl Editor {
                 .map(|selection| Selection::cursor(selection.head))
                 .collect();
             self.sels_mut().set_extra_selections(extras);
-            self.mode = target;
+            self.world.mode = target;
         }
     }
 
@@ -147,7 +147,7 @@ impl Editor {
                 })
                 .collect::<Vec<_>>(),
             Err(error) => {
-                self.message = error;
+                self.world.message = error;
                 return;
             }
         };
@@ -157,7 +157,7 @@ impl Editor {
             self.view_mut().desired_column = None;
             self.sels_mut()
                 .stretch_primary(selected.anchor, selected.head);
-            self.mode = if selected.linewise {
+            self.world.mode = if selected.linewise {
                 Mode::VisualLine
             } else {
                 Mode::Visual
@@ -223,7 +223,7 @@ impl Editor {
                 .filter(|(_, primary)| !*primary)
                 .map(|(start, _)| strop_core::selection::Selection::cursor(*start)),
         );
-        self.mode = Mode::Normal;
+        self.world.mode = Mode::Normal;
         if op == Op::Change {
             // the insert session closes the undo unit
             self.enter_insert_from("v...", Some(step));
@@ -241,7 +241,7 @@ impl Editor {
         let column = self.buf().col_of(self.head());
         let (first, _) = verbs::selected_lines(self);
         let lines = self.selected_line_range();
-        self.mode = Mode::Normal;
+        self.world.mode = Mode::Normal;
         self.set_head(self.buf().line_start(first) + column);
         self.toggle_comments(lines);
     }
@@ -257,13 +257,13 @@ impl Editor {
                 // Neovim: with no comment syntax nothing changes, and the
                 // buffer is 'modified' all the same
                 self.mark_dirty();
-                self.message = error;
+                self.world.message = error;
                 return;
             }
         };
         let step = self.open_step(self.current());
         if let Err(error) = self.apply(self.current(), self.buf().revision(), edits, true) {
-            self.message = error.to_string();
+            self.world.message = error.to_string();
             self.close_step(step);
             return;
         }
@@ -278,16 +278,16 @@ impl Editor {
     fn dispatch_visual_action(&mut self, action: Action) {
         match action {
             Action::Pending => {}
-            Action::Invalid(keys) => self.message = format!("not an editor command: {keys}"),
-            Action::Unbound(keys) => self.message = format!("{keys} is not bound"),
-            Action::QueryError(error) => self.message = error.to_string(),
+            Action::Invalid(keys) => self.world.message = format!("not an editor command: {keys}"),
+            Action::Unbound(keys) => self.world.message = format!("{keys} is not bound"),
+            Action::QueryError(error) => self.world.message = error.to_string(),
             Action::EnterText { sigil, state } => self.begin_text_line(sigil, state),
             Action::Grammar(command) if command.op.is_none() => match command.target {
                 grammar::Target::Object { .. } => self.select_visual_object(&command),
                 grammar::Target::Match { .. } => self.select_match(&command),
                 _ => self.move_cursor(&command),
             },
-            Action::Grammar(_) => self.message = "operator needs a visual selection".into(),
+            Action::Grammar(_) => self.world.message = "operator needs a visual selection".into(),
             Action::Row {
                 row,
                 count,
@@ -315,13 +315,13 @@ impl Editor {
                 // the one place a selection command leaves Visual
                 Handler::Selection(act) => {
                     act(self);
-                    self.mode = Mode::Normal;
+                    self.world.mode = Mode::Normal;
                     self.clamp_cursor();
                 }
                 // Visual-section Leaf rows (0049 §7: gb/gB occurrence
                 // adding, v/V switching) execute their handler.
                 Handler::Leaf(f) if row.sections.contains(&"visual") => f(self, key),
-                _ => self.message = "command unavailable in visual mode".into(),
+                _ => self.world.message = "command unavailable in visual mode".into(),
             },
         }
     }
@@ -348,7 +348,7 @@ impl Editor {
     /// The range one selection covers in the current Visual mode.
     pub(crate) fn visual_range_of(&self, selection: Selection) -> Option<Range> {
         let (anchor, head) = (selection.anchor, selection.head);
-        match self.mode {
+        match self.world.mode {
             Mode::Visual => {
                 // charwise-inclusive spans whole CHARS (0020 §10): the
                 // +1 from a multibyte lead landed mid-char and panicked

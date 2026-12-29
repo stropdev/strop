@@ -37,7 +37,7 @@ fn editor(
 }
 
 fn location(editor: &Editor, name: &str) -> ResourceLocation {
-    ResourceLocation::local(editor.cwd.join(name))
+    ResourceLocation::local(editor.world.cwd.join(name))
 }
 
 /// The next preview outcome; the picker's own stream is settled by then.

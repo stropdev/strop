@@ -71,16 +71,16 @@ fn a_file_too_large_to_parse_indents_from_the_previous_line_and_says_so_once() {
     editor.set_head(text.len() - 1);
     editor.feed_text("o");
     assert!(!editor.analysis.resolution.blocked(), "no parse starts");
-    assert!(editor.message.contains("too large to parse"));
+    assert!(editor.world.message.contains("too large to parse"));
     editor.feed_text("z<esc>");
     assert!(editor
         .buf()
         .text()
         .to_string()
         .ends_with("        y(\n        z\n"));
-    editor.message.clear();
+    editor.world.message.clear();
     editor.feed_text("o<esc>");
-    assert!(editor.message.is_empty(), "said once");
+    assert!(editor.world.message.is_empty(), "said once");
 }
 
 #[test]

@@ -19,7 +19,8 @@ fn q_colon_shows_the_history_as_a_buffer_and_enter_runs_a_line() {
     let history: Vec<_> = e.cmdline.history.ex.iter().collect();
     assert_eq!(history, ["1y", "3y", "2d"], "the line run is history");
     assert!(
-        !e.docs
+        !e.world
+            .docs
             .iter()
             .any(|(_, d)| d.buf().name.as_deref() == Some("command line")),
         "its buffer is gone"
@@ -31,7 +32,7 @@ fn enter_in_insert_mode_runs_and_ctrl_c_or_q_closes() {
     let mut e = editor("one\ntwo\n");
     e.feed_text("q:i2d<cr>");
     assert_eq!(e.buf().text().to_string(), "one\n");
-    assert_eq!(e.mode, crate::editor::Mode::Normal);
+    assert_eq!(e.world.mode, crate::editor::Mode::Normal);
     e.feed_text("q:<c-c>");
     assert_eq!(e.panes().len(), 1);
     e.feed_text("q:ix<esc>:q<cr>");

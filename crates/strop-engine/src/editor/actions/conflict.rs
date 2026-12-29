@@ -72,7 +72,7 @@ impl Choice {
             .unmerged()
             .is_some_and(|live| Arc::ptr_eq(live, &self.file))
         {
-            editor.message = "Git changed since actions were listed; reopen actions".into();
+            editor.world.message = "Git changed since actions were listed; reopen actions".into();
             return;
         }
         let Some(block) = self.file.blocks.get(self.index) else {
@@ -80,13 +80,13 @@ impl Choice {
         };
         let edits = self.keep.deletions(editor.buf(), block);
         if let Err(error) = editor.apply(editor.current(), editor.buf().revision(), edits, false) {
-            editor.message = error.to_string();
+            editor.world.message = error.to_string();
             return;
         }
         let first = block.start.min(editor.buf().last_content_line());
         editor.set_head(editor.buf().line_start(first));
         editor.clamp_cursor();
-        editor.message.clear();
+        editor.world.message.clear();
     }
 }
 

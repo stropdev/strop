@@ -135,7 +135,7 @@ impl Editor {
             ticket: issued,
             job: crate::effect::Job::Rank(crate::effect::RankJob::new(ticket.key, filter)),
         };
-        self.scheduler.launch(effect, &self.tape);
+        self.scheduler.launch(effect, &self.world.tape);
     }
 
     pub(crate) fn handle_picker_ranking(&mut self, event: Event) {

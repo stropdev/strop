@@ -61,6 +61,7 @@ impl Editor {
         self.start_remote_save(document, target.clone(), force, close)
             .inspect_err(|error| {
                 let revision = self
+                    .world
                     .docs
                     .get(document)
                     .map(|document| document.buf().revision())
@@ -91,7 +92,11 @@ impl Editor {
         if self.remote_refresh_pending(document) {
             return Err("a reload of this file is pending".into());
         }
-        let doc = self.docs.get(document).ok_or("no such remote document")?;
+        let doc = self
+            .world
+            .docs
+            .get(document)
+            .ok_or("no such remote document")?;
         let source = doc
             .remote_metadata()
             .ok_or("remote directories cannot be saved")?;
@@ -129,7 +134,7 @@ impl Editor {
                 file,
                 copy,
                 expect,
-                focus: self.focus_epoch,
+                focus: self.world.focus_epoch,
                 close,
                 force,
                 target,
@@ -140,8 +145,12 @@ impl Editor {
             .writes
             .pending
             .insert(document, ticket.clone());
-        self.message = "saving".into();
-        match self.tape.request("remote.write", &(&ticket, bytes.len())) {
+        self.world.message = "saving".into();
+        match self
+            .world
+            .tape
+            .request("remote.write", &(&ticket, bytes.len()))
+        {
             Ok(false) => return Ok(request),
             Ok(true) => {}
             Err(error) => {
@@ -189,12 +198,12 @@ impl Editor {
         let result = match completion.outcome {
             Outcome::Success(_) if key.copy => {
                 self.resolve_save_feedback(document, true);
-                self.message = format!("written to {}", key.file);
+                self.world.message = format!("written to {}", key.file);
                 Ok(())
             }
             Outcome::Success(stamp) => {
                 self.resolve_save_feedback(document, true);
-                let current = match self.docs.get_mut(document) {
+                let current = match self.world.docs.get_mut(document) {
                     Some(doc) => match &mut doc.source {
                         DocumentSource::Remote(source) if source.file == key.file => {
                             source.stamp = stamp;
@@ -207,7 +216,7 @@ impl Editor {
                     },
                     None => false,
                 };
-                self.message = if current {
+                self.world.message = if current {
                     "written"
                 } else {
                     "snapshot written; newer edits remain unsaved"
@@ -215,9 +224,9 @@ impl Editor {
                 .into();
                 if current
                     && key.close
-                    && !self.docs.is_empty()
+                    && !self.world.docs.is_empty()
                     && self.current() == document
-                    && self.focus_epoch == key.focus
+                    && self.world.focus_epoch == key.focus
                 {
                     self.close_pane_or_buffer(false);
                 }
@@ -279,7 +288,7 @@ impl Editor {
     }
 
     pub(crate) fn remote_write_status(&self) -> Option<&'static str> {
-        if self.docs.is_empty() {
+        if self.world.docs.is_empty() {
             return None;
         }
         self.files

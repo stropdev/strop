@@ -43,26 +43,25 @@ impl Editor {
             .values()
             .any(|key| matches!(key.operation, Operation::Trust { .. }))
         {
-            self.message = "trust update already in progress".into();
+            self.world.message = "trust update already in progress".into();
             return;
         }
         if self.remote_file().is_some() {
-            self.message = "a connected host is trusted already".into();
+            self.world.message = "a connected host is trusted already".into();
             return;
         }
         if self.buf().readonly && self.buf().path.is_none() {
-            self.message = "trust requires a file buffer".into();
+            self.world.message = "trust requires a file buffer".into();
             return;
         }
-        let probe = self
-            .buf()
-            .path
-            .as_ref()
-            .map_or_else(|| self.cwd.join("x"), |path| self.cwd.join(path));
+        let probe = self.buf().path.as_ref().map_or_else(
+            || self.world.cwd.join("x"),
+            |path| self.world.cwd.join(path),
+        );
         self.request_native(Operation::Trust {
             probe,
-            cwd: self.cwd.clone(),
-            state_dir: self.state_dir.clone(),
+            cwd: self.world.cwd.clone(),
+            state_dir: self.world.state_dir.clone(),
         });
     }
 
@@ -78,7 +77,7 @@ impl Editor {
         let request = match self.scheduler.issue(crate::effect::Scope::Session, class) {
             Ok(issued) => issued.id,
             Err(error) => {
-                self.message = error.message;
+                self.world.message = error.message;
                 return;
             }
         };
@@ -86,12 +85,12 @@ impl Editor {
             request,
             key: NativeKey {
                 document: self.current(),
-                focus: self.focus_epoch,
+                focus: self.world.focus_epoch,
                 operation,
             },
         };
         self.files.io.native.insert(request, ticket.key.clone());
-        self.message = match &ticket.key.operation {
+        self.world.message = match &ticket.key.operation {
             Operation::Trust { .. } => "saving trust".into(),
             Operation::Directory { path } => format!("cd {}", path.display()),
         };
@@ -157,18 +156,21 @@ impl Editor {
         }
         self.files.io.native.remove(&completion.ticket.request);
         let key = completion.ticket.key;
-        if self.docs.is_empty() || self.current() != key.document || self.focus_epoch != key.focus {
+        if self.world.docs.is_empty()
+            || self.current() != key.document
+            || self.world.focus_epoch != key.focus
+        {
             return;
         }
         match completion.outcome {
             Outcome::Success(NativeResult::Trusted(root)) => {
-                self.message = format!("trusted {}", root.display());
+                self.world.message = format!("trusted {}", root.display());
                 self.lsp_attach_document(self.current());
             }
             Outcome::Success(NativeResult::Directory(directory)) => {
                 crate::editor::ex::change_directory(self, directory)
             }
-            Outcome::Failed { failure, .. } => self.message = failure.message,
+            Outcome::Failed { failure, .. } => self.world.message = failure.message,
             Outcome::Cancelled(_) => {}
         }
     }

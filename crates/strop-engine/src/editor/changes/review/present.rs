@@ -18,7 +18,7 @@ impl Editor {
         fresh: &[(strop_core::workspace::ResourceLocation, String)],
         listed: bool,
     ) {
-        if fresh.is_empty() || self.docs.get(buffer).is_none() {
+        if fresh.is_empty() || self.world.docs.get(buffer).is_none() {
             return;
         }
         let mut view = ReviewBuffer::default();
@@ -35,7 +35,7 @@ impl Editor {
         let end = self.doc(buffer).buf().len_bytes();
         let appended = self.generate(buffer, strop_core::Range::charwise(end, end), &view.text);
         if let Err(error) = appended {
-            self.message = format!("review update failed: {error}");
+            self.world.message = format!("review update failed: {error}");
             return;
         }
         self.collect
@@ -54,7 +54,7 @@ impl Editor {
         next: &str,
         warning: bool,
     ) {
-        let Some(doc) = self.docs.get(buffer) else {
+        let Some(doc) = self.world.docs.get(buffer) else {
             return;
         };
         let end = doc
@@ -65,7 +65,7 @@ impl Editor {
         let text = format!("{}\n{}\n", one_line(heading), one_line(next));
         let published = self.generate(buffer, strop_core::Range::charwise(0, end), &text);
         if let Err(error) = published {
-            self.message = format!("review heading update failed: {error}");
+            self.world.message = format!("review heading update failed: {error}");
             return;
         }
         if let Some(rows) = self.collect.review.rows.get_mut(&buffer) {
@@ -103,13 +103,13 @@ impl Editor {
                 strop_core::workspace::Filesystem::Local => target
                     .location
                     .path
-                    .strip_prefix(&self.cwd)
+                    .strip_prefix(&self.world.cwd)
                     .unwrap_or(&target.location.path)
                     .display()
                     .to_string(),
                 _ => target.location.label(),
             };
-            match self.docs.get(target.document) {
+            match self.world.docs.get(target.document) {
                 Some(document) => {
                     match render::file_diff(
                         render::Format::Unified,
@@ -138,7 +138,7 @@ impl Editor {
         match self.collect.review.seq.checked_add(1) {
             Some(id) => Some(id),
             None => {
-                self.message = "review identity exhausted".into();
+                self.world.message = "review identity exhausted".into();
                 None
             }
         }
@@ -277,8 +277,8 @@ impl Editor {
     ) {
         // Preflight (0056 AR13): refuse before the old review is retired,
         // so exhaustion never leaves a half-published one.
-        if self.docs.insert_capacity() == 0 {
-            self.message = "document identity space exhausted".into();
+        if self.world.docs.insert_capacity() == 0 {
+            self.world.message = "document identity space exhausted".into();
             return;
         }
         self.retire_filesystem_review("superseded by a text review");
@@ -307,11 +307,11 @@ impl Editor {
             }
             match self.insert_document(document) {
                 Ok(id) => {
-                    self.mru.push(id);
+                    self.world.mru.push(id);
                     Some(id)
                 }
                 Err(_) => {
-                    self.message = "document identity space exhausted".into();
+                    self.world.message = "document identity space exhausted".into();
                     None
                 }
             }
@@ -337,21 +337,22 @@ impl Editor {
             unreverted: Vec::new(),
         });
         if focus && search.is_some() {
-            self.message.clear();
+            self.world.message.clear();
             return;
         }
-        self.message = refused_suffix(format!("{producer}: review of {files} file(s)"), refused)
-            + if focus {
-                " — Enter applies and writes"
-            } else {
-                " — ready in buffers; focus unchanged"
-            };
+        self.world.message =
+            refused_suffix(format!("{producer}: review of {files} file(s)"), refused)
+                + if focus {
+                    " — Enter applies and writes"
+                } else {
+                    " — ready in buffers; focus unchanged"
+                };
     }
 
     /// A review that will never be applied says so in its own buffer. One
     /// that was applied keeps its diff; only its `u` is gone.
     pub(super) fn retire_review(&mut self, old: &ChangeProposal, reason: &str) {
-        if !old.applied.is_empty() || self.docs.get(old.buffer).is_none() {
+        if !old.applied.is_empty() || self.world.docs.get(old.buffer).is_none() {
             return;
         }
         let note = format!(
@@ -359,7 +360,7 @@ impl Editor {
             old.plan.producer.label()
         );
         if let Err(error) = self.replace_system(old.buffer, &note) {
-            self.message = format!("could not retire the review: {error}");
+            self.world.message = format!("could not retire the review: {error}");
         }
         self.collect
             .review

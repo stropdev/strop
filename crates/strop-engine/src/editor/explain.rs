@@ -17,7 +17,7 @@ impl Editor {
         let mut text = String::from("strop explain — why things are the way they are\n");
 
         text.push_str("\n[workspaces]\n");
-        for (id, context) in self.workspaces.iter() {
+        for (id, context) in self.world.workspaces.iter() {
             let _ = writeln!(
                 text,
                 "  {} #{}  {}  (incarnation {})",
@@ -188,13 +188,13 @@ impl Editor {
             // a "?" in front of the user.
             let session_theme = if knob.key == "theme" {
                 let selected = self.view.presentation.theme;
-                (selected != self.config.theme).then_some(selected)
+                (selected != self.world.config.theme).then_some(selected)
             } else {
                 None
             };
             let Some(value) = session_theme
                 .map(|theme| theme.name().to_string())
-                .or_else(|| self.config.knob_value(knob.key))
+                .or_else(|| self.world.config.knob_value(knob.key))
             else {
                 continue;
             };
@@ -270,7 +270,7 @@ impl Editor {
         match status.durable_cohort {
             Some((_, ms)) => {
                 let summary = super::recovery::checkpoint(
-                    self.tape.now().unix_ms(),
+                    self.world.tape.now().unix_ms(),
                     ms,
                     status.durable_records,
                 );
@@ -508,6 +508,7 @@ mod tests {
         let endpoint = file.endpoint().clone();
         let mut e = Editor::new(Buffer::from_text("local\n"));
         let document = e
+            .world
             .docs
             .try_insert(crate::editor::Document::remote(
                 Buffer::from_text("before\n"),
@@ -519,7 +520,8 @@ mod tests {
                 },
             ))
             .unwrap();
-        e.workspaces
+        e.world
+            .workspaces
             .select_root(strop_core::workspace::ResourceLocation::remote(
                 endpoint,
                 "/work".into(),
@@ -589,7 +591,7 @@ mod tests {
     #[test]
     fn explain_reports_selected_session_theme() {
         let mut e = Editor::new(Buffer::from_text("x\n"));
-        e.config.theme = strop_core::theme::ThemeId::Copper;
+        e.world.config.theme = strop_core::theme::ThemeId::Copper;
         e.feed_text(":theme alder\r");
         e.feed_text(":explain\r");
         let text = e.buf().text().to_string();

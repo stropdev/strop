@@ -32,14 +32,14 @@ impl Editor {
     pub(crate) fn macro_toggle(&mut self, reg: char) {
         if !(reg.is_ascii_alphanumeric() || reg == '"') {
             // (`q:` and `q/` open the command-line window before this)
-            self.message = format!("q{reg}: not a register to record into");
+            self.world.message = format!("q{reg}: not a register to record into");
             return;
         }
         self.editing.repeat.recording = Some(Recording {
             register: reg,
             keys: Vec::new(),
         });
-        self.message = format!("recording @{reg}");
+        self.world.message = format!("recording @{reg}");
     }
 
     /// The closing `q`: the typed keys become the register's macro.
@@ -49,7 +49,7 @@ impl Editor {
         };
         self.editing.repeat.macros.insert(register, keys);
         self.macro_recorded(register);
-        self.message = format!("recorded @{register}");
+        self.world.message = format!("recorded @{register}");
     }
 
     /// A finished recording is register content (vim: `qa` fills
@@ -86,13 +86,13 @@ impl Editor {
                 .collect(),
         };
         if keys.is_empty() {
-            self.message = format!("register @{reg} is empty");
+            self.world.message = format!("register @{reg} is empty");
             return;
         }
         self.editing.repeat.last_macro = Some(reg);
         let depth = self.editing.repeat.macro_depth;
         if depth >= 64 {
-            self.message = "macro recursion too deep".into();
+            self.world.message = "macro recursion too deep".into();
             return;
         }
         if self.analysis.resolution.enabled {
@@ -101,7 +101,7 @@ impl Editor {
         }
         for _ in 0..count {
             for key in &keys {
-                if self.should_quit {
+                if self.world.should_quit {
                     return;
                 }
                 self.editing.repeat.macro_depth = depth + 1;
@@ -115,7 +115,7 @@ impl Editor {
     pub(crate) fn macro_again(&mut self, count: usize) {
         match self.editing.repeat.last_macro {
             Some(reg) => self.macro_play(reg, count),
-            None => self.message = "no macro replayed yet".into(),
+            None => self.world.message = "no macro replayed yet".into(),
         }
     }
 }

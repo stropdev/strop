@@ -93,10 +93,11 @@ impl Editor {
             ),
             // the alternate file: the buffer `Ctrl-^` would go to
             Some('#') => computed(
-                self.mru
+                self.world
+                    .mru
                     .iter()
                     .filter(|id| **id != self.current())
-                    .find_map(|id| self.docs.get(*id))
+                    .find_map(|id| self.world.docs.get(*id))
                     .and_then(|doc| doc.buf().path.as_ref())
                     .map(|path| path.to_string_lossy().into_owned()),
             ),
@@ -115,7 +116,7 @@ impl Editor {
         match RegisterStore::writable(name) {
             Ok(()) => true,
             Err(error) => {
-                self.message = error.to_string();
+                self.world.message = error.to_string();
                 false
             }
         }
@@ -144,7 +145,7 @@ impl Editor {
             Ok(Some(clipboard))
                 if !matches!(name, Some('+' | '*')) && clipboard.len() > CLIPBOARD_MIRROR_MAX =>
             {
-                self.message = format!(
+                self.world.message = format!(
                     "yanked {} bytes — too large to copy to the system clipboard (\"+y forces it)",
                     clipboard.len()
                 );
@@ -152,7 +153,7 @@ impl Editor {
             // Stage the write for the recorded frontend-effect boundary.
             Ok(Some(clipboard)) => self.clipboard.write = Some(clipboard),
             Ok(None) => {}
-            Err(error) => self.message = error.to_string(),
+            Err(error) => self.world.message = error.to_string(),
         }
         // the register is no longer the recording: `@a` replays what
         // `"a` now holds (vim executes register content)
@@ -183,7 +184,7 @@ impl Editor {
     /// horizontally; always one undo unit.
     pub(crate) fn paste(&mut self, name: Option<char>, count: usize, before: bool) {
         if self.buf().readonly {
-            self.message = "readonly buffer".into();
+            self.world.message = "readonly buffer".into();
             return;
         }
         self.paste_from(name, PasteDestination::Put { before, count });
@@ -195,7 +196,7 @@ impl Editor {
         match self.read_register(name) {
             Ok(RegisterRead::Text(register)) => self.deliver_paste(destination, register),
             Ok(RegisterRead::Clipboard) => self.clipboard_read(destination),
-            Err(error) => self.message = error.to_string(),
+            Err(error) => self.world.message = error.to_string(),
         }
     }
 
@@ -220,7 +221,7 @@ impl Editor {
     fn paste_destination_live(&self, destination: PasteDestination) -> bool {
         match destination {
             PasteDestination::Put { .. } => true,
-            PasteDestination::Insert => self.mode == crate::editor::Mode::Insert,
+            PasteDestination::Insert => self.world.mode == crate::editor::Mode::Insert,
             PasteDestination::Prompt => self.cmdline.is_open(),
             PasteDestination::Picker => self.picker_open(),
         }
@@ -244,7 +245,7 @@ impl Editor {
         {
             Ok(issued) => issued,
             Err(error) => {
-                self.message = error.message;
+                self.world.message = error.message;
                 return;
             }
         };
@@ -285,7 +286,7 @@ impl Editor {
             ticket: issued,
             job: crate::effect::Job::Engine(job),
         };
-        self.scheduler.launch(effect, &self.tape);
+        self.scheduler.launch(effect, &self.world.tape);
     }
 
     /// One owned clipboard-read result.
@@ -310,12 +311,16 @@ impl Editor {
         // the read answers the document and surface that asked (0023
         // §4): a switch mid-read must not paste into the newly active
         // buffer, nor a closed prompt's text into the document
-        if self.docs.is_empty()
+        if self.world.docs.is_empty()
             || self.current() != result.ticket.key.document
             || !self.paste_destination_live(destination)
         {
-            self.message = "clipboard: destination changed — paste dropped".into();
-            trace::services::rejected(&*self.scheduler.trace_sink, "clipboard", &self.message);
+            self.world.message = "clipboard: destination changed — paste dropped".into();
+            trace::services::rejected(
+                &*self.scheduler.trace_sink,
+                "clipboard",
+                &self.world.message,
+            );
             return;
         }
         match result.outcome {
@@ -329,9 +334,9 @@ impl Editor {
                 };
                 self.deliver_paste(destination, register);
             }
-            Outcome::Success(_) => self.message = "clipboard: empty".into(),
+            Outcome::Success(_) => self.world.message = "clipboard: empty".into(),
             Outcome::Failed { failure, .. } => {
-                self.message = format!("clipboard: {}", failure.message)
+                self.world.message = format!("clipboard: {}", failure.message)
             }
             // the owning paste left (cancelled/superseded): nothing to do
             Outcome::Cancelled(_) => {}
@@ -355,7 +360,7 @@ impl Editor {
             self.paste_picker(text);
             return;
         }
-        if self.mode == super::Mode::Insert {
+        if self.world.mode == super::Mode::Insert {
             self.insert_literal(text, super::insert::replay::InsertTargets::Primary);
         } else {
             let register = if text.ends_with('\n') {

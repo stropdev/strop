@@ -83,8 +83,8 @@ pub(crate) fn hit_in(
     past_end: bool,
 ) -> Option<Hit> {
     let prepared = editor.view.prepared.panes.get(index)?;
-    let pane = editor.panes.get(index)?;
-    let document = editor.docs.get(prepared.doc)?;
+    let pane = editor.world.panes.get(index)?;
+    let document = editor.world.docs.get(prepared.doc)?;
     if pane.doc != prepared.doc || prepared.is_stale(document.buf().revision()) {
         return None;
     }

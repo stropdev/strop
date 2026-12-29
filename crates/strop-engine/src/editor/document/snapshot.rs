@@ -41,6 +41,7 @@ impl Editor {
                 .directory_metadata_ref()
                 .ok_or(SnapshotError::DraftScopeChanged)?;
             let source = self
+                .world
                 .docs
                 .get_mut(document)
                 .and_then(|doc| doc.directory_metadata_mut())
@@ -78,6 +79,7 @@ impl Editor {
         };
         let position = |offset: usize| position(&map, &before, &after, offset);
         let views: Vec<_> = self
+            .world
             .panes
             .iter()
             .enumerate()
@@ -104,7 +106,7 @@ impl Editor {
             },
             Origin::Reload,
         )?;
-        if let Some(doc) = self.docs.get_mut(document) {
+        if let Some(doc) = self.world.docs.get_mut(document) {
             if matches!(replacement.source, super::DocumentSource::File) {
                 doc.meta().adopt_file_binding(replacement.buf());
             }
@@ -131,9 +133,9 @@ impl Editor {
         }
         self.resolve_indent_for(document);
         for (index, old_top) in views {
-            self.panes[index].view_top = after.byte_to_line(position(old_top));
+            self.world.panes[index].view_top = after.byte_to_line(position(old_top));
         }
-        if !self.docs.is_empty() && self.current() == document {
+        if !self.world.docs.is_empty() && self.current() == document {
             self.clamp_cursor();
         }
         Ok(())

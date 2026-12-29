@@ -21,7 +21,7 @@ pub(crate) struct Window {
 /// `typed` as its last line (`Ctrl-F` carries the open line in).
 pub(crate) fn open(editor: &mut Editor, sigil: Sigil, typed: &str) {
     if editor.cmdline.window.is_some() {
-        editor.message = "the command-line window is already open".into();
+        editor.world.message = "the command-line window is already open".into();
         return;
     }
     let mut text = String::new();
@@ -36,10 +36,10 @@ pub(crate) fn open(editor: &mut Editor, sigil: Sigil, typed: &str) {
     let mut buffer = strop_core::Buffer::from_text(&text);
     buffer.name = Some("command line".into());
     let Ok(doc) = editor.insert_document(Document::scratch(buffer)) else {
-        editor.message = "document identity space exhausted".into();
+        editor.world.message = "document identity space exhausted".into();
         return;
     };
-    editor.mode = Mode::Normal;
+    editor.world.mode = Mode::Normal;
     editor.split_document(false, doc);
     let last = editor.buf().last_content_line();
     let end = editor.buf().line_end(last);
@@ -67,10 +67,10 @@ pub(crate) fn key(editor: &mut Editor, key: Key) -> bool {
     let Some(window) = editor.cmdline.window else {
         return false;
     };
-    if editor.current() != window.doc || !matches!(editor.mode, Mode::Normal | Mode::Insert) {
+    if editor.current() != window.doc || !matches!(editor.world.mode, Mode::Normal | Mode::Insert) {
         return false;
     }
-    if matches!(key, Key::Enter | Key::CtrlC) && editor.mode == Mode::Insert {
+    if matches!(key, Key::Enter | Key::CtrlC) && editor.world.mode == Mode::Insert {
         // the insert ends as Esc would end it (one undo step)
         editor.feed_document(Key::Esc);
     }
@@ -98,13 +98,18 @@ pub(crate) fn close(editor: &mut Editor) {
     let Some(window) = editor.cmdline.window.take() else {
         return;
     };
-    editor.mode = Mode::Normal;
-    let Some(pane) = editor.panes.iter().position(|pane| pane.doc == window.doc) else {
+    editor.world.mode = Mode::Normal;
+    let Some(pane) = editor
+        .world
+        .panes
+        .iter()
+        .position(|pane| pane.doc == window.doc)
+    else {
         return;
     };
     editor.focus_pane(pane);
     editor.close_buffer(true);
-    if editor.panes.len() > 1 {
+    if editor.world.panes.len() > 1 {
         editor.close_pane_or_buffer(false);
     }
 }

@@ -15,7 +15,7 @@ fn editor_with_context() -> (tempfile::TempDir, Editor) {
         crate::editor::test_support::open_buffer(dir.path().join("f.rs").to_str().unwrap())
             .unwrap(),
     );
-    e.cwd = dir.path().to_path_buf();
+    e.world.cwd = dir.path().to_path_buf();
     e.git.context = Some(strop_git::GitContext {
         repo: strop_git::RepoTarget::Local {
             workdir: dir.path().to_path_buf(),
@@ -32,7 +32,7 @@ fn hunk_key(e: &Editor, view: strop_core::worker::WorkerId) -> HunkKey {
         revision: e.buf().revision(),
         file: crate::files::FileTarget::Local(e.buf().path.clone().unwrap_or_default()),
         repo: strop_git::RepoTarget::Local {
-            workdir: e.cwd.clone(),
+            workdir: e.world.cwd.clone(),
         },
         git_view: view,
     }
@@ -128,7 +128,11 @@ fn hunk_failures_are_terminal_and_retry_gets_a_new_request() {
             matches!(&e.git.hunk_load, Load::Failed { key, .. } if key == &ticket.key),
             "{message:?} settles Failed"
         );
-        assert!(e.message.contains("git diff failed"), "{}", e.message);
+        assert!(
+            e.world.message.contains("git diff failed"),
+            "{}",
+            e.world.message
+        );
         // frames never retry: a refresh at the same key is covered
         e.refresh_hunks();
         assert!(
@@ -173,7 +177,7 @@ fn mutation_success_invalidates_view_and_rejects_preindex_results() {
         kind: MutationKind::Stage,
         rel: "f.rs".into(),
         repo: strop_git::RepoTarget::Local {
-            workdir: e.cwd.clone(),
+            workdir: e.world.cwd.clone(),
         },
         git_view: view,
     };
@@ -189,7 +193,7 @@ fn mutation_success_invalidates_view_and_rejects_preindex_results() {
         outcome: Outcome::Success(()),
     }));
     assert!(e.git.work.mutation.is_none(), "mutation settled");
-    assert!(e.message.contains("staged"), "{}", e.message);
+    assert!(e.world.message.contains("staged"), "{}", e.world.message);
     assert_ne!(e.git.view, view, "a new git view was allocated");
     assert!(
         matches!(e.git.hunk_load, Load::Idle),
@@ -219,7 +223,7 @@ fn queued_mutations_are_serial_and_failure_keeps_the_queue_live() {
     let (_directory, mut e) = editor_with_context();
     let document = e.current();
     let revision = e.buf().revision();
-    let workdir = e.cwd.clone();
+    let workdir = e.world.cwd.clone();
     let view = e.git.view;
     let key = |kind| MutationKey {
         document,
@@ -256,9 +260,9 @@ fn queued_mutations_are_serial_and_failure_keeps_the_queue_live() {
         },
     }));
     assert!(
-        e.message.contains("stage failed"),
+        e.world.message.contains("stage failed"),
         "the initiating view sees the failure: {}",
-        e.message
+        e.world.message
     );
     let (second, _) = e.git.work.mutation.clone().expect("baton passed");
     assert_eq!(second.key.kind, MutationKind::Unstage);
@@ -324,6 +328,7 @@ fn log_results_need_the_registered_request() {
     );
     // the owner's rows land, focus positions the cursor
     if let Some(Surface::CommitLog { focus, .. }) = e
+        .world
         .docs
         .get_mut(doc)
         .and_then(|document| document.surface_payload_mut())
@@ -422,7 +427,11 @@ fn gutter_incarnations_are_ticket_owned() {
         !e.git.blame_gutters.contains_key(&path),
         "failed load removed"
     );
-    assert!(e.message.contains("blame failed"), "{}", e.message);
+    assert!(
+        e.world.message.contains("blame failed"),
+        "{}",
+        e.world.message
+    );
     // …so the next toggle starts yet another request
     e.toggle_blame_gutter();
     let third = e
@@ -471,9 +480,9 @@ fn card_results_follow_their_line_and_dismissal() {
             origin: BlameKey {
                 document: e.current(),
                 revision: e.buf().revision(),
-                file: e.cur().file_target(&e.cwd).unwrap(),
+                file: e.cur().file_target(&e.world.cwd).unwrap(),
                 repo: strop_git::RepoTarget::Local {
-                    workdir: e.cwd.clone(),
+                    workdir: e.world.cwd.clone(),
                 },
             },
             line: 2, // not the cursor's line
@@ -555,7 +564,7 @@ fn dive_results_need_their_surface() {
         key: DiveKey {
             document: doc,
             repo: strop_git::RepoTarget::Local {
-                workdir: e.cwd.clone(),
+                workdir: e.world.cwd.clone(),
             },
             target: DiveTarget::CommitFiles {
                 sha: "0123456789abcdef0123456789abcdef01234567".into(),
@@ -566,7 +575,7 @@ fn dive_results_need_their_surface() {
         .git_ticket(DiveKey {
             document: doc,
             repo: strop_git::RepoTarget::Local {
-                workdir: e.cwd.clone(),
+                workdir: e.world.cwd.clone(),
             },
             target: DiveTarget::CommitFiles {
                 sha: "0123456789abcdef0123456789abcdef01234567".into(),
@@ -630,12 +639,13 @@ fn failed_log_settles_the_surface() {
         .expect("registered");
     // an unrelated document with a message must keep it
     let other = e
+        .world
         .docs
         .try_insert(crate::editor::Document::scratch(Buffer::from_text(
             "other\n",
         )))
         .unwrap();
-    e.message = "unrelated".into();
+    e.world.message = "unrelated".into();
     e.handle_git_job(GitJob::Log(Completion {
         ticket: owner,
         outcome: Outcome::Failed {
@@ -708,10 +718,10 @@ fn a_moved_target_cannot_resume_a_hunk_command() {
         e.feed_text(" gX");
         match change {
             "column" => e.set_head(1usize), // still on the marked row
-            "focus" => e.focus_epoch += 1,
+            "focus" => e.world.focus_epoch += 1,
             "revision" => e.seam_touch_first_doc("new\n"),
             "view" => e.invalidate_git_view(),
-            _ => e.finishing = true,
+            _ => e.world.finishing = true,
         }
         let before = e.buf().snapshot();
         inject_hunks(&mut e, ticket, Outcome::Success(first_row_added()));
@@ -753,7 +763,7 @@ fn a_pending_hunk_preview_needs_the_live_request_and_cursor() {
             "movement" => e.set_head(1usize),
             "revision" => e.seam_touch_first_doc("new\n"),
             "view" => e.invalidate_git_view(),
-            "insert" => e.mode = crate::editor::Mode::Insert,
+            "insert" => e.world.mode = crate::editor::Mode::Insert,
             _ => {}
         }
         e.handle_git_job(serde_json::from_slice(&bytes).unwrap());
@@ -791,9 +801,9 @@ fn hunk_card_sits_after_hover_and_forwards_in_insert() {
     assert_eq!(e.input_owner(), InputOwner::HunkCard);
 
     // Entering Insert while a card is up dismisses the card and forwards the key.
-    e.mode = crate::editor::Mode::Insert;
+    e.world.mode = crate::editor::Mode::Insert;
     e.feed(strop_core::frontend_input::Key::Esc);
-    assert_eq!(e.mode, crate::editor::Mode::Normal);
+    assert_eq!(e.world.mode, crate::editor::Mode::Normal);
     assert!(e.hunk_card().is_none());
 }
 

@@ -35,7 +35,7 @@ fn tab_focuses_the_popup_and_previews_the_first_candidate() {
     until(&mut editor, &events, preview_active);
     assert!(selected(&editor), "Tab focuses the popup");
     assert_eq!(editor.buf().text().to_string(), "result\nresult\n");
-    assert_eq!(editor.mode, Mode::Insert);
+    assert_eq!(editor.world.mode, Mode::Insert);
     assert!(
         editor.completion.session.is_some(),
         "the session stays open while previewing"
@@ -98,7 +98,7 @@ fn dismiss_restores_the_exact_pre_preview_text_and_caret() {
     assert!(editor.completion.session.is_none());
     assert_eq!(editor.buf().text().to_string(), "result retry\nre\n");
     assert_eq!(editor.head(), 15, "the typed-prefix caret is restored");
-    assert_eq!(editor.mode, Mode::Insert);
+    assert_eq!(editor.world.mode, Mode::Insert);
 }
 
 #[test]
@@ -111,7 +111,7 @@ fn escape_reverts_the_preview_and_leaves_insert_in_one_event() {
     assert_eq!(editor.buf().text().to_string(), "result\nresult\n");
     editor.feed(Key::Esc);
     assert_eq!(editor.buf().text().to_string(), "result\nre\n");
-    assert_eq!(editor.mode, Mode::Normal);
+    assert_eq!(editor.world.mode, Mode::Normal);
     assert!(editor.completion.session.is_none());
     editor.feed_text("u");
     assert_eq!(editor.buf().text().to_string(), "result\n\n");
@@ -217,7 +217,7 @@ fn session_close_from_an_unrelated_key_reverts_the_preview() {
     editor.feed(Key::Right);
     assert_eq!(editor.buf().text().to_string(), "result\nre\n");
     assert!(editor.completion.session.is_none());
-    assert_eq!(editor.mode, Mode::Insert);
+    assert_eq!(editor.world.mode, Mode::Insert);
 }
 
 #[test]
@@ -236,5 +236,5 @@ fn preview_revert_does_not_create_user_undo_steps() {
         "one undo retires the typed prefix; the preview left no undo step"
     );
     editor.feed_text("u");
-    assert_eq!(editor.message.as_str(), "already at oldest change");
+    assert_eq!(editor.world.message.as_str(), "already at oldest change");
 }

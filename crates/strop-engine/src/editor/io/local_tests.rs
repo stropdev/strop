@@ -56,9 +56,12 @@ fn a_broken_symlink_is_a_typed_failure_not_a_new_file() {
     let _ = editor.wait_io();
     assert_eq!(editor.buf().text(), "origin\n");
     assert!(
-        editor.message.contains("symlink target is unavailable"),
+        editor
+            .world
+            .message
+            .contains("symlink target is unavailable"),
         "typed and visible: {}",
-        editor.message
+        editor.world.message
     );
 }
 
@@ -91,9 +94,9 @@ fn a_file_that_is_not_utf8_is_refused_and_the_buffer_kept() {
     let _ = editor.wait_io();
     assert_eq!(editor.buf().text(), "origin\n");
     assert!(
-        editor.message.contains("UTF-8"),
+        editor.world.message.contains("UTF-8"),
         "typed and visible: {}",
-        editor.message
+        editor.world.message
     );
 }
 
@@ -208,9 +211,9 @@ fn a_save_after_the_bytes_changed_in_place_under_the_same_object_and_mtime_is_re
     );
     assert!(editor.buf().is_dirty());
     assert!(
-        editor.message.contains("changed on disk"),
+        editor.world.message.contains("changed on disk"),
         "{}",
-        editor.message
+        editor.world.message
     );
     // `:w!` is the user's explicit decision to overwrite.
     editor.feed_text(":w!\r");
@@ -232,7 +235,7 @@ fn consecutive_saves_keep_the_content_baseline_current() {
         editor.feed_text(":w\r");
         let _ = editor.wait_io();
         assert_eq!(std::fs::read_to_string(&path).unwrap(), expected);
-        assert!(!editor.buf().is_dirty(), "{}", editor.message);
+        assert!(!editor.buf().is_dirty(), "{}", editor.world.message);
         assert!(editor.buf().disk_stamp().unwrap().content.is_some());
     }
 }
@@ -249,20 +252,20 @@ fn a_save_the_tape_refuses_fails_as_a_completion_and_writes_nothing() {
     std::fs::write(&path, "one\n").unwrap();
     let mut editor = Editor::new(Buffer::from_text(""));
     editor.open_fixture(&path).unwrap();
-    editor.tape = std::rc::Rc::new(strop_core::trace::replay::Tape::fixture(|_, _| {
+    editor.world.tape = std::rc::Rc::new(strop_core::trace::replay::Tape::fixture(|_, _| {
         Err(std::io::Error::other("tape down"))
     }));
     // the first refused observation leaves the tape faulted for good
-    assert!(editor.tape.call("probe", &(), || ()).is_err());
+    assert!(editor.world.tape.call("probe", &(), || ()).is_err());
     editor.feed_text("ix");
     editor.feed(strop_core::frontend_input::Key::Esc);
     let before = editor.scheduler.table.len();
     editor.feed_text(":w\r");
     editor.wait_io().unwrap();
     assert!(
-        editor.message.starts_with("write failed: "),
+        editor.world.message.starts_with("write failed: "),
         "{}",
-        editor.message
+        editor.world.message
     );
     assert_eq!(std::fs::read_to_string(&path).unwrap(), "one\n");
     assert!(editor.buf().is_dirty());

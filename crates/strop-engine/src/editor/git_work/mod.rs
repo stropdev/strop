@@ -208,7 +208,7 @@ impl Editor {
     }
 
     fn status_view_mut(&mut self, document: DocumentId) -> Option<&mut StatusView> {
-        match self.docs.get_mut(document)?.surface_payload_mut()? {
+        match self.world.docs.get_mut(document)?.surface_payload_mut()? {
             Surface::Status { view, .. } => Some(view),
             _ => None,
         }
@@ -220,16 +220,17 @@ impl Editor {
     fn working_repo(&mut self, what: &str) -> Option<RepoTarget> {
         let Some(context) = self.git_context() else {
             // discovery is a job: right after opening, it may not be back
-            self.message = if matches!(self.git.discovery, strop_core::worker::Load::Running(_)) {
-                "still looking for the repository — try again"
-            } else {
-                "not a git repository"
-            }
-            .into();
+            self.world.message =
+                if matches!(self.git.discovery, strop_core::worker::Load::Running(_)) {
+                    "still looking for the repository — try again"
+                } else {
+                    "not a git repository"
+                }
+                .into();
             return None;
         };
         if context.repo.is_remote() {
-            self.message = format!("git {what} needs a local repository");
+            self.world.message = format!("git {what} needs a local repository");
             return None;
         }
         Some(context.repo.clone())
@@ -241,7 +242,7 @@ impl Editor {
         let Some(repo) = self.working_repo("status") else {
             return;
         };
-        let open = self.docs.iter().find_map(|(id, document)| {
+        let open = self.world.docs.iter().find_map(|(id, document)| {
             (matches!(document.surface_payload(), Some(Surface::Status { .. }))
                 && document
                     .git_context()
@@ -273,6 +274,7 @@ impl Editor {
     /// (a mutation, a commit, a watcher hint, the terminal's focus).
     pub(crate) fn refresh_status_buffers(&mut self) {
         let open: Vec<DocumentId> = self
+            .world
             .docs
             .iter()
             .filter(|(_, document)| {
@@ -288,14 +290,14 @@ impl Editor {
     /// Register and launch one snapshot for a status buffer. While one
     /// is running, further requests coalesce into a single follow-up.
     pub(crate) fn refresh_status(&mut self, document: DocumentId) {
-        if self.finishing {
+        if self.world.finishing {
             return;
         }
         if let Some(running) = self.git.work.status.get_mut(&document) {
             running.again = true;
             return;
         }
-        let Some((repo, expanded)) = self.docs.get(document).and_then(|doc| {
+        let Some((repo, expanded)) = self.world.docs.get(document).and_then(|doc| {
             match (doc.surface_payload(), doc.git_context()) {
                 (Some(Surface::Status { view, .. }), Some(context)) => {
                     Some((context.repo.clone(), view.expanded.clone()))
@@ -456,8 +458,8 @@ impl Editor {
                         );
                     }
                 }
-                if !self.docs.is_empty() && self.current() == document {
-                    self.message = format!("git status failed: {}", failure.message);
+                if !self.world.docs.is_empty() && self.current() == document {
+                    self.world.message = format!("git status failed: {}", failure.message);
                 }
             }
             Outcome::Cancelled(_) => {}
@@ -470,7 +472,7 @@ impl Editor {
     /// Land a snapshot: rebuild the text and the row model together and
     /// put the cursor back on what it was on.
     fn publish_status(&mut self, document: DocumentId, data: StatusData) {
-        let current = !self.docs.is_empty() && self.current() == document;
+        let current = !self.world.docs.is_empty() && self.current() == document;
         let line = if current {
             self.buf().line_of(self.head())
         } else {
@@ -494,7 +496,7 @@ impl Editor {
         self.git.work.summary = summary;
         if let Err(error) = self.replace_system(document, &text) {
             trace::services::rejected(&*self.scheduler.trace_sink, "git", "status publish failed");
-            self.message = format!("git status publish failed: {error}");
+            self.world.message = format!("git status publish failed: {error}");
             return;
         }
         if current {
@@ -561,7 +563,7 @@ impl Editor {
         };
         if key != Key::Char('s')
             || self.current() != *document
-            || self.mode != super::Mode::Normal
+            || self.world.mode != super::Mode::Normal
             || !self.editing.walker.is_ground()
             || self.input_owner() != super::InputOwner::Document
         {
@@ -602,7 +604,7 @@ impl Editor {
             .take()
             .filter(|pending| pending.document == document)
             .map(|pending| pending.step);
-        let rows = if self.mode == super::Mode::Normal {
+        let rows = if self.world.mode == super::Mode::Normal {
             Rows::Cursor(self.buf().line_of(self.head()))
         } else {
             let (first, last) = super::visual::verbs::selected_lines(self);
@@ -617,15 +619,15 @@ impl Editor {
         let wait = |step| Some(Pending { document, step });
         match action {
             Action::Pass => return false,
-            Action::Say(text) => self.message = text,
+            Action::Say(text) => self.world.message = text,
             Action::Mutate { rel, op } => self.queue_status_mutation(rel, op),
             Action::Ask { prompt, step } => {
-                self.message = prompt;
+                self.world.message = prompt;
                 self.git.work.pending = wait(step);
             }
             Action::Await(step) => {
                 if let Step::StageMarked { prompt, .. } = &step {
-                    self.message.clone_from(prompt);
+                    self.world.message.clone_from(prompt);
                 }
                 self.git.work.pending = wait(step);
             }
@@ -682,7 +684,7 @@ impl Editor {
             ..
         } = &op
         {
-            self.message.clone_from(message);
+            self.world.message.clone_from(message);
         }
         self.git.work.mutations.push_back(GitMutation { key, op });
         self.pump_git_mutations();
@@ -706,7 +708,7 @@ impl Editor {
             self.clamp_cursor();
         }
         if let Some(why) = movement.boundary {
-            self.message = why.into();
+            self.world.message = why.into();
         }
         true
     }

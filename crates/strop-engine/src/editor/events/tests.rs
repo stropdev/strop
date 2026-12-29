@@ -267,7 +267,7 @@ fn recv_timeout_distinguishes_timeout_from_disconnect() {
 #[test]
 fn refused_admission_is_surfaced_in_the_editor_message() {
     let mut e = Editor::new(strop_core::Buffer::from_text("x\n"));
-    e.session_policy = crate::session::SessionPolicy::Disabled;
+    e.world.session_policy = crate::session::SessionPolicy::Disabled;
     let (tx, rx) = channel();
     let filler = tx.clone();
     e.connect_events(crate::editor::events::TestLane::arc(tx));
@@ -282,16 +282,18 @@ fn refused_admission_is_surfaced_in_the_editor_message() {
     let event = rx.try_recv().unwrap();
     e.handle_app_event(event);
     assert!(
-        e.message.contains("event queue full — refused: 1×input"),
+        e.world
+            .message
+            .contains("event queue full — refused: 1×input"),
         "{}",
-        e.message
+        e.world.message
     );
 }
 
 #[test]
 fn shutdown_settles_owned_work_without_waiting_for_service_liveness() {
     let mut e = Editor::new(strop_core::Buffer::from_text("x\n"));
-    e.session_policy = crate::session::SessionPolicy::Disabled;
+    e.world.session_policy = crate::session::SessionPolicy::Disabled;
     // A server stuck in start/handshake is finite owned work...
     e.lsp_state.servers.push(crate::editor::lsp::LspServer {
         id: strop_lsp::ServerId::new(6),
@@ -406,7 +408,7 @@ fn an_open_ticket_is_pending_work_and_its_end_is_not() {
 #[test]
 fn close_quits_as_qa_does_and_quit_does_not_ask() {
     let mut e = Editor::new(strop_core::Buffer::from_text("x\n"));
-    e.session_policy = crate::session::SessionPolicy::Disabled;
+    e.world.session_policy = crate::session::SessionPolicy::Disabled;
     e.handle_app_event(key('i'));
     e.handle_app_event(key('y'));
     e.handle_app_event(Request::Close);
@@ -417,7 +419,7 @@ fn close_quits_as_qa_does_and_quit_does_not_ask() {
     assert!(e.should_quit());
 
     let mut clean = Editor::new(strop_core::Buffer::from_text("x\n"));
-    clean.session_policy = crate::session::SessionPolicy::Disabled;
+    clean.world.session_policy = crate::session::SessionPolicy::Disabled;
     clean.handle_app_event(Request::Close);
     assert!(clean.should_quit());
 }
@@ -458,13 +460,17 @@ fn open_switches_a_clean_buffer_and_refuses_a_modified_one() {
         strop_core::Buffer::from_text("origin\n"),
         root.path().to_path_buf(),
     );
-    e.session_policy = crate::session::SessionPolicy::Disabled;
+    e.world.session_policy = crate::session::SessionPolicy::Disabled;
 
     e.handle_app_event(key('i'));
     e.handle_app_event(key('x'));
     e.handle_app_event(Request::Open { path: path.clone() });
     e.wait_io().unwrap();
-    assert!(e.message.contains("unsaved changes"), "{}", e.message);
+    assert!(
+        e.world.message.contains("unsaved changes"),
+        "{}",
+        e.world.message
+    );
     assert_eq!(
         e.buf().text(),
         "xorigin\n",
@@ -475,7 +481,7 @@ fn open_switches_a_clean_buffer_and_refuses_a_modified_one() {
     e.handle_app_event(Request::Open {
         path: "relative.txt".into(),
     });
-    assert!(e.message.contains("absolute"), "{}", e.message);
+    assert!(e.world.message.contains("absolute"), "{}", e.world.message);
 
     // Back to a clean buffer: the same request opens the file, and the typed text was never
     // anyone's command.
@@ -483,12 +489,12 @@ fn open_switches_a_clean_buffer_and_refuses_a_modified_one() {
         strop_core::Buffer::from_text("origin\n"),
         root.path().to_path_buf(),
     );
-    clean.session_policy = crate::session::SessionPolicy::Disabled;
+    clean.world.session_policy = crate::session::SessionPolicy::Disabled;
     clean.handle_app_event(Request::Open { path });
     clean.wait_io().unwrap();
     assert_eq!(clean.buf().text(), "dropped\n");
     assert_eq!(clean.buf().path.as_deref(), Some(file.as_path()));
-    assert_eq!(clean.panes.len(), 1, "no second window");
+    assert_eq!(clean.world.panes.len(), 1, "no second window");
 
     let mut missing = Editor::new_in(
         strop_core::Buffer::from_text("origin\n"),
@@ -500,6 +506,7 @@ fn open_switches_a_clean_buffer_and_refuses_a_modified_one() {
     missing.wait_io().unwrap();
     // A name that cannot be read is `:e`'s own outcome; the old buffer is not lost.
     assert!(missing
+        .world
         .docs
         .iter()
         .any(|(_, d)| d.buf().text() == "origin\n"));

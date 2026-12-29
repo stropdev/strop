@@ -19,7 +19,7 @@ fn directory_file_and_parent_roundtrips_preserve_scope_and_selection() {
         editor.directory().unwrap().location.path,
         root.path().join("child")
     );
-    assert_eq!(editor.cwd, root.path());
+    assert_eq!(editor.world.cwd, root.path());
     editor.feed(Key::Enter);
     editor.wait_io().unwrap();
     assert_eq!(editor.buf().text(), "inside\n");
@@ -45,7 +45,7 @@ fn directory_file_and_parent_roundtrips_preserve_scope_and_selection() {
             .as_path(),
         std::path::Path::new("child")
     );
-    assert_eq!(editor.cwd, root.path());
+    assert_eq!(editor.world.cwd, root.path());
 }
 
 #[test]

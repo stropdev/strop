@@ -5,7 +5,7 @@ fn readonly_buffers_refuse_undo() {
     let mut e = Editor::new(Buffer::from_text("x\n"));
     e.fixture_readonly(true);
     e.feed_text("u");
-    assert!(e.message.contains("readonly"));
+    assert!(e.world.message.contains("readonly"));
     assert_eq!(e.buf().text().to_string(), "x\n");
 }
 
@@ -24,7 +24,7 @@ fn undo_back_to_the_loaded_text_clears_modified() {
     e.feed_text("u");
     assert!(!e.buf().is_dirty());
     e.feed_text(":q\r");
-    assert!(e.should_quit, ":q accepts the clean buffer");
+    assert!(e.world.should_quit, ":q accepts the clean buffer");
 }
 
 #[test]

@@ -149,7 +149,7 @@ impl Editor {
                 glue.project_statuses
                     .iter()
                     .filter(|(_, status)| !status.kind.healthy())
-                    .map(|(path, status)| project_status_row(path, status, &self.cwd))
+                    .map(|(path, status)| project_status_row(path, status, &self.world.cwd))
                     .collect::<Vec<_>>()
             })
             .unwrap_or_default();

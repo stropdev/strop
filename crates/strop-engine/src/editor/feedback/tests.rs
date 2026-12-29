@@ -29,8 +29,9 @@ fn failed_save_survives_keys_unrelated_success_and_explain() {
     let expected_detail = editor.feedback()[0].detail().to_string();
 
     editor.feed_text("gg/missing-search<esc>hl");
-    editor.message = "an unrelated ordinary confirmation".into();
+    editor.world.message = "an unrelated ordinary confirmation".into();
     let other = editor
+        .world
         .docs
         .try_insert(Document::scratch(Buffer::from_text("other\n")))
         .unwrap();
@@ -79,6 +80,7 @@ fn concurrent_save_owners_resolve_independently() {
     let mut editor = Editor::new(Buffer::from_text("one\n"));
     let first = failed_scratch_save(&mut editor);
     let second = editor
+        .world
         .docs
         .try_insert(Document::scratch(Buffer::from_text("two\n")))
         .unwrap();
@@ -161,8 +163,9 @@ fn stale_document_action_cannot_affect_replacement() {
         .iter()
         .position(|action| matches!(action, TypedAction::RetrySave(_)))
         .unwrap();
-    editor.docs.remove(old);
+    editor.world.docs.remove(old);
     let replacement = editor
+        .world
         .docs
         .try_insert(Document::scratch(Buffer::from_text("replacement\n")))
         .unwrap();
@@ -171,7 +174,7 @@ fn stale_document_action_cannot_affect_replacement() {
 
     editor.invoke_feedback_action(id, retry);
     assert_eq!(editor.buf().text(), "replacement\n");
-    assert!(editor.message.contains("stale"));
+    assert!(editor.world.message.contains("stale"));
     assert!(editor.files.io.store_attempt(replacement).is_none());
 }
 
@@ -180,6 +183,7 @@ fn remote_incarnation_change_stales_captured_recovery() {
     let mut editor = Editor::new(Buffer::from_text("scratch\n"));
     let endpoint = RemoteEndpoint::parse("ssh://fixture.example").unwrap();
     editor
+        .world
         .workspaces
         .select_root(strop_core::workspace::ResourceLocation::remote(
             endpoint.clone(),
@@ -190,11 +194,12 @@ fn remote_incarnation_change_stales_captured_recovery() {
     editor.note_remote_failure(&operation, "connection refused".into());
     let id = editor.feedback()[0].id();
     editor
+        .world
         .workspaces
         .note_disconnect(&strop_core::workspace::Filesystem::Remote(endpoint));
 
     editor.invoke_feedback_action(id, 0);
-    assert!(editor.message.contains("stale"));
+    assert!(editor.world.message.contains("stale"));
     assert_eq!(editor.feedback()[0].lifecycle(), FeedbackLifecycle::Active);
 
     editor.note_remote_recovered(&operation);
@@ -287,7 +292,7 @@ fn messages_keeps_the_last_fifty() {
     let mut editor = Editor::new(Buffer::from_text("scratch\n"));
     for n in 0..60 {
         editor.feed_text("j");
-        editor.message = format!("message number {n}");
+        editor.world.message = format!("message number {n}");
         editor.log_echo_message();
     }
     let text = messages_text(&mut editor);

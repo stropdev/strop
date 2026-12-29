@@ -78,7 +78,7 @@ fn unicode_before_opener_uses_byte_honest_indentation() {
 #[test]
 fn paired_enter_preserves_tabs_and_crlf() {
     let mut editor = Editor::new(Buffer::from_text("\tfn f() {}\r\n"));
-    editor.config.indent_style = crate::config::IndentStyle::Tabs;
+    editor.world.config.indent_style = crate::config::IndentStyle::Tabs;
     editor.reresolve_indents();
     editor.feed_text("$i<cr>");
     settle_indentation(&mut editor);
@@ -364,7 +364,7 @@ fn stale_indentation_delivery_cannot_edit_a_new_revision() {
         editor.buf().text().to_string(),
         format!("// external change\n{text}")
     );
-    assert!(editor.message.contains("resolution cancelled"));
+    assert!(editor.world.message.contains("resolution cancelled"));
 }
 
 #[test]
@@ -376,6 +376,7 @@ fn readonly_transition_revokes_pending_indentation_without_moving_caret() {
     assert!(editor.analysis.resolution.blocked());
     let head = editor.head();
     editor
+        .world
         .docs
         .get_mut(editor.current())
         .unwrap()
@@ -395,7 +396,7 @@ fn changed_indent_settings_reject_a_pending_decision() {
     editor.tab_size_command("2");
     settle_indentation(&mut editor);
     assert_eq!(editor.buf().text().to_string(), text);
-    assert!(editor.message.contains("resolution cancelled"));
+    assert!(editor.world.message.contains("resolution cancelled"));
 }
 
 #[test]

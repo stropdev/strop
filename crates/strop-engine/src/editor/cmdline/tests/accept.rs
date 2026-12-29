@@ -23,7 +23,7 @@ fn visual_colon_opens_with_the_range_and_ends_visual() {
     let mut e = editor("a\nb\nc\n");
     e.feed_text("Vj:");
     assert_eq!(e.cmdline.text(), ":'<,'>");
-    assert_eq!(e.mode, Mode::Normal);
+    assert_eq!(e.world.mode, Mode::Normal);
     e.feed_text("d<cr>");
     assert_eq!(e.buf().text().to_string(), "c\n");
 }
@@ -32,7 +32,7 @@ fn visual_colon_opens_with_the_range_and_ends_visual() {
 fn a_pipe_line_returns_its_range_and_literal_command() {
     let mut e = editor("first\nsecond\n");
     let origin = Origin {
-        pane_index: e.active_pane,
+        pane_index: e.world.active_pane,
         pane: e.view().clone(),
         revision: e.buf().revision(),
     };

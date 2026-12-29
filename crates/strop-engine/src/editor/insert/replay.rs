@@ -59,7 +59,7 @@ impl Editor {
                     })
                     .collect();
                 let Some(restored) = restored else {
-                    self.message = "snippet repeat has no preceding placeholder text".into();
+                    self.world.message = "snippet repeat has no preceding placeholder text".into();
                     return;
                 };
                 if let Some(recording) = &mut self.editing.insert_session.insert_replay {

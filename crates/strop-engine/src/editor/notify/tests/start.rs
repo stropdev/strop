@@ -48,8 +48,12 @@ fn live_start_before_lane_attachment_and_cd_replay_without_a_watcher() {
     std::fs::create_dir(&next).unwrap();
     let mut editor = Editor::new_in(Buffer::from_text(""), root.clone());
     let capture = Rc::new(Capture::default());
-    editor.tape = Rc::new(Tape::with_sink(capture.clone()));
-    editor.tape.seed(&Seed::capture(&editor).unwrap()).unwrap();
+    editor.world.tape = Rc::new(Tape::with_sink(capture.clone()));
+    editor
+        .world
+        .tape
+        .seed(&Seed::capture(&editor).unwrap())
+        .unwrap();
     record(
         &mut editor,
         Action::Start {
@@ -83,13 +87,13 @@ fn live_start_before_lane_attachment_and_cd_replay_without_a_watcher() {
         editor.files.notify.root.as_ref(),
         Some(&next),
         "{}",
-        editor.message
+        editor.world.message
     );
     assert!(editor.files.notify.actor.is_some());
     record(&mut editor, Action::Finish);
     settle(&mut editor, &rx);
     assert!(editor.files.notify.actor.is_none());
-    editor.tape.finish().unwrap();
+    editor.world.tape.finish().unwrap();
     let nodes = capture.0.take();
     let requests: Vec<_> = nodes
         .iter()
@@ -145,7 +149,7 @@ fn live_start_before_lane_attachment_and_cd_replay_without_a_watcher() {
 
 fn fixture() -> Editor {
     let mut editor = Editor::new(Buffer::from_text(""));
-    editor.tape = Rc::new(Tape::fixture(|operation, _| {
+    editor.world.tape = Rc::new(Tape::fixture(|operation, _| {
         panic!("unexpected call: {operation}")
     }));
     editor
@@ -154,7 +158,11 @@ fn fixture() -> Editor {
 #[test]
 fn a_disabled_watch_never_starts_even_with_an_attached_lane() {
     let mut editor = fixture();
-    editor.tape.seed(&Seed::capture(&editor).unwrap()).unwrap();
+    editor
+        .world
+        .tape
+        .seed(&Seed::capture(&editor).unwrap())
+        .unwrap();
     let (tx, rx) = channel();
     editor.connect_events(TestLane::arc(tx));
     record(
@@ -167,8 +175,8 @@ fn a_disabled_watch_never_starts_even_with_an_attached_lane() {
     assert!(!editor.files.notify.subscribing());
     assert!(!editor.files.notify.push_coverage());
     assert!(rx.try_recv().is_err());
-    editor.tape.finish().unwrap();
-    let nodes = editor.tape.fixture_nodes();
+    editor.world.tape.finish().unwrap();
+    let nodes = editor.world.tape.fixture_nodes();
     assert!(!nodes.iter().any(
         |node| matches!(node, Node::Request { operation, .. } if operation == "notify.start")
     ));
@@ -181,12 +189,15 @@ fn a_disabled_watch_never_starts_even_with_an_attached_lane() {
 fn cd_waits_for_readiness_and_a_retired_queue_cannot_revoke_the_new_watch() {
     use crate::editor::ex::change_directory;
     let mut editor = fixture();
-    let next = editor.cwd.join("other");
+    let next = editor.world.cwd.join("other");
     editor.start_notifications();
     let first = editor.files.notify.starting.unwrap();
     assert!(Seed::capture(&editor).is_err());
     change_directory(&mut editor, next.clone());
-    assert!(editor.message.contains("file watcher is still starting"));
+    assert!(editor
+        .world
+        .message
+        .contains("file watcher is still starting"));
     assert_eq!(editor.files.notify.starting, Some(first));
     let old = editor.files.notify.queue.clone();
     let subscription = Subscription {
@@ -200,7 +211,7 @@ fn cd_waits_for_readiness_and_a_retired_queue_cannot_revoke_the_new_watch() {
             .queue
             .push_record(Record::Settled(Outcome::Success(SubscribedScope {
                 subscription,
-                root: editor.cwd.clone(),
+                root: editor.world.cwd.clone(),
                 owned_trace: None,
             })));
         editor.drain_notify();
@@ -226,7 +237,7 @@ fn cd_waits_for_readiness_and_a_retired_queue_cannot_revoke_the_new_watch() {
     editor.files.notify.queue.push_record(lost());
     editor.drain_notify();
     assert!(!editor.files.notify.push_coverage());
-    assert!(editor.message.contains("watch lost"));
+    assert!(editor.world.message.contains("watch lost"));
     assert_eq!(editor.scheduler.table.unknown_completions(), 0);
 }
 
@@ -257,7 +268,7 @@ fn a_refused_registration_wakes_and_releases_its_ticket() {
     let start = editor.files.notify.starting.unwrap();
     assert!(editor.async_pending());
     editor.handle_app_event(rx.recv_timeout(TIMEOUT).unwrap());
-    assert!(editor.message.contains("freshness is on demand"));
+    assert!(editor.world.message.contains("freshness is on demand"));
     assert!(!editor.files.notify.push_coverage());
     assert!(!editor.files.notify.subscribing());
     assert!(!editor.async_pending());

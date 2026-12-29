@@ -35,9 +35,9 @@ fn kept_dirty_message(count: usize) -> String {
 /// This one check is what "visited" means — `Enter` on a hit, `]q`, `:e`,
 /// the finder, a split — whichever way the pane was rebound.
 pub(crate) fn take_shown(editor: &mut Editor) {
-    for index in 0..editor.panes.len() {
-        let id = editor.panes[index].doc;
-        if let Some(document) = editor.docs.get_mut(id) {
+    for index in 0..editor.world.panes.len() {
+        let id = editor.world.panes[index].doc;
+        if let Some(document) = editor.world.docs.get_mut(id) {
             document.loan = None;
         }
     }
@@ -73,15 +73,16 @@ pub(crate) fn release_unheld(editor: &mut Editor) {
     let held = loan_holders(editor);
     // a parked tab page still shows its documents
     let shown: HashSet<DocumentId> = editor
+        .world
         .panes
         .iter()
-        .chain(editor.tabs.panes())
+        .chain(editor.world.tabs.panes())
         .map(|pane| pane.doc)
         .collect();
     let mut release = Vec::new();
     let mut kept = Vec::new();
     let mut kept_dirty = 0;
-    for (id, document) in editor.docs.iter() {
+    for (id, document) in editor.world.docs.iter() {
         let Some(loaned_at) = document.loan else {
             continue;
         };
@@ -99,13 +100,17 @@ pub(crate) fn release_unheld(editor: &mut Editor) {
         }
     }
     for id in kept {
-        if let Some(document) = editor.docs.get_mut(id) {
+        if let Some(document) = editor.world.docs.get_mut(id) {
             document.loan = None;
         }
     }
     for id in &release {
         debug_assert!(
-            !editor.docs.get(*id).is_some_and(|d| d.buf().is_dirty()),
+            !editor
+                .world
+                .docs
+                .get(*id)
+                .is_some_and(|d| d.buf().is_dirty()),
             "a dirty buffer is never released"
         );
         editor.release_document(*id);
@@ -118,7 +123,7 @@ pub(crate) fn release_unheld(editor: &mut Editor) {
         );
     }
     if kept_dirty > 0 {
-        editor.message = kept_dirty_message(kept_dirty);
+        editor.world.message = kept_dirty_message(kept_dirty);
     }
 }
 

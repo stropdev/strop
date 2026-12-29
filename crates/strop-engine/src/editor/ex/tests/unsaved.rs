@@ -94,5 +94,5 @@ fn canonical_alias_admission_finds_the_dirty_original_even_when_hidden() {
     assert!(e.buf().readonly && e.buf().is_dirty());
     assert_eq!(e.buf().text(), EDITED);
     assert_eq!(e.doc(other).buf().text(), "+other\nlast");
-    assert_eq!(e.docs.len(), 2);
+    assert_eq!(e.world.docs.len(), 2);
 }

@@ -56,7 +56,7 @@ impl Editor {
         mut surface: Surface,
     ) {
         let Some(context) = self.git_context().cloned() else {
-            self.message = "not a git repository".into();
+            self.world.message = "not a git repository".into();
             return;
         };
         // rebind-after-insert happens in Document::surface insertion
@@ -72,12 +72,12 @@ impl Editor {
         // surfaces render via delta/plain rules: no tree-sitter;
         // readonly derives from the source (0021 §4)
         let Ok(id) = self.insert_document(super::Document::surface(buf, surface, context)) else {
-            self.message = "document identity space exhausted".into();
+            self.world.message = "document identity space exhausted".into();
             return;
         };
         self.drop_stale_scratch(id);
         self.push_jump(); // opening a surface is a jumplist entry
-        self.generation += 1; // document set changed: old jobs are stale (0011 §2)
+        self.world.generation += 1; // document set changed: old jobs are stale (0011 §2)
         self.switch_to(id);
         self.set_head(0);
         self.view_mut().view_top = 0;
@@ -132,7 +132,7 @@ impl Editor {
         let rows = (start.saturating_sub(1), end.saturating_sub(1));
         match self.head_lines(rows) {
             HeadLines::Ready(lines) => open_history_at(self, lines),
-            HeadLines::Refused(reason) => self.message = reason,
+            HeadLines::Refused(reason) => self.world.message = reason,
             HeadLines::Pending => self.hold_lines(rows),
         }
     }
@@ -190,7 +190,7 @@ impl Editor {
         match key {
             Key::Char('q') => self.close_surface(),
             Key::Char('R') if self.current_shell_output().is_some() => self.rerun_shell_output(),
-            Key::CtrlL => self.needs_repaint = true,
+            Key::CtrlL => self.world.needs_repaint = true,
             Key::CtrlO => self.jump_back(),
             Key::Tab | Key::Backtab => self.jump_forward(),
             Key::Enter if self.surface().is_some() => self.dive(),
@@ -204,7 +204,7 @@ impl Editor {
         let bound = match super::normal::bind::bind_command(self, command) {
             Ok(bound) => bound,
             Err(message) => {
-                self.message = message;
+                self.world.message = message;
                 return;
             }
         };
@@ -219,11 +219,11 @@ impl Editor {
         let plan = match self.resolved_plan(command, &self.all_cursors()) {
             Ok(Some(plan)) => plan,
             Ok(None) => {
-                self.message = "no target".into();
+                self.world.message = "no target".into();
                 return;
             }
             Err(error) => {
-                self.message = error.to_string();
+                self.world.message = error.to_string();
                 return;
             }
         };

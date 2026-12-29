@@ -75,11 +75,11 @@ impl Editor {
     /// inapplicable, never silently skipped.
     pub(crate) fn accept_code_action(&mut self, index: usize) {
         let Some(action) = self.collect.changes.pending_actions.get(index) else {
-            self.message = "stale code action — re-request".into();
+            self.world.message = "stale code action — re-request".into();
             return;
         };
         let Some(edits) = action.edits.clone() else {
-            self.message = if action.has_external_command {
+            self.world.message = if action.has_external_command {
                 "action runs an external command — not applicable in strop".into()
             } else {
                 "action needs file operations strop does not apply yet".into()
@@ -87,7 +87,7 @@ impl Editor {
             return;
         };
         if edits.is_empty() {
-            self.message = "action has no edits".into();
+            self.world.message = "action has no edits".into();
             return;
         }
         let encoding = self.collect.changes.pending_encoding;
@@ -118,7 +118,7 @@ impl Editor {
         edit: &ServerEdit,
         encoding: PositionEncoding,
     ) -> Option<strop_core::Replacement> {
-        let buf = &self.docs.get(document)?.buf();
+        let buf = &self.world.docs.get(document)?.buf();
         let start = strop_lsp::checked_byte_offset(buf.text(), edit.start, encoding).ok()?;
         let end = strop_lsp::checked_byte_offset(buf.text(), edit.end, encoding).ok()?;
         if start > end {
@@ -149,7 +149,7 @@ impl Editor {
                 ));
                 continue;
             };
-            let Some(doc) = self.docs.get(document) else {
+            let Some(doc) = self.world.docs.get(document) else {
                 refused.push((location, "the bound document is closed".into()));
                 continue;
             };
@@ -219,7 +219,7 @@ impl Editor {
                 Err(_) => refused += 1,
             }
         }
-        self.message = match refused {
+        self.world.message = match refused {
             0 => format!("{producer}: applied to {applied} buffer(s)"),
             refused => {
                 format!("{producer}: {applied} buffer(s) applied, {refused} target(s) refused")

@@ -32,7 +32,7 @@ impl Editor {
         &self,
     ) -> HashMap<strop_core::workspace::ResourceLocation, DocumentId> {
         let mut sources = HashMap::new();
-        for (id, document) in self.docs.iter() {
+        for (id, document) in self.world.docs.iter() {
             if matches!(
                 document.source,
                 crate::editor::document::DocumentSource::File
@@ -45,13 +45,13 @@ impl Editor {
                     .chain(document.buf().file_identity())
                 {
                     sources.insert(
-                        strop_core::workspace::ResourceLocation::local(self.cwd.join(path)),
+                        strop_core::workspace::ResourceLocation::local(self.world.cwd.join(path)),
                         id,
                     );
                 }
             }
             if let Some(location) = document
-                .file_target(&self.cwd)
+                .file_target(&self.world.cwd)
                 .and_then(|target| target.resource_location())
             {
                 sources.insert(location, id);
@@ -72,11 +72,11 @@ impl Editor {
         };
         glue.deferred = None;
         if glue.partial_coverage {
-            self.message = "nothing collected — project coverage is partial".into();
+            self.world.message = "nothing collected — project coverage is partial".into();
             return;
         }
         if let Some(error) = &glue.picker.error {
-            self.message = format!("nothing collected — {error}");
+            self.world.message = format!("nothing collected — {error}");
             return;
         }
         let kind = glue.picker.kind;
@@ -86,12 +86,12 @@ impl Editor {
                 | strop_picker::Kind::Diagnostics
                 | strop_picker::Kind::Search
         ) {
-            self.message = "Ctrl-O collects search results, references or diagnostics".into();
+            self.world.message = "Ctrl-O collects search results, references or diagnostics".into();
             return;
         }
         if glue.picker.streaming || glue.rank_pending.is_some() {
             glue.deferred = Some(Deferred::Collect);
-            self.message = "collecting when the list is complete…".into();
+            self.world.message = "collecting when the list is complete…".into();
             return;
         }
         let current = glue.picker.current();
@@ -147,7 +147,7 @@ impl Editor {
         }
         let listed = glue.picker.items.len();
         if hits.is_empty() {
-            self.message = if listed == 0 {
+            self.world.message = if listed == 0 {
                 "nothing to collect — the list is empty".into()
             } else {
                 "nothing to collect — every hit is excluded".into()
@@ -167,7 +167,7 @@ impl Editor {
                 match crate::files::FileTarget::from_location(&hit.location) {
                     Ok(target) => to_load.push(target),
                     Err(error) => {
-                        self.message = format!("nothing collected — {error}");
+                        self.world.message = format!("nothing collected — {error}");
                         return;
                     }
                 }
@@ -193,7 +193,7 @@ impl Editor {
             // What the abandoned build loaded and this one does not use.
             crate::editor::collections::loans::release_unheld(self);
         }
-        self.message = format!("collecting: opening {}…", super::counted(waiting, "file"));
+        self.world.message = format!("collecting: opening {}…", super::counted(waiting, "file"));
         for target in to_load {
             self.request_target(
                 target,
@@ -240,10 +240,12 @@ impl Editor {
     fn assemble_collection(&mut self, build: CollectionBuild) {
         let take_focus = build.focus_on_ready
             && self
+                .world
                 .panes
-                .get(self.active_pane)
+                .get(self.world.active_pane)
                 .is_some_and(|pane| pane.doc == build.origin)
             && self
+                .world
                 .docs
                 .get(build.origin)
                 .is_some_and(|document| document.buf().revision() == build.revision);
@@ -280,7 +282,7 @@ impl Editor {
                 .push(SourceHit { line, span: hit });
         }
         if by_doc.is_empty() {
-            self.message = format!(
+            self.world.message = format!(
                 "nothing collected — {} changed since the search or could not be opened; search again",
                 super::counted(skipped, "hit")
             );
@@ -291,7 +293,7 @@ impl Editor {
         for (source, mut hits) in by_doc {
             hits.sort_unstable();
             hits.dedup();
-            let buf = &self.docs.get(source).unwrap().buf();
+            let buf = &self.world.docs.get(source).unwrap().buf();
             for SourceHit { line, span: hit } in hits {
                 if line >= buf.len_lines() {
                     continue;
@@ -333,9 +335,10 @@ impl Editor {
         // Cards present in path order, not document-id order (0049 §6).
         excerpts.sort_by_cached_key(|excerpt| {
             let label = self
+                .world
                 .docs
                 .get(excerpt.source)
-                .map(|document| document.label(&self.cwd))
+                .map(|document| document.label(&self.world.cwd))
                 .unwrap_or_default();
             (label, excerpt.source.index(), excerpt.start)
         });
@@ -344,7 +347,8 @@ impl Editor {
         // Collecting the same thing again refreshes its collection (0097
         // §3.1): same buffer, new hits, history started over.
         let existing = self.collect.collections.keys().copied().find(|id| {
-            self.docs
+            self.world
+                .docs
                 .get(*id)
                 .is_some_and(|document| document.buf().name.as_deref() == Some(name.as_str()))
         });
@@ -357,7 +361,7 @@ impl Editor {
                 // The modeline names the collection, never [scratch] (0049 §6).
                 document.meta().set_name(Some(name));
                 let Ok(id) = self.insert_document(document) else {
-                    self.message = "document identity space exhausted".into();
+                    self.world.message = "document identity space exhausted".into();
                     return;
                 };
                 id
@@ -380,12 +384,17 @@ impl Editor {
             projecting: None,
             held: Default::default(),
         };
-        let text = render(&self.docs, &self.cwd, &mut collection);
+        let text = render(&self.world.docs, &self.world.cwd, &mut collection);
         self.collect.collections.insert(id, collection);
         // A failed publication leaves the view as it was; the revision read
         // below is whatever the document holds.
         let _ = self.replace_system(id, &text);
-        let Some(revision) = self.docs.get(id).map(|document| document.buf().revision()) else {
+        let Some(revision) = self
+            .world
+            .docs
+            .get(id)
+            .map(|document| document.buf().revision())
+        else {
             return; // the id was minted above; a miss is impossible
         };
         if let Some(collection) = self.collect.collections.get_mut(&id) {
@@ -393,8 +402,12 @@ impl Editor {
             collection.mapped = revision;
         }
         // A refreshed collection's old carets address text that is gone.
-        let active = self.active_pane;
-        let panes = self.panes.iter_mut().chain(self.tabs.panes_mut());
+        let active = self.world.active_pane;
+        let panes = self
+            .world
+            .panes
+            .iter_mut()
+            .chain(self.world.tabs.panes_mut());
         for (index, pane) in panes.enumerate() {
             // parked panes come after the visible ones: never `active`
             if pane.doc == id && index != active {
@@ -415,7 +428,7 @@ impl Editor {
         let landing = picked
             .and_then(|(location, line, column)| {
                 let source = *open_sources.get(&location)?;
-                let buffer = &self.docs.get(source)?.buf();
+                let buffer = &self.world.docs.get(source)?.buf();
                 let line_start = buffer.line_start(line.min(buffer.last_content_line()));
                 let at = line_start + column.unwrap_or(0);
                 hits.iter()
@@ -435,7 +448,7 @@ impl Editor {
             if self.current() != id {
                 // `:q` hands the cursor back to where `Ctrl-O` was pressed.
                 let origin = self.jump_record();
-                if let Some(document) = self.docs.get_mut(id) {
+                if let Some(document) = self.world.docs.get_mut(id) {
                     document.set_return_point(origin);
                 }
             }
@@ -446,14 +459,14 @@ impl Editor {
             self.clamp_cursor();
             self.place_jump_target();
         }
-        self.message = hits_in_files(hits.len(), files);
+        self.world.message = hits_in_files(hits.len(), files);
         if skipped > 0 {
-            self.message.push_str(&format!(
+            self.world.message.push_str(&format!(
                 "; {} left out (changed since the search, or could not be opened)",
                 super::counted(skipped, "hit")
             ));
         }
-        self.message.push_str(if take_focus {
+        self.world.message.push_str(if take_focus {
             " — ]q next, Enter opens the file, :w writes"
         } else {
             " collected — :copen shows them"

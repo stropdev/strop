@@ -10,11 +10,11 @@ fn first_open_replaces_the_scratch_buffer() {
     std::fs::write(&f, "fn a() {}\n").unwrap();
     let mut e = Editor::new(Buffer::from_text(""));
     e.open_fixture(&f).unwrap();
-    assert_eq!(e.docs.len(), 1, "scratch replaced, not stacked");
+    assert_eq!(e.world.docs.len(), 1, "scratch replaced, not stacked");
     assert_eq!(e.buf().path.as_deref(), Some(f.as_path()));
     e.feed_text(":q\r");
 
-    assert!(e.should_quit, "one :q quits");
+    assert!(e.world.should_quit, "one :q quits");
 }
 
 #[test]
@@ -26,7 +26,7 @@ fn edited_scratch_survives() {
     let f = dir.path().join("scratch-test.rs");
     std::fs::write(&f, "fn a() {}\n").unwrap();
     e.open_fixture(&f).unwrap();
-    assert_eq!(e.docs.len(), 2, "edited scratch is real work");
+    assert_eq!(e.world.docs.len(), 2, "edited scratch is real work");
 }
 
 /// `tail -f log | strop -`: stdin streams into a read-only buffer that

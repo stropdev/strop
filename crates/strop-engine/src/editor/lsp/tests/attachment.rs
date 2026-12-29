@@ -56,7 +56,7 @@ fn stale_attach_completion_is_refused() {
 #[test]
 fn same_path_cd_rejects_a_previous_warm_attachment() {
     let mut e = editor("a\n");
-    let root = e.cwd.clone();
+    let root = e.world.cwd.clone();
     let ticket = issue_ticket(&mut e);
     let key = super::super::attach::AttachKey {
         target: strop_core::workspace::Filesystem::Local,
@@ -102,7 +102,7 @@ fn sticky_refusal_reports_once_but_trust_refusals_repeat() {
         layers: Vec::new(),
     });
     assert_eq!(
-        e.message,
+        e.world.message,
         "lsp: rust-analyzer not found on PATH — rustup component add rust-analyzer"
     );
     let refusal = &e.lsp_state.attach.refused[&attach_key(&e, "rust")];
@@ -115,7 +115,7 @@ fn sticky_refusal_reports_once_but_trust_refusals_repeat() {
         .attach
         .pending
         .insert(attach_key(&e, "rust"), second);
-    e.message = "later state".into();
+    e.world.message = "later state".into();
     e.handle_lsp_attach(AttachRecord {
         ticket: second,
         server: None,
@@ -130,7 +130,10 @@ fn sticky_refusal_reports_once_but_trust_refusals_repeat() {
         },
         layers: Vec::new(),
     });
-    assert_eq!(e.message, "later state", "sticky refusals do not repeat");
+    assert_eq!(
+        e.world.message, "later state",
+        "sticky refusals do not repeat"
+    );
     // Trust refusals are actionable: they re-report every attempt.
     let third = issue_ticket(&mut e);
     e.lsp_state
@@ -149,7 +152,7 @@ fn sticky_refusal_reports_once_but_trust_refusals_repeat() {
         },
         layers: Vec::new(),
     });
-    assert!(e.message.contains(":trust"));
+    assert!(e.world.message.contains(":trust"));
 }
 
 #[test]
@@ -178,7 +181,7 @@ fn refused_attach_messages_are_reported() {
         outcome: AttachDecision::NoServer,
         layers: Vec::new(),
     });
-    assert!(e.message.contains("no language server"));
+    assert!(e.world.message.contains("no language server"));
     assert!(e
         .lsp_state
         .attach
@@ -217,21 +220,25 @@ fn layer_diagnostic_survives_a_healthy_attach_and_ready() {
     assert_eq!(e.lsp_state.servers.len(), 1);
     assert_eq!(e.lsp_state.attach.attached.len(), 1);
     assert!(
-        e.message.contains("/home/u/.config/strop/languages.toml"),
+        e.world
+            .message
+            .contains("/home/u/.config/strop/languages.toml"),
         "{}",
-        e.message
+        e.world.message
     );
-    assert!(e.message.contains("layer ignored"));
+    assert!(e.world.message.contains("layer ignored"));
     // a healthy Ready must not erase the configuration warning
     e.handle_lsp_event(LspEvent::Ready {
         server: ServerId::new(5),
         name: "rust-analyzer".into(),
     });
-    assert!(e.message.contains("ready"));
+    assert!(e.world.message.contains("ready"));
     assert!(
-        e.message.contains("/home/u/.config/strop/languages.toml"),
+        e.world
+            .message
+            .contains("/home/u/.config/strop/languages.toml"),
         "{}",
-        e.message
+        e.world.message
     );
     // a later attach reporting the same layer does not duplicate it
     let again = issue_ticket(&mut e);
@@ -288,8 +295,12 @@ fn multiple_layer_diagnostics_report_with_a_count() {
             },
         ],
     });
-    assert!(e.message.contains("/xdg/languages.toml"), "{}", e.message);
-    assert!(e.message.contains("+1 more"), "{}", e.message);
+    assert!(
+        e.world.message.contains("/xdg/languages.toml"),
+        "{}",
+        e.world.message
+    );
+    assert!(e.world.message.contains("+1 more"), "{}", e.world.message);
     assert_eq!(e.lsp_state.attach.layer_diagnostics.len(), 2);
 }
 
@@ -316,9 +327,13 @@ fn spawn_failure_refusal_carries_its_reason() {
         },
         layers: Vec::new(),
     });
-    assert!(e.message.contains("did not start"), "{}", e.message);
-    assert!(e.message.contains(":explain"), "{}", e.message);
-    assert!(!e.message.contains("runtime"), "{}", e.message);
+    assert!(
+        e.world.message.contains("did not start"),
+        "{}",
+        e.world.message
+    );
+    assert!(e.world.message.contains(":explain"), "{}", e.world.message);
+    assert!(!e.world.message.contains("runtime"), "{}", e.world.message);
     let refusal = &e.lsp_state.attach.refused[&attach_key(&e, "rust")];
     assert!(
         crate::editor::explain::explain_decision(refusal).contains("runtime"),
@@ -329,7 +344,7 @@ fn spawn_failure_refusal_carries_its_reason() {
         .attach
         .refused
         .contains_key(&attach_key(&e, "rust")));
-    e.message = "unrelated later message".into();
+    e.world.message = "unrelated later message".into();
     e.open_explain();
     let explained = e.buf().text().to_string();
     assert!(
@@ -367,9 +382,13 @@ fn failed_server_event_names_the_command_and_removes_the_server() {
                (os error 2) — npm i -g pyright"
             .into(),
     });
-    assert!(e.message.contains("failed"), "{}", e.message);
-    assert!(e.message.contains(":explain"), "{}", e.message);
-    assert!(!e.message.contains("npm i -g pyright"), "{}", e.message);
+    assert!(e.world.message.contains("failed"), "{}", e.world.message);
+    assert!(e.world.message.contains(":explain"), "{}", e.world.message);
+    assert!(
+        !e.world.message.contains("npm i -g pyright"),
+        "{}",
+        e.world.message
+    );
     assert!(e.lsp_state.servers.is_empty());
     assert_eq!(e.lsp_state.failures.len(), 1);
     assert!(e.lsp_state.failures[0]
@@ -377,13 +396,13 @@ fn failed_server_event_names_the_command_and_removes_the_server() {
         .contains("pyright-langserver"));
     assert!(e.lsp_state.failures[0].reason.contains("npm i -g pyright"));
     // a duplicate failure for the removed server is refused, not shown
-    e.message = "later state".into();
+    e.world.message = "later state".into();
     e.handle_lsp_event(LspEvent::Failed {
         server,
         name: "pyright".into(),
         hint: "stale".into(),
     });
-    assert_eq!(e.message, "later state");
+    assert_eq!(e.world.message, "later state");
     assert_eq!(e.lsp_state.failures.len(), 1);
     e.open_explain();
     let explained = e.buf().text().to_string();
@@ -433,7 +452,7 @@ fn recovery_clears_only_its_owned_failure_scope() {
         });
     }
     assert_eq!(e.lsp_state.failures.len(), 2);
-    e.message = "unrelated later input".into();
+    e.world.message = "unrelated later input".into();
     assert!(e
         .lsp_state
         .failures

@@ -64,13 +64,14 @@ pub(super) fn rows(editor: &mut Editor, arg: Arg, start: usize, end: usize) {
 /// Every listed buffer: number, name, unsaved.
 fn buffer_candidates(editor: &Editor) -> Vec<(usize, String, bool)> {
     editor
+        .world
         .docs
         .iter()
         .filter(|(id, _)| buffer_listed(editor, *id))
         .map(|(id, document)| {
             (
                 buffer_number(id),
-                document.label(&editor.cwd).into_owned(),
+                document.label(&editor.world.cwd).into_owned(),
                 document.buf().is_dirty(),
             )
         })

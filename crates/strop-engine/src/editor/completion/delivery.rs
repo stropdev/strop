@@ -68,7 +68,7 @@ impl Editor {
         } = match drained {
             Ok(drained) => drained,
             Err(error) => {
-                self.message = format!("completion delivery diverged: {error}");
+                self.world.message = format!("completion delivery diverged: {error}");
                 return;
             }
         };
@@ -92,14 +92,14 @@ impl Editor {
                                 ticket,
                             };
                         }
-                        Err(failure) => self.message = failure.message,
+                        Err(failure) => self.world.message = failure.message,
                     }
                 }
             } else if let WorkerLifecycle::Stopping { stage, .. } = &mut self.completion.worker {
                 *stage = RetirementStage::ThreadExit;
             }
             if let Outcome::Failed { failure, .. } = outcome {
-                self.message = failure.message;
+                self.world.message = failure.message;
             }
         }
         for delivery in deliveries {
@@ -157,7 +157,7 @@ impl Editor {
                         matches!(&session.acceptance, Acceptance::Resolving { candidate: wanted } if wanted == candidate));
                     if let Outcome::Failed { failure, .. } = &reply.outcome {
                         if accepting {
-                            self.message = failure.message.clone();
+                            self.world.message = failure.message.clone();
                         }
                     }
                     let resolved = matches!(
@@ -233,7 +233,7 @@ impl Editor {
         {
             if let Err(refusal) = self.completion_offer_source() {
                 if refusal != super::worker::WorkRefusal::Busy {
-                    self.message = refusal.to_string();
+                    self.world.message = refusal.to_string();
                 }
             }
         }

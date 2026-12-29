@@ -100,7 +100,7 @@ impl Editor {
                 key,
             }),
             Err(failure) => {
-                self.message = format!("git: {}", failure.message);
+                self.world.message = format!("git: {}", failure.message);
                 trace::rejected(
                     &*self.scheduler.trace_sink,
                     "git",
@@ -170,7 +170,7 @@ impl Editor {
             ticket: issued,
             job: crate::effect::Job::Engine(job),
         };
-        self.scheduler.launch(effect, &self.tape);
+        self.scheduler.launch(effect, &self.world.tape);
     }
 
     /// The native half of a registered hunk request, queued on the
@@ -261,7 +261,7 @@ impl Editor {
             ticket: issued,
             job: crate::effect::Job::Engine(job),
         };
-        self.scheduler.launch(effect, &self.tape);
+        self.scheduler.launch(effect, &self.world.tape);
     }
 
     /// A pure-validation failure for an already-registered request:
@@ -332,7 +332,7 @@ impl Editor {
                 }
             }
             Outcome::Failed { failure, .. } => {
-                self.message = format!("git discovery failed: {}", failure.message);
+                self.world.message = format!("git discovery failed: {}", failure.message);
                 self.git.discovery = Load::Failed { key, failure };
             }
             Outcome::Cancelled(reason) => {
@@ -347,9 +347,9 @@ impl Editor {
         // the snapshot applies only to the document that asked, at
         // that revision, in that git view, still showing the same file
         // identity — local path or remote file — nothing else
-        !self.docs.is_empty()
+        !self.world.docs.is_empty()
             && self.current() == key.document
-            && self.docs.get(key.document).is_some_and(|d| {
+            && self.world.docs.get(key.document).is_some_and(|d| {
                 d.buf().revision() == key.revision
                     && match &key.file {
                         FileTarget::Local(path) => d.buf().path.as_deref() == Some(path.as_path()),
@@ -395,7 +395,7 @@ impl Editor {
                 }
             }
             Outcome::Failed { failure, .. } => {
-                self.message = format!("git diff failed: {}", failure.message);
+                self.world.message = format!("git diff failed: {}", failure.message);
                 self.git.hunk_load = Load::Failed { key, failure };
             }
             Outcome::Cancelled(reason) => {
@@ -421,6 +421,7 @@ impl Editor {
             let valid = self.git.view == mutation.key.git_view
                 && matches!(mutation.key.repo, RepoTarget::Local { .. })
                 && self
+                    .world
                     .docs
                     .get(mutation.key.document)
                     .is_some_and(|d| d.buf().revision() == mutation.key.revision);
@@ -509,7 +510,7 @@ impl Editor {
         // git view are not consulted — the index write itself refreshes
         // the status buffer and moves the view (a watcher hint, the
         // previous mutation), and a stage that landed must still say so.
-        let current = !self.docs.is_empty() && self.current() == key.document;
+        let current = !self.world.docs.is_empty() && self.current() == key.document;
         match completion.outcome {
             Outcome::Success(()) => {
                 // the index changed under every cached diff: new view
@@ -527,7 +528,7 @@ impl Editor {
                 self.files_rewritten(&rewritten);
                 self.refresh_status_buffers();
                 if current {
-                    self.message = op.done();
+                    self.world.message = op.done();
                 }
             }
             Outcome::Failed { failure, .. } => {
@@ -539,7 +540,7 @@ impl Editor {
                         MutationKind::Unstage => "unstage",
                         MutationKind::Discard => "discard",
                     };
-                    self.message = format!("{verb} failed: {}", failure.message);
+                    self.world.message = format!("{verb} failed: {}", failure.message);
                 }
             }
             Outcome::Cancelled(_) => {}
@@ -550,10 +551,10 @@ impl Editor {
     // ---- blame -------------------------------------------------------------------
 
     fn blame_matches_document(&self, key: &BlameKey) -> bool {
-        self.docs.get(key.document).is_some_and(|d| {
+        self.world.docs.get(key.document).is_some_and(|d| {
             !d.buf().is_dirty()
                 && d.buf().revision() == key.revision
-                && d.file_target(&self.cwd).as_ref() == Some(&key.file)
+                && d.file_target(&self.world.cwd).as_ref() == Some(&key.file)
         })
     }
 
@@ -599,7 +600,7 @@ impl Editor {
                 }
                 // the gutter supersedes the interim card that covered
                 // the load for this buffer
-                if !self.docs.is_empty() && self.current() == key.document {
+                if !self.world.docs.is_empty() && self.current() == key.document {
                     if let Some(ticket) = self.git.card_request.take() {
                         self.cancel_git_worker(ticket.request, CancelReason::Superseded);
                     }
@@ -610,8 +611,8 @@ impl Editor {
                 // a failed load removes its own loading marker: the
                 // next toggle genuinely starts another request
                 self.git.blame_gutters.remove(&path);
-                if valid && !self.docs.is_empty() && self.current() == key.document {
-                    self.message = format!("blame failed: {}", failure.message);
+                if valid && !self.world.docs.is_empty() && self.current() == key.document {
+                    self.world.message = format!("blame failed: {}", failure.message);
                 }
             }
             Outcome::Cancelled(_) => {
@@ -639,7 +640,7 @@ impl Editor {
         let key = completion.ticket.key;
         // the card describes the cursor line of the document that
         // asked, at the revision it asked at
-        let valid = !self.docs.is_empty()
+        let valid = !self.world.docs.is_empty()
             && self.current() == key.origin.document
             && self.buf().line_of(self.head()) + 1 == key.line
             && self.blame_matches_document(&key.origin);
@@ -649,7 +650,7 @@ impl Editor {
         }
         match completion.outcome {
             Outcome::Success(card) => self.git.blame_card = Some(*card),
-            Outcome::Failed { failure, .. } => self.message = failure.message,
+            Outcome::Failed { failure, .. } => self.world.message = failure.message,
             Outcome::Cancelled(_) => {}
         }
     }
@@ -687,7 +688,7 @@ impl Editor {
         let outcome = completion.outcome;
         // read the surface NOW, copy out what the landing needs, then
         // drop the borrow before any editor mutation
-        if self.docs.is_empty()
+        if self.world.docs.is_empty()
             || self.current() != doc
             || self
                 .git_context()
@@ -701,6 +702,7 @@ impl Editor {
             return;
         }
         let landing = self
+            .world
             .docs
             .get(doc)
             .map_or(DiveLanding::Mismatch, |document| {
@@ -722,7 +724,7 @@ impl Editor {
             (DiveLanding::LogSurface, Outcome::Success(DiveData::Files(files))) => {
                 let text = files.text();
                 let first = files.first_file_row();
-                self.message.clear();
+                self.world.message.clear();
                 self.push_surface(
                     Some("git files"),
                     text,
@@ -749,7 +751,7 @@ impl Editor {
                     current: path.clone(),
                     binary,
                 };
-                self.message.clear();
+                self.world.message.clear();
                 self.open_delta("git diff", diff, None, Some(commit));
             }
             // a payload that does not match its target cannot come
@@ -759,7 +761,7 @@ impl Editor {
                 "git",
                 "dive surface changed or payload mismatched",
             ),
-            (_, Outcome::Failed { failure, .. }) => self.message = failure.message,
+            (_, Outcome::Failed { failure, .. }) => self.world.message = failure.message,
             (_, Outcome::Cancelled(_)) => {}
         }
     }

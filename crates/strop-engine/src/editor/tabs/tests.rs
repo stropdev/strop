@@ -19,6 +19,7 @@ fn tabs(n: usize, at: usize) -> Editor {
 fn tabs_from(mut e: Editor, n: usize, at: usize) -> Editor {
     for k in 2..=n {
         let id = e
+            .world
             .docs
             .try_insert(Document::scratch(Buffer::from_text(&format!("t{k}"))))
             .unwrap();
@@ -44,13 +45,14 @@ fn names(n: usize) -> Vec<String> {
 }
 
 fn every_pane(e: &Editor) -> usize {
-    e.panes.len() + e.tabs.panes().count()
+    e.world.panes.len() + e.world.tabs.panes().count()
 }
 
 #[test]
 fn a_new_tab_page_opens_after_the_current_one_and_takes_the_focus() {
     let mut e = tabs(3, 0);
     let id = e
+        .world
         .docs
         .try_insert(Document::scratch(Buffer::from_text("new")))
         .unwrap();
@@ -83,7 +85,7 @@ fn gt_and_gt_with_a_count_land_where_neovim_does() {
                 };
                 assert_eq!(current(&e), expected, "{count}gt from {c} of {n}");
                 if count > n {
-                    assert_eq!(e.message, format!("no tab {count}"));
+                    assert_eq!(e.world.message, format!("no tab {count}"));
                 }
             }
             for count in 1..=7 {
@@ -139,7 +141,7 @@ fn closing_any_tab_page_lands_where_neovim_does() {
                     expected_current,
                     "close {index} from {c} of {n}"
                 );
-                assert_eq!(e.docs.len(), n, "its buffers stay open");
+                assert_eq!(e.world.docs.len(), n, "its buffers stay open");
             }
         }
     }
@@ -151,9 +153,9 @@ fn tab_only_keeps_this_one_and_its_panes() {
     e.window_command('v');
     only(&mut e);
     assert_eq!(order(&e), ["t3"]);
-    assert_eq!(e.panes.len(), 2);
-    assert_eq!(e.active_pane, 1);
-    assert_eq!(e.docs.len(), 4);
+    assert_eq!(e.world.panes.len(), 2);
+    assert_eq!(e.world.active_pane, 1);
+    assert_eq!(e.world.docs.len(), 4);
 }
 
 #[test]
@@ -196,22 +198,22 @@ fn ctrl_w_t_moves_the_pane_out_of_a_nest() {
         e.layout().outline().to_string(),
         r#"["row",[1,["col",[2,3]]]]"#
     );
-    assert_eq!(e.active_pane, 1);
+    assert_eq!(e.world.active_pane, 1);
     let mut expected = e.layout().clone();
     let focus = expected.remove(1);
     e.window_command('T');
     assert_eq!(count(&e), 2);
     assert_eq!(current(&e), 1);
-    assert_eq!(e.panes.len(), 1);
+    assert_eq!(e.world.panes.len(), 1);
     assert_eq!(*e.layout(), Layout::Leaf);
     step(&mut e, false, Some(1));
     assert_eq!(*e.layout(), expected, "the source tree is remove's result");
-    assert_eq!(e.active_pane, focus, "and its focus remove's answer");
+    assert_eq!(e.world.active_pane, focus, "and its focus remove's answer");
     // one pane: nothing
     e.window_command('o');
     e.window_command('T');
     assert_eq!(count(&e), 2);
-    assert_eq!(e.message, "already only one window");
+    assert_eq!(e.world.message, "already only one window");
 }
 
 #[test]
@@ -225,11 +227,11 @@ fn closing_a_pane_owns_its_answer() {
     // `ctrl-w c` on a tab page's only pane closes the tab page
     e.window_command('c');
     assert_eq!(count(&e), 1);
-    assert_eq!(e.panes.len(), 1);
+    assert_eq!(e.world.panes.len(), 1);
     assert_eq!(e.closing(), Closing::Buffer);
     e.window_command('c');
-    assert_eq!(e.message, "cannot close the last window");
-    assert_eq!(e.docs.len(), 1);
+    assert_eq!(e.world.message, "cannot close the last window");
+    assert_eq!(e.world.docs.len(), 1);
 }
 
 /// A seeded walk over §3's commands and `ctrl-w s v c o`: the invariants
@@ -248,8 +250,8 @@ fn a_random_walk_keeps_every_tab_page_well_formed() {
         let mut e = Editor::new(Buffer::from_text("alpha\nbeta\n"));
         for _ in 0..12 {
             let panes = every_pane(&e);
-            let here = e.panes.len();
-            let parked = e.tabs.panes().count();
+            let here = e.world.panes.len();
+            let parked = e.world.tabs.panes().count();
             let tabs = count(&e);
             let expected = match next(11) {
                 0 => {
@@ -354,11 +356,11 @@ fn an_open_in_flight_survives_changes_to_the_other_tab_pages() {
     ];
     for (what, change, expected) in cases {
         let (_dir, mut e) = pending_open(3, 1);
-        let epoch = e.focus_epoch;
+        let epoch = e.world.focus_epoch;
         change(&mut e);
-        assert_eq!(e.focus_epoch, epoch, "{what}: the focus did not move");
+        assert_eq!(e.world.focus_epoch, epoch, "{what}: the focus did not move");
         e.wait_io().unwrap();
-        assert_eq!(e.buf().text(), "opened\n", "{what}: {}", e.message);
+        assert_eq!(e.buf().text(), "opened\n", "{what}: {}", e.world.message);
         assert_eq!(order(&e), expected, "{what}");
         assert!(well_formed(&e));
     }
@@ -412,11 +414,11 @@ fn deleting_a_buffer_only_a_parked_pane_shows() {
     let mut e = tabs(2, 0);
     let parked = summary(&e, 1).unwrap().document;
     e.run_ex(&format!("bd {}", crate::editor::ex::buffer_number(parked)));
-    assert!(e.docs.get(parked).is_none(), "{}", e.message);
+    assert!(e.world.docs.get(parked).is_none(), "{}", e.world.message);
     assert!(well_formed(&e));
     step(&mut e, false, None);
     assert_eq!(current(&e), 1);
-    assert!(e.docs.get(e.current()).is_some());
+    assert!(e.world.docs.get(e.current()).is_some());
 }
 
 /// The first real file replaces the empty scratch buffer in a parked pane
@@ -432,8 +434,11 @@ fn the_first_file_replaces_the_scratch_in_a_parked_pane() {
     open(&mut e, pane);
     e.feed_text(&format!(":e {}<cr>", path.display()));
     e.wait_io().unwrap();
-    assert!(e.docs.get(scratch).is_none(), "the scratch buffer went");
-    assert!(e.tabs.panes().all(|pane| pane.doc == e.current()));
+    assert!(
+        e.world.docs.get(scratch).is_none(),
+        "the scratch buffer went"
+    );
+    assert!(e.world.tabs.panes().all(|pane| pane.doc == e.current()));
     assert!(well_formed(&e));
 }
 
@@ -455,6 +460,7 @@ fn a_loan_shown_in_a_parked_pane_is_not_released() {
     let collection = e.current();
     assert!(e.collect.collections.contains_key(&collection));
     let loaned = e
+        .world
         .docs
         .iter()
         .find_map(|(id, document)| document.loan.map(|_| id))
@@ -462,8 +468,12 @@ fn a_loan_shown_in_a_parked_pane_is_not_released() {
     open(&mut e, Pane::fresh(loaned, Default::default()));
     go(&mut e, 0);
     e.run_ex("bd");
-    assert!(e.docs.get(collection).is_none(), "{}", e.message);
-    assert!(e.docs.get(loaned).is_some(), "a parked pane shows it");
+    assert!(
+        e.world.docs.get(collection).is_none(),
+        "{}",
+        e.world.message
+    );
+    assert!(e.world.docs.get(loaned).is_some(), "a parked pane shows it");
     assert!(well_formed(&e));
 }
 
@@ -488,6 +498,7 @@ fn a_collection_refreshed_under_a_parked_pane_resets_it() {
     e.feed_text("G");
     assert_ne!(e.head(), 0);
     let origin = e
+        .world
         .docs
         .iter()
         .find_map(|(id, document)| {
@@ -497,7 +508,7 @@ fn a_collection_refreshed_under_a_parked_pane_resets_it() {
     open(&mut e, Pane::fresh(origin, Default::default()));
     search(&mut e);
     assert_eq!(e.current(), collection, "the same collection, refreshed");
-    let parked = e.tabs.panes().next().unwrap();
+    let parked = e.world.tabs.panes().next().unwrap();
     assert_eq!(parked.doc, collection);
     assert_eq!(parked.sels.primary().head, 0);
 }
@@ -523,8 +534,8 @@ fn tab_pages_survive_the_seed_and_a_dead_parked_document_is_refused() {
     let tape = || std::rc::Rc::new(strop_core::trace::replay::Tape::replay(Vec::new()));
     let replayed = Seed::capture(&e).unwrap().into_editor(tape()).unwrap();
     assert_eq!(
-        serde_json::to_value(&replayed.tabs).unwrap(),
-        serde_json::to_value(&e.tabs).unwrap()
+        serde_json::to_value(&replayed.world.tabs).unwrap(),
+        serde_json::to_value(&e.world.tabs).unwrap()
     );
     assert_eq!(current(&replayed), 1);
     assert_eq!(
@@ -541,9 +552,10 @@ fn tab_pages_survive_the_seed_and_a_dead_parked_document_is_refused() {
 
 /// Every live pane's id: this tab page's panes, then the parked ones.
 fn pane_ids(e: &Editor) -> Vec<u32> {
-    e.panes
+    e.world
+        .panes
         .iter()
-        .chain(e.tabs.panes())
+        .chain(e.world.tabs.panes())
         .map(|pane| pane.id)
         .collect()
 }

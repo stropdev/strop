@@ -7,6 +7,7 @@ impl Editor {
         query: Option<String>,
     ) -> Result<(), String> {
         let mut source = self
+            .world
             .docs
             .get(document)
             .and_then(|document| document.directory_metadata_ref())
@@ -26,7 +27,7 @@ impl Editor {
             revision: self.doc(document).buf().revision(),
             location: source.location.clone(),
             query: source.filter.clone(),
-            focus: self.focus_epoch,
+            focus: self.world.focus_epoch,
             task,
             draft: source.draft.as_ref().map(|draft| draft.id),
         };

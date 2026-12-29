@@ -27,7 +27,7 @@ fn inject_pipe(e: &mut Editor, start: usize, end: usize, original: &str, output:
         ShellIntent {
             ticket: ticket.clone(),
             command: "injected".into(),
-            cwd: e.cwd.clone(),
+            cwd: e.world.cwd.clone(),
             original: Some(original.into()),
         },
     );
@@ -75,7 +75,7 @@ fn delayed_pipe_rejects_offsets_inside_new_multibyte_text() {
             ShellIntent {
                 ticket: ticket.clone(),
                 command: "injected".into(),
-                cwd: editor.cwd.clone(),
+                cwd: editor.world.cwd.clone(),
                 original: Some("b".into()),
             },
         );
@@ -93,7 +93,7 @@ fn delayed_pipe_rejects_offsets_inside_new_multibyte_text() {
     });
     assert_eq!(editor.buf().text().to_string(), "éx\n");
     assert!(
-        !editor.message.is_empty(),
+        !editor.world.message.is_empty(),
         "stale result has visible feedback"
     );
 }
@@ -135,7 +135,7 @@ fn gateway_refusal_leaves_the_document_untouched() {
             ShellIntent {
                 ticket: ticket.clone(),
                 command: "injected".into(),
-                cwd: editor.cwd.clone(),
+                cwd: editor.world.cwd.clone(),
                 original: Some("prefix ".into()),
             },
         );

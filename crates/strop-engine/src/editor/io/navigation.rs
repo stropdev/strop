@@ -31,7 +31,7 @@ impl Editor {
                 self.push_jump();
                 self.request_target(target, intent);
             }
-            Err(error) => self.message = error,
+            Err(error) => self.world.message = error,
         }
     }
     /// A host drop (#409) still refuses a dirty buffer. Unlike an explicit
@@ -40,12 +40,12 @@ impl Editor {
         let path = match dropped_path(path) {
             Ok(path) => path,
             Err(refusal) => {
-                self.message = refusal;
+                self.world.message = refusal;
                 return;
             }
         };
         if self.buf().is_dirty() {
-            self.message = format!(
+            self.world.message = format!(
                 "unsaved changes — save first, or :e {} to keep this buffer",
                 path.display()
             );
@@ -57,14 +57,14 @@ impl Editor {
                 self.push_jump();
                 self.request_target(target, OpenIntent::Switch { readonly: false });
             }
-            Err(error) => self.message = error.to_string(),
+            Err(error) => self.world.message = error.to_string(),
         }
     }
     pub(crate) fn refresh_current_resource(&mut self) -> bool {
         if self.refresh_directory() {
             return true;
         }
-        let Some(target) = self.cur().file_target(&self.cwd) else {
+        let Some(target) = self.cur().file_target(&self.world.cwd) else {
             return false;
         };
         self.request_target(target, OpenIntent::Refresh);
@@ -98,7 +98,7 @@ impl Editor {
     }
     pub(super) fn finish_refresh(&mut self, document: DocumentId, mut replacement: Document) {
         self.cancel_cmdline();
-        if self.docs.get(document).is_none() {
+        if self.world.docs.get(document).is_none() {
             return;
         }
         if matches!(replacement.source, super::super::DocumentSource::File) {
@@ -115,7 +115,7 @@ impl Editor {
         };
         match self.publish_source_snapshot(document, replacement) {
             Ok(()) => {
-                self.message = if self.filename_draft(document).is_some()
+                self.world.message = if self.filename_draft(document).is_some()
                     && self.doc(document).buf().is_dirty()
                 {
                     "reloaded; your pending changes are kept".into()
@@ -123,7 +123,7 @@ impl Editor {
                     format!("{label} refreshed")
                 }
             }
-            Err(error) => self.message = format!("{label} refresh failed: {error}"),
+            Err(error) => self.world.message = format!("{label} refresh failed: {error}"),
         }
     }
 }

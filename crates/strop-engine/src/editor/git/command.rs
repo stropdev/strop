@@ -51,7 +51,7 @@ impl AfterDiff {
             command: self,
             request,
             document: editor.current(),
-            focus: editor.focus_epoch,
+            focus: editor.world.focus_epoch,
             head: editor.head(),
         });
     }
@@ -60,7 +60,7 @@ impl AfterDiff {
 impl HunkCommand {
     pub(super) fn under_cursor(self, editor: &mut Editor) -> Option<SelectedHunk<'_>> {
         if editor.git.context.is_none() {
-            editor.message = if matches!(editor.git.discovery, Load::Running(_)) {
+            editor.world.message = if matches!(editor.git.discovery, Load::Running(_)) {
                 "still looking for the repository — try again"
             } else {
                 "not a git repository"
@@ -78,8 +78,8 @@ impl HunkCommand {
             }
             Load::Ready(_) => {}
             Load::Idle | Load::Failed { .. } | Load::Cancelled { .. } => {
-                if editor.message.is_empty() {
-                    editor.message = "no diff for this buffer".into();
+                if editor.world.message.is_empty() {
+                    editor.world.message = "no diff for this buffer".into();
                 }
                 return None;
             }
@@ -98,7 +98,7 @@ impl HunkCommand {
                     staged: true,
                 }),
                 None => {
-                    editor.message = "no staged hunk here".into();
+                    editor.world.message = "no staged hunk here".into();
                     None
                 }
             },
@@ -109,7 +109,7 @@ impl HunkCommand {
                     staged: false,
                 }),
                 None => {
-                    editor.message = "no hunk here".into();
+                    editor.world.message = "no hunk here".into();
                     None
                 }
             },
@@ -127,7 +127,7 @@ impl HunkCommand {
                         staged: true,
                     })
                 } else {
-                    editor.message = "no hunk here".into();
+                    editor.world.message = "no hunk here".into();
                     None
                 }
             }

@@ -16,42 +16,43 @@ impl Editor {
     /// Mark a document most-recently-used. Engine-internal (0056 AR02):
     /// MRU order follows admitted navigation, never a frontend write.
     pub(crate) fn touch_mru(&mut self, i: strop_core::id::DocumentId) {
-        self.mru.retain(|&x| x != i);
-        self.mru.insert(0, i);
+        self.world.mru.retain(|&x| x != i);
+        self.world.mru.insert(0, i);
     }
 
     /// The current document. Invariant: the editor always has one live
     /// document while it runs (closing the last one sets should_quit).
     pub fn cur(&self) -> &Document {
-        self.docs
+        self.world
+            .docs
             .get(self.current())
             .expect("invariant: current document is live")
     }
 
     pub(crate) fn set_readonly(&mut self, reason: strop_core::ReadonlyReason) {
         let current = self.current();
-        if let Some(doc) = self.docs.get_mut(current) {
+        if let Some(doc) = self.world.docs.get_mut(current) {
             doc.meta().set_readonly(reason);
         }
     }
 
     pub(crate) fn clear_readonly(&mut self) {
         let current = self.current();
-        if let Some(doc) = self.docs.get_mut(current) {
+        if let Some(doc) = self.world.docs.get_mut(current) {
             doc.meta().clear_readonly();
         }
     }
 
     pub(crate) fn mark_dirty(&mut self) {
         let current = self.current();
-        if let Some(doc) = self.docs.get_mut(current) {
+        if let Some(doc) = self.world.docs.get_mut(current) {
             doc.meta().mark_dirty();
         }
     }
 
     pub fn mark_modified(&mut self) {
         let current = self.current();
-        if let Some(doc) = self.docs.get_mut(current) {
+        if let Some(doc) = self.world.docs.get_mut(current) {
             doc.meta().mark_modified();
         }
     }
@@ -64,7 +65,7 @@ impl Editor {
     #[cfg(any(test, feature = "test-support"))]
     pub fn fixture_path(&mut self, path: Option<std::path::PathBuf>) {
         let current = self.current();
-        if let Some(document) = self.docs.get_mut(current) {
+        if let Some(document) = self.world.docs.get_mut(current) {
             *document.meta().path_mut() = path;
         }
     }
@@ -72,7 +73,7 @@ impl Editor {
     #[cfg(any(test, feature = "test-support"))]
     pub fn fixture_name(&mut self, name: Option<String>) {
         let current = self.current();
-        if let Some(document) = self.docs.get_mut(current) {
+        if let Some(document) = self.world.docs.get_mut(current) {
             document.meta().set_name(name);
         }
     }
@@ -80,7 +81,7 @@ impl Editor {
     #[cfg(any(test, feature = "test-support"))]
     pub fn fixture_readonly(&mut self, readonly: bool) {
         let current = self.current();
-        if let Some(document) = self.docs.get_mut(current) {
+        if let Some(document) = self.world.docs.get_mut(current) {
             document.meta().set_readonly_flag(readonly);
         }
     }
@@ -117,18 +118,18 @@ impl Editor {
     /// can legitimately outlive their document: look those up through
     /// [`Editor::document`] and handle `None`.
     pub fn doc(&self, id: strop_core::id::DocumentId) -> &Document {
-        self.docs.get(id).expect("stale document id")
+        self.world.doc(id)
     }
 
     /// Readonly document lookup (0056 AR02): None for a stale id —
     /// the frontend's tolerated form of a closed document.
     pub fn document(&self, id: strop_core::id::DocumentId) -> Option<&Document> {
-        self.docs.get(id)
+        self.world.docs.get(id)
     }
 
     /// Any live documents at all (quit-loop condition).
     pub fn has_documents(&self) -> bool {
-        !self.docs.is_empty()
+        !self.world.docs.is_empty()
     }
 
     #[cfg(any(test, feature = "test-support"))]
@@ -154,7 +155,8 @@ impl Editor {
     /// index era).
     #[cfg(any(test, feature = "test-support"))]
     pub fn first_doc(&self) -> strop_core::id::DocumentId {
-        self.docs
+        self.world
+            .docs
             .iter()
             .next()
             .map(|(id, _)| id)
@@ -185,13 +187,13 @@ impl Editor {
         }
         self.cancel_cmdline();
         self.cancel_open(strop_core::worker::CancelReason::Superseded);
-        self.focus_epoch += 1;
+        self.world.focus_epoch += 1;
         if switching {
             self.remember_place(true);
-            let doc = self.docs.get(id).filter(|_| restore);
+            let doc = self.world.docs.get(id).filter(|_| restore);
             // current() above requires a live active pane; cancellation cannot remove it.
-            debug_assert!(self.active_pane < self.panes.len());
-            if let Some(pane) = self.panes.get_mut(self.active_pane) {
+            debug_assert!(self.world.active_pane < self.world.panes.len());
+            if let Some(pane) = self.world.panes.get_mut(self.world.active_pane) {
                 pane.bind(id, doc);
             }
             self.clamp_cursor();
@@ -203,7 +205,7 @@ impl Editor {
     /// Count a visit toward this project's frecent files (0093 §3.4): a
     /// local file under the working directory, by its relative path.
     pub(crate) fn note_file_visit(&mut self, id: strop_core::id::DocumentId) {
-        let Some(document) = self.docs.get(id) else {
+        let Some(document) = self.world.docs.get(id) else {
             return;
         };
         if document.remote_metadata().is_some() {
@@ -213,7 +215,7 @@ impl Editor {
             .buf()
             .path
             .as_ref()
-            .and_then(|path| path.strip_prefix(&self.cwd).ok())
+            .and_then(|path| path.strip_prefix(&self.world.cwd).ok())
         else {
             return;
         };
@@ -244,7 +246,7 @@ impl Editor {
     ) -> Option<strop_core::id::DocumentId> {
         document.set_return_point(self.jump_record());
         let Ok(id) = self.insert_document(document) else {
-            self.message = "document identity space exhausted".into();
+            self.world.message = "document identity space exhausted".into();
             return None;
         };
         self.push_jump();
@@ -277,7 +279,7 @@ impl Editor {
 
     /// The active pane's text-area height in rows (render-loop fed).
     pub(crate) fn view_rows(&self) -> usize {
-        self.view_rows
+        self.world.view_rows
     }
 
     pub fn view_top(&self) -> usize {
@@ -292,7 +294,7 @@ impl Editor {
     #[cfg(test)]
     /// Any path-backed or scratch document holding unsaved content.
     pub(crate) fn any_dirty(&self) -> bool {
-        self.docs.iter().any(|(_, d)| d.buf().is_dirty())
+        self.world.docs.iter().any(|(_, d)| d.buf().is_dirty())
     }
 
     /// Fixture convenience exercises the production request and completion path.

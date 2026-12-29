@@ -51,7 +51,7 @@ impl Editor {
             },
         );
         self.launch_engine_job(request, job);
-        self.message = "checking an unconfirmed change on disk; nothing is retried".into();
+        self.world.message = "checking an unconfirmed change on disk; nothing is retried".into();
         Ok(())
     }
 
@@ -83,7 +83,7 @@ impl Editor {
             return;
         };
         if !receipt.outcome.is_unconfirmed() {
-            self.message = match completion.outcome {
+            self.world.message = match completion.outcome {
                 Outcome::Success(VerifiedOutcome::Committed(_)) => {
                     "filesystem outcome verified against current names".into()
                 }
@@ -138,15 +138,15 @@ impl Editor {
                 self.reconcile_filesystem_step(&receipt);
             }
             Outcome::Success(VerifiedOutcome::Unknown { detail }) => {
-                self.message = detail;
+                self.world.message = detail;
                 return;
             }
             Outcome::Failed { failure, .. } => {
-                self.message = failure.message;
+                self.world.message = failure.message;
                 return;
             }
             Outcome::Cancelled(_) => {
-                self.message = "the check was cancelled; the change stays unconfirmed".into();
+                self.world.message = "the check was cancelled; the change stays unconfirmed".into();
                 return;
             }
         }

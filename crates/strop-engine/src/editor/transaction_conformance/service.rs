@@ -96,11 +96,12 @@ fn step_service(
             model.ids.push(Some(symbolic_id(slot)));
             if let Some(editor) = editor.as_deref_mut() {
                 let id = editor
+                    .world
                     .docs
                     .try_insert(Document::new(Buffer::from_text(TEXTS[*text])))
                     .unwrap();
                 model.ids[slot] = Some(id);
-                let document = editor.docs.get(id).expect("freshly inserted");
+                let document = editor.world.docs.get(id).expect("freshly inserted");
                 must!(
                     document.buf().text() == TEXTS[*text],
                     "opened document text diverged"
@@ -134,15 +135,15 @@ fn step_service(
             if let Some(editor) = editor.as_deref_mut() {
                 editor.split_document(true, id);
                 must!(
-                    editor.panes.len() == model.panes.len(),
+                    editor.world.panes.len() == model.panes.len(),
                     "split did not add a pane"
                 );
                 must!(
-                    editor.active_pane == model.active,
+                    editor.world.active_pane == model.active,
                     "split did not focus the new pane"
                 );
                 must!(
-                    editor.panes[model.active].doc == id,
+                    editor.world.panes[model.active].doc == id,
                     "new pane shows the wrong doc"
                 );
             }
@@ -155,10 +156,13 @@ fn step_service(
                 if let Some(editor) = editor.as_deref_mut() {
                     editor.close_pane_or_buffer(true);
                     must!(
-                        editor.panes.len() == model.panes.len(),
+                        editor.world.panes.len() == model.panes.len(),
                         "pane count diverged"
                     );
-                    must!(editor.active_pane == model.active, "active pane diverged");
+                    must!(
+                        editor.world.active_pane == model.active,
+                        "active pane diverged"
+                    );
                 }
             } else if model.live().len() > 1 {
                 // the last pane's close is document close; which document
@@ -171,11 +175,14 @@ fn step_service(
                 if let Some(editor) = editor.as_deref_mut() {
                     editor.close_pane_or_buffer(true);
                     must!(
-                        editor.docs.get(closed_id).is_none(),
+                        editor.world.docs.get(closed_id).is_none(),
                         "closed id still resolves"
                     );
                     let next = editor.current();
-                    must!(editor.docs.get(next).is_some(), "close left a dead focus");
+                    must!(
+                        editor.world.docs.get(next).is_some(),
+                        "close left a dead focus"
+                    );
                     model.panes[model.active] = model.slot_of(next).expect("live focus in model");
                 } else {
                     model.panes[model.active] = model.live()[0];
@@ -194,9 +201,15 @@ fn step_service(
             let next_slot = if let Some(editor) = editor.as_deref_mut() {
                 editor.switch_to(id);
                 editor.close_buffer(true);
-                must!(editor.docs.get(id).is_none(), "closed id still resolves");
+                must!(
+                    editor.world.docs.get(id).is_none(),
+                    "closed id still resolves"
+                );
                 let next = editor.current();
-                must!(editor.docs.get(next).is_some(), "close left a dead focus");
+                must!(
+                    editor.world.docs.get(next).is_some(),
+                    "close left a dead focus"
+                );
                 model.slot_of(next).expect("live focus in model")
             } else {
                 model
@@ -222,7 +235,7 @@ fn step_service(
             if let Some(editor) = editor.as_deref_mut() {
                 // arm == capture: the snapshot is exactly the document's
                 // revision at ask time (Ask's atomic capture in the model)
-                let document = editor.docs.get(id).expect("live slot");
+                let document = editor.world.docs.get(id).expect("live slot");
                 must!(
                     document.buf().revision().get() == base,
                     "arm captured revision {}, model says {base}",
@@ -259,7 +272,7 @@ fn step_service(
                     .map_err(TransactError::Edit)
             };
             if let Some(editor) = editor.as_deref_mut() {
-                let focus_before = (editor.current(), editor.active_pane);
+                let focus_before = (editor.current(), editor.world.active_pane);
                 let got = editor.apply(target_id, BufferRevision::new(base), edits, *undo_open);
                 match (&expected, got) {
                     (Ok(prediction), Ok(committed)) => {
@@ -269,7 +282,7 @@ fn step_service(
                             committed.revision.get(),
                             revision + prediction.delta
                         );
-                        let document = editor.docs.get(target_id).expect("live target");
+                        let document = editor.world.docs.get(target_id).expect("live target");
                         must!(
                             *document.buf().text() == prediction.text,
                             "applied text diverged from the model"
@@ -286,7 +299,7 @@ fn step_service(
                             got == *want,
                             "apply rejected with {got:?}, expected {want:?}"
                         );
-                        if let Some(document) = editor.docs.get(target_id) {
+                        if let Some(document) = editor.world.docs.get(target_id) {
                             must!(
                                 *document.buf().text() == model.texts[slot],
                                 "rejected apply changed the text"
@@ -305,7 +318,8 @@ fn step_service(
                 }
                 // apply preserves focus: it edits, it never navigates
                 must!(
-                    editor.current() == focus_before.0 && editor.active_pane == focus_before.1,
+                    editor.current() == focus_before.0
+                        && editor.world.active_pane == focus_before.1,
                     "Editor::apply moved the focus"
                 );
             }
@@ -326,9 +340,9 @@ fn step_service(
 /// editor state.
 fn sweep(editor: &Editor, model: &ServiceState) -> Result<(), String> {
     // NoStalePane + the pane model
-    for (index, pane) in editor.panes.iter().enumerate() {
+    for (index, pane) in editor.world.panes.iter().enumerate() {
         must!(
-            editor.docs.get(pane.doc).is_some(),
+            editor.world.docs.get(pane.doc).is_some(),
             "pane {index} holds a stale doc id"
         );
         let slot = model.panes[index];
@@ -341,13 +355,13 @@ fn sweep(editor: &Editor, model: &ServiceState) -> Result<(), String> {
         );
     }
     must!(
-        editor.active_pane == model.active,
+        editor.world.active_pane == model.active,
         "active pane diverged from the model"
     );
     // text/revision equality per live document
     for slot in model.live() {
         let id = model.ids[slot].expect("live slot");
-        let Some(document) = editor.docs.get(id) else {
+        let Some(document) = editor.world.docs.get(id) else {
             return Err(format!("slot {slot}: model id does not resolve"));
         };
         must!(
@@ -365,7 +379,7 @@ fn sweep(editor: &Editor, model: &ServiceState) -> Result<(), String> {
     // after the arena reuses its slot index at a new generation
     for dead in &model.dead_ids {
         must!(
-            editor.docs.get(*dead).is_none(),
+            editor.world.docs.get(*dead).is_none(),
             "dead id {dead:?} resolved after close (slot reincarnation leak)"
         );
     }

@@ -14,7 +14,7 @@ impl Editor {
             match RemoteFile::from_path(endpoint.clone(), source.location.path.clone()) {
                 Ok(directory) => directory,
                 Err(error) => {
-                    self.message = error.to_string();
+                    self.world.message = error.to_string();
                     return;
                 }
             }
@@ -25,14 +25,14 @@ impl Editor {
             match source.file.with_path(parent.to_owned()) {
                 Ok(directory) => directory,
                 Err(error) => {
-                    self.message = error.to_string();
+                    self.world.message = error.to_string();
                     return;
                 }
             }
         } else {
             return;
         };
-        if self.state_dir.is_none() {
+        if self.world.state_dir.is_none() {
             return;
         }
         if self
@@ -61,14 +61,14 @@ impl Editor {
         {
             return;
         }
-        let Some(root) = self.state_dir.clone() else {
+        let Some(root) = self.world.state_dir.clone() else {
             return;
         };
         let directory = self.files.remote.destination_queue.remove(0);
         let request = match self.scheduler.ids.allocate() {
             Ok(request) => request,
             Err(error) => {
-                self.message = error.message;
+                self.world.message = error.message;
                 return;
             }
         };
@@ -78,6 +78,7 @@ impl Editor {
         };
         self.files.remote.destination_write = Some(ticket.clone());
         match self
+            .world
             .tape
             .request("remote.destination.remember", &(ticket.clone(), &root))
         {
@@ -129,7 +130,8 @@ impl Editor {
         self.files.remote.destination_write = None;
         self.scheduler.handles.remove(&completion.ticket.request);
         if let Outcome::Failed { failure, .. } = completion.outcome {
-            self.message = format!("remote destination was not remembered: {}", failure.message);
+            self.world.message =
+                format!("remote destination was not remembered: {}", failure.message);
         }
         self.start_destination_write();
     }

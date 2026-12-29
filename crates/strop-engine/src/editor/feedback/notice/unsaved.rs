@@ -12,20 +12,20 @@ impl Notice {
             CloseIntent::Quit => (keep_current(doc), Some(":q!")),
             CloseIntent::Release => (hint(":ls", "buffers"), None),
         };
-        Self::unsaved(&doc.label(&editor.cwd), false, keep, discard)
+        Self::unsaved(&doc.label(&editor.world.cwd), false, keep, discard)
     }
 
     pub(in crate::editor) fn unsaved_session(editor: &Editor) -> Option<Self> {
         let mut names = Vec::new();
         let mut others = 0usize;
         let mut writable = true;
-        for (id, doc) in editor.docs.iter() {
+        for (id, doc) in editor.world.docs.iter() {
             // As for :wa, count the edited sources, not their collection view.
             if !doc.buf().is_dirty() || editor.collect.collections.contains_key(&id) {
                 continue;
             }
             if names.len() < 3 {
-                names.push(doc.label(&editor.cwd));
+                names.push(doc.label(&editor.world.cwd));
             } else {
                 others = others.saturating_add(1);
             }

@@ -7,7 +7,7 @@ use strop_picker::query::SearchQuery;
 impl Editor {
     /// What a source worker created by the next run inherits.
     fn source_coverage(&self) -> (std::path::PathBuf, bool) {
-        (self.cwd.clone(), self.files.notify.push_coverage())
+        (self.world.cwd.clone(), self.files.notify.push_coverage())
     }
 
     fn query_policy(&self) -> strop_picker::SelectionPolicy {
@@ -52,7 +52,8 @@ impl Editor {
         glue.status_row = modes::status_row(&modes::Scope {
             kind,
             elsewhere: root.filter(|root| {
-                root.filesystem != strop_core::workspace::Filesystem::Local || root.path != self.cwd
+                root.filesystem != strop_core::workspace::Filesystem::Local
+                    || root.path != self.world.cwd
             }),
             modes: session,
             query: &query,
@@ -127,7 +128,7 @@ impl Editor {
         let issued = match self.scheduler.issue(Scope::Session, Class::Read) {
             Ok(issued) => issued,
             Err(error) => {
-                self.message = error.message;
+                self.world.message = error.message;
                 return;
             }
         };
@@ -178,7 +179,7 @@ impl Editor {
         let issued = match self.scheduler.issue(Scope::Session, Class::Read) {
             Ok(issued) => issued,
             Err(error) => {
-                self.message = error.message;
+                self.world.message = error.message;
                 return;
             }
         };
@@ -198,15 +199,16 @@ impl Editor {
         self.trace_record(strop_core::trace::EventKind::JobStarted, || {
             serde_json::json!({
                 "service":"picker","source":"workspace-symbols","id":picker.0.get(),
-                "request":request.get(),"cwd":self.cwd.to_string_lossy(),
+                "request":request.get(),"cwd":self.world.cwd.to_string_lossy(),
             })
         });
         let mut buffers = std::collections::HashMap::new();
         let snapshots = self
+            .world
             .docs
             .iter()
             .filter_map(|(id, doc)| {
-                let location = doc.file_target(&self.cwd)?.resource_location()?;
+                let location = doc.file_target(&self.world.cwd)?.resource_location()?;
                 if location.filesystem != scope.filesystem
                     || !location.path.starts_with(&scope.path)
                 {
@@ -444,7 +446,7 @@ impl Editor {
                 if let Some(glue) = self.picker.active.as_mut() {
                     glue.picker.streaming = false;
                 }
-                self.message = error.message;
+                self.world.message = error.message;
                 return;
             }
         };
@@ -470,13 +472,14 @@ impl Editor {
         });
         let policy = self.query_policy();
         let snapshots = self
+            .world
             .docs
             .iter()
             .filter_map(|(_, document)| {
                 if !document.buf().is_dirty() {
                     return None;
                 }
-                let location = document.file_target(&self.cwd)?.resource_location()?;
+                let location = document.file_target(&self.world.cwd)?.resource_location()?;
                 if location.filesystem != root.filesystem || !location.path.starts_with(&root.path)
                 {
                     return None;
@@ -521,7 +524,7 @@ impl Editor {
             ticket,
             job: Job::Search(job),
         };
-        let launched = self.scheduler.launch(effect, &self.tape);
+        let launched = self.scheduler.launch(effect, &self.world.tape);
         if let (Some(glue), Some(inventory)) = (self.picker.active.as_mut(), launched.inventory) {
             glue.inventory = inventory;
         }

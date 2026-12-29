@@ -86,6 +86,7 @@ pub(super) struct SourceBinding {
 impl SourceBinding {
     pub(crate) fn matches(&self, editor: &Editor) -> bool {
         editor
+            .world
             .docs
             .get(self.document)
             .is_some_and(|document| writable_source(document) && self.identity.matches(document))
@@ -195,11 +196,11 @@ pub(super) struct CompletionScope {
 }
 impl CompletionScope {
     fn matches(&self, editor: &Editor) -> bool {
-        !editor.panes.is_empty()
+        !editor.world.panes.is_empty()
             && self.view == editor.current()
-            && self.pane == editor.active_pane
-            && self.focus_epoch == editor.focus_epoch
-            && self.cwd == editor.cwd
+            && self.pane == editor.world.active_pane
+            && self.focus_epoch == editor.world.focus_epoch
+            && self.cwd == editor.world.cwd
             && self.sources.iter().all(|source| source.matches(editor))
     }
 }
@@ -245,10 +246,10 @@ impl CompletionContext {
             || self.targets.len() > MAX_COMPLETION_SELECTIONS
             || self.scope.sources.is_empty()
             || self.scope.sources.len() > MAX_COMPLETION_SELECTIONS
-            || editor.finishing
-            || editor.panes.is_empty()
-            || (!self.invocation.manual() && !editor.config.completion.auto_popup)
-            || editor.mode != Mode::Insert
+            || editor.world.finishing
+            || editor.world.panes.is_empty()
+            || (!self.invocation.manual() && !editor.world.config.completion.auto_popup)
+            || editor.world.mode != Mode::Insert
             || editor.input_owner() != InputOwner::Document
             || settings_generation != self.settings_generation
             || !self.scope.matches(editor)
@@ -265,6 +266,7 @@ impl CompletionContext {
             .all(|(target, selection)| {
                 target.selection == selection
                     && editor
+                        .world
                         .docs
                         .get(target.source)
                         .is_some_and(|document| document.buf().revision() == target.revision)
@@ -304,15 +306,15 @@ pub(super) fn capture(
     settings_generation: u64,
     previous: Option<&Arc<CompletionScope>>,
 ) -> Result<CompletionContext, ContextRefusal> {
-    if !invocation.manual() && !editor.config.completion.auto_popup {
+    if !invocation.manual() && !editor.world.config.completion.auto_popup {
         return Err(ContextRefusal::AutomaticDisabled);
     }
-    if editor.cwd.as_os_str().len() > MAX_IDENTITY_BYTES {
+    if editor.world.cwd.as_os_str().len() > MAX_IDENTITY_BYTES {
         return Err(ContextRefusal::IdentityLimit);
     }
-    if editor.finishing
-        || editor.panes.is_empty()
-        || editor.mode != Mode::Insert
+    if editor.world.finishing
+        || editor.world.panes.is_empty()
+        || editor.world.mode != Mode::Insert
         || editor.input_owner() != InputOwner::Document
     {
         return Err(ContextRefusal::NotSourceInsert);
@@ -328,6 +330,7 @@ pub(super) fn capture(
         let source = editor.current();
         let caret = selection.head;
         let document = editor
+            .world
             .docs
             .get(source)
             .ok_or(ContextRefusal::SourceUnavailable)?;
@@ -345,6 +348,7 @@ pub(super) fn capture(
         let view_end = end;
         if let Some(primary) = targets.first() {
             let original = editor
+                .world
                 .docs
                 .get(primary.source)
                 .ok_or(ContextRefusal::SourceUnavailable)?;
@@ -400,6 +404,7 @@ pub(super) fn capture(
                 continue;
             }
             let document = editor
+                .world
                 .docs
                 .get(target.source)
                 .ok_or(ContextRefusal::SourceUnavailable)?;
@@ -410,9 +415,9 @@ pub(super) fn capture(
         }
         Arc::new(CompletionScope {
             view: editor.current(),
-            pane: editor.active_pane,
-            focus_epoch: editor.focus_epoch,
-            cwd: editor.cwd.clone(),
+            pane: editor.world.active_pane,
+            focus_epoch: editor.world.focus_epoch,
+            cwd: editor.world.cwd.clone(),
             sources,
         })
     };

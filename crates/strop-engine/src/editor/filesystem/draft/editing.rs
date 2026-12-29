@@ -2,7 +2,8 @@ use super::*;
 use crate::reducers::files::directory::DirectoryTask;
 impl Editor {
     pub(crate) fn filename_draft(&self, document: DocumentId) -> Option<&Draft> {
-        self.docs
+        self.world
+            .docs
             .get(document)?
             .directory_metadata_ref()?
             .draft
@@ -14,7 +15,7 @@ impl Editor {
         changes: &[strop_core::Change],
         intent: &EditIntent,
     ) {
-        let Some(doc) = self.docs.get_mut(document) else {
+        let Some(doc) = self.world.docs.get_mut(document) else {
             return;
         };
         let Some((draft, buffer)) = doc.draft_with_buffer() else {
@@ -58,7 +59,7 @@ impl Editor {
                 }
             }
         }
-        if let Some(doc) = self.docs.get_mut(document) {
+        if let Some(doc) = self.world.docs.get_mut(document) {
             if let Some(draft) = doc
                 .directory_metadata_mut()
                 .and_then(|source| source.draft.as_mut())
@@ -92,6 +93,7 @@ impl Editor {
             let target = crate::files::FileTarget::from_location(&source.location)
                 .map_err(|error| error.to_string())?;
             if self
+                .world
                 .docs
                 .iter()
                 .any(|(_, doc)| doc.matches_target(&target) && doc.buf().is_dirty())
@@ -105,7 +107,7 @@ impl Editor {
         let key = FsKey {
             origin: document,
             revision: self.doc(document).buf().revision(),
-            focus: self.focus_epoch,
+            focus: self.world.focus_epoch,
             draft: Some(Stamp {
                 id: draft.id,
                 intent: draft.intent_epoch,
@@ -148,7 +150,7 @@ impl Editor {
         revision: BufferRevision,
         stamp: &Stamp,
     ) -> bool {
-        self.docs.get(document).is_some_and(|doc| {
+        self.world.docs.get(document).is_some_and(|doc| {
             doc.buf().revision() == revision
                 && doc.directory_metadata_ref().is_some_and(|source| {
                     source.location == stamp.root
@@ -166,7 +168,7 @@ impl Editor {
         stamp: &Stamp,
         operation: WorkerId,
     ) {
-        if let Some(doc) = self.docs.get_mut(document) {
+        if let Some(doc) = self.world.docs.get_mut(document) {
             if let Some(draft) = doc
                 .directory_metadata_mut()
                 .and_then(|source| source.draft.as_mut())
@@ -203,7 +205,7 @@ impl Editor {
                     .map(|destination| destination.location.clone())
             })
             .collect();
-        let Some(doc) = self.docs.get_mut(document) else {
+        let Some(doc) = self.world.docs.get_mut(document) else {
             return;
         };
         let Some(draft) = doc
@@ -244,7 +246,7 @@ impl Editor {
         if committed && !unconfirmed {
             doc.meta().mark_clean();
             if let Err(error) = self.start_directory_task(document, DirectoryTask::Reload, None) {
-                self.message = error;
+                self.world.message = error;
             }
         }
     }

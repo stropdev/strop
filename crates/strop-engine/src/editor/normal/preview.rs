@@ -145,7 +145,7 @@ impl Editor {
             Ok(None) => self.analysis.resolution.cancel_preview(),
             Err(error) => {
                 self.analysis.resolution.cancel_preview();
-                self.message = error;
+                self.world.message = error;
             }
         }
     }

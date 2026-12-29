@@ -16,7 +16,7 @@ use crate::editor::{Editor, Mode, Register};
 
 /// Several selections in charwise or line Visual.
 pub(super) fn several(editor: &Editor) -> bool {
-    editor.sels().count() > 1 && matches!(editor.mode, Mode::Visual | Mode::VisualLine)
+    editor.sels().count() > 1 && matches!(editor.world.mode, Mode::Visual | Mode::VisualLine)
 }
 
 /// Every selection, the primary first.
@@ -49,10 +49,10 @@ fn ranges(editor: &Editor, whole_lines: bool) -> Vec<((usize, usize), usize)> {
 pub(super) fn put(editor: &mut Editor, name: Option<char>, count: usize, keep: bool) -> bool {
     let register = editor.register(name);
     if matches!(register.shape, RegisterShape::Blockwise { .. }) {
-        editor.message = "put over a selection: block text is not supported".into();
+        editor.world.message = "put over a selection: block text is not supported".into();
         return false;
     }
-    let linewise = editor.mode == Mode::VisualLine;
+    let linewise = editor.world.mode == Mode::VisualLine;
     let merged = merge_targets(ranges(editor, linewise), editor.head());
     let replaced: Vec<String> = merged
         .targets
@@ -62,7 +62,7 @@ pub(super) fn put(editor: &mut Editor, name: Option<char>, count: usize, keep: b
     let newline = editor.newline_str().to_owned();
     let register_lines = register.shape == RegisterShape::Linewise;
     let pieces = merged.targets.len();
-    editor.mode = Mode::Normal;
+    editor.world.mode = Mode::Normal;
     selecting::each_target(editor, &merged, |editor, k, (start, end)| {
         let body = match strop_kernel::selections::piece(register.pieces.len(), pieces, k) {
             Some(piece) if register_lines => {
@@ -103,7 +103,7 @@ pub(super) fn join(editor: &mut Editor, spaces: bool) {
             ((start, editor.buf().line_end(last)), selection.head)
         })
         .collect();
-    editor.mode = Mode::Normal;
+    editor.world.mode = Mode::Normal;
     let primary = editor.head();
     selecting::each_merged(editor, targets, primary, |editor, _, (start, end)| {
         let lines = editor.buf().line_of(end) - editor.buf().line_of(start) + 1;
@@ -115,7 +115,7 @@ pub(super) fn join(editor: &mut Editor, spaces: bool) {
 /// `r<c>`: every character of every selection becomes `c`; line breaks stay.
 pub(super) fn replace(editor: &mut Editor, c: char) {
     let targets = ranges(editor, false);
-    editor.mode = Mode::Normal;
+    editor.world.mode = Mode::Normal;
     let primary = editor.head();
     selecting::each_merged(editor, targets, primary, |editor, _, (start, end)| {
         let range = Range::charwise(start, end);
@@ -136,7 +136,7 @@ pub(super) fn replace(editor: &mut Editor, c: char) {
 /// last (column 1 of its first or last line in line Visual), then one
 /// Insert at all of them.
 pub(super) fn insert(editor: &mut Editor, append: bool) {
-    let linewise = editor.mode == Mode::VisualLine;
+    let linewise = editor.world.mode == Mode::VisualLine;
     let spot = |editor: &Editor, selection: Selection| {
         let (first, last) = lines_of(editor, selection);
         match (linewise, append) {
@@ -162,7 +162,7 @@ pub(super) fn insert(editor: &mut Editor, append: bool) {
         .iter()
         .map(|selection| spot(editor, *selection))
         .collect();
-    editor.mode = Mode::Normal;
+    editor.world.mode = Mode::Normal;
     editor.sels_mut().collapse_primary(primary);
     editor.sels_mut().set_extras(extras);
     editor.enter_insert_from("i", None);
@@ -206,7 +206,7 @@ fn line_spans(editor: &Editor, past: bool) -> Spans {
         } else {
             editor.buf().line_end(last)
         };
-        let from = match editor.mode {
+        let from = match editor.world.mode {
             Mode::Visual => selection.anchor.min(selection.head),
             _ => start,
         };
@@ -220,7 +220,7 @@ fn line_spans(editor: &Editor, past: bool) -> Spans {
 /// selection.
 pub(super) fn add(editor: &mut Editor, delta: i64) {
     let (targets, spans) = line_spans(editor, false);
-    editor.mode = Mode::Normal;
+    editor.world.mode = Mode::Normal;
     let primary = editor.head();
     selecting::each_merged(editor, targets, primary, |editor, _, _| {
         let Some(&(from, first, last)) = spans.get(&editor.head()) else {
@@ -236,7 +236,7 @@ pub(super) fn add(editor: &mut Editor, delta: i64) {
 /// cursor keeps its line and column.
 pub(super) fn comment(editor: &mut Editor) {
     let (targets, spans) = line_spans(editor, true);
-    editor.mode = Mode::Normal;
+    editor.world.mode = Mode::Normal;
     // each cursor keeps its column on its selection's first line
     let column = |editor: &Editor, head: usize| editor.buf().col_of(head);
     let columns: BTreeMap<usize, usize> = spans

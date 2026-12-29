@@ -62,7 +62,7 @@ fn inject_unconfirmed(
         canonical: path.to_path_buf(),
         close: false,
         force: false,
-        focus: editor.focus_epoch,
+        focus: editor.world.focus_epoch,
         receipt: StepReceipt {
             step: 0,
             operation: operation.clone(),
@@ -100,7 +100,7 @@ fn local_save_is_a_store_intent() {
         !editor.buf().is_dirty(),
         "the committed store retires the revision"
     );
-    assert_eq!(editor.message, "written");
+    assert_eq!(editor.world.message, "written");
 }
 
 #[test]
@@ -126,10 +126,11 @@ fn save_conflict_on_a_moved_baseline_and_force_overwrites() {
     editor.wait_io().unwrap();
     assert!(
         editor
+            .world
             .message
             .ends_with("note.txt changed on disk; your edits are kept"),
         "typed conflict notice, dirty preserved: {}",
-        editor.message
+        editor.world.message
     );
     let echo = crate::editor::paint_view::echo_view(&editor).unwrap();
     assert_eq!(echo.kind, crate::view::EchoKind::Warning);
@@ -184,9 +185,9 @@ fn save_as_refuses_an_occupied_name_unless_forced() {
     assert!(editor.request_save_document(document, Some(occupied.clone()), false, false));
     editor.wait_io().unwrap();
     assert!(
-        editor.message.contains("file exists"),
+        editor.world.message.contains("file exists"),
         "occupied save-as refuses: {}",
-        editor.message
+        editor.world.message
     );
     assert_eq!(std::fs::read_to_string(&occupied).unwrap(), "keep\n");
     assert!(editor.request_save_document(document, Some(occupied.clone()), true, false));
@@ -247,7 +248,7 @@ fn unconfirmed_save_verifies_before_any_rewrite() {
     assert!(editor.request_save_document(document, None, false, false));
     editor.wait_io().unwrap();
     assert_eq!(
-        editor.message, "the original is unchanged on disk; :w writes again",
+        editor.world.message, "the original is unchanged on disk; :w writes again",
         "verification reconciles without writing"
     );
     assert!(editor.buf().is_dirty());
@@ -325,9 +326,9 @@ fn a_late_committed_store_reconciles_the_source_once() {
     assert!(editor.request_save_document(document, None, false, false));
     editor.wait_io().unwrap();
     assert_eq!(
-        editor.message, "written",
+        editor.world.message, "written",
         "verified committed: {}",
-        editor.message
+        editor.world.message
     );
     assert!(
         !editor.buf().is_dirty(),

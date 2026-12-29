@@ -5,6 +5,7 @@
 
 pub(crate) mod analysis;
 pub(crate) mod cmdline;
+mod core;
 pub mod diagnostics;
 pub mod document;
 pub mod draft;
@@ -14,6 +15,7 @@ pub mod jumps;
 pub mod matching;
 pub mod observation;
 pub mod panes;
+pub(crate) mod privacy;
 pub mod registers;
 pub mod scope;
 pub mod search;
@@ -24,10 +26,48 @@ pub(crate) mod substitute;
 pub mod tabs;
 pub(crate) mod trace;
 pub mod transact;
+pub mod workspaces;
 
 pub use diagnostics::DocumentDiagnostics;
 pub(crate) use diagnostics::{CursorDiagnostic, DiagnosticsState};
 pub use observation::Observation;
+
+/// Session persistence policy (`Automatic` or `Disabled`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum SessionPolicy {
+    Automatic,
+    Disabled,
+}
+
+/// Disjoint shared editor world state (`#501`, RFC D3).
+///
+/// Owns documents, panes, tabs, MRU, cwd, workspaces, mode, config,
+/// session policy, viewport height, ephemeral message, diagnostics,
+/// forensic tape, and monotonic session counters. Knows nothing about
+/// feature reducers (`picker`, `git`, `lsp`, `completion`, `collect`,
+/// `files`, `shell`, `editing`).
+pub struct World {
+    pub(crate) docs: strop_core::id::Arena<strop_core::id::DocumentKind, document::Document>,
+    pub(crate) panes: Vec<panes::Pane>,
+    pub(crate) active_pane: usize,
+    pub(crate) tabs: tabs::Tabs,
+    pub(crate) mru: Vec<strop_core::id::DocumentId>,
+    pub(crate) cwd: std::path::PathBuf,
+    pub(crate) workspaces: workspaces::WorkspaceRegistry,
+    pub(crate) mode: Mode,
+    pub(crate) config: crate::config::Config,
+    pub(crate) state_dir: Option<std::path::PathBuf>,
+    pub(crate) session_policy: SessionPolicy,
+    pub(crate) view_rows: usize,
+    pub(crate) message: String,
+    pub(crate) diagnostics: DiagnosticsState,
+    pub(crate) tape: std::rc::Rc<strop_core::trace::replay::Tape>,
+    pub(crate) focus_epoch: u64,
+    pub(crate) finishing: bool,
+    pub(crate) generation: u64,
+    pub(crate) should_quit: bool,
+    pub(crate) needs_repaint: bool,
+}
 
 /// Editing mode of the active document.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

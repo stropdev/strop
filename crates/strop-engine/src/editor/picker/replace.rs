@@ -19,7 +19,7 @@ impl Editor {
         hits: &[ReplacementHit],
         replacement: &str,
     ) -> (usize, usize, usize) {
-        if self.docs.get(bi).is_none() || self.doc(bi).buf().readonly {
+        if self.world.docs.get(bi).is_none() || self.doc(bi).buf().readonly {
             return (0, 0, hits.len());
         }
         let (edits, stale) = verified_edits(self.doc(bi).buf(), hits, replacement);
@@ -105,7 +105,7 @@ mod tests {
         e.open_search(true);
         e.feed_text("language:rust");
         e.prepare_search_review();
-        assert!(!e.message.is_empty());
+        assert!(!e.world.message.is_empty());
         assert!(
             e.picker.active.is_some(),
             "the picker stays open to fix the query"
@@ -126,7 +126,7 @@ mod tests {
     }
 
     fn text_of(e: &Editor, document: strop_core::id::DocumentId) -> String {
-        e.docs.get(document).unwrap().buf().text().to_string()
+        e.world.docs.get(document).unwrap().buf().text().to_string()
     }
 
     /// Space R against a temp tree: one open buffer, one unopened file.
@@ -169,6 +169,7 @@ mod tests {
         assert!(proposal.contains("+bar one"), "{proposal}");
         assert_eq!(text_of(&e, a_doc), "alpha foo\nbeta foo\ngamma\n");
         let b_doc = e
+            .world
             .docs
             .iter()
             .find_map(|(id, doc)| (doc.buf().path.as_deref() == Some(b.as_path())).then_some(id))
@@ -185,12 +186,12 @@ mod tests {
             "alpha bar\nbeta bar\ngamma\n"
         );
         assert_eq!(std::fs::read_to_string(&b).unwrap(), "bar one\n");
-        assert!(!e.docs.get(a_doc).unwrap().buf().is_dirty());
-        assert!(!e.docs.get(b_doc).unwrap().buf().is_dirty());
+        assert!(!e.world.docs.get(a_doc).unwrap().buf().is_dirty());
+        assert!(!e.world.docs.get(b_doc).unwrap().buf().is_dirty());
         assert_eq!(std::fs::read_to_string(&c).unwrap(), "unrelated\n");
-        assert!(e.docs.get(c_doc).unwrap().buf().is_dirty());
+        assert!(e.world.docs.get(c_doc).unwrap().buf().is_dirty());
         assert_eq!(e.current(), a_doc);
-        assert_eq!(e.message, "Replaced 3 in 2 files, all written.");
+        assert_eq!(e.world.message, "Replaced 3 in 2 files, all written.");
         let applied = text_of(&e, review);
         assert!(
             applied.starts_with("Replaced 3 in 2 files, all written.\n\na.txt"),
@@ -208,8 +209,8 @@ mod tests {
             "alpha foo\nbeta foo\ngamma\n"
         );
         assert_eq!(std::fs::read_to_string(&b).unwrap(), "foo one\n");
-        assert!(!e.docs.get(a_doc).unwrap().buf().is_dirty());
-        assert!(!e.docs.get(b_doc).unwrap().buf().is_dirty());
+        assert!(!e.world.docs.get(a_doc).unwrap().buf().is_dirty());
+        assert!(!e.world.docs.get(b_doc).unwrap().buf().is_dirty());
     }
 
     /// A `regex:` term with groups expands `$1` and `\1` in With, per hit.
@@ -391,6 +392,7 @@ mod tests {
             "a moved target is refused, never recomputed"
         );
         let review = e
+            .world
             .docs
             .iter()
             .find_map(|(id, doc)| {
@@ -422,7 +424,7 @@ mod tests {
         assert_eq!(e.buf().name.as_deref(), Some("review: replace"));
         e.feed_text("q");
         assert_eq!(text_of(&e, a_doc), "alpha foo\n");
-        assert!(!e.docs.get(a_doc).unwrap().buf().is_dirty());
+        assert!(!e.world.docs.get(a_doc).unwrap().buf().is_dirty());
         e.wait_picker();
         assert!(!e.io_pending(), "cancel schedules no saves");
         assert_eq!(std::fs::read_to_string(&a).unwrap(), "alpha foo\n");
@@ -485,7 +487,7 @@ mod tests {
         std::fs::write(dir.path().join("b.txt"), "foo two\n").unwrap();
         std::fs::write(dir.path().join("c.py"), "foo three\n").unwrap();
         let mut e = Editor::new(Buffer::from_text("x\n"));
-        e.cwd = dir.path().to_path_buf();
+        e.world.cwd = dir.path().to_path_buf();
         e.open_search(true);
         // 0051: the qualifier language, not rg passthrough flags
         e.feed_text("foo -glob:\"*.py\"");
@@ -528,6 +530,7 @@ mod tests {
         e.review_apply_pub();
         assert_eq!(text_of(&e, a_doc), "blade shield\nbroken sword\n");
         let b_doc = e
+            .world
             .docs
             .iter()
             .find_map(|(id, doc)| (doc.buf().path.as_deref() == Some(b.as_path())).then_some(id))
@@ -555,10 +558,11 @@ mod tests {
         // Named refusal: the ambiguity diagnostic, the picker stays
         // open, nothing mutated.
         assert!(
-            e.message
+            e.world
+                .message
                 .contains("exactly one positive term to replace — this query has 2"),
             "{}",
-            e.message
+            e.world.message
         );
         assert_eq!(text_of(&e, a_doc), "retry request\n");
         assert!(

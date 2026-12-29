@@ -10,6 +10,7 @@ use crate::editor::Editor;
 /// The listed buffers, in number order.
 fn listed_buffers(editor: &Editor) -> Vec<DocumentId> {
     editor
+        .world
         .docs
         .iter()
         .map(|(id, _)| id)
@@ -24,14 +25,16 @@ fn find_buffer(editor: &Editor, arg: &str) -> Result<DocumentId, String> {
     if arg == "#" {
         let current = editor.current();
         return editor
+            .world
             .mru
             .iter()
             .copied()
-            .find(|id| *id != current && editor.docs.get(*id).is_some())
+            .find(|id| *id != current && editor.world.docs.get(*id).is_some())
             .ok_or_else(|| "no alternate buffer".into());
     }
     if let Ok(number) = arg.parse::<usize>() {
         return editor
+            .world
             .docs
             .iter()
             .map(|(id, _)| id)
@@ -40,7 +43,7 @@ fn find_buffer(editor: &Editor, arg: &str) -> Result<DocumentId, String> {
     }
     let names: Vec<(DocumentId, String)> = listed_buffers(editor)
         .into_iter()
-        .map(|id| (id, editor.doc(id).label(&editor.cwd).into_owned()))
+        .map(|id| (id, editor.doc(id).label(&editor.world.cwd).into_owned()))
         .collect();
     if let Some((id, _)) = names.iter().find(|(_, name)| name == arg) {
         return Ok(*id);

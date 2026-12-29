@@ -13,7 +13,7 @@ impl Editor {
     /// context reads — through the bounded remote-execution boundary;
     /// the local cwd is never consulted for it (0036 RW8).
     pub(crate) fn discover_git(&mut self) {
-        if self.docs.is_empty() || self.finishing {
+        if self.world.docs.is_empty() || self.world.finishing {
             return;
         }
         if let Some(context) = self.cur().git_context().cloned() {
@@ -37,7 +37,7 @@ impl Editor {
                         directory.path.clone(),
                     ) {
                         Ok(file) => self.discover_remote_git(file),
-                        Err(error) => self.message = error.to_string(),
+                        Err(error) => self.world.message = error.to_string(),
                     }
                     return;
                 }
@@ -51,7 +51,7 @@ impl Editor {
         let from = directory
             .map(|directory| directory.path)
             .or_else(|| self.buf().path.clone())
-            .unwrap_or_else(|| self.cwd.clone());
+            .unwrap_or_else(|| self.world.cwd.clone());
         // one request per origin while running; a resolved (Ready)
         // discovery is re-derivable, so explicit switches refresh it
         if matches!(&self.git.discovery, Load::Running(current) if current.key.from == FileTarget::Local(from.clone()))
@@ -178,9 +178,10 @@ impl Editor {
     }
 
     pub(crate) fn git_context(&self) -> Option<&strop_git::GitContext> {
-        self.panes
-            .get(self.active_pane)
-            .and_then(|pane| self.docs.get(pane.doc))
+        self.world
+            .panes
+            .get(self.world.active_pane)
+            .and_then(|pane| self.world.docs.get(pane.doc))
             .and_then(crate::editor::Document::git_context)
             .or(self.git.context.as_ref())
     }

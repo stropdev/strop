@@ -153,8 +153,11 @@ fn run_stream(seed: u64, ops: usize) {
         );
         last_revision = revision;
         // every pane references a live document (NoStalePane)
-        for p in &e.panes {
-            assert!(e.docs.get(p.doc).is_some(), "pane holds a stale doc id");
+        for p in &e.world.panes {
+            assert!(
+                e.world.docs.get(p.doc).is_some(),
+                "pane holds a stale doc id"
+            );
         }
     }
 }

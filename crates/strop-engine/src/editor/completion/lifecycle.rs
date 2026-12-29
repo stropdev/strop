@@ -116,7 +116,7 @@ impl Editor {
                 }
             }
             Ok(false) => {}
-            Err(error) => self.message = format!("completion cancellation diverged: {error}"),
+            Err(error) => self.world.message = format!("completion cancellation diverged: {error}"),
         }
     }
 
@@ -171,7 +171,7 @@ impl Editor {
                         ticket,
                     },
                     Err(failure) => {
-                        self.message = failure.message;
+                        self.world.message = failure.message;
                         WorkerLifecycle::Idle
                     }
                 }
@@ -231,7 +231,7 @@ impl Editor {
                 self.end_engine_ticket(ticket, &Outcome::Success(()));
             }
             Ok(false) => {}
-            Err(error) => self.message = format!("completion retirement diverged: {error}"),
+            Err(error) => self.world.message = format!("completion retirement diverged: {error}"),
         }
     }
 
@@ -239,7 +239,7 @@ impl Editor {
         &mut self,
         before: crate::config::CompletionSettings,
     ) {
-        if before == self.config.completion {
+        if before == self.world.config.completion {
             return;
         }
         if matches!(self.completion.worker, WorkerLifecycle::Failed(_)) {
@@ -264,7 +264,7 @@ impl Editor {
             Ok(generation) => self.completion.settings_generation = generation.get(),
             Err(error) => {
                 self.stop_completion();
-                self.message = error.message;
+                self.world.message = error.message;
                 return;
             }
         }
@@ -294,7 +294,7 @@ impl Editor {
             .is_none_or(|source| source.binding != *binding)
         {
             let generation = self.scheduler.ids.allocate().map_err(|error| {
-                self.message = error.message;
+                self.world.message = error.message;
                 WorkRefusal::Closed
             })?;
             let revision = session
@@ -312,11 +312,11 @@ impl Editor {
                 language_context: None,
             });
         }
-        let calls: &dyn crate::effect::Calls = &*self.tape;
+        let calls: &dyn crate::effect::Calls = &*self.world.tape;
         let Some(source) = &mut self.completion.source else {
             return Err(WorkRefusal::WrongSource);
         };
-        let Some(document) = self.docs.get(source.binding.document) else {
+        let Some(document) = self.world.docs.get(source.binding.document) else {
             return Err(WorkRefusal::WrongSource);
         };
         let words = session.query.context.invocation.words();
@@ -342,7 +342,7 @@ impl Editor {
                     )
             })
             .map_err(|error| {
-                self.message = format!("completion source admission diverged: {error}");
+                self.world.message = format!("completion source admission diverged: {error}");
                 WorkRefusal::Closed
             })?;
         source.revision = document.buf().revision();

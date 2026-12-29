@@ -71,7 +71,7 @@ fn summary(stdout: &[u8], stderr: &[u8], whole: bool) -> String {
 
 impl Editor {
     fn commit_message_document(&self, path: &std::path::Path) -> Option<DocumentId> {
-        self.docs.iter().find_map(|(id, document)| {
+        self.world.docs.iter().find_map(|(id, document)| {
             (matches!(document.source, DocumentSource::File)
                 && document.buf().path.as_deref() == Some(path))
             .then_some(id)
@@ -100,13 +100,14 @@ impl Editor {
                     self.push_jump();
                     self.switch_to(document);
                 }
-                self.message = "a commit message is already open — :wq commits, :q! aborts".into();
+                self.world.message =
+                    "a commit message is already open — :wq commits, :q! aborts".into();
                 return;
             }
             self.git.work.commit = None;
         }
         if self.git.work.draft.is_some() || self.git.work.porcelain.is_some() {
-            self.message = "git is still running the previous command".into();
+            self.world.message = "git is still running the previous command".into();
             return;
         }
         let Some(ticket) = self.git_ticket(DraftKey {
@@ -167,14 +168,14 @@ impl Editor {
                 });
                 self.push_jump();
                 self.request_open(draft.path, OpenIntent::Switch { readonly: false });
-                self.message = if key.amend {
+                self.world.message = if key.amend {
                     "amend: edit the message — :wq commits, :q! aborts"
                 } else {
                     "write the message — :wq commits, :q! aborts"
                 }
                 .into();
             }
-            Outcome::Failed { failure, .. } => self.message = failure.message,
+            Outcome::Failed { failure, .. } => self.world.message = failure.message,
             Outcome::Cancelled(_) => {}
         }
     }
@@ -201,7 +202,7 @@ impl Editor {
             return;
         };
         if !session.written {
-            self.message = "commit aborted".into();
+            self.world.message = "commit aborted".into();
             return;
         }
         self.run_porcelain(
@@ -217,7 +218,7 @@ impl Editor {
     /// index lock would refuse a second anyway.
     pub(super) fn run_porcelain(&mut self, repo: RepoTarget, command: Porcelain) {
         if self.git.work.porcelain.is_some() {
-            self.message = "git is still running the previous command".into();
+            self.world.message = "git is still running the previous command".into();
             return;
         }
         let Some(ticket) = self.git_ticket_as(
@@ -251,7 +252,7 @@ impl Editor {
             Porcelain::Switch { branch } => vec![word("switch"), word(branch)],
             Porcelain::Create { branch } => vec![word("switch"), word("-c"), word(branch)],
         };
-        self.message = match &command {
+        self.world.message = match &command {
             Porcelain::Commit { .. } => "committing…".into(),
             Porcelain::Switch { branch } => format!("switching to {branch}…"),
             Porcelain::Create { branch } => format!("creating {branch}…"),
@@ -312,7 +313,7 @@ impl Editor {
         let key = completion.ticket.key;
         match completion.outcome {
             Outcome::Success(done) => {
-                self.message = done.line;
+                self.world.message = done.line;
                 if let Some(context) = done.context {
                     self.adopt_git_context(context);
                 }
@@ -321,8 +322,8 @@ impl Editor {
                     self.notify_rescan();
                 }
             }
-            Outcome::Failed { failure, .. } => self.message = failure.message,
-            Outcome::Cancelled(_) => self.message = "git was cancelled".into(),
+            Outcome::Failed { failure, .. } => self.world.message = failure.message,
+            Outcome::Cancelled(_) => self.world.message = "git was cancelled".into(),
         }
         // success or not, hooks may have touched the index and tree
         self.invalidate_git_view();
@@ -341,6 +342,7 @@ impl Editor {
             self.git.context = Some(context.clone());
         }
         let surfaces: Vec<DocumentId> = self
+            .world
             .docs
             .iter()
             .filter(|(_, document)| {
@@ -352,7 +354,7 @@ impl Editor {
             .collect();
         for id in surfaces {
             if let Some(DocumentSource::Surface(surface)) =
-                self.docs.get_mut(id).map(|doc| &mut doc.source)
+                self.world.docs.get_mut(id).map(|doc| &mut doc.source)
             {
                 surface.context = context.clone();
             }
@@ -414,7 +416,7 @@ impl Editor {
         self.scheduler.handles.remove(&completion.ticket.request);
         // the list belongs to the view that asked: a picker or a
         // command line opened since then keeps the keyboard
-        let asked_here = !self.docs.is_empty()
+        let asked_here = !self.world.docs.is_empty()
             && self.current() == completion.ticket.key.document
             && self.input_owner() == crate::world::InputOwner::Document;
         if !asked_here {
@@ -450,7 +452,7 @@ impl Editor {
                 picker.pinned_tail = 1;
                 self.set_picker(PickerGlue::diagnostics(picker));
             }
-            Outcome::Failed { failure, .. } => self.message = failure.message,
+            Outcome::Failed { failure, .. } => self.world.message = failure.message,
             Outcome::Cancelled(_) => {}
         }
     }
@@ -464,7 +466,7 @@ impl Editor {
         let command = match choice {
             BranchChoice::Switch(branch) => Porcelain::Switch { branch },
             BranchChoice::Create if typed.is_empty() => {
-                self.message = "type the new branch's name, then choose this row".into();
+                self.world.message = "type the new branch's name, then choose this row".into();
                 return;
             }
             BranchChoice::Create => Porcelain::Create {

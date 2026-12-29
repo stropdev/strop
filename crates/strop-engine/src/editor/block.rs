@@ -30,10 +30,10 @@ struct RowPart {
 impl Editor {
     pub(crate) fn enter_block_pub(&mut self) {
         if self.buf().readonly {
-            self.message = "readonly buffer".into();
+            self.world.message = "readonly buffer".into();
             return;
         }
-        if self.mode == Mode::Normal {
+        if self.world.mode == Mode::Normal {
             self.view_mut().desired_column = None;
         }
         self.enter_visual_mode(Mode::VisualBlock);
@@ -60,7 +60,7 @@ impl Editor {
     /// `$A`: append at each row's own end, not at one fixed column.
     fn block_append_at_ends(&mut self, rect: BlockRect) {
         let (first, last) = (rect.first_line, rect.last_line);
-        self.mode = Mode::Insert;
+        self.world.mode = Mode::Insert;
         self.set_head(self.buf().line_end(first));
         self.editing.insert_session.block_insert_state = Some(BlockInsertState {
             rows: (first + 1..=last).collect(),
@@ -115,7 +115,7 @@ impl Editor {
     }
 
     pub(crate) fn block_rect(&self) -> Option<BlockRect> {
-        if self.mode != Mode::VisualBlock {
+        if self.world.mode != Mode::VisualBlock {
             return None;
         }
         let (anchor, head) = (self.anchor(), self.head());
@@ -132,7 +132,7 @@ impl Editor {
     /// Block vertical movement preserves the requested display column through
     /// short rows and clusters; byte columns cannot express that intent.
     pub(crate) fn block_vertical(&mut self, command: &strop_grammar::Command) -> bool {
-        if self.mode != Mode::VisualBlock {
+        if self.world.mode != Mode::VisualBlock {
             return false;
         }
         let down = match command.target {
@@ -261,7 +261,7 @@ impl Editor {
             line,
             column,
             self.cur_indent().tab,
-            self.mode != Mode::Normal,
+            self.world.mode != Mode::Normal,
         );
         self.set_head(byte);
     }
@@ -272,7 +272,7 @@ impl Editor {
         };
         let value = self.block_register(rect, |_, _| {});
         self.yank_register(register, value);
-        self.mode = Mode::Normal;
+        self.world.mode = Mode::Normal;
         self.apply_pending_diagnostics();
         self.land_at_cell(rect.first_line, rect.left_cell);
     }
@@ -299,14 +299,14 @@ impl Editor {
         // the Insert that follows is one undo step with the deletion
         let step = insert.then(|| self.open_step(self.current()));
         if let Err(error) = self.apply(self.current(), self.buf().revision(), edits, insert) {
-            self.message = error.to_string();
+            self.world.message = error.to_string();
             if let Some(step) = step {
                 self.close_step(step);
             }
             return;
         }
         self.delete_register(register, value, false);
-        self.mode = if insert { Mode::Insert } else { Mode::Normal };
+        self.world.mode = if insert { Mode::Insert } else { Mode::Normal };
         self.land_at_cell(rect.first_line, rect.left_cell);
         if insert {
             self.editing.insert_session.block_insert_state = Some(BlockInsertState {
@@ -388,12 +388,12 @@ impl Editor {
         if let Some(edit) = self.insertion(rect.first_line, column, "", true) {
             if let Err(error) = self.apply(self.current(), self.buf().revision(), vec![edit], true)
             {
-                self.message = error.to_string();
+                self.world.message = error.to_string();
                 self.close_step(step);
                 return;
             }
         }
-        self.mode = Mode::Insert;
+        self.world.mode = Mode::Insert;
         self.land_at_cell(rect.first_line, column);
         self.editing.insert_session.block_insert_state = Some(BlockInsertState {
             rows,
@@ -430,7 +430,7 @@ impl Editor {
             })
             .collect();
         if let Err(error) = self.apply(self.current(), self.buf().revision(), edits, true) {
-            self.message = error.to_string();
+            self.world.message = error.to_string();
         }
         if let Some((line, column)) = state.home {
             self.land_at_cell(line, column);

@@ -170,7 +170,7 @@ fn apply_substitution(
     let hits = plan.edits.len();
     let lines = plan.changed_lines.len();
     if spec.flags.count_only {
-        editor.message = format!(
+        editor.world.message = format!(
             "{hits} match{} on {lines} line{}",
             if hits == 1 { "" } else { "es" },
             if lines == 1 { "" } else { "s" }
@@ -204,7 +204,7 @@ fn apply_substitution(
         editor.buf().line_of(landing.min(editor.buf().len_bytes())),
     );
     editor.flash(Range::charwise(start, end));
-    editor.message = format!(
+    editor.world.message = format!(
         "{hits} change{} on {lines} line{}",
         if hits == 1 { "" } else { "s" },
         if lines == 1 { "" } else { "s" }

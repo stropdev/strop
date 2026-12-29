@@ -96,7 +96,7 @@ pub(crate) fn ex_delete(editor: &mut Editor, call: &ExCall<'_>) -> ExResult {
     ex_land(editor, first);
     let count = last - first + 1;
     if count > 2 {
-        editor.message = format!("{count} fewer lines");
+        editor.world.message = format!("{count} fewer lines");
     }
     Ok(())
 }
@@ -118,7 +118,7 @@ pub(crate) fn ex_yank(editor: &mut Editor, call: &ExCall<'_>) -> ExResult {
     editor.yank_register(name, register);
     let count = last - first + 1;
     if count > 2 {
-        editor.message = format!("{count} lines yanked");
+        editor.world.message = format!("{count} lines yanked");
     }
     Ok(())
 }
@@ -166,7 +166,7 @@ pub(crate) fn ex_move(editor: &mut Editor, call: &ExCall<'_>) -> ExResult {
     }
     ex_land_in_column(editor, landing, column);
     if count > 2 {
-        editor.message = format!("{count} lines moved");
+        editor.world.message = format!("{count} lines moved");
     }
     Ok(())
 }
@@ -183,7 +183,7 @@ pub(crate) fn ex_copy(editor: &mut Editor, call: &ExCall<'_>) -> ExResult {
     });
     ex_land_in_column(editor, destination + count - 1, column);
     if count > 2 {
-        editor.message = format!("{count} more lines");
+        editor.world.message = format!("{count} more lines");
     }
     Ok(())
 }
@@ -255,7 +255,7 @@ pub(crate) fn ex_shift(editor: &mut Editor, call: &ExCall<'_>) -> ExResult {
     ex_land(editor, last);
     let count = last - first + 1;
     if count > 2 {
-        editor.message = format!(
+        editor.world.message = format!(
             "{count} lines {same}ed {} time{}",
             extra + 1,
             if extra == 0 { "" } else { "s" }
@@ -292,7 +292,7 @@ pub(crate) fn ex_put(editor: &mut Editor, call: &ExCall<'_>) -> ExResult {
     });
     ex_land(editor, index + count - 1);
     if count > 2 {
-        editor.message = format!("{count} more lines");
+        editor.world.message = format!("{count} more lines");
     }
     Ok(())
 }

@@ -291,7 +291,7 @@ fn jumps_picker_speaks_the_query_language() {
 fn jumps_preview_tracks_selection_and_rejects_a_closed_document() {
     let mut e = Editor::new(Buffer::from_text("one\ntwo\nthree\n"));
     let document = e.current();
-    let label = e.doc(document).label(&e.cwd).into_owned();
+    let label = e.doc(document).label(&e.world.cwd).into_owned();
     let last_line = e
         .doc(document)
         .buf()
@@ -341,7 +341,7 @@ fn jumps_preview_tracks_selection_and_rejects_a_closed_document() {
         e.feed(strop_core::frontend_input::Key::Down);
     }
 
-    e.docs.remove(document);
+    e.world.docs.remove(document);
     assert!(e.picker_preview().is_none());
     assert!(e.picker_preview_cached().is_none());
 }

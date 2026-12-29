@@ -23,7 +23,7 @@ fn ctrl_c_stops_global_and_normal_between_lines() {
     e.interrupt().raise();
     e.feed_text(":g/a/d\r");
     assert_eq!(text(&e), "a\na\na\n");
-    assert_eq!(e.message, "Interrupted");
+    assert_eq!(e.world.message, "Interrupted");
     e.feed_text(":%norm Ax\r");
     assert_eq!(
         text(&e),

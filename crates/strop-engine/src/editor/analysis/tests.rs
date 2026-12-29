@@ -249,7 +249,7 @@ fn analysis_requests_record_the_bytes_they_recorded_before_the_channel_moved() {
     use strop_core::trace::replay::{Node, Tape};
     let mut e = Editor::new(Buffer::from_text("fn main() { (a) }\n"));
     e.fixture_path(Some(PathBuf::from("/workspace/a.rs")));
-    e.tape = std::rc::Rc::new(Tape::fixture(|operation, _| match operation {
+    e.world.tape = std::rc::Rc::new(Tape::fixture(|operation, _| match operation {
         "analysis.start" => Ok(serde_json::json!({"Ok": null})),
         _ => Ok(serde_json::Value::Null),
     }));
@@ -263,6 +263,7 @@ fn analysis_requests_record_the_bytes_they_recorded_before_the_channel_moved() {
     ))
     .unwrap();
     let operations: Vec<(String, serde_json::Value)> = e
+        .world
         .tape
         .fixture_nodes()
         .into_iter()

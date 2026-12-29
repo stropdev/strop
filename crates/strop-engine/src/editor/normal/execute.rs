@@ -16,7 +16,7 @@ impl Editor {
         let bound = match crate::editor::normal::bind::bind_command(self, typed) {
             Ok(bound) => bound.into_owned(),
             Err(message) => {
-                self.message = message;
+                self.world.message = message;
                 return;
             }
         };
@@ -59,7 +59,7 @@ impl Editor {
             // a refused query is typed (R5) — it surfaces, never
             // masquerades as "no target"
             Err(error) => {
-                self.message = error.to_string();
+                self.world.message = error.to_string();
                 return;
             }
         };

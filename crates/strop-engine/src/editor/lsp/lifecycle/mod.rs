@@ -78,7 +78,7 @@ impl Editor {
         {
             Ok(issued) => issued.id,
             Err(error) => {
-                self.message = error.message;
+                self.world.message = error.message;
                 return;
             }
         };
@@ -155,13 +155,13 @@ impl Editor {
         language: &str,
         target: &Filesystem,
     ) -> Option<(ServerId, PathBuf)> {
-        if *target != Filesystem::Local || path.starts_with(&self.cwd) {
+        if *target != Filesystem::Local || path.starts_with(&self.world.cwd) {
             return None;
         }
         let mut owners = self.lsp_state.attach.attached.iter().filter(|a| {
             a.target == *target
                 && same_language_family(&a.language, language)
-                && (a.root.starts_with(&self.cwd) || self.cwd.starts_with(&a.root))
+                && (a.root.starts_with(&self.world.cwd) || self.world.cwd.starts_with(&a.root))
         });
         let owner = owners.next()?;
         owners
@@ -187,7 +187,7 @@ impl Editor {
             .iter()
             .filter(|a| match &a.target {
                 Filesystem::Local => false,
-                Filesystem::Remote(endpoint) => !self.docs.iter().any(|(id, document)| {
+                Filesystem::Remote(endpoint) => !self.world.docs.iter().any(|(id, document)| {
                     document.remote_metadata().is_some_and(|source| {
                         source.file.endpoint() == endpoint
                             && source.file.path().starts_with(&a.root)
@@ -267,7 +267,7 @@ impl Editor {
         {
             Ok(issued) => issued.id,
             Err(error) => {
-                self.message = error.message;
+                self.world.message = error.message;
                 client.shutdown();
                 return;
             }

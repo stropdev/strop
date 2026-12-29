@@ -7,20 +7,20 @@ use strop_core::worker::{self, FailureKind, Outcome};
 impl Editor {
     pub(crate) fn request_remote_control(&mut self, operation: RemoteControl) {
         if !self.files.remote.controls.is_empty() {
-            self.message = "a remote connection command is still pending".into();
+            self.world.message = "a remote connection command is still pending".into();
             return;
         }
         let request = match self.scheduler.ids.allocate() {
             Ok(request) => request,
             Err(error) => {
-                self.message = error.message.clone();
+                self.world.message = error.message.clone();
                 self.note_remote_failure(&operation, error.message);
                 return;
             }
         };
         let key = ControlKey {
             document: self.current(),
-            focus: self.focus_epoch,
+            focus: self.world.focus_epoch,
             operation: operation.clone(),
         };
         let ticket = Ticket {
@@ -28,8 +28,8 @@ impl Editor {
             key: key.clone(),
         };
         self.files.remote.controls.insert(request, key);
-        self.message = "remote connection command pending".into();
-        match self.tape.request("remote.control", &ticket) {
+        self.world.message = "remote connection command pending".into();
+        match self.world.tape.request("remote.control", &ticket) {
             Ok(false) => return,
             Ok(true) => {}
             Err(error) => {
@@ -103,38 +103,36 @@ impl Editor {
         self.files.remote.controls.remove(&request);
         self.scheduler.handles.remove(&request);
         let key = completion.ticket.key;
-        let focused = !self.docs.is_empty()
+        let focused = !self.world.docs.is_empty()
             && self.current() == key.document
-            && self.focus_epoch == key.focus
-            && !self.finishing;
+            && self.world.focus_epoch == key.focus
+            && !self.world.finishing;
         match completion.outcome {
             Outcome::Success(ControlResult::Connected { endpoint, lease }) => {
-                if let Some(lease) = lease.filter(|_| !self.finishing) {
+                if let Some(lease) = lease.filter(|_| !self.world.finishing) {
                     self.files.remote.pins.insert(endpoint.clone(), lease);
                 }
                 self.note_remote_recovered(&key.operation);
                 if focused {
-                    self.message = "connected".into();
+                    self.world.message = "connected".into();
                 }
             }
             Outcome::Success(ControlResult::Disconnected) => {
                 self.note_remote_recovered(&key.operation);
                 match &key.operation {
-                    RemoteControl::Disconnect(endpoint) => {
-                        self.workspaces
-                            .note_disconnect(&strop_core::workspace::Filesystem::Remote(
-                                endpoint.clone(),
-                            ))
-                    }
+                    RemoteControl::Disconnect(endpoint) => self.world.workspaces.note_disconnect(
+                        &strop_core::workspace::Filesystem::Remote(endpoint.clone()),
+                    ),
                     RemoteControl::DisconnectAll => {
                         let filesystems: Vec<_> = self
+                            .world
                             .workspaces
                             .iter()
                             .filter(|(_, context)| context.filesystem.is_remote())
                             .map(|(_, context)| context.filesystem.clone())
                             .collect();
                         for filesystem in filesystems {
-                            self.workspaces.note_disconnect(&filesystem);
+                            self.world.workspaces.note_disconnect(&filesystem);
                         }
                     }
                     _ => {}
@@ -147,7 +145,7 @@ impl Editor {
                     _ => {}
                 }
                 if focused {
-                    self.message = "disconnected".into();
+                    self.world.message = "disconnected".into();
                 }
             }
             Outcome::Success(ControlResult::Listing(text)) if focused => {
@@ -156,13 +154,13 @@ impl Editor {
                 if self.open_temporary_output(buffer).is_none() {
                     return; // message set
                 }
-                self.generation += 1;
-                self.message.clear();
+                self.world.generation += 1;
+                self.world.message.clear();
             }
             Outcome::Failed { failure, .. } => {
                 self.note_remote_failure(&key.operation, failure.message.clone());
                 if focused {
-                    self.message = failure.message;
+                    self.world.message = failure.message;
                 }
             }
             _ => {}

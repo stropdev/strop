@@ -9,7 +9,6 @@ pub(crate) mod save;
 #[cfg(test)]
 mod tests;
 
-use super::document::DocumentSource;
 use super::Editor;
 use std::collections::HashMap;
 use strop_core::remote::{ConnectionLease, RemoteClient};
@@ -79,23 +78,10 @@ impl Editor {
         self.files.remote.client.clone()
     }
     pub(crate) fn remote_file(&self) -> Option<&RemoteFile> {
-        match &self.cur().source {
-            DocumentSource::Remote(source) => Some(&source.file),
-            _ => None,
-        }
+        self.world.remote_file()
     }
     pub(crate) fn remote_endpoint(&self) -> Option<&RemoteEndpoint> {
-        self.remote_file()
-            .map(RemoteFile::endpoint)
-            .or_else(|| {
-                self.directory()
-                    .and_then(|source| source.location.filesystem.endpoint())
-            })
-            .or_else(|| {
-                self.cur()
-                    .git_context()
-                    .and_then(strop_git::GitContext::endpoint)
-            })
+        self.world.remote_endpoint()
     }
     pub(crate) fn remote_work_pending(&self) -> bool {
         !self.files.remote.controls.is_empty()

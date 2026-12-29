@@ -94,7 +94,7 @@ impl Editor {
                 self.refresh_hunks();
                 if matches!(&self.git.hunk_load, strop_core::worker::Load::Running(ticket) if self.hunk_key_current(&ticket.key))
                 {
-                    self.message =
+                    self.world.message =
                         "checking conflicts… reopen actions when the diff is ready".into();
                     return;
                 }
@@ -159,11 +159,11 @@ impl Editor {
     fn action_stamp(&self) -> Stamp {
         Stamp {
             revision: self.buf().revision(),
-            focus: self.focus_epoch,
+            focus: self.world.focus_epoch,
             head: self.head(),
             location: self
                 .cur()
-                .file_target(&self.cwd)
+                .file_target(&self.world.cwd)
                 .and_then(|target| target.resource_location()),
         }
     }
@@ -238,7 +238,7 @@ impl Editor {
             return;
         };
         glue.actions = Some(owner);
-        self.message = message.into();
+        self.world.message = message.into();
     }
 
     /// The language server answered `Space a`: its actions join the open
@@ -280,7 +280,7 @@ impl Editor {
         }
         if empty {
             self.close_picker();
-            self.message = "no actions here".into();
+            self.world.message = "no actions here".into();
             return;
         }
         self.request_picker_ranking();
@@ -298,17 +298,18 @@ impl Editor {
         });
         self.close_picker();
         let Some(mut owner) = owner else {
-            self.message = "action list lost its source; reopen actions".into();
+            self.world.message = "action list lost its source; reopen actions".into();
             return;
         };
         if index >= owner.entries.len() {
-            self.message = "unknown action".into();
+            self.world.message = "unknown action".into();
             return;
         }
         match owner.entries.swap_remove(index) {
             Entry::Feedback(choice) => self.invoke_feedback_action(choice.id, choice.action),
             Entry::Conflict(_) | Entry::Review(_) | Entry::Replacement(_) if !fresh => {
-                self.message = "the view changed since actions were listed; reopen actions".into();
+                self.world.message =
+                    "the view changed since actions were listed; reopen actions".into();
             }
             Entry::Conflict(choice) => choice.invoke(self),
             Entry::Replacement(action) => action.invoke(self),
@@ -322,7 +323,7 @@ impl Editor {
 
     fn run_folder_action(&mut self, action: FolderAction) {
         let Some(location) = self.directory().map(|source| source.location.clone()) else {
-            self.message = "this action needs a folder".into();
+            self.world.message = "this action needs a folder".into();
             return;
         };
         match action {
@@ -337,9 +338,9 @@ impl Editor {
                 match path {
                     Ok(path) => {
                         self.yank_register(Some('+'), super::Register::characterwise(path));
-                        self.message = "path copied".into();
+                        self.world.message = "path copied".into();
                     }
-                    Err(error) => self.message = error,
+                    Err(error) => self.world.message = error,
                 }
             }
         }

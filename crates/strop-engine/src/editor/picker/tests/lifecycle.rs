@@ -41,7 +41,7 @@ fn register_stream(e: &mut Editor) -> Ticket<PickerKey> {
         request,
         key: PickerKey {
             picker,
-            cwd: e.cwd.clone(),
+            cwd: e.world.cwd.clone(),
         },
     };
     let glue = e.picker.active.as_mut().unwrap();
@@ -55,7 +55,7 @@ fn register_preview(
     e: &mut Editor,
     rel: &str,
 ) -> (Ticket<PreviewKey>, strop_core::workspace::ResourceLocation) {
-    let path = strop_core::workspace::ResourceLocation::local(e.cwd.join(rel));
+    let path = strop_core::workspace::ResourceLocation::local(e.world.cwd.join(rel));
     let picker = e.picker.active.as_ref().map(|g| g.id).unwrap();
     let request = e.scheduler.issue(Scope::Session, Class::Read).unwrap().id;
     let ticket = Ticket {
@@ -160,7 +160,7 @@ fn superseded_requests_cannot_touch_the_new_owner() {
             request,
             key: PickerKey {
                 picker,
-                cwd: e.cwd.clone(),
+                cwd: e.world.cwd.clone(),
             },
         };
         e.picker.active.as_mut().unwrap().active = Some(ticket.clone());
@@ -219,8 +219,8 @@ fn preview_cache_evicts_insertion_order_but_keeps_the_selection() {
         });
         assert!(e.view.previews.contains_key(&path));
     }
-    let selected = strop_core::workspace::ResourceLocation::local(e.cwd.join("selected.txt"));
-    let oldest = strop_core::workspace::ResourceLocation::local(e.cwd.join("cached-1.txt"));
+    let selected = strop_core::workspace::ResourceLocation::local(e.world.cwd.join("selected.txt"));
+    let oldest = strop_core::workspace::ResourceLocation::local(e.world.cwd.join("cached-1.txt"));
     let (ticket, _) = register_preview(&mut e, "new.txt");
     e.handle_ended(Ended {
         ticket: ticket.request,

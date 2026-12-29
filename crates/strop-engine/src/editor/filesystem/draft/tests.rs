@@ -6,7 +6,7 @@ fn open_draft(editor: &mut Editor) -> DocumentId {
     assert!(
         editor.filename_draft(document).is_some_and(Draft::editable),
         "{}",
-        editor.message
+        editor.world.message
     );
     assert!(!editor.buf().readonly);
     document
@@ -36,7 +36,7 @@ fn modal_names_review_cancel_and_apply_one_shared_filesystem_plan() {
     assert!(
         editor.files.filesystem.pending.is_some(),
         "{}",
-        editor.message
+        editor.world.message
     );
     command(&mut editor, "q");
     assert_eq!(editor.current(), document);
@@ -60,7 +60,7 @@ fn modal_names_review_cancel_and_apply_one_shared_filesystem_plan() {
     );
     assert!(!editor.buf().is_dirty());
     assert!(editor.filename_draft(document).is_some_and(Draft::editable));
-    assert_eq!(editor.message, "3 changes applied");
+    assert_eq!(editor.world.message, "3 changes applied");
 }
 
 #[test]
@@ -138,7 +138,7 @@ fn delete_paste_and_history_restore_the_original_entry_identity() {
     assert!(
         editor.files.filesystem.pending.is_none(),
         "{}",
-        editor.message
+        editor.world.message
     );
     assert_eq!(editor.current(), document);
     editor.feed_text("ccmoved.txt<esc>u<c-r>");
@@ -281,7 +281,7 @@ fn ex_delete_and_a_counted_delete_keep_identity_through_a_put() {
                 step.intent.kind != OperationKind::Trash && step.intent.kind != OperationKind::Copy
             })),
         "{}",
-        editor.message
+        editor.world.message
     );
 }
 
@@ -312,5 +312,5 @@ fn multi_cursor_put_of_file_rows_keeps_copy_provenance_per_cursor() {
         .iter()
         .filter(|step| step.intent.kind == OperationKind::Copy)
         .count();
-    assert_eq!(copies, 2, "{}", editor.message);
+    assert_eq!(copies, 2, "{}", editor.world.message);
 }

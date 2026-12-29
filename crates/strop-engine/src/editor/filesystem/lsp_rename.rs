@@ -96,7 +96,7 @@ impl Editor {
     /// open document bound to the server supplies ownership identity.
     fn will_rename_input(&self, document: DocumentId) -> Option<RequestInput> {
         let location = self.lsp_document_location(document)?;
-        let buf = &self.docs.get(document)?.buf();
+        let buf = &self.world.docs.get(document)?.buf();
         Some(RequestInput {
             document,
             revision: buf.revision(),
@@ -136,7 +136,7 @@ impl Editor {
         // buffer and several servers can be in flight at once. Edits
         // targeting other documents are revision-checked individually
         // by the plan gateway.
-        let anchor_fresh = !self.docs.is_empty()
+        let anchor_fresh = !self.world.docs.is_empty()
             && self
                 .lsp_state
                 .bindings

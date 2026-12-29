@@ -73,7 +73,7 @@ impl Editor {
                     }
                     // Success must not erase a configuration warning
                     // (0033 §2): readiness is reported alongside it.
-                    self.message = match self.layer_warning() {
+                    self.world.message = match self.layer_warning() {
                         Some(warning) => format!("lsp: {name} ready — {warning}"),
                         None => format!("lsp: {name} ready"),
                     };
@@ -93,7 +93,7 @@ impl Editor {
                 let restart = self.lsp_restart_plan(server);
                 if self.record_lsp_failure(server, &name, &hint) {
                     self.lsp_failed(server);
-                    self.message = match restart {
+                    self.world.message = match restart {
                         Some(plan) => self.lsp_restart(plan, &name),
                         None => format!("lsp: {name} failed — :explain for details"),
                     };
@@ -107,7 +107,7 @@ impl Editor {
             }
             LspEvent::NotificationDropped { server, name, .. } => {
                 if self.lsp_state.servers.iter().any(|s| s.id == server) {
-                    self.message = format!(
+                    self.world.message = format!(
                         "lsp: {name}: a notification too large to decode (over 512 MiB) was ignored"
                     );
                 } else {
@@ -120,7 +120,7 @@ impl Editor {
             }
             LspEvent::ServerMessage { server, name, text } => {
                 if self.lsp_state.servers.iter().any(|s| s.id == server) {
-                    self.message = format!("lsp: {name}: {text}");
+                    self.world.message = format!("lsp: {name}: {text}");
                 } else {
                     trace::services::rejected(
                         &*self.scheduler.trace_sink,
@@ -145,6 +145,7 @@ impl Editor {
                             && b.revision == context.revision
                     });
                 let Some(doc_buffer) = self
+                    .world
                     .docs
                     .get(context.document)
                     .filter(|d| valid && d.buf().revision() == context.revision)
@@ -185,7 +186,7 @@ impl Editor {
                     );
                     return;
                 }
-                self.message = text;
+                self.world.message = text;
             }
             LspEvent::Edits { context, edits } => {
                 if !self.finish_lsp_reply(&context) {
@@ -201,7 +202,7 @@ impl Editor {
                     return;
                 }
                 if edits.is_empty() {
-                    self.message = "already formatted".into();
+                    self.world.message = "already formatted".into();
                     self.continue_after_format(&context, None);
                     return;
                 }
@@ -232,12 +233,13 @@ impl Editor {
                 );
                 let refused = !plan.refused.is_empty()
                     || plan.documents.iter().any(|target| {
-                        self.docs
+                        self.world
+                            .docs
                             .get(target.document)
                             .is_none_or(|document| document.buf().readonly)
                     });
                 self.apply_change_plan(plan);
-                self.continue_after_format(&context, refused.then(|| self.message.clone()));
+                self.continue_after_format(&context, refused.then(|| self.world.message.clone()));
             }
             LspEvent::WorkspaceEdits { context, edits } => {
                 if context.kind == strop_lsp::RequestKind::WillRenameFiles {
@@ -256,7 +258,7 @@ impl Editor {
                     return;
                 }
                 if edits.is_empty() {
-                    self.message = format!("lsp: {} made no edits", context.kind.label());
+                    self.world.message = format!("lsp: {} made no edits", context.kind.label());
                     return;
                 }
                 let producer = match context.kind {
@@ -302,7 +304,7 @@ impl Editor {
                     .and_then(|g| g.wsources.get_mut(&server))
                     .is_some_and(|(_, pending)| std::mem::take(pending));
                 if live {
-                    self.message = format!("lsp: {reason}");
+                    self.world.message = format!("lsp: {reason}");
                 } else {
                     trace::services::rejected(
                         &*self.scheduler.trace_sink,
@@ -353,7 +355,7 @@ impl Editor {
                 }
                 match items.len() {
                     0 => {
-                        self.message = format!("no {}", kind.label());
+                        self.world.message = format!("no {}", kind.label());
                     }
                     1 => {
                         if let Some(location) = items.into_iter().next() {
@@ -372,7 +374,7 @@ impl Editor {
                         );
                         glue.lsp_context = Some(context);
                         self.set_picker(glue);
-                        self.message = format!("{count} {}", kind.label());
+                        self.world.message = format!("{count} {}", kind.label());
                     }
                 }
             }
@@ -443,7 +445,7 @@ impl Editor {
                 match self.launch_workspace_symbols(attachment.server, generation, &query) {
                     Ok(admitted) => admitted,
                     Err(message) => {
-                        self.message = message;
+                        self.world.message = message;
                         return;
                     }
                 };
@@ -566,7 +568,7 @@ impl Editor {
         else {
             return;
         };
-        let calls: &dyn crate::effect::Calls = &*self.tape;
+        let calls: &dyn crate::effect::Calls = &*self.world.tape;
         let Some(glue) = self.picker.active.as_mut() else {
             return;
         };
@@ -600,12 +602,13 @@ impl Editor {
             return;
         };
         let dirty: std::collections::HashSet<_> = self
+            .world
             .docs
             .iter()
             .filter_map(|(_, doc)| {
                 doc.buf()
                     .is_dirty()
-                    .then(|| doc.file_target(&self.cwd)?.resource_location())
+                    .then(|| doc.file_target(&self.world.cwd)?.resource_location())
                     .flatten()
             })
             .collect();

@@ -47,7 +47,7 @@ impl<'a> Trail<'a> {
                     record: live,
                     depth,
                 });
-            } else if editor.docs.get(record.document).is_some()
+            } else if editor.world.docs.get(record.document).is_some()
                 || jumps.closed_jump(record.document, record.offset).is_some()
             {
                 slots.push(Slot { record, depth });
@@ -186,7 +186,7 @@ pub(super) fn walk(editor: &mut Editor, forward: bool, count: usize) {
             jumps.position = jumps.entries.len().checked_sub(1);
         }
         step.notice(editor);
-    } else if editor.docs.get(record.document).is_some() {
+    } else if editor.world.docs.get(record.document).is_some() {
         step.land(editor);
     } else {
         editor.reopen_jump(

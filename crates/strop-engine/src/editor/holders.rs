@@ -82,6 +82,29 @@ pub(super) fn remap(
     editor.map_navigation_records(id, map);
     let Editor {
         // moved here
+        world:
+            crate::world::World {
+                panes,
+                tabs,
+                docs,
+                active_pane: _,
+                mru: _,
+                cwd: _,
+                workspaces: _,
+                mode: _,
+                config: _,
+                state_dir: _,
+                session_policy: _,
+                view_rows: _,
+                message: _,
+                diagnostics: _,
+                tape: _,
+                focus_epoch: _,
+                finishing: _,
+                generation: _,
+                should_quit: _,
+                needs_repaint: _,
+            },
         editing:
             super::editing::EditingState {
                 places:
@@ -99,8 +122,6 @@ pub(super) fn remap(
                 insert_session: _,
                 repeat: _,
             },
-        panes,
-        tabs,
         collect:
             super::collections::CollectState {
                 collections,
@@ -108,9 +129,7 @@ pub(super) fn remap(
                 review: _,
                 build: _,
             },
-        docs,
         cmdline,
-        active_pane: _,
         // moved by `map_navigation_records`, above
         picker: _,
         // hold no position of a document's text, or are derived state
@@ -118,29 +137,13 @@ pub(super) fn remap(
         files: _,
         completion: _,
         scheduler: _,
-        focus_epoch: _,
-        finishing: _,
-        tape: _,
         git: _,
-        mode: _,
-        message: _,
         feedback: _,
-        should_quit: _,
-        view_rows: _,
         lane: _,
         lsp_state: _,
         analysis: _,
         shell: _,
-        cwd: _,
-        workspaces: _,
-        mru: _,
-        generation: _,
-        needs_repaint: _,
         clipboard: _,
-        diagnostics: _,
-        config: _,
-        state_dir: _,
-        session_policy: _,
         view: _,
     } = editor;
     // Vim: a mark goes with its line. A deletion that starts in
@@ -282,7 +285,7 @@ mod tests {
             )
         };
         let jumps = |editor: &Editor| -> Vec<usize> {
-            editor.panes[0]
+            editor.world.panes[0]
                 .jumps
                 .entries
                 .iter()

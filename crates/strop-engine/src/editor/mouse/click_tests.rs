@@ -80,7 +80,7 @@ fn a_double_click_in_a_text_buffer_still_selects_the_word() {
     editor.prepare_view(GEOMETRY);
     let at = cell(&editor, 0, 7);
     plain(&mut editor, at, 2);
-    assert_eq!(editor.mode, Mode::Visual);
+    assert_eq!(editor.world.mode, Mode::Visual);
 }
 
 #[test]
@@ -118,7 +118,7 @@ fn alt_click_on_the_primary_or_in_visual_changes_nothing() {
     let elsewhere = cell(&editor, 0, 5);
     press(&mut editor, elsewhere, ALT, 1);
     assert_eq!(editor.sels().count(), 1);
-    assert_eq!(editor.mode, Mode::Visual);
+    assert_eq!(editor.world.mode, Mode::Visual);
 }
 
 #[test]
@@ -135,11 +135,11 @@ fn ctrl_click_places_the_cursor_and_runs_go_to_definition() {
     // what `gd` says with the cursor there, and the plain click says nothing
     let mut keys = at_pointer(Modifiers::default());
     assert_eq!(keys.head(), 14);
-    let quiet = keys.message.clone();
+    let quiet = keys.world.message.clone();
     keys.feed_text("gd");
     assert_ne!(
-        keys.message, quiet,
+        keys.world.message, quiet,
         "`gd` has something to say without a server"
     );
-    assert_eq!(ctrl.message, keys.message);
+    assert_eq!(ctrl.world.message, keys.world.message);
 }

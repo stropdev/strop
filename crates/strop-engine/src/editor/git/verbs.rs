@@ -73,7 +73,7 @@ fn restore_hunk_in(
         match String::from_utf8(bytes) {
             Ok(text) => text,
             Err(error) => {
-                editor.message = format!("hunk contains non-UTF-8 text: {error}");
+                editor.world.message = format!("hunk contains non-UTF-8 text: {error}");
                 return false;
             }
         }
@@ -101,7 +101,7 @@ fn restore_hunk_in(
     };
     let replacement = strop_core::Replacement::new(strop_core::Range::charwise(start, end), old);
     if let Err(error) = editor.apply(idx, base, vec![replacement], false) {
-        editor.message = match error {
+        editor.world.message = match error {
             crate::editor::transact::TransactError::Edit(
                 strop_core::EditError::StaleRevision { .. },
             ) => "buffer changed — reopen the hunk preview".into(),
@@ -122,9 +122,10 @@ fn restore_hunk_in(
         editor.clamp_cursor();
         editor.flash(strop_core::Range::charwise(editor.head(), editor.head()));
     } else if let Some(pane) = editor
+        .world
         .panes
         .iter_mut()
-        .chain(editor.tabs.panes_mut())
+        .chain(editor.world.tabs.panes_mut())
         .find(|p| p.doc == idx)
     {
         pane.sels.collapse_primary(land);
@@ -139,19 +140,19 @@ fn restore_hunk_in(
 pub(super) fn discard_hunk(editor: &mut Editor) {
     if editor.remote_endpoint().is_some() {
         editor.close_hunk_card();
-        editor.message = "remote Git mutations are not supported".into();
+        editor.world.message = "remote Git mutations are not supported".into();
         return;
     }
     let remote_refusal = |editor: &Editor, idx| {
         matches!(
-            editor.docs.get(idx).map(|d| &d.source),
+            editor.world.docs.get(idx).map(|d| &d.source),
             Some(crate::editor::document::DocumentSource::Remote(_))
         )
         .then(|| "remote snapshots are read-only — hunk discard refused".to_string())
     };
     match take_hunk_target(editor) {
         HunkTarget::Fresh { staged: true, .. } => {
-            editor.message = "hunk is staged — unstage first".into();
+            editor.world.message = "hunk is staged — unstage first".into();
         }
         HunkTarget::Fresh {
             buffer,
@@ -161,16 +162,16 @@ pub(super) fn discard_hunk(editor: &mut Editor) {
             ..
         } => {
             if let Some(message) = remote_refusal(editor, buffer) {
-                editor.message = message;
+                editor.world.message = message;
             } else if restore_hunk_in(editor, buffer, &hunk, untracked) {
                 if from_card || buffer == editor.current() {
                     say_hunk_discarded(editor);
                 } else {
-                    editor.message = "hunk discarded".into();
+                    editor.world.message = "hunk discarded".into();
                 }
             }
         }
-        HunkTarget::Stale { message } => editor.message = message.into(),
+        HunkTarget::Stale { message } => editor.world.message = message.into(),
         HunkTarget::NotASurface => {
             let Some(SelectedHunk { data, index, .. }) = HunkCommand::Discard.under_cursor(editor)
             else {
@@ -179,7 +180,7 @@ pub(super) fn discard_hunk(editor: &mut Editor) {
             let hunk = data.unstaged[index].clone();
             let untracked = data.untracked;
             if let Some(message) = remote_refusal(editor, editor.current()) {
-                editor.message = message;
+                editor.world.message = message;
                 return;
             }
             let current = editor.current();
@@ -198,17 +199,17 @@ pub(super) fn discard_hunk(editor: &mut Editor) {
 pub(super) fn stage_hunk(editor: &mut Editor) {
     if editor.remote_endpoint().is_some() {
         editor.close_hunk_card();
-        editor.message = "remote Git mutations are not supported".into();
+        editor.world.message = "remote Git mutations are not supported".into();
         return;
     }
     match take_hunk_target(editor) {
         HunkTarget::Fresh { staged: true, .. } => {
-            editor.message = "hunk is already staged".into();
+            editor.world.message = "hunk is already staged".into();
         }
         HunkTarget::Fresh {
             buffer, hunk, rel, ..
         } => stage_hunk_in(editor, buffer, hunk, rel),
-        HunkTarget::Stale { message } => editor.message = message.into(),
+        HunkTarget::Stale { message } => editor.world.message = message.into(),
         HunkTarget::NotASurface => {
             let Some(SelectedHunk { data, index, .. }) = HunkCommand::Stage.under_cursor(editor)
             else {
@@ -232,15 +233,16 @@ fn stage_hunk_in(
     // two disagree, and auto-saving would silently write every
     // unrelated unsaved edit to the worktree (0014). Refuse loudly.
     if editor.doc(idx).buf().is_dirty() {
-        editor.message = "unsaved changes — :w first, then stage".into();
+        editor.world.message = "unsaved changes — :w first, then stage".into();
         return;
     }
     let Some(context) = editor.git.context.clone() else {
-        editor.message = "not a git repo".into();
+        editor.world.message = "not a git repo".into();
         return;
     };
     if context.repo.is_remote() {
-        editor.message = "remote repositories are read-only — staging is refused (RW4)".into();
+        editor.world.message =
+            "remote repositories are read-only — staging is refused (RW4)".into();
         return;
     }
     let op = MutationOp::Stage { hunk };
@@ -263,20 +265,20 @@ fn stage_hunk_in(
 pub(super) fn unstage_hunk(editor: &mut Editor) {
     if editor.remote_endpoint().is_some() {
         editor.close_hunk_card();
-        editor.message = "remote Git mutations are not supported".into();
+        editor.world.message = "remote Git mutations are not supported".into();
         return;
     }
     match take_hunk_target(editor) {
         HunkTarget::Fresh { staged: false, .. } => {
-            editor.message = "hunk is unstaged".into();
+            editor.world.message = "hunk is unstaged".into();
         }
         HunkTarget::Fresh {
             buffer, hunk, rel, ..
         } => unstage_hunk_in(editor, buffer, hunk, rel),
-        HunkTarget::Stale { message } => editor.message = message.into(),
+        HunkTarget::Stale { message } => editor.world.message = message.into(),
         HunkTarget::NotASurface => {
             if editor.buf().is_dirty() {
-                editor.message = "unsaved changes — :w first".into();
+                editor.world.message = "unsaved changes — :w first".into();
                 return;
             }
             let Some(SelectedHunk { data, index, .. }) = HunkCommand::Unstage.under_cursor(editor)
@@ -298,15 +300,16 @@ fn unstage_hunk_in(
     rel: std::path::PathBuf,
 ) {
     if editor.doc(idx).buf().is_dirty() {
-        editor.message = "unsaved changes — :w first".into();
+        editor.world.message = "unsaved changes — :w first".into();
         return;
     }
     let Some(context) = editor.git.context.clone() else {
-        editor.message = "not a git repo".into();
+        editor.world.message = "not a git repo".into();
         return;
     };
     if context.repo.is_remote() {
-        editor.message = "remote repositories are read-only — unstaging is refused (RW4)".into();
+        editor.world.message =
+            "remote repositories are read-only — unstaging is refused (RW4)".into();
         return;
     }
     let op = MutationOp::Unstage { hunk };
@@ -327,7 +330,7 @@ fn unstage_hunk_in(
 /// changes touch it. `Esc` closes; `Enter` promotes to the full read-only
 /// `git hunk` buffer. Not offered in Insert mode.
 pub(super) fn preview_hunk(editor: &mut Editor) {
-    if editor.mode == crate::editor::Mode::Insert {
+    if editor.world.mode == crate::editor::Mode::Insert {
         return;
     }
     editor.close_hunk_card();
@@ -379,6 +382,7 @@ fn take_hunk_target(editor: &mut Editor) -> HunkTarget {
     if let Some(card) = editor.git.work.hunk_card.take() {
         let same_doc = card.origin.buffer == editor.current()
             && editor
+                .world
                 .docs
                 .get(card.origin.buffer)
                 .is_some_and(|d| d.buf().revision() == card.origin.revision);
@@ -415,6 +419,7 @@ fn take_hunk_target(editor: &mut Editor) -> HunkTarget {
         return HunkTarget::NotASurface;
     };
     if editor
+        .world
         .docs
         .get(origin.buffer)
         .is_some_and(|d| d.buf().revision() == origin.revision)

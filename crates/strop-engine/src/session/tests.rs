@@ -18,15 +18,15 @@ fn roundtrip_restores_buffers_and_position() {
     let root = dir.path();
     std::fs::write(root.join("a.rs"), "fn a() {}\nfn b() {}\n").unwrap();
     let mut e = Editor::new(crate::editor::test_support::open_buffer(root.join("a.rs")).unwrap());
-    e.cwd = root.to_path_buf();
-    e.state_dir = Some(root.join("state"));
+    e.world.cwd = root.to_path_buf();
+    e.world.state_dir = Some(root.join("state"));
     e.feed_text("jl");
     e.feed_text("ix");
     e.feed(strop_core::frontend_input::Key::Esc);
     save(&e);
     let mut e2 = Editor::new(Buffer::from_text(""));
-    e2.cwd = root.to_path_buf();
-    e2.state_dir = Some(root.join("state"));
+    e2.world.cwd = root.to_path_buf();
+    e2.world.state_dir = Some(root.join("state"));
     assert!(restore(&mut e2).unwrap());
     assert_eq!(e2.buf().path.as_deref(), Some(root.join("a.rs").as_path()));
     assert_eq!(e2.buf().line_of(e2.head()), 1);
@@ -44,13 +44,13 @@ fn command_line_history_roundtrips_per_project() {
     let root = dir.path();
     std::fs::write(root.join("a.txt"), "one\ntwo\nthree\n").unwrap();
     let mut e = Editor::new(crate::editor::test_support::open_buffer(root.join("a.txt")).unwrap());
-    e.cwd = root.to_path_buf();
-    e.state_dir = Some(root.join("state"));
+    e.world.cwd = root.to_path_buf();
+    e.world.state_dir = Some(root.join("state"));
     e.feed_text(":2<cr>/thr<cr>:1<cr>");
     save(&e);
     let mut e2 = Editor::new(Buffer::from_text(""));
-    e2.cwd = root.to_path_buf();
-    e2.state_dir = Some(root.join("state"));
+    e2.world.cwd = root.to_path_buf();
+    e2.world.state_dir = Some(root.join("state"));
     assert!(restore(&mut e2).unwrap());
     let ex: Vec<_> = e2.cmdline.history.ex.iter().collect();
     let search: Vec<_> = e2.cmdline.history.search.iter().collect();
@@ -70,8 +70,8 @@ fn jump_history_roundtrips_across_documents_with_index_and_view() {
     std::fs::write(&a_path, text).unwrap();
     std::fs::write(&b_path, text).unwrap();
     let mut e = Editor::new(crate::editor::test_support::open_buffer(&a_path).unwrap());
-    e.cwd = root.to_owned();
-    e.state_dir = Some(root.join("state"));
+    e.world.cwd = root.to_owned();
+    e.world.state_dir = Some(root.join("state"));
     e.set_head(e.buf().line_start(2) + 1);
     let anchor = e.buf().line_start(2);
     let head = e.head();
@@ -83,6 +83,7 @@ fn jump_history_roundtrips_across_documents_with_index_and_view() {
     e.view_mut().hscroll = strop_core::id::DisplayColumn::new(4);
     e.push_jump();
     let b = e
+        .world
         .docs
         .try_insert(Document::new(
             crate::editor::test_support::open_buffer(&b_path).unwrap(),
@@ -97,8 +98,8 @@ fn jump_history_roundtrips_across_documents_with_index_and_view() {
     save(&e);
 
     let mut restored = Editor::new(Buffer::from_text(""));
-    restored.cwd = root.to_owned();
-    restored.state_dir = Some(root.join("state"));
+    restored.world.cwd = root.to_owned();
+    restored.world.state_dir = Some(root.join("state"));
     assert!(restore(&mut restored).unwrap());
     assert_eq!(
         restored.current(),
@@ -140,7 +141,7 @@ fn changed_files_clamp_restored_jump_records() {
     let path = dir.path().join("a.txt");
     std::fs::write(&path, "zero\none\ntwo\nthree\n").unwrap();
     let mut e = Editor::new(crate::editor::test_support::open_buffer(&path).unwrap());
-    e.cwd = dir.path().to_owned();
+    e.world.cwd = dir.path().to_owned();
     e.set_head(e.buf().line_start(3));
     e.view_mut().view_top = 3;
     e.push_jump();
@@ -149,7 +150,7 @@ fn changed_files_clamp_restored_jump_records() {
     std::fs::write(&path, "x\n").unwrap();
 
     let mut restored = Editor::new(Buffer::from_text(""));
-    restored.cwd = dir.path().to_owned();
+    restored.world.cwd = dir.path().to_owned();
     session.restore(&mut restored).unwrap();
     let record = &restored.view().jumps.entries[1];
     assert_eq!(record.offset, restored.buf().len_bytes());
@@ -166,8 +167,8 @@ fn quit_all_persists_every_buffer_and_the_complete_jump_history() {
     std::fs::write(&a, "a0\na1\n").unwrap();
     std::fs::write(&b, "b0\nb1\n").unwrap();
     let mut e = Editor::new(crate::editor::test_support::open_buffer(&a).unwrap());
-    e.cwd = root.to_owned();
-    e.state_dir = Some(root.join("state"));
+    e.world.cwd = root.to_owned();
+    e.world.state_dir = Some(root.join("state"));
     e.open_fixture(&b).unwrap();
     e.feed_text("G");
     e.quit_all(false);
@@ -175,8 +176,8 @@ fn quit_all_persists_every_buffer_and_the_complete_jump_history() {
 
     let session = load(
         e.files.filesystem.local().as_port(),
-        e.state_dir.as_deref(),
-        &e.cwd,
+        e.world.state_dir.as_deref(),
+        &e.world.cwd,
     )
     .unwrap()
     .expect("quit-all captured a session");
@@ -191,8 +192,8 @@ fn quit_all_persists_every_buffer_and_the_complete_jump_history() {
 fn empty_or_readonly_never_persist() {
     let dir = tempfile::tempdir().unwrap();
     let mut e = Editor::new(Buffer::from_text(""));
-    e.cwd = dir.path().to_path_buf();
-    e.state_dir = Some(dir.path().join("state"));
+    e.world.cwd = dir.path().to_path_buf();
+    e.world.state_dir = Some(dir.path().join("state"));
     save(&e);
     assert!(!dir.path().join("state").exists());
     let path = dir.path().join("a");
@@ -200,7 +201,7 @@ fn empty_or_readonly_never_persist() {
     let mut buf = crate::editor::test_support::open_buffer(path).unwrap();
     buf.readonly = true;
     let mut e = Editor::new(buf);
-    e.state_dir = Some(dir.path().join("state"));
+    e.world.state_dir = Some(dir.path().join("state"));
     save(&e);
     assert!(!dir.path().join("state").exists());
 }
@@ -211,16 +212,16 @@ fn undo_history_crosses_when_disk_matches() {
     let root = dir.path();
     std::fs::write(root.join("a.rs"), "fn a() {}\n").unwrap();
     let mut e = Editor::new(crate::editor::test_support::open_buffer(root.join("a.rs")).unwrap());
-    e.cwd = root.to_path_buf();
-    e.state_dir = Some(root.join("state"));
+    e.world.cwd = root.to_path_buf();
+    e.world.state_dir = Some(root.join("state"));
     e.feed_text("o// note");
     e.feed(strop_core::frontend_input::Key::Esc);
     e.feed_text(":w\r");
     e.wait_io().unwrap();
     save(&e);
     let mut e2 = Editor::new(Buffer::from_text(""));
-    e2.cwd = root.to_path_buf();
-    e2.state_dir = Some(root.join("state"));
+    e2.world.cwd = root.to_path_buf();
+    e2.world.state_dir = Some(root.join("state"));
     assert!(restore(&mut e2).unwrap());
     assert!(
         e2.buf().text().to_string().contains("// note"),
@@ -260,10 +261,10 @@ fn failed_restore_leaves_live_state_untouched() {
     });
     let mut live = Editor::new(Buffer::from_text("keep me"));
     let id = live.current();
-    let generation = live.generation;
+    let generation = live.world.generation;
     assert!(session.restore(&mut live).is_err());
     assert_eq!(live.current(), id);
-    assert_eq!(live.generation, generation);
+    assert_eq!(live.world.generation, generation);
     assert_eq!(live.buf().text().to_string(), "keep me");
 }
 
@@ -283,8 +284,8 @@ fn native_paths_roundtrip_without_loss() {
     std::fs::write(&path, "native\n").unwrap();
     std::fs::write(dir.path().join("\u{fffd}.rs"), "wrong alias\n").unwrap();
     let mut e = Editor::new(crate::editor::test_support::open_buffer(&path).unwrap());
-    e.cwd = dir.path().to_owned();
-    e.state_dir = Some(dir.path().join("state"));
+    e.world.cwd = dir.path().to_owned();
+    e.world.state_dir = Some(dir.path().join("state"));
     let request = capture_save(&e).unwrap();
     let fs = e.files.filesystem.local().clone();
     drop(e);
@@ -293,13 +294,13 @@ fn native_paths_roundtrip_without_loss() {
         .unwrap()
         .unwrap();
     let mut live = Editor::new(Buffer::from_text(""));
-    live.cwd = dir.path().to_owned();
-    live.state_dir = Some(dir.path().join("state"));
+    live.world.cwd = dir.path().to_owned();
+    live.world.state_dir = Some(dir.path().join("state"));
     assert!(restore(&mut live).unwrap());
     assert_eq!(live.buf().path.as_deref(), Some(path.as_path()));
     assert_eq!(live.buf().text().to_string(), "native\n");
     use std::os::unix::fs::PermissionsExt;
-    let target = session_path(live.state_dir.as_deref(), &live.cwd).unwrap();
+    let target = session_path(live.world.state_dir.as_deref(), &live.world.cwd).unwrap();
     assert_eq!(
         std::fs::metadata(target).unwrap().permissions().mode() & 0o777,
         0o600
@@ -408,7 +409,7 @@ fn cd_saves_the_session_under_the_new_root() {
         crate::editor::test_support::open_buffer(one.join("a.rs")).unwrap(),
         one.clone(),
     );
-    e.state_dir = Some(state.clone());
+    e.world.state_dir = Some(state.clone());
     let old = session_path(Some(&state), &one).unwrap();
     let new = session_path(Some(&state), &two).unwrap();
     assert_eq!(capture_save(&e).unwrap().path, old);
@@ -422,7 +423,7 @@ fn cd_saves_the_session_under_the_new_root() {
     assert!(new.exists());
     // and a session started in the new root finds the buffer
     let mut restarted = Editor::new_in(Buffer::from_text(""), two);
-    restarted.state_dir = Some(state);
+    restarted.world.state_dir = Some(state);
     assert!(restore(&mut restarted).unwrap());
     assert_eq!(
         restarted.buf().path.as_deref(),
@@ -438,15 +439,15 @@ fn restore_refuses_a_buffer_path_that_became_a_device() {
     let root = dir.path();
     std::fs::write(root.join("a.rs"), "fn a() {}\n").unwrap();
     let mut e = Editor::new(crate::editor::test_support::open_buffer(root.join("a.rs")).unwrap());
-    e.cwd = root.to_path_buf();
-    e.state_dir = Some(root.join("state"));
+    e.world.cwd = root.to_path_buf();
+    e.world.state_dir = Some(root.join("state"));
     e.feed_text("x");
     save(&e);
     std::fs::remove_file(root.join("a.rs")).unwrap();
     std::os::unix::fs::symlink("/dev/zero", root.join("a.rs")).unwrap();
     let mut e2 = Editor::new(Buffer::from_text(""));
-    e2.cwd = root.to_path_buf();
-    e2.state_dir = Some(root.join("state"));
+    e2.world.cwd = root.to_path_buf();
+    e2.world.state_dir = Some(root.join("state"));
     let error = restore(&mut e2).expect_err("a device is not restored");
     assert!(
         error
@@ -486,8 +487,8 @@ fn a_session_file_leads_with_its_version_and_an_unversioned_one_still_loads() {
     let root = dir.path();
     std::fs::write(root.join("a.txt"), "one\n").unwrap();
     let mut e = Editor::new(crate::editor::test_support::open_buffer(root.join("a.txt")).unwrap());
-    e.cwd = root.to_path_buf();
-    e.state_dir = Some(root.join("state"));
+    e.world.cwd = root.to_path_buf();
+    e.world.state_dir = Some(root.join("state"));
     save(&e);
     let path = session_path(Some(&root.join("state")), root).unwrap();
     assert_eq!(front(&path), "{\"version\":1,");
@@ -519,8 +520,8 @@ fn a_session_from_a_newer_strop_is_read_by_nothing_and_replaced_by_nothing() {
         &load(fs.as_port(), Some(&state), root).unwrap_err()
     ));
     let mut e = Editor::new(crate::editor::test_support::open_buffer(root.join("a.txt")).unwrap());
-    e.cwd = root.to_path_buf();
-    e.state_dir = Some(state.clone());
+    e.world.cwd = root.to_path_buf();
+    e.world.state_dir = Some(state.clone());
     assert!(is_newer(
         &capture_save(&e).unwrap().persist(fs.as_port()).unwrap_err()
     ));
@@ -537,8 +538,8 @@ fn a_session_whose_file_changed_drops_its_undo_history_and_says_so() {
     let root = dir.path();
     std::fs::write(root.join("a.rs"), "fn a() {}\n").unwrap();
     let mut e = Editor::new(crate::editor::test_support::open_buffer(root.join("a.rs")).unwrap());
-    e.cwd = root.to_path_buf();
-    e.state_dir = Some(root.join("state"));
+    e.world.cwd = root.to_path_buf();
+    e.world.state_dir = Some(root.join("state"));
     e.feed_text("o// note");
     e.feed(strop_core::frontend_input::Key::Esc);
     e.feed_text(":w\r");
@@ -546,13 +547,13 @@ fn a_session_whose_file_changed_drops_its_undo_history_and_says_so() {
     save(&e);
     std::fs::write(root.join("a.rs"), "fn a() {}\n// changed elsewhere\n").unwrap();
     let mut e2 = Editor::new(Buffer::from_text(""));
-    e2.cwd = root.to_path_buf();
-    e2.state_dir = Some(root.join("state"));
+    e2.world.cwd = root.to_path_buf();
+    e2.world.state_dir = Some(root.join("state"));
     assert!(restore(&mut e2).unwrap());
     assert!(
-        e2.message.contains("undo history dropped"),
+        e2.world.message.contains("undo history dropped"),
         "{}",
-        e2.message
+        e2.world.message
     );
     e2.feed_text("u");
     assert!(
@@ -660,11 +661,12 @@ fn hidden_buffer_place_survives_a_session_and_clamps_to_changed_disk_text() {
     std::fs::write(&a, "first\nsecond\nthird\nfourth\n").unwrap();
     std::fs::write(&b, "other\n").unwrap();
     let mut e = Editor::new(crate::editor::test_support::open_buffer(&a).unwrap());
-    e.cwd = root.to_owned();
-    e.state_dir = Some(root.join("state"));
+    e.world.cwd = root.to_owned();
+    e.world.state_dir = Some(root.join("state"));
     e.feed_text("4Glll");
     e.view_mut().view_top = 2;
     let other = e
+        .world
         .docs
         .try_insert(Document::new(
             crate::editor::test_support::open_buffer(&b).unwrap(),
@@ -677,8 +679,8 @@ fn hidden_buffer_place_survives_a_session_and_clamps_to_changed_disk_text() {
             std::fs::write(&a, text).unwrap();
         }
         let mut restored = Editor::new(Buffer::from_text(""));
-        restored.cwd = root.to_owned();
-        restored.state_dir = e.state_dir.clone();
+        restored.world.cwd = root.to_owned();
+        restored.world.state_dir = e.world.state_dir.clone();
         assert!(restore(&mut restored).unwrap());
         assert_eq!(restored.buf().path.as_ref(), Some(&b));
         restored.feed_text("<c-^>");
@@ -696,8 +698,8 @@ fn old_session_without_revision_timestamps_loads_cleanly_with_none() {
     let file = root.join("a.rs");
     std::fs::write(&file, "fn a() {}\n").unwrap();
     let mut e = Editor::new(crate::editor::test_support::open_buffer(&file).unwrap());
-    e.cwd = root.to_path_buf();
-    e.state_dir = Some(root.join("state"));
+    e.world.cwd = root.to_path_buf();
+    e.world.state_dir = Some(root.join("state"));
     let mut tick = e.tape().now();
     tick.unix_seconds = 1_700_000_500;
     e.tape().set_tick(tick).unwrap();
@@ -708,7 +710,7 @@ fn old_session_without_revision_timestamps_loads_cleanly_with_none() {
     save(&e);
 
     // Strip `at` from persisted revisions to match a pre-#1067 session file.
-    let path = session_path(e.state_dir.as_deref(), root).unwrap();
+    let path = session_path(e.world.state_dir.as_deref(), root).unwrap();
     let mut json: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
     for rev in json["buffers"][0]["undo"]["revisions"]
@@ -720,8 +722,8 @@ fn old_session_without_revision_timestamps_loads_cleanly_with_none() {
     std::fs::write(&path, serde_json::to_vec(&json).unwrap()).unwrap();
 
     let mut restored = Editor::new(Buffer::from_text(""));
-    restored.cwd = root.to_path_buf();
-    restored.state_dir = Some(root.join("state"));
+    restored.world.cwd = root.to_path_buf();
+    restored.world.state_dir = Some(root.join("state"));
     assert!(restore(&mut restored).unwrap());
     let rows = restored.buf().history().tree_rows(restored.buf().text());
     assert_eq!(rows.len(), 1);
@@ -740,7 +742,7 @@ fn undo_hash_does_not_depend_on_revision_timestamps() {
         let file = dir.path().join("a.rs");
         std::fs::write(&file, "fn a() {}\n").unwrap();
         let mut e = Editor::new(crate::editor::test_support::open_buffer(&file).unwrap());
-        e.cwd = dir.path().to_path_buf();
+        e.world.cwd = dir.path().to_path_buf();
         let mut tick = e.tape().now();
         tick.unix_seconds = unix_seconds;
         e.tape().set_tick(tick).unwrap();

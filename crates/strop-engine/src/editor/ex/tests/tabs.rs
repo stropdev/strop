@@ -31,7 +31,7 @@ fn tabnew_opens_an_empty_buffer_after_this_tab_page() {
     e.feed_text(":tabfirst<cr>:tabnew<cr>");
     assert_eq!(order(&e), ["t1", "", "t2", "t3"]);
     assert_eq!(current(&e), 1);
-    assert_eq!(e.docs.len(), 4);
+    assert_eq!(e.world.docs.len(), 4);
     e.feed_text(":tabe<cr>");
     assert_eq!(current(&e), 2, ":tabe is :tabedit, the same command");
 }
@@ -41,14 +41,14 @@ fn tab_split_shows_this_buffer_alone_with_its_cursor() {
     let mut e = editor("one\ntwo\nthree\n");
     e.feed_text(":vs<cr>jj:tab split<cr>");
     assert_eq!(count(&e), 2);
-    assert_eq!(e.panes.len(), 1);
+    assert_eq!(e.world.panes.len(), 1);
     assert_eq!(e.buf().line_of(e.head()), 2, "the cursor came along");
-    assert_eq!(e.docs.len(), 1, "the same buffer");
+    assert_eq!(e.world.docs.len(), 1, "the same buffer");
     // the zoom loop: `:q` closes the tab page and the split is back
     e.feed_text(":q<cr>");
     assert_eq!(count(&e), 1);
-    assert_eq!(e.panes.len(), 2);
-    assert_eq!(e.docs.len(), 1);
+    assert_eq!(e.world.panes.len(), 2);
+    assert_eq!(e.world.docs.len(), 1);
     e.feed_text(":tab sp<cr>:tab new<cr>");
     assert_eq!(count(&e), 3);
     assert_eq!(e.buf().len_bytes(), 0, ":tab new is :tabnew");
@@ -103,7 +103,7 @@ fn tabclose_closes_this_or_tab_page_n_and_never_the_last() {
     assert_eq!(current(&e), 1, "the new last");
     e.feed_text(":tabclose 1<cr>");
     assert_eq!(order(&e), ["t3"]);
-    assert_eq!(e.docs.len(), 4, "its buffers stay open");
+    assert_eq!(e.world.docs.len(), 4, "its buffers stay open");
     e.feed_text(":tabc!<cr>");
     assert_eq!(e.message(), "cannot close the last tab");
     e.feed_text(":tabc 7<cr>");
@@ -115,7 +115,7 @@ fn tabonly_keeps_this_tab_page_and_its_splits() {
     let mut e = tabs(3);
     e.feed_text(":vs<cr>:tabo!<cr>");
     assert_eq!(order(&e), ["t3"]);
-    assert_eq!(e.panes.len(), 2);
+    assert_eq!(e.world.panes.len(), 2);
     e.feed_text(":tabo 2<cr>");
     assert_eq!(e.message(), "trailing characters: 2");
 }
@@ -198,7 +198,7 @@ fn q_on_a_tab_pages_only_pane_closes_the_tab_page() {
     let mut e = editor("x\n");
     e.feed_text(":tab split<cr>:q<cr>");
     assert_eq!(count(&e), 1);
-    assert!(!e.should_quit);
+    assert!(!e.world.should_quit);
     e.feed_text(":tab split<cr>:close<cr>");
     assert_eq!(count(&e), 1);
     e.feed_text(":close<cr>");
@@ -207,7 +207,7 @@ fn q_on_a_tab_pages_only_pane_closes_the_tab_page() {
     assert_eq!(count(&e), 1);
     // with one tab page `:q` closes the buffer, as before
     e.feed_text(":q<cr>");
-    assert!(e.should_quit);
+    assert!(e.world.should_quit);
 }
 
 #[test]

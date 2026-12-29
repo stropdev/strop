@@ -132,6 +132,7 @@ impl ChangeProposal {
         } else if self.plan.documents.is_empty() {
             Some("nothing left to apply in this review")
         } else if editor
+            .world
             .docs
             .get(self.buffer)
             .is_none_or(|doc| doc.buf().revision() != self.view_revision)
@@ -171,23 +172,23 @@ impl Editor {
             return;
         }
         if self.is_filesystem_report(self.current()) {
-            self.message = "already applied; q returns to the folder".into();
+            self.world.message = "already applied; q returns to the folder".into();
             return;
         }
         let Some(mut proposal) = self.collect.review.pending.take() else {
-            self.message = "no review to apply".into();
+            self.world.message = "no review to apply".into();
             return;
         };
         if let Some(refusal) = proposal.refusal(self) {
             self.collect.review.pending = Some(proposal);
-            self.message = refusal.into();
+            self.world.message = refusal.into();
             return;
         }
         let producer = proposal.plan.producer.label();
         let known = proposal.plan.refused.len();
         let mut kept = Vec::new();
         for target in std::mem::take(&mut proposal.plan.documents) {
-            let reason = match self.docs.get(target.document) {
+            let reason = match self.world.docs.get(target.document) {
                 None => Some("closed since the review".to_owned()),
                 Some(doc)
                     if proposal.search.is_some()
@@ -209,6 +210,7 @@ impl Editor {
                 Some(reason) => proposal.plan.refused.push((target.location, reason)),
                 None => {
                     if let Some(position) = self
+                        .world
                         .docs
                         .get(target.document)
                         .and_then(|doc| doc.buf().history().committed_position())
@@ -243,7 +245,7 @@ impl Editor {
         self.review_name_refusals(buffer, &fresh, known > 0);
         self.review_heading(buffer, &heading, next, refused > 0);
         if count == 0 {
-            self.message = heading;
+            self.world.message = heading;
             return;
         }
         if let Some(proposal) = self.collect.review.pending.take_if(|p| p.search.is_some()) {
@@ -252,7 +254,7 @@ impl Editor {
         }
         self.write_documents(producer, changed, Some(buffer));
         if self.review_write_pending(buffer) {
-            self.message = heading;
+            self.world.message = heading;
         }
     }
 
@@ -302,17 +304,17 @@ impl Editor {
     /// the apply left it, write it again, and name every one it could not.
     pub(crate) fn review_revert(&mut self) {
         let Some(mut proposal) = self.collect.review.pending.take() else {
-            self.message = "no review here".into();
+            self.world.message = "no review here".into();
             return;
         };
         if proposal.applied.is_empty() {
             self.collect.review.pending = Some(proposal);
-            self.message = "nothing applied to revert — Enter applies and writes".into();
+            self.world.message = "nothing applied to revert — Enter applies and writes".into();
             return;
         }
         if self.review_write_pending(proposal.buffer) {
             self.collect.review.pending = Some(proposal);
-            self.message = "the files are still being written; u again when they land".into();
+            self.world.message = "the files are still being written; u again when they land".into();
             return;
         }
         let producer = proposal.plan.producer.label();
@@ -320,9 +322,9 @@ impl Editor {
         let mut rewrite = Vec::new();
         let mut kept = Vec::new();
         for applied in std::mem::take(&mut proposal.applied) {
-            let state = self.docs.get(applied.document).map(|doc| {
+            let state = self.world.docs.get(applied.document).map(|doc| {
                 (
-                    doc.label(&self.cwd).into_owned(),
+                    doc.label(&self.world.cwd).into_owned(),
                     doc.buf().readonly,
                     doc.buf().history().committed_position() == Some(applied.position),
                 )
@@ -390,7 +392,7 @@ impl Editor {
         // The summary stands unless the files already landed with nothing
         // left to name.
         if !kept.is_empty() || !wrote || self.review_write_pending(buffer) {
-            self.message = message;
+            self.world.message = message;
         }
     }
 
@@ -414,7 +416,7 @@ impl Editor {
         {
             self.cancel_review_preparation();
             self.resume_search_after_review(stamp);
-            self.message = "replacement review cancelled; nothing applied".into();
+            self.world.message = "replacement review cancelled; nothing applied".into();
             return;
         }
         let Some(proposal) = self
@@ -423,7 +425,7 @@ impl Editor {
             .pending
             .take_if(|proposal| proposal.applied.is_empty())
         else {
-            self.message = "no review to cancel".into();
+            self.world.message = "no review to cancel".into();
             return;
         };
         if proposal.buffer == self.current() {
@@ -444,7 +446,7 @@ impl Editor {
         {
             return;
         }
-        self.message = format!(
+        self.world.message = format!(
             "{}: review cancelled — nothing applied",
             proposal.plan.producer.label()
         );

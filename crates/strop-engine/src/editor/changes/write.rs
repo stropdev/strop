@@ -33,14 +33,14 @@ impl Editor {
             label: label.to_owned(),
             pending: HashMap::with_capacity(count),
             written: Vec::new(),
-            focus: self.focus_epoch,
+            focus: self.world.focus_epoch,
             failed: Vec::new(),
             review,
         };
         for document in documents {
-            let name = self.docs.get(document).map_or_else(
+            let name = self.world.docs.get(document).map_or_else(
                 || "a closed buffer".to_owned(),
-                |doc| doc.label(&self.cwd).into_owned(),
+                |doc| doc.label(&self.world.cwd).into_owned(),
             );
             match self.admit_document_save(document, None, false, false) {
                 Ok(Some(request)) => {
@@ -56,7 +56,7 @@ impl Editor {
             self.report_batch_write(batch);
         } else {
             self.collect.changes.writes.push(batch);
-            self.message = format!("{label}: writing {count} file(s)");
+            self.world.message = format!("{label}: writing {count} file(s)");
         }
     }
 
@@ -98,7 +98,7 @@ impl Editor {
     fn report_batch_write(&mut self, mut batch: BatchWrite) {
         batch.written.sort();
         let wrote = batch.written.len();
-        self.message = match batch.failed.as_slice() {
+        self.world.message = match batch.failed.as_slice() {
             [] => format!("{}: wrote {wrote} file(s)", batch.label),
             failed => format!(
                 "{}: wrote {} file(s); could not write {}",

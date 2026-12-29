@@ -23,6 +23,7 @@ fn action(editor: &mut Editor, name: &str) {
 
 fn file(editor: &Editor, name: &str) -> DocumentId {
     editor
+        .world
         .docs
         .iter()
         .find_map(|(id, doc)| {

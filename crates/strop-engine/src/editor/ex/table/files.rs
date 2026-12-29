@@ -163,7 +163,7 @@ pub(super) const ROWS: &[ExCommand] = &[
         ":pw[d]",
         "show the project root (Files, Search)",
         |e, _| {
-            e.message = e.cwd.display().to_string();
+            e.world.message = e.world.cwd.display().to_string();
             Ok(())
         },
     ),

@@ -98,14 +98,14 @@ fn bd_deletes_another_buffer_in_place_and_numbers_stay_put() {
     e.feed_text("$");
     let head = e.head();
     e.feed_text(":bd 2<cr>");
-    assert!(e.docs.get(b).is_none());
+    assert!(e.world.docs.get(b).is_none());
     assert_eq!(e.current(), a);
     assert_eq!(e.head(), head, "the window did not move");
     // the third buffer is still number 3
     e.feed_text(":b 3<cr>");
     assert_eq!(e.current(), c);
     e.feed_text(":bd<cr>");
-    assert!(e.docs.get(c).is_none());
+    assert!(e.world.docs.get(c).is_none());
     assert_eq!(e.current(), a);
 }
 
@@ -130,7 +130,7 @@ fn bd_keeps_a_modified_buffer_unless_forced() {
     // A :q! hint here would discard a.txt, not the refused b.txt.
     assert_warning(&e, "b.txt has unsaved changes.", &[(":ls", "buffers")]);
     e.feed_text(":bd! 2<cr>");
-    assert!(e.docs.get(b).is_none());
+    assert!(e.world.docs.get(b).is_none());
     assert_eq!(e.current(), a);
 }
 
@@ -152,7 +152,7 @@ fn quit_names_only_the_buffer_it_would_release() {
     assert_eq!(e.current(), c);
     assert_eq!(text(&e), "amma\n");
     e.feed_text(":q!<cr>");
-    assert!(e.docs.get(c).is_none());
+    assert!(e.world.docs.get(c).is_none());
     assert_eq!(e.doc(a).buf().text(), "lpha\n");
 }
 
@@ -372,21 +372,25 @@ fn x_and_up_write_only_a_modified_buffer() {
     e.feed_text(":b c.txt<cr>:up<cr>");
     e.wait_io().unwrap();
     assert_eq!(std::fs::read_to_string(&path).unwrap(), "ext\n");
-    assert!(e.docs.len() > 1, ":up does not close");
-    let before = e.docs.len();
+    assert!(e.world.docs.len() > 1, ":up does not close");
+    let before = e.world.docs.len();
     e.feed_text(":x<cr>");
     e.wait_io().unwrap();
-    assert_eq!(e.docs.len(), before - 1, ":x on a clean buffer closes it");
+    assert_eq!(
+        e.world.docs.len(),
+        before - 1,
+        ":x on a clean buffer closes it"
+    );
 }
 
 #[test]
 fn new_buffers_and_window_commands() {
     let (mut e, [a, _, _]) = three_buffers();
     e.feed_text(":vnew<cr>");
-    assert_eq!(e.panes.len(), 2);
+    assert_eq!(e.world.panes.len(), 2);
     assert_ne!(e.current(), a);
     e.feed_text(":b 1<cr>:only<cr>");
-    assert_eq!(e.panes.len(), 1);
+    assert_eq!(e.world.panes.len(), 1);
     assert_eq!(e.current(), a);
     e.feed_text(":close<cr>");
     assert_eq!(e.message(), "cannot close the last window");

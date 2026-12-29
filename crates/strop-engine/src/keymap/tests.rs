@@ -204,12 +204,12 @@ fn visual_which_key_matches_visual_dispatch() {
             // a refusal may come at any key of the sequence
             let refused = typed.chars().any(|key| {
                 e.feed_text(&key.to_string());
-                refusals.iter().any(|r| e.message.contains(r))
+                refusals.iter().any(|r| e.world.message.contains(r))
             });
             assert_eq!(
                 listed, !refused,
                 "{typed:?}: listed in Visual = {listed}, message {:?}",
-                e.message
+                e.world.message
             );
         }
     }
@@ -408,7 +408,7 @@ fn live_rows_dispatch_through_the_table() {
             }
             e.feed_text(&keys);
             assert!(
-                !e.message.starts_with("not an editor command"),
+                !e.world.message.starts_with("not an editor command"),
                 "{} (fed as {keys:?}) failed to dispatch — table drift",
                 b.keys
             );
@@ -449,9 +449,10 @@ fn missing_rows_do_not_dispatch() {
             if row.place == Where::Ex {
                 e.feed_text(&format!("{sequence}\r"));
                 assert!(
-                    e.message.starts_with("not an editor command") || e.message.contains("unknown"),
+                    e.world.message.starts_with("not an editor command")
+                        || e.world.message.contains("unknown"),
                     "{sequence}: {:?}",
-                    e.message
+                    e.world.message
                 );
             } else {
                 let (enter, mode) = match row.place {
@@ -463,7 +464,7 @@ fn missing_rows_do_not_dispatch() {
                 for key in notation_keys(sequence) {
                     e.feed(key);
                 }
-                assert_eq!(e.mode, mode, "{sequence} changed the mode");
+                assert_eq!(e.world.mode, mode, "{sequence} changed the mode");
                 assert!(
                     e.editing.walker.is_ground(),
                     "{sequence} left a command pending"

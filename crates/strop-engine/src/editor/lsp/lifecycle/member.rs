@@ -11,7 +11,7 @@ impl Editor {
         args: &attach::AttachArgs,
         document: Option<DocumentId>,
     ) -> Option<Request> {
-        if args.target != Filesystem::Local || !args.path.starts_with(&self.cwd) {
+        if args.target != Filesystem::Local || !args.path.starts_with(&self.world.cwd) {
             return None;
         }
         let attach = &mut self.lsp_state.attach;

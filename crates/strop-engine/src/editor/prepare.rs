@@ -83,6 +83,7 @@ impl Editor {
             // the diff itself runs on a worker.
             self.refresh_hunks();
             let placed = self
+                .world
                 .tabs
                 .layout
                 .place(super::tabs::pane_area(self, geometry));
@@ -92,6 +93,7 @@ impl Editor {
             // after the viewport settled. Paint reads the same windows
             // back as pure cache hits.
             let panes: Vec<PreparedPane> = self
+                .world
                 .panes
                 .iter()
                 .enumerate()
@@ -101,6 +103,7 @@ impl Editor {
                         id: pane.id,
                         doc: pane.doc,
                         revision: self
+                            .world
                             .docs
                             .get(pane.doc)
                             .map(|document| document.buf().revision())
@@ -110,7 +113,7 @@ impl Editor {
                         cursor: pane.sels.primary().head,
                         view_top: pane.view_top,
                         hscroll: pane.hscroll,
-                        overlays: index == self.active_pane,
+                        overlays: index == self.world.active_pane,
                         bounds: WindowBounds::Complete, // refreshed below
                     }
                 })
@@ -123,7 +126,7 @@ impl Editor {
             self.view.prepared = PreparedView {
                 generation: self.view.view_generation,
                 geometry,
-                active_pane: self.active_pane,
+                active_pane: self.world.active_pane,
                 panes,
                 dividers: placed.dividers,
                 picker,
@@ -157,10 +160,11 @@ impl Editor {
     /// top row for its non-editable chrome head line, shrinking text rows by one.
     fn pane_content_rect(&self, doc: DocumentId, rect: CellRect) -> CellRect {
         let has_head = self
+            .world
             .docs
             .get(doc)
             .is_some_and(|document| document.directory_metadata_ref().is_some())
-            || (self.panes.len() == 1 && self.shell_output_meta(doc).is_some());
+            || (self.world.panes.len() == 1 && self.shell_output_meta(doc).is_some());
         if has_head && rect.width > 0 && rect.height > 0 {
             CellRect {
                 y: rect.y.saturating_add(1),
@@ -180,28 +184,28 @@ impl Editor {
     fn adjust_active_viewport(&mut self, rects: &[CellRect]) -> bool {
         let mut settled = true;
         for (index, rect) in rects.iter().enumerate() {
-            let pane_doc = self.panes[index].doc;
+            let pane_doc = self.world.panes[index].doc;
             let content = self.pane_content_rect(pane_doc, *rect);
             // Every pane shares document revisions, but only the active
             // pane's cursor drives scrolling. Clamp inactive origins too:
             // a shared-document shrink must not leave a split pointing
             // past EOF until it happens to regain focus.
             if content.height != 0 {
-                if let Some(document) = self.docs.get(pane_doc) {
+                if let Some(document) = self.world.docs.get(pane_doc) {
                     let content_rows = document.buf().last_content_line().saturating_add(1);
-                    self.panes[index].view_top = strop_kernel::viewport::clamp_top(
-                        self.panes[index].view_top,
+                    self.world.panes[index].view_top = strop_kernel::viewport::clamp_top(
+                        self.world.panes[index].view_top,
                         usize::from(content.height),
                         content_rows,
                     );
                 }
             }
-            if index != self.active_pane {
+            if index != self.world.active_pane {
                 continue;
             }
             let h = usize::from(content.height);
             if h == 0 {
-                self.view_rows = 0;
+                self.world.view_rows = 0;
             } else {
                 self.scroll_to_cursor(h);
             }
@@ -227,7 +231,7 @@ impl Editor {
     /// identical windows from cache.
     fn admit_visible_work(&mut self, pane: &PreparedPane) {
         let rows = usize::from(pane.budget.height);
-        if rows == 0 || self.docs.get(pane.doc).is_none() {
+        if rows == 0 || self.world.docs.get(pane.doc).is_none() {
             return;
         }
         let buf = &self.doc(pane.doc).buf();
@@ -267,7 +271,11 @@ impl Editor {
             );
         }
         if pane.overlays {
-            let _ = self.pair_highlight(pane.doc, pane.cursor, matches!(self.mode, Mode::Insert));
+            let _ = self.pair_highlight(
+                pane.doc,
+                pane.cursor,
+                matches!(self.world.mode, Mode::Insert),
+            );
         }
     }
 
@@ -346,7 +354,7 @@ impl Editor {
     /// results can land without a stamp change, so bounds refresh on
     /// every preparation pass.
     fn pane_bounds(&self, pane: &PreparedPane) -> WindowBounds {
-        let Some(document) = self.docs.get(pane.doc) else {
+        let Some(document) = self.world.docs.get(pane.doc) else {
             return WindowBounds::Error;
         };
         if pane.is_stale(document.buf().revision()) {
@@ -402,16 +410,16 @@ impl Editor {
     fn view_stamp(&self, geometry: ViewGeometry) -> u64 {
         let mut stamp = std::collections::hash_map::DefaultHasher::new();
         (geometry.columns, geometry.rows).hash(&mut stamp);
-        self.panes.len().hash(&mut stamp);
-        self.tabs.layout.hash(&mut stamp);
-        (self.tabs.count(), super::tabs::current(self)).hash(&mut stamp);
-        self.active_pane.hash(&mut stamp);
-        self.focus_epoch.hash(&mut stamp);
-        usize::from(matches!(self.mode, Mode::Insert)).hash(&mut stamp);
-        self.config.tab_size.hash(&mut stamp);
-        for pane in &self.panes {
+        self.world.panes.len().hash(&mut stamp);
+        self.world.tabs.layout.hash(&mut stamp);
+        (self.world.tabs.count(), super::tabs::current(self)).hash(&mut stamp);
+        self.world.active_pane.hash(&mut stamp);
+        self.world.focus_epoch.hash(&mut stamp);
+        usize::from(matches!(self.world.mode, Mode::Insert)).hash(&mut stamp);
+        self.world.config.tab_size.hash(&mut stamp);
+        for pane in &self.world.panes {
             (pane.doc.index(), pane.doc.generation()).hash(&mut stamp);
-            let document = self.docs.get(pane.doc);
+            let document = self.world.docs.get(pane.doc);
             document
                 .map(|document| document.buf().revision().get())
                 .unwrap_or(u64::MAX)

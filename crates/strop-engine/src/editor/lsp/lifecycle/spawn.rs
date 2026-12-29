@@ -34,7 +34,7 @@ impl Editor {
         let place = match &target {
             Filesystem::Local => attach::DiscoverPlace::Local {
                 directory: directory.clone(),
-                cwd: self.cwd.clone(),
+                cwd: self.world.cwd.clone(),
                 git_workdir: self.git.context.as_ref().map(|g| g.workdir().to_path_buf()),
                 member,
             },
@@ -55,7 +55,7 @@ impl Editor {
             place,
             ext,
             language,
-            state_dir: self.state_dir.clone(),
+            state_dir: self.world.state_dir.clone(),
             xdg: self.scheduler.lsp_host.xdg_path(),
             path: self.host_path(),
             transport: self.lsp_state.attach.transport.clone(),

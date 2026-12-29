@@ -200,8 +200,8 @@ impl Editor {
     /// state directory all allow it; anything else is memory-only.
     pub(crate) fn recovery_persistent(&self) -> bool {
         self.files.recovery.policy == Policy::Automatic
-            && self.session_policy == crate::session::SessionPolicy::Automatic
-            && self.state_dir.is_some()
+            && self.world.session_policy == crate::session::SessionPolicy::Automatic
+            && self.world.state_dir.is_some()
     }
 
     pub(crate) fn recovery_memory_only(&self) -> bool {
@@ -238,7 +238,7 @@ impl Editor {
         // moved past its capture republishes; a captured draft that
         // closed or left eligibility (a confirmed save makes it clean)
         // retires from the next cohort.
-        for (id, doc) in self.docs.iter() {
+        for (id, doc) in self.world.docs.iter() {
             if self.recovery_doc_eligible(doc)
                 && !strop_core::cohortguard::capture_is_current(
                     self.files
@@ -253,7 +253,7 @@ impl Editor {
             }
         }
         self.files.recovery.captured.keys().any(|id| {
-            let doc = self.docs.get(*id);
+            let doc = self.world.docs.get(*id);
             strop_core::cohortguard::retained_is_stale(
                 doc.is_some(),
                 doc.is_some_and(|doc| self.recovery_doc_eligible(doc)),
@@ -328,7 +328,7 @@ impl Editor {
             .collect();
         let publication = Publication::Capture {
             cohort: self.files.recovery.cohort,
-            captured_ms: self.tape.now().unix_ms(),
+            captured_ms: self.world.tape.now().unix_ms(),
             workspace: self.recovery_workspace(),
             records,
         };
@@ -360,6 +360,7 @@ impl Editor {
             strop_core::cohortguard::next_cohort(self.files.recovery.cohort);
         let cohort = self.files.recovery.cohort;
         let eligible: Vec<(DocumentId, BufferRevision)> = self
+            .world
             .docs
             .iter()
             .filter(|(_, doc)| self.recovery_doc_eligible(doc))
@@ -368,7 +369,7 @@ impl Editor {
         let mut records = Vec::with_capacity(eligible.len());
         let mut captured = HashMap::with_capacity(eligible.len());
         for (id, revision) in eligible {
-            let Some(doc) = self.docs.get(id) else {
+            let Some(doc) = self.world.docs.get(id) else {
                 continue;
             };
             let origin = match &doc.source {
@@ -424,7 +425,7 @@ impl Editor {
         self.files.recovery.captured = captured;
         Publication::Capture {
             cohort,
-            captured_ms: self.tape.now().unix_ms(),
+            captured_ms: self.world.tape.now().unix_ms(),
             workspace: self.recovery_workspace(),
             records,
         }
@@ -434,13 +435,14 @@ impl Editor {
     /// reconnect/rebind is distinguishable from the checkpoint's world.
     fn recovery_workspace(&self) -> record::WorkspaceBinding {
         let incarnation = self
+            .world
             .workspaces
             .iter()
             .find(|(_, context)| context.filesystem == strop_core::workspace::Filesystem::Local)
             .map_or(0, |(_, context)| context.incarnation);
         record::WorkspaceBinding {
             filesystem: strop_core::workspace::Filesystem::Local,
-            root: Some(self.cwd.clone()),
+            root: Some(self.world.cwd.clone()),
             incarnation,
         }
     }
@@ -456,7 +458,7 @@ impl Editor {
     }
 
     fn start_recovery_publication(&mut self, publication: Publication) {
-        let Some(base) = self.state_dir.clone() else {
+        let Some(base) = self.world.state_dir.clone() else {
             return;
         };
         let issued = match self
@@ -465,13 +467,13 @@ impl Editor {
         {
             Ok(issued) => issued,
             Err(error) => {
-                self.message = error.message;
+                self.world.message = error.message;
                 return;
             }
         };
         let request = issued.id;
         self.files.recovery.in_flight = Some(request);
-        let path = store::checkpoint_path(&base, &self.cwd);
+        let path = store::checkpoint_path(&base, &self.world.cwd);
         let local = self.files.filesystem.local().clone();
         let tx = self.files.recovery.tx.clone();
         let job =
@@ -526,7 +528,7 @@ impl Editor {
             ticket: issued,
             job: crate::effect::Job::Engine(job),
         };
-        self.scheduler.launch(effect, &self.tape);
+        self.scheduler.launch(effect, &self.world.tape);
     }
 
     /// Recovery store reads: explicit surface/restore/discard requests.
@@ -541,7 +543,7 @@ impl Editor {
         if self.files.recovery.loading.is_some() {
             return;
         }
-        let Some(base) = self.state_dir.clone() else {
+        let Some(base) = self.world.state_dir.clone() else {
             self.finish_recovery_load(None);
             return;
         };
@@ -551,13 +553,13 @@ impl Editor {
         {
             Ok(issued) => issued,
             Err(error) => {
-                self.message = error.message;
+                self.world.message = error.message;
                 return;
             }
         };
         let request = issued.id;
         self.files.recovery.loading = Some(request);
-        let path = store::checkpoint_path(&base, &self.cwd);
+        let path = store::checkpoint_path(&base, &self.world.cwd);
         let local = self.files.filesystem.local().clone();
         let tx = self.files.recovery.tx.clone();
         let job = crate::effect::EngineJob::spawning(
@@ -591,7 +593,7 @@ impl Editor {
             ticket: issued,
             job: crate::effect::Job::Engine(job),
         };
-        self.scheduler.launch(effect, &self.tape);
+        self.scheduler.launch(effect, &self.world.tape);
     }
 
     /// The scheduler-channel completion (0056 AR04 §5): durable watermarks
@@ -632,7 +634,7 @@ impl Editor {
                     // A failed read must not replay a stale restore/discard
                     // intent against the next successful load.
                     self.files.recovery.intent = None;
-                    self.message = format!("recovery read failed: {}", failure.message);
+                    self.world.message = format!("recovery read failed: {}", failure.message);
                 }
                 _ => {}
             }
@@ -657,7 +659,7 @@ impl Editor {
                     self.files.recovery.announced = false;
                 } else if !self.files.recovery.announced {
                     self.files.recovery.announced = true;
-                    self.message =
+                    self.world.message =
                         "a draft exceeds the 16 MiB recovery limit — not durable (see :recover)"
                             .into();
                 }
@@ -680,7 +682,8 @@ impl Editor {
                 });
                 self.files.recovery.loaded = Some(*kept);
                 self.files.recovery.announced = false;
-                self.message = "discarded the recovery record — its draft bytes are gone".into();
+                self.world.message =
+                    "discarded the recovery record — its draft bytes are gone".into();
                 self.reopen_recovery_surface();
             }
             Outcome::Failed { failure, .. } => {
@@ -691,7 +694,7 @@ impl Editor {
                 self.files.recovery.captured = self.files.recovery.durable.clone();
                 if !self.files.recovery.announced {
                     self.files.recovery.announced = true;
-                    self.message = format!("draft checkpoint failed: {}", failure.message);
+                    self.world.message = format!("draft checkpoint failed: {}", failure.message);
                 }
             }
             _ => {}

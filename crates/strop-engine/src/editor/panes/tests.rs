@@ -14,18 +14,18 @@ fn vsplit_shares_buffer_and_navigates() {
     let mut e = Editor::new(crate::editor::test_support::open_buffer(a.to_str().unwrap()).unwrap());
     e.feed_text("j"); // line 2
     e.feed_text(":vs<cr>");
-    assert_eq!(e.panes.len(), 2);
-    assert_eq!(e.active_pane, 1);
+    assert_eq!(e.world.panes.len(), 2);
+    assert_eq!(e.world.active_pane, 1);
     // the new pane shows the same buffer from its own view
     e.feed_text("gg");
     // Space w 1 returns to the first pane — it kept its cursor
     e.feed_text(" w1");
-    assert_eq!(e.active_pane, 0);
+    assert_eq!(e.world.active_pane, 0);
     assert_eq!(e.buf().line_of(e.head()), 1, "pane 1 kept its own cursor");
     // :q closes the pane, buffer stays
     e.feed_text(":q<cr>");
-    assert_eq!(e.panes.len(), 1);
-    assert_eq!(e.docs.len(), 1);
+    assert_eq!(e.world.panes.len(), 1);
+    assert_eq!(e.world.docs.len(), 1);
 }
 
 #[test]
@@ -38,7 +38,7 @@ fn split_with_path_opens_other_file() {
     let mut e = Editor::new(crate::editor::test_support::open_buffer(a.to_str().unwrap()).unwrap());
     e.feed_text(&format!(":vs {}<cr>", b.display()));
     e.wait_io().unwrap();
-    assert_eq!(e.panes.len(), 2);
+    assert_eq!(e.world.panes.len(), 2);
     e.feed_text(" w1");
     assert_eq!(e.buf().path.as_deref(), Some(a.as_path()));
 }
@@ -47,10 +47,10 @@ fn split_with_path_opens_other_file() {
 fn space_w_focuses_panes_by_number() {
     let mut e = Editor::new(Buffer::from_text("alpha\nbeta\n"));
     e.feed_text(":vs<cr>");
-    assert_eq!(e.panes.len(), 2);
+    assert_eq!(e.world.panes.len(), 2);
     assert_eq!(outline(&e), r#"["row",[1,2]]"#);
     e.feed_text(":sp<cr>");
-    assert_eq!(e.panes.len(), 3);
+    assert_eq!(e.world.panes.len(), 3);
     assert_eq!(
         outline(&e),
         r#"["row",[1,["col",[2,3]]]]"#,
@@ -65,7 +65,7 @@ fn space_w_focuses_panes_by_number() {
     assert_eq!(e.active_pane(), 2);
     assert_eq!(e.message(), "no pane 9");
     e.feed_text(":q<cr>");
-    assert_eq!(e.panes.len(), 2);
+    assert_eq!(e.world.panes.len(), 2);
 }
 
 /// 0091 §7 (0.56.1 acceptance): every `ctrl-w {key}` either
@@ -87,11 +87,11 @@ fn every_ctrl_w_key_is_a_window_command_or_reports_unbound() {
         }
         let mut e = fresh();
         let before = (
-            e.panes.len(),
+            e.world.panes.len(),
             e.active_pane(),
             e.head(),
             e.buf().text().to_string(),
-            e.mode,
+            e.world.mode,
         );
         e.feed(Key::CtrlW);
         e.feed(Key::Char(key));
@@ -108,11 +108,11 @@ fn every_ctrl_w_key_is_a_window_command_or_reports_unbound() {
         } else {
             assert_eq!(e.message(), format!("ctrl-w {key} is not bound"));
             let after = (
-                e.panes.len(),
+                e.world.panes.len(),
                 e.active_pane(),
                 e.head(),
                 e.buf().text().to_string(),
-                e.mode,
+                e.world.mode,
             );
             assert_eq!(after, before, "ctrl-w {key} changed something");
         }
@@ -149,15 +149,15 @@ fn ctrl_w_commands_drive_the_pane_machinery() {
     window(&mut e, Key::Char('W'));
     assert_eq!(e.active_pane(), 0);
     window(&mut e, Key::Char('c'));
-    assert_eq!(e.panes.len(), 2);
+    assert_eq!(e.world.panes.len(), 2);
     window(&mut e, Key::Char('n'));
     assert_eq!(outline(&e), r#"["row",[["col",[1,2]],3]]"#);
     assert_eq!(e.active_pane(), 1, "n opens below the pane it split");
     assert_eq!(e.buf().text().to_string(), "", "n opens an empty buffer");
     window(&mut e, Key::Char('o'));
-    assert_eq!((e.panes.len(), e.active_pane()), (1, 0));
+    assert_eq!((e.world.panes.len(), e.active_pane()), (1, 0));
     window(&mut e, Key::Char('c'));
-    assert_eq!(e.panes.len(), 1);
+    assert_eq!(e.world.panes.len(), 1);
     assert_eq!(e.message(), "cannot close the last window");
     // ctrl-c cancels the prefix; the next key is an ordinary one
     e.feed(Key::CtrlW);

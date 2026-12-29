@@ -84,8 +84,8 @@ impl Editor {
         }
         self.files.directories.filters.remove(&request);
         let key = completion.ticket.key;
-        if self.finishing
-            || self.docs.get(key.document).is_none_or(|doc| {
+        if self.world.finishing
+            || self.world.docs.get(key.document).is_none_or(|doc| {
                 let source = doc.directory_metadata_ref();
                 let draft_reload = key.task == DirectoryTask::Reload
                     && key.draft.is_some()
@@ -98,7 +98,7 @@ impl Editor {
         {
             return;
         }
-        let focused = self.current() == key.document && self.focus_epoch == key.focus;
+        let focused = self.current() == key.document && self.world.focus_epoch == key.focus;
         match completion.outcome {
             Outcome::Success(opened) => {
                 let retained = self.doc(key.document).buf().is_dirty()
@@ -113,20 +113,21 @@ impl Editor {
                             )
                         });
                 if key.task == DirectoryTask::Reload && !retained {
-                    if let Some(doc) = self.docs.get_mut(key.document) {
+                    if let Some(doc) = self.world.docs.get_mut(key.document) {
                         doc.meta().mark_clean();
                     }
                 }
                 match self.publish_source_snapshot(key.document, opened.document) {
-                    Err(error) if focused => self.message = error.to_string(),
+                    Err(error) if focused => self.world.message = error.to_string(),
                     Ok(()) if retained && focused => {
-                        self.message = "reloaded; your pending changes are kept".into();
+                        self.world.message = "reloaded; your pending changes are kept".into();
                     }
                     _ => {}
                 }
             }
             Outcome::Failed { failure, .. } => {
                 if let Some(source) = self
+                    .world
                     .docs
                     .get_mut(key.document)
                     .and_then(|doc| doc.directory_metadata_mut())
@@ -134,7 +135,7 @@ impl Editor {
                     source.stale = Some(failure.message.clone());
                 }
                 if focused {
-                    self.message = failure.message;
+                    self.world.message = failure.message;
                 }
             }
             Outcome::Cancelled(_) => {}

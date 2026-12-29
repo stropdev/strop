@@ -26,7 +26,7 @@ impl Editor {
         // find the pristine scratch (pathless, untouched) wherever it is
         // — the replacement exists by now, so len() is no longer the
         // signal (0023: it must fire AFTER the insert so panes can rebind)
-        let scratch = self.docs.iter().find_map(|(id, d)| {
+        let scratch = self.world.docs.iter().find_map(|(id, d)| {
             let b = d.buf();
             (b.path.is_none()
                 && !b.is_dirty()
@@ -45,15 +45,20 @@ impl Editor {
         {
             self.cancel_cmdline();
         }
-        for pane in self.panes.iter_mut().chain(self.tabs.panes_mut()) {
+        for pane in self
+            .world
+            .panes
+            .iter_mut()
+            .chain(self.world.tabs.panes_mut())
+        {
             pane.forget(scratch);
             if pane.doc == scratch {
                 pane.doc = replacement;
             }
         }
         self.lsp_close_document(scratch);
-        self.docs.remove(scratch);
-        self.mru.retain(|&x| x != scratch);
+        self.world.docs.remove(scratch);
+        self.world.mru.retain(|&x| x != scratch);
         if self.view().doc == scratch {
             self.view_mut().doc = replacement;
         }
@@ -66,7 +71,12 @@ impl Editor {
     /// already moved every pane off it — except `close_buffer`, which
     /// rebinds the panes from the returned record.
     pub(crate) fn release_document(&mut self, closed: DocumentId) -> Released {
-        for pane in self.panes.iter_mut().chain(self.tabs.panes_mut()) {
+        for pane in self
+            .world
+            .panes
+            .iter_mut()
+            .chain(self.world.tabs.panes_mut())
+        {
             pane.forget(closed);
         }
         self.retain_file_jumps(closed);
@@ -93,11 +103,12 @@ impl Editor {
         let review = self.collect.review.forget(closed);
         self.filesystem_forget_view(closed);
         let return_to = self
+            .world
             .docs
             .remove(closed)
             .and_then(|document| document.return_point().cloned());
-        self.mru.retain(|&x| x != closed);
-        self.generation += 1; // document set changed: old jobs are stale (0011 §2)
+        self.world.mru.retain(|&x| x != closed);
+        self.world.generation += 1; // document set changed: old jobs are stale (0011 §2)
         Released { return_to, review }
     }
 
@@ -114,8 +125,8 @@ impl Editor {
         intent: CloseIntent,
     ) -> bool {
         self.remember_directory_view();
-        if !force && self.docs.len() == 1 && self.files.filesystem.unconfirmed() > 0 {
-            self.message =
+        if !force && self.world.docs.len() == 1 && self.files.filesystem.unconfirmed() > 0 {
+            self.world.message =
                 "some file changes are still unconfirmed; wait for the check, or :q! to force"
                     .into();
             return false;
@@ -129,29 +140,35 @@ impl Editor {
         }
         self.cancel_cmdline();
         self.cancel_open(strop_core::worker::CancelReason::OwnerClosed);
-        if self.docs.len() == 1 {
+        if self.world.docs.len() == 1 {
             self.request_session_save();
         }
         let closed = self.current();
         self.remove_collection_source(closed);
         let released = self.release_document(closed);
-        if self.docs.is_empty() {
+        if self.world.docs.is_empty() {
             self.collect.build = None;
-            self.panes.clear();
-            self.active_pane = 0;
-            self.tabs = Default::default();
-            self.should_quit = true;
+            self.world.panes.clear();
+            self.world.active_pane = 0;
+            self.world.tabs = Default::default();
+            self.world.should_quit = true;
         } else {
-            let next = self.mru.first().copied().unwrap_or_else(|| {
-                self.docs
+            let next = self.world.mru.first().copied().unwrap_or_else(|| {
+                self.world
+                    .docs
                     .iter()
                     .next()
                     .map(|(id, _)| id)
                     .expect("docs non-empty")
             });
-            for pane in self.panes.iter_mut().chain(self.tabs.panes_mut()) {
+            for pane in self
+                .world
+                .panes
+                .iter_mut()
+                .chain(self.world.tabs.panes_mut())
+            {
                 if pane.doc == closed {
-                    pane.bind(next, self.docs.get(next));
+                    pane.bind(next, self.world.docs.get(next));
                 }
             }
             self.switch_to(next);
@@ -160,7 +177,7 @@ impl Editor {
             // document it opened from — by id, no index math (0011 §1)
             if let Some(ret) = released
                 .return_to
-                .filter(|ret| self.docs.get(ret.document).is_some())
+                .filter(|ret| self.world.docs.get(ret.document).is_some())
             {
                 self.jump_to(ret);
             } else if self.doc(next).directory_metadata_ref().is_some() {
@@ -168,10 +185,10 @@ impl Editor {
             }
         }
         self.lsp_retire_workspace_servers();
-        if let Some(review) = released.review.filter(|_| !self.should_quit) {
+        if let Some(review) = released.review.filter(|_| !self.world.should_quit) {
             self.review_closed(review);
         }
-        if view_only && !self.should_quit {
+        if view_only && !self.world.should_quit {
             // The landing above put a file on screen; it is kept. The
             // rest of what this collection loaded goes (0101 §6.1).
             crate::editor::collections::loans::release_unheld(self);
@@ -189,24 +206,24 @@ impl Editor {
         let mut pane = self.view().clone();
         self.switch_to(target);
         self.delete_buffer(force);
-        if self.should_quit || self.docs.get(pane.doc).is_none() {
+        if self.world.should_quit || self.world.docs.get(pane.doc).is_none() {
             return;
         }
-        let refused = self.docs.get(target).is_some();
-        let message = std::mem::take(&mut self.message);
+        let refused = self.world.docs.get(target).is_some();
+        let message = std::mem::take(&mut self.world.message);
         self.switch_to(pane.doc);
-        let active = self.active_pane;
+        let active = self.world.active_pane;
         if !refused {
             pane.forget(target);
             // Teardown attached closed-file coordinates to the live history.
             pane.jumps = std::mem::take(&mut self.view_mut().jumps);
         }
-        if let Some(slot) = self.panes.get_mut(active) {
+        if let Some(slot) = self.world.panes.get_mut(active) {
             *slot = pane;
         }
         if refused {
             // Say why, and leave the user looking at their own buffer.
-            self.message = message;
+            self.world.message = message;
         }
     }
 }

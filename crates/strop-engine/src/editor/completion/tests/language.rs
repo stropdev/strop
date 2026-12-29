@@ -29,7 +29,7 @@ pub(super) fn prepare(editor: &mut Editor, value: serde_json::Value) -> model::C
         crate::editor::lsp::state::Binding {
             server: stamp.server,
             path: editor.doc(source).buf().path.clone().unwrap(),
-            root: editor.cwd.clone(),
+            root: editor.world.cwd.clone(),
             language: "c".into(),
             target: strop_core::workspace::Filesystem::Local,
             revision: primary.revision,
@@ -88,7 +88,7 @@ pub(super) fn prepare(editor: &mut Editor, value: serde_json::Value) -> model::C
         preview: false,
     };
     editor.completion.session = Some(session);
-    editor.tape = std::rc::Rc::new(strop_core::trace::replay::Tape::fixture(
+    editor.world.tape = std::rc::Rc::new(strop_core::trace::replay::Tape::fixture(
         move |operation, _| match operation {
             "completion.accept.take" => Ok(serde_json::to_value(Some(&plan)).unwrap()),
             "completion.accept.prepare" => Ok(serde_json::json!({"Ok": null})),
@@ -150,7 +150,7 @@ fn the_commit_character_decision_binds_the_selected_items_characters() {
 #[test]
 fn selected_commit_character_applies_through_the_mailbox_before_inserting_once() {
     let (_directory, mut editor, source, events) = editing();
-    let tape = editor.tape.clone();
+    let tape = editor.world.tape.clone();
     let _ = prepare(
         &mut editor,
         serde_json::json!({
@@ -161,7 +161,7 @@ fn selected_commit_character_applies_through_the_mailbox_before_inserting_once()
     );
     // Keep the selected language item, but use the real native worker and
     // prepared-plan mailbox rather than the direct-apply fixture's tape.
-    editor.tape = tape;
+    editor.world.tape = tape;
     let (query, selection) = {
         let session = editor.completion.session.as_mut().unwrap();
         session.preparation = None;

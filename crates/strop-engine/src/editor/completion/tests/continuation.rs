@@ -21,13 +21,13 @@ fn trigger() -> (tempfile::TempDir, Editor, events::EventReceiver) {
         crate::editor::lsp::state::Binding {
             server,
             path: editor.buf().path.clone().unwrap(),
-            root: editor.cwd.clone(),
+            root: editor.world.cwd.clone(),
             language: "rust".into(),
             target: strop_core::workspace::Filesystem::Local,
             revision: editor.buf().revision(),
         },
     );
-    editor.tape = std::rc::Rc::new(strop_core::trace::replay::Tape::fixture(
+    editor.world.tape = std::rc::Rc::new(strop_core::trace::replay::Tape::fixture(
         move |operation, args| {
             Ok(match operation {
                 "completion.trigger" => json!(args[1] == "."),
@@ -362,7 +362,7 @@ fn a_late_duplicate_cannot_disown_an_applied_word_preview() {
     editor.feed(Key::Tab);
     let current = session(&editor);
     let plan = acceptance::word(&current.query.context, "push", 0).unwrap();
-    editor.tape = std::rc::Rc::new(strop_core::trace::replay::Tape::fixture(
+    editor.world.tape = std::rc::Rc::new(strop_core::trace::replay::Tape::fixture(
         move |operation, _| {
             Ok(match operation {
                 "completion.accept.take" => json!(Some(&plan)),

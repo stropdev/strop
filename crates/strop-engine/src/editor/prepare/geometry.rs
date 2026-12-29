@@ -85,7 +85,8 @@ impl Editor {
     /// one byte-to-cell step the caret, a pane's cursor cell and the
     /// horizontal reveal share. `None` while its line's layout is cold.
     pub(crate) fn text_cell(&self, doc: DocumentId, byte: usize) -> Option<DisplayColumn> {
-        self.docs
+        self.world
+            .docs
             .get(doc)?
             .buf()
             .try_cell_col_with_tab(byte, self.indentation_at(doc, byte).tab)

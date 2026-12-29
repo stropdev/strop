@@ -34,7 +34,7 @@ impl Editor {
     /// registration only — the diff itself runs on a worker against an
     /// immutable text snapshot.
     pub(crate) fn refresh_hunks(&mut self) {
-        if self.docs.is_empty() || self.finishing {
+        if self.world.docs.is_empty() || self.world.finishing {
             return;
         }
         let Some(context) = self.git.context.clone() else {
@@ -45,7 +45,7 @@ impl Editor {
             self.cancel_hunk_owner();
             return;
         }
-        let Some(document) = self.docs.get(doc) else {
+        let Some(document) = self.world.docs.get(doc) else {
             return;
         };
         let revision = document.buf().revision();
@@ -245,9 +245,9 @@ impl Editor {
             .pending_hunk
             .take_if(|p| p.request == request)?;
         (self.view_is_live()
-            && !self.docs.is_empty()
+            && !self.world.docs.is_empty()
             && self.current() == pending.document
-            && self.focus_epoch == pending.focus
+            && self.world.focus_epoch == pending.focus
             && self.head() == pending.head)
             .then_some(pending)
     }
@@ -319,7 +319,7 @@ impl Editor {
             revision: self.buf().revision(),
             rows,
         });
-        self.message = "waiting for the diff…".into();
+        self.world.message = "waiting for the diff…".into();
     }
 
     /// A hunk snapshot settled: finish the held request when it is for this
@@ -328,19 +328,19 @@ impl Editor {
         let Some(held) = self.git.work.held else {
             return;
         };
-        let same = !self.docs.is_empty()
+        let same = !self.world.docs.is_empty()
             && self.current() == held.document
             && self.buf().revision() == held.revision;
         if !same {
             self.git.work.held = None;
-            self.message = "buffer changed — line history dropped".into();
+            self.world.message = "buffer changed — line history dropped".into();
             return;
         }
         let lines = match self.head_lines(held.rows) {
             git_memory::HeadLines::Pending => return,
             git_memory::HeadLines::Refused(reason) => {
                 self.git.work.held = None;
-                self.message = reason;
+                self.world.message = reason;
                 return;
             }
             git_memory::HeadLines::Ready(lines) => lines,
@@ -384,7 +384,7 @@ impl Editor {
                 self.set_head(self.buf().line_start(line));
                 self.clamp_cursor();
             }
-            None => self.message = "no more hunks".into(),
+            None => self.world.message = "no more hunks".into(),
         }
     }
 

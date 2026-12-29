@@ -60,8 +60,12 @@ fn review_split_from_empty_scratch_retains_live_panes() {
     e.feed_text(&format!(":vs {}<cr>", path.display()));
     e.wait_io().unwrap();
     e.feed_text(" w1");
-    assert_eq!(e.panes.len(), 2);
-    assert!(e.panes.iter().all(|p| e.docs.get(p.doc).is_some()));
+    assert_eq!(e.world.panes.len(), 2);
+    assert!(e
+        .world
+        .panes
+        .iter()
+        .all(|p| e.world.docs.get(p.doc).is_some()));
 }
 
 #[test]
@@ -78,6 +82,7 @@ fn review_clipboard_reply_preserves_destination() {
     };
     e.clipboard.pending = Some((PUT, ticket.clone()));
     let second = e
+        .world
         .docs
         .try_insert(Document::scratch(Buffer::from_text("second\n")))
         .unwrap();
@@ -180,6 +185,7 @@ fn review_marks_map_in_two_documents_with_equal_history_depth() {
     e.feed_text("jgma");
     e.feed_text("ggOnew<esc>");
     let second = e
+        .world
         .docs
         .try_insert(Document::scratch(Buffer::from_text("b\nTARGET\n")))
         .unwrap();

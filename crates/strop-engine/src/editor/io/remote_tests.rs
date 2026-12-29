@@ -45,7 +45,7 @@ fn moving_focus_cancels_remote_navigation() {
     let stale = ticket(&editor);
     editor.split_document(true, editor.current());
     deliver(&mut editor, stale, "wrong pane\n");
-    assert_eq!(editor.panes.len(), 2);
+    assert_eq!(editor.world.panes.len(), 2);
     assert_eq!(editor.buf().text(), "origin\n");
     assert!(!editor.io_pending());
 }
@@ -71,16 +71,25 @@ fn refresh_preserves_split_positions_and_failure_keeps_old_text() {
         "new first\nneedle changed\nnew last\nmore\n",
     );
     assert_eq!(editor.buf().line_of(editor.head()), 2);
-    assert_eq!(editor.buf().line_of(editor.panes[0].sels.primary().head), 1);
-    assert!(editor.panes.iter().all(|pane| pane.doc == editor.current()));
+    assert_eq!(
+        editor
+            .buf()
+            .line_of(editor.world.panes[0].sels.primary().head),
+        1
+    );
+    assert!(editor
+        .world
+        .panes
+        .iter()
+        .all(|pane| pane.doc == editor.current()));
 }
 
 #[test]
 fn closing_the_only_remote_snapshot_quits_without_a_dead_current_document() {
     let mut editor = editor("");
     open(&mut editor, "log\n");
-    assert_eq!(editor.docs.len(), 1);
+    assert_eq!(editor.world.docs.len(), 1);
     editor.feed_text(":q<cr>");
-    assert!(editor.should_quit);
-    assert!(editor.docs.is_empty());
+    assert!(editor.world.should_quit);
+    assert!(editor.world.docs.is_empty());
 }

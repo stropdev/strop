@@ -85,10 +85,11 @@ impl Editor {
             .collect();
     }
     pub fn directory(&self) -> Option<&Directory> {
-        if self.docs.is_empty() {
+        if self.world.docs.is_empty() {
             return None;
         }
-        self.docs
+        self.world
+            .docs
             .get(self.current())
             .and_then(|doc| doc.directory_metadata_ref())
     }
@@ -144,10 +145,10 @@ impl Editor {
     }
     /// The muted readout for the active folder buffer.
     pub(crate) fn directory_summary(&self) -> Option<String> {
-        if self.docs.is_empty() {
+        if self.world.docs.is_empty() {
             return None;
         }
-        self.directory_summary_for(self.docs.get(self.current())?)
+        self.directory_summary_for(self.world.docs.get(self.current())?)
     }
     /// Pending-changes notice for the active folder draft, if any edits are waiting.
     pub(crate) fn folder_pending_notice(&self) -> Option<&super::feedback::Notice> {
@@ -158,11 +159,11 @@ impl Editor {
     /// absolute outside it or on another machine.
     pub(crate) fn folder_label(&self, location: &ResourceLocation) -> String {
         let mut label = match location.local_path() {
-            Some(path) if path == self.cwd => path.file_name().map_or_else(
+            Some(path) if path == self.world.cwd => path.file_name().map_or_else(
                 || "/".into(),
                 |name| strop_core::workspace::directory::display_path(name.as_ref()),
             ),
-            Some(path) => match path.strip_prefix(&self.cwd) {
+            Some(path) => match path.strip_prefix(&self.world.cwd) {
                 Ok(relative) => strop_core::workspace::directory::display_path(relative),
                 Err(_) => location.label(),
             },
@@ -209,6 +210,7 @@ impl Editor {
     }
     pub(crate) fn restore_directory_view(&mut self, document: DocumentId) {
         let Some(source) = self
+            .world
             .docs
             .get(document)
             .and_then(|doc| doc.directory_metadata_ref())
@@ -258,7 +260,7 @@ impl Editor {
             {
                 directory.location.clone()
             }
-            _ => ResourceLocation::local(self.cwd.clone()),
+            _ => ResourceLocation::local(self.world.cwd.clone()),
         }
     }
     /// Operand context is captured in the source namespace; no ambient chdir.
@@ -269,14 +271,14 @@ impl Editor {
         let source = self
             .navigation_source()
             .map_or(self.current(), |(source, _)| source);
-        if let Some(target) = self.doc(source).file_target(&self.cwd) {
+        if let Some(target) = self.doc(source).file_target(&self.world.cwd) {
             if let Some(location) = target.resource_location() {
                 if let Some(parent) = strop_core::fs::parent(&location) {
                     return parent;
                 }
             }
         }
-        ResourceLocation::local(self.cwd.clone())
+        ResourceLocation::local(self.world.cwd.clone())
     }
     pub(crate) fn directory_operand_from(
         mut context: ResourceLocation,
@@ -299,10 +301,10 @@ impl Editor {
                 .map_or(self.current(), |(source, _)| source);
             let parent = self
                 .doc(source)
-                .file_target(&self.cwd)
+                .file_target(&self.world.cwd)
                 .and_then(|target| target.resource_location())
                 .and_then(|location| strop_core::fs::parent(&location))
-                .unwrap_or_else(|| ResourceLocation::local(self.cwd.clone()));
+                .unwrap_or_else(|| ResourceLocation::local(self.world.cwd.clone()));
             FileTarget::from_location(&parent).map_err(|error| error.to_string())?
         };
         self.push_jump();
@@ -318,16 +320,16 @@ impl Editor {
             .map_or(self.current(), |(source, _)| source);
         let child = self
             .doc(source)
-            .file_target(&self.cwd)
+            .file_target(&self.world.cwd)
             .and_then(|target| target.resource_location());
         let Some(child) = child else {
             if let Err(error) = self.browse_directory("") {
-                self.message = error;
+                self.world.message = error;
             }
             return;
         };
         let Some(parent) = strop_core::fs::parent(&child) else {
-            self.message = "resource has no parent directory".into();
+            self.world.message = "resource has no parent directory".into();
             return;
         };
         match FileTarget::from_location(&parent) {
@@ -335,7 +337,7 @@ impl Editor {
                 self.push_jump();
                 self.request_target(target, OpenIntent::DirectoryParent { child });
             }
-            Err(error) => self.message = error.to_string(),
+            Err(error) => self.world.message = error.to_string(),
         }
     }
     pub(crate) fn refresh_directory(&mut self) -> bool {
@@ -344,7 +346,7 @@ impl Editor {
         };
         match FileTarget::from_location(&location) {
             Ok(target) => self.request_target(target, OpenIntent::Refresh),
-            Err(error) => self.message = error.to_string(),
+            Err(error) => self.world.message = error.to_string(),
         }
         true
     }
@@ -380,7 +382,7 @@ impl Editor {
                     .map(|entry| (source.location_of(entry), entry.observation.kind)),
             };
             let Some((location, kind)) = entry else {
-                self.message = if self.buf().line_start(line) == self.buf().line_end(line) {
+                self.world.message = if self.buf().line_start(line) == self.buf().line_end(line) {
                     "no entry on this line".into()
                 } else {
                     "not on disk yet; :w creates it".into()
@@ -399,23 +401,24 @@ impl Editor {
                 self.push_jump();
                 self.request_target(target, intent);
             }
-            Some(Err(error)) => self.message = error.to_string(),
-            None => self.message = "this folder has no parent".into(),
+            Some(Err(error)) => self.world.message = error.to_string(),
+            None => self.world.message = "this folder has no parent".into(),
         }
         true
     }
     /// `g.`: show or hide dotfiles in this folder.
     pub(crate) fn toggle_directory_hidden(&mut self) {
         if self.directory().is_none() {
-            self.message = "g. shows or hides dotfiles in a folder".into();
+            self.world.message = "g. shows or hides dotfiles in a folder".into();
             return;
         }
         if self.buf().is_dirty() {
-            self.message = "write (:w) or drop (:e!) the pending changes first".into();
+            self.world.message = "write (:w) or drop (:e!) the pending changes first".into();
             return;
         }
         let document = self.current();
         if let Some(source) = self
+            .world
             .docs
             .get_mut(document)
             .and_then(|doc| doc.directory_metadata_mut())
@@ -423,7 +426,7 @@ impl Editor {
             source.show_hidden = !source.show_hidden;
         }
         if let Err(error) = self.start_directory_task(document, DirectoryTask::Filter, None) {
-            self.message = error;
+            self.world.message = error;
         }
     }
 }

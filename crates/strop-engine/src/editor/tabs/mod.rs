@@ -6,9 +6,9 @@
 //!
 //! A parked pane is treated exactly as an inactive pane. Every site that
 //! follows a *document* (an edit maps its selections, a close rebinds it,
-//! terminal output moves its cursor) walks `self.panes` AND
-//! `self.tabs.panes_mut()`: a site added later that walks only
-//! `self.panes` by document leaves a parked pane on a dead document or a
+//! terminal output moves its cursor) walks `self.world.panes` AND
+//! `self.world.tabs.panes_mut()`: a site added later that walks only
+//! `self.world.panes` by document leaves a parked pane on a dead document or a
 //! stale offset. `Tabs::panes_mut` is the only way in.
 //!
 //! The functions below are the only code that changes which tab page is
@@ -26,25 +26,26 @@ pub(crate) use crate::world::tabs::{TabPage, TabSummary};
 
 /// Tab pages, the current one included.
 pub(crate) fn count(editor: &Editor) -> usize {
-    editor.tabs.count()
+    editor.world.tabs.count()
 }
 
 /// The current tab page, 0-based in tab order.
 pub fn current(editor: &Editor) -> usize {
-    editor.tabs.current
+    editor.world.tabs.current
 }
 
 /// The tab line's facts about tab page `index` (0-based); `None` past the
 /// last.
 pub(crate) fn summary(editor: &Editor, index: usize) -> Option<TabSummary> {
-    let (panes, active) = if index == editor.tabs.current {
-        (editor.panes.as_slice(), editor.active_pane)
+    let (panes, active) = if index == editor.world.tabs.current {
+        (editor.world.panes.as_slice(), editor.world.active_pane)
     } else {
-        let page = editor.tabs.parked_at(index)?;
+        let page = editor.world.tabs.parked_at(index)?;
         (page.panes.as_slice(), page.active_pane)
     };
     let unsaved = panes.iter().any(|pane| {
         editor
+            .world
             .docs
             .get(pane.doc)
             .is_some_and(|document| document.buf().is_dirty())
@@ -60,17 +61,18 @@ pub(crate) fn summary(editor: &Editor, index: usize) -> Option<TabSummary> {
 /// two or more tab pages. The callers of `Layout::place` start here; the
 /// layout and the kernel never see the tab line.
 pub(crate) fn pane_area(editor: &Editor, geometry: ViewGeometry) -> CellRect {
-    let top = u16::from(editor.tabs.count() > 1).min(geometry.rows);
+    let top = u16::from(editor.world.tabs.count() > 1).min(geometry.rows);
     CellRect::new(0, top, geometry.columns, geometry.rows - top)
 }
 
 /// Invariants 1–3 of plans/0113 §4.
 pub(crate) fn well_formed(editor: &Editor) -> bool {
-    editor.tabs.well_formed()
+    editor.world.tabs.well_formed()
         && editor
+            .world
             .tabs
             .panes()
-            .all(|pane| editor.docs.get(pane.doc).is_some())
+            .all(|pane| editor.world.docs.get(pane.doc).is_some())
 }
 
 /// While the command-line window is open no tab page changes (Vim's E11).
@@ -85,18 +87,18 @@ pub(crate) fn refusal(editor: &Editor) -> Option<&'static str> {
 /// The current tab page leaves the screen.
 fn park(editor: &mut Editor) -> TabPage {
     TabPage {
-        layout: mem::take(&mut editor.tabs.layout),
-        panes: mem::take(&mut editor.panes),
-        active_pane: mem::take(&mut editor.active_pane),
-        left: editor.focus_epoch,
+        layout: mem::take(&mut editor.world.tabs.layout),
+        panes: mem::take(&mut editor.world.panes),
+        active_pane: mem::take(&mut editor.world.active_pane),
+        left: editor.world.focus_epoch,
     }
 }
 
 /// A parked page becomes the current one.
 fn show(editor: &mut Editor, page: TabPage) {
-    editor.tabs.layout = page.layout;
-    editor.panes = page.panes;
-    editor.active_pane = page.active_pane;
+    editor.world.tabs.layout = page.layout;
+    editor.world.panes = page.panes;
+    editor.world.active_pane = page.active_pane;
 }
 
 fn leave(editor: &mut Editor) {
@@ -106,7 +108,7 @@ fn leave(editor: &mut Editor) {
 }
 
 fn arrive(editor: &mut Editor) {
-    editor.focus_epoch += 1;
+    editor.world.focus_epoch += 1;
     editor.discover_git();
     editor.clamp_cursor();
     editor.lsp_attach_document(editor.current());
@@ -115,17 +117,21 @@ fn arrive(editor: &mut Editor) {
 
 /// Tab page `index` (0-based) becomes current.
 pub(crate) fn go(editor: &mut Editor, index: usize) {
-    if index == editor.tabs.current || index >= editor.tabs.count() {
+    if index == editor.world.tabs.current || index >= editor.world.tabs.count() {
         return;
     }
     leave(editor);
     let page = park(editor);
-    editor.tabs.previous = Some(page.left);
+    editor.world.tabs.previous = Some(page.left);
     // insert-then-remove keeps tab order with no index arithmetic
-    editor.tabs.parked.insert(editor.tabs.current, page);
-    let page = editor.tabs.parked.remove(index);
+    editor
+        .world
+        .tabs
+        .parked
+        .insert(editor.world.tabs.current, page);
+    let page = editor.world.tabs.parked.remove(index);
     show(editor, page);
-    editor.tabs.current = index;
+    editor.world.tabs.current = index;
     arrive(editor);
 }
 
@@ -133,9 +139,13 @@ pub(crate) fn go(editor: &mut Editor, index: usize) {
 pub(crate) fn open(editor: &mut Editor, pane: Pane) {
     leave(editor);
     let page = park(editor);
-    editor.tabs.previous = Some(page.left);
-    editor.tabs.parked.insert(editor.tabs.current, page);
-    editor.tabs.current += 1;
+    editor.world.tabs.previous = Some(page.left);
+    editor
+        .world
+        .tabs
+        .parked
+        .insert(editor.world.tabs.current, page);
+    editor.world.tabs.current += 1;
     show(
         editor,
         TabPage {
@@ -162,15 +172,15 @@ pub(crate) fn open_document(editor: &mut Editor, document: DocumentId) {
 /// Close the current tab page; the one that takes its number (or the new
 /// last) becomes current. `false` with one tab page.
 pub(crate) fn close_current(editor: &mut Editor) -> bool {
-    let Some(last) = editor.tabs.parked.len().checked_sub(1) else {
+    let Some(last) = editor.world.tabs.parked.len().checked_sub(1) else {
         return false;
     };
     leave(editor);
-    let index = editor.tabs.current.min(last);
-    let page = editor.tabs.parked.remove(index);
+    let index = editor.world.tabs.current.min(last);
+    let page = editor.world.tabs.parked.remove(index);
     show(editor, page);
-    editor.tabs.current = index;
-    editor.tabs.previous = None;
+    editor.world.tabs.current = index;
+    editor.world.tabs.previous = None;
     arrive(editor);
     true
 }
@@ -179,20 +189,20 @@ pub(crate) fn close_current(editor: &mut Editor) -> bool {
 /// another page is bookkeeping: the current page, its pending work and the
 /// focus epoch they are keyed on stay as they are.
 pub(crate) fn close(editor: &mut Editor, index: usize) -> bool {
-    let current = editor.tabs.current;
+    let current = editor.world.tabs.current;
     if index == current {
         return close_current(editor);
     }
     let at = if index < current { index } else { index - 1 };
-    if at >= editor.tabs.parked.len() {
+    if at >= editor.world.tabs.parked.len() {
         return false;
     }
-    let page = editor.tabs.parked.remove(at);
-    if editor.tabs.previous == Some(page.left) {
-        editor.tabs.previous = None;
+    let page = editor.world.tabs.parked.remove(at);
+    if editor.world.tabs.previous == Some(page.left) {
+        editor.world.tabs.previous = None;
     }
     if index < current {
-        editor.tabs.current -= 1;
+        editor.world.tabs.current -= 1;
     }
     debug_assert!(well_formed(editor));
     true
@@ -201,12 +211,12 @@ pub(crate) fn close(editor: &mut Editor, index: usize) -> bool {
 /// `:tabonly`: every other tab page goes; the current one, and its pending
 /// work, stays.
 pub(crate) fn only(editor: &mut Editor) {
-    if editor.tabs.parked.is_empty() {
+    if editor.world.tabs.parked.is_empty() {
         return;
     }
-    editor.tabs.parked.clear();
-    editor.tabs.current = 0;
-    editor.tabs.previous = None;
+    editor.world.tabs.parked.clear();
+    editor.world.tabs.current = 0;
+    editor.world.tabs.previous = None;
     debug_assert!(well_formed(editor));
 }
 
@@ -214,11 +224,11 @@ pub(crate) fn only(editor: &mut Editor) {
 /// order is already the order of the others. The page on screen does not
 /// change, so neither does its pending work.
 pub(crate) fn move_to(editor: &mut Editor, index: usize) {
-    debug_assert!(index < editor.tabs.count());
-    if index == editor.tabs.current {
+    debug_assert!(index < editor.world.tabs.count());
+    if index == editor.world.tabs.current {
         return;
     }
-    editor.tabs.current = index;
+    editor.world.tabs.current = index;
     debug_assert!(well_formed(editor));
 }
 
@@ -226,13 +236,14 @@ pub(crate) fn move_to(editor: &mut Editor, index: usize) {
 /// there is none or it has closed.
 pub(crate) fn previous(editor: &mut Editor) {
     if let Some(refused) = refusal(editor) {
-        editor.message = refused.into();
+        editor.world.message = refused.into();
         return;
     }
-    let Some(stamp) = editor.tabs.previous else {
+    let Some(stamp) = editor.world.tabs.previous else {
         return;
     };
     let Some(at) = editor
+        .world
         .tabs
         .parked
         .iter()
@@ -240,7 +251,11 @@ pub(crate) fn previous(editor: &mut Editor) {
     else {
         return;
     };
-    let index = if at < editor.tabs.current { at } else { at + 1 };
+    let index = if at < editor.world.tabs.current {
+        at
+    } else {
+        at + 1
+    };
     go(editor, index);
 }
 
@@ -248,16 +263,16 @@ pub(crate) fn previous(editor: &mut Editor) {
 /// tab page N, `gT` the previous, `{N}gT` N back; all wrap.
 pub(crate) fn step(editor: &mut Editor, back: bool, count: Option<usize>) {
     if let Some(refused) = refusal(editor) {
-        editor.message = refused.into();
+        editor.world.message = refused.into();
         return;
     }
-    let tabs = editor.tabs.count();
-    let current = editor.tabs.current;
+    let tabs = editor.world.tabs.count();
+    let current = editor.world.tabs.current;
     let target = match (back, count) {
         (false, None | Some(0)) => (current + 1) % tabs,
         (false, Some(number)) if number <= tabs => number - 1,
         (false, Some(number)) => {
-            editor.message = format!("no tab {number}");
+            editor.world.message = format!("no tab {number}");
             return;
         }
         (true, count) => {

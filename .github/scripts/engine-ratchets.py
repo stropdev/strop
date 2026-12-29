@@ -50,8 +50,8 @@ LONG_FUNCTIONS = 118
 LONG_FUNCTION_LINES = 100
 PANIC_SITES = 16  # unwrap() / expect( / panic!
 UNREACHABLE_SITES = 12
-EDITOR_FIELDS = 35
-EDITOR_IMPL_BLOCKS = 141
+EDITOR_FIELDS = 16
+EDITOR_IMPL_BLOCKS = 140
 # ---------------------------------------------------------------------------------
 
 ENGINE = "crates/strop-engine/src"

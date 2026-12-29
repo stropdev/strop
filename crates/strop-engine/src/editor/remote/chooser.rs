@@ -46,8 +46,9 @@ impl Editor {
             key: picker,
         };
         self.files.remote.choices = Some(ticket.clone());
-        let state_dir = self.state_dir.clone();
+        let state_dir = self.world.state_dir.clone();
         match self
+            .world
             .tape
             .request("remote.destinations", &(ticket.clone(), &state_dir))
         {

@@ -211,19 +211,19 @@ impl Editor {
         let token = token.as_str();
         let query = if let Some(remote) = token.strip_prefix("ssh://") {
             if token.contains(char::is_whitespace) {
-                self.message = "remote URI cannot contain a raw space (type %20)".into();
+                self.world.message = "remote URI cannot contain a raw space (type %20)".into();
                 return;
             }
             match opens_remote(command) {
                 Some(true) => classify_remote_operand(remote),
                 Some(false) => {
-                    self.message = "remote save-as completion is unsupported".into();
+                    self.world.message = "remote save-as completion is unsupported".into();
                     return;
                 }
                 None => return,
             }
         } else if token.contains(" ssh://") {
-            self.message = format!(":{} takes no argument before the URI", command.name());
+            self.world.message = format!(":{} takes no argument before the URI", command.name());
             return;
         } else {
             directory::classify(token, self.open_context())
@@ -241,7 +241,7 @@ impl Editor {
                 };
                 self.start_remote_completion(query, prefix_body, listing);
             }
-            Err(error) => self.message = error,
+            Err(error) => self.world.message = error,
         }
     }
 
@@ -281,7 +281,7 @@ impl Editor {
                     (Some(file), fallback)
                 }
                 Err(error) => {
-                    self.message = format!("invalid remote address: {error}");
+                    self.world.message = format!("invalid remote address: {error}");
                     return;
                 }
             },
@@ -293,7 +293,7 @@ impl Editor {
         // late delivery is rejected by ticket mismatch.
         self.revoke_path_completion();
         let key = RemoteCompletionKey {
-            focus: self.focus_epoch,
+            focus: self.world.focus_epoch,
             document,
             revision,
             text,
@@ -307,7 +307,7 @@ impl Editor {
         {
             Ok(issued) => issued,
             Err(error) => {
-                self.message = error.message;
+                self.world.message = error.message;
                 return;
             }
         };
@@ -318,7 +318,7 @@ impl Editor {
         };
         self.files.remote_completion.pending = Some(ticket.clone());
         self.cmdline.completion.listing = Some(listing);
-        self.message = "completing…".into();
+        self.world.message = "completing…".into();
         self.trace_record(strop_core::trace::EventKind::JobStarted, || {
             serde_json::json!({
                 "service":"remote-completion","request":request.get(),
@@ -367,7 +367,7 @@ impl Editor {
             ticket: issued,
             job: crate::effect::Job::Engine(job),
         };
-        self.scheduler.launch(effect, &self.tape);
+        self.scheduler.launch(effect, &self.world.tape);
     }
 
     /// One worker delivery: only the owning ticket may touch the
@@ -406,13 +406,13 @@ impl Editor {
                 }
                 if items.is_empty() {
                     self.cmdline.completion.listing = None;
-                    self.message = match notes.first() {
+                    self.world.message = match notes.first() {
                         Some(note) => format!("no path matches: {note}"),
                         None => "no path matches".into(),
                     };
                     return;
                 }
-                self.message.clear();
+                self.world.message.clear();
                 let completion = &mut self.cmdline.completion;
                 let Some(listing) = completion.listing.as_mut() else {
                     return;
@@ -440,12 +440,12 @@ impl Editor {
                 }
             }
             Outcome::Success(RemoteCompletionResult::ConnectRequired { endpoint }) => {
-                self.message = format!(
+                self.world.message = format!(
                     "no live connection to {endpoint}; completion never connects \
                      — open the remote first"
                 );
             }
-            Outcome::Failed { failure, .. } => self.message = failure.message,
+            Outcome::Failed { failure, .. } => self.world.message = failure.message,
             Outcome::Cancelled(_) => {}
         }
     }
@@ -457,9 +457,9 @@ impl Editor {
             return false;
         };
         matches!(prompt.context(), Context::Ex(_))
-            && !self.docs.is_empty()
+            && !self.world.docs.is_empty()
             && self.current() == key.document
-            && self.focus_epoch == key.focus
+            && self.world.focus_epoch == key.focus
             && self.buf().revision() == key.revision
             && prompt.text() == key.text
             && prompt.cursor() == key.cursor
@@ -481,7 +481,8 @@ impl Editor {
 
     /// Host candidates from endpoints this editor already opened.
     fn remote_history(&self) -> Vec<HostCandidate> {
-        self.docs
+        self.world
+            .docs
             .iter()
             .filter_map(|(_, document)| match &document.source {
                 DocumentSource::Remote(file) => {

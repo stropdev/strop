@@ -28,11 +28,14 @@ impl Editor {
         {
             return;
         }
-        let request = match work_ticket(&mut self.scheduler, &self.tape, "completion.documentation")
-        {
+        let request = match work_ticket(
+            &mut self.scheduler,
+            &self.world.tape,
+            "completion.documentation",
+        ) {
             Ok(request) => request,
             Err(error) => {
-                self.message = error;
+                self.world.message = error;
                 return;
             }
         };
@@ -87,7 +90,7 @@ impl Editor {
                         &strop_core::worker::Outcome::Success(()),
                     );
                 }
-                self.message = error.to_string();
+                self.world.message = error.to_string();
             }
             Err(error) => {
                 if let Some(session) = &mut self.completion.session {
@@ -97,7 +100,7 @@ impl Editor {
                         &strop_core::worker::Outcome::Success(()),
                     );
                 }
-                self.message = format!("completion documentation diverged: {error}");
+                self.world.message = format!("completion documentation diverged: {error}");
             }
         }
     }
@@ -132,7 +135,7 @@ impl Editor {
         }
         let Some((_, candidate)) = session.selected() else {
             if !preview {
-                self.message = "choose a completion before accepting".into();
+                self.world.message = "choose a completion before accepting".into();
             }
             return;
         };
@@ -162,7 +165,7 @@ impl Editor {
             }
             Candidate::Language { entry, suggestions } => {
                 if let Some(refusal) = super::acceptance::unsupported_item(&entry.item) {
-                    self.message = AcceptanceRefusal::from(refusal).to_string();
+                    self.world.message = AcceptanceRefusal::from(refusal).to_string();
                     return;
                 }
                 let resolved = session.resolved_item(key).cloned();
@@ -177,7 +180,7 @@ impl Editor {
                 let Some(primary) = session.query.context.primary() else {
                     return;
                 };
-                let Some(source) = self.docs.get(primary.source) else {
+                let Some(source) = self.world.docs.get(primary.source) else {
                     return;
                 };
                 PreparationOperation::Language {
@@ -190,10 +193,10 @@ impl Editor {
                 }
             }
         };
-        let work = match work_ticket(&mut self.scheduler, &self.tape, "completion.prepare") {
+        let work = match work_ticket(&mut self.scheduler, &self.world.tape, "completion.prepare") {
             Ok(work) => work,
             Err(error) => {
-                self.message = error;
+                self.world.message = error;
                 return;
             }
         };
@@ -251,7 +254,7 @@ impl Editor {
                         &strop_core::worker::Outcome::Success(()),
                     );
                 }
-                self.message = error.to_string();
+                self.world.message = error.to_string();
             }
             Err(error) => {
                 if let Some(session) = &mut self.completion.session {
@@ -262,7 +265,7 @@ impl Editor {
                         &strop_core::worker::Outcome::Success(()),
                     );
                 }
-                self.message = format!("completion acceptance diverged: {error}");
+                self.world.message = format!("completion acceptance diverged: {error}");
             }
         }
     }
@@ -305,7 +308,7 @@ impl Editor {
                     &strop_core::worker::Outcome::Success(()),
                 );
             }
-            self.message = refusal.to_string();
+            self.world.message = refusal.to_string();
             if self.completion.commit_character.is_some() {
                 self.completion_close(CancelReason::Dismissed);
             }
@@ -324,12 +327,12 @@ impl Editor {
             Ok(Some(plan)) => plan,
             Ok(None) => {
                 self.completion_close(CancelReason::Superseded);
-                self.message = "prepared completion no longer owns its operation".into();
+                self.world.message = "prepared completion no longer owns its operation".into();
                 return;
             }
             Err(error) => {
                 self.completion_close(CancelReason::Superseded);
-                self.message = format!("completion acceptance transfer diverged: {error}");
+                self.world.message = format!("completion acceptance transfer diverged: {error}");
                 return;
             }
         };
@@ -344,7 +347,8 @@ impl Editor {
         };
         if !target_owned || plan.caret_bytes.len() != context.targets.len() {
             self.completion_close(CancelReason::Superseded);
-            self.message = "prepared completion differs from its source/selection owner".into();
+            self.world.message =
+                "prepared completion differs from its source/selection owner".into();
             return;
         }
         if preview {
@@ -362,7 +366,7 @@ impl Editor {
                     &strop_core::worker::Outcome::Success(()),
                 );
             }
-            self.message = format!("completion was not applied: {error}");
+            self.world.message = format!("completion was not applied: {error}");
             if self.completion.commit_character.is_some() {
                 self.completion_close(CancelReason::Dismissed);
             }
@@ -396,7 +400,7 @@ impl Editor {
         let snippet = plan.snippet;
         let commit_character = self.completion.commit_character.take();
         self.completion_close(CancelReason::Dismissed);
-        self.message.clear();
+        self.world.message.clear();
         if let Some(stops) = snippet {
             if let Some(accepted_end) = accepted_end {
                 self.record_snippet_replay(&stops, accepted_end);
@@ -436,7 +440,7 @@ impl Editor {
         sorted.sort_by_key(|edit| (edit.range.start.get(), edit.range.end.get()));
         let mut inverse = Vec::with_capacity(sorted.len());
         {
-            let Some(document_ref) = self.docs.get(document) else {
+            let Some(document_ref) = self.world.docs.get(document) else {
                 return;
             };
             let mut shift: isize = 0;
@@ -471,7 +475,7 @@ impl Editor {
                         &strop_core::worker::Outcome::Success(()),
                     );
                 }
-                self.message = format!("completion preview was not applied: {error}");
+                self.world.message = format!("completion preview was not applied: {error}");
                 return;
             }
         };

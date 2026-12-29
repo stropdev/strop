@@ -678,13 +678,18 @@ fn editor_apply_refuses_dead_and_stale_without_side_effects() {
     assert_eq!((e.buf().text().to_string(), e.buf().revision()), snapshot);
     // a second document; applying to it preserves focus everywhere
     let other = e
+        .world
         .docs
         .try_insert(Document::new(Buffer::from_text("other\n")))
         .unwrap();
-    let focus = (e.current(), e.active_pane);
+    let focus = (e.current(), e.world.active_pane);
     e.apply(other, e.doc(other).buf().revision(), cs("Z"), false)
         .expect("applies to a background doc");
-    assert_eq!((e.current(), e.active_pane), focus, "apply moved the focus");
+    assert_eq!(
+        (e.current(), e.world.active_pane),
+        focus,
+        "apply moved the focus"
+    );
     assert_eq!(
         e.buf().text().to_string(),
         snapshot.0,
@@ -694,13 +699,14 @@ fn editor_apply_refuses_dead_and_stale_without_side_effects() {
     // dead id: NoDocument — and still NoDocument when the arena reuses
     // the slot index at a new generation (the 0023 cross-document probe)
     let dead = other;
-    e.docs.remove(dead);
+    e.world.docs.remove(dead);
     let got = e.apply(dead, BufferRevision::new(0), cs("x"), false);
     assert!(
         matches!(got, Err(TransactError::NoDocument)),
         "dead id must be NoDocument, got {got:?}"
     );
     let fresh = e
+        .world
         .docs
         .try_insert(Document::new(Buffer::from_text("again\n")))
         .unwrap();

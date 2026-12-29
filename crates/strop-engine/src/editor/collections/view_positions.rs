@@ -75,10 +75,12 @@ impl Editor {
             return;
         };
         let text = ropey::Rope::from_str(&super::projection::render(
-            &self.docs, &self.cwd, collection,
+            &self.world.docs,
+            &self.world.cwd,
+            collection,
         ));
         let next = positions(collection);
-        let Some(doc) = self.docs.get(document) else {
+        let Some(doc) = self.world.docs.get(document) else {
             return;
         };
         // Pane viewports are line numbers. Read each pane's own top against
@@ -94,9 +96,10 @@ impl Editor {
             text: text.clone(),
         };
         let tops: Vec<usize> = self
+            .world
             .panes
             .iter()
-            .chain(self.tabs.panes())
+            .chain(self.world.tabs.panes())
             .filter(|pane| pane.doc == document)
             .map(|pane| old_text.line_to_byte(pane.view_top.min(old_last)))
             .collect();
@@ -115,7 +118,12 @@ impl Editor {
             return;
         }
         let mut tops = tops.into_iter();
-        for pane in self.panes.iter_mut().chain(self.tabs.panes_mut()) {
+        for pane in self
+            .world
+            .panes
+            .iter_mut()
+            .chain(self.world.tabs.panes_mut())
+        {
             if pane.doc == document {
                 if let Some(top) = tops.next() {
                     pane.view_top = text.byte_to_line(rule.at(top));
