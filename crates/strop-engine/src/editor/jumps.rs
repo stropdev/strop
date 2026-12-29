@@ -15,7 +15,7 @@ use strop_core::id::DisplayColumn;
 use strop_core::id::DocumentId;
 
 use super::Editor;
-pub use crate::world::jumps::{JumpRecord, JUMP_LIST_CAP};
+pub(crate) use crate::world::jumps::{JumpRecord, JUMP_LIST_CAP};
 
 mod closed;
 #[cfg(test)]

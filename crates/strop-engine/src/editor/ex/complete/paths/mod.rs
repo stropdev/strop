@@ -42,7 +42,7 @@ fn opens_remote(command: &ExCommand) -> Option<bool> {
     }
 }
 
-pub use crate::reducers::editing::ex::{
+pub(crate) use crate::reducers::editing::ex::{
     CandidateSource, RemoteCandidate, RemoteCompletionKey, RemoteCompletionQuery,
     RemoteCompletionResult,
 };

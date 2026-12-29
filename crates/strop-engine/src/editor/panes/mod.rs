@@ -9,7 +9,7 @@
 use strop_core::id::DocumentId;
 
 use super::{document::DocumentSource, feedback::Notice, Editor};
-pub use crate::world::panes::{Axis, Layout, Pane};
+pub(crate) use crate::world::panes::{Axis, Layout, Pane};
 pub(crate) use crate::world::panes::{CloseIntent, Closing};
 
 mod focus;

@@ -19,7 +19,7 @@ mod tests;
 
 use super::table::Arg;
 use crate::editor::Editor;
-pub use crate::reducers::editing::ex::{Completion, Row};
+pub(crate) use crate::reducers::editing::ex::{Completion, Row};
 pub(crate) use crate::reducers::editing::ex::{Step, Text};
 use crate::view::MenuKind;
 use split::Target;

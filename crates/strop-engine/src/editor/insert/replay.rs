@@ -1,6 +1,6 @@
 //! Insert intent distinguishes keys from verbatim accepted/pasted text.
 use crate::editor::{resolution::DeferredInput, Editor};
-pub use crate::reducers::editing::insert::{InsertStep, InsertTargets, RelativeSnippetStop};
+pub(crate) use crate::reducers::editing::insert::{InsertStep, InsertTargets, RelativeSnippetStop};
 use crate::world::snippet::SnippetStop;
 use strop_core::{frontend_input::Key, id::ByteOffset};
 

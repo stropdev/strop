@@ -17,7 +17,7 @@ use strop_core::worker::{Completion, Outcome, Ticket};
 
 use super::{trace, Editor};
 pub(crate) use crate::world::registers::{field_text, Origin, PasteDestination, RegisterStore};
-pub use crate::world::registers::{
+pub(crate) use crate::world::registers::{
     ClipboardKey, ClipboardResult, ClipboardSource, Register, RegisterError, RegisterShape,
 };
 pub(crate) use clipboard::ClipboardReads;

@@ -292,7 +292,7 @@ fn witness(harness: &str, seed: u64, ops: &impl serde::Serialize) -> String {
 /// Re-run a recorded witness — the JSON a failure's REPLAY line prints.
 /// Paste it into a throwaway test to reproduce a divergence exactly:
 /// `replay(r#"{"schema":"strop-model-recipe-v1",...}"#);`
-pub fn replay(recipe: &str) {
+pub(crate) fn replay(recipe: &str) {
     let value: serde_json::Value = serde_json::from_str(recipe).expect("witness is JSON");
     assert_eq!(
         value["schema"], "strop-model-recipe-v1",

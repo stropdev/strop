@@ -7,7 +7,7 @@
 use crate::editor::document::DocumentSource;
 use crate::editor::io::IoEvent;
 use crate::editor::Editor;
-pub use crate::reducers::files::remote::RemoteWriteKey;
+pub(crate) use crate::reducers::files::remote::RemoteWriteKey;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use strop_core::id::DocumentId;

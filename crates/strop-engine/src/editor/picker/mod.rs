@@ -30,10 +30,10 @@ mod rankers;
 mod sources;
 #[cfg(test)]
 mod sources_tests;
-pub use crate::reducers::picker::{PreparedPreview, PreviewEntry, RecentFiles};
+pub(crate) use crate::reducers::picker::{PreparedPreview, PreviewEntry, RecentFiles};
 #[cfg(test)]
 pub(crate) use crate::reducers::picker::{PreviewKey, PreviewSource, PreviewTitle};
-pub use crate::world::search::{checked_hit_range, ReplacementHit, SearchScope};
+pub(crate) use crate::world::search::{checked_hit_range, ReplacementHit, SearchScope};
 mod query;
 #[cfg(test)]
 mod query_tests;
@@ -47,7 +47,7 @@ pub(crate) mod status;
 mod tests;
 pub(crate) mod walk;
 
-pub use crate::effect::{PickerEvent, PickerId, PickerKey};
+pub(crate) use crate::effect::{PickerEvent, PickerId, PickerKey};
 
 pub(crate) use status::ProjectStatus;
 

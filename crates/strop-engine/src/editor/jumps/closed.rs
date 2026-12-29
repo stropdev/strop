@@ -113,7 +113,7 @@ pub(super) fn accept(
     }
 }
 
-pub use crate::world::jumps::JumpRequest;
+pub(crate) use crate::world::jumps::JumpRequest;
 
 impl JumpRequest {
     pub(in crate::editor) fn fresh(&self, editor: &Editor, target: &FileTarget) -> bool {

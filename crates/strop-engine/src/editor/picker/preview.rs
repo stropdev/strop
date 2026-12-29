@@ -11,7 +11,7 @@ use strop_picker::Payload;
 
 use super::super::Editor;
 use crate::effect::{Class, Effect, FsJob, Job, Port, Reply, Scope};
-pub use crate::reducers::picker::PreparedPreview;
+pub(crate) use crate::reducers::picker::PreparedPreview;
 use crate::reducers::picker::{PreviewKey, PreviewSource, PreviewTitle};
 
 /// One exact witness check per source revision/dataset/selected hit. Replacement

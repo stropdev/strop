@@ -4,7 +4,7 @@ mod presentation;
 mod search;
 pub(crate) mod worker;
 use super::{document::DocumentSource, Editor};
-pub use crate::world::matching::AnalysisTarget;
+pub(crate) use crate::world::matching::AnalysisTarget;
 use crate::world::matching::{MatchKey, PairMatch, PairState};
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::AtomicBool;
@@ -28,7 +28,7 @@ pub struct AnalysisKey {
     pub language: Option<strop_syntax::languages::LanguageId>,
     pub search: Option<strop_grammar::CompiledQuery>,
 }
-pub use crate::view::analysis::{FrameAnalysis, SearchSummary};
+pub(crate) use crate::view::analysis::{FrameAnalysis, SearchSummary};
 #[derive(serde::Serialize, serde::Deserialize)]
 pub enum AnalysisEvent {
     Completed(Box<Completion<AnalysisKey, FrameAnalysis>>),

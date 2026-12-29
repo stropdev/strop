@@ -38,7 +38,7 @@ pub(crate) struct AttachArgs {
     pub target: Filesystem,
 }
 
-pub use crate::reducers::lsp::{AttachDecision, AttachRecord};
+pub(crate) use crate::reducers::lsp::{AttachDecision, AttachRecord};
 
 /// One attach attempt's identity: filesystem target + language. A
 /// remote workspace and a local one sharing a language never share a

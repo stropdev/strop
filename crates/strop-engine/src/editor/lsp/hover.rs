@@ -17,7 +17,7 @@ pub(crate) struct HoverCard {
 }
 
 pub(crate) type Pending = Ticket<ReplyContext>;
-pub type Done = Completion<ReplyContext, Prepared>;
+pub(crate) type Done = Completion<ReplyContext, Prepared>;
 
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct Prepared {

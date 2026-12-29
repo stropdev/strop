@@ -16,7 +16,7 @@ use strop_git::{
 };
 
 use crate::files::FileTarget;
-pub use crate::world::git::HunkData;
+pub(crate) use crate::world::git::HunkData;
 
 /// What a discovery request resolves from — the buffer's file target
 /// (local path or remote file) or, for local scratch buffers, the cwd.

@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use strop_core::worker::{Outcome, Ticket, WorkerId};
 use strop_picker::RankingEvent;
 
-pub use crate::effect::{RankEvent as Event, RankKey as Key};
+pub(crate) use crate::effect::{RankEvent as Event, RankKey as Key};
 
 /// What outlives any one picker: the retiring set, and the session's
 /// two pieces of finder memory — how the search field is toggled and

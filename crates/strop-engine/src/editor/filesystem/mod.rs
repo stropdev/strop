@@ -18,7 +18,7 @@ use strop_core::worker::{self, Completion, FailureKind, Outcome, Ticket, WorkerI
 use strop_core::workspace::operation::*;
 use strop_core::workspace::ResourceLocation;
 
-pub use crate::reducers::files::ops::{FsEvent, FsKey, PreparedFilesystem, VerifyKey};
+pub(crate) use crate::reducers::files::ops::{FsEvent, FsKey, PreparedFilesystem, VerifyKey};
 
 pub(crate) struct Proposal {
     ticket: Ticket<FsKey>,

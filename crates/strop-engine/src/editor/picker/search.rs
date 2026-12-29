@@ -1,6 +1,6 @@
 //! One bounded retained Search investigation, independent of its visible card.
 use super::*;
-pub use crate::world::search::SearchScope;
+pub(crate) use crate::world::search::SearchScope;
 use strop_core::worker::Outcome;
 use strop_core::workspace::{Filesystem, ResourceLocation};
 

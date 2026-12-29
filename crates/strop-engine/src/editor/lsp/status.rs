@@ -12,7 +12,7 @@ use strop_core::workspace::Filesystem;
 use strop_lsp::ServerId;
 
 use super::Editor;
-pub use crate::reducers::lsp::{LspPhase, LspStatus};
+pub(crate) use crate::reducers::lsp::{LspPhase, LspStatus};
 
 /// The reason and complete scope that survive server teardown.
 pub(crate) struct LspFailure {

@@ -41,10 +41,10 @@ fn window_key(key: Key) -> Option<Key> {
     }))
 }
 
-pub use crate::world::input::ParserState;
+pub(crate) use crate::world::input::ParserState;
 
 /// What a completed walk yields — typed, never a key string (0016 §1).
-pub enum Action {
+pub(crate) enum Action {
     /// A table row: leaf handler, alias, absorb — with the walker's
     /// count/register (and any absorbed argument char) attached.
     Row {

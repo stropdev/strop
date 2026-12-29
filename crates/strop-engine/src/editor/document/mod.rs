@@ -7,7 +7,9 @@ use strop_core::Buffer;
 mod close;
 pub(crate) mod snapshot;
 
-pub use crate::world::document::{Directory, Document, DocumentSource, ExternalChange, Surface};
+pub(crate) use crate::world::document::{
+    Directory, Document, DocumentSource, ExternalChange, Surface,
+};
 pub(crate) use crate::world::document::{Indent, IndentSource};
 
 use super::Editor;

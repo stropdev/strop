@@ -20,7 +20,7 @@ pub(crate) mod render;
 pub(crate) mod result;
 use render::ReviewBuffer;
 
-pub use crate::view::rows::review::ReviewRow;
+pub(crate) use crate::view::rows::review::ReviewRow;
 
 /// Unified-diff context lines around each changed span.
 const CONTEXT: usize = 3;

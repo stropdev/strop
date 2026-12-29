@@ -7,7 +7,7 @@ use crate::editor::{
 };
 use crate::effect::PickerId;
 use crate::files::FileTarget;
-pub use crate::reducers::files::remote::RemoteChoices;
+pub(crate) use crate::reducers::files::remote::RemoteChoices;
 use std::path::PathBuf;
 use strop_core::remote::{RejectedHost, RemoteClient};
 use strop_core::worker::{CancelReason, CancelToken, Completion, FailureKind, Outcome, Ticket};

@@ -9,7 +9,7 @@ use super::io::{IoEvent, OpenIntent, Opened};
 use super::{Directory, Editor};
 use crate::files::FileTarget;
 use crate::reducers::files::directory::DirectoryTask;
-pub use crate::reducers::files::directory::FilterKey;
+pub(crate) use crate::reducers::files::directory::FilterKey;
 use std::collections::HashMap;
 use strop_core::frontend_input::Key;
 use strop_core::id::{DocumentId, LineIndex};

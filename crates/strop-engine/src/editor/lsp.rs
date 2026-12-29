@@ -27,7 +27,7 @@ mod tests;
 
 #[cfg(test)]
 pub(crate) use crate::reducers::lsp::LspPhase;
-pub use crate::reducers::lsp::LspServer;
+pub(crate) use crate::reducers::lsp::LspServer;
 pub(crate) use routing::document_symbol_items;
 
 impl Editor {

@@ -24,7 +24,7 @@ use crate::reducers::editing::resolution::ResolutionPurpose;
 pub(crate) use crate::world::substitute::{
     plan, replace, Flags, SubstituteError, SubstituteSpec, SubstitutionPlan,
 };
-pub use crate::world::substitute::{SubstitutePreviewState, SubstitutionPreview};
+pub(crate) use crate::world::substitute::{SubstitutePreviewState, SubstitutionPreview};
 
 pub(crate) use confirm::*;
 pub(crate) use parse::*;
