@@ -59,16 +59,31 @@ impl Editor {
     }
 
     /// The charwise-inclusive `[start, end)` byte span a selection
-    /// covers (visual mode's rule: the head char is inside, 0049 §7).
+    /// covers (visual mode's rule: the head char is inside, 0049 §7),
+    /// lowered through `strop_kernel::grammar::visual_span` (#1143).
     pub(crate) fn selection_span(
         &self,
         selection: strop_core::selection::Selection,
     ) -> (usize, usize) {
-        let (start, last) = selection.range();
-        let end = self
-            .buf()
-            .ceil_boundary((last + 1).min(self.buf().len_bytes()));
-        (start, end.min(self.buf().len_bytes()))
+        use strop_kernel::grammar::{visual_span, VisualFacts, VisualMode};
+        let buf = self.buf();
+        let (_, last) = selection.range();
+        let next_char_end = buf.ceil_boundary(last.saturating_add(1).min(buf.len_bytes()));
+        let lowered = visual_span(
+            selection.anchor,
+            selection.head,
+            VisualMode::Charwise,
+            VisualFacts {
+                buf_len: buf.len_bytes(),
+                first_line_start: 0,
+                after_last_line: 0,
+                at_line_end: false,
+                at_buffer_end: false,
+                next_line_start: 0,
+                next_char_end,
+            },
+        );
+        (lowered.start, lowered.end)
     }
 
     /// Every cursor position, primary first (0013 §3).

@@ -47,6 +47,7 @@ mod generated;
 mod gq_reflow;
 mod hand;
 mod keys;
+mod span_lowering;
 mod sweep;
 mod tabs;
 mod widths;

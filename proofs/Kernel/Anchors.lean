@@ -417,7 +417,6 @@ theorem map_view_counters_spec (view_span : anchors.ByteSpan) (view_line view_li
   all_goals try (step as ⟨ d, hd ⟩)
   all_goals simp only [lift, bind_ok, WP.spec_ok, saturating_add_val, saturating_sub_val]
   all_goals split_ifs <;> try (constructor <;> scalar_tac)
-  all_goals omega
 
 /-! ## `POS-12`: `original_position` -/
 

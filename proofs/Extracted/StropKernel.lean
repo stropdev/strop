@@ -1754,7 +1754,7 @@ def edit.step_geometry
   ok (start, old_end, i)
 
 /-- [strop_kernel::roomy]:
-    Source: 'crates/strop-kernel/src/lib.rs', lines 39:0-42:1 -/
+    Source: 'crates/strop-kernel/src/lib.rs', lines 40:0-43:1 -/
 def roomy
   (out_len : Std.Usize) (a : Std.Usize) (b : Std.Usize) : Result Bool := do
   let bound ← core.num.Usize.MAX >>> 3#i32
@@ -2490,6 +2490,1405 @@ def generation.index_for_len (len : Std.Usize) : Result (Option Std.U32) := do
   then ok none
   else let i1 ← lift (UScalar.cast .U32 len)
        ok (some i1)
+
+/-- [strop_kernel::grammar::SpanKind]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 10:0-17:1
+    Visibility: public -/
+@[discriminant isize]
+inductive grammar.SpanKind where
+| Exclusive : grammar.SpanKind
+| Inclusive : grammar.SpanKind
+| Linewise : grammar.SpanKind
+
+/-- [strop_kernel::grammar::{impl core::clone::Clone for strop_kernel::grammar::SpanKind}::clone]:
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 9:9-9:14
+    Visibility: public -/
+def grammar.SpanKind.Insts.CoreCloneClone.clone
+  (self : grammar.SpanKind) : Result grammar.SpanKind := do
+  ok self
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::clone::Clone for strop_kernel::grammar::SpanKind}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 9:9-9:14 -/
+@[reducible]
+def grammar.SpanKind.Insts.CoreCloneClone : core.clone.Clone grammar.SpanKind
+  := {
+  clone := grammar.SpanKind.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::marker::Copy for strop_kernel::grammar::SpanKind}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 9:16-9:20 -/
+@[reducible]
+def grammar.SpanKind.Insts.CoreMarkerCopy : core.marker.Copy grammar.SpanKind
+  := {
+  cloneInst := grammar.SpanKind.Insts.CoreCloneClone
+}
+
+/-- [strop_kernel::grammar::{impl core::fmt::Debug for strop_kernel::grammar::SpanKind}::fmt]:
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 9:22-9:27
+    Visibility: public -/
+def grammar.SpanKind.Insts.CoreFmtDebug.fmt
+  (self : grammar.SpanKind) (f : core.fmt.Formatter) :
+  Result ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
+  := do
+  match self with
+  | grammar.SpanKind.Exclusive =>
+    core.fmt.Formatter.write_str f (toStr "Exclusive")
+  | grammar.SpanKind.Inclusive =>
+    core.fmt.Formatter.write_str f (toStr "Inclusive")
+  | grammar.SpanKind.Linewise =>
+    core.fmt.Formatter.write_str f (toStr "Linewise")
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::fmt::Debug for strop_kernel::grammar::SpanKind}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 9:22-9:27 -/
+@[reducible]
+def grammar.SpanKind.Insts.CoreFmtDebug : core.fmt.Debug grammar.SpanKind := {
+  fmt := grammar.SpanKind.Insts.CoreFmtDebug.fmt
+}
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::marker::StructuralPartialEq for strop_kernel::grammar::SpanKind}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 9:29-9:38 -/
+@[reducible]
+def grammar.SpanKind.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq grammar.SpanKind := {
+}
+
+/-- [strop_kernel::grammar::{impl core::cmp::PartialEq<strop_kernel::grammar::SpanKind> for strop_kernel::grammar::SpanKind}::eq]:
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 9:29-9:38
+    Visibility: public -/
+def grammar.SpanKind.Insts.CoreCmpPartialEqSpanKind.eq
+  (self : grammar.SpanKind) (other : grammar.SpanKind) : Result Bool := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::cmp::PartialEq<strop_kernel::grammar::SpanKind> for strop_kernel::grammar::SpanKind}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 9:29-9:38 -/
+@[reducible]
+def grammar.SpanKind.Insts.CoreCmpPartialEqSpanKind : core.cmp.PartialEq
+  grammar.SpanKind grammar.SpanKind := {
+  eq := grammar.SpanKind.Insts.CoreCmpPartialEqSpanKind.eq
+}
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::cmp::Eq for strop_kernel::grammar::SpanKind}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 9:40-9:42 -/
+@[reducible]
+impl_def grammar.SpanKind.Insts.CoreCmpEq : core.cmp.Eq grammar.SpanKind := {
+  partialEqInst := grammar.SpanKind.Insts.CoreCmpPartialEqSpanKind
+  assert_fields_are_eq := core.cmp.Eq.assert_fields_are_eq.default
+    grammar.SpanKind.Insts.CoreCmpEq
+}
+
+/-- [strop_kernel::grammar::ForceKind]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 21:0-25:1
+    Visibility: public -/
+@[discriminant isize]
+inductive grammar.ForceKind where
+| None : grammar.ForceKind
+| Charwise : grammar.ForceKind
+| Linewise : grammar.ForceKind
+
+/-- [strop_kernel::grammar::{impl core::clone::Clone for strop_kernel::grammar::ForceKind}::clone]:
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 20:9-20:14
+    Visibility: public -/
+def grammar.ForceKind.Insts.CoreCloneClone.clone
+  (self : grammar.ForceKind) : Result grammar.ForceKind := do
+  ok self
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::clone::Clone for strop_kernel::grammar::ForceKind}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 20:9-20:14 -/
+@[reducible]
+def grammar.ForceKind.Insts.CoreCloneClone : core.clone.Clone grammar.ForceKind
+  := {
+  clone := grammar.ForceKind.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::marker::Copy for strop_kernel::grammar::ForceKind}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 20:16-20:20 -/
+@[reducible]
+def grammar.ForceKind.Insts.CoreMarkerCopy : core.marker.Copy grammar.ForceKind
+  := {
+  cloneInst := grammar.ForceKind.Insts.CoreCloneClone
+}
+
+/-- [strop_kernel::grammar::{impl core::fmt::Debug for strop_kernel::grammar::ForceKind}::fmt]:
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 20:22-20:27
+    Visibility: public -/
+def grammar.ForceKind.Insts.CoreFmtDebug.fmt
+  (self : grammar.ForceKind) (f : core.fmt.Formatter) :
+  Result ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
+  := do
+  match self with
+  | grammar.ForceKind.None => core.fmt.Formatter.write_str f (toStr "None")
+  | grammar.ForceKind.Charwise =>
+    core.fmt.Formatter.write_str f (toStr "Charwise")
+  | grammar.ForceKind.Linewise =>
+    core.fmt.Formatter.write_str f (toStr "Linewise")
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::fmt::Debug for strop_kernel::grammar::ForceKind}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 20:22-20:27 -/
+@[reducible]
+def grammar.ForceKind.Insts.CoreFmtDebug : core.fmt.Debug grammar.ForceKind
+  := {
+  fmt := grammar.ForceKind.Insts.CoreFmtDebug.fmt
+}
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::marker::StructuralPartialEq for strop_kernel::grammar::ForceKind}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 20:29-20:38 -/
+@[reducible]
+def grammar.ForceKind.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq grammar.ForceKind := {
+}
+
+/-- [strop_kernel::grammar::{impl core::cmp::PartialEq<strop_kernel::grammar::ForceKind> for strop_kernel::grammar::ForceKind}::eq]:
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 20:29-20:38
+    Visibility: public -/
+def grammar.ForceKind.Insts.CoreCmpPartialEqForceKind.eq
+  (self : grammar.ForceKind) (other : grammar.ForceKind) : Result Bool := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::cmp::PartialEq<strop_kernel::grammar::ForceKind> for strop_kernel::grammar::ForceKind}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 20:29-20:38 -/
+@[reducible]
+def grammar.ForceKind.Insts.CoreCmpPartialEqForceKind : core.cmp.PartialEq
+  grammar.ForceKind grammar.ForceKind := {
+  eq := grammar.ForceKind.Insts.CoreCmpPartialEqForceKind.eq
+}
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::cmp::Eq for strop_kernel::grammar::ForceKind}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 20:40-20:42 -/
+@[reducible]
+impl_def grammar.ForceKind.Insts.CoreCmpEq : core.cmp.Eq grammar.ForceKind := {
+  partialEqInst := grammar.ForceKind.Insts.CoreCmpPartialEqForceKind
+  assert_fields_are_eq := core.cmp.Eq.assert_fields_are_eq.default
+    grammar.ForceKind.Insts.CoreCmpEq
+}
+
+/-- [strop_kernel::grammar::OpFlags]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 29:0-38:1
+    Visibility: public -/
+structure grammar.OpFlags where
+  has_op : Bool
+  on_lines : Bool
+  is_delete : Bool
+  is_case_op : Bool
+
+/-- [strop_kernel::grammar::{impl core::clone::Clone for strop_kernel::grammar::OpFlags}::clone]:
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 28:9-28:14
+    Visibility: public -/
+def grammar.OpFlags.Insts.CoreCloneClone.clone
+  (self : grammar.OpFlags) : Result grammar.OpFlags := do
+  ok self
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::clone::Clone for strop_kernel::grammar::OpFlags}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 28:9-28:14 -/
+@[reducible]
+def grammar.OpFlags.Insts.CoreCloneClone : core.clone.Clone grammar.OpFlags
+  := {
+  clone := grammar.OpFlags.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::marker::Copy for strop_kernel::grammar::OpFlags}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 28:16-28:20 -/
+@[reducible]
+def grammar.OpFlags.Insts.CoreMarkerCopy : core.marker.Copy grammar.OpFlags
+  := {
+  cloneInst := grammar.OpFlags.Insts.CoreCloneClone
+}
+
+/-- [strop_kernel::grammar::{impl core::fmt::Debug for strop_kernel::grammar::OpFlags}::fmt]:
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 28:22-28:27
+    Visibility: public -/
+def grammar.OpFlags.Insts.CoreFmtDebug.fmt
+  (self : grammar.OpFlags) (f : core.fmt.Formatter) :
+  Result ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
+  := do
+  let dyn := Dyn.mk _ core.fmt.DebugBool self.has_op
+  let dyn1 := Dyn.mk _ core.fmt.DebugBool self.on_lines
+  let dyn2 := Dyn.mk _ core.fmt.DebugBool self.is_delete
+  let dyn3 :=
+    Dyn.mk _ (core.fmt.DebugShared core.fmt.DebugBool) self.is_case_op
+  core.fmt.Formatter.debug_struct_field4_finish f (toStr "OpFlags") (toStr
+    "has_op") dyn (toStr "on_lines") dyn1 (toStr "is_delete") dyn2 (toStr
+    "is_case_op") dyn3
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::fmt::Debug for strop_kernel::grammar::OpFlags}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 28:22-28:27 -/
+@[reducible]
+def grammar.OpFlags.Insts.CoreFmtDebug : core.fmt.Debug grammar.OpFlags := {
+  fmt := grammar.OpFlags.Insts.CoreFmtDebug.fmt
+}
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::marker::StructuralPartialEq for strop_kernel::grammar::OpFlags}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 28:29-28:38 -/
+@[reducible]
+def grammar.OpFlags.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq grammar.OpFlags := {
+}
+
+/-- [strop_kernel::grammar::{impl core::cmp::PartialEq<strop_kernel::grammar::OpFlags> for strop_kernel::grammar::OpFlags}::eq]:
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 28:29-28:38
+    Visibility: public -/
+def grammar.OpFlags.Insts.CoreCmpPartialEqOpFlags.eq
+  (self : grammar.OpFlags) (other : grammar.OpFlags) : Result Bool := do
+  if self.has_op = other.has_op
+  then
+    if self.on_lines = other.on_lines
+    then
+      if self.is_delete = other.is_delete
+      then ok (self.is_case_op = other.is_case_op)
+      else ok false
+    else ok false
+  else ok false
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::cmp::PartialEq<strop_kernel::grammar::OpFlags> for strop_kernel::grammar::OpFlags}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 28:29-28:38 -/
+@[reducible]
+def grammar.OpFlags.Insts.CoreCmpPartialEqOpFlags : core.cmp.PartialEq
+  grammar.OpFlags grammar.OpFlags := {
+  eq := grammar.OpFlags.Insts.CoreCmpPartialEqOpFlags.eq
+}
+
+/-- [strop_kernel::grammar::{impl core::cmp::Eq for strop_kernel::grammar::OpFlags}::assert_fields_are_eq]:
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 28:40-28:42
+    Visibility: public -/
+def grammar.OpFlags.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : grammar.OpFlags) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::cmp::Eq for strop_kernel::grammar::OpFlags}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 28:40-28:42 -/
+@[reducible]
+def grammar.OpFlags.Insts.CoreCmpEq : core.cmp.Eq grammar.OpFlags := {
+  partialEqInst := grammar.OpFlags.Insts.CoreCmpPartialEqOpFlags
+  assert_fields_are_eq := grammar.OpFlags.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
+/-- [strop_kernel::grammar::RawSpan]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 42:0-49:1
+    Visibility: public -/
+structure grammar.RawSpan where
+  start : Std.Usize
+  «end» : Std.Usize
+  kind : grammar.SpanKind
+  is_object : Bool
+
+/-- [strop_kernel::grammar::{impl core::clone::Clone for strop_kernel::grammar::RawSpan}::clone]:
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 41:9-41:14
+    Visibility: public -/
+def grammar.RawSpan.Insts.CoreCloneClone.clone
+  (self : grammar.RawSpan) : Result grammar.RawSpan := do
+  ok self
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::clone::Clone for strop_kernel::grammar::RawSpan}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 41:9-41:14 -/
+@[reducible]
+def grammar.RawSpan.Insts.CoreCloneClone : core.clone.Clone grammar.RawSpan
+  := {
+  clone := grammar.RawSpan.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::marker::Copy for strop_kernel::grammar::RawSpan}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 41:16-41:20 -/
+@[reducible]
+def grammar.RawSpan.Insts.CoreMarkerCopy : core.marker.Copy grammar.RawSpan
+  := {
+  cloneInst := grammar.RawSpan.Insts.CoreCloneClone
+}
+
+/-- [strop_kernel::grammar::{impl core::fmt::Debug for strop_kernel::grammar::RawSpan}::fmt]:
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 41:22-41:27
+    Visibility: public -/
+def grammar.RawSpan.Insts.CoreFmtDebug.fmt
+  (self : grammar.RawSpan) (f : core.fmt.Formatter) :
+  Result ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
+  := do
+  let dyn := Dyn.mk _ core.fmt.DebugUsize self.start
+  let dyn1 := Dyn.mk _ core.fmt.DebugUsize self.end
+  let dyn2 := Dyn.mk _ grammar.SpanKind.Insts.CoreFmtDebug self.kind
+  let dyn3 := Dyn.mk _ (core.fmt.DebugShared core.fmt.DebugBool) self.is_object
+  core.fmt.Formatter.debug_struct_field4_finish f (toStr "RawSpan") (toStr
+    "start") dyn (toStr "end") dyn1 (toStr "kind") dyn2 (toStr "is_object")
+    dyn3
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::fmt::Debug for strop_kernel::grammar::RawSpan}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 41:22-41:27 -/
+@[reducible]
+def grammar.RawSpan.Insts.CoreFmtDebug : core.fmt.Debug grammar.RawSpan := {
+  fmt := grammar.RawSpan.Insts.CoreFmtDebug.fmt
+}
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::marker::StructuralPartialEq for strop_kernel::grammar::RawSpan}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 41:29-41:38 -/
+@[reducible]
+def grammar.RawSpan.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq grammar.RawSpan := {
+}
+
+/-- [strop_kernel::grammar::{impl core::cmp::PartialEq<strop_kernel::grammar::RawSpan> for strop_kernel::grammar::RawSpan}::eq]:
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 41:29-41:38
+    Visibility: public -/
+def grammar.RawSpan.Insts.CoreCmpPartialEqRawSpan.eq
+  (self : grammar.RawSpan) (other : grammar.RawSpan) : Result Bool := do
+  if self.is_object = other.is_object
+  then
+    if self.start = other.start
+    then
+      if self.end = other.end
+      then
+        grammar.SpanKind.Insts.CoreCmpPartialEqSpanKind.eq self.kind other.kind
+      else ok false
+    else ok false
+  else ok false
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::cmp::PartialEq<strop_kernel::grammar::RawSpan> for strop_kernel::grammar::RawSpan}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 41:29-41:38 -/
+@[reducible]
+def grammar.RawSpan.Insts.CoreCmpPartialEqRawSpan : core.cmp.PartialEq
+  grammar.RawSpan grammar.RawSpan := {
+  eq := grammar.RawSpan.Insts.CoreCmpPartialEqRawSpan.eq
+}
+
+/-- [strop_kernel::grammar::{impl core::cmp::Eq for strop_kernel::grammar::RawSpan}::assert_fields_are_eq]:
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 41:40-41:42
+    Visibility: public -/
+def grammar.RawSpan.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : grammar.RawSpan) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::cmp::Eq for strop_kernel::grammar::RawSpan}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 41:40-41:42 -/
+@[reducible]
+def grammar.RawSpan.Insts.CoreCmpEq : core.cmp.Eq grammar.RawSpan := {
+  partialEqInst := grammar.RawSpan.Insts.CoreCmpPartialEqRawSpan
+  assert_fields_are_eq := grammar.RawSpan.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
+/-- [strop_kernel::grammar::OperatedFacts]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 53:0-77:1
+    Visibility: public -/
+structure grammar.OperatedFacts where
+  buf_len : Std.Usize
+  start_line_start : Std.Usize
+  start_line_end : Std.Usize
+  start_at_line_start : Bool
+  start_line_is_zero : Bool
+  start_next_char_end : Std.Usize
+  start_in_indent : Bool
+  multiline : Bool
+  end_at_line_start : Bool
+  prev_line_start : Std.Usize
+  prev_line_end : Std.Usize
+  prev_line_last_char : Std.Usize
+  prev_line_nonempty : Bool
+  prev_multiline : Bool
+  prev_after_end_line : Std.Usize
+  prev_end_cluster_end : Std.Usize
+  prev_trailing_blanks_incl : Bool
+  prev_trailing_blanks_excl : Bool
+  end_line_end : Std.Usize
+  end_cluster_end : Std.Usize
+  after_end_line : Std.Usize
+  trailing_blanks_after_cluster : Bool
+  trailing_blanks_after_end : Bool
+
+/-- [strop_kernel::grammar::{impl core::clone::Clone for strop_kernel::grammar::OperatedFacts}::clone]:
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 52:9-52:14
+    Visibility: public -/
+def grammar.OperatedFacts.Insts.CoreCloneClone.clone
+  (self : grammar.OperatedFacts) : Result grammar.OperatedFacts := do
+  ok self
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::clone::Clone for strop_kernel::grammar::OperatedFacts}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 52:9-52:14 -/
+@[reducible]
+def grammar.OperatedFacts.Insts.CoreCloneClone : core.clone.Clone
+  grammar.OperatedFacts := {
+  clone := grammar.OperatedFacts.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::marker::Copy for strop_kernel::grammar::OperatedFacts}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 52:16-52:20 -/
+@[reducible]
+def grammar.OperatedFacts.Insts.CoreMarkerCopy : core.marker.Copy
+  grammar.OperatedFacts := {
+  cloneInst := grammar.OperatedFacts.Insts.CoreCloneClone
+}
+
+/-- [strop_kernel::grammar::{impl core::fmt::Debug for strop_kernel::grammar::OperatedFacts}::fmt]:
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 52:22-52:27
+    Visibility: public -/
+def grammar.OperatedFacts.Insts.CoreFmtDebug.fmt
+  (self : grammar.OperatedFacts) (f : core.fmt.Formatter) :
+  Result ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
+  := do
+  let dyn := Dyn.mk _ core.fmt.DebugUsize self.buf_len
+  let dyn1 := Dyn.mk _ core.fmt.DebugUsize self.start_line_start
+  let dyn2 := Dyn.mk _ core.fmt.DebugUsize self.start_line_end
+  let dyn3 := Dyn.mk _ core.fmt.DebugBool self.start_at_line_start
+  let dyn4 := Dyn.mk _ core.fmt.DebugBool self.start_line_is_zero
+  let dyn5 := Dyn.mk _ core.fmt.DebugUsize self.start_next_char_end
+  let dyn6 := Dyn.mk _ core.fmt.DebugBool self.start_in_indent
+  let dyn7 := Dyn.mk _ core.fmt.DebugBool self.multiline
+  let dyn8 := Dyn.mk _ core.fmt.DebugBool self.end_at_line_start
+  let dyn9 := Dyn.mk _ core.fmt.DebugUsize self.prev_line_start
+  let dyn10 := Dyn.mk _ core.fmt.DebugUsize self.prev_line_end
+  let dyn11 := Dyn.mk _ core.fmt.DebugUsize self.prev_line_last_char
+  let dyn12 := Dyn.mk _ core.fmt.DebugBool self.prev_line_nonempty
+  let dyn13 := Dyn.mk _ core.fmt.DebugBool self.prev_multiline
+  let dyn14 := Dyn.mk _ core.fmt.DebugUsize self.prev_after_end_line
+  let dyn15 := Dyn.mk _ core.fmt.DebugUsize self.prev_end_cluster_end
+  let dyn16 := Dyn.mk _ core.fmt.DebugBool self.prev_trailing_blanks_incl
+  let dyn17 := Dyn.mk _ core.fmt.DebugBool self.prev_trailing_blanks_excl
+  let dyn18 := Dyn.mk _ core.fmt.DebugUsize self.end_line_end
+  let dyn19 := Dyn.mk _ core.fmt.DebugUsize self.end_cluster_end
+  let dyn20 := Dyn.mk _ core.fmt.DebugUsize self.after_end_line
+  let dyn21 := Dyn.mk _ core.fmt.DebugBool self.trailing_blanks_after_cluster
+  let dyn22 :=
+    Dyn.mk _ (core.fmt.DebugShared core.fmt.DebugBool)
+      self.trailing_blanks_after_end
+  let values :=
+    Array.to_slice
+      (Array.make 23#usize [
+        dyn, dyn1, dyn2, dyn3, dyn4, dyn5, dyn6, dyn7, dyn8, dyn9, dyn10,
+        dyn11, dyn12, dyn13, dyn14, dyn15, dyn16, dyn17, dyn18, dyn19, dyn20,
+        dyn21, dyn22
+        ])
+  let s ←
+    lift (Array.to_slice
+      (Array.make 23#usize [
+        toStr "buf_len", toStr "start_line_start", toStr "start_line_end",
+        toStr "start_at_line_start", toStr "start_line_is_zero", toStr
+        "start_next_char_end", toStr "start_in_indent", toStr "multiline",
+        toStr "end_at_line_start", toStr "prev_line_start", toStr
+        "prev_line_end", toStr "prev_line_last_char", toStr
+        "prev_line_nonempty", toStr "prev_multiline", toStr
+        "prev_after_end_line", toStr "prev_end_cluster_end", toStr
+        "prev_trailing_blanks_incl", toStr "prev_trailing_blanks_excl", toStr
+        "end_line_end", toStr "end_cluster_end", toStr "after_end_line", toStr
+        "trailing_blanks_after_cluster", toStr "trailing_blanks_after_end"
+        ]))
+  core.fmt.Formatter.debug_struct_fields_finish f (toStr "OperatedFacts") s
+    values
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::fmt::Debug for strop_kernel::grammar::OperatedFacts}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 52:22-52:27 -/
+@[reducible]
+def grammar.OperatedFacts.Insts.CoreFmtDebug : core.fmt.Debug
+  grammar.OperatedFacts := {
+  fmt := grammar.OperatedFacts.Insts.CoreFmtDebug.fmt
+}
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::marker::StructuralPartialEq for strop_kernel::grammar::OperatedFacts}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 52:29-52:38 -/
+@[reducible]
+def grammar.OperatedFacts.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq grammar.OperatedFacts := {
+}
+
+/-- [strop_kernel::grammar::{impl core::cmp::PartialEq<strop_kernel::grammar::OperatedFacts> for strop_kernel::grammar::OperatedFacts}::eq]:
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 52:29-52:38
+    Visibility: public -/
+def grammar.OperatedFacts.Insts.CoreCmpPartialEqOperatedFacts.eq
+  (self : grammar.OperatedFacts) (other : grammar.OperatedFacts) :
+  Result Bool
+  := do
+  if self.start_at_line_start = other.start_at_line_start
+  then
+    if self.start_line_is_zero = other.start_line_is_zero
+    then
+      if self.start_in_indent = other.start_in_indent
+      then
+        if self.multiline = other.multiline
+        then
+          if self.end_at_line_start = other.end_at_line_start
+          then
+            if self.prev_line_nonempty = other.prev_line_nonempty
+            then
+              if self.prev_multiline = other.prev_multiline
+              then
+                if self.prev_trailing_blanks_incl =
+                  other.prev_trailing_blanks_incl
+                then
+                  if self.prev_trailing_blanks_excl =
+                    other.prev_trailing_blanks_excl
+                  then
+                    if self.trailing_blanks_after_cluster =
+                      other.trailing_blanks_after_cluster
+                    then
+                      if self.trailing_blanks_after_end =
+                        other.trailing_blanks_after_end
+                      then
+                        if self.buf_len = other.buf_len
+                        then
+                          if self.start_line_start = other.start_line_start
+                          then
+                            if self.start_line_end = other.start_line_end
+                            then
+                              if self.start_next_char_end =
+                                other.start_next_char_end
+                              then
+                                if self.prev_line_start = other.prev_line_start
+                                then
+                                  if self.prev_line_end = other.prev_line_end
+                                  then
+                                    if self.prev_line_last_char =
+                                      other.prev_line_last_char
+                                    then
+                                      if self.prev_after_end_line =
+                                        other.prev_after_end_line
+                                      then
+                                        if self.prev_end_cluster_end =
+                                          other.prev_end_cluster_end
+                                        then
+                                          if self.end_line_end =
+                                            other.end_line_end
+                                          then
+                                            if self.end_cluster_end =
+                                              other.end_cluster_end
+                                            then
+                                              ok (self.after_end_line =
+                                                other.after_end_line)
+                                            else ok false
+                                          else ok false
+                                        else ok false
+                                      else ok false
+                                    else ok false
+                                  else ok false
+                                else ok false
+                              else ok false
+                            else ok false
+                          else ok false
+                        else ok false
+                      else ok false
+                    else ok false
+                  else ok false
+                else ok false
+              else ok false
+            else ok false
+          else ok false
+        else ok false
+      else ok false
+    else ok false
+  else ok false
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::cmp::PartialEq<strop_kernel::grammar::OperatedFacts> for strop_kernel::grammar::OperatedFacts}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 52:29-52:38 -/
+@[reducible]
+def grammar.OperatedFacts.Insts.CoreCmpPartialEqOperatedFacts :
+  core.cmp.PartialEq grammar.OperatedFacts grammar.OperatedFacts := {
+  eq := grammar.OperatedFacts.Insts.CoreCmpPartialEqOperatedFacts.eq
+}
+
+/-- [strop_kernel::grammar::{impl core::cmp::Eq for strop_kernel::grammar::OperatedFacts}::assert_fields_are_eq]:
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 52:40-52:42
+    Visibility: public -/
+def grammar.OperatedFacts.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : grammar.OperatedFacts) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::cmp::Eq for strop_kernel::grammar::OperatedFacts}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 52:40-52:42 -/
+@[reducible]
+def grammar.OperatedFacts.Insts.CoreCmpEq : core.cmp.Eq grammar.OperatedFacts
+  := {
+  partialEqInst := grammar.OperatedFacts.Insts.CoreCmpPartialEqOperatedFacts
+  assert_fields_are_eq :=
+    grammar.OperatedFacts.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
+/-- [strop_kernel::grammar::LoweredSpan]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 81:0-88:1
+    Visibility: public -/
+structure grammar.LoweredSpan where
+  start : Std.Usize
+  «end» : Std.Usize
+  linewise : Bool
+  inclusive : Bool
+  origin : Std.Usize
+  end_adjusted : Bool
+
+/-- [strop_kernel::grammar::{impl core::clone::Clone for strop_kernel::grammar::LoweredSpan}::clone]:
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 80:9-80:14
+    Visibility: public -/
+def grammar.LoweredSpan.Insts.CoreCloneClone.clone
+  (self : grammar.LoweredSpan) : Result grammar.LoweredSpan := do
+  ok self
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::clone::Clone for strop_kernel::grammar::LoweredSpan}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 80:9-80:14 -/
+@[reducible]
+def grammar.LoweredSpan.Insts.CoreCloneClone : core.clone.Clone
+  grammar.LoweredSpan := {
+  clone := grammar.LoweredSpan.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::marker::Copy for strop_kernel::grammar::LoweredSpan}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 80:16-80:20 -/
+@[reducible]
+def grammar.LoweredSpan.Insts.CoreMarkerCopy : core.marker.Copy
+  grammar.LoweredSpan := {
+  cloneInst := grammar.LoweredSpan.Insts.CoreCloneClone
+}
+
+/-- [strop_kernel::grammar::{impl core::fmt::Debug for strop_kernel::grammar::LoweredSpan}::fmt]:
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 80:22-80:27
+    Visibility: public -/
+def grammar.LoweredSpan.Insts.CoreFmtDebug.fmt
+  (self : grammar.LoweredSpan) (f : core.fmt.Formatter) :
+  Result ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
+  := do
+  let dyn := Dyn.mk _ core.fmt.DebugUsize self.start
+  let dyn1 := Dyn.mk _ core.fmt.DebugUsize self.end
+  let dyn2 := Dyn.mk _ core.fmt.DebugBool self.linewise
+  let dyn3 := Dyn.mk _ core.fmt.DebugBool self.inclusive
+  let dyn4 := Dyn.mk _ core.fmt.DebugUsize self.origin
+  let dyn5 :=
+    Dyn.mk _ (core.fmt.DebugShared core.fmt.DebugBool) self.end_adjusted
+  let values :=
+    Array.to_slice (Array.make 6#usize [ dyn, dyn1, dyn2, dyn3, dyn4, dyn5 ])
+  let s ←
+    lift (Array.to_slice
+      (Array.make 6#usize [
+        toStr "start", toStr "end", toStr "linewise", toStr "inclusive", toStr
+        "origin", toStr "end_adjusted"
+        ]))
+  core.fmt.Formatter.debug_struct_fields_finish f (toStr "LoweredSpan") s
+    values
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::fmt::Debug for strop_kernel::grammar::LoweredSpan}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 80:22-80:27 -/
+@[reducible]
+def grammar.LoweredSpan.Insts.CoreFmtDebug : core.fmt.Debug grammar.LoweredSpan
+  := {
+  fmt := grammar.LoweredSpan.Insts.CoreFmtDebug.fmt
+}
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::marker::StructuralPartialEq for strop_kernel::grammar::LoweredSpan}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 80:29-80:38 -/
+@[reducible]
+def grammar.LoweredSpan.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq grammar.LoweredSpan := {
+}
+
+/-- [strop_kernel::grammar::{impl core::cmp::PartialEq<strop_kernel::grammar::LoweredSpan> for strop_kernel::grammar::LoweredSpan}::eq]:
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 80:29-80:38
+    Visibility: public -/
+def grammar.LoweredSpan.Insts.CoreCmpPartialEqLoweredSpan.eq
+  (self : grammar.LoweredSpan) (other : grammar.LoweredSpan) :
+  Result Bool
+  := do
+  if self.linewise = other.linewise
+  then
+    if self.inclusive = other.inclusive
+    then
+      if self.end_adjusted = other.end_adjusted
+      then
+        if self.start = other.start
+        then
+          if self.end = other.end
+          then ok (self.origin = other.origin)
+          else ok false
+        else ok false
+      else ok false
+    else ok false
+  else ok false
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::cmp::PartialEq<strop_kernel::grammar::LoweredSpan> for strop_kernel::grammar::LoweredSpan}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 80:29-80:38 -/
+@[reducible]
+def grammar.LoweredSpan.Insts.CoreCmpPartialEqLoweredSpan : core.cmp.PartialEq
+  grammar.LoweredSpan grammar.LoweredSpan := {
+  eq := grammar.LoweredSpan.Insts.CoreCmpPartialEqLoweredSpan.eq
+}
+
+/-- [strop_kernel::grammar::{impl core::cmp::Eq for strop_kernel::grammar::LoweredSpan}::assert_fields_are_eq]:
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 80:40-80:42
+    Visibility: public -/
+def grammar.LoweredSpan.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : grammar.LoweredSpan) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::cmp::Eq for strop_kernel::grammar::LoweredSpan}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 80:40-80:42 -/
+@[reducible]
+def grammar.LoweredSpan.Insts.CoreCmpEq : core.cmp.Eq grammar.LoweredSpan := {
+  partialEqInst := grammar.LoweredSpan.Insts.CoreCmpPartialEqLoweredSpan
+  assert_fields_are_eq :=
+    grammar.LoweredSpan.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
+/-- [strop_kernel::grammar::VisualMode]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 92:0-95:1
+    Visibility: public -/
+@[discriminant isize]
+inductive grammar.VisualMode where
+| Charwise : grammar.VisualMode
+| Linewise : grammar.VisualMode
+
+/-- [strop_kernel::grammar::{impl core::clone::Clone for strop_kernel::grammar::VisualMode}::clone]:
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 91:9-91:14
+    Visibility: public -/
+def grammar.VisualMode.Insts.CoreCloneClone.clone
+  (self : grammar.VisualMode) : Result grammar.VisualMode := do
+  ok self
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::clone::Clone for strop_kernel::grammar::VisualMode}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 91:9-91:14 -/
+@[reducible]
+def grammar.VisualMode.Insts.CoreCloneClone : core.clone.Clone
+  grammar.VisualMode := {
+  clone := grammar.VisualMode.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::marker::Copy for strop_kernel::grammar::VisualMode}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 91:16-91:20 -/
+@[reducible]
+def grammar.VisualMode.Insts.CoreMarkerCopy : core.marker.Copy
+  grammar.VisualMode := {
+  cloneInst := grammar.VisualMode.Insts.CoreCloneClone
+}
+
+/-- [strop_kernel::grammar::{impl core::fmt::Debug for strop_kernel::grammar::VisualMode}::fmt]:
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 91:22-91:27
+    Visibility: public -/
+def grammar.VisualMode.Insts.CoreFmtDebug.fmt
+  (self : grammar.VisualMode) (f : core.fmt.Formatter) :
+  Result ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
+  := do
+  match self with
+  | grammar.VisualMode.Charwise =>
+    core.fmt.Formatter.write_str f (toStr "Charwise")
+  | grammar.VisualMode.Linewise =>
+    core.fmt.Formatter.write_str f (toStr "Linewise")
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::fmt::Debug for strop_kernel::grammar::VisualMode}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 91:22-91:27 -/
+@[reducible]
+def grammar.VisualMode.Insts.CoreFmtDebug : core.fmt.Debug grammar.VisualMode
+  := {
+  fmt := grammar.VisualMode.Insts.CoreFmtDebug.fmt
+}
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::marker::StructuralPartialEq for strop_kernel::grammar::VisualMode}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 91:29-91:38 -/
+@[reducible]
+def grammar.VisualMode.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq grammar.VisualMode := {
+}
+
+/-- [strop_kernel::grammar::{impl core::cmp::PartialEq<strop_kernel::grammar::VisualMode> for strop_kernel::grammar::VisualMode}::eq]:
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 91:29-91:38
+    Visibility: public -/
+def grammar.VisualMode.Insts.CoreCmpPartialEqVisualMode.eq
+  (self : grammar.VisualMode) (other : grammar.VisualMode) : Result Bool := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::cmp::PartialEq<strop_kernel::grammar::VisualMode> for strop_kernel::grammar::VisualMode}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 91:29-91:38 -/
+@[reducible]
+def grammar.VisualMode.Insts.CoreCmpPartialEqVisualMode : core.cmp.PartialEq
+  grammar.VisualMode grammar.VisualMode := {
+  eq := grammar.VisualMode.Insts.CoreCmpPartialEqVisualMode.eq
+}
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::cmp::Eq for strop_kernel::grammar::VisualMode}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 91:40-91:42 -/
+@[reducible]
+impl_def grammar.VisualMode.Insts.CoreCmpEq : core.cmp.Eq grammar.VisualMode
+  := {
+  partialEqInst := grammar.VisualMode.Insts.CoreCmpPartialEqVisualMode
+  assert_fields_are_eq := core.cmp.Eq.assert_fields_are_eq.default
+    grammar.VisualMode.Insts.CoreCmpEq
+}
+
+/-- [strop_kernel::grammar::VisualFacts]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 99:0-107:1
+    Visibility: public -/
+structure grammar.VisualFacts where
+  buf_len : Std.Usize
+  first_line_start : Std.Usize
+  after_last_line : Std.Usize
+  at_line_end : Bool
+  at_buffer_end : Bool
+  next_line_start : Std.Usize
+  next_char_end : Std.Usize
+
+/-- [strop_kernel::grammar::{impl core::clone::Clone for strop_kernel::grammar::VisualFacts}::clone]:
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 98:9-98:14
+    Visibility: public -/
+def grammar.VisualFacts.Insts.CoreCloneClone.clone
+  (self : grammar.VisualFacts) : Result grammar.VisualFacts := do
+  ok self
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::clone::Clone for strop_kernel::grammar::VisualFacts}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 98:9-98:14 -/
+@[reducible]
+def grammar.VisualFacts.Insts.CoreCloneClone : core.clone.Clone
+  grammar.VisualFacts := {
+  clone := grammar.VisualFacts.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::marker::Copy for strop_kernel::grammar::VisualFacts}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 98:16-98:20 -/
+@[reducible]
+def grammar.VisualFacts.Insts.CoreMarkerCopy : core.marker.Copy
+  grammar.VisualFacts := {
+  cloneInst := grammar.VisualFacts.Insts.CoreCloneClone
+}
+
+/-- [strop_kernel::grammar::{impl core::fmt::Debug for strop_kernel::grammar::VisualFacts}::fmt]:
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 98:22-98:27
+    Visibility: public -/
+def grammar.VisualFacts.Insts.CoreFmtDebug.fmt
+  (self : grammar.VisualFacts) (f : core.fmt.Formatter) :
+  Result ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
+  := do
+  let dyn := Dyn.mk _ core.fmt.DebugUsize self.buf_len
+  let dyn1 := Dyn.mk _ core.fmt.DebugUsize self.first_line_start
+  let dyn2 := Dyn.mk _ core.fmt.DebugUsize self.after_last_line
+  let dyn3 := Dyn.mk _ core.fmt.DebugBool self.at_line_end
+  let dyn4 := Dyn.mk _ core.fmt.DebugBool self.at_buffer_end
+  let dyn5 := Dyn.mk _ core.fmt.DebugUsize self.next_line_start
+  let dyn6 :=
+    Dyn.mk _ (core.fmt.DebugShared core.fmt.DebugUsize) self.next_char_end
+  let values :=
+    Array.to_slice
+      (Array.make 7#usize [ dyn, dyn1, dyn2, dyn3, dyn4, dyn5, dyn6 ])
+  let s ←
+    lift (Array.to_slice
+      (Array.make 7#usize [
+        toStr "buf_len", toStr "first_line_start", toStr "after_last_line",
+        toStr "at_line_end", toStr "at_buffer_end", toStr "next_line_start",
+        toStr "next_char_end"
+        ]))
+  core.fmt.Formatter.debug_struct_fields_finish f (toStr "VisualFacts") s
+    values
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::fmt::Debug for strop_kernel::grammar::VisualFacts}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 98:22-98:27 -/
+@[reducible]
+def grammar.VisualFacts.Insts.CoreFmtDebug : core.fmt.Debug grammar.VisualFacts
+  := {
+  fmt := grammar.VisualFacts.Insts.CoreFmtDebug.fmt
+}
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::marker::StructuralPartialEq for strop_kernel::grammar::VisualFacts}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 98:29-98:38 -/
+@[reducible]
+def grammar.VisualFacts.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq grammar.VisualFacts := {
+}
+
+/-- [strop_kernel::grammar::{impl core::cmp::PartialEq<strop_kernel::grammar::VisualFacts> for strop_kernel::grammar::VisualFacts}::eq]:
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 98:29-98:38
+    Visibility: public -/
+def grammar.VisualFacts.Insts.CoreCmpPartialEqVisualFacts.eq
+  (self : grammar.VisualFacts) (other : grammar.VisualFacts) :
+  Result Bool
+  := do
+  if self.at_line_end = other.at_line_end
+  then
+    if self.at_buffer_end = other.at_buffer_end
+    then
+      if self.buf_len = other.buf_len
+      then
+        if self.first_line_start = other.first_line_start
+        then
+          if self.after_last_line = other.after_last_line
+          then
+            if self.next_line_start = other.next_line_start
+            then ok (self.next_char_end = other.next_char_end)
+            else ok false
+          else ok false
+        else ok false
+      else ok false
+    else ok false
+  else ok false
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::cmp::PartialEq<strop_kernel::grammar::VisualFacts> for strop_kernel::grammar::VisualFacts}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 98:29-98:38 -/
+@[reducible]
+def grammar.VisualFacts.Insts.CoreCmpPartialEqVisualFacts : core.cmp.PartialEq
+  grammar.VisualFacts grammar.VisualFacts := {
+  eq := grammar.VisualFacts.Insts.CoreCmpPartialEqVisualFacts.eq
+}
+
+/-- [strop_kernel::grammar::{impl core::cmp::Eq for strop_kernel::grammar::VisualFacts}::assert_fields_are_eq]:
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 98:40-98:42
+    Visibility: public -/
+def grammar.VisualFacts.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : grammar.VisualFacts) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::cmp::Eq for strop_kernel::grammar::VisualFacts}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 98:40-98:42 -/
+@[reducible]
+def grammar.VisualFacts.Insts.CoreCmpEq : core.cmp.Eq grammar.VisualFacts := {
+  partialEqInst := grammar.VisualFacts.Insts.CoreCmpPartialEqVisualFacts
+  assert_fields_are_eq :=
+    grammar.VisualFacts.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
+/-- [strop_kernel::grammar::ObjectSpan]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 111:0-115:1
+    Visibility: public -/
+structure grammar.ObjectSpan where
+  anchor : Std.Usize
+  head : Std.Usize
+  linewise : Bool
+
+/-- [strop_kernel::grammar::{impl core::clone::Clone for strop_kernel::grammar::ObjectSpan}::clone]:
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 110:9-110:14
+    Visibility: public -/
+def grammar.ObjectSpan.Insts.CoreCloneClone.clone
+  (self : grammar.ObjectSpan) : Result grammar.ObjectSpan := do
+  ok self
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::clone::Clone for strop_kernel::grammar::ObjectSpan}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 110:9-110:14 -/
+@[reducible]
+def grammar.ObjectSpan.Insts.CoreCloneClone : core.clone.Clone
+  grammar.ObjectSpan := {
+  clone := grammar.ObjectSpan.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::marker::Copy for strop_kernel::grammar::ObjectSpan}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 110:16-110:20 -/
+@[reducible]
+def grammar.ObjectSpan.Insts.CoreMarkerCopy : core.marker.Copy
+  grammar.ObjectSpan := {
+  cloneInst := grammar.ObjectSpan.Insts.CoreCloneClone
+}
+
+/-- [strop_kernel::grammar::{impl core::fmt::Debug for strop_kernel::grammar::ObjectSpan}::fmt]:
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 110:22-110:27
+    Visibility: public -/
+def grammar.ObjectSpan.Insts.CoreFmtDebug.fmt
+  (self : grammar.ObjectSpan) (f : core.fmt.Formatter) :
+  Result ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
+  := do
+  let dyn := Dyn.mk _ core.fmt.DebugUsize self.anchor
+  let dyn1 := Dyn.mk _ core.fmt.DebugUsize self.head
+  let dyn2 := Dyn.mk _ (core.fmt.DebugShared core.fmt.DebugBool) self.linewise
+  core.fmt.Formatter.debug_struct_field3_finish f (toStr "ObjectSpan") (toStr
+    "anchor") dyn (toStr "head") dyn1 (toStr "linewise") dyn2
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::fmt::Debug for strop_kernel::grammar::ObjectSpan}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 110:22-110:27 -/
+@[reducible]
+def grammar.ObjectSpan.Insts.CoreFmtDebug : core.fmt.Debug grammar.ObjectSpan
+  := {
+  fmt := grammar.ObjectSpan.Insts.CoreFmtDebug.fmt
+}
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::marker::StructuralPartialEq for strop_kernel::grammar::ObjectSpan}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 110:29-110:38 -/
+@[reducible]
+def grammar.ObjectSpan.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq grammar.ObjectSpan := {
+}
+
+/-- [strop_kernel::grammar::{impl core::cmp::PartialEq<strop_kernel::grammar::ObjectSpan> for strop_kernel::grammar::ObjectSpan}::eq]:
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 110:29-110:38
+    Visibility: public -/
+def grammar.ObjectSpan.Insts.CoreCmpPartialEqObjectSpan.eq
+  (self : grammar.ObjectSpan) (other : grammar.ObjectSpan) : Result Bool := do
+  if self.linewise = other.linewise
+  then
+    if self.anchor = other.anchor
+    then ok (self.head = other.head)
+    else ok false
+  else ok false
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::cmp::PartialEq<strop_kernel::grammar::ObjectSpan> for strop_kernel::grammar::ObjectSpan}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 110:29-110:38 -/
+@[reducible]
+def grammar.ObjectSpan.Insts.CoreCmpPartialEqObjectSpan : core.cmp.PartialEq
+  grammar.ObjectSpan grammar.ObjectSpan := {
+  eq := grammar.ObjectSpan.Insts.CoreCmpPartialEqObjectSpan.eq
+}
+
+/-- [strop_kernel::grammar::{impl core::cmp::Eq for strop_kernel::grammar::ObjectSpan}::assert_fields_are_eq]:
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 110:40-110:42
+    Visibility: public -/
+def grammar.ObjectSpan.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : grammar.ObjectSpan) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [strop_kernel::grammar::{impl core::cmp::Eq for strop_kernel::grammar::ObjectSpan}]
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 110:40-110:42 -/
+@[reducible]
+def grammar.ObjectSpan.Insts.CoreCmpEq : core.cmp.Eq grammar.ObjectSpan := {
+  partialEqInst := grammar.ObjectSpan.Insts.CoreCmpPartialEqObjectSpan
+  assert_fields_are_eq :=
+    grammar.ObjectSpan.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
+/-- [strop_kernel::grammar::min_usize]:
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 117:0-123:1 -/
+def grammar.min_usize (a : Std.Usize) (b : Std.Usize) : Result Std.Usize := do
+  if a <= b
+  then ok a
+  else ok b
+
+/-- [strop_kernel::grammar::max_usize]:
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 125:0-131:1 -/
+def grammar.max_usize (a : Std.Usize) (b : Std.Usize) : Result Std.Usize := do
+  if a >= b
+  then ok a
+  else ok b
+
+/-- [strop_kernel::grammar::apply_force]:
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 137:0-147:1
+    Visibility: public -/
+def grammar.apply_force
+  (kind : grammar.SpanKind) (force : grammar.ForceKind) :
+  Result grammar.SpanKind
+  := do
+  match force with
+  | grammar.ForceKind.None => ok kind
+  | grammar.ForceKind.Charwise =>
+    match kind with
+    | grammar.SpanKind.Exclusive => ok grammar.SpanKind.Inclusive
+    | grammar.SpanKind.Inclusive => ok grammar.SpanKind.Exclusive
+    | grammar.SpanKind.Linewise => ok grammar.SpanKind.Exclusive
+  | grammar.ForceKind.Linewise => ok grammar.SpanKind.Linewise
+
+/-- [strop_kernel::grammar::is_exclusive]:
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 151:0-157:1 -/
+def grammar.is_exclusive (kind : grammar.SpanKind) : Result Bool := do
+  match kind with
+  | grammar.SpanKind.Exclusive => ok true
+  | grammar.SpanKind.Inclusive => ok false
+  | grammar.SpanKind.Linewise => ok false
+
+/-- [strop_kernel::grammar::is_inclusive]:
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 159:0-165:1 -/
+def grammar.is_inclusive (kind : grammar.SpanKind) : Result Bool := do
+  match kind with
+  | grammar.SpanKind.Exclusive => ok false
+  | grammar.SpanKind.Inclusive => ok true
+  | grammar.SpanKind.Linewise => ok false
+
+/-- [strop_kernel::grammar::is_linewise]:
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 167:0-173:1 -/
+def grammar.is_linewise (kind : grammar.SpanKind) : Result Bool := do
+  match kind with
+  | grammar.SpanKind.Exclusive => ok false
+  | grammar.SpanKind.Inclusive => ok false
+  | grammar.SpanKind.Linewise => ok true
+
+/-- [strop_kernel::grammar::is_force_none]:
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 175:0-181:1 -/
+def grammar.is_force_none (force : grammar.ForceKind) : Result Bool := do
+  match force with
+  | grammar.ForceKind.None => ok true
+  | grammar.ForceKind.Charwise => ok false
+  | grammar.ForceKind.Linewise => ok false
+
+/-- [strop_kernel::grammar::exclusive_linewise_step]:
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 183:0-205:1 -/
+def grammar.exclusive_linewise_step
+  (raw : grammar.RawSpan) (forced : grammar.SpanKind) (op : grammar.OpFlags)
+  (facts : grammar.OperatedFacts) :
+  Result (grammar.SpanKind × Std.Usize × Bool × Bool)
+  := do
+  if op.has_op
+  then
+    if raw.is_object
+    then ok (forced, raw.end, false, false)
+    else
+      let b ← grammar.is_exclusive forced
+      if b
+      then
+        if facts.multiline
+        then
+          if facts.end_at_line_start
+          then
+            if facts.start_in_indent
+            then
+              ok (grammar.SpanKind.Linewise, facts.prev_line_start, true, true)
+            else
+              if facts.prev_line_nonempty
+              then
+                ok (grammar.SpanKind.Inclusive, facts.prev_line_last_char,
+                  false, true)
+              else
+                ok (grammar.SpanKind.Exclusive, facts.prev_line_start, false,
+                  true)
+          else ok (forced, raw.end, false, false)
+        else ok (forced, raw.end, false, false)
+      else ok (forced, raw.end, false, false)
+  else ok (forced, raw.end, false, false)
+
+/-- [strop_kernel::grammar::past_and_blanks]:
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 207:0-229:1 -/
+def grammar.past_and_blanks
+  (kind : grammar.SpanKind) (eff_end : Std.Usize) (backed_up : Bool)
+  (facts : grammar.OperatedFacts) :
+  Result (Std.Usize × Bool)
+  := do
+  let eff_end_line_end ←
+    if backed_up
+    then ok facts.prev_line_end
+    else ok facts.end_line_end
+  let b ← grammar.is_inclusive kind
+  if b
+  then
+    if eff_end < eff_end_line_end
+    then
+      if backed_up
+      then ok (facts.prev_end_cluster_end, facts.prev_trailing_blanks_incl)
+      else ok (facts.end_cluster_end, facts.trailing_blanks_after_cluster)
+    else
+      if backed_up
+      then ok (eff_end, facts.prev_trailing_blanks_excl)
+      else ok (eff_end, facts.trailing_blanks_after_end)
+  else
+    if backed_up
+    then ok (eff_end, facts.prev_trailing_blanks_excl)
+    else ok (eff_end, facts.trailing_blanks_after_end)
+
+/-- [strop_kernel::grammar::delete_promote]:
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 231:0-251:1 -/
+def grammar.delete_promote
+  (kind : grammar.SpanKind) (force : grammar.ForceKind) (op : grammar.OpFlags)
+  (eff_multiline : Bool) (start_in_indent : Bool) (trailing_blanks : Bool) :
+  Result grammar.SpanKind
+  := do
+  if op.has_op
+  then
+    if op.is_delete
+    then
+      let b ← grammar.is_force_none force
+      if b
+      then
+        let b1 ← grammar.is_linewise kind
+        if b1
+        then ok kind
+        else
+          if eff_multiline
+          then
+            if start_in_indent
+            then
+              if trailing_blanks
+              then ok grammar.SpanKind.Linewise
+              else ok kind
+            else ok kind
+          else ok kind
+      else ok kind
+    else ok kind
+  else ok kind
+
+/-- [strop_kernel::grammar::materialize_span]:
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 253:0-277:1 -/
+def grammar.materialize_span
+  (kind : grammar.SpanKind) (origin : Std.Usize) (eff_end : Std.Usize)
+  (past : Std.Usize) (start_line_start : Std.Usize)
+  (eff_after_end_line : Std.Usize) (buf_len : Std.Usize) :
+  Result (Std.Usize × Std.Usize × Bool × Bool)
+  := do
+  match kind with
+  | grammar.SpanKind.Exclusive =>
+    let i ← grammar.min_usize eff_end buf_len
+    let e ← grammar.max_usize i origin
+    ok (origin, e, false, false)
+  | grammar.SpanKind.Inclusive =>
+    let i ← grammar.min_usize past buf_len
+    let e ← grammar.max_usize i origin
+    ok (origin, e, false, true)
+  | grammar.SpanKind.Linewise =>
+    let s ← grammar.min_usize start_line_start buf_len
+    let i ← grammar.min_usize eff_after_end_line buf_len
+    let e ← grammar.max_usize i s
+    ok (s, e, true, false)
+
+/-- [strop_kernel::grammar::operated_span]:
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 288:0-367:1
+    Visibility: public -/
+def grammar.operated_span
+  (raw : grammar.RawSpan) (force : grammar.ForceKind) (op : grammar.OpFlags)
+  (facts : grammar.OperatedFacts) :
+  Result grammar.LoweredSpan
+  := do
+  let forced ← grammar.apply_force raw.kind force
+  let (kind_after_excl, eff_end, end_adjusted, backed_up) ←
+    grammar.exclusive_linewise_step raw forced op facts
+  let kind_after_on_lines ←
+    if op.has_op
+    then
+      if op.on_lines
+      then ok grammar.SpanKind.Linewise
+      else ok kind_after_excl
+    else ok kind_after_excl
+  let eff_after_end_line ←
+    if backed_up
+    then ok facts.prev_after_end_line
+    else ok facts.after_end_line
+  let eff_multiline ←
+    if backed_up
+    then ok facts.prev_multiline
+    else ok facts.multiline
+  let (past, trailing_blanks) ←
+    grammar.past_and_blanks kind_after_on_lines eff_end backed_up facts
+  let final_kind ←
+    grammar.delete_promote kind_after_on_lines force op eff_multiline
+      facts.start_in_indent trailing_blanks
+  let origin ← grammar.min_usize raw.start facts.buf_len
+  let (base_start, base_end, base_linewise, base_inclusive) ←
+    grammar.materialize_span final_kind origin eff_end past
+      facts.start_line_start eff_after_end_line facts.buf_len
+  if op.has_op
+  then
+    if op.is_case_op
+    then
+      let b ← grammar.is_exclusive raw.kind
+      if b
+      then
+        if base_start = base_end
+        then
+          if facts.start_at_line_start
+          then
+            let patch_end ←
+              if facts.start_line_is_zero
+              then
+                grammar.min_usize facts.start_next_char_end
+                  facts.start_line_end
+              else ok facts.start_line_end
+            let i ← grammar.min_usize patch_end facts.buf_len
+            let e ← grammar.max_usize i origin
+            ok
+              {
+                start := origin,
+                «end» := e,
+                linewise := false,
+                inclusive := false,
+                origin,
+                end_adjusted
+              }
+          else
+            ok
+              {
+                start := base_start,
+                «end» := base_end,
+                linewise := base_linewise,
+                inclusive := base_inclusive,
+                origin,
+                end_adjusted
+              }
+        else
+          ok
+            {
+              start := base_start,
+              «end» := base_end,
+              linewise := base_linewise,
+              inclusive := base_inclusive,
+              origin,
+              end_adjusted
+            }
+      else
+        ok
+          {
+            start := base_start,
+            «end» := base_end,
+            linewise := base_linewise,
+            inclusive := base_inclusive,
+            origin,
+            end_adjusted
+          }
+    else
+      ok
+        {
+          start := base_start,
+          «end» := base_end,
+          linewise := base_linewise,
+          inclusive := base_inclusive,
+          origin,
+          end_adjusted
+        }
+  else
+    ok
+      {
+        start := base_start,
+        «end» := base_end,
+        linewise := base_linewise,
+        inclusive := base_inclusive,
+        origin,
+        end_adjusted
+      }
+
+/-- [strop_kernel::grammar::visual_span]:
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 371:0-411:1
+    Visibility: public -/
+def grammar.visual_span
+  (anchor : Std.Usize) (head : Std.Usize) (mode : grammar.VisualMode)
+  (facts : grammar.VisualFacts) :
+  Result grammar.LoweredSpan
+  := do
+  match mode with
+  | grammar.VisualMode.Charwise =>
+    let i ← grammar.min_usize anchor head
+    let s ← grammar.min_usize i facts.buf_len
+    let i1 ← grammar.max_usize anchor head
+    let last ← grammar.min_usize i1 facts.buf_len
+    let raw_e ←
+      if facts.at_buffer_end
+      then ok last
+      else
+        if facts.at_line_end
+        then ok facts.next_line_start
+        else ok facts.next_char_end
+    let i2 ← grammar.min_usize raw_e facts.buf_len
+    let e ← grammar.max_usize i2 s
+    ok
+      {
+        start := s,
+        «end» := e,
+        linewise := false,
+        inclusive := true,
+        origin := s,
+        end_adjusted := false
+      }
+  | grammar.VisualMode.Linewise =>
+    let s ← grammar.min_usize facts.first_line_start facts.buf_len
+    let i ← grammar.min_usize facts.after_last_line facts.buf_len
+    let e ← grammar.max_usize i s
+    ok
+      {
+        start := s,
+        «end» := e,
+        linewise := true,
+        inclusive := false,
+        origin := s,
+        end_adjusted := false
+      }
+
+/-- [strop_kernel::grammar::object_selection]:
+    Source: 'crates/strop-kernel/src/grammar.rs', lines 414:0-445:1
+    Visibility: public -/
+def grammar.object_selection
+  (start : Std.Usize) («end» : Std.Usize) (kind : grammar.SpanKind)
+  (prev_char_before_end : Std.Usize) (buf_len : Std.Usize) :
+  Result (Option grammar.ObjectSpan)
+  := do
+  let s ← grammar.min_usize start buf_len
+  match kind with
+  | grammar.SpanKind.Exclusive =>
+    if «end» > start
+    then
+      let i ← grammar.min_usize prev_char_before_end buf_len
+      ok (some { anchor := s, head := i, linewise := false })
+    else ok none
+  | grammar.SpanKind.Inclusive =>
+    let i ← grammar.min_usize «end» buf_len
+    ok (some { anchor := s, head := i, linewise := false })
+  | grammar.SpanKind.Linewise =>
+    let i ← grammar.min_usize «end» buf_len
+    ok (some { anchor := s, head := i, linewise := true })
 
 /-- [strop_kernel::history::Node]
     Source: 'crates/strop-kernel/src/history.rs', lines 11:0-16:1

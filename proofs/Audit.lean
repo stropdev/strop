@@ -79,6 +79,15 @@ def claims : List Name := [
   ``Strop.Kernel.toSource_in_span,
   ``Strop.Kernel.source_edit_commutes,
   ``Strop.Kernel.next_generation_spec,
+  -- #1143: Ring-0 grammar span lowering (operated_span, visual_span, object_selection)
+  ``Strop.Kernel.apply_force_spec,
+  ``Strop.Kernel.apply_force_charwise_involution,
+  ``Strop.Kernel.operated_span_spec,
+  ``Strop.Kernel.operated_span_bounds,
+  ``Strop.Kernel.operated_span_exclusive_linewise,
+  ``Strop.Kernel.operated_span_charwise_contains,
+  ``Strop.Kernel.visual_span_spec,
+  ``Strop.Kernel.object_selection_spec,
   -- #511: Ring-0 undo history tree (HIST-1, HIST-2, HIST-4, HIST-5)
   ``Strop.Kernel.valid_spec,
   ``Strop.Kernel.commit_spec,

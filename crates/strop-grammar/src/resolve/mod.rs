@@ -339,25 +339,7 @@ fn resolve_controlled(
         // a forced block needs a column model the resolver does not have
         return Ok(None);
     }
-    let (mut range, origin, end_adjusted) = operated(buf, span, Some(op), cmd.force);
-    if range.is_empty()
-        && matches!(op, Op::Upper | Op::Lower | Op::ToggleCase | Op::Rot13)
-        && span.kind == Kind::Exclusive
-    {
-        // Vim steps the end of an exclusive region back one character.
-        // From a line's first column that step leaves the line, and the
-        // operator then runs to the line's end — or, on the first line,
-        // where there is nowhere to step to, over one character.
-        let line = buf.line_of(span.start);
-        if span.start == buf.line_start(line) {
-            let end = if line == 0 {
-                buf.ceil_boundary(span.start + 1).min(buf.line_end(line))
-            } else {
-                buf.line_end(line)
-            };
-            range = Range::charwise(span.start, end);
-        }
-    }
+    let (range, origin, end_adjusted) = operated(buf, span, Some(op), cmd.force);
     spec = format!(
         "{}, {}, {} bytes · {}",
         op.name(),
@@ -381,91 +363,147 @@ fn resolve_controlled(
 
 /// Vim's range rules (`do_pending_operator`), in its order: forcing
 /// (`:help o_v`), exclusive-linewise (`:help exclusive-linewise`), the
-/// `d` exception (`:help d`), then the bytes.
+/// `d` exception (`:help d`), the empty-range case-operator rule, then the
+/// bytes — lowered through `strop_kernel::grammar::operated_span` (#1143).
 fn operated(
     buf: &Buffer,
     span: Span,
     op: Option<Op>,
     force: Option<Force>,
 ) -> (Range, usize, bool) {
-    let Span {
-        start,
-        mut end,
-        mut kind,
-        object,
-    } = span;
-    match force {
-        Some(Force::Charwise) => {
-            kind = match kind {
-                Kind::Linewise | Kind::Inclusive => Kind::Exclusive,
-                Kind::Exclusive => Kind::Inclusive,
-            }
-        }
-        Some(Force::Linewise) => kind = Kind::Linewise,
-        Some(Force::Blockwise) | None => {}
-    }
-    let (start_line, end_line) = (buf.line_of(start), buf.line_of(end));
-    let mut end_adjusted = false;
-    let start_walk = Walk::new(buf, start);
-    let multiline = end_line > start_line;
-    if op.is_some()
-        && !object
-        && kind == Kind::Exclusive
-        && multiline
-        && end == buf.line_start(end_line)
-    {
-        // The motion stopped in column 1: the line break stays, and if
-        // the start had only blanks before it whole lines are meant.
-        let previous = end_line - 1;
-        if start_walk.in_indent(0) {
-            kind = Kind::Linewise;
-            end_adjusted = true;
-            end = buf.line_start(previous);
-        } else {
-            let (line_start, line_end) = (buf.line_start(previous), buf.line_end(previous));
-            if line_end > line_start {
-                end = buf.clamp_boundary(line_end - 1).max(line_start);
-                kind = Kind::Inclusive;
-            } else {
-                end = line_start;
-            }
-        }
-    }
-    if op.is_some_and(Op::on_lines) {
-        // operators that act on lines read what is left as its lines
-        kind = Kind::Linewise;
-    }
-    let end_line = buf.line_of(end);
-    // One past the last operated character of a characterwise span —
-    // with its combining marks (Vim's characters are clusters).
-    let past = if kind == Kind::Inclusive && end < buf.line_end(end_line) {
-        buf.cluster_end(end)
+    use strop_kernel::grammar::{self as kg, ForceKind, OpFlags, OperatedFacts, RawSpan, SpanKind};
+
+    let to_kind = |k: Kind| match k {
+        Kind::Exclusive => SpanKind::Exclusive,
+        Kind::Inclusive => SpanKind::Inclusive,
+        Kind::Linewise => SpanKind::Linewise,
+    };
+    let force_kind = match force {
+        Some(Force::Charwise) => ForceKind::Charwise,
+        Some(Force::Linewise) => ForceKind::Linewise,
+        Some(Force::Blockwise) | None => ForceKind::None,
+    };
+    let op_flags = OpFlags {
+        has_op: op.is_some(),
+        on_lines: op.is_some_and(Op::on_lines),
+        is_delete: op == Some(Op::Delete),
+        is_case_op: matches!(op, Some(Op::Upper | Op::Lower | Op::ToggleCase | Op::Rot13)),
+    };
+
+    let (start_line, end_line) = (buf.line_of(span.start), buf.line_of(span.end));
+    let start_line_start = buf.line_start(start_line);
+    let start_line_end = buf.line_end(start_line);
+    let start_walk = Walk::new(buf, span.start);
+    let start_in_indent = start_walk.in_indent(0);
+    let end_line_start = buf.line_start(end_line);
+    let end_line_end = buf.line_end(end_line);
+    let end_cluster_end = if span.end < end_line_end {
+        buf.cluster_end(span.end)
     } else {
-        end
+        span.end
     };
-    if op == Some(Op::Delete)
-        && force.is_none()
-        && kind != Kind::Linewise
-        && end_line > start_line
-        && start_walk.in_indent(0)
-        && (past..buf.line_end(end_line)).all(|at| matches!(buf.byte(at), b' ' | b'\t'))
-    {
-        kind = Kind::Linewise;
-    }
-    let range = match kind {
-        Kind::Linewise => {
-            let first = buf.line_start(start_line);
-            let after = if end_line + 1 >= buf.len_lines() {
-                buf.len_bytes()
-            } else {
-                buf.line_start(end_line + 1)
-            };
-            Range::linewise(first, after)
-        }
-        Kind::Inclusive => Range::charwise(start, past.max(start)).with_inclusive(true),
-        Kind::Exclusive => Range::charwise(start, end.max(start)),
+    let after_end_line = if end_line + 1 >= buf.len_lines() {
+        buf.len_bytes()
+    } else {
+        buf.line_start(end_line + 1)
     };
-    (range, start, end_adjusted)
+    let all_blanks =
+        |from: usize, to: usize| (from..to).all(|at| matches!(buf.byte(at), b' ' | b'\t'));
+
+    let (
+        prev_line_start,
+        prev_line_end,
+        prev_line_last_char,
+        prev_line_nonempty,
+        prev_multiline,
+        prev_after_end_line,
+        prev_end_cluster_end,
+        prev_trailing_blanks_incl,
+        prev_trailing_blanks_excl,
+    ) = if end_line > 0 {
+        let previous = end_line - 1;
+        let pls = buf.line_start(previous);
+        let ple = buf.line_end(previous);
+        let nonempty = ple > pls;
+        let last_ch = if nonempty {
+            buf.clamp_boundary(ple - 1).max(pls)
+        } else {
+            pls
+        };
+        let pce = if last_ch < ple {
+            buf.cluster_end(last_ch)
+        } else {
+            last_ch
+        };
+        let prev_after = if previous + 1 >= buf.len_lines() {
+            buf.len_bytes()
+        } else {
+            buf.line_start(previous + 1)
+        };
+        (
+            pls,
+            ple,
+            last_ch,
+            nonempty,
+            previous > start_line,
+            prev_after,
+            pce,
+            all_blanks(pce, ple),
+            all_blanks(pls, ple),
+        )
+    } else {
+        (0, 0, 0, false, false, 0, 0, true, true)
+    };
+
+    let start_next_char_end = buf
+        .ceil_boundary(span.start.saturating_add(1).min(buf.len_bytes()))
+        .min(start_line_end);
+
+    let facts = OperatedFacts {
+        buf_len: buf.len_bytes(),
+        start_line_start,
+        start_line_end,
+        start_at_line_start: span.start == start_line_start,
+        start_line_is_zero: start_line == 0,
+        start_next_char_end,
+        start_in_indent,
+        multiline: end_line > start_line,
+        end_at_line_start: span.end == end_line_start,
+        prev_line_start,
+        prev_line_end,
+        prev_line_last_char,
+        prev_line_nonempty,
+        prev_multiline,
+        prev_after_end_line,
+        prev_end_cluster_end,
+        prev_trailing_blanks_incl,
+        prev_trailing_blanks_excl,
+        end_line_end,
+        end_cluster_end,
+        after_end_line,
+        trailing_blanks_after_cluster: all_blanks(end_cluster_end, end_line_end),
+        trailing_blanks_after_end: all_blanks(span.end, end_line_end),
+    };
+
+    let lowered = kg::operated_span(
+        RawSpan {
+            start: span.start,
+            end: span.end,
+            kind: to_kind(span.kind),
+            is_object: span.object,
+        },
+        force_kind,
+        op_flags,
+        facts,
+    );
+    let range = if lowered.linewise {
+        Range::linewise(lowered.start, lowered.end)
+    } else if lowered.inclusive {
+        Range::charwise(lowered.start, lowered.end).with_inclusive(true)
+    } else {
+        Range::charwise(lowered.start, lowered.end)
+    };
+    (range, lowered.origin, lowered.end_adjusted)
 }
 
 /// A text object in Visual mode: the selection it leaves.
@@ -504,24 +542,23 @@ pub fn select_object_with_oracle(
     let count = cmd.count.unwrap_or(1);
     let extent = objects::extent(buf, head, Some((anchor, head)), *obj, *inner, count, oracle)?;
     let (start, end) = (extent.start, extent.end);
-    Some(match extent.kind {
-        Kind::Linewise => ObjectSelection {
-            anchor: start,
-            head: end,
-            linewise: true,
+    let kind = match extent.kind {
+        Kind::Linewise => strop_kernel::grammar::SpanKind::Linewise,
+        Kind::Inclusive => strop_kernel::grammar::SpanKind::Inclusive,
+        Kind::Exclusive => strop_kernel::grammar::SpanKind::Exclusive,
+    };
+    let prev_char = if end > start {
+        buf.clamp_boundary(end - 1)
+    } else {
+        start
+    };
+    strop_kernel::grammar::object_selection(start, end, kind, prev_char, buf.len_bytes()).map(
+        |sel| ObjectSelection {
+            anchor: sel.anchor,
+            head: sel.head,
+            linewise: sel.linewise,
         },
-        Kind::Inclusive => ObjectSelection {
-            anchor: start,
-            head: end,
-            linewise: false,
-        },
-        Kind::Exclusive if end > start => ObjectSelection {
-            anchor: start,
-            head: buf.clamp_boundary(end - 1),
-            linewise: false,
-        },
-        Kind::Exclusive => return None,
-    })
+    )
 }
 
 /// Where the cursor lands after a resolved motion command.
@@ -666,3 +703,47 @@ mod block_pins;
 
 #[cfg(test)]
 mod survivors;
+
+#[cfg(test)]
+mod span_lowering_tests {
+    use super::*;
+    use crate::{parse, Parse};
+
+    #[test]
+    fn span_lowering_preview_matches_execute_for_every_operator_case() {
+        let cases: &[(&str, usize, &str)] = &[
+            ("  alpha\n  beta\ngamma\n", 2, "dj"),
+            ("  alpha\nbeta\ngamma\n", 2, "d/beta\r"),
+            ("alpha beta\ngamma\n", 6, "d/gamma\r"),
+            ("alpha\nbeta\ngamma\n", 0, "dvj"),
+            ("alpha beta\n", 0, "dvw"),
+            ("alpha beta\ngamma\n", 0, "dVe"),
+            ("alpha\nbeta\n", 0, "gUh"),
+            ("alpha\nbeta\n", 6, "gUh"),
+            ("e\u{0301}x\n", 0, "dl"),
+            ("one\r\ntwo\r\nthree\r\n", 0, "dj"),
+            ("first\nlast", 6, "dl"),
+        ];
+        for &(text, cursor, keys) in cases {
+            let buf = Buffer::from_text(text);
+            let Parse::Complete(cmd) = parse(keys) else {
+                panic!("expected complete command for {keys:?}");
+            };
+            let preview = resolve(&buf, cursor, &cmd).expect("preview resolves");
+            let execute = resolve(&buf, cursor, &cmd).expect("execute resolves");
+            assert_eq!(
+                preview
+                    .as_ref()
+                    .map(|r| (r.range, r.origin, r.end_adjusted)),
+                execute
+                    .as_ref()
+                    .map(|r| (r.range, r.origin, r.end_adjusted)),
+                "preview != execute for {keys:?} at {cursor}"
+            );
+            if let Some(resolved) = preview {
+                assert!(resolved.range.start.get() <= resolved.range.end.get());
+                assert!(resolved.range.end.get() <= buf.len_bytes());
+            }
+        }
+    }
+}

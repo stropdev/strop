@@ -366,8 +366,10 @@ impl Editor {
             .collect()
     }
 
-    /// The range one selection covers in the current Visual mode.
+    /// The range one selection covers in the current Visual mode, lowered
+    /// through `strop_kernel::grammar::visual_span` (#1143).
     pub(crate) fn visual_range_of(&self, selection: Selection) -> Option<Range> {
+        use strop_kernel::grammar::{visual_span, VisualFacts, VisualMode};
         let (anchor, head) = (selection.anchor, selection.head);
         match self.world.mode {
             Mode::Visual => {
@@ -377,21 +379,36 @@ impl Editor {
                 // `v$`, or `vj` onto a shorter line)
                 // — except the buffer's last line, which has none to take
                 // — the whole break: a CRLF is one (plan 0108 D2)
+                let buf = self.buf();
                 let last = anchor.max(head);
-                let line = self.buf().line_of(last);
-                let at_line_end = last >= self.buf().line_end(line);
-                let at_buffer_end = line >= self.buf().last_content_line() && at_line_end;
-                let (s, e) = (
-                    anchor.min(head),
-                    if at_buffer_end {
-                        last
-                    } else if at_line_end {
-                        self.buf().line_start(line + 1)
-                    } else {
-                        self.buf().ceil_boundary(last + 1)
+                let line = buf.line_of(last);
+                let at_line_end = last >= buf.line_end(line);
+                let at_buffer_end = line >= buf.last_content_line() && at_line_end;
+                let next_line_start = if !at_buffer_end && at_line_end {
+                    buf.line_start(line + 1)
+                } else {
+                    last
+                };
+                let next_char_end = if !at_line_end {
+                    buf.ceil_boundary(last.saturating_add(1).min(buf.len_bytes()))
+                } else {
+                    last
+                };
+                let lowered = visual_span(
+                    anchor,
+                    head,
+                    VisualMode::Charwise,
+                    VisualFacts {
+                        buf_len: buf.len_bytes(),
+                        first_line_start: 0,
+                        after_last_line: 0,
+                        at_line_end,
+                        at_buffer_end,
+                        next_line_start,
+                        next_char_end,
                     },
                 );
-                Some(Range::charwise(s, e.min(self.buf().len_bytes())).with_inclusive(true))
+                Some(Range::charwise(lowered.start, lowered.end).with_inclusive(lowered.inclusive))
             }
             Mode::VisualLine => Some(self.line_range_of(selection)),
             _ => None,
@@ -402,15 +419,32 @@ impl Editor {
         self.line_range_of(self.sels().primary())
     }
 
-    /// The whole lines one selection touches.
+    /// The whole lines one selection touches, lowered through
+    /// `strop_kernel::grammar::visual_span` (#1143).
     pub(crate) fn line_range_of(&self, selection: Selection) -> Range {
+        use strop_kernel::grammar::{visual_span, VisualFacts, VisualMode};
+        let buf = self.buf();
         let (a, b) = verbs::lines_of(self, selection);
-        let start = self.buf().line_start(a);
-        let end = if b + 1 >= self.buf().len_lines() {
-            self.buf().len_bytes()
+        let first_line_start = buf.line_start(a);
+        let after_last_line = if b + 1 >= buf.len_lines() {
+            buf.len_bytes()
         } else {
-            self.buf().line_start(b + 1)
+            buf.line_start(b + 1)
         };
-        Range::linewise(start, end)
+        let lowered = visual_span(
+            selection.anchor,
+            selection.head,
+            VisualMode::Linewise,
+            VisualFacts {
+                buf_len: buf.len_bytes(),
+                first_line_start,
+                after_last_line,
+                at_line_end: false,
+                at_buffer_end: false,
+                next_line_start: 0,
+                next_char_end: 0,
+            },
+        );
+        Range::linewise(lowered.start, lowered.end)
     }
 }

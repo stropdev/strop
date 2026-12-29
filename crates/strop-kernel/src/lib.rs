@@ -22,6 +22,7 @@ pub mod edit;
 pub mod editmap;
 pub mod excerpt;
 pub mod generation;
+pub mod grammar;
 pub mod history;
 pub mod intervals;
 pub mod layout;
