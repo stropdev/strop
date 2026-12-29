@@ -12,20 +12,7 @@ use strop_lsp::{ReplyContext, RequestInput, RequestKind, RequestRefusal, Request
 
 use super::super::Editor;
 use super::attach::AttachState;
-
-pub(crate) struct Binding {
-    pub server: ServerId,
-    pub path: PathBuf,
-    pub root: PathBuf,
-    /// The registry language this binding serves — extensionless and
-    /// ambiguous headers inherit it from the navigation that brought
-    /// them here (0049 §4.4).
-    pub language: String,
-    /// Which filesystem `path` names — remote bindings never alias
-    /// same-bytes local paths (0036 RW8).
-    pub target: strop_core::workspace::Filesystem,
-    pub revision: BufferRevision,
-}
+pub(crate) use crate::reducers::lsp::Binding;
 
 /// Tape arguments for open/change — identity only; document content
 /// never enters the trace (metadata exports drop content-bearing

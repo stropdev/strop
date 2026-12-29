@@ -26,8 +26,8 @@ use std::path::PathBuf;
 use strop_core::id::{BufferRevision, DocumentId};
 use strop_core::workspace::RemoteEndpoint;
 
-use super::remote::RemoteControl;
 use super::Editor;
+use crate::reducers::files::remote::RemoteControl;
 
 impl Editor {
     /// All retained records, including recent resolved results. Frontends should

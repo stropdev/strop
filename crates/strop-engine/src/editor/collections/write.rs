@@ -9,18 +9,10 @@
 //! replacements and written per source; a history move is repeated in the
 //! history of each source it touched, which holds the exact inverse.
 use super::{Collection, Editor};
-use crate::editor::transact::{Change, Committed, EditIntent, Origin, TransactError, Travel};
+pub use crate::world::transact::ExcerptRefusal;
+use crate::world::transact::{Change, Committed, EditIntent, Origin, TransactError, Travel};
 use strop_core::id::DocumentId;
 use strop_core::{ChangeOrigin, Range, Replacement};
-
-/// Why a view edit was not made.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-pub enum ExcerptRefusal {
-    #[error("not text: a collection edits inside its excerpts; borders, gaps and the title stay")]
-    Chrome,
-    #[error("{0} is read-only; its excerpts cannot change")]
-    ReadonlySource(String),
-}
 
 /// One view edit placed in its source.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

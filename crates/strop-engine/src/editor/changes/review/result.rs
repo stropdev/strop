@@ -4,14 +4,10 @@ use super::{Applied, ChangeProposal, Editor, ReviewRow};
 
 #[cfg(test)]
 mod tests;
-use crate::editor::{
-    feedback::Notice,
-    io::IoEvent,
-    namespace::LocalFs,
-    transact::{Change, Committed, Origin, Travel},
-};
+use crate::editor::{feedback::Notice, io::IoEvent, namespace::LocalFs};
 use crate::files::FileTarget;
 use crate::view::{EchoKind, KeyHint};
+use crate::world::transact::{Change, Committed, Origin, Travel};
 use strop_core::workspace::ResourceLocation;
 use strop_core::{
     id::DocumentId,

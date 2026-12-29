@@ -1,7 +1,7 @@
 //! Owned snapshot publication preserves source-relative views and saved anchors.
 use super::Document;
-use crate::editor::transact::{Change, Origin};
 use crate::editor::Editor;
+use crate::world::transact::{Change, Origin};
 use ropey::Rope;
 use strop_core::id::DocumentId;
 use strop_core::SnapshotMap;

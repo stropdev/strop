@@ -5,5 +5,7 @@
 //! and never import sibling reducer modules.
 
 pub(crate) mod collect;
+pub(crate) mod editing;
 pub(crate) mod files;
+pub(crate) mod lsp;
 pub(crate) mod shell;

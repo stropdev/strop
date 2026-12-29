@@ -10,107 +10,17 @@
 
 mod clipboard;
 mod put;
+#[cfg(test)]
 mod store;
 
-use strop_core::id::DisplayColumn;
 use strop_core::worker::{Completion, Outcome, Ticket};
 
 use super::{trace, Editor};
-use clipboard::field_text;
-pub use clipboard::ClipboardSource;
-pub(crate) use clipboard::{ClipboardReads, PasteDestination};
-pub use store::RegisterError;
-pub(crate) use store::{Origin, RegisterStore};
-
-/// The document that asked for a clipboard read (R9): the terminal
-/// result owns this ticket — a paste lands only in the buffer that
-/// requested it, and failures surface instead of collapsing into
-/// "empty clipboard".
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct ClipboardKey {
-    pub document: strop_core::id::DocumentId,
-}
-
-/// The owned terminal clipboard-read result.
-pub type ClipboardResult = Completion<ClipboardKey, String>;
-
-/// How register text sits in the document when it lands — vim's
-/// three register shapes. Blockwise carries the rectangle's cell
-/// width, measured with the configured tab size at yank time, so
-/// paste replays the same rectangle on any tab/wide-char mix.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RegisterShape {
-    Characterwise,
-    Linewise,
-    /// Rows joined by `\n` in [`Register::text`]; `width` is the
-    /// rectangle's width in display cells.
-    Blockwise {
-        width: DisplayColumn,
-    },
-}
-
-/// One register cell: text + shape (vim's unnamed register is `"`).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Register {
-    pub text: String,
-    pub shape: RegisterShape,
-    pub file_provenance: Option<std::sync::Arc<super::filesystem::draft::FileRegister>>,
-    /// What each of several cursors yanked, in document order
-    /// (many-selections RFC §4); empty for a yank from one. `text` is the
-    /// pieces joined by newlines.
-    pub pieces: Vec<String>,
-}
-
-impl Register {
-    pub(crate) fn characterwise(text: impl Into<String>) -> Self {
-        Self {
-            text: text.into(),
-            shape: RegisterShape::Characterwise,
-            file_provenance: None,
-            pieces: Vec::new(),
-        }
-    }
-
-    /// Whole lines. The text ends in a line break, as Vim's does: lines
-    /// taken through a last line without one gain it here, and a put
-    /// below such a line drops it again (`put.rs`).
-    pub(crate) fn linewise(text: impl Into<String>) -> Self {
-        let mut text = text.into();
-        if !text.is_empty() && !text.ends_with('\n') {
-            text.push('\n');
-        }
-        Self {
-            text,
-            shape: RegisterShape::Linewise,
-            file_provenance: None,
-            pieces: Vec::new(),
-        }
-    }
-
-    /// `width` is the rectangle's width in display cells (the same
-    /// streamed layout that measured it at yank).
-    pub(crate) fn blockwise(text: impl Into<String>, width: DisplayColumn) -> Self {
-        Self {
-            text: text.into(),
-            shape: RegisterShape::Blockwise { width },
-            file_provenance: None,
-            pieces: Vec::new(),
-        }
-    }
-
-    pub(crate) fn is_empty(&self) -> bool {
-        self.text.is_empty()
-    }
-
-    /// The register as several cursors yanked it: one piece each, in
-    /// document order (many-selections RFC §4).
-    pub(crate) fn with_pieces(mut self, pieces: Vec<String>) -> Self {
-        if pieces.len() > 1 {
-            self.pieces = pieces;
-        }
-        self
-    }
-}
+pub(crate) use crate::world::registers::{field_text, Origin, PasteDestination, RegisterStore};
+pub use crate::world::registers::{
+    ClipboardKey, ClipboardResult, ClipboardSource, Register, RegisterError, RegisterShape,
+};
+pub(crate) use clipboard::ClipboardReads;
 
 /// The largest plain yank mirrored to the system clipboard. OSC52 is
 /// base64 through the terminal; terminals cap or stall well below this.

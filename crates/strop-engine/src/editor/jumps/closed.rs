@@ -103,15 +103,7 @@ pub(super) fn accept(
     }
 }
 
-/// A closed target's identity lives in the originating pane. The open ticket
-/// already carries the path, origin document, revision and focus epoch.
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct JumpRequest {
-    document: DocumentId,
-    offset: usize,
-    origin: usize,
-    step: Option<Step>,
-}
+pub use crate::world::jumps::JumpRequest;
 
 impl JumpRequest {
     pub(in crate::editor) fn fresh(&self, editor: &Editor, target: &FileTarget) -> bool {

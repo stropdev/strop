@@ -5,8 +5,8 @@ use strop_core::id::DisplayColumn;
 use strop_core::layout::LineLayout;
 
 use super::{Register, RegisterShape};
-use crate::editor::transact::EditIntent;
 use crate::editor::Editor;
+use crate::world::transact::EditIntent;
 use strop_core::{Range, Replacement};
 
 /// The shapes that paste as text; a block pastes as its rectangle.

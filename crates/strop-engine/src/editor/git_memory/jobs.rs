@@ -17,8 +17,9 @@ use strop_core::worker::{
 use super::history;
 use super::types::*;
 use super::{CommitFile, Surface};
-use crate::editor::analysis::Started;
-use crate::editor::{trace, Editor};
+use crate::editor::Editor;
+use crate::world::analysis::Started;
+use crate::world::trace;
 use strop_git::memory::{BlameCard, BlameLine};
 use strop_git::{GitContext, GitError, RepoTarget};
 
@@ -100,7 +101,7 @@ impl Editor {
             }),
             Err(failure) => {
                 self.message = format!("git: {}", failure.message);
-                trace::services::rejected(
+                trace::rejected(
                     &*self.scheduler.trace_sink,
                     "git",
                     "worker request IDs exhausted",
@@ -314,7 +315,7 @@ impl Editor {
         completion: Completion<ContextKey, Option<GitContext>>,
     ) {
         if !self.git_discovery.owns(&completion.ticket) {
-            trace::services::rejected(&*self.scheduler.trace_sink, "git", "discovery superseded");
+            trace::rejected(&*self.scheduler.trace_sink, "git", "discovery superseded");
             return;
         }
         let key = completion.ticket.key;
@@ -362,7 +363,7 @@ impl Editor {
 
     pub(crate) fn handle_hunk_completion(&mut self, completion: Completion<HunkKey, HunkData>) {
         if !self.hunk_load.owns(&completion.ticket) {
-            trace::services::rejected(
+            trace::rejected(
                 &*self.scheduler.trace_sink,
                 "git",
                 "hunk request no longer owns the view",
@@ -373,7 +374,7 @@ impl Editor {
         let key = completion.ticket.key;
         let pending = self.take_hunk_command(completion.ticket.request);
         if !self.hunk_key_current(&key) {
-            trace::services::rejected(
+            trace::rejected(
                 &*self.scheduler.trace_sink,
                 "git",
                 "hunk document, revision or repository changed",
@@ -423,13 +424,13 @@ impl Editor {
                     .is_some_and(|d| d.buf().revision() == mutation.key.revision);
             if !valid {
                 if mutation.key.repo.is_remote() {
-                    trace::services::rejected(
+                    trace::rejected(
                         &*self.scheduler.trace_sink,
                         "git",
                         "remote repositories are read-only (RW4)",
                     );
                 } else {
-                    trace::services::rejected(
+                    trace::rejected(
                         &*self.scheduler.trace_sink,
                         "git",
                         "mutation superseded before launch",
@@ -496,7 +497,7 @@ impl Editor {
             .mutation
             .take_if(|(ticket, _)| *ticket == completion.ticket)
         else {
-            trace::services::rejected(&*self.scheduler.trace_sink, "git", "mutation superseded");
+            trace::rejected(&*self.scheduler.trace_sink, "git", "mutation superseded");
             return;
         };
         let key = completion.ticket.key;
@@ -563,7 +564,7 @@ impl Editor {
             .get(&path)
             .is_some_and(|g| g.request.as_ref() == Some(&completion.ticket))
         {
-            trace::services::rejected(
+            trace::rejected(
                 &*self.scheduler.trace_sink,
                 "git",
                 "gutter request superseded or toggled off",
@@ -581,7 +582,7 @@ impl Editor {
                     // stale pairing: keep the marker inert (its
                     // trust gate already refuses mismatches), never
                     // republish over a changed buffer
-                    trace::services::rejected(
+                    trace::rejected(
                         &*self.scheduler.trace_sink,
                         "git",
                         "gutter document changed",
@@ -622,7 +623,7 @@ impl Editor {
         completion: Completion<CardKey, Box<BlameCard>>,
     ) {
         if self.card_request.as_ref() != Some(&completion.ticket) {
-            trace::services::rejected(
+            trace::rejected(
                 &*self.scheduler.trace_sink,
                 "git",
                 "card request superseded or dismissed",
@@ -638,7 +639,7 @@ impl Editor {
             && self.buf().line_of(self.head()) + 1 == key.line
             && self.blame_matches_document(&key.origin);
         if !valid {
-            trace::services::rejected(&*self.scheduler.trace_sink, "git", "card origin changed");
+            trace::rejected(&*self.scheduler.trace_sink, "git", "card origin changed");
             return;
         }
         match completion.outcome {
@@ -655,7 +656,7 @@ impl Editor {
         use std::collections::hash_map::Entry;
         let doc = ticket.key.document;
         let Entry::Occupied(owner) = self.dive_requests.entry(doc) else {
-            trace::services::rejected(
+            trace::rejected(
                 &*self.scheduler.trace_sink,
                 "git",
                 "dive request superseded",
@@ -663,7 +664,7 @@ impl Editor {
             return None;
         };
         if owner.get() != ticket {
-            trace::services::rejected(
+            trace::rejected(
                 &*self.scheduler.trace_sink,
                 "git",
                 "dive request superseded",
@@ -687,7 +688,7 @@ impl Editor {
                 .git_context()
                 .is_none_or(|context| context.repo != key.repo)
         {
-            trace::services::rejected(
+            trace::rejected(
                 &*self.scheduler.trace_sink,
                 "git",
                 "dive surface owner changed",
@@ -748,7 +749,7 @@ impl Editor {
             }
             // a payload that does not match its target cannot come
             // from our producers; reject rather than mis-publish
-            (_, Outcome::Success(_)) => trace::services::rejected(
+            (_, Outcome::Success(_)) => trace::rejected(
                 &*self.scheduler.trace_sink,
                 "git",
                 "dive surface changed or payload mismatched",
@@ -763,7 +764,7 @@ impl Editor {
     /// One git job result (TUI events land here directly — 0018; the
     /// headless drains call this too).
     pub(crate) fn handle_git_job(&mut self, job: GitJob) {
-        trace::services::git(&*self.scheduler.trace_sink, &job);
+        record_git_job(&*self.scheduler.trace_sink, &job);
         if !self.git_ticket_holds(&job) {
             return;
         }
@@ -804,7 +805,7 @@ impl Editor {
             GitJob::Branches(c) => self.end_engine_ticket(c.ticket.request, &c.outcome),
         };
         if !holds {
-            trace::services::rejected(
+            trace::rejected(
                 &*self.scheduler.trace_sink,
                 "git",
                 "worker ticket not in the table",

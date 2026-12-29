@@ -1,7 +1,8 @@
 //! A refused close names the documents that own the edits. Only offer
 //! commands that still address those documents after the refusal.
 use super::{EchoKind, KeyHint, Notice};
-use crate::editor::{panes::CloseIntent, Document, DocumentSource, Editor};
+use crate::editor::{Document, DocumentSource, Editor};
+use crate::world::panes::CloseIntent;
 use strop_core::ReadonlyReason;
 
 impl Notice {

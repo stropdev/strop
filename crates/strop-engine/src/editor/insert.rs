@@ -3,9 +3,9 @@
 //! Newlines preserve the buffer's line-ending style (0031 R5): Enter
 //! and replay both insert the document's own break, CRLF or LF.
 
-use super::transact::Step;
-use super::{Editor, Mode};
-use crate::world::LinePos;
+use super::Editor;
+use crate::world::transact::Step;
+use crate::world::{LinePos, Mode};
 use strop_core::frontend_input::Key;
 pub(crate) mod keys;
 pub(crate) mod replay;

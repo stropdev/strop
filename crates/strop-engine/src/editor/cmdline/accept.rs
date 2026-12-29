@@ -7,7 +7,9 @@ use strop_grammar::{self as grammar, Command};
 
 use super::{keys::Action, Context, Line, Origin, Sigil};
 use crate::editor::ex::complete::{self, Step};
-use crate::editor::{input::ParserState, Editor, Mode};
+use crate::editor::Editor;
+use crate::world::input::ParserState;
+use crate::world::Mode;
 
 impl Editor {
     fn cmdline_origin(&self) -> Origin {

@@ -12,7 +12,6 @@ mod tests;
 use super::document::DocumentSource;
 use super::Editor;
 use std::collections::HashMap;
-use strop_core::id::DocumentId;
 use strop_core::remote::{ConnectionLease, RemoteClient};
 use strop_core::worker::{Completion, Ticket, WorkerId};
 use strop_core::workspace::{RemoteEndpoint, RemoteFile};
@@ -63,36 +62,7 @@ impl RemoteState {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub enum RemoteControl {
-    Connect(RemoteEndpoint),
-    Disconnect(RemoteEndpoint),
-    DisconnectAll,
-    Connections,
-}
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct ControlKey {
-    pub document: DocumentId,
-    pub focus: u64,
-    pub operation: RemoteControl,
-}
-#[derive(serde::Serialize, serde::Deserialize)]
-pub enum ControlResult {
-    Connected {
-        endpoint: RemoteEndpoint,
-        #[serde(skip)]
-        lease: Option<ConnectionLease>,
-    },
-    Disconnected,
-    Listing(String),
-}
-#[derive(serde::Serialize, serde::Deserialize)]
-pub enum RemoteEvent {
-    Control(Completion<ControlKey, ControlResult>),
-    Choices(Completion<super::picker::PickerId, chooser::RemoteChoices>),
-    DestinationWritten(Completion<RemoteFile, ()>),
-    Write(Box<Completion<save::RemoteWriteKey, strop_core::remote::Stamp>>),
-}
+pub use crate::reducers::files::remote::{ControlKey, ControlResult, RemoteControl, RemoteEvent};
 
 impl Editor {
     /// Install the live SSH/SFTP remote transport port (wired by `strop-server`).

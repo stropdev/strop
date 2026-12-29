@@ -38,77 +38,7 @@ pub(crate) struct AttachArgs {
     pub target: Filesystem,
 }
 
-/// The serializable outcome of one attach attempt. Refusals carry
-/// `server: None`; a spawned (or replayed) server keeps its identity.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct AttachRecord {
-    pub ticket: WorkerId,
-    pub server: Option<ServerId>,
-    pub language: String,
-    pub name: String,
-    #[serde(with = "strop_core::path_serde")]
-    pub root: PathBuf,
-    #[serde(default)]
-    pub target: Filesystem,
-    pub outcome: AttachDecision,
-    /// Malformed layer diagnostics met while loading the config layers
-    /// for this attempt (0033 §2) — reported even when a valid
-    /// fallback server attached.
-    #[serde(default)]
-    pub layers: Vec<LayerDiagnostic>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub enum AttachDecision {
-    Attached,
-    /// The local worker observed this actual marker-backed project.
-    Discovered,
-    /// The worker revalidated this already live placement; no new transport.
-    Reused(ServerId),
-    NoServer,
-    Cancelled,
-    TrustRequired {
-        command: String,
-    },
-    TrustError {
-        error: String,
-    },
-    NotExecutable {
-        #[serde(default)]
-        command: String,
-        #[serde(default)]
-        reason: String,
-        hint: String,
-    },
-    SpawnFailed {
-        #[serde(default)]
-        reason: String,
-    },
-    /// Remote discovery infrastructure failed (owned connection lost,
-    /// remote probe unreachable). Non-sticky: the next attach attempt
-    /// re-discovers rather than caching a transient failure.
-    RemoteIo {
-        #[serde(default)]
-        reason: String,
-    },
-}
-
-impl AttachDecision {
-    /// Stable trace label for attach completions.
-    pub(crate) fn label(&self) -> &'static str {
-        match self {
-            Self::Attached | Self::Discovered => "attached",
-            Self::Reused(_) => "reused",
-            Self::NoServer => "no_server",
-            Self::Cancelled => "cancelled",
-            Self::TrustRequired { .. } => "trust_required",
-            Self::TrustError { .. } => "trust_error",
-            Self::NotExecutable { .. } => "not_executable",
-            Self::SpawnFailed { .. } => "spawn_failed",
-            Self::RemoteIo { .. } => "remote_io",
-        }
-    }
-}
+pub use crate::reducers::lsp::{AttachDecision, AttachRecord};
 
 /// One attach attempt's identity: filesystem target + language. A
 /// remote workspace and a local one sharing a language never share a

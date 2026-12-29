@@ -1,6 +1,5 @@
 //! UI-side analysis ownership. Frozen ropes go to one actor; frames consume only
 //! immutable, revision-matched viewport results. Native parser state stays there.
-pub(crate) mod layouts;
 mod presentation;
 mod search;
 pub(crate) mod worker;
@@ -225,12 +224,7 @@ impl AnalysisState {
 }
 
 /// How a worker started under a ticket came out.
-pub(crate) enum Started<T> {
-    /// A replay runs no job: the recorded events carry on.
-    Replayed,
-    Up(T),
-    Failed(strop_core::worker::Failure),
-}
+pub(crate) use crate::world::analysis::Started;
 
 impl Editor {
     /// Start a worker as a launched job named `operation`. The ticket is the start: it ends once

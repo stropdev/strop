@@ -21,7 +21,6 @@ mod closed;
 #[cfg(test)]
 mod closed_tests;
 mod trail;
-pub use closed::JumpRequest;
 
 /// The initial backward traversal and its preview apply exactly the same
 /// Vim recording rule, including when the live line is already in history.

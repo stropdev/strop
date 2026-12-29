@@ -3,8 +3,8 @@
 
 use strop_core::id::DocumentId;
 
-use crate::editor::registers::RegisterShape;
 use crate::editor::{DocumentSource, Editor};
+use crate::world::registers::RegisterShape;
 
 /// The order `:reg` lists registers in.
 const REGISTER_ORDER: &str = "\"0123456789abcdefghijklmnopqrstuvwxyz-*+.:%/";

@@ -18,7 +18,7 @@ pub(crate) struct SearchStamp {
 pub(crate) struct SearchContext {
     pub scope: SearchScope,
     pub stamp: SearchStamp,
-    pub origin: super::super::jumps::JumpRecord,
+    pub origin: crate::world::jumps::JumpRecord,
     pub refreshing: bool,
     pub refresh_requested: bool,
     pub policy: (bool, bool),

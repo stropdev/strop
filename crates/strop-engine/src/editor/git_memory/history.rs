@@ -16,7 +16,8 @@ use strop_git::{GitExec, HistoryRead};
 use super::log_text::{self, LogColumns};
 use super::types::{GitJob, LogDone, LogKey, LogRequest};
 use super::{jobs, Surface};
-use crate::editor::{trace, Editor};
+use crate::editor::Editor;
+use crate::world::trace;
 
 /// The most commits a history surface lists.
 const HISTORY_ROWS: usize = 200;
@@ -119,11 +120,7 @@ pub(super) fn open(
             "path":file.as_ref().map(|p|p.to_string_lossy()),
         })
     });
-    let args = (
-        ticket.clone(),
-        file.clone().map(trace::services::NativePath),
-        range,
-    );
+    let args = (ticket.clone(), file.clone().map(trace::NativePath), range);
     let client = editor.remote_client();
     let tx = editor.git_tx.clone();
     let clock = editor.git_work.clock.clone();
@@ -192,7 +189,7 @@ fn live_request(editor: &Editor, ticket: &Ticket<LogKey>) -> Option<LogRequest> 
 
 pub(super) fn handle_page(editor: &mut Editor, ticket: Ticket<LogKey>, rows: Vec<LogRow>) {
     let Some(request) = live_request(editor, &ticket) else {
-        trace::services::rejected(
+        trace::rejected(
             &*editor.scheduler.trace_sink,
             "git",
             "log page for a superseded request or surface",
@@ -253,7 +250,7 @@ pub(crate) fn publish_rows(
         editor.replace_system(doc, &text)
     };
     if let Err(error) = landed {
-        trace::services::rejected(&*editor.scheduler.trace_sink, "git", "log publish failed");
+        trace::rejected(&*editor.scheduler.trace_sink, "git", "log publish failed");
         editor.message = format!("git log publish failed: {error}");
         return false;
     }
@@ -297,7 +294,7 @@ pub(crate) fn publish_rows(
 /// surface never shows "loading" forever.
 fn publish_status(editor: &mut Editor, doc: DocumentId, status: &str) {
     if let Err(error) = editor.replace_system(doc, status) {
-        trace::services::rejected(
+        trace::rejected(
             &*editor.scheduler.trace_sink,
             "git",
             "log status publish failed",
@@ -325,7 +322,7 @@ pub(super) fn handle_completion(editor: &mut Editor, completion: Completion<LogK
         editor.scheduler.handles.remove(&completion.ticket.request);
     }
     let Some(request) = live else {
-        trace::services::rejected(
+        trace::rejected(
             &*editor.scheduler.trace_sink,
             "git",
             "log request superseded, surface changed or closed",

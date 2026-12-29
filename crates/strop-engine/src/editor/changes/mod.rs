@@ -14,30 +14,8 @@ use strop_core::workspace::ResourceLocation;
 use strop_lsp::{PositionEncoding, ServerEdit};
 
 use super::Editor;
+pub(crate) use crate::reducers::collect::ChangeProducer;
 
-/// Who produced the plan — provenance for the receipt and the message.
-#[derive(Debug, Clone, Copy)]
-pub(crate) enum ChangeProducer {
-    Format,
-    Rename,
-    /// `workspace/willRenameFiles` preparation edits (0054 §12).
-    FileRename,
-    CodeAction,
-    /// A global replace accepted from the picker review (0051 §6 R04).
-    Replace,
-}
-
-impl ChangeProducer {
-    fn label(&self) -> &'static str {
-        match self {
-            Self::Format => "format",
-            Self::Rename => "rename",
-            Self::FileRename => "file rename",
-            Self::CodeAction => "code action",
-            Self::Replace => "replace",
-        }
-    }
-}
 /// One target document's prepared edits: byte ranges resolved against the
 /// base revision, ready for the transaction gateway.
 #[derive(Debug)]

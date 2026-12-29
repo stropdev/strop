@@ -119,7 +119,7 @@ impl Editor {
             return;
         }
         if let Some(prompt) = self.cmdline.line() {
-            if let crate::editor::cmdline::Context::Ex(origin) = prompt.context() {
+            if let crate::world::cmdline::Context::Ex(origin) = prompt.context() {
                 if !self.cmdline_origin_valid(origin) {
                     self.analysis.resolution.cancel_preview();
                     return;

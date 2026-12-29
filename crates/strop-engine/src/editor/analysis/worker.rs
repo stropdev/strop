@@ -2,13 +2,13 @@
 //! journals arrive in order; parser/query cancellation is cooperative, never a
 //! join on the input thread.
 use super::{AnalysisEvent, AnalysisKey, AnalysisTarget, FrameAnalysis};
+use crate::world::analysis::{slot_for, Slot, Trees};
 use crate::world::matching::{match_delimiters, MatchKey, PairMatch};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc};
 use strop_core::worker::{CancelReason, Completion, FailureKind, Outcome, Ticket};
 use strop_grammar::MatchCancelled;
-use strop_syntax::languages::LanguageId;
 use strop_syntax::{HighlightError, Highlighter, IndentGuides};
 
 /// The actor has stopped; the work it was sent is gone with the message.
@@ -33,60 +33,9 @@ pub(crate) struct MatchWork {
     pub rope: ropey::Rope,
     pub cancel: Arc<AtomicBool>,
 }
-pub(crate) struct Slot {
-    highlighter: Option<Highlighter>,
-    language: Option<LanguageId>,
-    /// Structure for indentation when it reads another grammar than the
-    /// display (a scratch indents as Rust and shows plain); same journal.
-    indentation: Option<Highlighter>,
-    guides: Option<(strop_core::id::BufferRevision, usize, IndentGuides)>,
-    layouts: super::layouts::LayoutCache,
-}
 /// Work that reads a document's syntax tree on its owner: a deferred
 /// indentation (#309). It reports through its own channel.
 pub(crate) type SyntaxJob = Box<dyn FnOnce(&mut Trees<'_>) + Send>;
-
-/// The owner's trees, lent to a [`SyntaxJob`].
-pub(crate) struct Trees<'a> {
-    slots: &'a mut HashMap<AnalysisTarget, Slot>,
-    queries: &'a strop_syntax::Queries,
-}
-impl Trees<'_> {
-    /// Indent contexts on the document's kept tree, reparsed incrementally
-    /// up to `revision`.
-    pub(crate) fn indentation_contexts(
-        &mut self,
-        document: strop_core::id::DocumentId,
-        language: LanguageId,
-        rope: &ropey::Rope,
-        revision: strop_core::id::BufferRevision,
-        positions: &[strop_core::id::ByteOffset],
-        cancelled: &dyn Fn() -> bool,
-    ) -> Result<Vec<strop_syntax::IndentContext>, HighlightError> {
-        let slot = slot_for(
-            self.slots,
-            self.queries,
-            &AnalysisTarget::Document(document),
-            Some(language),
-            false,
-        );
-        let highlighter = if slot.language == Some(language) {
-            slot.highlighter.as_mut()
-        } else {
-            if slot
-                .indentation
-                .as_ref()
-                .is_none_or(|highlighter| highlighter.language() != language)
-            {
-                slot.indentation = Highlighter::for_language(language, self.queries);
-            }
-            slot.indentation.as_mut()
-        };
-        highlighter
-            .ok_or(HighlightError::Parse)?
-            .indentation_contexts(rope, revision, positions, cancelled)
-    }
-}
 
 enum Message {
     Analyze(Work),
@@ -96,31 +45,6 @@ enum Message {
     Forget(AnalysisTarget),
 }
 
-/// The target's parser slot, created on first use and rebound when the
-/// display's syntax identity changes. Guides/layouts survive a rebind: they
-/// key on revision, not on the language. An indentation lookup creates the
-/// slot but never rebinds the display's parser (`display: false`).
-fn slot_for<'a>(
-    slots: &'a mut HashMap<AnalysisTarget, Slot>,
-    queries: &strop_syntax::Queries,
-    target: &AnalysisTarget,
-    language: Option<LanguageId>,
-    display: bool,
-) -> &'a mut Slot {
-    let slot = slots.entry(target.clone()).or_insert_with(|| Slot {
-        highlighter: language.and_then(|language| Highlighter::for_language(language, queries)),
-        language,
-        indentation: None,
-        guides: None,
-        layouts: super::layouts::LayoutCache::default(),
-    });
-    if display && slot.language != language {
-        slot.highlighter =
-            language.and_then(|language| Highlighter::for_language(language, queries));
-        slot.language = language;
-    }
-    slot
-}
 #[derive(Clone)]
 pub(crate) struct Worker {
     sender: mpsc::Sender<Message>,

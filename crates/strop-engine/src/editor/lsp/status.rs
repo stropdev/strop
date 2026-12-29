@@ -12,37 +12,7 @@ use strop_core::workspace::Filesystem;
 use strop_lsp::ServerId;
 
 use super::Editor;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum LspPhase {
-    Starting,
-    Ready,
-    Refused,
-    Failed,
-}
-
-impl LspPhase {
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Starting => "starting",
-            Self::Ready => "ready",
-            Self::Refused => "refused",
-            Self::Failed => "failed",
-        }
-    }
-}
-
-/// One owner-scoped lifecycle entry. `resource` is a workspace root once
-/// discovery completes; for pending/refused discovery it is the trigger path.
-#[derive(Debug, Clone, Copy)]
-pub struct LspStatus<'a> {
-    pub phase: LspPhase,
-    pub server: Option<ServerId>,
-    pub name: &'a str,
-    pub language: &'a str,
-    pub resource: &'a Path,
-    pub target: &'a Filesystem,
-}
+pub use crate::reducers::lsp::{LspPhase, LspStatus};
 
 /// The reason and complete scope that survive server teardown.
 pub(crate) struct LspFailure {

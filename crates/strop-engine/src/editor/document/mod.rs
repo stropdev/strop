@@ -14,7 +14,7 @@ pub use remote::RemoteDocument;
 mod close;
 pub(crate) mod snapshot;
 
-pub(crate) use super::jumps::JumpRecord;
+pub(crate) use crate::world::jumps::JumpRecord;
 pub use surfaces::{DiffRow, DocumentSource, Surface};
 
 use super::Editor;

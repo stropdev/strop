@@ -7,29 +7,15 @@
 use crate::editor::document::DocumentSource;
 use crate::editor::io::IoEvent;
 use crate::editor::Editor;
+pub use crate::reducers::files::remote::RemoteWriteKey;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use strop_core::id::{BufferRevision, DocumentId};
+use strop_core::id::DocumentId;
 use strop_core::remote::{Expect, Stamp};
 use strop_core::worker::{CancelReason, Completion, FailureKind, Outcome, Ticket, WorkerId};
 use strop_core::workspace::{RemoteFile, RemoteLocation};
 
 use super::RemoteEvent;
-
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct RemoteWriteKey {
-    pub document: DocumentId,
-    pub revision: BufferRevision,
-    /// Where the bytes go: the document's own file, or a save-as copy.
-    pub file: RemoteFile,
-    pub copy: bool,
-    pub expect: Expect,
-    pub focus: u64,
-    pub close: bool,
-    pub force: bool,
-    #[serde(with = "strop_core::path_serde::option")]
-    pub target: Option<PathBuf>,
-}
 
 #[derive(Default)]
 pub(crate) struct WriteState {

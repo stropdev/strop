@@ -18,10 +18,10 @@ use strop_core::workspace::RemoteFile;
 
 use super::super::table::ExCommand;
 use super::{rank, Row, Text};
-use crate::editor::cmdline::Context;
 use crate::editor::document::DocumentSource;
 use crate::editor::Editor;
 use crate::view::MenuKind;
+use crate::world::cmdline::Context;
 
 mod directory;
 mod run;

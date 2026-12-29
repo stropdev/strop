@@ -285,7 +285,7 @@ fn preview_lines(buf: &Buffer, edits: &[Replacement]) -> Vec<PreviewLine> {
 /// pane and saved cursors. Parsing happens before consulting that cache.
 pub(crate) fn substitute_preview(editor: &Editor) -> Option<SubstitutePreviewState<'_>> {
     let prompt = editor.cmdline.line()?;
-    let crate::editor::cmdline::Context::Ex(origin) = prompt.context() else {
+    let crate::world::cmdline::Context::Ex(origin) = prompt.context() else {
         return None;
     };
     if !editor.cmdline_origin_valid(origin)

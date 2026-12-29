@@ -25,20 +25,10 @@ mod status;
 #[cfg(test)]
 mod tests;
 
+#[cfg(test)]
+pub(crate) use crate::reducers::lsp::LspPhase;
+pub use crate::reducers::lsp::LspServer;
 pub(crate) use routing::document_symbol_items;
-pub use status::{LspPhase, LspStatus};
-
-pub struct LspServer {
-    pub id: ServerId,
-    pub name: String,
-    pub language: String,
-    pub root: PathBuf,
-    pub target: Filesystem,
-    /// None for replayed servers: identity and replies come from the
-    /// injected record/event stream — never a fake client.
-    pub client: Option<std::sync::Arc<dyn strop_lsp::port::LspClient>>,
-    pub ready: bool,
-}
 
 impl Editor {
     pub(crate) fn open_hover_document(&mut self) {

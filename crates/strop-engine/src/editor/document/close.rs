@@ -4,10 +4,10 @@
 
 use strop_core::id::DocumentId;
 
-use super::super::feedback::Notice;
-use super::super::jumps::JumpRecord;
-use super::super::panes::CloseIntent;
 use super::super::Editor;
+use crate::world::jumps::JumpRecord;
+use crate::world::panes::CloseIntent;
+use crate::world::status::Notice;
 
 /// What a teardown hands back to the close that asked for it.
 pub(crate) struct Released {

@@ -4,63 +4,10 @@
 //! `NativePath` is the tape's path-carrying argument wrapper: native paths
 //! serialize through strop-core's versioned encoding so replay never depends
 //! on lossy UTF-8 conversion.
-use crate::editor::git_memory::GitJob;
 use crate::editor::{ClipboardResult, ShellResult};
+pub(crate) use crate::world::trace::{completion, outcome, rejected, NativePath};
 use serde_json::json;
 use strop_core::trace::{record_with, EventKind, EventSink};
-
-/// A path crossing the tape boundary. Reusable where a tuple carries a
-/// path; structs with path fields use `#[serde(with=...)]` directly.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub(crate) struct NativePath(#[serde(with = "strop_core::path_serde")] pub std::path::PathBuf);
-
-pub(crate) fn rejected(sink: &dyn EventSink, service: &'static str, reason: &str) {
-    record_with(
-        sink,
-        EventKind::JobRejected,
-        || json!({"service":service,"reason":reason}),
-    );
-}
-fn outcome<T>(value: &strop_core::worker::Outcome<T>) -> serde_json::Value {
-    use strop_core::worker::Outcome;
-    match value {
-        Outcome::Success(_) => json!({"kind":"success"}),
-        Outcome::Failed { failure, partial } => {
-            json!({"kind":"failed","failure":failure,"partial":partial.is_some()})
-        }
-        Outcome::Cancelled(reason) => json!({"kind":"cancelled","reason":reason}),
-    }
-}
-
-fn completion<K: serde::Serialize, T>(
-    service: &str,
-    result: &str,
-    value: &strop_core::worker::Completion<K, T>,
-) -> serde_json::Value {
-    json!({"service":service,"result":result,"ticket":value.ticket,"outcome":outcome(&value.outcome)})
-}
-
-pub(crate) fn git(sink: &dyn EventSink, job: &GitJob) {
-    record_with(sink, EventKind::JobFinished, || match job {
-        GitJob::Context(value) => completion("git", "context", value),
-        GitJob::Hunks(value) => completion("git", "hunks", value),
-        GitJob::Mutation(value) => completion("git", "mutation", value),
-        GitJob::LogPage(ticket, rows) => {
-            json!({"service":"git","result":"log-page","ticket":ticket,"rows":rows.len()})
-        }
-        GitJob::Log(value) => completion("git", "log", value),
-        GitJob::Gutter(value) => completion("git", "gutter", value),
-        GitJob::Card(value) => completion("git", "blame_card", value),
-        GitJob::Dive(value) => completion("git", "dive", value),
-        GitJob::StatusSnapshot(ticket, data) => {
-            json!({"service":"git","result":"status-snapshot","ticket":ticket,"entries":data.tree.entries.len()})
-        }
-        GitJob::Status(value) => completion("git", "status", value),
-        GitJob::CommitDraft(value) => completion("git", "commit_draft", value),
-        GitJob::Porcelain(value) => completion("git", "porcelain", value),
-        GitJob::Branches(value) => completion("git", "branches", value),
-    });
-}
 
 pub(crate) fn io(sink: &dyn EventSink, event: &crate::editor::io::IoEvent) {
     use crate::editor::io::IoEvent;
@@ -72,7 +19,7 @@ pub(crate) fn io(sink: &dyn EventSink, event: &crate::editor::io::IoEvent) {
         IoEvent::Native(value) => completion("io", "native", value),
         IoEvent::DirectoryFilter(value) => completion("directory", "filter", value),
         IoEvent::Filesystem(event) => {
-            use crate::editor::filesystem::FsEvent;
+            use crate::reducers::files::ops::FsEvent;
             match event.as_ref() {
                 FsEvent::Prepared(value) => completion("filesystem", "prepare", value),
                 FsEvent::Applied(value) => completion("filesystem", "apply", value),
@@ -80,7 +27,7 @@ pub(crate) fn io(sink: &dyn EventSink, event: &crate::editor::io::IoEvent) {
             }
         }
         IoEvent::Remote(event) => {
-            use crate::editor::remote::RemoteEvent;
+            use crate::reducers::files::remote::RemoteEvent;
             match event {
                 RemoteEvent::Control(value) => completion("remote", "control", value),
                 RemoteEvent::Choices(value) => completion("remote", "destinations", value),
@@ -268,31 +215,5 @@ pub(crate) fn lsp(sink: &dyn EventSink, event: &strop_lsp::LspEvent) {
                 "service":"lsp","result":kind.label(),"context":context,"count":items.len(),
             }),
         }
-    });
-}
-
-pub(crate) fn picker(sink: &dyn EventSink, event: &crate::editor::picker::PickerEvent) {
-    use strop_picker::PickerMsg;
-    record_with(sink, EventKind::JobFinished, || {
-        let outcome = match &event.msg {
-            PickerMsg::Items(items) => json!({"result":"items","count":items.len()}),
-            PickerMsg::PartialCoverage => json!({"result":"partial-coverage"}),
-            PickerMsg::Warning(warning) => json!({"result":"warning","bytes":warning.len()}),
-            PickerMsg::ScopeProjects(projects) => {
-                json!({"result":"scope-projects","count":projects.len()})
-            }
-            PickerMsg::QueryError(diagnostic) => {
-                json!({"result":"query-error","range":diagnostic.range})
-            }
-            PickerMsg::Finished(outcome) => match outcome {
-                strop_core::worker::Outcome::Success(()) => json!({"result":"finished"}),
-                strop_core::worker::Outcome::Failed { failure, .. } => {
-                    json!({"result":"error","error":failure.message})
-                }
-                _ => json!({"result":"cancelled"}),
-            },
-        };
-        json!({"service":"picker","request":event.ticket.request.get(),
-            "outcome":outcome})
     });
 }

@@ -1,9 +1,11 @@
 //! A successful landing owns a walk independent of the editable picker.
 //! Share its catalog and row order, not a second list of paths and lines.
 use super::{Kind, OpenDestination, Payload, PickerGlue, ReplacementHit, SearchScope};
-use crate::editor::{feedback::Notice, io::OpenIntent, lsp::state::LspState, Editor, LastSearch};
+use crate::editor::{io::OpenIntent, Editor, LastSearch};
 use crate::files::FileTarget;
+use crate::reducers::lsp::Binding;
 use crate::view::{EchoKind, KeyHint};
+use crate::world::status::Notice;
 use std::sync::Arc;
 use strop_core::workspace::ResourceLocation;
 use strop_lsp::{LocKind, ReplyContext, RequestKind};
@@ -50,7 +52,10 @@ pub(crate) struct Visit {
 }
 
 impl Walk {
-    pub(super) fn accept(glue: &mut PickerGlue, lsp: &LspState) -> Result<Option<Visit>, String> {
+    pub(super) fn accept(
+        glue: &mut PickerGlue,
+        bindings: &std::collections::HashMap<strop_core::id::DocumentId, Binding>,
+    ) -> Result<Option<Visit>, String> {
         let (source, reason) = match glue.picker.kind {
             Kind::Search => Self::search(glue)?,
             Kind::Diagnostics => (Source::Diagnostics, Reason::Location),
@@ -61,8 +66,7 @@ impl Walk {
                 else {
                     return Ok(None);
                 };
-                let binding = lsp
-                    .bindings
+                let binding = bindings
                     .get(&context.stamp.document)
                     .ok_or("references changed — reopen the list")?;
                 let root = ResourceLocation {

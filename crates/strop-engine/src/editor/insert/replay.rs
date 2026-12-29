@@ -1,30 +1,8 @@
 //! Insert intent distinguishes keys from verbatim accepted/pasted text.
 use crate::editor::{resolution::DeferredInput, Editor};
+pub use crate::reducers::editing::insert::{InsertStep, InsertTargets, RelativeSnippetStop};
 use crate::world::snippet::SnippetStop;
 use strop_core::{frontend_input::Key, id::ByteOffset};
-
-#[derive(Debug, Clone, Copy)]
-pub enum InsertTargets {
-    Primary,
-    All,
-}
-
-#[derive(Debug, Clone)]
-pub struct RelativeSnippetStop {
-    index: u32,
-    start_from_end: isize,
-    end_from_end: isize,
-}
-
-#[derive(Debug, Clone)]
-pub enum InsertStep {
-    Key(Key),
-    Literal {
-        text: String,
-        targets: InsertTargets,
-    },
-    Snippet(Vec<RelativeSnippetStop>),
-}
 
 impl Editor {
     pub(crate) fn record_insert_key(&mut self, key: Key) {

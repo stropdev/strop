@@ -14,11 +14,11 @@ fn pending_state(editor: &Editor) -> serde_json::Value {
     };
     let origin = prompt.origin();
     let context = match prompt.context() {
-        crate::editor::cmdline::Context::Ex(_) => json!({"kind":"ex"}),
-        crate::editor::cmdline::Context::Pipe { range, visual, .. } => {
+        crate::world::cmdline::Context::Ex(_) => json!({"kind":"ex"}),
+        crate::world::cmdline::Context::Pipe { range, visual, .. } => {
             json!({"kind":"pipe","range":range,"visual":visual})
         }
-        crate::editor::cmdline::Context::Search { backward, .. } => {
+        crate::world::cmdline::Context::Search { backward, .. } => {
             json!({"kind":"search","backward":backward})
         }
     };

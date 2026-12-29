@@ -380,7 +380,7 @@ impl Editor {
             recording.push_str(&plan.recording.append);
         }
         if let Some(replay) = &mut self.insert_session.insert_replay {
-            use crate::editor::insert::replay::{InsertStep, InsertTargets};
+            use crate::reducers::editing::insert::{InsertStep, InsertTargets};
             replay.extend(std::iter::repeat_n(
                 InsertStep::Key(Key::Backspace),
                 plan.recording.remove_chars,

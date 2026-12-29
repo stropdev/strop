@@ -20,8 +20,8 @@ pub(crate) mod analysis;
 pub(crate) mod cache;
 mod changes;
 pub(crate) mod cmdline;
+pub use crate::view::rows::review::ReviewRow;
 pub use crate::world::{DocumentDiagnostics, InputOwner, Mode, Observation};
-pub use changes::review::ReviewRow;
 pub mod collections;
 pub mod completion;
 mod cursor;
@@ -87,15 +87,18 @@ mod workspaces;
 pub use crate::reducers::shell::{ShellIntent, ShellKey, ShellResult};
 pub use crate::view::rows::collection::{CollectionRow, CollectionRowInfo};
 pub use crate::view::rows::status::{StatusRow, StatusView};
+pub use crate::world::draft::RowChange;
 pub use crate::world::jumps::{JumpList, JumpRecord, JUMP_LIST_CAP};
 pub use crate::world::panes::{Axis, Layout, Pane, Placement};
+pub use crate::world::registers::{
+    ClipboardKey, ClipboardResult, ClipboardSource, Register, RegisterError,
+};
 pub use crate::world::scope::{cells as scope_cells, ScopePath, SCOPE_CAP, SEGMENT_CAP};
 pub use completion::{
     CompletionDocumentation, CompletionMenu, CompletionProviderStatus, CompletionRow,
 };
 pub use document::Document;
 pub use document::{DiffRow, Directory, DocumentSource, ExternalChange, RemoteDocument, Surface};
-pub use filesystem::draft::RowChange;
 pub use git_memory::log_text::LogColumns;
 pub use git_memory::{BlameGutter, GitJob};
 pub use git_memory::{CommitFile, FilesRow, PreparedDiff, PreparedFiles};
@@ -103,16 +106,14 @@ pub use picker::{
     checked_hit_range, PickerGlue, PreparedPreview, PreviewKey, PreviewSource, PreviewTitle,
     Previews, ReplacementHit, SearchScope,
 };
-pub use registers::{ClipboardKey, ClipboardResult, ClipboardSource, Register, RegisterError};
 
+pub use crate::reducers::files::remote::RemoteEvent;
+pub use crate::reducers::lsp::{AttachDecision, AttachRecord, LspPhase, LspServer, LspStatus};
 pub use ex::complete::paths::{RemoteCompletionKey, RemoteCompletionResult};
 pub use ex::complete::{Completion as CmdlineMenu, Row as MenuRow};
 pub use ex::{PreviewLine, SubstitutePreviewState, SubstitutionPreview};
-pub use lsp::attach::{AttachDecision, AttachRecord};
-pub use lsp::{LspPhase, LspServer, LspStatus};
 pub use picker::ranking::Event as RankingEvent;
 pub use picker::RecentFiles;
-pub use remote::RemoteEvent;
 pub use resolution::{ResolutionEvent, ResolutionState};
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -222,7 +223,7 @@ pub struct Editor {
     /// LSP server pool (0014 wave 2): one client per (workspace root,
     /// server) — a rust file and a python file in one session get their
     /// own servers. Diagnostics by path, hover card, open bookkeeping.
-    pub(crate) lsp_servers: Vec<crate::editor::lsp::LspServer>,
+    pub(crate) lsp_servers: Vec<crate::reducers::lsp::LspServer>,
     pub(crate) diagnostics: crate::world::DiagnosticsState,
     pub(crate) hover_card: Option<lsp::hover::HoverCard>,
     /// Splits: the current tab page's panes, in reading order.

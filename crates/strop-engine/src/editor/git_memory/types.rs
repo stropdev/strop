@@ -406,3 +406,31 @@ pub enum GitJob {
     Porcelain(Completion<PorcelainKey, PorcelainDone>),
     Branches(Completion<BranchKey, Vec<Branch>>),
 }
+
+pub(crate) fn record_git_job(sink: &dyn strop_core::trace::EventSink, job: &GitJob) {
+    use crate::world::trace::completion;
+    use serde_json::json;
+    strop_core::trace::record_with(
+        sink,
+        strop_core::trace::EventKind::JobFinished,
+        || match job {
+            GitJob::Context(value) => completion("git", "context", value),
+            GitJob::Hunks(value) => completion("git", "hunks", value),
+            GitJob::Mutation(value) => completion("git", "mutation", value),
+            GitJob::LogPage(ticket, rows) => {
+                json!({"service":"git","result":"log-page","ticket":ticket,"rows":rows.len()})
+            }
+            GitJob::Log(value) => completion("git", "log", value),
+            GitJob::Gutter(value) => completion("git", "gutter", value),
+            GitJob::Card(value) => completion("git", "blame_card", value),
+            GitJob::Dive(value) => completion("git", "dive", value),
+            GitJob::StatusSnapshot(ticket, data) => {
+                json!({"service":"git","result":"status-snapshot","ticket":ticket,"entries":data.tree.entries.len()})
+            }
+            GitJob::Status(value) => completion("git", "status", value),
+            GitJob::CommitDraft(value) => completion("git", "commit_draft", value),
+            GitJob::Porcelain(value) => completion("git", "porcelain", value),
+            GitJob::Branches(value) => completion("git", "branches", value),
+        },
+    );
+}

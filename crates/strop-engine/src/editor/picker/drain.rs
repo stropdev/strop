@@ -6,9 +6,9 @@ use strop_picker::PickerMsg;
 
 use crate::effect::{Ended, Reply, TicketId};
 
-use super::super::trace;
 use super::super::Editor;
 use super::{PickerEvent, PreparedPreview, PreviewEntry};
+use crate::world::trace;
 
 impl Editor {
     /// One picker stream event: the TUI's Event deliveries and the
@@ -28,7 +28,7 @@ impl Editor {
             self.scheduler.table.chunk(event.ticket.request)
         };
         if !open {
-            trace::services::rejected(
+            trace::rejected(
                 &*self.scheduler.trace_sink,
                 "picker",
                 "stream message for a ticket that is not open",
@@ -50,7 +50,7 @@ impl Editor {
             ) && active.key == event.ticket.key
         });
         if !owns {
-            trace::services::rejected(
+            trace::rejected(
                 &*self.scheduler.trace_sink,
                 "picker",
                 "picker request superseded or completed",
@@ -71,7 +71,7 @@ impl Editor {
             };
         if !current {
             if !matches!(event.msg, PickerMsg::Finished(_)) {
-                trace::services::rejected(
+                trace::rejected(
                     &*self.scheduler.trace_sink,
                     "picker",
                     "project inventory retired",
@@ -82,7 +82,7 @@ impl Editor {
                 strop_core::worker::CancelReason::Superseded,
             ));
         }
-        trace::services::picker(&*self.scheduler.trace_sink, &event);
+        trace::picker(&*self.scheduler.trace_sink, &event);
         let appended = matches!(&event.msg, PickerMsg::Items(_));
         let workspace_finished = glue.picker.kind == strop_picker::Kind::WorkspaceSymbols
             && matches!(&event.msg, PickerMsg::Finished(Outcome::Success(())));
@@ -200,7 +200,7 @@ impl Editor {
         let end = self.scheduler.table.end(ticket, &outcome, |_| true);
         self.scheduler.handles.remove(&ticket);
         if end.is_none() {
-            trace::services::rejected(
+            trace::rejected(
                 &*self.scheduler.trace_sink,
                 "scheduler",
                 "outcome for a ticket not in the table",
@@ -229,7 +229,7 @@ impl Editor {
             };
             (ticket.request == request).then(|| (path.clone(), ticket.key.clone()))
         }) else {
-            trace::services::rejected(
+            trace::rejected(
                 &*self.scheduler.trace_sink,
                 "preview",
                 "preview request superseded",
@@ -242,7 +242,7 @@ impl Editor {
             .as_ref()
             .is_some_and(|glue| glue.id == key.picker)
         {
-            trace::services::rejected(&*self.scheduler.trace_sink, "preview", "picker closed");
+            trace::rejected(&*self.scheduler.trace_sink, "preview", "picker closed");
             return;
         }
         self.trace_record(strop_core::trace::EventKind::JobFinished, || {

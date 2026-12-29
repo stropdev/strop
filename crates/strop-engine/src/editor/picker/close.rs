@@ -1,8 +1,9 @@
 //! Release only the live document the user can see. In contrast with Enter,
 //! Ctrl-X must never transfer to the future result of a pending ranking.
 use super::{Editor, Kind, Payload, Picker, PickerGlue};
-use crate::editor::{ex, feedback::Notice, Document};
+use crate::editor::{ex, Document};
 use crate::view::{EchoKind, KeyHint};
+use crate::world::status::Notice;
 use strop_core::Buffer;
 
 pub(super) fn report(editor: &mut Editor, kind: EchoKind, text: String) {

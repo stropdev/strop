@@ -3,61 +3,11 @@
 //! the input path (0001 §3).
 
 use std::sync::Arc;
-use strop_core::worker::{FailureKind, Outcome, Ticket};
+use strop_core::worker::Ticket;
 
-use super::{ClipboardKey, ClipboardResult, Register, RegisterShape};
-
-/// Where register text lands — one delivery for every surface, so a
-/// stored register and a late clipboard read paste identically.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum PasteDestination {
-    /// Normal-mode `p`/`P` in the document.
-    Put { before: bool, count: usize },
-    /// Insert-mode `Ctrl-R {reg}`: literal text at every cursor.
-    Insert,
-    /// The open `: / ? |` line.
-    Prompt,
-    /// The open picker's focused field.
-    Picker,
-}
-
-/// A register as one-line field text: a linewise register of a single
-/// line pastes that line (its break is the register's shape, not
-/// content). Text with inner breaks stays whole so the field refuses
-/// it visibly instead of truncating.
-pub(super) fn field_text(register: &Register) -> &str {
-    if register.shape != RegisterShape::Linewise {
-        return &register.text;
-    }
-    let line = register
-        .text
-        .strip_suffix('\n')
-        .map_or(register.text.as_str(), |line| {
-            line.strip_suffix('\r').unwrap_or(line)
-        });
-    if line.contains('\n') {
-        &register.text
-    } else {
-        line
-    }
-}
-
-/// Supplies the `+` and `*` registers. Called on a clipboard worker,
-/// never on the input path or during replay.
-pub trait ClipboardSource: Send + Sync {
-    fn read(&self) -> Outcome<String>;
-}
-
-/// The source an editor starts with: no provider installed, so `+` and
-/// `*` reads report "unavailable". The binary installs the real one
-/// through `Editor::set_clipboard_source`; the engine spawns nothing.
-struct UnavailableClipboard;
-
-impl ClipboardSource for UnavailableClipboard {
-    fn read(&self) -> Outcome<String> {
-        Outcome::failed(FailureKind::Unavailable, "no clipboard provider installed")
-    }
-}
+use crate::world::registers::{
+    ClipboardKey, ClipboardResult, ClipboardSource, PasteDestination, UnavailableClipboard,
+};
 
 /// The worker reads from the installed source; its reply still belongs to
 /// the document and surface that requested it, even if focus has moved.

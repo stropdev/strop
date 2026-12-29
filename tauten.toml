@@ -79,7 +79,7 @@ deny_extern_c_unwind = true
 # Mirrored alongside `#[tauten::must_finish]` in source until tauten-dev/tauten#236 lands.
 must_finish = [
   "strop_core::history::Step",
-  "strop_engine::editor::transact::Step",
+  "strop_engine::world::transact::Step",
   "strop_host::fs::stage::Stage",
 ]
 

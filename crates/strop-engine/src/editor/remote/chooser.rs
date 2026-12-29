@@ -3,9 +3,11 @@
 use super::{Editor, HostDiscoverySummary, RemoteEvent};
 use crate::editor::{
     io::{IoEvent, OpenIntent},
-    picker::{PickerGlue, PickerId},
+    picker::PickerGlue,
 };
+use crate::effect::PickerId;
 use crate::files::FileTarget;
+pub use crate::reducers::files::remote::RemoteChoices;
 use std::path::PathBuf;
 use strop_core::remote::{RejectedHost, RemoteClient};
 use strop_core::worker::{CancelReason, CancelToken, Completion, FailureKind, Outcome, Ticket};
@@ -13,14 +15,6 @@ use strop_core::workspace::{
     Filesystem, RemoteEndpoint, RemoteFile, RemoteLocation, ResourceLocation,
 };
 use strop_picker::{Catalog, Item, Kind, Payload, Picker};
-
-#[derive(serde::Serialize, serde::Deserialize)]
-pub struct RemoteChoices {
-    items: Catalog,
-    rejected_count: usize,
-    rejected: Vec<RejectedHost>,
-    notes: Vec<String>,
-}
 
 impl Editor {
     pub(crate) fn open_remote_picker(&mut self) {

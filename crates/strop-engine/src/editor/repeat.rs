@@ -3,7 +3,8 @@
 //! and `@` (macros) and the register store. One owner, so a command that
 //! repeats reaches one value (#501, `docs/specs/state.md` `E-repeat`).
 
-use super::{dot, macros, registers, LastSearch};
+use super::{dot, macros, LastSearch};
+use crate::world::registers::RegisterStore;
 use strop_core::frontend_input::Key;
 
 #[derive(Default)]
@@ -13,7 +14,7 @@ pub(crate) struct Repeat {
     /// Armed by `/`/`?`/`*`/`#` searches. `n`/`N` replay it; the render
     /// highlights matches persistently (rootle: current match underlined).
     pub(crate) last_search: Option<LastSearch>,
-    pub(crate) registers: registers::RegisterStore,
+    pub(crate) registers: RegisterStore,
     /// Macro recording (0016): the register being recorded into.
     pub(crate) recording: Option<macros::Recording>,
     /// Recorded macros: register → key events.

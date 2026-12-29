@@ -5,8 +5,8 @@ use strop_core::{Range, Replacement};
 
 use super::{ExCall, ExResult};
 use crate::editor::ex::*;
-use crate::editor::transact::EditIntent;
 use crate::editor::{Editor, Register};
+use crate::world::transact::EditIntent;
 
 /// `[x] [count]` after `:d` and `:y`: a register name, then a count.
 fn register_argument(arg: &str) -> (Option<char>, &str) {

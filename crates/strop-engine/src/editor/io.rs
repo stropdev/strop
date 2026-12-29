@@ -15,9 +15,9 @@ mod save;
 mod session;
 #[cfg(test)]
 mod store_tests;
-pub use super::jumps::JumpRequest;
 use super::{Document, Editor};
 use crate::files::FileTarget;
+pub use crate::world::jumps::JumpRequest;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use strop_core::id::{BufferRevision, ByteColumn, DocumentId, LineIndex};

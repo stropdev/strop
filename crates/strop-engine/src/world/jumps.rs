@@ -88,3 +88,24 @@ impl JumpList {
         });
     }
 }
+
+/// One traversal step along a pane's jumplist trail (`Ctrl-O` / `Ctrl-I`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub(crate) struct JumpStep {
+    pub(crate) depth: usize,
+    pub(crate) newer: usize,
+    pub(crate) older: usize,
+    pub(crate) forward: bool,
+    pub(crate) count: usize,
+    pub(crate) past_newest: bool,
+}
+
+/// A closed target's identity lives in the originating pane. The open ticket
+/// already carries the path, origin document, revision and focus epoch.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct JumpRequest {
+    pub(crate) document: DocumentId,
+    pub(crate) offset: usize,
+    pub(crate) origin: usize,
+    pub(crate) step: Option<JumpStep>,
+}

@@ -1,9 +1,10 @@
 //! A deferred indentation runs on the owner of the document's syntax tree
 //! (#309): the analysis actor, which already keeps that tree current through
 //! the edit journal. There is no second parser here.
-use super::super::analysis::{worker::Trees, AnalysisTarget};
 use super::super::Editor;
 use super::{Operation, ResolutionData, ResolutionEvent, ResolutionKey, ResolutionPurpose};
+use crate::world::analysis::Trees;
+use crate::world::matching::AnalysisTarget;
 use crate::world::structural_indent::{self, Batch, Edit, Trigger};
 use std::sync::{
     atomic::{AtomicBool, Ordering},

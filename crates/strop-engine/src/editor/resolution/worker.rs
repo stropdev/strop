@@ -47,7 +47,7 @@ impl ResolutionWorker {
                 stopped.deliver(ResolutionEvent::Stopped);
             },
             move |_token| {
-                let mut geometry = super::super::analysis::layouts::LayoutCache::default();
+                let mut geometry = crate::world::analysis::LayoutCache::default();
                 while let Ok(work) = receiver.recv() {
                     let work = *work;
                     let outcome = if work.cancel.load(Ordering::Acquire) {

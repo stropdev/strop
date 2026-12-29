@@ -584,7 +584,7 @@ impl Editor {
             self.message = "no matching entries".into();
             return;
         };
-        match walk::Walk::accept(glue, &self.lsp_state) {
+        match walk::Walk::accept(glue, &self.lsp_state.bindings) {
             Ok(Some(visit)) => return visit.open(self, destination),
             Ok(None) => {}
             Err(message) => {

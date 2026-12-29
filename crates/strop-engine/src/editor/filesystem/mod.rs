@@ -18,29 +18,7 @@ use strop_core::worker::{self, Completion, FailureKind, Outcome, Ticket, WorkerI
 use strop_core::workspace::operation::*;
 use strop_core::workspace::ResourceLocation;
 
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct FsKey {
-    pub origin: DocumentId,
-    pub revision: BufferRevision,
-    pub focus: u64,
-    pub draft: Option<draft::Stamp>,
-}
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct VerifyKey {
-    pub operation: WorkerId,
-    pub step: usize,
-}
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
-pub struct PreparedFilesystem {
-    pub batch: strop_core::fs::batch::PreparedBatch,
-    pub draft_targets: Vec<(u64, ResourceLocation)>,
-}
-#[derive(serde::Serialize, serde::Deserialize)]
-pub enum FsEvent {
-    Prepared(Box<Completion<FsKey, PreparedFilesystem>>),
-    Applied(Box<Completion<FsKey, Vec<StepReceipt>>>),
-    Verified(Box<Completion<VerifyKey, VerifiedOutcome>>),
-}
+pub use crate::reducers::files::ops::{FsEvent, FsKey, PreparedFilesystem, VerifyKey};
 
 pub(crate) struct Proposal {
     ticket: Ticket<FsKey>,

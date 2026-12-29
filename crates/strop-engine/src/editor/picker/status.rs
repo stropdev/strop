@@ -30,8 +30,8 @@ pub(crate) enum ProjectStatusKind {
 }
 
 impl ProjectStatusKind {
-    pub(crate) fn from_decision(decision: &super::super::lsp::attach::AttachDecision) -> Self {
-        use super::super::lsp::attach::AttachDecision as D;
+    pub(crate) fn from_decision(decision: &crate::reducers::lsp::AttachDecision) -> Self {
+        use crate::reducers::lsp::AttachDecision as D;
         match decision {
             D::Attached | D::Discovered | D::Reused(_) => Self::Attached,
             D::NoServer => Self::NoServer,
@@ -80,11 +80,11 @@ impl ProjectStatus {
     /// A refusal outcome with its actionable reason: the status-line
     /// wording for NoServer, explain_decision's convention otherwise.
     pub(crate) fn from_decision(
-        decision: &super::super::lsp::attach::AttachDecision,
+        decision: &crate::reducers::lsp::AttachDecision,
         name: &str,
     ) -> Self {
         let reason = match decision {
-            super::super::lsp::attach::AttachDecision::NoServer => {
+            crate::reducers::lsp::AttachDecision::NoServer => {
                 format!("no language server for {name}")
             }
             other => super::super::explain::explain_decision(other),

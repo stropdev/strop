@@ -1,6 +1,7 @@
-use super::{ClipboardSource, FailureKind, Outcome};
+use super::ClipboardSource;
 use crate::editor::Editor;
 use std::thread;
+use strop_core::worker::{FailureKind, Outcome};
 use strop_core::Buffer;
 
 struct Source {

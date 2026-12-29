@@ -12,8 +12,8 @@
 use strop_core::id::DocumentId;
 
 use super::ChangePlan;
-use crate::editor::transact::{Change, Committed, Origin, Travel};
 use crate::editor::Editor;
+use crate::world::transact::{Change, Committed, Origin, Travel};
 pub(crate) mod prepare;
 mod present;
 pub(crate) mod render;

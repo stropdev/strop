@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use strop_core::id::{BufferRevision, DocumentId};
 use strop_core::workspace::RemoteEndpoint;
 
-use crate::editor::remote::RemoteControl;
+use crate::reducers::files::remote::RemoteControl;
 
 /// Stable identity of one retained feedback record. Invocations capture this
 /// identity rather than a position in the bounded history.

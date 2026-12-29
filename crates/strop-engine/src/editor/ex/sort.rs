@@ -9,8 +9,8 @@ use strop_core::{Range, Replacement};
 
 use super::{ExCall, ExResult};
 use crate::editor::ex::*;
-use crate::editor::transact::EditIntent;
 use crate::editor::Editor;
+use crate::world::transact::EditIntent;
 
 /// The first decimal number on the line, with a `-` directly before it.
 fn number(line: &str) -> Option<i128> {

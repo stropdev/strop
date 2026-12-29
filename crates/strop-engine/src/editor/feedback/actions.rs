@@ -1,7 +1,7 @@
 use strop_core::id::DocumentId;
 
 use crate::editor::document::DocumentSource;
-use crate::editor::remote::RemoteControl;
+use crate::reducers::files::remote::RemoteControl;
 
 use super::model::{FeedbackKind, SaveRetry, TypedAction};
 use super::{FeedbackId, FeedbackOwner, FeedbackRecord};

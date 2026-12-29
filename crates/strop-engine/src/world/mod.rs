@@ -3,15 +3,23 @@
 //! `world` sits strictly below `editor` and every feature reducer: it owns
 //! shared data types and invariants and imports zero feature modules.
 
+pub(crate) mod analysis;
+pub(crate) mod cmdline;
 pub mod diagnostics;
+pub mod draft;
+pub mod input;
 pub mod jumps;
 pub mod matching;
 pub mod observation;
 pub mod panes;
+pub mod registers;
 pub mod scope;
 pub mod snippet;
+pub(crate) mod status;
 pub(crate) mod structural_indent;
 pub mod tabs;
+pub(crate) mod trace;
+pub mod transact;
 
 pub use diagnostics::DocumentDiagnostics;
 pub(crate) use diagnostics::{CursorDiagnostic, DiagnosticsState};

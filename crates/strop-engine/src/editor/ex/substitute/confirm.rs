@@ -16,9 +16,9 @@ use strop_core::{Buffer, Range, Replacement};
 use super::replace::Template;
 use super::{SubstituteSpec, SubstitutionPlan};
 use crate::editor::ex::*;
-use crate::editor::feedback::Notice;
-use crate::editor::transact::Step;
 use crate::editor::Editor;
+use crate::world::status::Notice;
+use crate::world::transact::Step;
 
 /// Cap on how many matches we count ahead: above this, show `N of 1000+`.
 const COUNT_LIMIT: usize = 1000;

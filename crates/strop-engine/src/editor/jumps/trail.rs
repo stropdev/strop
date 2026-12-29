@@ -15,15 +15,7 @@ struct Trail<'a> {
     here: usize,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub(super) struct Step {
-    depth: usize,
-    newer: usize,
-    older: usize,
-    forward: bool,
-    count: usize,
-    past_newest: bool,
-}
+pub(super) use crate::world::jumps::JumpStep as Step;
 
 impl<'a> Trail<'a> {
     fn new(editor: &'a Editor, live: &'a JumpRecord) -> Self {

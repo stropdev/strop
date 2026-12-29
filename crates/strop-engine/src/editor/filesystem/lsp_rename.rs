@@ -5,8 +5,8 @@
 //! revision-checked plan gateway, the mutation then runs, and
 //! `workspace/didRenameFiles` reports the receipts that committed.
 use super::Proposal;
-use crate::editor::changes::ChangeProducer;
 use crate::editor::Editor;
+use crate::reducers::collect::ChangeProducer;
 use std::path::PathBuf;
 use strop_core::id::{ByteColumn, DocumentId, LineIndex};
 use strop_core::workspace::operation::OperationKind;
