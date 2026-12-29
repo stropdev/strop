@@ -59,7 +59,15 @@ pub struct ResolvedFormatter {
     pub from_project: bool,
 }
 
-/// `[language.LANG]`: which servers and formatting overrides the language uses.
+/// Resolved user Wasm grammar path plus provenance for `:trust` gating (`#1182`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResolvedGrammar {
+    pub path: PathBuf,
+    pub project_root: Option<PathBuf>,
+    pub from_project: bool,
+}
+
+/// `[language.LANG]`: which servers, formatting, and grammar overrides the language uses.
 #[derive(Debug, Default, Clone, Deserialize)]
 #[serde(default)]
 pub struct LanguageDef {
@@ -69,6 +77,8 @@ pub struct LanguageDef {
     pub textwidth: Option<usize>,
     /// Optional per-language external formatter (`#1106`).
     pub formatter: Option<FormatterDef>,
+    /// Optional per-language sandboxed Wasm grammar path (`#1182`).
+    pub grammar: Option<PathBuf>,
 }
 
 /// One malformed layer met while loading: the exact file plus what
@@ -128,6 +138,7 @@ pub struct Languages {
     pub project_root: Option<PathBuf>,
     pub(crate) project_commands: std::collections::BTreeSet<String>,
     pub(crate) project_formatters: std::collections::BTreeSet<String>,
+    pub(crate) project_grammars: std::collections::BTreeSet<String>,
     /// Merge-level notes (unspawnable defs, unknown server names).
     warnings: Vec<String>,
     /// Malformed layers met while loading, with their exact paths.
@@ -247,6 +258,17 @@ impl Languages {
                     .collect()
             })
             .unwrap_or_default();
+        let project_grammars = project
+            .as_ref()
+            .map(|layer| {
+                layer
+                    .language
+                    .iter()
+                    .filter(|(_, def)| def.grammar.is_some())
+                    .map(|(name, _)| name.clone())
+                    .collect()
+            })
+            .unwrap_or_default();
         let mut servers = BTreeMap::new();
         let mut languages: BTreeMap<String, LanguageDef> = BTreeMap::new();
         for layer in [xdg, project].into_iter().flatten() {
@@ -263,6 +285,9 @@ impl Languages {
                         }
                         if def.formatter.is_some() {
                             existing.formatter = def.formatter.clone();
+                        }
+                        if def.grammar.is_some() {
+                            existing.grammar = def.grammar.clone();
                         }
                     })
                     .or_insert(def);
@@ -294,6 +319,7 @@ impl Languages {
             project_root: None,
             project_commands,
             project_formatters,
+            project_grammars,
             warnings,
             layer_diagnostics: Vec::new(),
         }
@@ -316,6 +342,19 @@ impl Languages {
             args: def.args.clone(),
             project_root: self.project_root.clone(),
             from_project: self.project_formatters.contains(language),
+        })
+    }
+
+    /// Optional per-language sandboxed Wasm grammar path configured in `languages.toml` (#1182).
+    pub fn grammar(&self, language: &str) -> Option<ResolvedGrammar> {
+        let path = self.languages.get(language)?.grammar.as_ref()?;
+        if path.as_os_str().is_empty() {
+            return None;
+        }
+        Some(ResolvedGrammar {
+            path: path.clone(),
+            project_root: self.project_root.clone(),
+            from_project: self.project_grammars.contains(language),
         })
     }
 }
@@ -762,5 +801,25 @@ language-servers = ["remote-helper"]
         let sh = merged.formatter("sh").expect("sh formatter");
         assert_eq!(sh.command, "shfmt");
         assert!(!sh.from_project);
+    }
+
+    #[test]
+    fn grammar_layers_track_trust_provenance() {
+        let merged = Languages::load_layers(
+            Some(LayerText {
+                path: Path::new("/xdg/languages.toml"),
+                content: Ok(Some("[language.nix]\ngrammar = \"grammars/nix.wasm\"\n")),
+            }),
+            Some(LayerText {
+                path: Path::new("/proj/.strop/languages.toml"),
+                content: Ok(Some("[language.zig]\ngrammar = \"zig.wasm\"\n")),
+            }),
+        );
+        let nix = merged.grammar("nix").expect("nix grammar");
+        assert_eq!(nix.path, Path::new("grammars/nix.wasm"));
+        assert!(!nix.from_project);
+        let zig = merged.grammar("zig").expect("zig grammar");
+        assert_eq!(zig.path, Path::new("zig.wasm"));
+        assert!(zig.from_project);
     }
 }

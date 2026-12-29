@@ -27,6 +27,7 @@ mod injections;
 mod spans;
 pub mod symbols;
 pub mod textobjects;
+pub mod wasm;
 pub use spans::Emphasis;
 use spans::LayeredSpan;
 
