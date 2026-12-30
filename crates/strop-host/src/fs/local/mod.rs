@@ -1,8 +1,10 @@
 //! Native checked preparation, publication, copy and read-only reconciliation.
+mod baseline;
 mod copy;
 mod execute;
 mod outcome;
 mod prepare;
+mod publish;
 mod store;
 mod verify;
 use crate::fs::guard::{self, NameLock, Parent};
@@ -49,4 +51,11 @@ pub(super) fn witness(
         changed: observation::metadata(&metadata).changed,
         content,
     })
+}
+/// Refuse with `detail` once the worker's owner has cancelled it.
+fn not_cancelled(token: &CancelToken, detail: &'static str) -> Result<(), FsFailure> {
+    if token.is_cancelled() {
+        return Err(failure(FsFailureKind::Cancelled, detail));
+    }
+    Ok(())
 }

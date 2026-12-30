@@ -96,6 +96,12 @@ fn verify_observed(
     if source.as_ref() == before_source && destination.as_ref() == before_destination {
         return Ok(VerifiedOutcome::Unchanged);
     }
+    let look = |attributes| {
+        target
+            .map(|target| observation::observe(guard::local_path(target)?, true, attributes, token))
+            .transpose()
+            .map(Option::flatten)
+    };
     let intended = match operation.intent.kind {
         OperationKind::Remove => source.is_none(),
         OperationKind::Store => {
@@ -106,84 +112,27 @@ fn verify_observed(
                 .and_then(|owned| owned.content)
                 .or(operation.intent.expected_content);
             if content.is_some() {
-                destination = target
-                    .map(|target| {
-                        observation::observe(guard::local_path(target)?, true, true, token)
-                    })
-                    .transpose()?
-                    .flatten();
+                destination = look(true)?;
             }
-            // Receiptless reconciliation needs the prior metadata,
-            // not just matching bytes at an occupied name.
-            let preserved = destination.as_ref().is_some_and(|after| {
-                after.links == Some(1)
-                    && before_destination.is_none_or(|before| {
-                        before.permissions.is_some()
-                            && before.uid.is_some()
-                            && before.gid.is_some()
-                            && before.modified.is_some()
-                            && before.attributes.is_some()
-                            && after.permissions == before.permissions
-                            && after.uid == before.uid
-                            && after.gid == before.gid
-                            && after.modified == before.modified
-                            && after.attributes == before.attributes
-                    })
-            });
-            preserved
-                && match publication {
-                    Some(owned) => destination.as_ref().is_some_and(|after| {
-                        after.kind == EntryKind::File
-                            && owned.matches_metadata(after)
-                            && owned
-                                .content
-                                .is_none_or(|content| after.digest == Some(content))
-                    }),
-                    None => destination.as_ref().is_some_and(|after| {
-                        after.kind == EntryKind::File
-                            && content.is_some()
-                            && after.digest == content
-                    }),
-                }
+            destination
+                .as_ref()
+                .is_some_and(|after| saved(before_destination, after, publication, content))
         }
         kind => {
-            let kind_matches = match kind {
-                OperationKind::Rename | OperationKind::Restore | OperationKind::Trash => {
-                    source.is_none()
-                        && before_source
-                            .zip(destination.as_ref())
-                            .is_some_and(|(before, after)| before.same_object(after))
-                }
-                OperationKind::CreateDirectory => destination
-                    .as_ref()
-                    .is_some_and(|after| after.kind == EntryKind::Directory),
-                _ => destination
-                    .as_ref()
-                    .is_some_and(|after| after.kind == EntryKind::File),
-            };
-            if let Some(owned) = publication {
-                let metadata_matches = kind_matches
-                    && destination
-                        .as_ref()
-                        .is_some_and(|after| owned.matches_metadata(after));
-                if metadata_matches && owned.content.is_some() {
-                    destination = target
-                        .map(|target| {
-                            observation::observe(guard::local_path(target)?, true, false, token)
-                        })
-                        .transpose()?
-                        .flatten();
-                }
-                metadata_matches
-                    && destination.as_ref().is_some_and(|after| {
-                        owned.matches_metadata(after)
-                            && owned
-                                .content
-                                .is_none_or(|content| after.digest == Some(content))
-                    })
-            } else {
-                false
+            let moved = source.is_none();
+            let placed = publication.filter(|owned| {
+                destination.as_ref().is_some_and(|after| {
+                    placed(kind, moved, before_source, after) && owned.matches_metadata(after)
+                })
+            });
+            if placed.is_some_and(|owned| owned.content.is_some()) {
+                destination = look(false)?;
             }
+            placed.is_some_and(|owned| {
+                destination
+                    .as_ref()
+                    .is_some_and(|after| witnessed(&owned, after))
+            })
         }
     };
     if intended {
@@ -200,6 +149,61 @@ fn verify_observed(
                 .into(),
         }
     })
+}
+
+/// The published object is at the name, with the content it was published with.
+fn witnessed(owned: &PublicationWitness, after: &Observation) -> bool {
+    owned.matches_metadata(after)
+        && owned
+            .content
+            .is_none_or(|content| after.digest == Some(content))
+}
+
+/// The save is at the name: its content, over the metadata the old file had.
+/// Receiptless reconciliation needs the prior metadata,
+/// not just matching bytes at an occupied name.
+fn saved(
+    before: Option<&Observation>,
+    after: &Observation,
+    publication: Option<PublicationWitness>,
+    content: Option<[u8; 32]>,
+) -> bool {
+    after.kind == EntryKind::File
+        && after.links == Some(1)
+        && before.is_none_or(|before| preserved(before, after))
+        && match publication {
+            Some(owned) => witnessed(&owned, after),
+            None => content.is_some() && after.digest == content,
+        }
+}
+
+fn preserved(before: &Observation, after: &Observation) -> bool {
+    before.permissions.is_some()
+        && before.uid.is_some()
+        && before.gid.is_some()
+        && before.modified.is_some()
+        && before.attributes.is_some()
+        && after.permissions == before.permissions
+        && after.uid == before.uid
+        && after.gid == before.gid
+        && after.modified == before.modified
+        && after.attributes == before.attributes
+}
+
+/// What is at the destination is the kind of thing the operation puts there.
+fn placed(
+    kind: OperationKind,
+    moved: bool,
+    before: Option<&Observation>,
+    after: &Observation,
+) -> bool {
+    match kind {
+        OperationKind::Rename | OperationKind::Restore | OperationKind::Trash => {
+            moved && before.is_some_and(|before| before.same_object(after))
+        }
+        OperationKind::CreateDirectory => after.kind == EntryKind::Directory,
+        _ => after.kind == EntryKind::File,
+    }
 }
 
 fn synchronize(
