@@ -92,7 +92,7 @@ mod tests {
 
     #[test]
     fn marked_state_cell_rejects_stale_cross_await_stamps() {
-        // Revision-stamped cross-.await evidence (#1197, tauten v2.3.0).
+        // Revision-stamped cross-.await evidence (#1197, tauten v2.4.0).
         use tauten::stamped::{Rev, StaleStamp, StateCell};
 
         #[derive(Debug, tauten::Marked)]
@@ -134,7 +134,7 @@ mod tests {
 
     #[test]
     fn worker_ids_conforms_to_ticket_machine() {
-        // Conformance driver over shipped `WorkerIds` (#1197, tauten v2.3.0).
+        // Conformance driver over shipped `WorkerIds` (#1197, tauten v2.4.0).
         use crate::worker::WorkerIds;
         use tauten::machine::{verify_driver_conformance, Machine, WorldDriver};
 

@@ -9,7 +9,7 @@
 #   4. Regenerate the drawing models' vectors and refuse drift against the file
 #      `cargo test` replays (or update it with `--update`).
 #
-# Run inside `ghcr.io/tauten-dev/tauten-lean:v2.3.0` (directly or via `cargo tauten proofs`):
+# Run inside `ghcr.io/tauten-dev/tauten-lean:v2.4.0` (directly or via `cargo tauten proofs`):
 #   proofs/gate.sh [--update]
 set -euo pipefail
 

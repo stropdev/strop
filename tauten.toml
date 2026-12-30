@@ -1,4 +1,4 @@
-# tauten 2.3 (v2.3.0) workspace configuration (#1186, #1197).
+# tauten 2.4 (v2.4.0) workspace configuration (#1186, #1197).
 # Compiler-backed MIR/HIR effect budgets, selective intra-crate component
 # boundaries (#239), compiler-native structural health & complexity budgets
 # (#240), FFI/protocol checks, and transitive persisted ADT schema locking

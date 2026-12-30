@@ -39,7 +39,7 @@ closed = { strop-host = ["strop-kernel", "strop-core", "strop-syntax", "strop-gi
 # (plan 0108 D1.9). Every crate takes ropey from here so no member can
 # switch `unicode_lines` back on through feature unification.
 ropey = { version = "1", default-features = false, features = ["simd"] }
-tauten = { git = "https://github.com/tauten-dev/tauten", tag = "v2.3.0", features = ["serde"] }
+tauten = { git = "https://github.com/tauten-dev/tauten", tag = "v2.4.0", features = ["serde"] }
 
 # One codegen unit and whole-program LTO for the shipped binary (plan 0108
 # D5). Symbols are stripped by the Dockerfile `release` stage, not here, so
