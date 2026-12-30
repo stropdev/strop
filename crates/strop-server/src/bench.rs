@@ -47,7 +47,7 @@ use std::time::{Duration, Instant};
 
 use drive::Drive;
 use strop_core::Buffer;
-use strop_host::cap::HostCaps;
+use strop_host::cap::{HostCaps, LocalFs};
 use tauten::cap::MonotonicClock;
 
 use crate::editor::events::Request;
@@ -108,7 +108,10 @@ fn record_and_compare(bench: &Bench) -> io::Result<()> {
         .map_err(|error| io::Error::other(format!("record poisoned: {error}")))?;
     if let Some(path) = &bench.record {
         // One invocation per scenario: keep what the others recorded.
-        let mut ops: serde_json::Map<String, serde_json::Value> = std::fs::read_to_string(path)
+        let mut ops: serde_json::Map<String, serde_json::Value> = bench
+            .caps
+            .files
+            .read_to_string(path)
             .ok()
             .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
             .and_then(|value| value["ops"].as_object().cloned())
@@ -120,13 +123,13 @@ fn record_and_compare(bench: &Bench) -> io::Result<()> {
         );
         let body = serde_json::to_string_pretty(&serde_json::json!({ "ops": ops }))
             .map_err(io::Error::other)?;
-        std::fs::write(path, body + "\n")?;
+        bench.caps.files.write(path, body + "\n")?;
     }
     let Some(path) = &bench.previous else {
         return Ok(());
     };
     let previous: serde_json::Value =
-        serde_json::from_str(&std::fs::read_to_string(path)?).map_err(io::Error::other)?;
+        serde_json::from_str(&bench.caps.files.read_to_string(path)?).map_err(io::Error::other)?;
     let mut over = Vec::new();
     for (name, _, p95) in all.iter() {
         let Some(before) = previous["ops"][name.as_str()]["p95"].as_f64() else {
@@ -256,22 +259,24 @@ impl Op {
 /// Content is a pure function of the scenario — only the location is
 /// per-run (pid), and a stale tree from a killed run is reclaimed.
 struct Fixture {
+    files: LocalFs,
     dir: PathBuf,
 }
 
 impl Fixture {
-    fn new(name: &str) -> io::Result<Self> {
+    fn new(bench: &Bench, name: &str) -> io::Result<Self> {
+        let files = bench.caps.files;
         let dir = std::env::temp_dir().join(format!("strop-bench-{name}-{}", std::process::id()));
-        if dir.exists() {
-            std::fs::remove_dir_all(&dir)?;
+        if files.exists(&dir) {
+            files.remove_dir_all(&dir)?;
         }
-        std::fs::create_dir_all(&dir)?;
-        Ok(Self { dir })
+        files.create_dir_all(&dir)?;
+        Ok(Self { files, dir })
     }
 
     fn write(&self, name: &str, text: &str) -> io::Result<PathBuf> {
         let path = self.dir.join(name);
-        std::fs::write(&path, text)?;
+        self.files.write(&path, text)?;
         Ok(path)
     }
 }
@@ -279,7 +284,7 @@ impl Fixture {
 impl Drop for Fixture {
     fn drop(&mut self) {
         // a leftover scratch directory is a temp-dir leak, not a measurement
-        match std::fs::remove_dir_all(&self.dir) {
+        match self.files.remove_dir_all(&self.dir) {
             Ok(()) | Err(_) => {}
         }
     }
@@ -464,7 +469,7 @@ fn bench_line_1mb(bench: &Bench) -> io::Result<()> {
 /// settled through the real event loop, then a frame with the full
 /// result list loaded.
 fn bench_picker_100k(bench: &Bench) -> io::Result<()> {
-    let fixture = Fixture::new("picker-100k")?;
+    let fixture = Fixture::new(bench, "picker-100k")?;
     // 200 files x 500 hits = 100k streamed items.
     for f in 0..200 {
         let mut text = String::with_capacity(500 * 64);
@@ -510,7 +515,7 @@ fn bench_replace_project(bench: &Bench) -> io::Result<()> {
     let files = bench.scaled(300, 10);
     const HITS: usize = 50;
     let runs = bench.scaled(8, 1);
-    let fixture = Fixture::new("replace-project")?;
+    let fixture = Fixture::new(bench, "replace-project")?;
     let mut search = bench.op("search+settle");
     let mut review = bench.op("review+settle");
     let mut apply = bench.op("apply+frame");
@@ -551,7 +556,10 @@ fn bench_replace_project(bench: &Bench) -> io::Result<()> {
         apply.try_time(|| drive.key(Key::Enter))?;
         save.try_time(|| drive.settle(SETTLE))?;
         for f in 0..files {
-            let text = std::fs::read_to_string(fixture.dir.join(format!("mod_{f:03}.txt")))?;
+            let text = bench
+                .caps
+                .files
+                .read_to_string(fixture.dir.join(format!("mod_{f:03}.txt")))?;
             if text.matches("fixed_done").count() != HITS || text.contains("needle_todo") {
                 return Err(io::Error::other(format!(
                     "replacement/save did not reach mod_{f:03}.txt"
@@ -575,7 +583,7 @@ fn bench_replace_project(bench: &Bench) -> io::Result<()> {
 /// then settle the replacement. A plain worker open per iteration is
 /// the reference.
 fn bench_reopen_cancel(bench: &Bench) -> io::Result<()> {
-    let fixture = Fixture::new("reopen-cancel")?;
+    let fixture = Fixture::new(bench, "reopen-cancel")?;
     for i in 0..3 {
         for side in ["cancelled", "opened", "plain"] {
             fixture.write(&format!("big_{i}_{side}.txt"), &gen_source(100_000))?;
@@ -620,7 +628,7 @@ fn bench_reopen_cancel(bench: &Bench) -> io::Result<()> {
 /// in-flight stream, its queued batches drain through ticket rejection
 /// (never the model), and the replacement stream delivers underneath.
 fn bench_drop_stale(bench: &Bench) -> io::Result<()> {
-    let fixture = Fixture::new("drop-stale")?;
+    let fixture = Fixture::new(bench, "drop-stale")?;
     // 50k alpha + 50k beta hits interleaved across 200 files.
     for f in 0..200 {
         let mut text = String::with_capacity(500 * 64);

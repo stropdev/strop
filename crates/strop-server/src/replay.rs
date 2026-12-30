@@ -7,14 +7,15 @@ use serde_json::Value;
 use std::io::{self, BufRead, Write};
 use std::path::Path;
 use strop_core::frontend_input::Key;
+use strop_host::cap::LocalFs;
 
 /// The schema the input extractor understands (`strop_core::trace::SCHEMA_VERSION`).
 /// It has chunked oversize carriers, which input extraction skips — a
 /// chunked seed still refuses loudly as "no initial document snapshot".
 const EXTRACT_SCHEMA: u32 = strop_core::trace::SCHEMA_VERSION;
 
-pub fn write_script(path: &Path, out: &mut dyn Write) -> io::Result<()> {
-    let source = io::BufReader::new(std::fs::File::open(path)?);
+pub fn write_script(files: LocalFs, path: &Path, out: &mut dyn Write) -> io::Result<()> {
+    let source = io::BufReader::new(files.open(path)?);
     let mut script = Script::default();
     writeln!(
         out,
@@ -170,8 +171,8 @@ fn metadata_only(out: &mut dyn Write, path: Option<std::path::PathBuf>) -> io::R
 /// Full forensic replay (`strop replay TRACE`): reconstruct the seeded editor
 /// and re-run every recorded action with native launches suppressed. The
 /// final logical state is printed; divergence is an error, not a diff.
-pub fn run_full(path: &Path, out: &mut dyn Write) -> io::Result<()> {
-    let source = io::BufReader::new(std::fs::File::open(path)?);
+pub fn run_full(files: LocalFs, path: &Path, out: &mut dyn Write) -> io::Result<()> {
+    let source = io::BufReader::new(files.open(path)?);
     let nodes = strop_core::trace::export::replay_nodes(source)?;
     let editor = replay_nodes(nodes)?;
     writeln!(out, "{}", crate::editor::state_json(&editor))

@@ -9,15 +9,15 @@ use std::{
 };
 use strop_server::{
     ctl::{self, CtlDir, CtlRequest},
-    ProcessEnv,
+    HostCaps, LocalFs,
 };
 
 const MAX_STDIN_BYTES: u64 = 8 * 1024 * 1024;
 
-pub(crate) fn run(command: CtlCommand, env: &ProcessEnv) -> Result<(), Box<dyn Error>> {
-    let dir = CtlDir::for_current_user(env.runtime_dir.as_deref())?;
+pub(crate) fn run(command: CtlCommand, caps: &HostCaps) -> Result<(), Box<dyn Error>> {
+    let dir = CtlDir::for_current_user(caps.env.runtime_dir.as_deref(), caps.files)?;
     let cwd = std::env::current_dir()?;
-    let socket = ctl::resolve_socket(env.socket.as_deref(), &dir, &cwd)?;
+    let socket = ctl::resolve_socket(caps.env.socket.as_deref(), &dir, &cwd)?;
 
     let request = match command {
         CtlCommand::Status => CtlRequest::Status,
@@ -26,7 +26,7 @@ pub(crate) fn run(command: CtlCommand, env: &ProcessEnv) -> Result<(), Box<dyn E
             target,
             disposition,
         } => {
-            let (raw_path, line, col) = parse_open_target(&target)?;
+            let (raw_path, line, col) = parse_open_target(caps.files, &target)?;
             let abs = if raw_path.is_absolute() {
                 raw_path
             } else {
@@ -74,14 +74,17 @@ pub(crate) fn run(command: CtlCommand, env: &ProcessEnv) -> Result<(), Box<dyn E
 }
 
 /// Parse `path`, `path:line`, or `path:line:col` while preserving raw Unix path bytes.
-fn parse_open_target(raw: &OsStr) -> Result<(PathBuf, Option<usize>, Option<usize>), String> {
+fn parse_open_target(
+    files: LocalFs,
+    raw: &OsStr,
+) -> Result<(PathBuf, Option<usize>, Option<usize>), String> {
     let bytes = raw.as_bytes();
     if bytes.is_empty() {
         return Err("ctl open requires a file path".into());
     }
     // If the literal path already exists on disk, treat colons as part of the filename.
     let literal = Path::new(raw);
-    if literal.exists() {
+    if files.exists(literal) {
         return Ok((literal.to_path_buf(), None, None));
     }
     let parse_pos = |slice: &[u8]| -> Option<usize> {
@@ -119,16 +122,17 @@ mod tests {
 
     #[test]
     fn open_target_parses_path_line_and_col() {
+        let files = strop_server::mint_host_caps().files;
         assert_eq!(
-            parse_open_target(OsStr::new("src/lib.rs")),
+            parse_open_target(files, OsStr::new("src/lib.rs")),
             Ok((PathBuf::from("src/lib.rs"), None, None))
         );
         assert_eq!(
-            parse_open_target(OsStr::new("src/lib.rs:42")),
+            parse_open_target(files, OsStr::new("src/lib.rs:42")),
             Ok((PathBuf::from("src/lib.rs"), Some(42), None))
         );
         assert_eq!(
-            parse_open_target(OsStr::new("src/lib.rs:42:7")),
+            parse_open_target(files, OsStr::new("src/lib.rs:42:7")),
             Ok((PathBuf::from("src/lib.rs"), Some(42), Some(7)))
         );
     }

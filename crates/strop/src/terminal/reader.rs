@@ -10,7 +10,7 @@ use super::decode::{Decoded, Decoder};
 use std::io::{self, Read};
 use strop_server::{
     input::{is_interrupt, Input, Interrupt, Request, RequestSender, StdinSink},
-    recording,
+    recording, HostCaps, LocalFs,
 };
 use tauten::cap::MonotonicClock;
 
@@ -19,8 +19,8 @@ use tauten::cap::MonotonicClock;
 const READ_BYTES: usize = 4096;
 
 /// Open the controlling terminal (`/dev/tty`), falling back to stdin when it is a TTY.
-pub(super) fn open_tty() -> io::Result<Box<dyn Read + Send>> {
-    match std::fs::File::open("/dev/tty") {
+pub(super) fn open_tty(files: LocalFs) -> io::Result<Box<dyn Read + Send>> {
+    match files.open("/dev/tty") {
         Ok(tty) => Ok(Box::new(tty)),
         Err(_) if std::io::IsTerminal::is_terminal(&io::stdin()) => Ok(Box::new(io::stdin())),
         Err(error) => Err(error),
@@ -30,9 +30,10 @@ pub(super) fn open_tty() -> io::Result<Box<dyn Read + Send>> {
 pub(super) fn spawn(
     sender: RequestSender,
     interrupt: Interrupt,
-    clock: MonotonicClock,
+    caps: &HostCaps,
 ) -> io::Result<()> {
-    let tty = open_tty()?;
+    let clock = caps.clock;
+    let tty = open_tty(caps.files)?;
     use signal_hook::consts::{SIGHUP, SIGTERM, SIGWINCH};
     let mut signals = signal_hook::iterator::Signals::new([SIGWINCH, SIGTERM, SIGHUP])?;
     let signalled = sender.clone();

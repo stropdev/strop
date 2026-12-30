@@ -12,7 +12,7 @@ use std::{
     io::{self, BufRead, Read, Write},
     os::unix::ffi::OsStrExt,
     path::Path,
-    process::{Command, ExitStatus, Stdio},
+    process::{ExitStatus, Stdio},
     thread,
 };
 use strop_server::{config::ThemeId, location::RemoteTarget, HostCaps};
@@ -46,7 +46,10 @@ fn launch_once(
     theme: Option<ThemeId>,
     caps: &HostCaps,
 ) -> Result<LaunchOutcome, Box<dyn Error>> {
-    let mut cmd = Command::new("ssh");
+    let mut cmd = caps
+        .programs
+        .command("ssh")
+        .map_err(|err| format!("failed to run ssh: {err}"))?;
     cmd.args(ssh_base_args(target))
         .arg(remote_strop_command(target, readonly, theme))
         .stdin(Stdio::piped())
@@ -105,7 +108,7 @@ fn offer_install_and_retry(
     theme: Option<ThemeId>,
     caps: &HostCaps,
 ) -> Result<(), Box<dyn Error>> {
-    let platform = probe_platform(target)?;
+    let platform = probe_platform(target, caps)?;
     if platform != SUPPORTED_PLATFORM {
         return Err(format!(
             "host {} is {platform}; strop runs on x86_64 Linux only (use `strop ssh://...` without --on-host for SFTP mode)",
@@ -129,7 +132,9 @@ fn offer_install_and_retry(
         return Ok(());
     }
 
-    let output = Command::new("ssh")
+    let output = caps
+        .programs
+        .command("ssh")?
         .args(ssh_base_args(target))
         .arg(&install_cmd)
         .stdin(Stdio::null())
@@ -151,8 +156,10 @@ fn offer_install_and_retry(
     }
 }
 
-fn probe_platform(target: &RemoteTarget) -> Result<String, Box<dyn Error>> {
-    let output = Command::new("ssh")
+fn probe_platform(target: &RemoteTarget, caps: &HostCaps) -> Result<String, Box<dyn Error>> {
+    let output = caps
+        .programs
+        .command("ssh")?
         .args(ssh_base_args(target))
         .arg("uname -sm")
         .stdin(Stdio::null())

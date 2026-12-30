@@ -56,7 +56,7 @@ fn open_line(bench: &Bench, drive: &mut Drive, trigger: Key, op: &mut Op) -> io:
 }
 
 pub(super) fn run(bench: &Bench) -> io::Result<()> {
-    let fixture = Fixture::new("indent")?;
+    let fixture = Fixture::new(bench, "indent")?;
     let text = source(bench);
     let path = fixture.write("big.rs", &text)?;
     let mut drive = Drive::new(

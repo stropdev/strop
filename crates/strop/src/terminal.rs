@@ -108,12 +108,17 @@ pub(crate) fn run(startup: TerminalStartup, caps: &HostCaps) -> io::Result<()> {
     let _lease = TerminalLease;
     let mut effects = TerminalEffects::default();
     let (mut session, requests) = startup.connect();
-    let ctl = strop_server::ctl::CtlDir::for_current_user(caps.env.runtime_dir.as_deref())
-        .ok()
-        .and_then(|dir| {
-            strop_server::ctl::CtlServer::bind(&dir, &format!("tui-{}", std::process::id()), None)
+    let ctl =
+        strop_server::ctl::CtlDir::for_current_user(caps.env.runtime_dir.as_deref(), caps.files)
+            .ok()
+            .and_then(|dir| {
+                strop_server::ctl::CtlServer::bind(
+                    &dir,
+                    &format!("tui-{}", std::process::id()),
+                    None,
+                )
                 .ok()
-        });
+            });
     if let Some(ref server) = ctl {
         session
             .editor_mut()
@@ -124,7 +129,7 @@ pub(crate) fn run(startup: TerminalStartup, caps: &HostCaps) -> io::Result<()> {
     if let Some(sink) = session.stdin_sink() {
         reader::spawn_stdin(sink);
     }
-    reader::spawn(requests, session.interrupt(), caps.clock)?;
+    reader::spawn(requests, session.interrupt(), caps)?;
     // A failed step (a tape failure in the frame step included) still ends
     // the session the way a quit does, so accepted writes settle; the first
     // failure is the one reported, after the lease has restored the screen.
