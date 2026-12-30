@@ -708,6 +708,7 @@ mod loom_tests {
         let mut builder = loom::model::Builder::new();
         builder.preemption_bound = Some(2);
         builder.check(|| {
+            let caps = crate::cap::mint_host_caps();
             let shared = Arc::new(Shared::new(caps.files));
             let worker_thread = {
                 let shared = shared.clone();
@@ -715,7 +716,7 @@ mod loom_tests {
             };
             let handle = SourceWorker {
                 shared: shared.clone(),
-                caps: crate::cap::mint_host_caps(),
+                caps,
                 thread: None,
                 _watchdog: None,
             };
