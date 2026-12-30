@@ -464,7 +464,7 @@ impl Scenario {
             }
         }
         let frame = Observed {
-            rows,
+            rows: rows.iter().map(|row: &String| untimed_text(row)).collect(),
             cells,
             cursor,
         };
@@ -547,6 +547,60 @@ fn json(text: &str, name: &str) -> Value {
 }
 
 /// The first row that differs, as a reviewer wants to see it.
+/// A `[Shell Output]` heading without how long the command took: two runs of one command
+/// need not agree on it, and only a slow one shows it. The rule fills the freed cells.
+pub fn untimed<S: Clone>(mut row: Vec<(String, S)>) -> Vec<(String, S)> {
+    let text: String = row.iter().map(|(glyph, _)| glyph.as_str()).collect();
+    if !text.contains("[Shell Output]") {
+        return row;
+    }
+    let find = |glyph: &str, end: usize| row[..end].iter().rposition(|(cell, _)| cell == glyph);
+    let Some(dot) = find("·", row.len()) else {
+        return row;
+    };
+    let Some(rule) = find("─", dot) else {
+        return row;
+    };
+    let time: Vec<&str> = row[dot + 1..]
+        .iter()
+        .skip(1)
+        .map(|(glyph, _)| glyph.as_str())
+        .take_while(|glyph| *glyph != " ")
+        .collect();
+    let is_time = time
+        .first()
+        .is_some_and(|glyph| glyph.as_bytes()[0].is_ascii_digit())
+        && time.last() == Some(&"s");
+    if !is_time {
+        return row;
+    }
+    let time = time.len();
+    let timed: Vec<_> = row.drain(dot - 1..dot + 2 + time).collect();
+    let filler = row[rule].clone();
+    row.splice(rule..rule, timed.iter().map(|_| filler.clone()));
+    row
+}
+
+/// [`untimed`] for a row's text.
+pub fn untimed_text(row: &str) -> String {
+    let cells = row.chars().map(|glyph| (glyph.to_string(), ())).collect();
+    untimed(cells)
+        .into_iter()
+        .map(|(glyph, ())| glyph)
+        .collect()
+}
+
+#[test]
+fn a_slow_commands_heading_compares_equal_to_a_quick_ones() {
+    let quick = "── [Shell Output] echo · x ─────────────── exit 0 ────";
+    let slow = "── [Shell Output] echo · x ─────── exit 0 · 0.11s ────";
+    assert_eq!(untimed_text(slow), quick);
+    assert_eq!(untimed_text(quick), quick);
+    assert_ne!(untimed_text(&slow.replace("exit 0", "exit 1")), quick);
+    let other = "a · 0.11s ─ b";
+    assert_eq!(untimed_text(other), other, "only the heading is relaxed");
+}
+
 pub fn first_row_difference(want: &[String], got: &[String]) -> String {
     for row in 0..want.len().max(got.len()) {
         let (w, g) = (want.get(row), got.get(row));

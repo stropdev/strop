@@ -1,6 +1,6 @@
 //! The `--ui-stdio` runner: the scenario's inputs go over the bridge, and each
 //! `frame` line waits until the painted grid is the headless one.
-use crate::scenario::{Dirs, Observed, Op, Scenario};
+use crate::scenario::{untimed, untimed_text, Dirs, Observed, Op, Scenario};
 use ratatui::{buffer::Buffer, layout::Rect, style::Style};
 use std::{
     io::{self, BufReader},
@@ -166,14 +166,14 @@ impl Peer {
     }
     fn row_texts(&self) -> Vec<String> {
         (0..self.mirror.rows().len())
-            .map(|row| self.mirror.row_text(row).trim_end().to_owned())
+            .map(|row| untimed_text(self.mirror.row_text(row).trim_end()))
             .collect()
     }
     fn expanded_cells(&self) -> Vec<Vec<(String, StyleEntry)>> {
         self.mirror
             .rows()
             .iter()
-            .map(|row| expand_span_row(row))
+            .map(|row| untimed(expand_span_row(row)))
             .collect()
     }
     fn matches(&self, want: &Observed, text_only: bool) -> bool {
@@ -187,7 +187,7 @@ impl Peer {
             .rows()
             .iter()
             .zip(&want.cells)
-            .all(|(got, want)| expand_span_row(got) == expand_run_row(want))
+            .all(|(got, want)| untimed(expand_span_row(got)) == untimed(expand_run_row(want)))
     }
 }
 
@@ -295,8 +295,11 @@ fn run(scenario: &Scenario) -> Result<(), String> {
                     if let Err(why) = pumped {
                         let got = peer.row_texts();
                         let got_cells = peer.expanded_cells();
-                        let want_cells: Vec<_> =
-                            want.cells.iter().map(|r| expand_run_row(r)).collect();
+                        let want_cells: Vec<_> = want
+                            .cells
+                            .iter()
+                            .map(|r| untimed(expand_run_row(r)))
+                            .collect();
                         return Err(format!(
                             "frame {number}: the bridge never painted the headless cells ({why}; cursor {:?}, want {:?})\n{}",
                             peer.mirror.cursor(),

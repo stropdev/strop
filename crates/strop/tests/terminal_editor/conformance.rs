@@ -120,7 +120,7 @@ fn seen(tui: &Tui) -> (Vec<String>, Option<(u16, u16)>) {
                 let contents = cell.contents();
                 line.push_str(if contents.is_empty() { " " } else { &contents });
             }
-            line.trim_end().to_owned()
+            crate::conformance::scenario::untimed_text(line.trim_end())
         })
         .collect();
     let (row, column) = screen.cursor_position();
