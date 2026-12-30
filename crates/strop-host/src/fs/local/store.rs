@@ -197,7 +197,7 @@ impl Current {
 
 fn open(parent: &Parent, name: &OsStr) -> Result<Option<File>, FsFailure> {
     use rustix::fs::{Mode, OFlags};
-    match rustix::fs::openat(
+    match parent.files.open_at(
         &parent.file,
         name,
         OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
@@ -267,15 +267,17 @@ impl Saving<'_> {
             &self.destination.location.path,
         )?;
         if self.policy.force || !self.policy.expect_absent {
-            rustix::fs::renameat(&stage.directory, "contents", &parent.file, name)
-        } else {
-            rustix::fs::linkat(
+            parent.files.rename_at(
                 &stage.directory,
                 "contents",
                 &parent.file,
                 name,
-                rustix::fs::AtFlags::empty(),
+                rustix::fs::RenameFlags::empty(),
             )
+        } else {
+            parent
+                .files
+                .link_at(&stage.directory, "contents", &parent.file, name)
         }
         .map_err(|error| io_failure(error.into()))?;
         attempt.published = true;

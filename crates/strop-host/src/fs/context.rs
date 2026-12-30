@@ -119,7 +119,7 @@ impl ExecutionContext {
     /// as when it was derived per call.
     pub(crate) fn capability(&self) -> Result<OperationCapability, FsFailure> {
         Ok(OperationCapability {
-            principal: Some(rustix::process::geteuid().as_raw()),
+            principal: Some(self.files.effective_user()),
             incarnation: self.incarnation()?,
             no_replace: true,
             trash: true,

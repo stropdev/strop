@@ -15,6 +15,8 @@ const EXCEPTIONS: &[(&str, &str)] = &[
     // Language server: context lines and its language settings
     ("strop-host/src/lsp/client/wire.rs", "lsp context lines"),
     ("strop-host/src/lsp/host.rs", "private state"),
+    // `O_PATH` handles that pin a server's directory; they cannot read content
+    ("strop-host/src/process/pin.rs", "identity pin"),
     // Private state: configuration, session, trust, recent files
     ("strop-server/src/config.rs", "private state"),
     (
@@ -40,6 +42,9 @@ const READS: &[&str] = &[
     "files.read(",
     "files.read_to_string(",
     "files.open(",
+    "files.open_flags(",
+    "files.open_at(",
+    "files.open_resolved(",
     "fs::read(",
     "fs::read_to_string(",
     "File::open(",

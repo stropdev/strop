@@ -12,10 +12,14 @@ use strop_core::workspace::{EntryKind, EntryName, ObjectId, ResourceLocation};
 mod cleanup;
 pub(crate) use cleanup::prune_directory_locks;
 
-fn lock_identity(value: &rustix::fs::Stat, empty: bool) -> Result<ObjectId, FsFailure> {
+fn lock_identity(
+    files: LocalFs,
+    value: &rustix::fs::Stat,
+    empty: bool,
+) -> Result<ObjectId, FsFailure> {
     if rustix::fs::FileType::from_raw_mode(value.st_mode) != rustix::fs::FileType::RegularFile
         || value.st_nlink != 1
-        || value.st_uid != rustix::process::geteuid().as_raw()
+        || value.st_uid != files.effective_user()
         || value.st_mode & 0o7777 != 0o600
         || (empty && value.st_size != 0)
     {
@@ -40,11 +44,13 @@ fn open_lock(
     if create {
         flags |= OFlags::CREATE;
     }
-    let file = rustix::fs::openat(&parent.file, name, flags, Mode::from_raw_mode(0o600))
+    let file = parent
+        .files
+        .open_at(&parent.file, name, flags, Mode::from_raw_mode(0o600))
         .map(File::from)
         .map_err(|error| io_failure(error.into()))?;
     let observed = rustix::fs::fstat(&file).map_err(|error| io_failure(error.into()))?;
-    let identity = lock_identity(&observed, !create)?;
+    let identity = lock_identity(parent.files, &observed, !create)?;
     rustix::fs::flock(&file, FlockOperation::NonBlockingLockExclusive).map_err(|error| {
         if error == rustix::io::Errno::WOULDBLOCK {
             failure(
@@ -130,14 +136,14 @@ pub(crate) struct Parent {
 }
 impl Parent {
     pub(crate) fn open(files: LocalFs, path: &Path) -> Result<Self, FsFailure> {
-        use rustix::fs::{Mode, OFlags};
-        let file = rustix::fs::open(
-            path,
-            OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
-            Mode::empty(),
-        )
-        .map(File::from)
-        .map_err(|error| io_failure(error.into()))?;
+        use rustix::fs::OFlags;
+        let file = files
+            .open_flags(
+                path,
+                OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+            )
+            .map(File::from)
+            .map_err(|error| io_failure(error.into()))?;
         let metadata = observation::metadata(&file.metadata().map_err(io_failure)?);
         let identity = metadata.identity.ok_or_else(|| {
             failure(
@@ -230,10 +236,10 @@ impl NameLock {
     /// a concurrent fork may hold the same open-file description until exec.
     pub(crate) fn release(self) -> Result<(), FsFailure> {
         let unlinked = match self.revalidate() {
-            Ok(()) => {
-                rustix::fs::unlinkat(&self.directory, &*self.name, rustix::fs::AtFlags::empty())
-                    .map_err(|error| io_failure(error.into()))
-            }
+            Ok(()) => self
+                .files
+                .unlink_at(&self.directory, &*self.name, rustix::fs::AtFlags::empty())
+                .map_err(|error| io_failure(error.into())),
             Err(error) => Err(error),
         };
         rustix::fs::flock(&self.file, rustix::fs::FlockOperation::Unlock)
@@ -278,14 +284,16 @@ pub(crate) fn pin_identity(
 ) -> Result<File, FsFailure> {
     use rustix::fs::{Mode, OFlags};
     let access = OFlags::PATH;
-    let file = rustix::fs::openat(
-        &parent.file,
-        name,
-        access | OFlags::NOFOLLOW | OFlags::CLOEXEC,
-        Mode::empty(),
-    )
-    .map(File::from)
-    .map_err(|error| io_failure(error.into()))?;
+    let file = parent
+        .files
+        .open_at(
+            &parent.file,
+            name,
+            access | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+            Mode::empty(),
+        )
+        .map(File::from)
+        .map_err(|error| io_failure(error.into()))?;
     let observed = observation::metadata(&file.metadata().map_err(io_failure)?);
     if approved.identity.is_none() || !approved.same_metadata(&observed) {
         return Err(failure(

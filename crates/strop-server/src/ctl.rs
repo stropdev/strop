@@ -359,7 +359,7 @@ impl CtlServer {
     pub fn bind(dir: &CtlDir, name: &str, session_name: Option<String>) -> io::Result<Self> {
         let socket = dir.socket(name)?;
         if dir.files.exists(&socket) {
-            match UnixStream::connect(&socket) {
+            match dir.files.connect_socket(&socket) {
                 Ok(_) => {
                     return Err(io::Error::new(
                         io::ErrorKind::AddrInUse,
@@ -372,7 +372,7 @@ impl CtlServer {
                 Err(err) => return Err(err),
             }
         }
-        let listener = UnixListener::bind(&socket)?;
+        let listener = dir.files.bind_socket(&socket)?;
         dir.files
             .set_permissions(&socket, fs::Permissions::from_mode(0o600))?;
         let (tx, rx) = mpsc::channel();
@@ -412,7 +412,7 @@ impl CtlServer {
 impl Drop for CtlServer {
     fn drop(&mut self) {
         self.stopping.store(true, Ordering::SeqCst);
-        let _ = UnixStream::connect(&self.socket);
+        let _ = self.files.connect_socket(&self.socket);
         if let Some(handle) = self.accept_thread.take() {
             let _ = handle.join();
         }
@@ -562,8 +562,8 @@ fn is_dead(error: &io::Error) -> bool {
 }
 
 /// Send one `CtlRequest` to `socket` and read its response.
-pub fn send(socket: &Path, request: &CtlRequest) -> io::Result<CtlResponse> {
-    let mut stream = UnixStream::connect(socket)?;
+pub fn send(files: LocalFs, socket: &Path, request: &CtlRequest) -> io::Result<CtlResponse> {
+    let mut stream = files.connect_socket(socket)?;
     stream.set_read_timeout(Some(IO_TIMEOUT))?;
     stream.set_write_timeout(Some(IO_TIMEOUT))?;
     let encoded = encode_request(request).to_string();
@@ -592,7 +592,7 @@ pub fn resolve_socket(explicit: Option<&Path>, dir: &CtlDir, cwd: &Path) -> io::
         .unwrap_or_else(|_| cwd.to_path_buf());
     let mut live: Vec<(PathBuf, PathBuf)> = Vec::new();
     for sock in dir.sockets()? {
-        match send(&sock, &CtlRequest::Status) {
+        match send(dir.files, &sock, &CtlRequest::Status) {
             Ok(resp) if resp.ok => {
                 if let Some(st) = resp.status {
                     let root = dir.files.canonicalize(&st.cwd).unwrap_or(st.cwd);

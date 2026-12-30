@@ -49,7 +49,7 @@ impl RemoteClient {
     /// system temporary directory (`/tmp` when that is long too); the
     /// directory is created private and refused when it is not.
     pub fn new(runtime_dir: Option<&std::path::Path>, caps: &HostCaps) -> Self {
-        let user = format!("strop-ssh-{}", rustix::process::geteuid().as_raw());
+        let user = format!("strop-ssh-{}", caps.files.effective_user());
         let control = runtime_dir
             .map(|dir| dir.join("strop-ssh"))
             .into_iter()

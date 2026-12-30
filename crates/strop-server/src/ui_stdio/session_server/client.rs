@@ -48,7 +48,7 @@ fn is_dead(error: &io::Error) -> bool {
 
 /// One request on the control socket, and its one-line answer. `None`: nobody answers.
 fn ask(dir: &SessionDir, name: &str, request: &str) -> io::Result<Option<String>> {
-    let mut stream = match UnixStream::connect(dir.control(name)?) {
+    let mut stream = match dir.files().connect_socket(dir.control(name)?) {
         Ok(stream) => stream,
         Err(error) if is_dead(&error) => return Ok(None),
         Err(error) => return Err(error),
@@ -212,7 +212,7 @@ fn connect_waiting(dir: &SessionDir, name: &str, clock: MonotonicClock) -> io::R
     let socket = dir.socket(name)?;
     let deadline = deadline(clock, START_WAIT);
     loop {
-        match UnixStream::connect(&socket) {
+        match dir.files().connect_socket(&socket) {
             Ok(stream) => return Ok(stream),
             Err(error) if is_dead(&error) && clock.now() < deadline => thread::sleep(POLL),
             Err(error) => return Err(error),

@@ -59,7 +59,7 @@ fn initialize_carries_workspace_folders_and_config_answers_pulls() {
     // Trace install is process-global: hold the lock for the whole
     // Full-content session so default-policy assertions elsewhere in
     // this crate never observe it.
-    let _trace_lock = super::super::trace_io::TRACE_SESSION.lock();
+    let _trace_lock = crate::trace::TRACE_TURN.lock();
     let trace = crate::trace::start(
         &trace_path,
         strop_core::trace::TraceOptions {

@@ -55,7 +55,7 @@ pub(crate) fn run(command: CtlCommand, caps: &HostCaps) -> Result<(), Box<dyn Er
         }
     };
 
-    let response = ctl::send(&socket, &request)?;
+    let response = ctl::send(caps.files, &socket, &request)?;
     if !response.ok {
         return Err(response.message.into());
     }

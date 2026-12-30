@@ -197,17 +197,12 @@ fn metadata(
     })
 }
 
-/// Trace install is process-global; tests that start a Full-content
-/// session or assert the default policy serialize on this.
-#[cfg(test)]
-pub(crate) static TRACE_SESSION: parking_lot::Mutex<()> = parking_lot::Mutex::new(());
-
 #[cfg(test)]
 mod tests {
     use super::*;
     #[test]
     fn wire_metadata_never_contains_text_payloads() {
-        let _session = super::TRACE_SESSION.lock();
+        let _session = crate::trace::TRACE_TURN.lock();
         let payload = br#"{"jsonrpc":"2.0","id":17,"method":"textDocument/didChange","params":{"secret":"private document"}}"#;
         let message = metadata(payload, "fake-language-server", Direction::Tx).unwrap();
         assert_eq!(message.method.as_deref(), Some("textDocument/didChange"));

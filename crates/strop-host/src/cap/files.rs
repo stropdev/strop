@@ -3,13 +3,20 @@
 //! tauten's `ReadDir` and `WriteDir` are confined to one root and resolve
 //! symlinks. An editor opens any path its user names, and its save, trash and
 //! folder operations must see a link as a link, so strop has its own handle.
-//! This module is the one place that reaches `std::fs` by path; `tauten.toml`
+//! The calls that name an entry of a held directory, and the Unix sockets, which
+//! are files too, are here as well. This module is the one place that makes them; `tauten.toml`
 //! exempts it and nothing else from `strict_ambient`.
 
 use std::ffi::OsStr;
 use std::fs::{DirBuilder, File, Metadata, OpenOptions, Permissions, ReadDir};
 use std::io;
+use std::os::fd::{AsFd, OwnedFd};
+use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
+
+use rustix::fs::{AtFlags, Mode, OFlags, RenameFlags, ResolveFlags, Stat};
+use rustix::io::Result;
+use rustix::path::Arg;
 
 /// The right to reach files by path. Only startup acquires it (TAU-S050); the
 /// rest of the program is handed a copy.
@@ -91,6 +98,88 @@ impl Authority {
 
     pub fn remove_file(self, path: impl AsRef<Path>) -> io::Result<()> {
         std::fs::remove_file(path)
+    }
+
+    /// Whose files the process may own, asked anew: a change of privilege shows.
+    pub fn effective_user(self) -> u32 {
+        rustix::process::geteuid().as_raw()
+    }
+
+    /// `open(2)`, for the flags `OpenOptions` cannot say.
+    pub fn open_flags(self, path: &Path, flags: OFlags) -> Result<OwnedFd> {
+        rustix::fs::open(path, flags, Mode::empty())
+    }
+
+    /// Opens `name` in the held directory `dir`.
+    pub fn open_at(
+        self,
+        dir: impl AsFd,
+        name: impl Arg,
+        flags: OFlags,
+        mode: Mode,
+    ) -> Result<OwnedFd> {
+        rustix::fs::openat(dir, name, flags, mode)
+    }
+
+    /// `openat2(2)`: `resolve` says which links and parents may be crossed.
+    pub fn open_resolved(
+        self,
+        dir: impl AsFd,
+        path: impl Arg,
+        flags: OFlags,
+        resolve: ResolveFlags,
+    ) -> Result<OwnedFd> {
+        rustix::fs::openat2(dir, path, flags, Mode::empty(), resolve)
+    }
+
+    pub fn stat_at(self, dir: impl AsFd, name: impl Arg, flags: AtFlags) -> Result<Stat> {
+        rustix::fs::statat(dir, name, flags)
+    }
+
+    pub fn create_dir_at(self, dir: impl AsFd, name: impl Arg, mode: Mode) -> Result<()> {
+        rustix::fs::mkdirat(dir, name, mode)
+    }
+
+    pub fn unlink_at(self, dir: impl AsFd, name: impl Arg, flags: AtFlags) -> Result<()> {
+        rustix::fs::unlinkat(dir, name, flags)
+    }
+
+    /// Fails when `to` exists.
+    pub fn link_at(
+        self,
+        from: impl AsFd,
+        name: impl Arg,
+        into: impl AsFd,
+        to: impl Arg,
+    ) -> Result<()> {
+        rustix::fs::linkat(from, name, into, to, AtFlags::empty())
+    }
+
+    pub fn rename_at(
+        self,
+        from: impl AsFd,
+        name: impl Arg,
+        into: impl AsFd,
+        to: impl Arg,
+        flags: RenameFlags,
+    ) -> Result<()> {
+        rustix::fs::renameat_with(from, name, into, to, flags)
+    }
+
+    /// Makes the held directory `dir` the working directory. One system call,
+    /// so a child may use it between fork and exec.
+    pub fn enter(self, dir: impl AsFd) -> Result<()> {
+        rustix::process::fchdir(dir)
+    }
+
+    /// Connects to the Unix socket at `path`.
+    pub fn connect_socket(self, path: impl AsRef<Path>) -> io::Result<UnixStream> {
+        UnixStream::connect(path)
+    }
+
+    /// Listens on a new Unix socket at `path`.
+    pub fn bind_socket(self, path: impl AsRef<Path>) -> io::Result<UnixListener> {
+        UnixListener::bind(path)
     }
 
     pub fn remove_dir_all(self, path: impl AsRef<Path>) -> io::Result<()> {

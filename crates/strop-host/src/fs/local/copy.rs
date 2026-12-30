@@ -82,18 +82,18 @@ fn stream_source(
 
 fn open(source: &LocatedObservation, parent: &Parent) -> Result<File, FsFailure> {
     use rustix::fs::{Mode, OFlags};
-    rustix::fs::openat(
-        &parent.file,
-        source
-            .location
-            .path
-            .file_name()
-            .ok_or_else(|| failure(FsFailureKind::InvalidPath, "copy source has no basename"))?,
-        OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
-        Mode::empty(),
-    )
-    .map(File::from)
-    .map_err(|error| io_failure(error.into()))
+    parent
+        .files
+        .open_at(
+            &parent.file,
+            source.location.path.file_name().ok_or_else(|| {
+                failure(FsFailureKind::InvalidPath, "copy source has no basename")
+            })?,
+            OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+            Mode::empty(),
+        )
+        .map(File::from)
+        .map_err(|error| io_failure(error.into()))
 }
 
 fn write_file(
@@ -162,14 +162,10 @@ fn publish(
         store::test_support::Fault::ConflictAtPublication,
         &destination.location.path,
     )?;
-    rustix::fs::linkat(
-        &stage.directory,
-        "contents",
-        &parent.file,
-        name,
-        rustix::fs::AtFlags::empty(),
-    )
-    .map_err(|error| io_failure(error.into()))?;
+    parent
+        .files
+        .link_at(&stage.directory, "contents", &parent.file, name)
+        .map_err(|error| io_failure(error.into()))?;
     attempt.published = true;
     attempt.acknowledge(
         parent,

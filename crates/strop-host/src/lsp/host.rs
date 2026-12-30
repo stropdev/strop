@@ -14,7 +14,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ropey::Rope;
-use rustix::fs::{openat2, Mode, OFlags, ResolveFlags, CWD};
+use rustix::fs::{OFlags, ResolveFlags, CWD};
 use strop_core::id::{BufferRevision, DocumentId};
 use strop_core::remote::ExecHost;
 use strop_core::worker::CancelReason;
@@ -290,31 +290,31 @@ fn denied(reason: &'static str) -> io::Error {
     io::Error::new(io::ErrorKind::PermissionDenied, reason)
 }
 
-fn open_below(anchor: &File, path: &Path, flags: OFlags) -> io::Result<File> {
+fn open_below(files: LocalFs, anchor: &File, path: &Path, flags: OFlags) -> io::Result<File> {
     let path = if path.as_os_str().is_empty() {
         Path::new(".")
     } else {
         path
     };
-    Ok(openat2(
-        anchor,
-        path,
-        flags | OFlags::CLOEXEC,
-        Mode::empty(),
-        ResolveFlags::BENEATH | ResolveFlags::NO_SYMLINKS,
-    )?
-    .into())
+    Ok(files
+        .open_resolved(
+            anchor,
+            path,
+            flags | OFlags::CLOEXEC,
+            ResolveFlags::BENEATH | ResolveFlags::NO_SYMLINKS,
+        )?
+        .into())
 }
 
-fn open_directory(path: &Path) -> io::Result<File> {
-    Ok(openat2(
-        CWD,
-        path,
-        OFlags::PATH | OFlags::DIRECTORY | OFlags::CLOEXEC,
-        Mode::empty(),
-        ResolveFlags::NO_SYMLINKS,
-    )?
-    .into())
+fn open_directory(files: LocalFs, path: &Path) -> io::Result<File> {
+    Ok(files
+        .open_resolved(
+            CWD,
+            path,
+            OFlags::PATH | OFlags::DIRECTORY | OFlags::CLOEXEC,
+            ResolveFlags::NO_SYMLINKS,
+        )?
+        .into())
 }
 
 struct HostPinnedProject {
@@ -327,7 +327,7 @@ struct HostPinnedProject {
 
 impl HostPinnedProject {
     fn check(&self, root: &Path) -> io::Result<()> {
-        let native = open_directory(root)?.metadata()?;
+        let native = open_directory(self.files, root)?.metadata()?;
         if (native.dev(), native.ino()) != self.identity {
             return Err(denied("project directory was replaced"));
         }
@@ -444,18 +444,18 @@ impl LspHostPort for HostLsp {
         cancelled: &dyn Fn() -> bool,
     ) -> io::Result<ResolvedLocalMember> {
         let project = workspace.join(project_root);
-        let member = open_directory(&project)?;
+        let member = open_directory(self.0.files, &project)?;
         let relative = target
             .strip_prefix(&project)
             .map_err(|_source| denied("outside project"))?;
-        let target_file = open_below(&member, relative, OFlags::PATH)?;
+        let target_file = open_below(self.0.files, &member, relative, OFlags::PATH)?;
         let ty = target_file.metadata()?.file_type();
         if (warm && !ty.is_dir()) || (!warm && !ty.is_file()) {
             return Err(denied("project target changed type"));
         }
         let pin_dir = |path: &Path| match path.strip_prefix(&project) {
-            Ok(rel) => open_below(&member, rel, OFlags::PATH | OFlags::DIRECTORY),
-            Err(_) => open_directory(path),
+            Ok(rel) => open_below(self.0.files, &member, rel, OFlags::PATH | OFlags::DIRECTORY),
+            Err(_) => open_directory(self.0.files, path),
         };
         let mut layer = None;
         for ancestor in directory.ancestors() {
@@ -464,7 +464,12 @@ impl LspHostPort for HostLsp {
             }
             let dir = pin_dir(ancestor)?;
             let relative = Path::new(".strop/languages.toml");
-            match open_below(&dir, relative, OFlags::RDONLY | OFlags::NONBLOCK) {
+            match open_below(
+                self.0.files,
+                &dir,
+                relative,
+                OFlags::RDONLY | OFlags::NONBLOCK,
+            ) {
                 Ok(file) if file.metadata()?.is_file() => {
                     let languages =
                         load_opened_project(self.0.files, xdg, &ancestor.join(relative), file);
@@ -494,7 +499,7 @@ impl LspHostPort for HostLsp {
             files: self.0.files,
             project: project_root.to_path_buf(),
             identity: (meta.dev(), meta.ino()),
-            pinned: PinnedDirectory::new(&root, cwd, target, target_file)?,
+            pinned: PinnedDirectory::new(self.0.files, &root, cwd, target, target_file)?,
         };
         pin.check(&root)?;
         Ok(ResolvedLocalMember {
@@ -737,15 +742,28 @@ mod tests {
         fs::create_dir_all(root.join("member/src")).unwrap();
         fs::write(root.join("member/Cargo.toml"), "").unwrap();
         let member_dir = root.join("member");
-        let member = open_directory(&member_dir).unwrap();
-        let target = open_below(&member, Path::new("."), OFlags::PATH).unwrap();
+        let member = open_directory(crate::cap::mint_host_caps().files, &member_dir).unwrap();
+        let target = open_below(
+            crate::cap::mint_host_caps().files,
+            &member,
+            Path::new("."),
+            OFlags::PATH,
+        )
+        .unwrap();
         let meta = member.metadata().unwrap();
         let pin = HostPinnedProject {
             programs: crate::cap::mint_host_caps().programs,
             files: crate::cap::mint_host_caps().files,
             project: PathBuf::from("member"),
             identity: (meta.dev(), meta.ino()),
-            pinned: PinnedDirectory::new(&member_dir, member, &member_dir, target).unwrap(),
+            pinned: PinnedDirectory::new(
+                crate::cap::mint_host_caps().files,
+                &member_dir,
+                member,
+                &member_dir,
+                target,
+            )
+            .unwrap(),
         };
         let spec = ServerSpec {
             name: "pwd",

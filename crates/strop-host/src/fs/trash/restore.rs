@@ -74,17 +74,18 @@ pub(crate) fn prepare_restore(
             )
         })?;
     let name = format!("{source_name}.trashinfo");
-    let file = rustix::fs::openat(
-        &parent.file,
-        name.as_str(),
-        OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
-        Mode::empty(),
-    )
-    .map(File::from)
-    .map_err(|error| io_failure(error.into()))?;
+    let file = files
+        .open_at(
+            &parent.file,
+            name.as_str(),
+            OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+            Mode::empty(),
+        )
+        .map(File::from)
+        .map_err(|error| io_failure(error.into()))?;
     let before = observation::metadata(&file.metadata().map_err(io_failure)?);
     if before.kind != EntryKind::File
-        || before.uid != Some(rustix::process::geteuid().as_raw())
+        || before.uid != Some(files.effective_user())
         || before.links != Some(1)
         || before
             .permissions

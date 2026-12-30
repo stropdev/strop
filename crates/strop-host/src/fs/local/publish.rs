@@ -28,14 +28,16 @@ impl Attempt {
         replaced: &'static str,
     ) -> Result<(), FsFailure> {
         use rustix::fs::{Mode, OFlags};
-        let file = rustix::fs::openat(
-            &parent.file,
-            name,
-            OFlags::PATH | OFlags::NOFOLLOW | OFlags::CLOEXEC,
-            Mode::empty(),
-        )
-        .map(File::from)
-        .map_err(|error| io_failure(error.into()))?;
+        let file = parent
+            .files
+            .open_at(
+                &parent.file,
+                name,
+                OFlags::PATH | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+                Mode::empty(),
+            )
+            .map(File::from)
+            .map_err(|error| io_failure(error.into()))?;
         let observed = witness(&file, self.content())?;
         if self
             .publication

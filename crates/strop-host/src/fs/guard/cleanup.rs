@@ -48,14 +48,16 @@ impl<'a> DirectoryLocks<'a> {
         token: &CancelToken,
     ) -> Result<Self, FsFailure> {
         parent.revalidate()?;
-        let file = rustix::fs::openat(
-            &parent.file,
-            name,
-            OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
-            Mode::empty(),
-        )
-        .map(File::from)
-        .map_err(|error| io_failure(error.into()))?;
+        let file = parent
+            .files
+            .open_at(
+                &parent.file,
+                name,
+                OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+                Mode::empty(),
+            )
+            .map(File::from)
+            .map_err(|error| io_failure(error.into()))?;
         let observed = observation::metadata(&file.metadata().map_err(io_failure)?);
         let expected = approved
             .identity
@@ -102,11 +104,13 @@ impl<'a> DirectoryLocks<'a> {
                     "directory lock cleanup exceeds 100000 names or 16 MiB",
                 ));
             }
-            let observed = rustix::fs::statat(&directory.file, name, AtFlags::SYMLINK_NOFOLLOW)
+            let observed = directory
+                .files
+                .stat_at(&directory.file, name, AtFlags::SYMLINK_NOFOLLOW)
                 .map_err(|error| io_failure(error.into()))?;
             entries.push(CapturedLock {
                 name: OsStr::from_bytes(raw).to_owned(),
-                identity: lock_identity(&observed, true)?,
+                identity: lock_identity(directory.files, &observed, true)?,
             });
         }
         let captured = Self {
@@ -121,7 +125,9 @@ impl<'a> DirectoryLocks<'a> {
     fn revalidate(&self, parent: &Parent, name: &OsStr) -> Result<(), FsFailure> {
         parent.revalidate()?;
         self.directory.revalidate()?;
-        let named = rustix::fs::statat(&parent.file, name, AtFlags::SYMLINK_NOFOLLOW)
+        let named = parent
+            .files
+            .stat_at(&parent.file, name, AtFlags::SYMLINK_NOFOLLOW)
             .map_err(|error| io_failure(error.into()))?;
         let held = observation::metadata(&self.directory.file.metadata().map_err(io_failure)?);
         // Only directory size/timestamps may reflect our own lock-entry removals.
@@ -157,16 +163,15 @@ impl<'a> DirectoryLocks<'a> {
                     ));
                 }
                 let (file, opened) = open_lock(&self.directory, &entry.name, false)?;
-                let current = rustix::fs::statat(
-                    &self.directory.file,
-                    &entry.name,
-                    AtFlags::SYMLINK_NOFOLLOW,
-                )
-                .map_err(|error| io_failure(error.into()))?;
+                let current = self
+                    .directory
+                    .files
+                    .stat_at(&self.directory.file, &entry.name, AtFlags::SYMLINK_NOFOLLOW)
+                    .map_err(|error| io_failure(error.into()))?;
                 let held = rustix::fs::fstat(&file).map_err(|error| io_failure(error.into()))?;
                 if opened != entry.identity
-                    || lock_identity(&current, true)? != entry.identity
-                    || lock_identity(&held, true)? != entry.identity
+                    || lock_identity(self.directory.files, &current, true)? != entry.identity
+                    || lock_identity(self.directory.files, &held, true)? != entry.identity
                 {
                     return Err(failure(
                         FsFailureKind::Conflict,
@@ -174,7 +179,9 @@ impl<'a> DirectoryLocks<'a> {
                     ));
                 }
                 self.revalidate(parent, name)?;
-                rustix::fs::unlinkat(&self.directory.file, &entry.name, AtFlags::empty())
+                self.directory
+                    .files
+                    .unlink_at(&self.directory.file, &entry.name, AtFlags::empty())
                     .map_err(|error| io_failure(error.into()))?;
                 confirmed += 1;
                 // Every participant checks the pathname after flock. A waiter on

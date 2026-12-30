@@ -94,10 +94,10 @@ line in the [decision log](docs/specs/decisions.md). An RFC says why; a spec say
 - **No ambient I/O; ratchets only shrink (#1198).** A clock, file, program or
   variable is reached through `strop_host::cap::HostCaps`, passed down from
   `main`: `caps.files.read(..)`, never `std::fs::read(..)`. An ambient call is a
-  build error outside `strop_host::cap::files`. `tauten-structure-ratchet.toml`
-  lists the types and panics over budget. New code never adds an entry; a change
-  that improves one runs `cargo-tauten structure --write-ratchet`. A type
-  that crosses serde carries `#[tauten::persisted]`, or has an audited line in
+  build error outside `strop_host::cap::files`, `rustix` and Unix sockets
+  included. `tauten-structure-ratchet.toml` lists the types and panics over
+  budget. New code never adds an entry; a change that improves one runs
+  `cargo-tauten structure --write-ratchet`. A type that crosses serde carries `#[tauten::persisted]`, or has an audited line in
   `tauten.toml` `exempt_types`.
 - **Reach for the `tauten` primitive, not the plain std pattern** (from
   `cargo-tauten init --agent-guide`; `strop-kernel` stays dependency-free):

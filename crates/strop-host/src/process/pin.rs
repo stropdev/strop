@@ -2,7 +2,8 @@
 //! resolves and opens the directories, and this module carries them across the exec, so the
 //! `unsafe` between fork and exec lives here and nowhere else.
 
-use rustix::fs::{openat2, Mode, OFlags, ResolveFlags, CWD};
+use crate::cap::LocalFs;
+use rustix::fs::{OFlags, ResolveFlags, CWD};
 use std::ffi::CString;
 use std::fs::File;
 use std::io;
@@ -14,6 +15,7 @@ use std::process::Command;
 /// may be swapped between the check and the exec: the child starts in the directory the pin
 /// holds open, whatever its path names by then.
 pub struct PinnedDirectory {
+    files: LocalFs,
     root: CString,
     cwd: File,
     target_path: CString,
@@ -22,8 +24,15 @@ pub struct PinnedDirectory {
 
 impl PinnedDirectory {
     /// `root` is the logical path of `cwd`; `target_path` names `target`.
-    pub fn new(root: &Path, cwd: File, target_path: &Path, target: File) -> io::Result<Self> {
+    pub fn new(
+        files: LocalFs,
+        root: &Path,
+        cwd: File,
+        target_path: &Path,
+        target: File,
+    ) -> io::Result<Self> {
         Ok(Self {
+            files,
             root: CString::new(root.as_os_str().as_bytes())?,
             cwd,
             target_path: CString::new(target_path.as_os_str().as_bytes())?,
@@ -33,7 +42,7 @@ impl PinnedDirectory {
 
     /// The path still names the file the pin holds open.
     pub fn target_unchanged(&self) -> io::Result<()> {
-        same_file(&self.target_path, &self.target)
+        same_file(self.files, &self.target_path, &self.target)
     }
 
     /// A path through the pinned directory's descriptor, valid while the pin lives.
@@ -49,21 +58,20 @@ impl PinnedDirectory {
         // the comparison: exec never traverses a substituted cwd symlink.
         unsafe {
             command.pre_exec(move || {
-                same_file(&self.root, &self.cwd)?;
-                same_file(&self.target_path, &self.target)?;
-                rustix::process::fchdir(&self.cwd)?;
+                same_file(self.files, &self.root, &self.cwd)?;
+                same_file(self.files, &self.target_path, &self.target)?;
+                self.files.enter(&self.cwd)?;
                 Ok(())
             });
         }
     }
 }
 
-fn same_file(path: &CString, expected: &File) -> io::Result<()> {
-    let fd = openat2(
+fn same_file(files: LocalFs, path: &CString, expected: &File) -> io::Result<()> {
+    let fd = files.open_resolved(
         CWD,
         path.as_c_str(),
         OFlags::PATH | OFlags::CLOEXEC,
-        Mode::empty(),
         ResolveFlags::NO_SYMLINKS,
     )?;
     let a = rustix::fs::fstat(fd)?;

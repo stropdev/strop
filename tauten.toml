@@ -174,36 +174,42 @@ allowed_deps = [
   "strop_engine_reducers_shared",
 ]
 
-# Host / IO, server, and presentation crates.
+# Host / IO, server, and presentation crates. `net` is Unix sockets only: the
+# control and session sockets, and the lease that ends a child's process group.
 [components.strop_host]
 match = ["strop_host"]
-effects = ["fs.read", "fs.write", "clock", "env", "process", "unsafe", "ffi"]
+effects = ["fs.read", "fs.write", "clock", "env", "process", "unsafe", "ffi", "net"]
 
-# The file capability itself: the one module that calls `std::fs` by path.
+# The file capability itself: the one module that calls `std::fs` or `rustix`
+# by path, and connects or binds a socket.
 [components.strop_host_files]
 match = ["strop_host::cap::files"]
-effects = ["fs.read", "fs.write", "process"]
+effects = ["fs.read", "fs.write", "process", "net"]
 strict_ambient = false
 
 [components.strop_remote]
 match = ["strop_remote"]
-effects = ["fs.read", "fs.write", "clock", "env", "process", "unsafe", "ffi"]
+effects = ["fs.read", "fs.write", "clock", "env", "process", "unsafe", "ffi", "net"]
 
 [components.strop_server]
 match = ["strop_server"]
-effects = ["fs.read", "fs.write", "clock", "env", "process"]
+effects = ["fs.read", "fs.write", "clock", "env", "process", "net"]
 
 [components.strop_editor]
 match = ["strop_editor"]
-effects = ["fs.read", "fs.write", "clock", "env", "process"]
+effects = ["fs.read", "fs.write", "clock", "env", "process", "net"]
 
 [components.strop]
 match = ["strop"]
-effects = ["fs.read", "fs.write", "clock", "env", "process", "unsafe"]
+effects = ["fs.read", "fs.write", "clock", "env", "process", "unsafe", "net"]
 
 [components.strop_dev]
 match = ["strop_dev"]
-effects = ["fs.read", "fs.write", "clock", "env", "process", "unsafe"]
+effects = ["fs.read", "fs.write", "clock", "env", "process", "unsafe", "net"]
+
+# Reads no state: tauten 2.4 does not recognise this bitflags constant (tauten#258).
+[effects.extern]
+"rustix::fs::xattr::_::<impl rustix::fs::XattrFlags>::empty" = []
 
 [protocol]
 deny_join_handle_drop = true

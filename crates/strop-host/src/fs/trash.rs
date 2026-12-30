@@ -54,9 +54,9 @@ pub(crate) fn root_for(
         let root = {
             let shared = mount.join(".Trash");
             if valid_shared(files, &shared)? {
-                shared.join(rustix::process::geteuid().as_raw().to_string())
+                shared.join(files.effective_user().to_string())
             } else {
-                mount.join(format!(".Trash-{}", rustix::process::geteuid().as_raw()))
+                mount.join(format!(".Trash-{}", files.effective_user()))
             }
         };
         root
@@ -103,7 +103,7 @@ fn private_directory(files: LocalFs, path: &Path) -> Result<(), FsFailure> {
         let name = path
             .file_name()
             .ok_or_else(|| failure(FsFailureKind::InvalidPath, "Trash directory has no name"))?;
-        match rustix::fs::mkdirat(&held.file, name, Mode::from_raw_mode(0o700)) {
+        match files.create_dir_at(&held.file, name, Mode::from_raw_mode(0o700)) {
             Ok(()) => {
                 held.file.sync_all().map_err(io_failure)?;
             }
@@ -117,7 +117,7 @@ pub(crate) fn validate_private_directory(files: LocalFs, path: &Path) -> Result<
     let current = observation::stat(files, path)?
         .ok_or_else(|| failure(FsFailureKind::Conflict, "Trash directory disappeared"))?;
     if current.kind != EntryKind::Directory
-        || current.uid != Some(rustix::process::geteuid().as_raw())
+        || current.uid != Some(files.effective_user())
         || current
             .permissions
             .is_none_or(|mode| mode.bits() & 0o077 != 0)
@@ -144,14 +144,15 @@ impl Info {
         private_directory(files, &directory)?;
         let parent = Parent::open(files, &directory)?;
         let name = format!("{name}.trashinfo");
-        let file = rustix::fs::openat(
-            &parent.file,
-            name.as_str(),
-            OFlags::CREATE | OFlags::EXCL | OFlags::WRONLY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
-            Mode::from_raw_mode(0o600),
-        )
-        .map(File::from)
-        .map_err(|error| io_failure(error.into()))?;
+        let file = files
+            .open_at(
+                &parent.file,
+                name.as_str(),
+                OFlags::CREATE | OFlags::EXCL | OFlags::WRONLY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+                Mode::from_raw_mode(0o600),
+            )
+            .map(File::from)
+            .map_err(|error| io_failure(error.into()))?;
         let identity = observation::metadata(&file.metadata().map_err(io_failure)?)
             .identity
             .ok_or_else(|| {
@@ -188,12 +189,14 @@ impl Info {
             ));
         }
         drop(self.file);
-        rustix::fs::unlinkat(
-            &self.parent.file,
-            self.name.as_str(),
-            rustix::fs::AtFlags::empty(),
-        )
-        .map_err(|error| io_failure(error.into()))?;
+        self.parent
+            .files
+            .unlink_at(
+                &self.parent.file,
+                self.name.as_str(),
+                rustix::fs::AtFlags::empty(),
+            )
+            .map_err(|error| io_failure(error.into()))?;
         self.parent.file.sync_all().map_err(io_failure)
     }
 }
@@ -210,14 +213,15 @@ pub(crate) fn execute(
         wall,
         token,
         |source_parent, source_name, destination_parent, destination_name| {
-            rustix::fs::renameat_with(
-                source_parent,
-                source_name,
-                destination_parent,
-                destination_name,
-                rustix::fs::RenameFlags::NOREPLACE,
-            )
-            .map_err(crate::fs::local::rename_error)
+            files
+                .rename_at(
+                    source_parent,
+                    source_name,
+                    destination_parent,
+                    destination_name,
+                    rustix::fs::RenameFlags::NOREPLACE,
+                )
+                .map_err(crate::fs::local::rename_error)
         },
     )
 }
@@ -250,7 +254,7 @@ fn execute_with(
                 let mount = shared.parent().ok_or_else(|| {
                     failure(FsFailureKind::InvalidPath, "shared Trash has no mount root")
                 })?;
-                root.path = mount.join(format!(".Trash-{}", rustix::process::geteuid().as_raw()));
+                root.path = mount.join(format!(".Trash-{}", files.effective_user()));
                 warnings.push("shared Trash unavailable; used the private per-volume Trash".into());
             }
         }

@@ -60,7 +60,7 @@ impl Bound {
         let ctl = dir.control(name)?;
         let mut removed_stale = false;
         if files.exists(&ctl) || files.exists(&sock) {
-            match UnixStream::connect(&ctl) {
+            match files.connect_socket(&ctl) {
                 Ok(_) => {
                     return Err(io::Error::new(
                         io::ErrorKind::AddrInUse,
@@ -76,8 +76,8 @@ impl Bound {
             }
         }
         // The control socket is the lock: two servers of one name cannot both bind it.
-        let control = UnixListener::bind(&ctl)?;
-        let bridge = match UnixListener::bind(&sock) {
+        let control = files.bind_socket(&ctl)?;
+        let bridge = match files.bind_socket(&sock) {
             Ok(bridge) => bridge,
             Err(e) => {
                 remove(files, &ctl)?;
@@ -149,7 +149,7 @@ impl Bound {
     pub(super) fn close(&self, stopping: &AtomicBool) {
         stopping.store(true, Ordering::SeqCst);
         for path in [&self.sock, &self.ctl] {
-            drop(UnixStream::connect(path));
+            drop(self.files.connect_socket(path));
             drop(remove(self.files, path));
         }
     }

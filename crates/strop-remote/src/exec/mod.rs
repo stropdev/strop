@@ -248,7 +248,7 @@ fn ensure_private_dir(files: LocalFs, path: &Path) -> Result<(), ExecError> {
     if !metadata.is_dir() {
         return Err(refuse("not a directory".into()));
     }
-    if metadata.uid() != rustix::process::geteuid().as_raw() {
+    if metadata.uid() != files.effective_user() {
         return Err(refuse("owned by another user".into()));
     }
     if metadata.permissions().mode() & 0o077 != 0 {

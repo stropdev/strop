@@ -20,12 +20,13 @@ pub fn rewrite<E: From<FsFailure>>(
     caps: &HostCaps,
     edit: impl FnOnce(&[u8]) -> Result<Vec<u8>, E>,
 ) -> Result<(), E> {
-    let descriptor = rustix::fs::open(
-        path,
-        rustix::fs::OFlags::RDONLY | rustix::fs::OFlags::NOFOLLOW | rustix::fs::OFlags::CLOEXEC,
-        rustix::fs::Mode::empty(),
-    )
-    .map_err(|error| crate::fs::io_failure(error.into()))?;
+    let descriptor = caps
+        .files
+        .open_flags(
+            path,
+            rustix::fs::OFlags::RDONLY | rustix::fs::OFlags::NOFOLLOW | rustix::fs::OFlags::CLOEXEC,
+        )
+        .map_err(|error| crate::fs::io_failure(error.into()))?;
     let mut file = std::fs::File::from(descriptor);
     let observed =
         crate::fs::observation::metadata(&file.metadata().map_err(crate::fs::io_failure)?);

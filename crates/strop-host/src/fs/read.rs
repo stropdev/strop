@@ -94,7 +94,7 @@ fn read_with(
             ));
         }
     }
-    let file = match open_read(&canonical) {
+    let file = match open_read(files, &canonical) {
         Ok(file) => file,
         Err(error) if error.kind == FsFailureKind::Conflict => return Ok(None),
         Err(error) => return Err(error),

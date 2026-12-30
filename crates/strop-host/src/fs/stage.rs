@@ -18,12 +18,14 @@ pub(crate) struct Stage<'a> {
 }
 impl<'a> Stage<'a> {
     pub(crate) fn create(parent: &'a Parent) -> Result<Self, FsFailure> {
-        use rustix::fs::{mkdirat, openat, AtFlags, Mode, OFlags};
+        use rustix::fs::{AtFlags, Mode, OFlags};
         parent.revalidate()?;
         let name = format!(".strop-fs-{}", nonce()?);
-        mkdirat(&parent.file, name.as_str(), Mode::from_raw_mode(0o700))
+        parent
+            .files
+            .create_dir_at(&parent.file, name.as_str(), Mode::from_raw_mode(0o700))
             .map_err(|error| io_failure(error.into()))?;
-        let directory = match openat(
+        let directory = match parent.files.open_at(
             &parent.file,
             name.as_str(),
             OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
@@ -41,7 +43,7 @@ impl<'a> Stage<'a> {
             }
         };
         let directory_info = observation::metadata(&directory.metadata().map_err(io_failure)?);
-        if directory_info.uid != Some(rustix::process::geteuid().as_raw())
+        if directory_info.uid != Some(parent.files.effective_user())
             || directory_info
                 .permissions
                 .is_none_or(|permissions| permissions.bits() & 0o777 != 0o700)
@@ -62,7 +64,7 @@ impl<'a> Stage<'a> {
         // file publishes with the mode any program would give it. An
         // existing destination's mode is restored over it before
         // publication.
-        let file = match openat(
+        let file = match parent.files.open_at(
             &directory,
             "contents",
             OFlags::CREATE | OFlags::EXCL | OFlags::RDWR | OFlags::NOFOLLOW | OFlags::CLOEXEC,
@@ -71,7 +73,10 @@ impl<'a> Stage<'a> {
             Ok(file) => File::from(file),
             Err(error) => {
                 drop(directory);
-                let cleanup = rustix::fs::unlinkat(&parent.file, name.as_str(), AtFlags::REMOVEDIR);
+                let cleanup =
+                    parent
+                        .files
+                        .unlink_at(&parent.file, name.as_str(), AtFlags::REMOVEDIR);
                 return Err(failure(
                     FsFailureKind::Io,
                     format!("stage creation failed: {error}; cleanup: {cleanup:?}"),
@@ -140,7 +145,9 @@ impl<'a> Stage<'a> {
         drop(file);
         match parent.files.symlink_metadata(stage_path.join("contents")) {
             Ok(metadata) if observation::metadata(&metadata).identity == Some(file_identity) => {
-                rustix::fs::unlinkat(&directory, "contents", AtFlags::empty())
+                parent
+                    .files
+                    .unlink_at(&directory, "contents", AtFlags::empty())
                     .map_err(|error| io_failure(error.into()))?;
             }
             Ok(_) => {
@@ -169,7 +176,10 @@ impl<'a> Stage<'a> {
                     "private stage changed identity during cleanup",
                 ));
             }
-            match rustix::fs::unlinkat(&parent.file, name.as_str(), AtFlags::REMOVEDIR) {
+            match parent
+                .files
+                .unlink_at(&parent.file, name.as_str(), AtFlags::REMOVEDIR)
+            {
                 Ok(()) => return Ok(()),
                 Err(error)
                     if matches!(

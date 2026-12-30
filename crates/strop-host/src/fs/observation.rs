@@ -58,7 +58,7 @@ pub fn observe(
     };
     let mut result = metadata(&before);
     if (digest || attributes) && before.is_file() {
-        let mut file = open_read(path)?;
+        let mut file = open_read(files, path)?;
         let descriptor_before = metadata(&file.metadata().map_err(io_failure)?);
         if descriptor_before != result {
             return Err(failure(
@@ -106,13 +106,13 @@ pub(crate) fn digest_descriptor(
 
 /// Opened without blocking, so a pipe is observed (and refused as not a
 /// regular file) instead of waiting for a writer.
-pub(crate) fn open_read(path: &Path) -> Result<std::fs::File, FsFailure> {
-    use rustix::fs::{Mode, OFlags};
-    rustix::fs::open(
-        path,
-        OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::NONBLOCK,
-        Mode::empty(),
-    )
-    .map(std::fs::File::from)
-    .map_err(|error| io_failure(error.into()))
+pub(crate) fn open_read(files: LocalFs, path: &Path) -> Result<std::fs::File, FsFailure> {
+    use rustix::fs::OFlags;
+    files
+        .open_flags(
+            path,
+            OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::NONBLOCK,
+        )
+        .map(std::fs::File::from)
+        .map_err(|error| io_failure(error.into()))
 }

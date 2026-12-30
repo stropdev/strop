@@ -243,14 +243,15 @@ fn synchronize(
                 "verification target has no basename",
             )
         })?;
-        let file = rustix::fs::openat(
-            &parent.file,
-            name,
-            OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
-            Mode::empty(),
-        )
-        .map(File::from)
-        .map_err(|error| io_failure(error.into()))?;
+        let file = files
+            .open_at(
+                &parent.file,
+                name,
+                OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+                Mode::empty(),
+            )
+            .map(File::from)
+            .map_err(|error| io_failure(error.into()))?;
         let attributes_match = match observed.attributes {
             Some(expected) => crate::fs::attributes::digest(&file)? == expected,
             None => true,

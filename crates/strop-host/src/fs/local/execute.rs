@@ -384,8 +384,9 @@ impl Step<'_> {
 
     fn create_file(&self) -> Result<Effect, FsFailure> {
         let destination = self.destination("missing creation destination")?;
-        let file = match rustix::fs::openat(
-            &self.parent_of(destination)?.file,
+        let parent = self.parent_of(destination)?;
+        let file = match parent.files.open_at(
+            &parent.file,
             name(destination)?,
             OFlags::CREATE | OFlags::EXCL | OFlags::RDWR | OFlags::NOFOLLOW | OFlags::CLOEXEC,
             Mode::from_raw_mode(0o666),
@@ -400,11 +401,13 @@ impl Step<'_> {
         let destination = self.destination("missing creation destination")?;
         let parent = self.parent_of(destination)?;
         if let Err(error) =
-            rustix::fs::mkdirat(&parent.file, name(destination)?, Mode::from_raw_mode(0o777))
+            parent
+                .files
+                .create_dir_at(&parent.file, name(destination)?, Mode::from_raw_mode(0o777))
         {
             return Ok(self.not_published(io_failure(error.into()), None));
         }
-        let file = match rustix::fs::openat(
+        let file = match parent.files.open_at(
             &parent.file,
             name(destination)?,
             OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
@@ -442,14 +445,16 @@ impl Step<'_> {
             .as_ref()
             .ok_or_else(|| failure(FsFailureKind::Conflict, "rename source is absent"))?;
         let file = guard::pin_identity(source_parent, source_name, approved)?;
-        let movement_error = match rustix::fs::renameat_with(
-            &source_parent.file,
-            source_name,
-            &self.parent_of(destination)?.file,
-            name(destination)?,
-            RenameFlags::NOREPLACE,
-        )
-        .map_err(rename_error)
+        let movement_error = match source_parent
+            .files
+            .rename_at(
+                &source_parent.file,
+                source_name,
+                &self.parent_of(destination)?.file,
+                name(destination)?,
+                RenameFlags::NOREPLACE,
+            )
+            .map_err(rename_error)
         {
             Ok(()) => None,
             Err(error) if error.kind != FsFailureKind::Io => {
@@ -523,7 +528,7 @@ impl Step<'_> {
         if token.is_cancelled() {
             return Err(failure(FsFailureKind::Cancelled, format!("removal cancelled before publication; {retired} protocol lock removals confirmed")));
         }
-        let Err(error) = rustix::fs::unlinkat(&parent.file, source_name, flags) else {
+        let Err(error) = parent.files.unlink_at(&parent.file, source_name, flags) else {
             return Ok(Effect::Applied(applied));
         };
         let mut failure = if error == rustix::io::Errno::NOTEMPTY {

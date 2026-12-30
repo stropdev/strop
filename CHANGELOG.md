@@ -6,7 +6,7 @@ Earlier releases cite designs by number; find the original decision and its deli
 
 ### Changed
 
-- **Tauten's paved path** ([#1198](https://github.com/stropdev/strop/issues/1198)). Clocks, files, processes and the environment are reached only through handles made once at startup: tauten 2.3 finds no ambient access left, and new access fails the build gate. Every function is within the complexity limit (98 were over it).
+- **Tauten's paved path** ([#1198](https://github.com/stropdev/strop/issues/1198)). Clocks, files, processes and the environment are reached only through handles made once at startup: tauten 2.4 finds no ambient access left, and new access fails the build gate. Every function is within the complexity limit (98 were over it).
 - **The look is checked in every palette** ([#1200](https://github.com/stropdev/strop/issues/1200)). Each recorded screen names theme roles instead of colours and must mean the same in all four palettes; every screen is also checked at six widths for legible text, whole key hints, aligned columns and the accent marking only where you are.
 
 ### Fixed

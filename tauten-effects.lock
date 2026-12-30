@@ -4,6 +4,7 @@
     "strop": [
       "fs.read",
       "fs.write",
+      "net",
       "clock",
       "env",
       "process",
@@ -20,6 +21,7 @@
     "strop_editor": [
       "fs.read",
       "fs.write",
+      "net",
       "clock",
       "env",
       "process"
@@ -30,6 +32,7 @@
     "strop_host": [
       "fs.read",
       "fs.write",
+      "net",
       "clock",
       "env",
       "process",
@@ -41,6 +44,7 @@
     "strop_picker": [],
     "strop_remote": [
       "fs.read",
+      "net",
       "clock",
       "env",
       "process",
@@ -50,6 +54,7 @@
     "strop_server": [
       "fs.read",
       "fs.write",
+      "net",
       "clock",
       "env",
       "process"
@@ -61,6 +66,7 @@
     "strop": [
       "fs.read",
       "fs.write",
+      "net",
       "clock",
       "env",
       "process",
@@ -77,6 +83,7 @@
     "strop_editor": [
       "fs.read",
       "fs.write",
+      "net",
       "clock",
       "env",
       "process"
@@ -99,6 +106,7 @@
     "strop_host": [
       "fs.read",
       "fs.write",
+      "net",
       "clock",
       "env",
       "process",
@@ -108,6 +116,7 @@
     "strop_host_files": [
       "fs.read",
       "fs.write",
+      "net",
       "process"
     ],
     "strop_kernel": [],
@@ -115,6 +124,7 @@
     "strop_picker": [],
     "strop_remote": [
       "fs.read",
+      "net",
       "clock",
       "env",
       "process",
@@ -124,6 +134,7 @@
     "strop_server": [
       "fs.read",
       "fs.write",
+      "net",
       "clock",
       "env",
       "process"
