@@ -338,8 +338,9 @@ fn on_grep_hit(p: &Picker) -> bool {
 
 fn replace_row(editor: &Editor, glue: &PickerGlue) -> KeyRow {
     let p = &glue.picker;
-    let needs_term =
-        !glue.has_replace_target() && !glue.query_diagnosed() && !p.input.text().is_empty();
+    let needs_term = glue.field_query.single_target().is_none()
+        && !glue.field_query.diagnosed()
+        && !p.input.text().is_empty();
     let mut hints = Vec::new();
     if let Some(count) = glue.review_count() {
         hints.push(KeyHint {
@@ -443,7 +444,7 @@ fn offers_filters(glue: &PickerGlue) -> bool {
     !p.input_normal()
         && !schema.is_plain()
         && p.field == Field::Search
-        && glue.query.as_deref().map_or_else(
+        && glue.field_query.parsed().map_or_else(
             || p.input.text().is_empty(),
             |query| strop_picker::query::suggest::has_suggestions(query, p.input.cursor(), schema),
         )
@@ -451,7 +452,7 @@ fn offers_filters(glue: &PickerGlue) -> bool {
 
 fn list_row(editor: &Editor, glue: &PickerGlue) -> KeyRow {
     let p = &glue.picker;
-    let ready = p.error.is_none() && !glue.query_diagnosed() && !glue.partial_coverage;
+    let ready = p.error.is_none() && !glue.field_query.diagnosed() && !glue.partial_coverage;
     let included = p.rows.len() > p.excluded_count();
     let open_row = matches!(p.kind, Kind::Files | Kind::Buffers)
         && p.current().and_then(|item| p.open_row(item)).is_some();
@@ -479,7 +480,7 @@ fn list_row(editor: &Editor, glue: &PickerGlue) -> KeyRow {
     }
     if p.kind == Kind::Search {
         search_hints(editor, p, &mut hints);
-    } else if open_row && ready && glue.rank_pending.is_none() {
+    } else if open_row && ready && !glue.ranker.pending() {
         hints.push(chord("ctrl-x", "^x", "close", 0));
     } else if p.rows.len() > 1 {
         hints.push(hint("↑↓", "move", 2));

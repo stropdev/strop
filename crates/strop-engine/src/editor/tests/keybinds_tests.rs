@@ -257,7 +257,7 @@ fn grep_respawns_reach_the_production_event_source() {
                         .rows
                         .iter()
                         .any(|row| glue.picker.items[row.item].text.contains("hit.txt"));
-                done = !glue.picker.streaming && glue.rank_pending.is_none();
+                done = !glue.picker.streaming && glue.ranker.ticket().is_none();
             }
             Err(crate::editor::events::RecvTimeoutError::Timeout) => {}
             Err(crate::editor::events::RecvTimeoutError::Disconnected) => break,

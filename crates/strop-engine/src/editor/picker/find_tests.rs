@@ -58,7 +58,7 @@ fn settle_ranking(editor: &mut Editor) {
         .picker
         .active
         .as_ref()
-        .is_some_and(|glue| glue.rank_pending.is_some())
+        .is_some_and(|glue| glue.ranker.pending())
     {
         let delivery = editor
             .scheduler
@@ -167,13 +167,7 @@ fn enter_ahead_of_the_ranking_opens_what_the_ranking_puts_first() {
         msg: PickerMsg::Items(vec![file("Makefile")].into()),
     });
     // the new batch is in the catalog, its ranking is still in flight
-    assert!(editor
-        .picker
-        .active
-        .as_ref()
-        .unwrap()
-        .rank_pending
-        .is_some());
+    assert!(editor.picker.active.as_ref().unwrap().ranker.pending());
     editor.feed(Key::Enter);
     assert!(editor.picker_open(), "the accept waits for the ranking");
     settle_ranking(&mut editor);
@@ -349,13 +343,28 @@ fn alt_h_and_alt_i_toggle_hidden_and_ignored_files_in_the_finder() {
         rows(&editor),
         [".env", ".gitignore", "src/main.rs", "[scratch]"]
     );
-    assert_eq!(editor.picker.active.as_ref().unwrap().status_row, "");
+    assert_eq!(
+        editor
+            .picker
+            .active
+            .as_ref()
+            .unwrap()
+            .field_query
+            .status_row(),
+        ""
+    );
 
     editor.handle_frontend_input(alt('i'));
     editor.wait_picker();
     assert!(rows(&editor).contains(&"target/out.rs".to_string()));
     assert_eq!(
-        editor.picker.active.as_ref().unwrap().status_row,
+        editor
+            .picker
+            .active
+            .as_ref()
+            .unwrap()
+            .field_query
+            .status_row(),
         "ignored files shown"
     );
 
@@ -363,7 +372,13 @@ fn alt_h_and_alt_i_toggle_hidden_and_ignored_files_in_the_finder() {
     editor.wait_picker();
     assert_eq!(rows(&editor), ["src/main.rs", "target/out.rs", "[scratch]"]);
     assert_eq!(
-        editor.picker.active.as_ref().unwrap().status_row,
+        editor
+            .picker
+            .active
+            .as_ref()
+            .unwrap()
+            .field_query
+            .status_row(),
         "hidden files skipped · ignored files shown"
     );
 
@@ -376,14 +391,32 @@ fn alt_h_and_alt_i_toggle_hidden_and_ignored_files_in_the_finder() {
     editor.handle_frontend_input(alt('h'));
     editor.handle_frontend_input(alt('i'));
     editor.wait_picker();
-    assert_eq!(editor.picker.active.as_ref().unwrap().status_row, "");
+    assert_eq!(
+        editor
+            .picker
+            .active
+            .as_ref()
+            .unwrap()
+            .field_query
+            .status_row(),
+        ""
+    );
     // the finder has no expression: its other chords stay Escape + letter
     // (single Escape closes the picker without toggling expression modes)
     editor.handle_frontend_input(alt('c'));
     assert!(!editor.picker_open());
     editor.open_picker(strop_picker::Listing::Files);
     editor.wait_picker();
-    assert_eq!(editor.picker.active.as_ref().unwrap().status_row, "");
+    assert_eq!(
+        editor
+            .picker
+            .active
+            .as_ref()
+            .unwrap()
+            .field_query
+            .status_row(),
+        ""
+    );
 }
 
 #[test]
@@ -411,19 +444,40 @@ fn search_toggles_change_what_matches_and_name_themselves() {
     editor.open_search(false);
     editor.feed_text("edge");
     assert_eq!(hits(&mut editor), ["edge", "Edge", "hedgerow", "edges"]);
-    assert_eq!(editor.picker.active.as_ref().unwrap().status_row, "");
+    assert_eq!(
+        editor
+            .picker
+            .active
+            .as_ref()
+            .unwrap()
+            .field_query
+            .status_row(),
+        ""
+    );
 
     editor.handle_frontend_input(alt('c'));
     assert_eq!(hits(&mut editor), ["edge", "hedgerow", "edges"]);
     assert_eq!(
-        editor.picker.active.as_ref().unwrap().status_row,
+        editor
+            .picker
+            .active
+            .as_ref()
+            .unwrap()
+            .field_query
+            .status_row(),
         "match case"
     );
 
     editor.handle_frontend_input(alt('w'));
     assert_eq!(hits(&mut editor), ["edge"]);
     assert_eq!(
-        editor.picker.active.as_ref().unwrap().status_row,
+        editor
+            .picker
+            .active
+            .as_ref()
+            .unwrap()
+            .field_query
+            .status_row(),
         "match case · whole word"
     );
     editor.handle_frontend_input(alt('c'));
@@ -435,7 +489,16 @@ fn search_toggles_change_what_matches_and_name_themselves() {
     assert_eq!(hits(&mut editor), ["fo+ literal"], "literal by default");
     editor.handle_frontend_input(alt('r'));
     assert_eq!(hits(&mut editor), ["fo+ literal", "fooo"]);
-    assert_eq!(editor.picker.active.as_ref().unwrap().status_row, "regex");
+    assert_eq!(
+        editor
+            .picker
+            .active
+            .as_ref()
+            .unwrap()
+            .field_query
+            .status_row(),
+        "regex"
+    );
     // the query text is the user's: no toggle rewrites the field
     assert_eq!(
         editor.picker.active.as_ref().unwrap().picker.input.text(),

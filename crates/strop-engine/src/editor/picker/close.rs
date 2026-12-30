@@ -21,7 +21,7 @@ pub(super) fn selected(editor: &mut Editor) {
         return;
     };
     let picker = &glue.picker;
-    if glue.rank_pending.is_some() || picker.error.is_some() || glue.query_diagnosed() {
+    if glue.ranker.pending() || picker.error.is_some() || glue.field_query.diagnosed() {
         return;
     }
     let Some(item) = picker.current() else { return };

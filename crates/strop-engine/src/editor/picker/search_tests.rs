@@ -513,7 +513,8 @@ fn remote_search_reentry_keeps_root_and_explicit_scope_stays_authoritative() {
         .active
         .as_ref()
         .unwrap()
-        .status_row
+        .field_query
+        .status_row()
         .contains("ssh://dev@example.com/srv/app"));
     editor.close_picker();
     editor.open_search(false);
@@ -535,7 +536,8 @@ fn remote_search_reentry_keeps_root_and_explicit_scope_stays_authoritative() {
         .active
         .as_ref()
         .unwrap()
-        .status_row
+        .field_query
+        .status_row()
         .contains("ssh://dev@example.com/other/app"));
 }
 

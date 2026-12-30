@@ -363,7 +363,7 @@ fn document_symbols_unknown_kind_is_an_error_and_the_list_stays() {
         let glue = e.picker.active.as_ref().unwrap();
         let error = glue.picker.error.as_deref().unwrap_or_default();
         assert!(error.starts_with("unknown kind: bogus"), "{error}");
-        assert!(glue.query_diagnosed());
+        assert!(glue.field_query.diagnosed());
         assert_eq!(picker_texts(&e), vec!["Foo  · :1"], "the list stays");
     }
     // a misspelt value is corrected to a word the table takes

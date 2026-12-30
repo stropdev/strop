@@ -103,17 +103,8 @@ impl Editor {
             PickerMsg::Warning(message) => glue.picker.warning = Some(message),
             PickerMsg::ScopeProjects(projects) => self.lsp_warm_scope_projects(projects),
             PickerMsg::QueryError(diagnostic) => {
-                let range = match (&glue.query, &glue.file_scope) {
-                    (Some(current), Some(previous)) => {
-                        current.diagnostic_range_from(previous, &diagnostic)
-                    }
-                    _ => diagnostic.range.clone(),
-                };
-                glue.query_highlights
-                    .push(strop_picker::query::HighlightSpan {
-                        range,
-                        role: strop_picker::query::Role::Error,
-                    });
+                glue.field_query
+                    .mark_source_error(glue.file_scope.as_deref(), &diagnostic);
                 glue.picker.error = Some(diagnostic.message);
                 glue.deferred = None;
                 glue.file_scope = None;

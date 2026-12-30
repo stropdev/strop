@@ -260,9 +260,7 @@ impl Editor {
                 });
             }
         }
-        glue.rank_pending = None;
-        glue.rank_dirty = false;
-        glue.rank_alive = false;
+        glue.ranker.stop();
         glue.deferred = None;
         glue.suggestions = None;
         if let Some(old) = self.picker.retained_search.replace(glue) {
@@ -395,7 +393,7 @@ impl Editor {
             glue.picker.kind == Kind::Search
                 && !glue.picker.streaming
                 && glue.active.is_none()
-                && glue.rank_pending.is_none()
+                && !glue.ranker.pending()
                 && glue.picker.error.is_none()
         }) else {
             return;

@@ -17,6 +17,85 @@ pub(crate) struct State {
     pub modes: strop_picker::query::SearchModes,
     pub recent: super::RecentFiles,
 }
+/// One picker's view of its ranking actor: whether it is up, the pass it
+/// has out, and the query the installed rows answer.
+#[derive(Default)]
+pub(crate) struct Ranker {
+    alive: bool,
+    pass: Option<Pass>,
+    ranked_query: Option<String>,
+}
+
+/// The one pass in flight. Catalog and query changes while it runs
+/// coalesce into one `outdated` mark, so only a pass can be outdated.
+struct Pass {
+    ticket: Ticket<Key>,
+    outdated: bool,
+}
+
+impl Ranker {
+    pub(crate) fn alive(&self) -> bool {
+        self.alive
+    }
+
+    pub(crate) fn pending(&self) -> bool {
+        self.pass.is_some()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn ticket(&self) -> Option<&Ticket<Key>> {
+        self.pass.as_ref().map(|pass| &pass.ticket)
+    }
+
+    pub(crate) fn ranked_query(&self) -> Option<&str> {
+        self.ranked_query.as_deref()
+    }
+
+    /// The installed rows answer `query`.
+    pub(crate) fn ranked(&mut self, query: String) {
+        self.ranked_query = Some(query);
+    }
+
+    /// The installed rows answer no query any more.
+    pub(crate) fn unranked(&mut self) {
+        self.ranked_query = None;
+    }
+
+    /// Stop waiting for the pass in flight: its completion will not match.
+    pub(crate) fn abandon(&mut self) {
+        self.pass = None;
+    }
+
+    /// The actor is gone; true when a pass was still out.
+    pub(crate) fn stop(&mut self) -> bool {
+        self.alive = false;
+        self.pass.take().is_some()
+    }
+
+    /// Mark the pass in flight stale: `None` when there is none, else
+    /// whether this is the first mark.
+    fn outdate(&mut self) -> Option<bool> {
+        self.pass
+            .as_mut()
+            .map(|pass| !std::mem::replace(&mut pass.outdated, true))
+    }
+
+    fn begin(&mut self, ticket: Ticket<Key>) {
+        self.pass = Some(Pass {
+            ticket,
+            outdated: false,
+        });
+    }
+
+    /// End the pass `ticket` names: `None` when it is not the one in
+    /// flight, else whether it went stale while it ran.
+    fn finish(&mut self, ticket: &Ticket<Key>) -> Option<bool> {
+        self.pass
+            .take_if(|pass| pass.ticket == *ticket)
+            .map(|pass| pass.outdated)
+    }
+}
+
 /// How a ranking actor's start went, as the job's start reports it (the
 /// launch is synchronous): `Replayed` is a start that never ran.
 enum Started {
@@ -43,7 +122,7 @@ impl Editor {
             return;
         };
         let id = glue.id;
-        glue.rank_alive = true;
+        glue.ranker.alive = true;
         let start = self.scheduler.rank_starter();
         let started = std::sync::Arc::new(parking_lot::Mutex::new(Started::Replayed));
         let state = started.clone();
@@ -71,12 +150,12 @@ impl Editor {
         };
         match started {
             Started::Failed(message) => {
-                glue.rank_alive = false;
+                glue.ranker.alive = false;
                 glue.picker.error = Some(message);
             }
             // A replay starts nothing: the recorded events carry on.
             Started::Replayed | Started::Up => {
-                if glue.ranked_query.is_none() {
+                if glue.ranker.ranked_query().is_none() {
                     self.request_picker_ranking();
                 }
             }
@@ -87,7 +166,7 @@ impl Editor {
         let Some(glue) = self.picker.active.as_mut() else {
             return;
         };
-        if !glue.rank_alive {
+        if !glue.ranker.alive() {
             return;
         }
         // staleness compares against the EFFECTIVE rank query, like the
@@ -98,17 +177,15 @@ impl Editor {
             .rank_query
             .clone()
             .unwrap_or_else(|| glue.picker.input.text().to_string());
-        if glue.ranked_query.as_deref() != Some(effective.as_str()) {
+        if glue.ranker.ranked_query() != Some(effective.as_str()) {
             glue.picker.clear_results();
         }
-        if glue.rank_pending.is_some() {
-            if !glue.rank_dirty {
+        if let Some(first) = glue.ranker.outdate() {
+            if first {
                 self.scheduler.port().rank_cancel_pending(glue.id);
             }
-            glue.rank_dirty = true;
             return;
         }
-        glue.rank_dirty = false;
         let issued = match self
             .scheduler
             .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
@@ -129,7 +206,7 @@ impl Editor {
                 items: filter.catalog.len(),
             },
         };
-        glue.rank_pending = Some(ticket.clone());
+        glue.ranker.begin(ticket.clone());
         self.scheduler.table.mark_ranking(request, glue.id);
         let effect = crate::effect::Effect::Launch {
             ticket: issued,
@@ -173,11 +250,10 @@ impl Editor {
         };
         match event.update {
             RankingEvent::Completed(completion) => {
-                if glue.rank_pending.as_ref() != Some(&completion.ticket) {
+                let Some(outdated) = glue.ranker.finish(&completion.ticket) else {
                     return;
-                }
-                glue.rank_pending = None;
-                if std::mem::take(&mut glue.rank_dirty) {
+                };
+                if outdated {
                     self.request_picker_ranking();
                     return;
                 }
@@ -196,17 +272,11 @@ impl Editor {
                         {
                             return;
                         }
-                        glue.ranked_query = Some(completion.ticket.key.query);
+                        glue.ranker.ranked(completion.ticket.key.query);
                     }
                     Outcome::Failed { failure, .. } => {
                         if failure.kind == strop_core::worker::FailureKind::Protocol {
-                            if let Some(query) = &glue.query {
-                                glue.query_highlights
-                                    .push(strop_picker::query::HighlightSpan {
-                                        range: query.content_range(),
-                                        role: strop_picker::query::Role::Error,
-                                    });
-                            }
+                            glue.field_query.mark_content_error();
                         }
                         glue.picker.error = Some(failure.message);
                         glue.deferred = None;
@@ -215,8 +285,7 @@ impl Editor {
                 }
             }
             RankingEvent::Stopped => {
-                glue.rank_alive = false;
-                if glue.rank_pending.take().is_some() {
+                if glue.ranker.stop() {
                     glue.picker.error = Some("picker ranking worker stopped".into());
                     glue.revoke(
                         &mut self.scheduler,

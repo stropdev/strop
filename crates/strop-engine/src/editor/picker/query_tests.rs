@@ -254,7 +254,7 @@ fn qualifier_edits_do_not_clear_ranked_results() {
         .unwrap()
         .unwrap();
     assert!(glue.picker.install_ranking(ranking));
-    glue.ranked_query = Some(String::new());
+    glue.ranker.ranked(String::new());
     // typing another qualifier leaves the needle unchanged
     glue.picker.input.set_text("language:rust path:src/");
     editor.request_picker_ranking();
@@ -285,8 +285,12 @@ fn boolean_queries_search_through_the_engine_surface() {
         picker.items.iter().map(|i| &i.text).collect::<Vec<_>>()
     );
     let glue = editor.picker.active.as_ref().unwrap();
-    assert!(glue.query.as_ref().unwrap().boolean.is_some());
-    assert_eq!(glue.status_row, "", "a default search draws no status row");
+    assert!(glue.field_query.parsed().unwrap().boolean.is_some());
+    assert_eq!(
+        glue.field_query.status_row(),
+        "",
+        "a default search draws no status row"
+    );
 }
 
 #[test]

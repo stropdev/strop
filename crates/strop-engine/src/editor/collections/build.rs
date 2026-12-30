@@ -146,7 +146,7 @@ impl Editor {
             self.world.message = "Ctrl-O collects search results, references or diagnostics".into();
             return;
         }
-        if glue.picker.streaming || glue.rank_pending.is_some() {
+        if glue.picker.streaming || glue.ranker.pending() {
             glue.deferred = Some(Deferred::Collect);
             self.world.message = "collecting when the list is complete…".into();
             return;

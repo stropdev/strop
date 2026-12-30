@@ -191,7 +191,7 @@ mod tests {
         e.open_picker(strop_picker::Listing::WorkspaceSymbols);
         e.wait_picker();
         super::super::query_tests::workspace_symbols::arm_workspace_reply(&mut e, dir.path());
-        let g = e.picker.active.as_ref().unwrap().wsymbols_generation;
+        let g = e.picker.active.as_ref().unwrap().workspace.generation();
         let symbol = |name: &str| ProtoSymbol {
             name: name.into(),
             container: String::new(),
@@ -224,7 +224,7 @@ mod tests {
         e.wait_picker();
         super::super::query_tests::workspace_symbols::arm_workspace_reply(&mut e, dir.path());
         let retired = g;
-        let g = e.picker.active.as_ref().unwrap().wsymbols_generation;
+        let g = e.picker.active.as_ref().unwrap().workspace.generation();
         assert_eq!(g, retired + 1, "the query change bumped the generation");
         // ProviderPartial(retired) landing late: the model rejects it.
         e.handle_lsp_event(LspEvent::WorkspaceSymbols {
