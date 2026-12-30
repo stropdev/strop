@@ -91,7 +91,7 @@ pub(super) fn render_results(
 /// An untouched Files or Search field: the list shows what to type.
 fn teaches(picker: &strop_picker::Picker) -> bool {
     picker.rows.is_empty()
-        && picker.input.text().is_empty()
+        && picker.inputs.search.text().is_empty()
         && matches!(
             picker.kind,
             strop_picker::Kind::Files | strop_picker::Kind::Search
@@ -117,7 +117,7 @@ fn empty_lines(t: &Tokens, picker: &strop_picker::Picker) -> Vec<Line<'static>> 
     if !picker.rows.is_empty() {
         return Vec::new();
     }
-    if picker.input.text().is_empty() {
+    if picker.inputs.search.text().is_empty() {
         let why = if picker.streaming {
             " loading…"
         } else if !picker.items.is_empty() {
@@ -147,7 +147,7 @@ fn empty_lines(t: &Tokens, picker: &strop_picker::Picker) -> Vec<Line<'static>> 
     };
     vec![
         Line::from(Span::styled(
-            format!(" No {noun} “{}”", picker.input.text()),
+            format!(" No {noun} “{}”", picker.inputs.search.text()),
             Style::default().fg(t.secondary),
         )),
         quiet(t, " edit query"),
@@ -180,7 +180,7 @@ impl<F: Fn(&strop_core::workspace::ResourceLocation) -> usize> Results<'_, F> {
         let active = slot.row == picker.selected;
         match (slot.part, grep) {
             (Part::Header, Some(location)) => {
-                let header = if picker.replacement_visible {
+                let header = if picker.inputs.replacement_visible {
                     with_header
                 } else {
                     file_header
@@ -196,7 +196,7 @@ impl<F: Fn(&strop_core::workspace::ResourceLocation) -> usize> Results<'_, F> {
             (Part::Row, Some(location)) => Some(search_row(
                 self.t,
                 item,
-                if picker.replacement_visible {
+                if picker.inputs.replacement_visible {
                     SearchMode::With(self.replacer)
                 } else {
                     SearchMode::Find
@@ -279,7 +279,7 @@ impl<F: Fn(&strop_core::workspace::ResourceLocation) -> usize> Results<'_, F> {
             &item.text,
             picker.open_row(item),
             picker.kind,
-            picker.input.text().is_empty(),
+            picker.inputs.search.text().is_empty(),
         )
         .with_git_mark(
             (picker.kind == strop_picker::Kind::Files)

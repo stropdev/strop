@@ -102,13 +102,18 @@ fn measure(bench: &Bench, drive: &mut Drive, name: &'static str, rows: usize) ->
 /// settled; returns its root and how long it took to write.
 pub(super) fn repository(bench: &Bench, fixture: &Fixture) -> io::Result<(PathBuf, Duration)> {
     let repo = fixture.dir.join("repo");
-    std::fs::create_dir_all(&repo)?;
+    fixture.files.create_dir_all(&repo)?;
     let generated = bench.now();
-    git(&repo, &["init", "-q", "-b", "main"], None)?;
-    git(&repo, &["fast-import", "--quiet"], Some(&tree(bench)))?;
-    git(&repo, &["reset", "-q", "--hard", "main"], None)?;
+    git(bench, &repo, &["init", "-q", "-b", "main"], None)?;
+    git(
+        bench,
+        &repo,
+        &["fast-import", "--quiet"],
+        Some(&tree(bench)),
+    )?;
+    git(bench, &repo, &["reset", "-q", "--hard", "main"], None)?;
     // a settled index, as a repository someone works in has
-    git(&repo, &["update-index", "-q", "--refresh"], None)?;
+    git(bench, &repo, &["update-index", "-q", "--refresh"], None)?;
     Ok((repo, generated.elapsed()))
 }
 
@@ -126,15 +131,15 @@ pub(super) fn open(bench: &Bench, repo: &Path) -> io::Result<Drive> {
 }
 
 pub(super) fn run(bench: &Bench) -> io::Result<()> {
-    let fixture = Fixture::new("status")?;
+    let fixture = Fixture::new(bench, "status")?;
     let (repo, generated) = repository(bench, &fixture)?;
     let mut drive = open(bench, &repo)?;
     let clean = measure(bench, &mut drive, "clean", 0)?;
     for n in 0..CHANGED {
         let file = repo.join(path(n * files(bench) / CHANGED));
-        let mut text = std::fs::read_to_string(&file)?;
+        let mut text = bench.caps.files.read_to_string(&file)?;
         text.push_str("one more line\n");
-        std::fs::write(&file, text)?;
+        bench.caps.files.write(&file, text)?;
     }
     let changed = measure(bench, &mut drive, "ten_changed", CHANGED)?;
 

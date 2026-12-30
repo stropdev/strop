@@ -176,11 +176,11 @@ impl Editor {
             Kind::Buffers => Listing::Files,
             _ => return,
         };
-        let query = glue.picker.input.text().to_owned();
+        let query = glue.picker.inputs.search.text().to_owned();
         self.open_picker(target);
         if !query.is_empty() {
             if let Some(glue) = &mut self.picker.active {
-                glue.picker.input.insert_str(&query);
+                glue.picker.inputs.search.insert_str(&query);
             }
             self.picker_input_changed();
         }

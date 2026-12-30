@@ -205,7 +205,11 @@ fn above_keys(area: CellRect) -> CellRect {
 pub fn prepare_picker(picker: &Picker, geometry: ViewGeometry) -> PreparedPicker {
     let area = above_keys(geometry.into());
     let mode = list_mode(picker);
-    let head_rows = if picker.replacement_visible { 3 } else { 2 };
+    let head_rows = if picker.inputs.replacement_visible {
+        3
+    } else {
+        2
+    };
     // V2-02 / V2-03 (#1190, #1191): Files, Buffers, and Search use a tonal
     // header (title/scope bar on surface + raised prompt well) without a wasted
     // hairline row unless a query error needs a diagnostic caret line.
@@ -215,7 +219,7 @@ pub fn prepare_picker(picker: &Picker, geometry: ViewGeometry) -> PreparedPicker
         3
     } else if picker.rows.is_empty() {
         // A filtered-out list also explains how to recover.
-        if picker.input.text().is_empty() {
+        if picker.inputs.search.text().is_empty() {
             1
         } else {
             2

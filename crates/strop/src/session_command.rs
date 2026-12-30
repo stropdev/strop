@@ -6,10 +6,10 @@ use std::{
     error::Error,
     io::{self, IsTerminal, Write},
     path::Path,
-    process::{Command, Stdio},
+    process::Stdio,
 };
 use strop_server::{
-    config::ThemeId, Bound, HostCaps, Listed, Probe, SessionDir, Startup, StopOutcome,
+    config::ThemeId, Bound, HostCaps, Listed, Probe, Programs, SessionDir, Startup, StopOutcome,
 };
 use tauten::cap::MonotonicClock;
 
@@ -21,7 +21,7 @@ pub(crate) fn run(
     bridge_log: Option<&Path>,
     caps: &HostCaps,
 ) -> Result<(), Box<dyn Error>> {
-    let dir = SessionDir::for_current_user(caps.env.runtime_dir.as_deref())?;
+    let dir = SessionDir::for_current_user(caps.env.runtime_dir.as_deref(), caps.files)?;
     match command {
         SessionCommand::Serve {
             name,
@@ -48,7 +48,13 @@ pub(crate) fn run(
             strop_server::serve_session(startup, bound, bridge_log.map(Path::to_path_buf))?;
         }
         SessionCommand::Attach { name, path } => {
-            let start = || spawn_server(&name, path.as_ref().and_then(|p| p.local_path()));
+            let start = || {
+                spawn_server(
+                    &caps.programs,
+                    &name,
+                    path.as_ref().and_then(|p| p.local_path()),
+                )
+            };
             if io::stdin().is_terminal() && io::stdout().is_terminal() {
                 let note = |note: &str| eprintln!("strop: {note}");
                 let stream = strop_server::connect_session(&dir, &name, start, note, caps.clock)?;
@@ -73,9 +79,9 @@ pub(crate) fn run(
 
 /// Start `strop session serve NAME [FILE]` with no terminal, in a process group of its own
 /// (a Ctrl-C at the attaching terminal does not reach it).
-fn spawn_server(name: &str, file: Option<&Path>) -> io::Result<()> {
+fn spawn_server(programs: &Programs, name: &str, file: Option<&Path>) -> io::Result<()> {
     use std::os::unix::process::CommandExt;
-    let mut server = Command::new(std::env::current_exe()?);
+    let mut server = programs.command(std::env::current_exe()?)?;
     server
         .args(["session", "serve", name])
         .args(file)

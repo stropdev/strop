@@ -66,8 +66,8 @@ pub(in crate::editor::picker) fn arm_workspace_reply(editor: &mut Editor, root: 
         .active
         .as_mut()
         .unwrap()
-        .wsources
-        .insert(server, (strop_lsp::PositionEncoding::Utf16, true));
+        .workspace
+        .admit(server, strop_lsp::PositionEncoding::Utf16);
 }
 
 #[test]
@@ -84,7 +84,13 @@ fn workspace_reply_cannot_claim_a_nested_or_same_basename_sibling_project() {
     editor.open_picker(strop_picker::Listing::WorkspaceSymbols);
     editor.wait_picker();
     arm_workspace_reply(&mut editor, &root.join("team-a/service"));
-    let generation = editor.picker.active.as_ref().unwrap().wsymbols_generation;
+    let generation = editor
+        .picker
+        .active
+        .as_ref()
+        .unwrap()
+        .workspace
+        .generation();
     let symbols = ["team-a/service", "team-a/service/nested", "team-b/service"].map(|child| {
         strop_lsp::ProtoSymbol {
             name: "semantic_render".into(),
@@ -174,7 +180,13 @@ fn warm_server_workspace_symbols_merge_dedup_and_supersede() {
     editor.wait_picker();
     arm_workspace_reply(&mut editor, dir.path());
     // The syntax tier listed both declarations; the live generation is 1.
-    let generation = editor.picker.active.as_ref().unwrap().wsymbols_generation;
+    let generation = editor
+        .picker
+        .active
+        .as_ref()
+        .unwrap()
+        .workspace
+        .generation();
     assert_eq!(generation, 1);
     let symbol = |name: &str, line: usize| ProtoSymbol {
         name: name.into(),
@@ -264,7 +276,13 @@ fn workspace_symbols_server_rows_are_filtered_like_syntax_rows() {
     }
     editor.paste_bracketed("parse");
     editor.wait_picker();
-    let generation = editor.picker.active.as_ref().unwrap().wsymbols_generation;
+    let generation = editor
+        .picker
+        .active
+        .as_ref()
+        .unwrap()
+        .workspace
+        .generation();
     {
         let picker = &editor.picker.active.as_ref().unwrap().picker;
         assert!(picker.error.is_none(), "{:?}", picker.error);
@@ -397,7 +415,8 @@ fn workspace_symbols_wire_probe_never_carries_qualifiers() {
         .as_mut()
         .unwrap()
         .picker
-        .input
+        .inputs
+        .search
         .set_text("kind:function");
     editor.picker_input_changed();
     assert_eq!(probes(), vec!["wrap", ""], "{:?}", probes());
@@ -461,7 +480,15 @@ fn workspace_symbols_field_edits_notify_exactly_once_per_completed_command() {
     editor.feed_text("dd");
     assert_eq!(probes().len(), 4, "dd notifies once");
     assert_eq!(
-        editor.picker.active.as_ref().unwrap().picker.input.text(),
+        editor
+            .picker
+            .active
+            .as_ref()
+            .unwrap()
+            .picker
+            .inputs
+            .search
+            .text(),
         ""
     );
 }
@@ -482,7 +509,13 @@ fn workspace_symbols_invalid_query_keeps_the_list_and_retires_replies() {
     assert_eq!(visible(&editor), vec!["St  lib.rs · :1"]);
     // An unknown value is an error (0109): the list stays as it was,
     // and in-flight LSP replies for the left-behind query are retired.
-    let generation = editor.picker.active.as_ref().unwrap().wsymbols_generation;
+    let generation = editor
+        .picker
+        .active
+        .as_ref()
+        .unwrap()
+        .workspace
+        .generation();
     editor.paste_bracketed(" kind:bogus");
     {
         let picker = &editor.picker.active.as_ref().unwrap().picker;
@@ -491,7 +524,13 @@ fn workspace_symbols_invalid_query_keeps_the_list_and_retires_replies() {
     }
     assert_eq!(visible(&editor), vec!["St  lib.rs · :1"], "the list stays");
     assert_eq!(
-        editor.picker.active.as_ref().unwrap().wsymbols_generation,
+        editor
+            .picker
+            .active
+            .as_ref()
+            .unwrap()
+            .workspace
+            .generation(),
         generation + 1,
         "in-flight replies for the previous query are retired"
     );

@@ -17,8 +17,8 @@ use crate::editor::Editor;
 const PEAK_OVER_SETTLED: f64 = 1.3;
 
 /// A `/proc/self/status` figure in MB (`VmRSS`, `VmHWM`).
-fn status_mb(field: &str) -> io::Result<f64> {
-    let status = std::fs::read_to_string("/proc/self/status")?;
+fn status_mb(bench: &Bench, field: &str) -> io::Result<f64> {
+    let status = bench.caps.files.read_to_string("/proc/self/status")?;
     let kilobytes = status
         .lines()
         .find_map(|line| line.strip_prefix(field)?.strip_prefix(':'))
@@ -28,18 +28,18 @@ fn status_mb(field: &str) -> io::Result<f64> {
 }
 
 pub(super) fn run(bench: &Bench) -> io::Result<()> {
-    let fixture = Fixture::new("open")?;
+    let fixture = Fixture::new(bench, "open")?;
     let path = fixture.write("big.log", &gen_source(1_600_000))?;
-    let size = std::fs::metadata(&path)?.len() as usize;
+    let size = bench.caps.files.metadata(&path)?.len() as usize;
     let mut drive = Drive::new(
         bench,
         Editor::new_in(Buffer::from_text(""), fixture.dir.clone()),
         120,
         40,
     )?;
-    let before = status_mb("VmRSS")?;
+    let before = status_mb(bench, "VmRSS")?;
     // the peak counts from here (Linux: "5" resets VmHWM to VmRSS)
-    std::fs::write("/proc/self/clear_refs", "5")?;
+    bench.caps.files.write("/proc/self/clear_refs", "5")?;
     let mut open = bench.op("open");
     let started = bench.now();
     drive
@@ -48,8 +48,8 @@ pub(super) fn run(bench: &Bench) -> io::Result<()> {
     drive.wait_until(SETTLE, |editor| editor.buf().len_bytes() == size)?;
     open.samples.push(started.elapsed());
     drive.settle(SETTLE)?;
-    let peak = status_mb("VmHWM")? - before;
-    let settled = status_mb("VmRSS")? - before;
+    let peak = status_mb(bench, "VmHWM")? - before;
+    let settled = status_mb(bench, "VmRSS")? - before;
     println!("open_100mb ({:.1} MB file)", size as f64 / 1e6);
     open.report();
     println!("  memory         peak={peak:>8.1} settled={settled:>8.1} MB over the empty editor");

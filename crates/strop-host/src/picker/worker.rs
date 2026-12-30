@@ -65,6 +65,7 @@ fn wait_wake_for<'a>(
     condvar.wait_for(&mut guard, timeout);
     guard
 }
+use crate::cap::{HostCaps, LocalFs};
 use strop_core::worker::{
     self, CancelHandle, CancelReason, CancelToken, Failure, FailureKind, Outcome, PreparedWork,
 };
@@ -116,8 +117,8 @@ struct Shared {
     cache: Arc<Mutex<crate::picker::cache::Caches>>,
 }
 
-impl Default for Shared {
-    fn default() -> Self {
+impl Shared {
+    fn new(files: LocalFs) -> Self {
         Self {
             state: WorkerMutex::new(State::default()),
             wake: WorkerCondvar::new(),
@@ -127,14 +128,14 @@ impl Default for Shared {
             closing: AtomicBool::new(false),
             stalled: AtomicBool::new(false),
             backlog: Arc::default(),
-            cache: Arc::default(),
+            cache: Arc::new(Mutex::new(crate::picker::cache::Caches::new(files))),
         }
     }
 }
 
 pub struct SourceWorker {
     shared: Arc<Shared>,
-    clock: MonotonicClock,
+    caps: HostCaps,
     thread: Option<JoinHandle<()>>,
     _watchdog: Option<JoinHandle<()>>,
 }
@@ -269,12 +270,13 @@ fn run_worker_loop(worker: Arc<Shared>) {
 }
 
 impl SourceWorker {
-    pub fn new(clock: MonotonicClock) -> Result<Self, Failure> {
-        Self::with_stall_timeout(STALL_TIMEOUT, clock)
+    pub fn new(caps: &HostCaps) -> Result<Self, Failure> {
+        Self::with_stall_timeout(STALL_TIMEOUT, caps)
     }
 
-    fn with_stall_timeout(stall_timeout: Duration, clock: MonotonicClock) -> Result<Self, Failure> {
-        let shared = Arc::new(Shared::default());
+    fn with_stall_timeout(stall_timeout: Duration, caps: &HostCaps) -> Result<Self, Failure> {
+        let clock = caps.clock;
+        let shared = Arc::new(Shared::new(caps.files));
         let worker = shared.clone();
         let thread = std::thread::Builder::new()
             .name("picker-source".into())
@@ -303,7 +305,7 @@ impl SourceWorker {
         };
         Ok(Self {
             shared,
-            clock,
+            caps: caps.clone(),
             thread: Some(thread),
             _watchdog: Some(watchdog),
         })
@@ -413,8 +415,9 @@ impl SourceWorker {
         policy: SelectionPolicy,
         sender: impl Into<SourceSink>,
     ) -> CancelHandle {
+        let files = self.caps.files;
         self.submit(sender, move |tx, token| {
-            crate::picker::jobs::run_files(root, query, policy, tx, token)
+            crate::picker::jobs::run_files(files, root, query, policy, tx, token)
         })
     }
 
@@ -446,7 +449,7 @@ impl SourceWorker {
         sender: impl Into<SourceSink>,
     ) -> CancelHandle {
         let cache = Arc::clone(&self.shared.cache);
-        let clock = self.clock;
+        let caps = self.caps.clone();
         self.submit(sender, move |tx, token| match &root.filesystem {
             Filesystem::Local => {
                 super::grep::run(query, policy, root.path, snapshots, cache, tx, token)
@@ -468,7 +471,11 @@ impl SourceWorker {
                         )
                     }
                 };
-                let link = super::remote::Link { host: &host, clock };
+                let link = super::remote::Link {
+                    host: &host,
+                    clock: caps.clock,
+                    programs: &caps.programs,
+                };
                 super::remote::run_search(query, policy, root, snapshots, link, &tx, token)
             }
         })
@@ -525,7 +532,7 @@ mod tests {
 
     #[test]
     fn only_the_latest_pending_request_runs_after_physical_work_drains() {
-        let mut worker = SourceWorker::new(crate::cap::mint_host_caps().clock).unwrap();
+        let mut worker = SourceWorker::new(&crate::cap::mint_host_caps()).unwrap();
         let (first_tx, first_rx) = channel();
         let (started, entered) = channel();
         let (release, released) = channel();
@@ -564,7 +571,7 @@ mod tests {
     fn a_stalled_source_recovers_after_physical_work_returns() {
         let mut worker = SourceWorker::with_stall_timeout(
             Duration::from_millis(20),
-            crate::cap::mint_host_caps().clock,
+            &crate::cap::mint_host_caps(),
         )
         .unwrap();
         let (first_tx, first_rx) = channel();
@@ -631,7 +638,7 @@ mod tests {
         // still proves the watchdog stays quiet.
         let mut worker = SourceWorker::with_stall_timeout(
             Duration::from_millis(200),
-            crate::cap::mint_host_caps().clock,
+            &crate::cap::mint_host_caps(),
         )
         .unwrap();
         let (source_tx, source_rx) = channel();
@@ -657,7 +664,7 @@ mod tests {
 
     #[test]
     fn shutdown_retires_pending_work_but_waits_for_the_running_owner() {
-        let mut worker = SourceWorker::new(crate::cap::mint_host_caps().clock).unwrap();
+        let mut worker = SourceWorker::new(&crate::cap::mint_host_caps()).unwrap();
         let (first_tx, first_rx) = channel();
         let (started, entered) = channel();
         let (release, released) = channel();
@@ -701,14 +708,14 @@ mod loom_tests {
         let mut builder = loom::model::Builder::new();
         builder.preemption_bound = Some(2);
         builder.check(|| {
-            let shared = Arc::new(Shared::default());
+            let shared = Arc::new(Shared::new(caps.files));
             let worker_thread = {
                 let shared = shared.clone();
                 loom::thread::spawn(move || run_worker_loop(shared))
             };
             let handle = SourceWorker {
                 shared: shared.clone(),
-                clock: crate::cap::mint_host_caps().clock,
+                caps: crate::cap::mint_host_caps(),
                 thread: None,
                 _watchdog: None,
             };

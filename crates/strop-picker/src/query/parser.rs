@@ -85,24 +85,49 @@ pub enum QueryState {
     Invalid,
 }
 
+/// One qualifier's values: a row of any kept value stays (all rows when
+/// none is kept), a row of any excluded value goes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Facet<T> {
+    pub kept: Vec<T>,
+    pub excluded: Vec<T>,
+}
+
+impl<T> Default for Facet<T> {
+    fn default() -> Self {
+        Self {
+            kept: Vec::new(),
+            excluded: Vec::new(),
+        }
+    }
+}
+
+impl<T> Facet<T> {
+    pub fn is_empty(&self) -> bool {
+        self.kept.is_empty() && self.excluded.is_empty()
+    }
+
+    /// A qualifier's value goes on the list its negation names.
+    fn route(&mut self, negated: bool, value: T) {
+        if negated {
+            self.excluded.push(value);
+        } else {
+            self.kept.push(value);
+        }
+    }
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct SearchQuery {
     pub source: String,
-    pub languages: Vec<&'static str>,
-    pub paths: Vec<String>,
+    pub languages: Facet<&'static str>,
+    pub paths: Facet<String>,
     /// Fuzzy subsequence scope over the full workspace-relative path.
-    pub fuzzy_paths: Vec<String>,
-    pub exclude_fuzzy_paths: Vec<String>,
-    pub globs: Vec<String>,
-    pub exclude_languages: Vec<&'static str>,
-    pub exclude_paths: Vec<String>,
-    pub exclude_globs: Vec<String>,
-    /// `kind:` values: a row of any of them is kept.
-    pub kinds: Vec<&'static KindSpec>,
-    /// `-kind:` values: a row of any of them is dropped.
-    pub exclude_kinds: Vec<&'static KindSpec>,
-    pub repos: Vec<String>,
-    pub exclude_repos: Vec<String>,
+    pub fuzzy_paths: Facet<String>,
+    pub globs: Facet<String>,
+    /// `kind:` values.
+    pub kinds: Facet<&'static KindSpec>,
+    pub repos: Facet<String>,
     /// None = session default; Some = this query's explicit override.
     pub hidden: Option<bool>,
     pub ignored: Option<bool>,
@@ -132,13 +157,9 @@ impl SearchQuery {
 
     pub fn same_scope(&self, other: &Self) -> bool {
         self.languages == other.languages
-            && self.exclude_languages == other.exclude_languages
             && self.paths == other.paths
             && self.fuzzy_paths == other.fuzzy_paths
-            && self.exclude_fuzzy_paths == other.exclude_fuzzy_paths
-            && self.exclude_paths == other.exclude_paths
             && self.globs == other.globs
-            && self.exclude_globs == other.exclude_globs
             && self.hidden == other.hidden
             && self.ignored == other.ignored
             && self.case_mode() == other.case_mode()
@@ -349,48 +370,27 @@ impl SearchQuery {
             return;
         }
         let applied = match field {
-            Field::Language => language(
-                &mut self.languages,
-                &mut self.exclude_languages,
-                negated,
-                value,
-            ),
+            Field::Language => language(&mut self.languages, negated, value),
             Field::Path => {
-                route(
-                    &mut self.paths,
-                    &mut self.exclude_paths,
-                    negated,
-                    value.into(),
-                );
+                self.paths.route(negated, value.into());
                 Ok(())
             }
             Field::FuzzyPath => {
-                let (kept, excluded) = (&mut self.fuzzy_paths, &mut self.exclude_fuzzy_paths);
-                route(kept, excluded, negated, value.into());
+                self.fuzzy_paths.route(negated, value.into());
                 Ok(())
             }
             Field::Glob => {
-                route(
-                    &mut self.globs,
-                    &mut self.exclude_globs,
-                    negated,
-                    value.into(),
-                );
+                self.globs.route(negated, value.into());
                 Ok(())
             }
             Field::Kind => {
                 if let Some(spec) = self.kind_value(value, range) {
-                    route(&mut self.kinds, &mut self.exclude_kinds, negated, spec);
+                    self.kinds.route(negated, spec);
                 }
                 Ok(())
             }
             Field::Repo => {
-                route(
-                    &mut self.repos,
-                    &mut self.exclude_repos,
-                    negated,
-                    value.into(),
-                );
+                self.repos.route(negated, value.into());
                 Ok(())
             }
             Field::Hidden => visibility(&mut self.hidden, key, value),
@@ -440,34 +440,20 @@ impl SearchQuery {
 /// Why a qualifier's value was refused: the message and what to type.
 type Refusal = (String, Option<String>);
 
-/// A qualifier's value goes on the kept or the excluded list.
-fn route<T>(kept: &mut Vec<T>, excluded: &mut Vec<T>, negated: bool, value: T) {
-    if negated {
-        excluded.push(value);
-    } else {
-        kept.push(value);
-    }
-}
-
 /// Set an option given once; false when an earlier one said otherwise.
 fn agrees<T: Copy + PartialEq>(slot: &mut Option<T>, value: T) -> bool {
     *slot.get_or_insert(value) == value
 }
 
 /// `language:`.
-fn language(
-    kept: &mut Vec<&'static str>,
-    excluded: &mut Vec<&'static str>,
-    negated: bool,
-    value: &str,
-) -> Result<(), Refusal> {
+fn language(facet: &mut Facet<&'static str>, negated: bool, value: &str) -> Result<(), Refusal> {
     let Some(language) = languages::language_named(value) else {
         return Err((
             format!("unknown language: {value}"),
             closest_language(value).map(|lang| format!("did you mean language:{lang}?")),
         ));
     };
-    route(kept, excluded, negated, language.name);
+    facet.route(negated, language.name);
     Ok(())
 }
 

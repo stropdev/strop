@@ -438,7 +438,8 @@ fn directory_with_a_stale_lock(root: &Path, with_child: bool) -> std::path::Path
     let directory = root.join("dir");
     std::fs::create_dir(&directory).unwrap();
     // A crash left the lock file behind: the lock is closed without being released.
-    let parent = crate::fs::guard::Parent::open(&directory).unwrap();
+    let parent =
+        crate::fs::guard::Parent::open(crate::cap::mint_host_caps().files, &directory).unwrap();
     drop(crate::fs::guard::NameLock::acquire(&parent, std::ffi::OsStr::new("old-child")).unwrap());
     if with_child {
         std::fs::write(directory.join("child"), "safe\n").unwrap();
@@ -1063,7 +1064,9 @@ fn a_prepared_step_is_not_run_by_another_session() {
 }
 
 fn hold(path: &Path) -> crate::fs::guard::NameLock {
-    let parent = crate::fs::guard::Parent::open(path.parent().unwrap()).unwrap();
+    let parent =
+        crate::fs::guard::Parent::open(crate::cap::mint_host_caps().files, path.parent().unwrap())
+            .unwrap();
     crate::fs::guard::NameLock::acquire(&parent, path.file_name().unwrap()).unwrap()
 }
 
@@ -1236,7 +1239,9 @@ fn copying_out_of_the_native_trash_coordinates_in_the_trash_root_not_in_the_file
         );
         // A managed source is serialised in the Trash root under its whole path: another
         // participant holding that name there keeps the copy out.
-        let parent = crate::fs::guard::Parent::open(&trash_root).unwrap();
+        let parent =
+            crate::fs::guard::Parent::open(crate::cap::mint_host_caps().files, &trash_root)
+                .unwrap();
         let held = crate::fs::guard::NameLock::acquire(&parent, recovery.path.as_os_str()).unwrap();
         let outcome = local::execute(&copy, None, &[], context, &token);
         let StepOutcome::Refused(failure) = &outcome else {

@@ -21,7 +21,7 @@ pub(super) fn selected(editor: &mut Editor) {
         return;
     };
     let picker = &glue.picker;
-    if glue.rank_pending.is_some() || picker.error.is_some() || glue.query_diagnosed() {
+    if glue.ranker.pending() || picker.error.is_some() || glue.field_query.diagnosed() {
         return;
     }
     let Some(item) = picker.current() else { return };
@@ -100,7 +100,7 @@ pub(super) fn selected(editor: &mut Editor) {
         return;
     };
     let mut fresh = Picker::new(kind, Vec::new(), false);
-    fresh.input = std::mem::take(&mut glue.picker.input);
+    fresh.inputs.search = std::mem::take(&mut glue.picker.inputs.search);
     if kind == Kind::Buffers {
         editor.populate_open(&mut fresh, &editor.current_workspace_root());
     }

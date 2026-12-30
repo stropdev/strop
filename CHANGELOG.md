@@ -6,7 +6,7 @@ Earlier releases cite designs by number; find the original decision and its deli
 
 ### Changed
 
-- **Tauten's paved path** ([#1198](https://github.com/stropdev/strop/issues/1198)). Clocks and the environment are read through capabilities made once at startup, and every function is within the complexity limit (98 were over it).
+- **Tauten's paved path** ([#1198](https://github.com/stropdev/strop/issues/1198)). Clocks, files, processes and the environment are reached only through handles made once at startup: tauten 2.3 finds no ambient access left, and new access fails the build gate. Every function is within the complexity limit (98 were over it).
 
 ### Fixed
 

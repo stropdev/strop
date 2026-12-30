@@ -81,7 +81,7 @@ fn spawn_search(
     snapshots: Vec<SourceSnapshot>,
     tx: Sender<PickerMsg>,
 ) -> (SourceWorker, CancelHandle) {
-    let worker = SourceWorker::new(crate::cap::mint_host_caps().clock).unwrap();
+    let worker = SourceWorker::new(&crate::cap::mint_host_caps()).unwrap();
     let request = worker.search(
         std::sync::Arc::new(crate::picker::testing::parse_search(query)),
         SelectionPolicy {
@@ -291,7 +291,7 @@ fn non_utf8_symbol_jumps_and_dirty_kind_search_keep_distinct_native_targets() {
     std::fs::write(&function, "fn needle() {}\n").unwrap();
     std::fs::write(&structure, "struct needle;\n").unwrap();
 
-    let worker = SourceWorker::new(crate::cap::mint_host_caps().clock).unwrap();
+    let worker = SourceWorker::new(&crate::cap::mint_host_caps()).unwrap();
     let (tx, rx) = channel();
     let _request = worker.workspace_symbols(
         root.to_owned(),
@@ -433,7 +433,7 @@ fn cancelling_a_running_search_settles_exactly_once_with_no_late_rows() {
 fn a_superseded_generation_never_publishes() {
     let directory = mixed_fixture();
     let root = directory.path();
-    let worker = SourceWorker::new(crate::cap::mint_host_caps().clock).unwrap();
+    let worker = SourceWorker::new(&crate::cap::mint_host_caps()).unwrap();
     let policy = || SelectionPolicy {
         hidden: true,
         respect_ignore: true,
@@ -636,7 +636,7 @@ fn workspace_symbol_texts(
 fn unchanged_scope_is_reused_not_rescanned() {
     let fixture = mixed_fixture();
     let root = fixture.path();
-    let worker = SourceWorker::new(crate::cap::mint_host_caps().clock).unwrap();
+    let worker = SourceWorker::new(&crate::cap::mint_host_caps()).unwrap();
     worker.set_watching(root, true);
     let first = workspace_symbol_texts(&worker, root, "parser");
     let stats = worker.scan_stats(root).expect("a settled scan");
@@ -667,7 +667,7 @@ fn unchanged_scope_is_reused_not_rescanned() {
 fn a_hinted_write_rescans_only_the_invalidated_file() {
     let fixture = mixed_fixture();
     let root = fixture.path();
-    let worker = SourceWorker::new(crate::cap::mint_host_caps().clock).unwrap();
+    let worker = SourceWorker::new(&crate::cap::mint_host_caps()).unwrap();
     worker.set_watching(root, true);
     let named = |rows: &[String]| {
         rows.iter()
@@ -716,7 +716,7 @@ fn a_hinted_write_rescans_only_the_invalidated_file() {
 fn a_missed_hint_self_heals_by_observation() {
     let fixture = mixed_fixture();
     let root = fixture.path();
-    let worker = SourceWorker::new(crate::cap::mint_host_caps().clock).unwrap();
+    let worker = SourceWorker::new(&crate::cap::mint_host_caps()).unwrap();
     worker.set_watching(root, true);
     let named = |rows: &[String]| {
         rows.iter()
@@ -749,7 +749,7 @@ fn a_missed_hint_self_heals_by_observation() {
 fn overflow_forces_a_full_rescan() {
     let fixture = mixed_fixture();
     let root = fixture.path();
-    let worker = SourceWorker::new(crate::cap::mint_host_caps().clock).unwrap();
+    let worker = SourceWorker::new(&crate::cap::mint_host_caps()).unwrap();
     worker.set_watching(root, true);
     workspace_symbol_texts(&worker, root, "parser");
     worker.invalidate(root, &[], true);
@@ -777,7 +777,7 @@ fn overflow_forces_a_full_rescan() {
 fn without_coverage_every_search_scans_fresh() {
     let fixture = mixed_fixture();
     let root = fixture.path();
-    let worker = SourceWorker::new(crate::cap::mint_host_caps().clock).unwrap();
+    let worker = SourceWorker::new(&crate::cap::mint_host_caps()).unwrap();
     workspace_symbol_texts(&worker, root, "parser");
     let stats = worker.scan_stats(root).unwrap();
     assert!(stats.full);

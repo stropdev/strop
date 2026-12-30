@@ -4,7 +4,7 @@
 use super::Bench;
 use std::io::{self, BufReader, Read, Write};
 use std::path::Path;
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Stdio};
 use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
@@ -109,10 +109,13 @@ impl RelayedPeer {
         args: &[&str],
         link: Link,
     ) -> io::Result<Self> {
-        std::fs::create_dir_all(home)?;
+        bench.caps.files.create_dir_all(home)?;
         let bin = super::felt::binary(bench)?;
         let clock = bench.caps.clock;
-        let mut child = Command::new(bin)
+        let mut child = bench
+            .caps
+            .programs
+            .command(bin)?
             .arg("--ui-stdio")
             .args(args)
             .current_dir(dir)
@@ -425,7 +428,7 @@ fn measure_link(bench: &Bench, dir: &Path, idx: usize, link: Link) -> io::Result
 }
 
 pub(super) fn run(bench: &Bench) -> io::Result<()> {
-    let fixture = Fixture::new("bridge_link")?;
+    let fixture = Fixture::new(bench, "bridge_link")?;
     fixture.write("src.rs", &gen_source(if bench.smoke { 120 } else { 400 }))?;
     measure_frame_sizes(bench, &fixture.dir)?;
     let links = if bench.smoke { &LINKS[..1] } else { &LINKS[..] };

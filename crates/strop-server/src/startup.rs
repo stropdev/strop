@@ -79,7 +79,7 @@ impl Startup {
             &self.caps,
         )?;
         let editor = &mut initial.editor;
-        let (configuration, error) = config::load(&self.caps.env);
+        let (configuration, error) = config::load(&self.caps);
         editor.set_theme(self.theme.unwrap_or(configuration.theme));
         editor.set_config(configuration);
         editor.reresolve_indents();
@@ -150,7 +150,7 @@ fn initial_editor(
     caps: &HostCaps,
 ) -> io::Result<Initial> {
     let local = location.and_then(FileLocation::local_path);
-    let directory = local.filter(|path| path.is_dir());
+    let directory = local.filter(|path| caps.files.is_dir(path));
     if directory.is_some() && location.is_some_and(|location| location.line.is_some()) {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
@@ -185,7 +185,9 @@ fn initial_editor(
         buffer.set_readonly(strop_core::ReadonlyReason::Command);
     }
     let mut editor = editor_in_process_cwd(buffer, caps);
-    editor.set_clipboard_source(Box::new(system_clipboard::SystemClipboard));
+    editor.set_clipboard_source(Box::new(system_clipboard::SystemClipboard(
+        caps.programs.clone(),
+    )));
     let open = startup_open(location, readonly, directory.map(|_| editor.cwd()));
     Ok(Initial {
         editor,
@@ -208,7 +210,7 @@ pub(crate) fn editor_in_process_cwd(buffer: Buffer, caps: &HostCaps) -> editor::
     });
     // Remote OpenSSH/SFTP transport lives in `strop-remote` behind `RemotePort` (#1177).
     editor.set_remote_port(
-        strop_remote::RemoteClient::new(caps.env.runtime_dir.as_deref()).into_port(),
+        strop_remote::RemoteClient::new(caps.env.runtime_dir.as_deref(), caps).into_port(),
     );
     editor
 }

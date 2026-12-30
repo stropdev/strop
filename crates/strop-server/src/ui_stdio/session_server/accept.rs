@@ -21,6 +21,7 @@ use std::{
     time::Duration,
 };
 use strop_bridge::{wirelog::WireLog, Capability};
+use strop_host::cap::LocalFs;
 
 /// How long a peer may take to send its `Hello`.
 const HELLO_WAIT: Duration = Duration::from_secs(10);
@@ -29,6 +30,7 @@ const MAX_LINE: u64 = 64;
 
 /// The sockets of one running session. Dropping it removes both files.
 pub struct Bound {
+    files: LocalFs,
     name: String,
     sock: PathBuf,
     ctl: PathBuf,
@@ -53,10 +55,11 @@ impl Bound {
     /// both files are removed and `removed_stale` says so (never silently reused). One that
     /// answers is a running session, and the error is `AlreadyRunning`.
     pub fn bind(dir: &SessionDir, name: &str) -> io::Result<Self> {
+        let files = dir.files();
         let sock = dir.socket(name)?;
         let ctl = dir.control(name)?;
         let mut removed_stale = false;
-        if ctl.exists() || sock.exists() {
+        if files.exists(&ctl) || files.exists(&sock) {
             match UnixStream::connect(&ctl) {
                 Ok(_) => {
                     return Err(io::Error::new(
@@ -65,8 +68,8 @@ impl Bound {
                     ))
                 }
                 Err(e) if is_dead(&e) => {
-                    remove(&sock)?;
-                    remove(&ctl)?;
+                    remove(files, &sock)?;
+                    remove(files, &ctl)?;
                     removed_stale = true;
                 }
                 Err(e) => return Err(e),
@@ -77,14 +80,15 @@ impl Bound {
         let bridge = match UnixListener::bind(&sock) {
             Ok(bridge) => bridge,
             Err(e) => {
-                remove(&ctl)?;
+                remove(files, &ctl)?;
                 return Err(e);
             }
         };
         for path in [&sock, &ctl] {
-            fs::set_permissions(path, fs::Permissions::from_mode(0o600))?;
+            files.set_permissions(path, fs::Permissions::from_mode(0o600))?;
         }
         Ok(Self {
+            files,
             name: name.to_owned(),
             sock,
             ctl,
@@ -118,9 +122,10 @@ impl Bound {
             stopping.clone(),
             notify.clone(),
         );
+        let files = self.files;
         let bridge_thread = super::super::seam::Builder::new()
             .name("strop-session-accept".into())
-            .spawn(move || accept_bridge(&bridge, &base, &n, log_base.as_deref(), &flag))?;
+            .spawn(move || accept_bridge(files, &bridge, &base, &n, log_base.as_deref(), &flag))?;
         let control_stopping = stopping.clone();
         let control_thread = match super::super::seam::Builder::new()
             .name("strop-session-control".into())
@@ -145,7 +150,7 @@ impl Bound {
         stopping.store(true, Ordering::SeqCst);
         for path in [&self.sock, &self.ctl] {
             drop(UnixStream::connect(path));
-            drop(remove(path));
+            drop(remove(self.files, path));
         }
     }
 }
@@ -177,14 +182,15 @@ fn is_dead(error: &io::Error) -> bool {
         io::ErrorKind::ConnectionRefused | io::ErrorKind::NotFound
     )
 }
-fn remove(path: &Path) -> io::Result<()> {
-    match fs::remove_file(path) {
+fn remove(files: LocalFs, path: &Path) -> io::Result<()> {
+    match files.remove_file(path) {
         Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
         _ => Ok(()),
     }
 }
 
 fn accept_bridge(
+    files: LocalFs,
     listener: &UnixListener,
     notify: &Notifier,
     count: &AtomicU64,
@@ -197,7 +203,7 @@ fn accept_bridge(
         }
         let Ok(stream) = stream else { continue };
         let number = count.fetch_add(1, Ordering::SeqCst).saturating_add(1);
-        let log = log_for(log_base, number);
+        let log = log_for(files, log_base, number);
         let notify = notify.clone();
         // A thread of its own: a peer that never sends its `Hello` holds nobody up.
         let spawned = super::super::seam::Builder::new()
@@ -213,13 +219,15 @@ fn accept_bridge(
 
 /// The wire log of connection `number`: `BASE.1`, `BASE.2`, ... (one log per connection, each
 /// a behaviour of `models/Bridge.tla`).
-fn log_for(base: Option<&Path>, number: u64) -> WireLog {
+fn log_for(files: LocalFs, base: Option<&Path>, number: u64) -> WireLog {
     let Some(base) = base else {
         return WireLog::off();
     };
     let mut name = base.as_os_str().to_owned();
     name.push(format!(".{number}"));
-    fs::File::create(PathBuf::from(name)).map_or_else(|_| WireLog::off(), WireLog::to_writer)
+    files
+        .create(PathBuf::from(name))
+        .map_or_else(|_| WireLog::off(), WireLog::to_writer)
 }
 
 /// The handshake of this spec, unchanged (`DETACH` rule 1). A refusal sends its one `Bye` and

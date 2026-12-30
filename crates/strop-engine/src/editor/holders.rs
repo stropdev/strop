@@ -85,10 +85,13 @@ pub(super) fn remap(
         // moved here
         world:
             crate::world::World {
-                panes,
-                tabs,
+                windows:
+                    crate::world::tabs::Windows {
+                        panes,
+                        tabs,
+                        active_pane: _,
+                    },
                 docs,
-                active_pane: _,
                 mru: _,
                 cwd: _,
                 workspaces: _,
@@ -331,7 +334,7 @@ mod tests {
             )
         };
         let jumps = |editor: &Editor| -> Vec<usize> {
-            editor.world.panes[0]
+            editor.world.windows.panes[0]
                 .jumps
                 .entries
                 .iter()

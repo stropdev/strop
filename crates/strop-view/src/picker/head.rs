@@ -73,7 +73,7 @@ fn title(frame: &mut Frame, t: &Tokens, glue: &PickerView<'_>, area: Rect, docke
             },
         );
     } else if room > 3 {
-        let shown_title = if p.kind == Kind::Search && p.replacement_visible {
+        let shown_title = if p.kind == Kind::Search && p.inputs.replacement_visible {
             "replace"
         } else {
             title
@@ -131,7 +131,7 @@ fn well_hint(glue: &PickerView<'_>) -> Option<String> {
     let p = glue.picker;
     match p.kind {
         Kind::Files => {
-            if p.input.text().is_empty() {
+            if p.inputs.search.text().is_empty() {
                 Some("language:rs  path:src/  -path:test".to_owned())
             } else {
                 let active_filters = glue
@@ -148,7 +148,7 @@ fn well_hint(glue: &PickerView<'_>) -> Option<String> {
                 }
             }
         }
-        Kind::Buffers if p.input.text().is_empty() => Some("tab all files".to_owned()),
+        Kind::Buffers if p.inputs.search.text().is_empty() => Some("tab all files".to_owned()),
         _ => None,
     }
 }
@@ -157,7 +157,7 @@ fn tint_well_caret(t: &Tokens, p: &strop_picker::Picker, line: &mut Line<'_>) {
     let Some(first) = line.spans.first_mut() else {
         return;
     };
-    let caret_style = if p.input_normal() {
+    let caret_style = if p.inputs.normal() {
         Style::default().fg(t.muted).add_modifier(Modifier::BOLD)
     } else {
         t.here(AccentRole::Caret).add_modifier(Modifier::BOLD)
@@ -271,7 +271,7 @@ fn render_rule(
             area,
         );
     } else if !matches!(p.kind, Kind::Files | Kind::Buffers | Kind::Search)
-        && p.input.text().is_empty()
+        && p.inputs.search.text().is_empty()
         && !p.rows.is_empty()
         && !p.kind.schema().is_plain()
     {
@@ -326,7 +326,7 @@ fn field_label(p: &strop_picker::Picker, glyph: &str, with: bool, focused: bool)
     let lead = if focused { glyph } else { " " };
     if with {
         format!("{lead} With ")
-    } else if p.replacement_visible {
+    } else if p.inputs.replacement_visible {
         format!("{lead} Find ")
     } else if p.kind == Kind::Search {
         format!("{lead} Find")
@@ -367,15 +367,19 @@ impl Form<'_, '_> {
     fn row(&self, frame: &mut Frame, row: u16, placed: &mut Option<(u16, u16)>) -> PromptRow {
         let (t, glue, fields) = (self.t, self.glue, self.area);
         let p = glue.picker;
-        let with_active = p.replacement_visible && p.field == Field::Replace;
-        let both = p.replacement_visible && fields.height > 1;
-        let glyph = if p.input_normal() { "▮" } else { "❯" };
+        let with_active = p.inputs.replacement_visible && p.inputs.focus == Field::Replace;
+        let both = p.inputs.replacement_visible && fields.height > 1;
+        let glyph = if p.inputs.normal() { "▮" } else { "❯" };
         let inset = u16::from(fields.width > 1);
         let width = fields.width.saturating_sub(inset);
         let with = if both { row == 1 } else { with_active };
         let focused = with == with_active;
         let label = field_label(p, glyph, with, focused);
-        let input = if with { &p.replace_input } else { &p.input };
+        let input = if with {
+            &p.inputs.replace
+        } else {
+            &p.inputs.search
+        };
         let ink = FieldInk {
             literal: Style::default().fg(t.text),
             highlights: if with { &[] } else { glue.query_highlights },

@@ -414,9 +414,10 @@ impl Session {
         let jumps = restore_jumps(&self.jumps, &self.buffers, &ids, &editor.world.docs);
         for pane in editor
             .world
+            .windows
             .panes
             .iter_mut()
-            .chain(editor.world.tabs.panes_mut())
+            .chain(editor.world.windows.tabs.panes_mut())
         {
             pane.jumps = Default::default();
             pane.seen.clear();

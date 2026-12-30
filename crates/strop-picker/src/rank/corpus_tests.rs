@@ -32,7 +32,7 @@ pub(super) fn corpus() -> Vec<Item> {
 fn finder(query: &str, priors: &[&str]) -> Picker {
     let mut picker = Picker::new(Kind::Files, corpus(), false);
     picker.priors = Priors::new(None, [], priors.iter().map(std::path::PathBuf::from));
-    picker.paste(query);
+    picker.inputs.paste(query);
     let ranking = rank(&picker.filter_request(), || false).unwrap().unwrap();
     assert!(picker.install_ranking(ranking));
     picker

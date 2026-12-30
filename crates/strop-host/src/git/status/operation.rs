@@ -1,6 +1,7 @@
 //! Operation labels belong to the status job, not the renderer. Use the
 //! worktree's own Git directory, including for linked worktrees.
 
+use crate::cap::LocalFs;
 use std::path::Path;
 
 use git2::{Oid, RepositoryState};
@@ -17,7 +18,7 @@ impl Repo {
         // rebase even when the current step has its own operation files.
         let (operation, theirs) = match self.inner.state() {
             RepositoryState::Merge => {
-                let heads = state_text(&self.git_dir().join("MERGE_HEAD"))?;
+                let heads = state_text(self.caps.files, &self.git_dir().join("MERGE_HEAD"))?;
                 let sources = heads
                     .split('\n')
                     .map(|id| self.tip_label(id))
@@ -50,14 +51,14 @@ impl Repo {
 
     fn rebase(&self, directory: &str) -> Result<InProgress, GitError> {
         let dir = self.git_dir().join(directory);
-        let source = state_text(&dir.join("head-name"))?;
+        let source = state_text(self.caps.files, &dir.join("head-name"))?;
         let theirs = match source.strip_prefix("refs/heads/") {
             Some(branch) if git2::Reference::is_valid_name(&source) => branch.to_owned(),
             _ => self.commit_label(&dir.join("orig-head"))?,
         };
         Ok(InProgress {
             operation: Operation::Rebase,
-            ours: self.tip_label(&state_text(&dir.join("onto"))?)?,
+            ours: self.tip_label(&state_text(self.caps.files, &dir.join("onto"))?)?,
             theirs,
         })
     }
@@ -71,7 +72,7 @@ impl Repo {
 
     fn commit_label(&self, path: &Path) -> Result<String, GitError> {
         Ok(self
-            .state_oid(&state_text(path)?)
+            .state_oid(&state_text(self.caps.files, path)?)
             .map_or_else(|| UNKNOWN.to_owned(), short_id))
     }
 
@@ -109,8 +110,8 @@ fn short_id(oid: Oid) -> String {
 
 /// Missing or non-UTF-8 metadata cannot name a side. Let the operation
 /// use its fallback rather than inventing a branch with replacement bytes.
-fn state_text(path: &Path) -> Result<String, GitError> {
-    let mut text = regular_file(path)?
+fn state_text(files: LocalFs, path: &Path) -> Result<String, GitError> {
+    let mut text = regular_file(files, path)?
         .and_then(|bytes| String::from_utf8(bytes).ok())
         .unwrap_or_default();
     if text.ends_with('\n') {

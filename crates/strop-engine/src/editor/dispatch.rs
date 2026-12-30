@@ -476,7 +476,15 @@ mod tests {
             .unwrap();
         editor.feed_text("host");
         assert_eq!(
-            editor.picker.active.as_ref().unwrap().picker.input.text(),
+            editor
+                .picker
+                .active
+                .as_ref()
+                .unwrap()
+                .picker
+                .inputs
+                .search
+                .text(),
             "host"
         );
     }

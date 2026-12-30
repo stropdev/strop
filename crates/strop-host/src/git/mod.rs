@@ -64,18 +64,41 @@ mod tests {
         (dir, repo, file)
     }
 
+    /// What the gutter computes for `path` while the buffer holds `text`,
+    /// read the way the engine reads it: unstaged, staged, untracked.
+    pub(crate) fn edges(
+        repo: &Repo,
+        path: &Path,
+        text: &str,
+    ) -> Result<(Vec<Hunk>, Vec<Hunk>, bool), GitError> {
+        let rel = repo.rel_path(path)?;
+        let head = head_content(repo, path);
+        let index = index_content(repo, path);
+        crate::git::repo::gutter_from_contents(head.as_deref(), index.as_deref(), text, &rel)
+    }
+
+    pub(crate) fn head_content(repo: &Repo, path: &Path) -> Option<String> {
+        let id = repo.head_blob(&repo.rel_path(path).ok()?).ok()??;
+        repo.blob_text(id, "HEAD").ok()
+    }
+
+    pub(crate) fn index_content(repo: &Repo, path: &Path) -> Option<String> {
+        let id = repo.read_index().ok()?.blob(&repo.rel_path(path).ok()?)?;
+        repo.blob_text(id, "index").ok()
+    }
+
     #[test]
     fn clean_buffer_has_no_hunks() {
         let (_d, repo, path) = fixture();
-        let content = repo.head_content(&path).unwrap();
-        assert!(repo.hunks(&path, &content).unwrap().is_empty());
+        let content = head_content(&repo, &path).unwrap();
+        assert!(edges(&repo, &path, &content).unwrap().0.is_empty());
     }
 
     #[test]
     fn change_and_add_and_delete() {
         let (_d, repo, path) = fixture();
         let edited = "fn a() {}\nfn b2() {}\nfn c() {}\nfn d() {}\n";
-        let hunks = repo.hunks(&path, edited).unwrap();
+        let hunks = edges(&repo, &path, edited).unwrap().0;
         assert_eq!(hunks.len(), 1);
         assert_eq!(hunks[0].kind, HunkKind::Change);
         // one hunk, two runs: b -> b2 is a change, d is an addition
@@ -92,7 +115,7 @@ mod tests {
     fn line_numbers_track_both_sides() {
         let (_d, repo, path) = fixture();
         let edited = "fn a() {}\nfn b2() {}\nfn c() {}\nfn d() {}\n";
-        let hunks = repo.hunks(&path, edited).unwrap();
+        let hunks = edges(&repo, &path, edited).unwrap().0;
         assert_eq!(hunks.len(), 1);
         let h = &hunks[0];
         let ctx = h
@@ -123,7 +146,7 @@ mod tests {
     fn pure_delete_marks_following_line() {
         let (_d, repo, path) = fixture();
         let edited = "fn a() {}\nfn c() {}\n";
-        let hunks = repo.hunks(&path, edited).unwrap();
+        let hunks = edges(&repo, &path, edited).unwrap().0;
         assert_eq!(hunks.len(), 1);
         assert_eq!(hunks[0].kind, HunkKind::Delete);
         // the gap sits before 0-based new line 1, the line after it
@@ -134,7 +157,7 @@ mod tests {
     fn stage_hunk_applies_to_index() {
         let (_d, repo, path) = fixture();
         let edited = "fn a() {}\nfn b() {}\nfn c() {}\nfn d() {}\n";
-        let hunks = repo.hunks(&path, edited).unwrap();
+        let hunks = edges(&repo, &path, edited).unwrap().0;
         assert_eq!(hunks.len(), 1);
         assert_eq!(hunks[0].kind, HunkKind::Add);
         let root = repo.workdir.clone();
@@ -161,24 +184,24 @@ mod tests {
     fn stage_hunk_is_byte_precise() {
         let (_d, repo, path) = fixture();
         let edited = "fn a() {}\nfn b2() {}\nfn c() {}\n";
-        let hunks = repo.hunks(&path, edited).unwrap();
+        let hunks = edges(&repo, &path, edited).unwrap().0;
         assert_eq!(hunks.len(), 1);
         repo.stage_hunk(Path::new("f.rs"), &hunks[0]).unwrap();
         // the index now holds the edited text; HEAD is untouched
         assert_eq!(
-            repo.index_content(&path).as_deref(),
+            index_content(&repo, &path).as_deref(),
             Some("fn a() {}\nfn b2() {}\nfn c() {}\n")
         );
         assert_eq!(
-            repo.head_content(&path).as_deref(),
+            head_content(&repo, &path).as_deref(),
             Some("fn a() {}\nfn b() {}\nfn c() {}\n")
         );
         // and unstaging the same hunk restores the index to HEAD
-        let staged = repo.staged_hunks(&path).unwrap();
+        let staged = edges(&repo, &path, edited).unwrap().1;
         assert_eq!(staged.len(), 1);
         repo.unstage_hunk(Path::new("f.rs"), &staged[0]).unwrap();
         assert_eq!(
-            repo.index_content(&path).as_deref(),
+            index_content(&repo, &path).as_deref(),
             Some("fn a() {}\nfn b() {}\nfn c() {}\n")
         );
     }
@@ -188,13 +211,13 @@ mod tests {
         let (_d, repo, path) = fixture();
         // the worktree file drops its trailing newline
         let edited = "fn a() {}\nfn b() {}\nfn c() {}";
-        let hunks = repo.hunks(&path, edited).unwrap();
+        let hunks = edges(&repo, &path, edited).unwrap().0;
         repo.stage_hunk(Path::new("f.rs"), &hunks[0]).unwrap();
-        assert_eq!(repo.index_content(&path).as_deref(), Some(edited));
-        let staged = repo.staged_hunks(&path).unwrap();
+        assert_eq!(index_content(&repo, &path).as_deref(), Some(edited));
+        let staged = edges(&repo, &path, edited).unwrap().1;
         repo.unstage_hunk(Path::new("f.rs"), &staged[0]).unwrap();
         assert_eq!(
-            repo.index_content(&path).as_deref(),
+            index_content(&repo, &path).as_deref(),
             Some("fn a() {}\nfn b() {}\nfn c() {}\n"),
             "unstage restores the newline-terminated HEAD text"
         );
@@ -258,15 +281,7 @@ mod tests {
         let (_d, repo, _path) = fixture();
         let outside = std::env::temp_dir().join("strop-outside-f.rs");
         assert!(matches!(
-            repo.hunks(&outside, "x\n"),
-            Err(GitError::OutsideWorkdir)
-        ));
-        assert!(matches!(
-            repo.unstaged_hunks(&outside, "x\n"),
-            Err(GitError::OutsideWorkdir)
-        ));
-        assert!(matches!(
-            repo.staged_hunks(&outside),
+            edges(&repo, &outside, "x\n"),
             Err(GitError::OutsideWorkdir)
         ));
     }
@@ -286,9 +301,10 @@ mod tests {
         // The tracked blob is the link text, not the referent's contents.
         let link = alias.join("file-link");
         assert_eq!(repo.rel_path(&link).unwrap(), Path::new("file-link"));
-        assert!(!repo.is_untracked(&link).unwrap());
-        assert!(repo.unstaged_hunks(&link, "f.rs").unwrap().is_empty());
-        assert!(repo.staged_hunks(&link).unwrap().is_empty());
+        let (unstaged, staged, untracked) = edges(&repo, &link, "f.rs").unwrap();
+        assert!(!untracked);
+        assert!(unstaged.is_empty());
+        assert!(staged.is_empty());
 
         symlink(elsewhere.path(), root.join("escape")).unwrap();
         for path in [root.join("escape/f.rs"), alias.join("../outside")] {
@@ -300,22 +316,21 @@ mod tests {
     }
 
     /// An untracked file's unstaged set is one all-add hunk against
-    /// empty — a useful case, distinct from failure; is_untracked
-    /// says so without touching content.
+    /// empty — a useful case, distinct from failure.
     #[test]
     fn untracked_file_is_all_add_not_failure() {
         let (d, repo, _path) = fixture();
         let untracked = d.path().join("new.rs");
         std::fs::write(&untracked, "fn n() {}\n").unwrap();
-        assert!(repo.is_untracked(&untracked).unwrap());
-        let hunks = repo.unstaged_hunks(&untracked, "fn n() {}\n").unwrap();
+        let (hunks, _, is_new) = edges(&repo, &untracked, "fn n() {}\n").unwrap();
+        assert!(is_new);
         assert_eq!(hunks.len(), 1);
         assert_eq!(hunks[0].kind, HunkKind::Add);
         assert_eq!(hunks[0].old_count, 0);
         // an empty untracked buffer is an honest empty set
-        assert!(repo.unstaged_hunks(&untracked, "").unwrap().is_empty());
+        assert!(edges(&repo, &untracked, "").unwrap().0.is_empty());
         // the committed file is tracked: empty diff, not all-add
-        assert!(!repo.is_untracked(&_path).unwrap());
+        assert!(!edges(&repo, &_path, "").unwrap().2);
     }
 
     /// An unborn HEAD (fresh init, no commits) still diffs: staging a
@@ -328,7 +343,7 @@ mod tests {
         let repo = Repo::discover(root, &crate::cap::mint_host_caps()).unwrap();
         std::fs::write(root.join("f.rs"), "fn a() {}\n").unwrap();
         git(root, &["add", "f.rs"]);
-        let staged = repo.staged_hunks(&root.join("f.rs")).unwrap();
+        let staged = edges(&repo, &root.join("f.rs"), "fn a() {}\n").unwrap().1;
         assert_eq!(staged.len(), 1);
         assert_eq!(staged[0].kind, HunkKind::Add);
         // context snapshot: head_sha absent until the first commit
@@ -358,42 +373,5 @@ mod tests {
         git(d.path(), &["commit", "-qam", "z"]);
         let repo2 = Repo::discover(d.path(), &crate::cap::mint_host_caps()).unwrap();
         assert_ne!(repo2.context(), ctx);
-    }
-
-    /// The shared gutter semantics (0036 RW8): `gutter_from_contents`
-    /// — what the remote backend feeds from fetched HEAD/index blobs —
-    /// returns exactly what the local `Repo` methods compute for the
-    /// same three states: staged set, unstaged set and the untracked
-    /// flag agree, and an untracked file is one all-add hunk.
-    #[test]
-    fn gutter_from_contents_matches_repo_semantics() {
-        let (d, repo, path) = fixture();
-        // stage an edit, then edit again: both edges exist
-        std::fs::write(&path, "fn a() {}\nfn b() {}\nfn c() {}\nfn d() {}\n").unwrap();
-        git(d.path(), &["add", "."]);
-        let text = "fn a() {}\nfn b() {}\nfn c() {}\nfn e() {}\n";
-        std::fs::write(&path, text).unwrap();
-        let rel = path.strip_prefix(d.path()).unwrap();
-        let head = repo.head_content(&path).unwrap();
-        let index = repo.index_content(&path).unwrap();
-        let (unstaged, staged, untracked) = crate::git::repo::gutter_from_contents(
-            Some(head.as_str()),
-            Some(index.as_str()),
-            text,
-            rel,
-        )
-        .unwrap();
-        assert_eq!(unstaged, repo.unstaged_hunks(&path, text).unwrap());
-        assert_eq!(staged, repo.staged_hunks(&path).unwrap());
-        assert!(!untracked);
-        assert!(!repo.is_untracked(&path).unwrap());
-
-        // untracked file: one all-add hunk, no staged set
-        let (unstaged, staged, untracked) =
-            crate::git::repo::gutter_from_contents(None, None, "x\n", Path::new("new.rs")).unwrap();
-        assert!(untracked);
-        assert!(staged.is_empty());
-        assert_eq!(unstaged.len(), 1);
-        assert_eq!(unstaged[0].kind, HunkKind::Add);
     }
 }

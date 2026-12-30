@@ -144,9 +144,9 @@ fn selection_survives_resize_and_scroll() {
             let previous = editor.picker().unwrap().picker.scroll_top;
             let layout = prepare(&mut editor, width, height).layout;
             let p = &editor.picker().unwrap().picker;
-            assert_eq!(p.input.text(), "needle");
+            assert_eq!(p.inputs.search.text(), "needle");
             assert_eq!(p.selected, 20);
-            assert_eq!(p.replacement_visible, replace);
+            assert_eq!(p.inputs.replacement_visible, replace);
             if layout.list.height == 0 {
                 assert_eq!(p.scroll_top, previous);
             } else {

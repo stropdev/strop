@@ -290,7 +290,7 @@ where
         let _ = tx.send(Outbound::Msg(Client::Resize { cols, rows }));
     }
     let _ = tx.send(Outbound::Msg(Client::Focus(true)));
-    let outcome = match spawn_input_threads(tx.clone(), detach_agreed, caps.clock) {
+    let outcome = match spawn_input_threads(tx.clone(), detach_agreed, caps) {
         Ok(()) => read_bridge_loop(&mut input, &tx, &mut terminal),
         Err(err) => Err(err),
     };
@@ -412,9 +412,10 @@ fn read_bridge_loop<R: Read, W: Write>(
 fn spawn_input_threads(
     tx: mpsc::Sender<Outbound>,
     detach_agreed: bool,
-    clock: MonotonicClock,
+    caps: &HostCaps,
 ) -> io::Result<()> {
-    let tty = open_tty()?;
+    let clock = caps.clock;
+    let tty = open_tty(caps.files)?;
     use signal_hook::consts::{SIGHUP, SIGTERM, SIGWINCH};
     let mut signals = signal_hook::iterator::Signals::new([SIGWINCH, SIGTERM, SIGHUP])?;
     let sig_tx = tx.clone();

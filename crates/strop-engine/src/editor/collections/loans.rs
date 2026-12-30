@@ -35,8 +35,8 @@ fn kept_dirty_message(count: usize) -> String {
 /// This one check is what "visited" means — `Enter` on a hit, `]q`, `:e`,
 /// the finder, a split — whichever way the pane was rebound.
 pub(crate) fn take_shown(editor: &mut Editor) {
-    for index in 0..editor.world.panes.len() {
-        let id = editor.world.panes[index].doc;
+    for index in 0..editor.world.windows.panes.len() {
+        let id = editor.world.windows.panes[index].doc;
         if let Some(document) = editor.world.docs.get_mut(id) {
             document.loan = None;
         }
@@ -74,9 +74,10 @@ pub(crate) fn release_unheld(editor: &mut Editor) {
     // a parked tab page still shows its documents
     let shown: HashSet<DocumentId> = editor
         .world
+        .windows
         .panes
         .iter()
-        .chain(editor.world.tabs.panes())
+        .chain(editor.world.windows.tabs.panes())
         .map(|pane| pane.doc)
         .collect();
     let mut release = Vec::new();

@@ -44,7 +44,7 @@ impl Editor {
     /// The active pane — the editor's selections/scroll ARE its state.
     #[inline]
     pub fn view(&self) -> &Pane {
-        &self.world.panes[self.world.active_pane]
+        &self.world.windows.panes[self.world.windows.active_pane]
     }
 
     /// Engine-internal pane mutation (0056 AR02): the frontend reads
@@ -52,39 +52,47 @@ impl Editor {
     /// through admitted actions and [`Editor::prepare_view`].
     #[inline]
     pub(crate) fn view_mut(&mut self) -> &mut Pane {
-        &mut self.world.panes[self.world.active_pane]
+        &mut self.world.windows.panes[self.world.windows.active_pane]
     }
 
     /// Readonly pane list (0056 AR02): frontends lay out and stamp
     /// against this; splits/focus go through admitted actions.
     pub fn panes(&self) -> &[Pane] {
-        &self.world.panes
+        &self.world.windows.panes
     }
 
     #[inline]
     pub fn active_pane(&self) -> usize {
-        self.world.active_pane
+        self.world.windows.active_pane
     }
 
     /// The window tree.
     #[inline]
     pub(crate) fn layout(&self) -> &Layout {
-        &self.world.tabs.layout
+        &self.world.windows.tabs.layout
     }
 
     pub(super) fn layout_matches_panes(&self) -> bool {
-        self.world.tabs.layout.well_formed()
-            && self.world.tabs.layout.leaves() == self.world.panes.len().max(1)
-            && (self.world.panes.is_empty() || self.world.active_pane < self.world.panes.len())
+        self.world.windows.tabs.layout.well_formed()
+            && self.world.windows.tabs.layout.leaves() == self.world.windows.panes.len().max(1)
+            && (self.world.windows.panes.is_empty()
+                || self.world.windows.active_pane < self.world.windows.panes.len())
     }
 
     /// The new pane opens after the active one along `axis` and takes focus.
     fn insert_pane(&mut self, axis: Axis, pane: Pane) {
         self.remember_place(false);
-        self.world.tabs.layout.split(self.world.active_pane, axis);
-        self.world.panes.insert(self.world.active_pane + 1, pane);
-        self.world.panes[self.world.active_pane].focused = self.world.focus_epoch;
-        self.world.active_pane += 1;
+        self.world
+            .windows
+            .tabs
+            .layout
+            .split(self.world.windows.active_pane, axis);
+        self.world
+            .windows
+            .panes
+            .insert(self.world.windows.active_pane + 1, pane);
+        self.world.windows.panes[self.world.windows.active_pane].focused = self.world.focus_epoch;
+        self.world.windows.active_pane += 1;
         self.world.focus_epoch += 1;
         debug_assert!(self.layout_matches_panes());
     }
@@ -93,23 +101,35 @@ impl Editor {
     /// and the focus.
     fn remove_active_pane(&mut self) {
         self.remember_place(false);
-        let focus = self.world.tabs.layout.remove(self.world.active_pane);
-        self.world.panes.remove(self.world.active_pane);
-        self.world.active_pane = focus;
+        let focus = self
+            .world
+            .windows
+            .tabs
+            .layout
+            .remove(self.world.windows.active_pane);
+        self.world
+            .windows
+            .panes
+            .remove(self.world.windows.active_pane);
+        self.world.windows.active_pane = focus;
         self.world.focus_epoch += 1;
         debug_assert!(self.layout_matches_panes());
     }
 
     /// `:only`, `ctrl-w o`: the active pane becomes the only one.
     pub(crate) fn keep_only_active_pane(&mut self) {
-        if self.world.panes.len() < 2 {
+        if self.world.windows.panes.len() < 2 {
             return;
         }
         self.cancel_cmdline();
-        let only = self.world.panes.swap_remove(self.world.active_pane);
-        self.world.panes = vec![only];
-        self.world.tabs.layout = Layout::Leaf;
-        self.world.active_pane = 0;
+        let only = self
+            .world
+            .windows
+            .panes
+            .swap_remove(self.world.windows.active_pane);
+        self.world.windows.panes = vec![only];
+        self.world.windows.tabs.layout = Layout::Leaf;
+        self.world.windows.active_pane = 0;
         self.world.focus_epoch += 1;
         self.cancel_open(strop_core::worker::CancelReason::OwnerClosed);
         self.discover_git();
@@ -163,9 +183,9 @@ impl Editor {
         } else if self.is_commit_message(current) {
             // closing the commit message is what commits (or aborts)
             Closing::Buffer
-        } else if self.world.panes.len() > 1 {
+        } else if self.world.windows.panes.len() > 1 {
             Closing::Pane
-        } else if self.world.tabs.count() > 1 {
+        } else if self.world.windows.tabs.count() > 1 {
             Closing::TabPage
         } else {
             Closing::Buffer
@@ -176,7 +196,7 @@ impl Editor {
     /// of the last tab page. A commit message in a split still closes as
     /// a buffer, as it did before tab pages.
     pub(crate) fn closes_last_window(&self) -> bool {
-        self.world.panes.len() == 1 && self.closing() == Closing::Buffer
+        self.world.windows.panes.len() == 1 && self.closing() == Closing::Buffer
     }
 
     /// `:q`: the pane; a tab page's only pane closes the tab page; the
@@ -210,7 +230,7 @@ impl Editor {
             self.world.message = refused.into();
             return;
         }
-        if self.world.panes.len() == 1 {
+        if self.world.windows.panes.len() == 1 {
             self.world.message = "already only one window".into();
             return;
         }
@@ -257,14 +277,16 @@ impl Editor {
     /// stop at the edge, as in vim; panes are always equal, so `=` has
     /// nothing to do and says nothing.
     pub(crate) fn window_command(&mut self, key: char) {
-        let panes = self.world.panes.len();
+        let panes = self.world.windows.panes.len();
         match key {
             'h' | 'j' | 'k' | 'l' | 'w' => self.pane_move(key),
-            'W' if panes > 1 => self.focus_pane((self.world.active_pane + panes - 1) % panes),
+            'W' if panes > 1 => {
+                self.focus_pane((self.world.windows.active_pane + panes - 1) % panes)
+            }
             'p' if panes > 1 => {
                 let previous = (0..panes)
-                    .filter(|index| *index != self.world.active_pane)
-                    .max_by_key(|index| self.world.panes[*index].focused);
+                    .filter(|index| *index != self.world.windows.active_pane)
+                    .max_by_key(|index| self.world.windows.panes[*index].focused);
                 if let Some(previous) = previous {
                     self.focus_pane(previous);
                 }

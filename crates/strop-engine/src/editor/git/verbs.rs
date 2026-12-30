@@ -123,9 +123,10 @@ fn restore_hunk_in(
         editor.flash(strop_core::Range::charwise(editor.head(), editor.head()));
     } else if let Some(pane) = editor
         .world
+        .windows
         .panes
         .iter_mut()
-        .chain(editor.world.tabs.panes_mut())
+        .chain(editor.world.windows.tabs.panes_mut())
         .find(|p| p.doc == idx)
     {
         pane.sels.collapse_primary(land);

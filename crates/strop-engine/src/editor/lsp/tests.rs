@@ -487,7 +487,13 @@ fn a_retired_client_holds_a_ticket_until_it_is_joined() {
             &spec,
             strop_lsp::Workspace::Local { root: root.clone() },
             tx,
-            strop_host::lsp::local_command(&spec, &root),
+            strop_host::lsp::local_command(
+                &strop_host::cap::mint_host_caps().programs,
+                &spec,
+                &root,
+            )
+            .unwrap(),
+            strop_host::cap::mint_host_caps().files,
         )
         .expect("the client fixture starts"),
     );

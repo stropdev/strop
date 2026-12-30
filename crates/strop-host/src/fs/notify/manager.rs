@@ -31,6 +31,7 @@
 //! re-initializes the instance — a persistent fault self-heals through
 //! resubscription instead of looping a typed error.
 
+use crate::cap::LocalFs;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::ffi::{OsStr, OsString};
 use std::os::unix::ffi::OsStrExt;
@@ -60,6 +61,7 @@ const WATCH_MASK: u32 = libc::IN_CREATE
 /// is one `close(2)`.
 #[derive(Debug)]
 struct SubscriptionState {
+    files: LocalFs,
     identity: Subscription,
     root: PathBuf,
     recursive: bool,
@@ -90,6 +92,7 @@ struct SubscriptionState {
 #[derive(Debug)]
 pub struct NotifyManager {
     config: NotifyConfig,
+    files: LocalFs,
     subs: HashMap<u64, SubscriptionState>,
     /// Scope root → subscription id, so reinstalling a scope re-enters
     /// with the same id and a bumped generation (the wire's staleness
@@ -99,9 +102,10 @@ pub struct NotifyManager {
 }
 
 impl NotifyManager {
-    pub fn new(config: NotifyConfig) -> Self {
+    pub fn new(config: NotifyConfig, files: LocalFs) -> Self {
         Self {
             config,
+            files,
             subs: HashMap::new(),
             roots: HashMap::new(),
             next_id: 1,
@@ -148,7 +152,8 @@ impl NotifyManager {
             }
         };
         let identity = Subscription { id, generation };
-        let state = SubscriptionState::register(identity, &root, recursive, &self.config)?;
+        let state =
+            SubscriptionState::register(self.files, identity, &root, recursive, &self.config)?;
         self.subs.insert(id, state);
         self.roots.insert(root, id);
         Ok(identity)
@@ -205,6 +210,7 @@ impl NotifyManager {
 
 impl SubscriptionState {
     fn register(
+        files: LocalFs,
         identity: Subscription,
         root: &Path,
         recursive: bool,
@@ -212,6 +218,7 @@ impl SubscriptionState {
     ) -> Result<Self, NotifyError> {
         let mut state = Self {
             identity,
+            files,
             root: root.to_path_buf(),
             recursive,
             inotify: Inotify::init().map_err(NotifyError::Init)?,
@@ -229,7 +236,7 @@ impl SubscriptionState {
         };
         let mut covered = false;
         let mut fatal: Option<(PathBuf, std::io::Error)> = None;
-        let is_dir = std::fs::metadata(root).map(|m| m.is_dir()).unwrap_or(false);
+        let is_dir = files.metadata(root).map(|m| m.is_dir()).unwrap_or(false);
         if is_dir {
             match state.register_subtree(root, recursive, config) {
                 Ok(complete) => {
@@ -316,7 +323,7 @@ impl SubscriptionState {
                 }
             }
             if recursive {
-                match std::fs::read_dir(&dir) {
+                match self.files.read_dir(&dir) {
                     Ok(entries) => {
                         for entry in entries {
                             match entry.and_then(|e| e.file_type().map(|t| (e.path(), t))) {

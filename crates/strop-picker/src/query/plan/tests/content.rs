@@ -223,10 +223,10 @@ fn flat_kind_and_repo_stay_flat_beside_bare_text() {
     let query = crate::query::parse_search("kind:class needle");
     assert_eq!(query.state, QueryState::Ready);
     assert_eq!(query.boolean, None);
-    assert_eq!(query.kinds.len(), 1);
+    assert_eq!(query.kinds.kept.len(), 1);
     let repo = crate::query::parse_search("repo:engine parser");
     assert_eq!(repo.boolean, None);
-    assert_eq!(repo.repos, ["engine"]);
+    assert_eq!(repo.repos.kept, ["engine"]);
     // Without evidence the filter keeps the line (Unknown, 0063 §4);
     // the expression still binds.
     let plan = ContentPlan::compile(&query).unwrap().unwrap();

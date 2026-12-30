@@ -13,6 +13,7 @@ pub use strop_core::remote::{
 };
 use strop_core::worker::CancelToken;
 use strop_core::workspace::{RemoteEndpoint, RemoteFile, RemoteLocation};
+use strop_host::cap::HostCaps;
 
 const CANCEL_POLL: Duration = Duration::from_millis(50);
 
@@ -47,7 +48,7 @@ impl RemoteClient {
     /// path there fits `sun_path`, else in a per-user directory under the
     /// system temporary directory (`/tmp` when that is long too); the
     /// directory is created private and refused when it is not.
-    pub fn new(runtime_dir: Option<&std::path::Path>) -> Self {
+    pub fn new(runtime_dir: Option<&std::path::Path>, caps: &HostCaps) -> Self {
         let user = format!("strop-ssh-{}", rustix::process::geteuid().as_raw());
         let control = runtime_dir
             .map(|dir| dir.join("strop-ssh"))
@@ -58,12 +59,12 @@ impl RemoteClient {
             ])
             .find(|dir| crate::exec::fits_socket_path(dir))
             .unwrap_or_else(|| std::path::Path::new("/tmp").join(user));
-        Self::with_control_dir(control)
+        Self::with_control_dir(control, caps)
     }
 
-    pub fn with_control_dir(control: std::path::PathBuf) -> Self {
+    pub fn with_control_dir(control: std::path::PathBuf, caps: &HostCaps) -> Self {
         Self {
-            registry: Arc::new(Registry::new(control)),
+            registry: Arc::new(Registry::new(caps.clone(), control)),
         }
     }
 
@@ -246,7 +247,7 @@ impl RemoteClient {
     /// Stop the endpoint's session and its master, waiting for both.
     pub fn disconnect(&self, endpoint: &RemoteEndpoint) -> Result<(), RemoteError> {
         match self.registry.remove(endpoint) {
-            Some(handle) => retire(&handle),
+            Some(handle) => retire(&handle, self.registry.caps()),
             None => Ok(()),
         }
     }
@@ -254,7 +255,7 @@ impl RemoteClient {
         let handles = self.registry.clear();
         let mut failure = None;
         for handle in handles {
-            if let Err(error) = retire(&handle) {
+            if let Err(error) = retire(&handle, self.registry.caps()) {
                 failure.get_or_insert(error);
             }
         }
@@ -320,11 +321,11 @@ impl RemoteClient {
 }
 /// Wait for the actor's cleanup, then stop the master: channels still
 /// on it (a terminal, a language server) end with it.
-fn retire(handle: &EndpointHandle) -> Result<(), RemoteError> {
+fn retire(handle: &EndpointHandle, caps: &HostCaps) -> Result<(), RemoteError> {
     let stopped = handle.wait_stopped();
     if let Some(host) = handle.host() {
-        if host.is_connected() {
-            host.disconnect().map_err(|error| {
+        if host.is_connected(caps) {
+            host.disconnect(caps).map_err(|error| {
                 RemoteError::bare(
                     RemoteStage::Teardown,
                     RemoteFailureKind::Io,
@@ -455,6 +456,6 @@ impl RemotePort for RemoteClient {
         sources: &crate::HostSources,
         history: &[crate::HostCandidate],
     ) -> crate::HostEnumeration {
-        crate::enumerate_hosts(sources, history)
+        crate::enumerate_hosts(self.registry.caps().files, sources, history)
     }
 }

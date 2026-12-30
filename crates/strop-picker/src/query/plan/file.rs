@@ -44,7 +44,7 @@ impl FileSelectionPlan {
         }
         let mut includes = globset::GlobSetBuilder::new();
         let mut excludes = globset::GlobSetBuilder::new();
-        for (negated, values) in [(false, &query.globs), (true, &query.exclude_globs)] {
+        for (negated, values) in [(false, &query.globs.kept), (true, &query.globs.excluded)] {
             for value in values {
                 let glob = globset::Glob::new(value).map_err(|error| QueryDiagnostic {
                     range: query.qualifier_range("glob", value, negated),
@@ -79,20 +79,22 @@ impl FileSelectionPlan {
         Ok(Self {
             extensions: query
                 .languages
+                .kept
                 .iter()
                 .filter_map(|name| languages::extensions_for_language(name))
                 .collect(),
             exclude_extensions: query
-                .exclude_languages
+                .languages
+                .excluded
                 .iter()
                 .filter_map(|name| languages::extensions_for_language(name))
                 .collect(),
-            paths: query.paths.clone(),
-            exclude_paths: query.exclude_paths.clone(),
-            path_patterns: compile_paths(&query.paths, false)?,
-            exclude_path_patterns: compile_paths(&query.exclude_paths, true)?,
-            fuzzy_paths: query.fuzzy_paths.clone(),
-            exclude_fuzzy_paths: query.exclude_fuzzy_paths.clone(),
+            paths: query.paths.kept.clone(),
+            exclude_paths: query.paths.excluded.clone(),
+            path_patterns: compile_paths(&query.paths.kept, false)?,
+            exclude_path_patterns: compile_paths(&query.paths.excluded, true)?,
+            fuzzy_paths: query.fuzzy_paths.kept.clone(),
+            exclude_fuzzy_paths: query.fuzzy_paths.excluded.clone(),
             case,
             include_set: includes.build().map_err(set_error)?,
             exclude_set: excludes.build().map_err(set_error)?,

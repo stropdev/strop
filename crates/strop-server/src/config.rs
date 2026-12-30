@@ -3,21 +3,21 @@
 
 pub use strop_core::theme::{Rgb, ThemeId};
 use strop_engine::config::Config;
-use strop_host::cap::ProcessEnv;
+use strop_host::cap::{HostCaps, LocalFs, ProcessEnv};
 
 /// Load the user config; errors are returned as a message for the
 /// statusline — the editor always starts with defaults (0005 §2).
-pub fn load(env: &ProcessEnv) -> (Config, Option<String>) {
-    let Some(path) = config_path(env) else {
+pub fn load(caps: &HostCaps) -> (Config, Option<String>) {
+    let Some(path) = config_path(&caps.env) else {
         return (Config::default(), None);
     };
-    load_from(&path)
+    load_from(caps.files, &path)
 }
 
 /// Load the user config file; absent is defaults, malformed is
 /// defaults plus the message.
-fn load_from(path: &std::path::Path) -> (Config, Option<String>) {
-    let text = match std::fs::read_to_string(path) {
+fn load_from(files: LocalFs, path: &std::path::Path) -> (Config, Option<String>) {
+    let text = match files.read_to_string(path) {
         Ok(text) => text,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
             return (Config::default(), None);
@@ -170,7 +170,7 @@ mod tests {
         let source = "tab_size = 8\nindent_detect = false\ncursor_fade = false\n\
                       [language.go]\ntab_size = 8\n[completion]\nenabled = false\nauto_popup = false\n";
         std::fs::write(&path, source).unwrap();
-        let (config, error) = load_from(&path);
+        let (config, error) = load_from(strop_host::cap::mint_host_caps().files, &path);
         let error = error.expect("the removed keys are reported");
         for key in [
             "indent_detect",
@@ -213,7 +213,7 @@ mod tests {
         ] {
             let source = format!("theme = {name:?}\ntab_size = 8\n");
             std::fs::write(&path, &source).unwrap();
-            let (config, message) = load_from(&path);
+            let (config, message) = load_from(strop_host::cap::mint_host_caps().files, &path);
             assert_eq!(config.theme.name(), fallback);
             assert_eq!(config.tab_size, 8);
             let warning = message.unwrap();
@@ -228,7 +228,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("config.toml");
         std::fs::write(&path, "theme = \"nope\"\ntab_size = 8\n").unwrap();
-        let (config, error) = load_from(&path);
+        let (config, error) = load_from(strop_host::cap::mint_host_caps().files, &path);
         let error = error.expect("the bad key is reported");
         assert!(error.contains("theme"), "{error}");
         assert!(error.contains("every other setting applies"), "{error}");
@@ -240,7 +240,7 @@ mod tests {
     fn missing_config_file_remains_silent() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("missing.toml");
-        let (config, error) = load_from(&path);
+        let (config, error) = load_from(strop_host::cap::mint_host_caps().files, &path);
         assert!(error.is_none());
         assert_eq!(config.tab_size, Config::default().tab_size);
     }
@@ -248,7 +248,7 @@ mod tests {
     #[test]
     fn non_not_found_config_read_reports_error() {
         let dir = tempfile::tempdir().unwrap();
-        let (config, error) = load_from(dir.path());
+        let (config, error) = load_from(strop_host::cap::mint_host_caps().files, dir.path());
         let error = error.expect("reading a directory as config must be reported");
         assert!(error.contains(&dir.path().display().to_string()), "{error}");
         assert!(error.contains("using defaults"), "{error}");
@@ -260,7 +260,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("config.toml");
         std::fs::write(&path, [0xff, 0xfe]).unwrap();
-        let (config, error) = load_from(&path);
+        let (config, error) = load_from(strop_host::cap::mint_host_caps().files, &path);
         let error = error.expect("invalid UTF-8 must be reported");
         assert!(error.contains(&path.display().to_string()), "{error}");
         assert!(error.contains("using defaults"), "{error}");
@@ -276,7 +276,7 @@ mod tests {
             ("[completion]\nautoComplete = false\n", "autoComplete"),
         ] {
             std::fs::write(&path, source).unwrap();
-            let (config, error) = load_from(&path);
+            let (config, error) = load_from(strop_host::cap::mint_host_caps().files, &path);
             let error =
                 error.unwrap_or_else(|| panic!("unknown key {unknown_key:?} must be reported"));
             assert!(error.contains(unknown_key), "{error}");

@@ -157,7 +157,7 @@ impl Editor {
         let Some(glue) = self.picker.active.as_mut() else {
             return;
         };
-        let text = glue.picker.input.text().trim();
+        let text = glue.picker.inputs.search.text().trim();
         let spelling = if text.starts_with("ssh://") {
             text.to_string()
         } else {
@@ -192,7 +192,7 @@ fn sync_remote_connect_row_in(picker: &mut Picker) {
     if picker.kind != Kind::RemoteHosts {
         return;
     }
-    let desired = parse_typed_destination(picker.input.text()).and_then(
+    let desired = parse_typed_destination(picker.inputs.search.text()).and_then(
         |(location, display, has_explicit_path)| {
             let duplicate = matches_configured_host(
                 &picker.items,

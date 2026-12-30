@@ -201,8 +201,8 @@ impl Editor {
         else {
             return;
         };
-        let find = one_line(glue.picker.input.text());
-        let with = one_line(glue.picker.replace_input.text());
+        let find = one_line(glue.picker.inputs.search.text());
+        let with = one_line(glue.picker.inputs.replace.text());
         let mut heading = if with.is_empty() {
             String::from("Delete ")
         } else {

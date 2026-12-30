@@ -52,11 +52,12 @@ pub(crate) fn buffer_listing(editor: &Editor, all: bool) -> String {
         }
         let pane = editor
             .world
+            .windows
             .panes
             .iter()
             .enumerate()
             .filter(|(_, pane)| pane.doc == id)
-            .max_by_key(|(index, _)| *index == editor.world.active_pane)
+            .max_by_key(|(index, _)| *index == editor.world.windows.active_pane)
             .map(|(_, pane)| pane);
         let state = if document.buf().readonly { '=' } else { ' ' };
         let row = format!(

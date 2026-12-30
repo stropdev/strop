@@ -523,16 +523,18 @@ fn modeline_respects_its_rectangle_and_empty_areas() {
 /// The row paints from a `StatusLine` alone: no `Editor` is built.
 #[test]
 fn the_row_paints_from_a_value_without_an_editor() {
-    use strop_engine::view::{Chip, ChipTone, StatusLine};
+    use strop_engine::view::{Chip, ChipTone, GitReadout, StatusLine};
     let status = StatusLine {
         mode_chip: Chip {
             label: "NORMAL",
             tone: ChipTone::Normal,
         },
         rec: String::new(),
-        git_context: "main".to_owned(),
-        worktree_dirty: true,
-        staged_mark: false,
+        git: GitReadout::Branch {
+            name: "main".to_owned(),
+            worktree_dirty: true,
+            staged: false,
+        },
         namespace: String::new(),
         dir: "src/".to_owned(),
         name: "lib.rs".to_owned(),

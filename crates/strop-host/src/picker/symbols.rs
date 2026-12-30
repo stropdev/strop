@@ -13,6 +13,7 @@
 //! A retained disk shard owns the same bytes its linked extractor saw.
 //! Refresh compares bytes on the worker; watcher silence, matching
 //! timestamps and display spellings are not reuse evidence.
+use crate::cap::LocalFs;
 use std::collections::HashMap;
 use std::io::Read;
 use std::mem::{size_of, size_of_val};
@@ -101,27 +102,30 @@ impl SymbolIndex {
     /// are workspace-relative, matching admission's path vocabulary.
     #[cfg(test)]
     pub(crate) fn build(
+        files: LocalFs,
         cwd: &Path,
         paths: &[std::path::PathBuf],
         cancelled: &dyn Fn() -> bool,
     ) -> Self {
-        Self::refresh(None, cwd, paths, &[], cancelled).0
+        Self::refresh(files, None, cwd, paths, &[], cancelled).0
     }
 
     /// Refresh only the current selection. A hint retires a path even if
     /// recreated identically. Without a hint, reuse requires byte equality
     /// and the exact linked syntax format; a missing path is never copied.
     pub(crate) fn refresh(
+        files: LocalFs,
         prior: Option<&SymbolIndex>,
         cwd: &Path,
         paths: &[std::path::PathBuf],
         invalidated: &[std::path::PathBuf],
         cancelled: &dyn Fn() -> bool,
     ) -> (Self, ScanStats) {
-        Self::scan(cwd, paths, prior, invalidated, cancelled, LIMITS)
+        Self::scan(files, cwd, paths, prior, invalidated, cancelled, LIMITS)
     }
 
     fn scan(
+        files: LocalFs,
         cwd: &Path,
         paths: &[std::path::PathBuf],
         prior: Option<&SymbolIndex>,
@@ -155,7 +159,7 @@ impl SymbolIndex {
                 continue;
             }
             let limit = remaining.min(limits.file_bytes);
-            let Ok(file) = std::fs::File::open(cwd.join(path)) else {
+            let Ok(file) = files.open(cwd.join(path)) else {
                 continue;
             };
             let Ok(metadata) = file.metadata() else {
@@ -331,7 +335,12 @@ mod tests {
             std::path::PathBuf::from("src/lib.rs"),
             std::path::PathBuf::from("src/plain.txt"),
         ];
-        let index = SymbolIndex::build(dir.path(), &paths, &|| false);
+        let index = SymbolIndex::build(
+            crate::cap::mint_host_caps().files,
+            dir.path(),
+            &paths,
+            &|| false,
+        );
         let function = &[SymbolKind::Function, SymbolKind::Method];
         // Inside the fn body: Yes; struct line: No (complete evidence).
         assert_eq!(
@@ -373,7 +382,12 @@ mod tests {
             "struct St;\nimpl St {\n    fn f(&self) {}\n}\nfn g() {}\n",
         );
         let paths = vec![std::path::PathBuf::from("src/lib.rs")];
-        let index = SymbolIndex::build(dir.path(), &paths, &|| false);
+        let index = SymbolIndex::build(
+            crate::cap::mint_host_caps().files,
+            dir.path(),
+            &paths,
+            &|| false,
+        );
         let kinds = &[SymbolKind::Impl];
         assert_eq!(
             index.kind_decides(Path::new("src/lib.rs"), Some(3), kinds),
@@ -390,7 +404,12 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         write(dir.path(), "src/lib.rs", "fn disk_only() {\n}\n");
         let paths = vec![std::path::PathBuf::from("src/lib.rs")];
-        let mut index = SymbolIndex::build(dir.path(), &paths, &|| false);
+        let mut index = SymbolIndex::build(
+            crate::cap::mint_host_caps().files,
+            dir.path(),
+            &paths,
+            &|| false,
+        );
         let baseline = index.clone();
         index.overlay(
             Path::new("src/lib.rs"),
@@ -421,7 +440,12 @@ mod tests {
         let big = "fn f() {}\n".repeat(300 * 1024);
         write(dir.path(), "big.rs", &big);
         let paths = vec![std::path::PathBuf::from("big.rs")];
-        let index = SymbolIndex::build(dir.path(), &paths, &|| false);
+        let index = SymbolIndex::build(
+            crate::cap::mint_host_caps().files,
+            dir.path(),
+            &paths,
+            &|| false,
+        );
         assert!(index.coverage_gap());
         assert_eq!(
             index.kind_decides(Path::new("big.rs"), Some(1), &[SymbolKind::Function]),
@@ -435,7 +459,12 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         write(dir.path(), "src/lib.rs", "fn hello() {}\n");
         let paths = vec![std::path::PathBuf::from("src/lib.rs")];
-        let index = SymbolIndex::build(dir.path(), &paths, &|| true);
+        let index = SymbolIndex::build(
+            crate::cap::mint_host_caps().files,
+            dir.path(),
+            &paths,
+            &|| true,
+        );
         assert!(index.coverage_gap());
         assert_eq!(
             index.kind_decides(Path::new("src/lib.rs"), Some(1), &[SymbolKind::Function]),
@@ -453,9 +482,20 @@ mod tests {
         let after = b"fn other() {}\n";
         std::fs::write(&absolute, before).unwrap();
         let mtime = std::fs::metadata(&absolute).unwrap().modified().unwrap();
-        let initial = SymbolIndex::build(dir.path(), paths, &|| false);
-        let (unchanged, stats) =
-            SymbolIndex::refresh(Some(&initial), dir.path(), paths, &[], &|| false);
+        let initial = SymbolIndex::build(
+            crate::cap::mint_host_caps().files,
+            dir.path(),
+            paths,
+            &|| false,
+        );
+        let (unchanged, stats) = SymbolIndex::refresh(
+            crate::cap::mint_host_caps().files,
+            Some(&initial),
+            dir.path(),
+            paths,
+            &[],
+            &|| false,
+        );
         let shard = initial.disk_shard(&path).unwrap();
         assert!(Arc::ptr_eq(shard, unchanged.disk_shard(&path).unwrap()));
         assert_eq!(
@@ -476,8 +516,14 @@ mod tests {
             std::fs::metadata(&absolute).unwrap().modified().unwrap(),
             mtime
         );
-        let (changed, stats) =
-            SymbolIndex::refresh(Some(&unchanged), dir.path(), paths, &[], &|| false);
+        let (changed, stats) = SymbolIndex::refresh(
+            crate::cap::mint_host_caps().files,
+            Some(&unchanged),
+            dir.path(),
+            paths,
+            &[],
+            &|| false,
+        );
         assert_eq!(
             stats,
             ScanStats {
@@ -494,10 +540,15 @@ mod tests {
         );
         assert_eq!(
             new.declarations(),
-            SymbolIndex::build(dir.path(), paths, &|| false)
-                .disk_shard(&path)
-                .unwrap()
-                .declarations()
+            SymbolIndex::build(
+                crate::cap::mint_host_caps().files,
+                dir.path(),
+                paths,
+                &|| false
+            )
+            .disk_shard(&path)
+            .unwrap()
+            .declarations()
         );
         assert_eq!(new.declarations()[0].name, "other");
     }
@@ -508,9 +559,15 @@ mod tests {
         let old = PathBuf::from("a/lib.rs");
         let new = PathBuf::from("b/lib.rs");
         write(dir.path(), "a/lib.rs", "fn old() {}\n");
-        let prior = SymbolIndex::build(dir.path(), std::slice::from_ref(&old), &|| false);
+        let prior = SymbolIndex::build(
+            crate::cap::mint_host_caps().files,
+            dir.path(),
+            std::slice::from_ref(&old),
+            &|| false,
+        );
         std::fs::rename(dir.path().join("a"), dir.path().join("b")).unwrap();
         let (moved, stats) = SymbolIndex::refresh(
+            crate::cap::mint_host_caps().files,
             Some(&prior),
             dir.path(),
             std::slice::from_ref(&new),
@@ -525,6 +582,7 @@ mod tests {
         );
         write(dir.path(), "a/lib.rs", "fn old() {}\n");
         let (recreated, stats) = SymbolIndex::refresh(
+            crate::cap::mint_host_caps().files,
             Some(&prior),
             dir.path(),
             std::slice::from_ref(&old),
@@ -546,7 +604,12 @@ mod tests {
         for path in &paths {
             std::fs::write(dir.path().join(path), text).unwrap();
         }
-        let prior = SymbolIndex::build(dir.path(), &paths, &|| false);
+        let prior = SymbolIndex::build(
+            crate::cap::mint_host_caps().files,
+            dir.path(),
+            &paths,
+            &|| false,
+        );
         assert!(!prior.coverage_gap());
         assert!(prior.retained_bytes() >= 2 * (text.len() + size_of::<Declaration>()));
         for limits in [
@@ -560,8 +623,15 @@ mod tests {
                 ..LIMITS
             },
         ] {
-            let (capped, stats) =
-                SymbolIndex::scan(dir.path(), &paths, Some(&prior), &[], &|| false, limits);
+            let (capped, stats) = SymbolIndex::scan(
+                crate::cap::mint_host_caps().files,
+                dir.path(),
+                &paths,
+                Some(&prior),
+                &[],
+                &|| false,
+                limits,
+            );
             assert!(capped.coverage_gap());
             assert_eq!(
                 stats,
@@ -574,7 +644,14 @@ mod tests {
             assert!(capped.source_bytes <= limits.total_bytes);
         }
         std::fs::remove_file(dir.path().join(&paths[1])).unwrap();
-        let (missing, _) = SymbolIndex::refresh(Some(&prior), dir.path(), &paths, &[], &|| false);
+        let (missing, _) = SymbolIndex::refresh(
+            crate::cap::mint_host_caps().files,
+            Some(&prior),
+            dir.path(),
+            &paths,
+            &[],
+            &|| false,
+        );
         assert!(missing.coverage_gap());
         assert_eq!(
             missing.kind_decides(&paths[1], Some(1), &[SymbolKind::Function]),

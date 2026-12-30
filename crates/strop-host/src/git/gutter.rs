@@ -27,7 +27,7 @@ impl Repo {
     /// its stamp, and the next stamp differs.
     pub fn index_stamp(&self) -> Result<Option<IndexStamp>, GitError> {
         let path = self.git_dir().join("index");
-        match std::fs::metadata(&path) {
+        match self.caps.files.metadata(&path) {
             Ok(meta) => Ok(Some(IndexStamp {
                 dev: meta.dev(),
                 ino: meta.ino(),

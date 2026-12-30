@@ -3,6 +3,7 @@
 mod restore;
 #[cfg(test)]
 mod tests;
+use crate::cap::LocalFs;
 use crate::fs::guard::Parent;
 use crate::fs::{failure, io_failure, observation, stage, Environment};
 pub(crate) use restore::{managed_root, prepare_restore};
@@ -15,6 +16,7 @@ use strop_core::workspace::{EntryKind, ObjectId, Observation, ResourceLocation};
 use tauten::cap::WallClock;
 
 pub(crate) fn root_for(
+    files: LocalFs,
     source: &Path,
     environment: &Environment,
 ) -> Result<ResourceLocation, FsFailure> {
@@ -35,8 +37,8 @@ pub(crate) fn root_for(
         .cloned()
         .unwrap_or_else(|| home.join(".local/share"))
         .join("Trash");
-    let source_device = device(source)?;
-    let root = if nearest_device(&home_trash)? == source_device {
+    let source_device = device(files, source)?;
+    let root = if nearest_device(files, &home_trash)? == source_device {
         home_trash
     } else {
         let mut mount = source
@@ -44,14 +46,14 @@ pub(crate) fn root_for(
             .ok_or_else(|| failure(FsFailureKind::InvalidPath, "source has no mount parent"))?
             .to_path_buf();
         while let Some(parent) = mount.parent() {
-            if device(parent)? != source_device {
+            if device(files, parent)? != source_device {
                 break;
             }
             mount = parent.to_path_buf();
         }
         let root = {
             let shared = mount.join(".Trash");
-            if valid_shared(&shared)? {
+            if valid_shared(files, &shared)? {
                 shared.join(rustix::process::geteuid().as_raw().to_string())
             } else {
                 mount.join(format!(".Trash-{}", rustix::process::geteuid().as_raw()))
@@ -59,17 +61,19 @@ pub(crate) fn root_for(
         };
         root
     };
-    Ok(ResourceLocation::local(crate::fs::guard::resolve(&root)?))
+    Ok(ResourceLocation::local(crate::fs::guard::resolve(
+        files, &root,
+    )?))
 }
-fn device(path: &Path) -> Result<u64, FsFailure> {
+fn device(files: LocalFs, path: &Path) -> Result<u64, FsFailure> {
     use std::os::unix::fs::MetadataExt;
-    Ok(std::fs::metadata(path).map_err(io_failure)?.dev())
+    Ok(files.metadata(path).map_err(io_failure)?.dev())
 }
-fn nearest_device(path: &Path) -> Result<u64, FsFailure> {
+fn nearest_device(files: LocalFs, path: &Path) -> Result<u64, FsFailure> {
     use std::os::unix::fs::MetadataExt;
     let mut at = path;
     loop {
-        match std::fs::metadata(at) {
+        match files.metadata(at) {
             Ok(metadata) => return Ok(metadata.dev()),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
                 at = at.parent().ok_or_else(|| io_failure(error))?;
@@ -78,24 +82,24 @@ fn nearest_device(path: &Path) -> Result<u64, FsFailure> {
         }
     }
 }
-fn valid_shared(path: &Path) -> Result<bool, FsFailure> {
-    Ok(observation::stat(path)?.is_some_and(|value| {
+fn valid_shared(files: LocalFs, path: &Path) -> Result<bool, FsFailure> {
+    Ok(observation::stat(files, path)?.is_some_and(|value| {
         value.kind == EntryKind::Directory
             && value
                 .permissions
                 .is_some_and(|mode| mode.bits() & 0o1000 != 0)
     }))
 }
-fn private_directory(path: &Path) -> Result<(), FsFailure> {
+fn private_directory(files: LocalFs, path: &Path) -> Result<(), FsFailure> {
     use rustix::fs::Mode;
-    if observation::stat(path)?.is_none() {
+    if observation::stat(files, path)?.is_none() {
         let parent = path
             .parent()
             .ok_or_else(|| failure(FsFailureKind::InvalidPath, "Trash directory has no parent"))?;
-        if observation::stat(parent)?.is_none() {
-            private_directory(parent)?;
+        if observation::stat(files, parent)?.is_none() {
+            private_directory(files, parent)?;
         }
-        let held = Parent::open(parent)?;
+        let held = Parent::open(files, parent)?;
         let name = path
             .file_name()
             .ok_or_else(|| failure(FsFailureKind::InvalidPath, "Trash directory has no name"))?;
@@ -107,10 +111,10 @@ fn private_directory(path: &Path) -> Result<(), FsFailure> {
             Err(error) => return Err(io_failure(error.into())),
         }
     }
-    validate_private_directory(path)
+    validate_private_directory(files, path)
 }
-pub(crate) fn validate_private_directory(path: &Path) -> Result<(), FsFailure> {
-    let current = observation::stat(path)?
+pub(crate) fn validate_private_directory(files: LocalFs, path: &Path) -> Result<(), FsFailure> {
+    let current = observation::stat(files, path)?
         .ok_or_else(|| failure(FsFailureKind::Conflict, "Trash directory disappeared"))?;
     if current.kind != EntryKind::Directory
         || current.uid != Some(rustix::process::geteuid().as_raw())
@@ -134,11 +138,11 @@ pub(crate) struct Info {
     expected: Option<Observation>,
 }
 impl Info {
-    fn create(root: &Path, name: &str) -> Result<Self, FsFailure> {
+    fn create(files: LocalFs, root: &Path, name: &str) -> Result<Self, FsFailure> {
         use rustix::fs::{Mode, OFlags};
         let directory = root.join("info");
-        private_directory(&directory)?;
-        let parent = Parent::open(&directory)?;
+        private_directory(files, &directory)?;
+        let parent = Parent::open(files, &directory)?;
         let name = format!("{name}.trashinfo");
         let file = rustix::fs::openat(
             &parent.file,
@@ -166,7 +170,7 @@ impl Info {
     }
     pub(crate) fn remove(self) -> Result<(), FsFailure> {
         self.parent.revalidate()?;
-        let current = observation::stat(&self.parent.path.join(&self.name))?;
+        let current = observation::stat(self.parent.files, &self.parent.path.join(&self.name))?;
         if current.as_ref().and_then(|value| value.identity) != Some(self.identity) {
             return Err(failure(
                 FsFailureKind::Conflict,
@@ -195,11 +199,13 @@ impl Info {
 }
 
 pub(crate) fn execute(
+    files: LocalFs,
     operation: &PreparedOperation,
     wall: WallClock,
     token: &CancelToken,
 ) -> Result<StepOutcome, FsFailure> {
     execute_with(
+        files,
         operation,
         wall,
         token,
@@ -217,6 +223,7 @@ pub(crate) fn execute(
 }
 
 fn execute_with(
+    files: LocalFs,
     operation: &PreparedOperation,
     wall: WallClock,
     token: &CancelToken,
@@ -239,7 +246,7 @@ fn execute_with(
             .parent()
             .filter(|parent| parent.file_name().is_some_and(|name| name == ".Trash"))
         {
-            if !valid_shared(shared)? || private_directory(&root.path).is_err() {
+            if !valid_shared(files, shared)? || private_directory(files, &root.path).is_err() {
                 let mount = shared.parent().ok_or_else(|| {
                     failure(FsFailureKind::InvalidPath, "shared Trash has no mount root")
                 })?;
@@ -249,11 +256,12 @@ fn execute_with(
         }
         (root, warnings)
     };
-    private_directory(&root.path)?;
-    let files = root.path.join("files");
-    private_directory(&files)?;
-    let destination_parent = Parent::open(&files)?;
+    private_directory(files, &root.path)?;
+    let entries = root.path.join("files");
+    private_directory(files, &entries)?;
+    let destination_parent = Parent::open(files, &entries)?;
     let source_parent = Parent::open(
+        files,
         source
             .location
             .path
@@ -271,8 +279,8 @@ fn execute_with(
         .ok_or_else(|| failure(FsFailureKind::Conflict, "Trash source is absent"))?;
     let pinned_source = crate::fs::guard::pin_identity(&source_parent, source_name, approved)?;
     let name = format!("strop-{}", stage::nonce()?);
-    let recovery = ResourceLocation::local(files.join(&name));
-    let mut info = Some(Info::create(&root.path, &name)?);
+    let recovery = ResourceLocation::local(entries.join(&name));
+    let mut info = Some(Info::create(files, &root.path, &name)?);
     let mut attempted = false;
     let movement = (|| -> Result<(), FsFailure> {
         if let Some(info) = info.as_mut() {
@@ -302,6 +310,7 @@ fn execute_with(
             info.parent.file.sync_all().map_err(io_failure)?;
         }
         if observation::observe(
+            files,
             &source.location.path,
             approved.digest.is_some(),
             false,
@@ -387,7 +396,7 @@ fn execute_with(
             None,
         ));
     }
-    let after = match observation::stat(&recovery.path) {
+    let after = match observation::stat(files, &recovery.path) {
         Ok(after) => after,
         Err(error) => return Ok(uncertain(error.to_string(), None)),
     };
@@ -405,7 +414,7 @@ fn execute_with(
             after,
         ));
     }
-    let source_after = match observation::stat(&source.location.path) {
+    let source_after = match observation::stat(files, &source.location.path) {
         Ok(after) => after,
         Err(error) => return Ok(uncertain(error.to_string(), after)),
     };

@@ -504,7 +504,13 @@ mod tests {
                 &spec,
                 Workspace::Local { root: root.clone() },
                 Events::from(client_tx),
-                strop_host::lsp::local_command(&spec, &root),
+                strop_host::lsp::local_command(
+                    &strop_host::cap::mint_host_caps().programs,
+                    &spec,
+                    &root,
+                )
+                .unwrap(),
+                strop_host::cap::mint_host_caps().files,
             )
             .expect("the client fixture starts"),
         );
@@ -576,7 +582,13 @@ mod tests {
                 &spec,
                 Workspace::Local { root: root.clone() },
                 Events::from(client_tx),
-                strop_host::lsp::local_command(&spec, &root),
+                strop_host::lsp::local_command(
+                    &strop_host::cap::mint_host_caps().programs,
+                    &spec,
+                    &root,
+                )
+                .unwrap(),
+                strop_host::cap::mint_host_caps().files,
             )
             .expect("the late-attaching client fixture starts"),
         );

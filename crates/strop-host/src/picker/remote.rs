@@ -29,6 +29,7 @@ fn case_flag(case: CaseMode) -> &'static str {
 pub(super) struct Link<'a> {
     pub(super) host: &'a ExecHost,
     pub(super) clock: MonotonicClock,
+    pub(super) programs: &'a crate::cap::Programs,
 }
 
 pub(super) fn run_search(
@@ -188,7 +189,9 @@ fn run(
 ) -> Result<(), String> {
     let mut argv: Vec<&OsStr> = vec![OsStr::new("rg")];
     argv.extend(args.iter().map(OsString::as_os_str));
-    let mut command = crate::process::ssh_command(link.host, &argv, Some(&root.path));
+    let mut command =
+        crate::process::ssh_command(link.programs, link.host, &argv, Some(&root.path))
+            .map_err(|error| format!("search on {backend}: {error}"))?;
     let policy = StreamPolicy {
         stderr_limit: 64 * 1024,
         stderr_tail: 0,

@@ -20,14 +20,14 @@ fn trace_lifecycle_is_exclusive_ordered_and_durable() {
     let session = start(
         &path,
         TraceOptions::default(),
-        crate::cap::mint_host_caps().clock,
+        &crate::cap::mint_host_caps(),
     )
     .unwrap();
     assert!(matches!(
         start(
             &path,
             TraceOptions::default(),
-            crate::cap::mint_host_caps().clock
+            &crate::cap::mint_host_caps()
         ),
         Err(TraceError::AlreadyActive)
     ));
@@ -88,7 +88,7 @@ fn trace_lifecycle_is_exclusive_ordered_and_durable() {
         start(
             &path,
             TraceOptions::default(),
-            crate::cap::mint_host_caps().clock
+            &crate::cap::mint_host_caps()
         ),
         Err(TraceError::Open { .. })
     ));
@@ -104,7 +104,7 @@ fn trace_lifecycle_is_exclusive_ordered_and_durable() {
             content: ContentPolicy::Full,
             ..TraceOptions::default()
         },
-        crate::cap::mint_host_caps().clock,
+        &crate::cap::mint_host_caps(),
     )
     .unwrap();
     assert!(capture_content());
@@ -255,7 +255,7 @@ fn invalid_limits_are_refused_before_any_file_exists() {
                     limits,
                     ..TraceOptions::default()
                 },
-                crate::cap::mint_host_caps().clock
+                &crate::cap::mint_host_caps()
             ),
             Err(TraceError::Incomplete(_))
         ));
@@ -382,7 +382,7 @@ fn metadata_export_removes_every_content_bearing_field() {
     let session = start(
         &path,
         TraceOptions::default(),
-        crate::cap::mint_host_caps().clock,
+        &crate::cap::mint_host_caps(),
     )
     .unwrap();
     record(
@@ -469,7 +469,7 @@ fn replay_nodes_require_complete_full_content_capture() {
     let session = start(
         &meta,
         TraceOptions::default(),
-        crate::cap::mint_host_caps().clock,
+        &crate::cap::mint_host_caps(),
     )
     .unwrap();
     replay::Tape::with_sink(crate::trace::global_sink(&crate::cap::mint_host_caps()))
@@ -488,7 +488,7 @@ fn replay_nodes_require_complete_full_content_capture() {
             content: ContentPolicy::Full,
             ..TraceOptions::default()
         },
-        crate::cap::mint_host_caps().clock,
+        &crate::cap::mint_host_caps(),
     )
     .unwrap();
     record(
@@ -546,7 +546,7 @@ fn oversize_forensic_value_chunks_and_replays_completely() {
             content: ContentPolicy::Full,
             ..TraceOptions::default()
         },
-        crate::cap::mint_host_caps().clock,
+        &crate::cap::mint_host_caps(),
     )
     .unwrap();
     record(

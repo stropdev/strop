@@ -24,6 +24,7 @@ use std::sync::{Arc, Weak};
 use std::time::Duration;
 use strop_core::worker::CancelToken;
 use strop_core::workspace::{RemoteEndpoint, RemoteFile, RemoteLocation};
+use strop_host::cap::HostCaps;
 
 use crate::transport::{mutate, process::Physical, save, session};
 
@@ -161,6 +162,7 @@ impl Drop for EndpointHandle {
 /// Weak-retention registry of endpoint actors. Looked up and inserted on
 /// workers; never on input or render.
 pub(crate) struct Registry {
+    caps: HostCaps,
     slots: RwLock<HashMap<RemoteEndpoint, Weak<EndpointHandle>>>,
     /// The private directory holding every master's control socket.
     control: std::path::PathBuf,
@@ -172,21 +174,26 @@ pub(crate) struct Registry {
 impl Drop for Registry {
     fn drop(&mut self) {
         for host in self.masters.lock().drain(..) {
-            if host.is_connected() {
+            if host.is_connected(&self.caps) {
                 // pool teardown in Drop: a host that fails to disconnect is dropped with its master
-                let _ = host.disconnect();
+                let _ = host.disconnect(&self.caps);
             }
         }
     }
 }
 
 impl Registry {
-    pub(crate) fn new(control: std::path::PathBuf) -> Self {
+    pub(crate) fn new(caps: HostCaps, control: std::path::PathBuf) -> Self {
         Self {
+            caps,
             slots: RwLock::default(),
             control,
             masters: Arc::default(),
         }
+    }
+
+    pub(crate) fn caps(&self) -> &HostCaps {
+        &self.caps
     }
 
     fn upgrade(&self, endpoint: &RemoteEndpoint) -> Option<Arc<EndpointHandle>> {
@@ -225,7 +232,12 @@ impl Registry {
         }
         let handle = spawn_actor(
             endpoint.clone(),
-            connector(endpoint, &self.control, Arc::clone(&self.masters)),
+            connector(
+                &self.caps,
+                endpoint,
+                &self.control,
+                Arc::clone(&self.masters),
+            ),
         )
         .map_err(|error| {
             RemoteError::bare(
@@ -291,14 +303,16 @@ pub(crate) type Connector = Box<
 
 /// The production connector: the endpoint's master in `control`.
 fn connector(
+    caps: &HostCaps,
     endpoint: &RemoteEndpoint,
     control: &std::path::Path,
     masters: Arc<Mutex<Vec<ExecHost>>>,
 ) -> Connector {
+    let caps = caps.clone();
     let endpoint = endpoint.clone();
     let control = control.to_path_buf();
     Box::new(move |token| {
-        let host = ExecHost::connect(&endpoint, &control, token).map_err(|error| {
+        let refused = |error: crate::exec::ExecError| {
             let kind = match &error {
                 crate::exec::ExecError::Cancelled { .. } => RemoteFailureKind::Cancelled,
                 crate::exec::ExecError::Spawn(_) => RemoteFailureKind::Spawn,
@@ -310,8 +324,9 @@ fn connector(
                 failure.refine_connect();
             }
             failure
-        })?;
-        let command = sftp_command(&host);
+        };
+        let host = ExecHost::connect(&caps, &endpoint, &control, token).map_err(refused)?;
+        let command = sftp_command(&caps.programs, &host).map_err(refused)?;
         let mut known = masters.lock();
         if !known.contains(&host) {
             known.push(host.clone());

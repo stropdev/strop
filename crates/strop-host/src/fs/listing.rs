@@ -1,6 +1,7 @@
 //! Worker-only listing. The native kernel lists its admitted namespace;
 //! detached namespaces arrive as decoded entry data for validation and
 //! normalization. Only native entry names become child locations.
+use crate::cap::LocalFs;
 use crate::fs::{failure, io_failure, ExecutionContext, NamespaceView};
 use std::path::Path;
 pub use strop_core::fs::assemble;
@@ -21,6 +22,7 @@ pub fn list(
     location: &ResourceLocation,
     token: &CancelToken,
 ) -> Result<ListedDirectory, FsFailure> {
+    let files = context.files();
     context.admit(location)?;
     if !location.path.is_absolute() {
         return Err(failure(
@@ -29,7 +31,7 @@ pub fn list(
         ));
     }
     match context.namespace() {
-        NamespaceView::Native => list_local(location, token),
+        NamespaceView::Native => list_local(files, location, token),
         namespace => Err(failure(
             FsFailureKind::Unsupported,
             format!(
@@ -41,10 +43,11 @@ pub fn list(
 }
 
 fn list_local(
+    files: LocalFs,
     location: &ResourceLocation,
     token: &CancelToken,
 ) -> Result<ListedDirectory, FsFailure> {
-    let reader = std::fs::read_dir(&location.path).map_err(io_failure)?;
+    let reader = files.read_dir(&location.path).map_err(io_failure)?;
     let mut entries = Vec::new();
     let mut state = ListingState::Complete;
     let mut bytes = 0;
@@ -77,7 +80,7 @@ fn list_local(
         }
         let name = EntryName::new(native_name.into())
             .map_err(|error| failure(FsFailureKind::Protocol, error.to_string()))?;
-        let (observation, error) = match std::fs::symlink_metadata(entry.path()) {
+        let (observation, error) = match files.symlink_metadata(entry.path()) {
             Ok(metadata) => (crate::fs::observation::metadata(&metadata), None),
             Err(error) => (
                 Observation::unknown(entry.file_type().map_or(EntryKind::Unknown, file_kind)),

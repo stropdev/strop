@@ -14,13 +14,14 @@ impl Directories {
                 .filter(|(p, _)| root.starts_with(p.as_path()))
                 .map(|(p, _)| InventoryRoot::new(p.clone(), owner.epoch.clone()))
         };
-        let folder = Directory::open(root)?;
+        let files = cache.lock().files;
+        let folder = Directory::open(files, root)?;
         let pinned = pinned
             .map(|ticket| {
                 let directory = if ticket.root().as_path() == root {
                     folder.clone()
                 } else {
-                    Directory::open(ticket.root())?
+                    Directory::open(files, ticket.root())?
                 };
                 Ok::<_, InventoryError>((ticket, directory))
             })

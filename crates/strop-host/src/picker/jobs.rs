@@ -1,4 +1,5 @@
 //! The file and workspace-symbol jobs the source worker runs.
+use crate::cap::LocalFs;
 use crate::picker::{cache, selection, symbols};
 use std::path::PathBuf;
 use strop_core::worker::{CancelReason, CancelToken, FailureKind, Outcome};
@@ -13,6 +14,7 @@ use strop_picker::{
 /// error terminates visibly after the batches already streamed — never
 /// as a silent empty success.
 pub(crate) fn run_files(
+    files: LocalFs,
     cwd: PathBuf,
     query: std::sync::Arc<strop_picker::query::SearchQuery>,
     policy: SelectionPolicy,
@@ -40,24 +42,33 @@ pub(crate) fn run_files(
     let mut batch = Vec::with_capacity(512);
     let mut delivery_error = None;
     let cancelled = || cancel.is_cancelled();
-    let result = selection::walk(&cwd, &plan, policy, &cancelled, |rel| {
-        batch.push(Item {
-            badge: None,
-            text: display_path(&rel).into_owned(),
-            payload: Payload::File(rel),
-            facts: Default::default(),
-        });
-        if batch.len() >= 512 {
-            return match tx.batch(std::mem::take(&mut batch), &cancel) {
-                Ok(()) => true,
-                Err(error) => {
-                    delivery_error = Some(error);
-                    false
-                }
-            };
-        }
-        true
-    });
+    let result = selection::walk(
+        &selection::Selection {
+            files,
+            cwd: &cwd,
+            plan: &plan,
+            policy,
+        },
+        &cancelled,
+        |rel| {
+            batch.push(Item {
+                badge: None,
+                text: display_path(&rel).into_owned(),
+                payload: Payload::File(rel),
+                facts: Default::default(),
+            });
+            if batch.len() >= 512 {
+                return match tx.batch(std::mem::take(&mut batch), &cancel) {
+                    Ok(()) => true,
+                    Err(error) => {
+                        delivery_error = Some(error);
+                        false
+                    }
+                };
+            }
+            true
+        },
+    );
     if let Some(error) = delivery_error {
         return error.finish(&tx);
     }
@@ -228,7 +239,7 @@ mod tests {
         std::fs::write(dir.join("x.rs"), "").unwrap();
         let (tx, rx) = channel();
         let worker =
-            crate::picker::worker::SourceWorker::new(crate::cap::mint_host_caps().clock).unwrap();
+            crate::picker::worker::SourceWorker::new(&crate::cap::mint_host_caps()).unwrap();
         let _request = worker.files(
             dir.clone(),
             std::sync::Arc::new(strop_picker::query::SearchQuery::default()),
@@ -285,7 +296,7 @@ mod tests {
         .unwrap();
         let (tx, rx) = channel();
         let worker =
-            crate::picker::worker::SourceWorker::new(crate::cap::mint_host_caps().clock).unwrap();
+            crate::picker::worker::SourceWorker::new(&crate::cap::mint_host_caps()).unwrap();
         let _request = worker.workspace_symbols(
             dir.path().to_path_buf(),
             std::sync::Arc::new(strop_picker::query::SearchQuery::default()),
@@ -356,8 +367,7 @@ mod tests {
         let run = |input: &str| -> Vec<strop_picker::Item> {
             let (tx, rx) = channel();
             let worker =
-                crate::picker::worker::SourceWorker::new(crate::cap::mint_host_caps().clock)
-                    .unwrap();
+                crate::picker::worker::SourceWorker::new(&crate::cap::mint_host_caps()).unwrap();
             let _request = worker.workspace_symbols(
                 dir.path().to_path_buf(),
                 std::sync::Arc::new(crate::picker::testing::parse_search(input)),

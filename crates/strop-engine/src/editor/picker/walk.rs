@@ -116,8 +116,9 @@ impl Walk {
             .scope
             .clone();
         let plan = glue
-            .content_plan
-            .clone()
+            .field_query
+            .content_plan()
+            .cloned()
             .ok_or("Search has no active expression")?;
         let search = plan
             .continuing_term()

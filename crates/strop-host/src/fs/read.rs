@@ -1,6 +1,7 @@
 //! The read port: a file's text enters the editor through [`read`], with
 //! the observation of the descriptor it came from (`docs/specs/fs.md`).
 //! Everything runs on a job, never on input or render.
+use crate::cap::LocalFs;
 use crate::fs::context::ExecutionContext;
 use crate::fs::observation::{metadata, open_read};
 use crate::fs::{failure, io_failure};
@@ -71,6 +72,7 @@ fn read_with(
     token: &CancelToken,
     opened: impl FnOnce(),
 ) -> Result<Option<Read>, FsFailure> {
+    let files = context.files();
     context.admit(location)?;
     cancelled(token)?;
     if !location.path.is_absolute() {
@@ -79,12 +81,12 @@ fn read_with(
             "read scope must be absolute",
         ));
     }
-    let Some(canonical) = resolve(&location.path)? else {
+    let Some(canonical) = resolve(files, &location.path)? else {
         return Ok(None);
     };
     if let Scope::Within(root) = &limits.scope {
         context.admit(root)?;
-        let root = std::fs::canonicalize(&root.path).map_err(io_failure)?;
+        let root = files.canonicalize(&root.path).map_err(io_failure)?;
         if !canonical.starts_with(&root) {
             return Err(failure(
                 FsFailureKind::Unsupported,
@@ -270,11 +272,11 @@ fn read_rope(
 
 /// The path with its links resolved; `None` when nothing is there. A link
 /// that does not resolve is refused, not a new file.
-fn resolve(path: &Path) -> Result<Option<PathBuf>, FsFailure> {
-    match std::fs::canonicalize(path) {
+fn resolve(files: LocalFs, path: &Path) -> Result<Option<PathBuf>, FsFailure> {
+    match files.canonicalize(path) {
         Ok(canonical) => Ok(Some(canonical)),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            match std::fs::symlink_metadata(path) {
+            match files.symlink_metadata(path) {
                 Ok(_) => Err(failure(
                     FsFailureKind::Conflict,
                     "symlink target is unavailable; no new-file fallback",

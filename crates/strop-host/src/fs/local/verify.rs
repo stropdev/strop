@@ -1,4 +1,5 @@
 use super::*;
+use crate::cap::LocalFs;
 /// Reconcile observed names against before-state and owned publication evidence.
 /// Occupancy, matching bytes or an untrusted post-error stat alone grant no ownership.
 pub fn verify(
@@ -26,6 +27,7 @@ fn verify_observed(
     token: &CancelToken,
     recovered: bool,
 ) -> Result<VerifiedOutcome, FsFailure> {
+    let files = context.files();
     let operation = &receipt.operation;
     let current = context.capability()?;
     if operation.capability.principal != current.principal
@@ -41,6 +43,7 @@ fn verify_observed(
         .as_ref()
         .map(|source| {
             observation::observe(
+                files,
                 guard::local_path(&source.location)?,
                 source
                     .value
@@ -77,6 +80,7 @@ fn verify_observed(
     let mut destination = target
         .map(|target| {
             observation::observe(
+                files,
                 guard::local_path(target)?,
                 false,
                 operation.intent.kind == OperationKind::Store,
@@ -98,7 +102,9 @@ fn verify_observed(
     }
     let look = |attributes| {
         target
-            .map(|target| observation::observe(guard::local_path(target)?, true, attributes, token))
+            .map(|target| {
+                observation::observe(files, guard::local_path(target)?, true, attributes, token)
+            })
             .transpose()
             .map(Option::flatten)
     };
@@ -136,7 +142,7 @@ fn verify_observed(
         }
     };
     if intended {
-        synchronize(operation, target, destination.as_ref(), token)?;
+        synchronize(files, operation, target, destination.as_ref(), token)?;
     }
     Ok(if intended {
         VerifiedOutcome::Committed(Box::new(strop_core::workspace::operation::VerifiedChange {
@@ -207,6 +213,7 @@ fn placed(
 }
 
 fn synchronize(
+    files: LocalFs,
     operation: &PreparedOperation,
     target: Option<&ResourceLocation>,
     observed: Option<&Observation>,
@@ -221,12 +228,15 @@ fn synchronize(
     }
     if let (Some(target), Some(observed)) = (target, observed) {
         let path = guard::local_path(target)?;
-        let parent = Parent::open(path.parent().ok_or_else(|| {
-            failure(
-                FsFailureKind::InvalidPath,
-                "verification target has no parent",
-            )
-        })?)?;
+        let parent = Parent::open(
+            files,
+            path.parent().ok_or_else(|| {
+                failure(
+                    FsFailureKind::InvalidPath,
+                    "verification target has no parent",
+                )
+            })?,
+        )?;
         let name = path.file_name().ok_or_else(|| {
             failure(
                 FsFailureKind::InvalidPath,
@@ -256,7 +266,7 @@ fn synchronize(
         file.sync_all().map_err(io_failure)?;
         parent.file.sync_all().map_err(io_failure)?;
         parent.revalidate()?;
-        if observation::observe(path, false, observed.attributes.is_some(), token)?
+        if observation::observe(files, path, false, observed.attributes.is_some(), token)?
             .as_ref()
             .is_none_or(|current| {
                 !current.same_metadata(observed) || current.attributes != observed.attributes
@@ -269,7 +279,7 @@ fn synchronize(
         }
     }
     for expected in &operation.parents {
-        let parent = Parent::open(guard::local_path(&expected.location)?)?;
+        let parent = Parent::open(files, guard::local_path(&expected.location)?)?;
         if expected
             .value
             .as_ref()

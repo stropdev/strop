@@ -59,7 +59,7 @@ fn read(root: &Path, file: Option<&Path>, range: Option<(usize, usize)>) -> Vec<
                 file,
                 range,
             },
-            crate::cap::mint_host_caps().clock,
+            &crate::cap::mint_host_caps(),
         )
     })
     .unwrap()
@@ -161,7 +161,7 @@ fn a_line_range_lists_only_its_commits() {
                     file,
                     range,
                 },
-                crate::cap::mint_host_caps().clock,
+                &crate::cap::mint_host_caps(),
             )
         })
     };
@@ -225,7 +225,7 @@ fn streamed_pages_concatenate_to_the_history() {
                 file: None,
                 range: None,
             },
-            crate::cap::mint_host_caps().clock,
+            &crate::cap::mint_host_caps(),
             |page| pages.push(page),
         )
     })

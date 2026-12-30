@@ -86,14 +86,14 @@ fn context_expansion_preserves_marks_selections_and_return_points() {
     editor.set_head(needle + 3);
     editor.feed_text("gma");
     editor.view_mut().sels.plant_extra(needle + 1);
-    let original = editor.world.active_pane;
+    let original = editor.world.windows.active_pane;
     editor.split(true, None);
     editor.set_head(needle);
     editor.feed_text("+");
     let new_needle = current_text(&editor).find("needle here").unwrap();
     assert_ne!(needle, new_needle);
     assert_eq!(editor.head(), new_needle);
-    let split = &editor.world.panes[original].sels;
+    let split = &editor.world.windows.panes[original].sels;
     assert_eq!(split.primary().head, new_needle + 3);
     assert_eq!(split.extra_heads()[0].head, new_needle + 1);
     editor.feed_text("`a");

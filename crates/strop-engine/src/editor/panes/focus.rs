@@ -10,7 +10,7 @@ use crate::world::panes as layout;
 impl Editor {
     /// `Space w` navigation: h/l/j/k direction, w cycle, 1-9 direct focus.
     pub(crate) fn pane_move(&mut self, key: char) {
-        let n = self.world.panes.len();
+        let n = self.world.windows.panes.len();
         if n < 2 {
             self.world.message = "no other pane".into();
             return;
@@ -28,7 +28,7 @@ impl Editor {
                 Some(index) => index,
                 None => return,
             },
-            'w' => (self.world.active_pane + 1) % n,
+            'w' => (self.world.windows.active_pane + 1) % n,
             _ => return,
         };
         self.focus_pane(next);
@@ -38,16 +38,17 @@ impl Editor {
     /// frontend pointer/focus action. State is already per-pane: no
     /// sync. Unknown indexes are ignored.
     pub fn focus_pane(&mut self, index: usize) {
-        if index >= self.world.panes.len() {
+        if index >= self.world.windows.panes.len() {
             return;
         }
-        if index != self.world.active_pane {
+        if index != self.world.windows.active_pane {
             self.cancel_cmdline();
             self.close_hunk_card();
             self.remember_place(false);
-            self.world.panes[self.world.active_pane].focused = self.world.focus_epoch;
+            self.world.windows.panes[self.world.windows.active_pane].focused =
+                self.world.focus_epoch;
         }
-        self.world.active_pane = index;
+        self.world.windows.active_pane = index;
         self.world.focus_epoch += 1;
         self.cancel_open(strop_core::worker::CancelReason::Superseded);
         self.discover_git();
@@ -60,7 +61,7 @@ impl Editor {
         // the prepared geometry, widened to the tree's minimum so every
         // window has cells even before the first prepare
         let view = crate::editor::tabs::pane_area(self, self.view.prepared.geometry);
-        let (columns, rows) = layout::minimum(&self.world.tabs.layout);
+        let (columns, rows) = layout::minimum(&self.world.windows.tabs.layout);
         let area = CellRect::new(
             0,
             view.y,
@@ -68,8 +69,8 @@ impl Editor {
             u16::try_from(rows.max(usize::from(view.height.saturating_sub(1))) + 1)
                 .unwrap_or(u16::MAX),
         );
-        let frames = self.world.tabs.layout.place(area).frames;
-        let frame = *frames.get(self.world.active_pane)?;
+        let frames = self.world.windows.tabs.layout.place(area).frames;
+        let frame = *frames.get(self.world.windows.active_pane)?;
         let (cx, cy) = self.cursor_cell(frame);
         let (x, y) = match key {
             'j' => (cx, usize::from(frame.y) + usize::from(frame.height)),

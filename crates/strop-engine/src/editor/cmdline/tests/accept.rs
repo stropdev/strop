@@ -32,7 +32,7 @@ fn visual_colon_opens_with_the_range_and_ends_visual() {
 fn a_pipe_line_returns_its_range_and_literal_command() {
     let mut e = editor("first\nsecond\n");
     let origin = Origin {
-        pane_index: e.world.active_pane,
+        pane_index: e.world.windows.active_pane,
         pane: e.view().clone(),
         revision: e.buf().revision(),
     };

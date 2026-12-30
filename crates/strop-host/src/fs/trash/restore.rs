@@ -1,8 +1,10 @@
 use super::*;
+use crate::cap::LocalFs;
 
 /// Identify protected native Trash storage from the captured platform profile.
 /// Names are only a cheap probe filter; the resolved profile decides authority.
 pub(crate) fn managed_root(
+    files: LocalFs,
     path: &Path,
     environment: &Environment,
 ) -> Result<Option<ResourceLocation>, FsFailure> {
@@ -14,7 +16,7 @@ pub(crate) fn managed_root(
         return Ok(None);
     }
     let mut existing = path;
-    while observation::stat(existing)?.is_none() {
+    while observation::stat(files, existing)?.is_none() {
         existing = existing.parent().ok_or_else(|| {
             failure(
                 FsFailureKind::InvalidPath,
@@ -22,7 +24,7 @@ pub(crate) fn managed_root(
             )
         })?;
     }
-    let root = root_for(existing, environment)?;
+    let root = root_for(files, existing, environment)?;
     if path.starts_with(&root.path) {
         Ok(Some(root))
     } else {
@@ -30,7 +32,10 @@ pub(crate) fn managed_root(
     }
 }
 
-pub(crate) fn prepare_restore(operation: &PreparedOperation) -> Result<Option<Info>, FsFailure> {
+pub(crate) fn prepare_restore(
+    files: LocalFs,
+    operation: &PreparedOperation,
+) -> Result<Option<Info>, FsFailure> {
     use rustix::fs::{Mode, OFlags};
     use std::io::Read;
     let source = operation
@@ -53,10 +58,10 @@ pub(crate) fn prepare_restore(operation: &PreparedOperation) -> Result<Option<In
             "restore requires a whole native Trash entry",
         ));
     }
-    validate_private_directory(&root.path)?;
+    validate_private_directory(files, &root.path)?;
     let directory = root.path.join("info");
-    validate_private_directory(&directory)?;
-    let parent = Parent::open(&directory)?;
+    validate_private_directory(files, &directory)?;
+    let parent = Parent::open(files, &directory)?;
     let source_name = source
         .location
         .path

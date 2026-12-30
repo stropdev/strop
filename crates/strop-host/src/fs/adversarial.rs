@@ -257,7 +257,7 @@ fn operation_locks_are_per_name_domains_with_checked_identity() {
     )
     .unwrap();
     std::os::unix::fs::symlink(lock_name("victim"), first.join(lock_name("linked"))).unwrap();
-    let parent = Parent::open(&first).unwrap();
+    let parent = Parent::open(crate::cap::mint_host_caps().files, &first).unwrap();
     for (name, detail) in [
         ("victim", "hardlinked"),
         ("lax", "permissive"),
@@ -277,7 +277,7 @@ fn operation_locks_are_per_name_domains_with_checked_identity() {
     }
     // The same name in two directories is two independent domains; a held
     // lock refuses a competing participant as Busy; release reopens the name.
-    let other = Parent::open(&second).unwrap();
+    let other = Parent::open(crate::cap::mint_host_caps().files, &second).unwrap();
     let held = NameLock::acquire(&parent, "shared".as_ref()).unwrap();
     let _independent = NameLock::acquire(&other, "shared".as_ref()).unwrap();
     let competing = match NameLock::acquire(&parent, "shared".as_ref()) {
@@ -306,7 +306,8 @@ fn reserved_namespaces_refuse_case_and_normalization_aliases() {
         root.join(".\u{FF33}\u{FF34}\u{FF32}\u{FF2F}\u{FF30}-\u{FF46}\u{FF53}-x"),
         root.join("dir").join(".strop-fs-stage").join("child"),
     ] {
-        let failure = guard::resolve(&path).expect_err("reserved or relative");
+        let failure = guard::resolve(crate::cap::mint_host_caps().files, &path)
+            .expect_err("reserved or relative");
         assert_eq!(
             failure.kind,
             FsFailureKind::InvalidPath,
@@ -315,7 +316,8 @@ fn reserved_namespaces_refuse_case_and_normalization_aliases() {
     }
     let mut nul = root.clone().into_os_string();
     nul.push("/nul\0byte");
-    let failure = guard::resolve(Path::new(&nul)).expect_err("NUL path");
+    let failure =
+        guard::resolve(crate::cap::mint_host_caps().files, Path::new(&nul)).expect_err("NUL path");
     assert_eq!(failure.kind, FsFailureKind::InvalidPath);
 }
 

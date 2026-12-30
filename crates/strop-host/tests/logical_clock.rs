@@ -20,7 +20,7 @@ fn recorded_under(clock: Clock) -> (String, Vec<strop_core::trace::replay::Tick>
             clock,
             ..TraceOptions::default()
         },
-        strop_host::cap::mint_host_caps().clock,
+        &strop_host::cap::mint_host_caps(),
     )
     .unwrap();
     let sink = global_sink(&strop_host::cap::mint_host_caps());

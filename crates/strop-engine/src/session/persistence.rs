@@ -114,5 +114,6 @@ pub(crate) fn publish(
     path: &Path,
     store: impl FnOnce(&mut std::fs::File) -> std::io::Result<()>,
 ) -> Result<(), SessionError> {
-    strop_host::fs::publish_state_with(path, store).map_err(map_error)
+    strop_host::fs::publish_state_with(strop_host::cap::mint_host_caps().files, path, store)
+        .map_err(map_error)
 }

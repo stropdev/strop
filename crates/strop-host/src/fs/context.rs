@@ -8,7 +8,7 @@
 //! context, so a restarted worker or editor session cannot apply or "verify"
 //! an old session's prepared operation.
 
-use crate::cap::HostCaps;
+use crate::cap::{HostCaps, LocalFs};
 use crate::fs::failure;
 use strop_core::workspace::operation::{FsFailure, FsFailureKind, OperationCapability};
 use strop_core::workspace::{Filesystem, RemoteEndpoint, ResourceLocation};
@@ -52,6 +52,7 @@ pub struct ExecutionContext {
     namespace: NamespaceView,
     /// Dates what goes to the Trash.
     wall: WallClock,
+    files: LocalFs,
     incarnation: std::sync::Arc<std::sync::LazyLock<Result<String, FsFailure>>>,
 }
 
@@ -68,20 +69,24 @@ impl ExecutionContext {
     /// Capture one session's context. Construction performs no native work;
     /// the incarnation nonce is minted on first use so a randomness failure
     /// surfaces as a typed operation failure, never a construction panic.
-    pub fn capture(namespace: NamespaceView, wall: WallClock) -> Self {
+    pub fn capture(namespace: NamespaceView, wall: WallClock, files: LocalFs) -> Self {
         Self {
             namespace,
             wall,
+            files,
             incarnation: std::sync::Arc::new(std::sync::LazyLock::new(nonce)),
         }
     }
 
     /// The context for this process's own native filesystem.
     pub fn native(caps: &HostCaps) -> Self {
-        Self::capture(NamespaceView::Native, caps.wall_clock)
+        Self::capture(NamespaceView::Native, caps.wall_clock, caps.files)
     }
     pub(crate) fn wall(&self) -> WallClock {
         self.wall
+    }
+    pub(crate) fn files(&self) -> LocalFs {
+        self.files
     }
     pub(crate) fn namespace(&self) -> &NamespaceView {
         &self.namespace

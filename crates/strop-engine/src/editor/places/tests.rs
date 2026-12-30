@@ -45,7 +45,7 @@ fn panes_keep_independent_places_and_a_new_pane_uses_the_last_one() {
     e.switch_to(a);
     assert_eq!(e.buf().line_of(e.head()), 19);
     e.feed_text("30G:q<cr>");
-    assert_eq!(e.world.panes.len(), 1);
+    assert_eq!(e.world.windows.panes.len(), 1);
     e.split_document(true, a);
     assert_eq!(e.buf().line_of(e.head()), 29);
     e.focus_pane(0);
@@ -74,14 +74,14 @@ fn remembered_offsets_survive_edits_switches_and_shorter_unicode_reloads() {
             0 => e.feed_text("ggOété<esc>"),
             1 => e.feed_text("Gdd"),
             2 => e.switch_to(if e.current() == a { b } else { a }),
-            3 => e.focus_pane(1 - e.world.active_pane),
+            3 => e.focus_pane(1 - e.world.windows.active_pane),
             _ => {
                 let text = "界é\n".repeat((seed % 8) as usize);
                 e.publish_source_snapshot(a, Document::new(Buffer::from_text(&text)))
                     .unwrap();
             }
         }
-        for record in e.world.panes.iter().flat_map(|p| &p.seen).chain(
+        for record in e.world.windows.panes.iter().flat_map(|p| &p.seen).chain(
             e.world
                 .docs
                 .iter()

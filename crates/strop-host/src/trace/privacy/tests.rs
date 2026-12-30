@@ -11,7 +11,7 @@ fn metadata_scope_withholds_payload_and_restores_after_unwinding() {
             content: ContentPolicy::Full,
             ..TraceOptions::default()
         },
-        crate::cap::mint_host_caps().clock,
+        &crate::cap::mint_host_caps(),
     )
     .unwrap();
     let log = |secret: &'static str| {

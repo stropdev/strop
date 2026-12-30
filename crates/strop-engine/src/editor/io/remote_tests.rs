@@ -45,7 +45,7 @@ fn moving_focus_cancels_remote_navigation() {
     let stale = ticket(&editor);
     editor.split_document(true, editor.current());
     deliver(&mut editor, stale, "wrong pane\n");
-    assert_eq!(editor.world.panes.len(), 2);
+    assert_eq!(editor.world.windows.panes.len(), 2);
     assert_eq!(editor.buf().text(), "origin\n");
     assert!(!editor.io_pending());
 }
@@ -74,11 +74,12 @@ fn refresh_preserves_split_positions_and_failure_keeps_old_text() {
     assert_eq!(
         editor
             .buf()
-            .line_of(editor.world.panes[0].sels.primary().head),
+            .line_of(editor.world.windows.panes[0].sels.primary().head),
         1
     );
     assert!(editor
         .world
+        .windows
         .panes
         .iter()
         .all(|pane| pane.doc == editor.current()));

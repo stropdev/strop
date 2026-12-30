@@ -80,6 +80,7 @@ impl Editor {
         let position = |offset: usize| position(&map, &before, &after, offset);
         let views: Vec<_> = self
             .world
+            .windows
             .panes
             .iter()
             .enumerate()
@@ -134,7 +135,7 @@ impl Editor {
         }
         self.resolve_indent_for(document);
         for (index, old_top) in views {
-            self.world.panes[index].view_top = after.byte_to_line(position(old_top));
+            self.world.windows.panes[index].view_top = after.byte_to_line(position(old_top));
         }
         if !self.world.docs.is_empty() && self.current() == document {
             self.clamp_cursor();
