@@ -20,16 +20,13 @@ impl World {
         trace_sink: Arc<dyn EventSink>,
         tape: std::rc::Rc<strop_core::trace::replay::Tape>,
     ) -> Self {
-        let mut docs = strop_core::id::Arena::default();
         let mut doc = if buf.path.is_some() {
             Document::new(buf)
         } else {
             Document::scratch(buf)
         };
         doc.meta().set_trace_sink(trace_sink);
-        let Ok(current) = docs.try_insert(doc) else {
-            unreachable!("a fresh arena cannot exhaust its identity space")
-        };
+        let (docs, current) = strop_core::id::Arena::with_first(doc);
         // Vim starts every window with its first position in the jumplist,
         // whether or not the buffer has a path (#897).
         let jumps = super::jumps::JumpList {
@@ -44,11 +41,10 @@ impl World {
             ..Default::default()
         };
         let mut workspaces = super::workspaces::WorkspaceRegistry::default();
-        let Ok(_) =
-            workspaces.select_root(strop_core::workspace::ResourceLocation::local(cwd.clone()))
-        else {
-            unreachable!("a fresh workspace registry cannot exhaust its identity space")
-        };
+        // A directory that cannot be a root leaves the editor without a workspace.
+        let message = workspaces
+            .select_root(strop_core::workspace::ResourceLocation::local(cwd.clone()))
+            .map_or_else(|error| error.to_string(), |_| String::new());
         Self {
             docs,
             panes: vec![Pane::fresh(current, jumps)],
@@ -62,7 +58,7 @@ impl World {
             state_dir: None,
             session_policy: super::SessionPolicy::Automatic,
             view_rows: 24,
-            message: String::new(),
+            message,
             diagnostics: super::DiagnosticsState::default(),
             tape,
             focus_epoch: 0,

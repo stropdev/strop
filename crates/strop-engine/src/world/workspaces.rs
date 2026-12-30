@@ -186,6 +186,17 @@ mod tests {
     }
 
     #[test]
+    fn an_editor_in_a_relative_directory_says_so_and_has_no_workspace() {
+        let editor =
+            crate::editor::Editor::new_in(strop_core::Buffer::from_text(""), "here".into());
+        assert_eq!(
+            editor.world.message,
+            WorkspaceRootError::RelativePath.to_string()
+        );
+        assert_eq!(editor.world.workspaces.iter().count(), 0);
+    }
+
+    #[test]
     fn exact_roots_coexist_on_one_endpoint_and_resolve_longest_covering_root() {
         let mut registry = WorkspaceRegistry::default();
         let endpoint = RemoteEndpoint::parse("ssh://dev@example.com:2222").unwrap();
