@@ -104,260 +104,277 @@ pub(super) struct Options {
 /// `log` is `STROP_LOG`: `--log` without the flag.
 pub(super) fn parse(args: Vec<OsString>, log: Option<PathBuf>) -> Result<Options, String> {
     let mut args = args.into_iter().peekable();
-    let mut trace_path = log.filter(|path| !path.as_os_str().is_empty());
-    let mut content = ContentPolicy::Metadata;
-    let mut readonly = false;
-    let mut initial_line = None;
-    let mut theme = None;
-    let mut headless = false;
-    let mut ui_stdio = false;
-    let mut on_host = false;
-    let mut bridge_log = None;
-    let mut frames_path = None;
-    let mut script = None;
-    let mut replay = None;
-    let mut operand = None;
-    let mut command = None;
+    let mut line = CommandLine {
+        trace_path: log.filter(|path| !path.as_os_str().is_empty()),
+        ..CommandLine::default()
+    };
     let mut positional = false;
-    let mut stdin = false;
     while let Some(argument) = args.next() {
         if !positional {
-            if let Some(path) = argument.as_bytes().strip_prefix(b"--log=") {
-                if path.is_empty() {
-                    return Err("--log= requires a nonempty path".into());
-                }
-                trace_path = Some(OsStr::from_bytes(path).into());
+            if argument == "--" {
+                positional = true;
                 continue;
             }
-            if let Some(path) = argument.as_bytes().strip_prefix(b"--bridge-log=") {
-                if path.is_empty() {
-                    return Err("--bridge-log= requires a nonempty path".into());
-                }
-                bridge_log = Some(OsStr::from_bytes(path).into());
-                continue;
-            }
-            if let Some(path) = argument.as_bytes().strip_prefix(b"--frames=") {
-                if path.is_empty() {
-                    return Err("--frames= requires a nonempty path".into());
-                }
-                frames_path = Some(OsStr::from_bytes(path).into());
+            if line.path_option(&argument)?
+                || line.option(&argument, &mut args)?
+                || line.subcommand(&argument, &mut args)?
+            {
                 continue;
             }
             let text = argument.to_string_lossy();
-            if let Some(line) = text.strip_prefix('+') {
-                if initial_line.is_some() {
-                    return Err(location::LocationError::DuplicateLine.to_string());
-                }
-                initial_line = Some(location::parse_line(line).map_err(|error| error.to_string())?);
-                continue;
-            }
-            match text.as_ref() {
-                "--ui-stdio" => {
-                    ui_stdio = true;
-                    continue;
-                }
-                "--on-host" => {
-                    on_host = true;
-                    continue;
-                }
-                "--theme" => {
-                    let value = args
-                        .next()
-                        .ok_or("--theme requires a palette name; see --help")?;
-                    let value = value
-                        .to_str()
-                        .ok_or("--theme requires a UTF-8 palette name")?;
-                    theme = Some(ThemeId::from_name(value).ok_or_else(|| {
-                        format!("unknown theme {value:?}; choose {}", ThemeId::choices())
-                    })?);
-                    continue;
-                }
-                "--" => {
-                    positional = true;
-                    continue;
-                }
-                "-" => {
-                    stdin = true;
-                    continue;
-                }
-                "--help" | "-h" => {
-                    command = Some(Command::Help);
-                    continue;
-                }
-                "--version" | "-V" => {
-                    command = Some(Command::Version);
-                    continue;
-                }
-                "--readonly" | "-R" => {
-                    readonly = true;
-                    continue;
-                }
-                "--log" => {
-                    trace_path = Some("strop-log.jsonl".into());
-                    continue;
-                }
-                "--log-content" => {
-                    content = ContentPolicy::Full;
-                    continue;
-                }
-                "config"
-                    if command.is_none() && !headless && replay.is_none() && operand.is_none() =>
-                {
-                    command = Some(Command::Config);
-                    continue;
-                }
-                "update"
-                    if command.is_none() && !headless && replay.is_none() && operand.is_none() =>
-                {
-                    let check_only = args.peek().is_some_and(|arg| arg == "--check");
-                    if check_only {
-                        args.next();
-                    }
-                    command = Some(Command::Update { check_only });
-                    continue;
-                }
-                "headless" if command.is_none() && !headless && replay.is_none() => {
-                    headless = true;
-                    if args
-                        .peek()
-                        .is_some_and(|value| !value.to_string_lossy().starts_with('-'))
-                    {
-                        script = args.next().map(PathBuf::from);
-                    }
-                    continue;
-                }
-                "replay" if command.is_none() && !headless && replay.is_none() => {
-                    // `strop replay [--script] TRACE`: the default is the
-                    // full forensic replay; --script extracts the headless
-                    // reproduction script instead.
-                    let mut extract_script = false;
-                    let mut trace = None;
-                    for argument in args.by_ref() {
-                        let text = argument.to_string_lossy();
-                        if text == "--script" && trace.is_none() {
-                            extract_script = true;
-                            continue;
-                        }
-                        if text.starts_with('-') {
-                            return Err(format!("unknown replay option: {text}"));
-                        }
-                        if trace.replace(argument.into()).is_some() {
-                            return Err("replay takes exactly one trace file".into());
-                        }
-                    }
-                    let trace = trace.ok_or("replay requires a trace file")?;
-                    if extract_script {
-                        replay = Some(trace);
-                    } else {
-                        command = Some(Command::ReplayFull { trace });
-                    }
-                    continue;
-                }
-                "export" if command.is_none() && !headless && replay.is_none() => {
-                    let trace = args.next().ok_or("export requires a trace file")?.into();
-                    command = Some(Command::ExportMetadata { trace });
-                    continue;
-                }
-                "session"
-                    if command.is_none() && !headless && replay.is_none() && operand.is_none() =>
-                {
-                    let (session, log) = parse_session(args.by_ref())?;
-                    bridge_log = log.or(bridge_log);
-                    command = Some(Command::Session(session));
-                    continue;
-                }
-                "ctl"
-                    if command.is_none() && !headless && replay.is_none() && operand.is_none() =>
-                {
-                    command = Some(Command::Ctl(parse_ctl(args.by_ref())?));
-                    continue;
-                }
-                "compat" if command.is_none() && !headless && replay.is_none() => {
-                    command = Some(Command::Compat);
-                    continue;
-                }
-                _ => {}
-            }
             if text.starts_with('-') {
                 return Err(format!("unknown option: {text}"));
             }
         }
         let file = FileLocation::parse(argument, positional).map_err(|error| error.to_string())?;
-        if operand.replace(file).is_some() {
+        if line.operand.replace(file).is_some() {
             return Err("only one file or directory operand is supported".into());
         }
     }
-    if ui_stdio
-        && (stdin
-            || operand
+    line.finish()
+}
+
+type Arguments = std::iter::Peekable<std::vec::IntoIter<OsString>>;
+
+/// What the words said so far, before they are held against each other.
+#[derive(Default)]
+struct CommandLine {
+    trace_path: Option<PathBuf>,
+    bridge_log: Option<PathBuf>,
+    frames: Option<PathBuf>,
+    /// `--log-content`.
+    log_content: bool,
+    readonly: bool,
+    initial_line: Option<location::LineIndex>,
+    theme: Option<ThemeId>,
+    ui_stdio: bool,
+    on_host: bool,
+    /// `-`.
+    stdin: bool,
+    headless: bool,
+    script: Option<PathBuf>,
+    /// `replay --script`: extract the input of this trace.
+    replay: Option<PathBuf>,
+    /// Every other command that is a word of its own.
+    command: Option<Command>,
+    operand: Option<FileLocation>,
+}
+
+impl CommandLine {
+    /// `--log=PATH` and its like, whose path need not be text.
+    fn path_option(&mut self, argument: &OsStr) -> Result<bool, String> {
+        for (option, slot) in [
+            ("--log=", &mut self.trace_path),
+            ("--bridge-log=", &mut self.bridge_log),
+            ("--frames=", &mut self.frames),
+        ] {
+            let Some(path) = argument.as_bytes().strip_prefix(option.as_bytes()) else {
+                continue;
+            };
+            if path.is_empty() {
+                return Err(format!("{option} requires a nonempty path"));
+            }
+            *slot = Some(OsStr::from_bytes(path).into());
+            return Ok(true);
+        }
+        Ok(false)
+    }
+
+    fn option(&mut self, argument: &OsStr, args: &mut Arguments) -> Result<bool, String> {
+        let text = argument.to_string_lossy();
+        if let Some(line) = text.strip_prefix('+') {
+            if self.initial_line.is_some() {
+                return Err(location::LocationError::DuplicateLine.to_string());
+            }
+            self.initial_line =
+                Some(location::parse_line(line).map_err(|error| error.to_string())?);
+            return Ok(true);
+        }
+        match text.as_ref() {
+            "--ui-stdio" => self.ui_stdio = true,
+            "--on-host" => self.on_host = true,
+            "--theme" => self.theme = Some(theme(args.next())?),
+            "-" => self.stdin = true,
+            "--help" | "-h" => self.command = Some(Command::Help),
+            "--version" | "-V" => self.command = Some(Command::Version),
+            "--readonly" | "-R" => self.readonly = true,
+            "--log" => self.trace_path = Some("strop-log.jsonl".into()),
+            "--log-content" => self.log_content = true,
+            _ => return Ok(false),
+        }
+        Ok(true)
+    }
+
+    /// A command's name is a file's once another command, or for some a file, came before it.
+    fn subcommand(&mut self, argument: &OsStr, args: &mut Arguments) -> Result<bool, String> {
+        if self.command.is_some() || self.headless || self.replay.is_some() {
+            return Ok(false);
+        }
+        let text = argument.to_string_lossy();
+        match text.as_ref() {
+            "headless" => {
+                self.headless = true;
+                self.script = args
+                    .next_if(|value| !value.to_string_lossy().starts_with('-'))
+                    .map(PathBuf::from);
+                return Ok(true);
+            }
+            "replay" => {
+                let (extract_script, trace) = parse_replay(args)?;
+                if extract_script {
+                    self.replay = Some(trace);
+                } else {
+                    self.command = Some(Command::ReplayFull { trace });
+                }
+                return Ok(true);
+            }
+            "export" => {
+                let trace = args.next().ok_or("export requires a trace file")?.into();
+                self.command = Some(Command::ExportMetadata { trace });
+                return Ok(true);
+            }
+            "compat" => {
+                self.command = Some(Command::Compat);
+                return Ok(true);
+            }
+            _ if self.operand.is_some() => return Ok(false),
+            _ => {}
+        }
+        self.command = Some(match text.as_ref() {
+            "config" => Command::Config,
+            "update" => Command::Update {
+                check_only: args.next_if(|argument| argument == "--check").is_some(),
+            },
+            "session" => {
+                let (session, log) = parse_session(args)?;
+                self.bridge_log = log.or(self.bridge_log.take());
+                Command::Session(session)
+            }
+            "ctl" => Command::Ctl(parse_ctl(args)?),
+            _ => return Ok(false),
+        });
+        Ok(true)
+    }
+
+    /// Refuse the combinations that mean nothing.
+    fn check(&self) -> Result<(), String> {
+        let commanded = self.command.is_some() || self.replay.is_some();
+        let local = self.operand.as_ref().and_then(FileLocation::local_path);
+        let refused = if self.ui_stdio
+            && (self.stdin || local.is_some_and(|path| path == std::path::Path::new("-")))
+        {
+            "--ui-stdio reserves stdin for the protocol; `-` is not an operand"
+        } else if self.ui_stdio && (commanded || self.headless || self.on_host) {
+            "conflicting launch modes"
+        } else if self.on_host && (commanded || self.headless || self.stdin) {
+            "--on-host is only valid with an ssh:// URL"
+        } else if self.on_host
+            && self
+                .operand
                 .as_ref()
-                .and_then(FileLocation::local_path)
-                .is_some_and(|p| p == std::path::Path::new("-")))
-    {
-        return Err("--ui-stdio reserves stdin for the protocol; `-` is not an operand".into());
+                .and_then(FileLocation::remote)
+                .is_none()
+        {
+            "--on-host requires an ssh:// URL operand"
+        } else if self.stdin && self.operand.is_some() {
+            "`-` reads the buffer from stdin; give no file operand with it"
+        } else {
+            return Ok(());
+        };
+        Err(refused.into())
     }
-    if ui_stdio && (command.is_some() || replay.is_some() || headless || on_host) {
-        return Err("conflicting launch modes".into());
+
+    /// Refuse the options that this command does not use.
+    fn check_recording(&self, operand: Option<&FileLocation>) -> Result<(), String> {
+        let commanded = self.command.is_some() || self.replay.is_some();
+        let refused = if self.log_content && self.trace_path.is_none() {
+            "--log-content requires --log or STROP_LOG"
+        } else if commanded && (operand.is_some() || self.stdin) {
+            "this command does not take an editor file or stdin operand"
+        } else if matches!(
+            &self.command,
+            Some(Command::ReplayFull { .. } | Command::ExportMetadata { .. })
+        ) && (self.trace_path.is_some() || self.log_content)
+        {
+            // Replay/export consume exactly one trace file and never record one.
+            "replay/export take exactly one trace and record no log; unset STROP_LOG"
+        } else if self.frames.is_some() && !self.headless {
+            "--frames= is only valid with headless"
+        } else {
+            return Ok(());
+        };
+        Err(refused.into())
     }
-    if on_host && (command.is_some() || replay.is_some() || headless || stdin) {
-        return Err("--on-host is only valid with an ssh:// URL".into());
+
+    fn finish(mut self) -> Result<Options, String> {
+        self.check()?;
+        let path = match (self.operand.take(), self.initial_line) {
+            (Some(file), line) => Some(file.with_line(line).map_err(|error| error.to_string())?),
+            (None, Some(_)) => return Err(location::LocationError::MissingPath.to_string()),
+            (None, None) => None,
+        };
+        self.check_recording(path.as_ref())?;
+        let command = match (self.command, self.replay, self.headless) {
+            (Some(command), None, false) => command,
+            (None, Some(trace), false) => Command::Replay { trace },
+            (None, None, true) => Command::Headless {
+                script: self.script.ok_or("headless requires a script path")?,
+                path,
+                readonly: self.readonly,
+                stdin: self.stdin,
+                frames: self.frames,
+            },
+            (None, None, false) => Command::Edit {
+                ui_stdio: self.ui_stdio,
+                on_host: self.on_host,
+                path,
+                readonly: self.readonly,
+                stdin: self.stdin,
+            },
+            _ => return Err("conflicting launch modes".into()),
+        };
+        Ok(Options {
+            command,
+            trace_path: self.trace_path,
+            content: if self.log_content {
+                ContentPolicy::Full
+            } else {
+                ContentPolicy::Metadata
+            },
+            bridge_log: self.bridge_log,
+            theme: self.theme,
+        })
     }
-    if on_host && operand.as_ref().and_then(FileLocation::remote).is_none() {
-        return Err("--on-host requires an ssh:// URL operand".into());
+}
+
+fn theme(value: Option<OsString>) -> Result<ThemeId, String> {
+    let value = value.ok_or("--theme requires a palette name; see --help")?;
+    let value = value
+        .to_str()
+        .ok_or("--theme requires a UTF-8 palette name")?;
+    ThemeId::from_name(value)
+        .ok_or_else(|| format!("unknown theme {value:?}; choose {}", ThemeId::choices()))
+}
+
+/// `replay [--script] TRACE`: the default is the full forensic replay;
+/// --script extracts the headless reproduction script instead.
+fn parse_replay(args: &mut Arguments) -> Result<(bool, PathBuf), String> {
+    let mut extract_script = false;
+    let mut trace = None;
+    for argument in args {
+        let text = argument.to_string_lossy();
+        if text == "--script" && trace.is_none() {
+            extract_script = true;
+            continue;
+        }
+        if text.starts_with('-') {
+            return Err(format!("unknown replay option: {text}"));
+        }
+        if trace.replace(argument.into()).is_some() {
+            return Err("replay takes exactly one trace file".into());
+        }
     }
-    if stdin && operand.is_some() {
-        return Err("`-` reads the buffer from stdin; give no file operand with it".into());
-    }
-    let operand = match (operand, initial_line) {
-        (Some(file), line) => Some(file.with_line(line).map_err(|error| error.to_string())?),
-        (None, Some(_)) => return Err(location::LocationError::MissingPath.to_string()),
-        (None, None) => None,
-    };
-    if content == ContentPolicy::Full && trace_path.is_none() {
-        return Err("--log-content requires --log or STROP_LOG".into());
-    }
-    if (command.is_some() || replay.is_some()) && (operand.is_some() || stdin) {
-        return Err("this command does not take an editor file or stdin operand".into());
-    }
-    // Replay/export consume exactly one trace file and never record one.
-    if matches!(
-        &command,
-        Some(Command::ReplayFull { .. } | Command::ExportMetadata { .. })
-    ) && (trace_path.is_some() || content == ContentPolicy::Full)
-    {
-        return Err(
-            "replay/export take exactly one trace and record no log; unset STROP_LOG".into(),
-        );
-    }
-    if frames_path.is_some() && !headless {
-        return Err("--frames= is only valid with headless".into());
-    }
-    let command = match (command, replay, headless) {
-        (Some(command), None, false) => command,
-        (None, Some(trace), false) => Command::Replay { trace },
-        (None, None, true) => Command::Headless {
-            script: script.ok_or("headless requires a script path")?,
-            path: operand,
-            readonly,
-            stdin,
-            frames: frames_path,
-        },
-        (None, None, false) => Command::Edit {
-            ui_stdio,
-            on_host,
-            path: operand,
-            readonly,
-            stdin,
-        },
-        _ => return Err("conflicting launch modes".into()),
-    };
-    Ok(Options {
-        command,
-        trace_path,
-        content,
-        bridge_log,
-        theme,
-    })
+    Ok((extract_script, trace.ok_or("replay requires a trace file")?))
 }
 
 /// The words after `ctl`: `open [--split|--vsplit|--tab] <file[:line[:col]]>`,

@@ -82,17 +82,7 @@ pub(crate) fn serve(mut editor: Editor, transport: Transport, caps: &HostCaps) -
             writer.flush()?;
             // A copy still going out is one chunk per turn: no sleeping through it.
             if end == Step::Idle && !copier.busy() {
-                let idle = session.idle(caps.clock.now())?;
-                if let Some(woken) = idle.woken {
-                    host.update(woken)?;
-                    if host.quit {
-                        break;
-                    }
-                }
-                match idle.wait {
-                    Some(wait) => thread::park_timeout(wait),
-                    None => thread::park(),
-                }
+                sleep(&mut session, &mut host)?;
             }
         }
         reader.error().map_or(Ok(()), Err)
@@ -103,6 +93,22 @@ pub(crate) fn serve(mut editor: Editor, transport: Transport, caps: &HostCaps) -
     let result = result.and(close).and(settle);
     let bye = final_bye(&result);
     result.and(writer.finish(bye))
+}
+
+/// Wait for the next thing to do, unless what woke the editor made it quit.
+fn sleep(session: &mut Session, host: &mut GridHost) -> io::Result<()> {
+    let idle = session.idle(host.clock.now())?;
+    if let Some(woken) = idle.woken {
+        host.update(woken)?;
+        if host.quit {
+            return Ok(());
+        }
+    }
+    match idle.wait {
+        Some(wait) => thread::park_timeout(wait),
+        None => thread::park(),
+    }
+    Ok(())
 }
 
 /// The one `Bye` that ends a session, from how it went: `Quit` or `Failed` with the error.

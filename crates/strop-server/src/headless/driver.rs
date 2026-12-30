@@ -216,6 +216,105 @@ impl Driver {
             }
         }
     }
+
+    /// A directive that acts on the editor and prints nothing.
+    fn perform(&mut self, kind: DirectiveKind, arguments: &str) -> io::Result<()> {
+        use strop_core::frontend_input::{notation, Input};
+        match kind {
+            DirectiveKind::Buffer => Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "buffer must be the first directive",
+            )),
+            DirectiveKind::Keys => {
+                for key in notation::parse(arguments) {
+                    self.input(Request::Input(Input::Key(key)))?;
+                    if self.seen.quit {
+                        break;
+                    }
+                }
+                self.resolve()
+            }
+            DirectiveKind::Input => self.typed(Request::Input(
+                serde_json::from_str(arguments).map_err(io::Error::other)?,
+            )),
+            DirectiveKind::Key => self.typed(Request::key(
+                serde_json::from_str(arguments).map_err(io::Error::other)?,
+            )),
+            // what the frontends send, so the script exercises their path
+            DirectiveKind::Paste => self.typed(Request::Input(Input::Paste(
+                serde_json::from_str(arguments).map_err(io::Error::other)?,
+            ))),
+            DirectiveKind::QuitIntent => self.input(Request::Quit),
+            DirectiveKind::Resize => {
+                let (columns, rows) = directives::size(arguments)?;
+                self.terminal.backend_mut().resize(columns, rows);
+                self.input(Request::Resize { columns, rows })
+            }
+            DirectiveKind::Settle => {
+                let limit = directives::duration(arguments, Some(self.jobs_budget))?;
+                self.wait(limit, WaitTarget::Jobs, true)
+            }
+            DirectiveKind::Wait => {
+                let limit = directives::duration(arguments, None)?;
+                self.wait(limit, WaitTarget::Delay, true)
+            }
+            DirectiveKind::Frame | DirectiveKind::Text | DirectiveKind::State => Ok(()),
+        }
+    }
+
+    fn typed(&mut self, request: Request) -> io::Result<()> {
+        self.input(request)?;
+        self.resolve()
+    }
+
+    /// Let the input just given finish resolving what it names.
+    fn resolve(&mut self) -> io::Result<()> {
+        if self.session.editor().resolution_pending() {
+            self.wait(Duration::from_secs(30), WaitTarget::Input, true)?;
+        }
+        Ok(())
+    }
+
+    /// Print the settled picture, and its cells to `frames` when they are asked for.
+    fn frame(
+        &mut self,
+        out: &mut dyn Write,
+        frames: &mut Option<&mut dyn Write>,
+    ) -> io::Result<()> {
+        // The analysis worker answers after the first paint in a live session; the
+        // picture is the settled one (#621).
+        self.wait(self.jobs_budget, WaitTarget::Analysis, true)?;
+        // A frame is what a person would see: the picker has ranked what it was given.
+        self.wait(self.jobs_budget, WaitTarget::Picker, true)?;
+        self.drain()?;
+        let cursor = self.draw()?;
+        let buffer = self.terminal.backend().buffer();
+        if let Some(frames) = frames {
+            let cells = crate::frame_capture::frame_observation(buffer, buffer.area);
+            serde_json::to_writer(
+                &mut *frames,
+                &serde_json::json!({
+                    "columns": buffer.area.width,
+                    "rows": buffer.area.height,
+                    "cursor": cursor,
+                    "cells": cells,
+                }),
+            )?;
+            writeln!(frames)?;
+        }
+        writeln!(
+            out,
+            "─── frame {}×{}",
+            buffer.area.width, buffer.area.height
+        )?;
+        for y in 0..buffer.area.height {
+            for symbol in strop_view::row_symbols(buffer, y) {
+                write!(out, "{symbol}")?;
+            }
+            writeln!(out)?;
+        }
+        Ok(())
+    }
 }
 
 /// Executes the complete script. Quitting with any unconsumed directive other
@@ -266,115 +365,7 @@ pub(crate) fn run_script(
             ));
         }
         match kind {
-            DirectiveKind::Buffer => {
-                return Err(io::Error::new(
-                    io::ErrorKind::InvalidInput,
-                    "buffer must be the first directive",
-                ));
-            }
-            DirectiveKind::Keys => {
-                for key in strop_core::frontend_input::notation::parse(arguments) {
-                    driver.input(Request::Input(strop_core::frontend_input::Input::Key(key)))?;
-                    if driver.seen.quit {
-                        break;
-                    }
-                }
-                if driver.session.editor().resolution_pending() {
-                    driver.wait(Duration::from_secs(30), WaitTarget::Input, true)?;
-                }
-            }
-            DirectiveKind::Input => {
-                driver.input(Request::Input(
-                    serde_json::from_str(arguments).map_err(io::Error::other)?,
-                ))?;
-                if driver.session.editor().resolution_pending() {
-                    driver.wait(Duration::from_secs(30), WaitTarget::Input, true)?;
-                }
-            }
-            DirectiveKind::Key => {
-                driver.input(Request::key(
-                    serde_json::from_str(arguments).map_err(io::Error::other)?,
-                ))?;
-                if driver.session.editor().resolution_pending() {
-                    driver.wait(Duration::from_secs(30), WaitTarget::Input, true)?;
-                }
-            }
-            DirectiveKind::Paste => {
-                // what the frontends send, so the script exercises their path
-                driver.input(Request::Input(strop_core::frontend_input::Input::Paste(
-                    serde_json::from_str(arguments).map_err(io::Error::other)?,
-                )))?;
-                if driver.session.editor().resolution_pending() {
-                    driver.wait(Duration::from_secs(30), WaitTarget::Input, true)?;
-                }
-            }
-            DirectiveKind::QuitIntent => driver.input(Request::Quit)?,
-            DirectiveKind::Resize => {
-                let dimensions = arguments
-                    .split_whitespace()
-                    .map(str::parse)
-                    .collect::<Result<Vec<u16>, _>>()
-                    .map_err(io::Error::other)?;
-                let [columns, rows] = dimensions.as_slice() else {
-                    return Err(io::Error::new(
-                        io::ErrorKind::InvalidInput,
-                        "resize requires columns and rows",
-                    ));
-                };
-                driver.terminal.backend_mut().resize(*columns, *rows);
-                driver.input(Request::Resize {
-                    columns: *columns,
-                    rows: *rows,
-                })?;
-            }
-            DirectiveKind::Settle => {
-                driver.wait(
-                    directives::duration(arguments, Some(driver.jobs_budget))?,
-                    WaitTarget::Jobs,
-                    true,
-                )?;
-            }
-            DirectiveKind::Wait => {
-                driver.wait(
-                    directives::duration(arguments, None)?,
-                    WaitTarget::Delay,
-                    true,
-                )?;
-            }
-            DirectiveKind::Frame => {
-                // The analysis worker answers after the first paint in a live session; the
-                // picture is the settled one (#621).
-                driver.wait(driver.jobs_budget, WaitTarget::Analysis, true)?;
-                // A frame is what a person would see: the picker has ranked what it was given.
-                driver.wait(driver.jobs_budget, WaitTarget::Picker, true)?;
-                driver.drain()?;
-                let cursor = driver.draw()?;
-                let buffer = driver.terminal.backend().buffer();
-                if let Some(frames_out) = frames_out.as_deref_mut() {
-                    let cells = crate::frame_capture::frame_observation(buffer, buffer.area);
-                    serde_json::to_writer(
-                        &mut *frames_out,
-                        &serde_json::json!({
-                            "columns": buffer.area.width,
-                            "rows": buffer.area.height,
-                            "cursor": cursor,
-                            "cells": cells,
-                        }),
-                    )?;
-                    writeln!(frames_out)?;
-                }
-                writeln!(
-                    out,
-                    "─── frame {}×{}",
-                    buffer.area.width, buffer.area.height
-                )?;
-                for y in 0..buffer.area.height {
-                    for symbol in strop_view::row_symbols(buffer, y) {
-                        write!(out, "{symbol}")?;
-                    }
-                    writeln!(out)?;
-                }
-            }
+            DirectiveKind::Frame => driver.frame(out, &mut frames_out)?,
             DirectiveKind::Text => {
                 // A quit editor has no buffer left to print.
                 let text = if driver.session.editor().has_documents() {
@@ -389,6 +380,7 @@ pub(crate) fn run_script(
                 "─── state {}",
                 strop_engine::editor::state_json(driver.session.editor())
             )?,
+            _ => driver.perform(kind, arguments)?,
         }
     }
     let limit = driver.jobs_budget;

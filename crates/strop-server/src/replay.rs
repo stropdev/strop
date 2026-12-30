@@ -15,73 +15,73 @@ const EXTRACT_SCHEMA: u32 = strop_core::trace::SCHEMA_VERSION;
 
 pub fn write_script(path: &Path, out: &mut dyn Write) -> io::Result<()> {
     let source = io::BufReader::new(std::fs::File::open(path)?);
-    let mut initial = false;
-    // metadata-only: the original file's path is still to be named
-    let mut unnamed = false;
-    let mut complete = false;
-    let mut ended = false;
+    let mut script = Script::default();
     writeln!(
         out,
         "# Extracted input only: inspect before executing; commands may write files or run shells."
     )?;
     writeln!(out, "# External services and filesystem state are not replayed. Initial content is a scratch buffer.")?;
     for (expected_sequence, line) in (1..).zip(source.lines()) {
-        let line = line?;
-        let mut event: Value = serde_json::from_str(&line).map_err(io::Error::other)?;
-        if !event["schema_version"]
-            .as_u64()
-            .and_then(|version| u32::try_from(version).ok())
-            .is_some_and(|version| version == EXTRACT_SCHEMA)
+        let event: Value = serde_json::from_str(&line?).map_err(io::Error::other)?;
+        if event["schema_version"].as_u64() != Some(EXTRACT_SCHEMA.into())
             || event["seq"] != expected_sequence
         {
             return Err(io::Error::other(
                 "unsupported schema or incomplete trace sequence",
             ));
         }
-        if ended {
+        if script.ended {
             return Err(io::Error::other("records after trace terminal"));
         }
-        let fields = &event["fields"];
+        script.record(event, out)?;
+    }
+    if !script.initial {
+        return Err(io::Error::other("trace has no initial document snapshot"));
+    }
+    if !script.ended {
+        writeln!(out, "# Trace has no terminal marker: it was truncated.")?;
+    }
+    if !script.complete {
+        writeln!(
+            out,
+            "# Trace has no successful session end (crash/error or truncated capture)."
+        )?;
+    }
+    writeln!(out, "frame\nstate")
+}
+
+/// What the records read so far have settled.
+#[derive(Default)]
+struct Script {
+    /// The initial document, or the reason there is none, is written.
+    initial: bool,
+    /// metadata-only: the original file's path is still to be named
+    unnamed: bool,
+    complete: bool,
+    ended: bool,
+}
+
+impl Script {
+    fn record(&mut self, mut event: Value, out: &mut dyn Write) -> io::Result<()> {
+        let fields = event["fields"].take();
         match event["event"].as_str() {
-            Some("replay") if !initial && fields["kind"] == "seed" => {
+            Some("replay") if !self.initial && fields["kind"] == "seed" => {
                 let seed: crate::editor::trace::seed::Seed =
-                    serde_json::from_value(event["fields"]["value"].take())
-                        .map_err(io::Error::other)?;
+                    serde_json::from_value(fields["value"].clone()).map_err(io::Error::other)?;
                 writeln!(out, "buffer {}", serde_json::to_string(seed.input_text()?)?)?;
-                initial = true;
+                self.initial = true;
             }
-            Some("document") if !initial => {
-                match fields["text"].as_str() {
-                    Some(text) => writeln!(out, "buffer {}", serde_json::to_string(text)?)?,
-                    None => metadata_only(out, document_path(fields))?,
-                }
-                initial = true;
-            }
-            Some("document") if unnamed => {
-                if let Some(path) = document_path(fields) {
-                    writeln!(out, "# Original file: {}", path.display())?;
-                    unnamed = false;
-                }
-            }
+            Some("document") => self.document(&fields, out)?,
             Some("input") if fields["source"] == "external" => {
-                if !initial {
+                if !self.initial {
                     // A metadata-only capture (no --log-content) records
                     // keys but never document text, and its diagnostic
                     // snapshot follows the first key (B11).
                     metadata_only(out, None)?;
-                    initial = true;
-                    unnamed = true;
+                    self.initial = true;
+                    self.unnamed = true;
                 }
-                if fields["action"] == "quit_intent" {
-                    writeln!(out, "quit-intent")?;
-                } else if fields["action"] == "mouse" {
-                    let input = serde_json::json!({ "Mouse": fields["mouse"] });
-                    writeln!(out, "input {input}")?;
-                } else {
-                    let key: Key =
-                        serde_json::from_value(fields["key"].clone()).map_err(io::Error::other)?;
-                    writeln!(out, "key {}", serde_json::to_string(&key)?)?;
-                }
+                input(&fields, out)?;
             }
             Some("paste") => {
                 let text = fields["text"]
@@ -98,9 +98,9 @@ pub fn write_script(path: &Path, out: &mut dyn Write) -> io::Result<()> {
                     .ok_or_else(|| io::Error::other("missing resize rows"))?;
                 writeln!(out, "resize {columns} {rows}")?;
             }
-            Some("session_end") => complete = fields["success"] == true,
+            Some("session_end") => self.complete = fields["success"] == true,
             Some("trace_end") => {
-                ended = true;
+                self.ended = true;
                 if fields["complete"] != true {
                     return Err(io::Error::other("trace reports a capped or failed capture"));
                 }
@@ -110,20 +110,36 @@ pub fn write_script(path: &Path, out: &mut dyn Write) -> io::Result<()> {
             }
             _ => {}
         }
+        Ok(())
     }
-    if !initial {
-        return Err(io::Error::other("trace has no initial document snapshot"));
+
+    /// The first document is the script's buffer; without its text, a later one names the file.
+    fn document(&mut self, fields: &Value, out: &mut dyn Write) -> io::Result<()> {
+        if !self.initial {
+            self.initial = true;
+            return match fields["text"].as_str() {
+                Some(text) => writeln!(out, "buffer {}", serde_json::to_string(text)?),
+                None => metadata_only(out, document_path(fields)),
+            };
+        }
+        if let Some(path) = document_path(fields).filter(|_| self.unnamed) {
+            writeln!(out, "# Original file: {}", path.display())?;
+            self.unnamed = false;
+        }
+        Ok(())
     }
-    if !ended {
-        writeln!(out, "# Trace has no terminal marker: it was truncated.")?;
+}
+
+fn input(fields: &Value, out: &mut dyn Write) -> io::Result<()> {
+    if fields["action"] == "quit_intent" {
+        writeln!(out, "quit-intent")
+    } else if fields["action"] == "mouse" {
+        let input = serde_json::json!({ "Mouse": fields["mouse"] });
+        writeln!(out, "input {input}")
+    } else {
+        let key: Key = serde_json::from_value(fields["key"].clone()).map_err(io::Error::other)?;
+        writeln!(out, "key {}", serde_json::to_string(&key)?)
     }
-    if !complete {
-        writeln!(
-            out,
-            "# Trace has no successful session end (crash/error or truncated capture)."
-        )?;
-    }
-    writeln!(out, "frame\nstate")
 }
 
 /// The path a `document` record names, when it names one.

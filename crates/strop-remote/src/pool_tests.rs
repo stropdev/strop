@@ -85,6 +85,8 @@ fn queued_cancel_preserves_shared_stream_and_last_lease_reaps() {
             stop: stop.clone(),
             status,
             host: Arc::default(),
+            epoch: 0,
+            physical: None,
             connector: Box::new(move |_| {
                 spawned.fetch_add(1, Ordering::SeqCst);
                 let mut command = Command::new(&subsystem);

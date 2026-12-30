@@ -9,7 +9,7 @@ use strop_core::Buffer;
 
 use super::gen_source;
 
-pub(super) fn run(bench: &Bench) {
+pub(super) fn run(bench: &Bench) -> std::io::Result<()> {
     let text = gen_source(100_000).replace("value", "foo");
     let mut substitute = bench.op("key+frame :%s");
     let mut complete = bench.op("key+frame :wri tab");
@@ -37,4 +37,5 @@ pub(super) fn run(bench: &Bench) {
     println!("cmdline (100k lines, 120x40)");
     substitute.report();
     complete.report();
+    Ok(())
 }

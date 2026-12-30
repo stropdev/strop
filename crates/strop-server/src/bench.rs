@@ -301,7 +301,7 @@ fn picker_settled_ok(drive: &Drive) -> io::Result<()> {
 
 /// One buffer-size scenario: open, a 100-keystroke insert session at the
 /// middle line, 10× dd, 10× u.
-fn bench_buffer(bench: &Bench, lines: usize, label: &str) {
+fn bench_buffer(bench: &Bench, lines: usize, label: &str) -> io::Result<()> {
     let text = gen_source(lines);
     let mut open = bench.op("open");
     let mut session = bench.op("insert_100");
@@ -329,6 +329,7 @@ fn bench_buffer(bench: &Bench, lines: usize, label: &str) {
     session.report();
     dd.report();
     undo.report();
+    Ok(())
 }
 
 /// The worst-case `/needle` (only on the last line, lower case so
@@ -360,7 +361,7 @@ fn bench_nav_100k(bench: &Bench) -> io::Result<()> {
 }
 
 /// 1k cursors: `gb` takes the next `foo` 999 times, then one cascaded insert.
-fn bench_cursors_1k(bench: &Bench) {
+fn bench_cursors_1k(bench: &Bench) -> io::Result<()> {
     let lines: String = (0..1200).map(|i| format!("foo work_{i}\n")).collect();
     let mut e = bench.editor(Buffer::from_text(&lines));
     let mut add = bench.op("add_cursor");
@@ -376,6 +377,7 @@ fn bench_cursors_1k(bench: &Bench) {
     println!("cursors_1k (1200 lines)");
     add.report();
     edit.report();
+    Ok(())
 }
 
 /// Input-to-frame: 500 insert-mode keystrokes, each followed by a full
@@ -428,7 +430,7 @@ fn gen_long_line(bench: &Bench) -> String {
 /// A 1 MiB single-line buffer: end/home motions, a worst-case char
 /// find, word motion, and a frame rendered with the cursor at the far
 /// end of the line (the horizontal-trim stress).
-fn bench_line_1mb(bench: &Bench) {
+fn bench_line_1mb(bench: &Bench) -> io::Result<()> {
     let text = gen_long_line(bench);
     let mut open = bench.op("open");
     let mut end = bench.op("$");
@@ -455,6 +457,7 @@ fn bench_line_1mb(bench: &Bench) {
     home.report();
     find.report();
     words.report();
+    Ok(())
 }
 
 /// 100k-result picker stream: one grep request over a generated tree,
@@ -691,102 +694,60 @@ pub fn run<P: Presenter>(bench: &Bench, which: &str) -> io::Result<()> {
     }
 }
 
+type Scenario = (&'static str, fn(&Bench) -> io::Result<()>);
+
 fn run_scenarios<P: Presenter>(bench: &Bench, which: &str) -> io::Result<()> {
-    let all = which == "all";
-    if all || which.starts_with("buffer_") {
-        for (lines, label) in [
-            (12_500, "buffer_1mb"),
-            (125_000, "buffer_10mb"),
-            (1_250_000, "buffer_100mb"),
-        ] {
-            if all || which == label {
-                bench_buffer(bench, lines, label);
-            }
-        }
-    }
-    if all || which == "nav_100k" {
-        bench_nav_100k(bench)?;
-    }
-    if all || which == "open_100mb" {
-        open_file::run(bench)?;
-    }
-    if all || which == "search_500mb" {
-        search_500mb::run(bench)?;
-    }
-    if all || which == "search_pathological" {
-        search_500mb::pathological(bench)?;
-    }
-    if all || which == "cursors_1k" {
-        bench_cursors_1k(bench);
-    }
-    if all || which == "input_frame" {
-        bench_input_frame(bench)?;
-    }
-    if all || which == "frame" {
-        frame::run::<P>(bench)?;
-    }
-    if all || which == "picker_100k" {
-        bench_picker_100k(bench)?;
-    }
-    if all || which == "line_1mb" {
-        bench_line_1mb(bench);
-    }
-    if all || which == "replace_project" {
-        bench_replace_project(bench)?;
-    }
-    if all || which == "reopen_cancel" {
-        bench_reopen_cancel(bench)?;
-    }
-    if all || which == "drop_stale" {
-        bench_drop_stale(bench)?;
-    }
-    if all || which == "find" {
-        find::finder(bench)?;
-    }
-    if all || which == "search" {
-        find::search(bench)?;
-    }
-    if all || which == "symbols" {
-        symbols::run(bench)?;
-    }
-    if all || which == "indent" {
-        indent::run(bench)?;
-    }
-    if all || which == "status" {
-        status::run(bench)?;
-    }
-    if all || which == "hunks" {
-        hunks::run(bench)?;
-    }
-    // The shipped binary over --ui-stdio (#519). The first two fail on 0.81.0
-    // until #436 and #435 land; they are reported, not skipped.
-    let mut felt = Vec::new();
-    for (name, scenario) in [
-        ("bridge", felt::bridge as fn(&Bench) -> io::Result<()>),
+    let before: [Scenario; 21] = [
+        ("buffer_1mb", |b| bench_buffer(b, 12_500, "buffer_1mb")),
+        ("buffer_10mb", |b| bench_buffer(b, 125_000, "buffer_10mb")),
+        ("buffer_100mb", |b| {
+            bench_buffer(b, 1_250_000, "buffer_100mb")
+        }),
+        ("nav_100k", bench_nav_100k),
+        ("open_100mb", open_file::run),
+        ("search_500mb", search_500mb::run),
+        ("search_pathological", search_500mb::pathological),
+        ("cursors_1k", bench_cursors_1k),
+        ("input_frame", bench_input_frame),
+        ("frame", frame::run::<P>),
+        ("picker_100k", bench_picker_100k),
+        ("line_1mb", bench_line_1mb),
+        ("replace_project", bench_replace_project),
+        ("reopen_cancel", bench_reopen_cancel),
+        ("drop_stale", bench_drop_stale),
+        ("find", find::finder),
+        ("search", find::search),
+        ("symbols", symbols::run),
+        ("indent", indent::run),
+        ("status", status::run),
+        ("hunks", hunks::run),
+    ];
+    // The shipped binary over --ui-stdio (#519). Each is measured whatever the
+    // others report.
+    let felt: [Scenario; 4] = [
+        ("bridge", felt::bridge),
         ("bridge_link", bridge_link::run),
         ("paste", felt::paste),
         ("cold_start", felt::cold_start),
-    ] {
-        if all || which == name {
-            if let Err(error) = scenario(bench) {
-                felt.push(error);
-            }
-        }
+    ];
+    let after: [Scenario; 2] = [("completion", completion::run), ("cmdline", cmdline::run)];
+    let chosen = |(name, _): &&Scenario| which == "all" || which == *name;
+    for (_, scenario) in before.iter().filter(chosen) {
+        scenario(bench)?;
     }
-    if all || which == "completion" {
-        completion::run(bench)?;
+    let failed: Vec<_> = felt
+        .iter()
+        .filter(chosen)
+        .filter_map(|(_, scenario)| scenario(bench).err())
+        .map(|error| error.to_string())
+        .collect();
+    for (_, scenario) in after.iter().filter(chosen) {
+        scenario(bench)?;
     }
-    if all || which == "cmdline" {
-        cmdline::run(bench);
-    }
-    match felt.len() {
-        0 => Ok(()),
-        _ => Err(io::Error::other(
-            felt.iter()
-                .map(ToString::to_string)
-                .collect::<Vec<_>>()
-                .join("\n"),
-        )),
+    if failed.is_empty() {
+        Ok(())
+    } else {
+        Err(io::Error::other(failed.join("\n")))
     }
 }
 

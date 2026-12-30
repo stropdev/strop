@@ -328,6 +328,9 @@ struct Actor {
     status: Arc<StatusCell>,
     host: Arc<Mutex<Option<ExecHost>>>,
     connector: Connector,
+    /// Counts the connections this actor has opened.
+    epoch: u64,
+    physical: Option<Physical>,
 }
 
 /// Spawn the dedicated actor thread for one endpoint incarnation. The
@@ -354,6 +357,8 @@ fn spawn_actor(
         status,
         host,
         connector,
+        epoch: 0,
+        physical: None,
     };
     std::thread::Builder::new()
         .name("strop-remote-session".to_owned())
@@ -370,46 +375,21 @@ fn spawn_actor(
 /// Working --success--> ConnectedIdle --stop--> teardown --> exit
 /// Working --transport/protocol error or cancel--> teardown --> Disconnected
 /// ```
-fn actor_loop(actor: Actor) {
-    let Actor {
-        receiver,
-        stop,
-        status,
-        host,
-        connector,
-    } = actor;
-    let _exit = lifecycle::ActorExit(stop.clone());
-    let mut next_epoch: u64 = 0;
-    let mut physical: Option<Physical> = None;
-    loop {
-        if stop.signalled() {
-            break;
-        }
-        match receiver.recv_timeout(IDLE_POLL) {
-            Ok(job) => {
-                // Cancellation observed before dispatch skips the job; the
-                // physical connection is never touched.
-                if job.cancel.is_cancelled() {
-                    refuse(job, cancelled_before_dispatch());
-                    continue;
-                }
-                dispatch(
-                    &stop,
-                    &status,
-                    &host,
-                    &connector,
-                    &mut next_epoch,
-                    &mut physical,
-                    job,
-                );
-            }
+fn actor_loop(mut actor: Actor) {
+    let _exit = lifecycle::ActorExit(actor.stop.clone());
+    while !actor.stop.signalled() {
+        match actor.receiver.recv_timeout(IDLE_POLL) {
+            // Cancellation observed before dispatch skips the job; the
+            // physical connection is never touched.
+            Ok(job) if job.cancel.is_cancelled() => refuse(job, cancelled_before_dispatch()),
+            Ok(job) => actor.dispatch(job),
             Err(std::sync::mpsc::RecvTimeoutError::Timeout) => continue,
             Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
         }
     }
-    let outcome = physical.take().map_or(Ok(()), Physical::retire);
-    status.set(SessionState::Disconnected);
-    stop.complete(outcome);
+    let outcome = actor.physical.take().map_or(Ok(()), Physical::retire);
+    actor.status.set(SessionState::Disconnected);
+    actor.stop.complete(outcome);
 }
 
 fn cancelled_before_dispatch() -> RemoteError {
@@ -434,128 +414,111 @@ fn refuse(job: Job, error: RemoteError) {
     strop_core::shutdown::send_or_shutdown(&job.reply, Err(error));
 }
 
-/// Process one job to completion. Connection policy: clean SFTP refusals
-/// fail only this job; transport/protocol failures, cancellation, stop and
-/// failed cleanup retire the physical connection. Nothing is retried
-/// silently — a later job may establish a new epoch on its own behalf.
-fn dispatch(
-    stop: &Arc<StopSignal>,
-    status: &Arc<StatusCell>,
-    host: &Mutex<Option<ExecHost>>,
-    connector: &Connector,
-    next_epoch: &mut u64,
-    physical: &mut Option<Physical>,
-    job: Job,
-) {
-    let remote = job.request.remote();
-    // Completion-path jobs must find a live session: never connect here.
-    if matches!(job.request, Request::ListConnected { .. }) && physical.is_none() {
-        refuse(job, not_connected());
-        return;
-    }
-    let mut spawned_here = false;
-    if physical.is_none() {
-        let Some(epoch) = next_epoch.checked_add(1) else {
+impl Actor {
+    /// Process one job to completion. Connection policy: clean SFTP refusals
+    /// fail only this job; transport/protocol failures, cancellation, stop and
+    /// failed cleanup retire the physical connection. Nothing is retried
+    /// silently — a later job may establish a new epoch on its own behalf.
+    fn dispatch(&mut self, job: Job) {
+        let remote = job.request.remote();
+        let spawned_here = self.physical.is_none();
+        if spawned_here {
+            // Completion-path jobs must find a live session: never connect here.
+            if matches!(job.request, Request::ListConnected { .. }) {
+                refuse(job, not_connected());
+                return;
+            }
+            if let Err(error) = self.connect(&job, &remote) {
+                refuse(job, error);
+                return;
+            }
+        }
+        let Some(connection) = self.physical.as_mut() else {
             refuse(
                 job,
                 RemoteError::bare(
                     RemoteStage::Session,
                     RemoteFailureKind::Protocol,
-                    "connection epoch exhausted",
+                    "connected actor has no physical session",
                 ),
             );
             return;
         };
-        *next_epoch = epoch;
-        status.set(SessionState::Connecting);
-        let (master, mut command) = match connector(&job.cancel) {
-            Ok(connected) => connected,
-            Err(error) => {
-                status.set(SessionState::Disconnected);
-                refuse(job, error);
-                return;
+        debug_assert_eq!(connection.epoch, self.epoch);
+        let outcome = execute(connection, &job, &self.stop);
+        if spawned_here {
+            // The connection outlives this job: detach its kill hook so a
+            // later cancellation of this job's owner cannot kill a connection
+            // now serving others.
+            job.cancel.clear_cancel_resource();
+        }
+        match outcome {
+            // Cancellation has priority over an uncommitted success; a
+            // clean success leaves the connection sound.
+            Ok(_) if job.cancel.is_cancelled() || self.stop.signalled() => {
+                let fault = if job.cancel.is_cancelled() {
+                    Fault::cancelled(RemoteStage::Teardown)
+                } else {
+                    Fault::stopped(RemoteStage::Teardown)
+                };
+                let fault = self.disconnect(fault);
+                refuse(job, fault.into_error(&remote));
             }
-        };
-        *host.lock() = master;
-        match Physical::connect(&mut command, &job.cancel, stop, *next_epoch, &remote) {
-            Ok(connection) => {
-                physical.replace(connection);
-                spawned_here = true;
-                status.set(SessionState::Connected);
+            Ok(reply) => {
+                strop_core::shutdown::send_or_shutdown(&job.reply, Ok(reply));
             }
-            Err(error) => {
-                status.set(SessionState::Disconnected);
-                // `Physical::connect` already consumed, terminated and
-                // reaped the child; the spawning job's hook is spent.
-                job.cancel.clear_cancel_resource();
-                refuse(job, error);
-                return;
+            Err(mut fault) => {
+                let diagnostics = self.physical.as_ref().and_then(Physical::diagnostics);
+                let (kind, poison) = fault.disposition();
+                if poison || !connection_survives(kind) {
+                    fault = self.disconnect(fault);
+                }
+                refuse(job, fault.into_error(&remote).stderr(diagnostics));
             }
         }
     }
-    let Some(connection) = physical.as_mut() else {
-        refuse(
-            job,
+
+    /// Open the next epoch's connection on this job's behalf.
+    fn connect(&mut self, job: &Job, remote: &str) -> Result<(), RemoteError> {
+        self.epoch = self.epoch.checked_add(1).ok_or_else(|| {
             RemoteError::bare(
                 RemoteStage::Session,
                 RemoteFailureKind::Protocol,
-                "connected actor has no physical session",
-            ),
-        );
-        return;
-    };
-    debug_assert_eq!(connection.epoch, *next_epoch);
-    let outcome = execute(connection, &job, stop);
-    if spawned_here {
-        // The connection outlives this job: detach its kill hook so a
-        // later cancellation of this job's owner cannot kill a connection
-        // now serving others.
-        job.cancel.clear_cancel_resource();
-    }
-    match outcome {
-        Ok(reply) => {
-            // Cancellation has priority over an uncommitted success; a
-            // clean success leaves the connection sound.
-            if job.cancel.is_cancelled() || stop.signalled() {
-                let fault = if stop.signalled() && !job.cancel.is_cancelled() {
-                    Fault::stopped(RemoteStage::Teardown)
-                } else {
-                    Fault::cancelled(RemoteStage::Teardown)
-                };
-                let fault = if let Some(connection) = physical.take() {
-                    match connection.retire() {
-                        Ok(()) => fault,
-                        Err(error) => fault.with_cleanup(Fault::new(
-                            RemoteStage::Teardown,
-                            error.kind(),
-                            error.to_string(),
-                        )),
-                    }
-                } else {
-                    fault
-                };
-                status.set(SessionState::Disconnected);
-                refuse(job, fault.into_error(&remote));
-            } else {
-                strop_core::shutdown::send_or_shutdown(&job.reply, Ok(reply));
+                "connection epoch exhausted",
+            )
+        })?;
+        self.status.set(SessionState::Connecting);
+        let connected = (self.connector)(&job.cancel).and_then(|(master, mut command)| {
+            *self.host.lock() = master;
+            // On failure `Physical::connect` already consumed, terminated and
+            // reaped the child; the spawning job's hook is spent.
+            Physical::connect(&mut command, &job.cancel, &self.stop, self.epoch, remote)
+                .inspect_err(|_| job.cancel.clear_cancel_resource())
+        });
+        match connected {
+            Ok(connection) => {
+                self.physical = Some(connection);
+                self.status.set(SessionState::Connected);
+                Ok(())
+            }
+            Err(error) => {
+                self.status.set(SessionState::Disconnected);
+                Err(error)
             }
         }
-        Err(mut fault) => {
-            let diagnostics = physical.as_ref().and_then(Physical::diagnostics);
-            let (kind, poison) = fault.disposition();
-            if poison || !connection_survives(kind) {
-                if let Some(connection) = physical.take() {
-                    if let Err(error) = connection.retire() {
-                        fault = fault.with_cleanup(Fault::new(
-                            RemoteStage::Teardown,
-                            error.kind(),
-                            error.to_string(),
-                        ));
-                    }
-                }
-                status.set(SessionState::Disconnected);
-            }
-            refuse(job, fault.into_error(&remote).stderr(diagnostics));
+    }
+
+    /// Retire the connection, adding to `fault` what its teardown failed at.
+    fn disconnect(&mut self, fault: Fault) -> Fault {
+        let retired = self.physical.take().map_or(Ok(()), Physical::retire);
+        self.status.set(SessionState::Disconnected);
+        match retired {
+            Ok(()) => fault,
+            Err(error) => fault.with_cleanup(Fault::new(
+                RemoteStage::Teardown,
+                error.kind(),
+                error.to_string(),
+            )),
         }
     }
 }

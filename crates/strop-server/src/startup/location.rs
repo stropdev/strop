@@ -2,7 +2,7 @@
 use std::ffi::{OsStr, OsString};
 use std::path::PathBuf;
 
-use strop_core::id::LineIndex;
+pub use strop_core::id::LineIndex;
 use strop_core::workspace::RemoteLocation;
 use strop_engine::files::FileTarget;
 
