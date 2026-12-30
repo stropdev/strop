@@ -2,6 +2,7 @@
 mod admission;
 mod codec;
 mod indent;
+mod landing;
 #[cfg(test)]
 mod local_tests;
 pub(super) mod native;
@@ -9,6 +10,7 @@ mod navigation;
 pub(crate) mod open;
 pub(crate) use open::open_scoped_file;
 pub use open::open_startup_file;
+mod publish;
 #[cfg(test)]
 mod remote_tests;
 mod save;
