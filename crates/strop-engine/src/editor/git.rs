@@ -35,6 +35,26 @@ enum GutterFile<'a> {
     Remote(&'a strop_core::workspace::RemoteFile),
 }
 
+/// The buffer's file identity: a local path or a remote file — a remote
+/// buffer never contributes a local path spelling. `None` means no gutter:
+/// scratch buffers, surfaces, output buffers and Git's own metadata files
+/// have no git identity.
+fn hunk_file(document: &super::Document) -> Option<FileTarget> {
+    match &document.source {
+        super::document::DocumentSource::Remote(remote) => {
+            (!is_git_metadata_path(remote.file.path()))
+                .then(|| FileTarget::Remote(remote.file.clone().into()))
+        }
+        super::document::DocumentSource::File => document
+            .buf()
+            .path
+            .as_deref()
+            .filter(|path| !is_git_metadata_path(path))
+            .map(|path| FileTarget::Local(std::path::PathBuf::from(path))),
+        _ => None,
+    }
+}
+
 impl Editor {
     /// Register the next gutter diff. Render-safe (R6): pure checks and
     /// registration only — the diff itself runs on a worker against an
@@ -55,35 +75,9 @@ impl Editor {
             return;
         };
         let revision = document.buf().revision();
-        // the buffer's file identity: a local path or a remote file —
-        // a remote buffer never contributes a local path spelling
-        let file = match &document.source {
-            super::document::DocumentSource::Remote(remote) => {
-                if is_git_metadata_path(remote.file.path()) {
-                    self.cancel_hunk_owner();
-                    return;
-                }
-                FileTarget::Remote(remote.file.clone().into())
-            }
-            super::document::DocumentSource::File => match document.buf().path.as_deref() {
-                Some(path) => {
-                    if is_git_metadata_path(path) {
-                        self.cancel_hunk_owner();
-                        return;
-                    }
-                    FileTarget::Local(std::path::PathBuf::from(path))
-                }
-                // a scratch buffer has no git identity: no owner, no vectors
-                None => {
-                    self.cancel_hunk_owner();
-                    return;
-                }
-            },
-            // surfaces and output buffers have no git identity either
-            _ => {
-                self.cancel_hunk_owner();
-                return;
-            }
+        let Some(file) = hunk_file(document) else {
+            self.cancel_hunk_owner();
+            return;
         };
         // the context must be the buffer's own repository: a remote
         // file under any other target (local repo, or a different

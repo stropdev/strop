@@ -3,11 +3,81 @@
 //! fetches on workers with owned tickets; q unwinds through ReturnPoints
 //! (by document id).
 
-use strop_core::worker::{CancelReason, Outcome};
+use strop_core::remote::RemoteClient;
+use strop_core::worker::{CancelReason, CancelToken, FailureKind, Outcome};
 
 use super::document::Surface;
 use super::git_memory::{DiveData, DiveKey, DiveTarget, GitJob, PreparedDiff, PreparedFiles};
 use super::Editor;
+
+/// Worker side of a commit's file list: numstat is one bounded run on either
+/// backend.
+fn commit_files(
+    client: &RemoteClient,
+    git: &dyn strop_git::port::Git,
+    repo: &strop_git::RepoTarget,
+    sha: &str,
+    cancel: &CancelToken,
+) -> Outcome<DiveData> {
+    let host = super::git_memory::repo_host(client, repo, cancel);
+    let exec = match host.and_then(|host| {
+        strop_git::GitExec::for_target(repo, host.as_ref()).map_err(|error| error.to_string())
+    }) {
+        Ok(exec) => exec,
+        Err(error) => return Outcome::failed(FailureKind::Unavailable, error.to_string()),
+    };
+    match git.show_commit(&exec, cancel, sha) {
+        Ok(detail) => Outcome::Success(DiveData::Files(PreparedFiles::new(
+            detail.summary,
+            detail.files,
+        ))),
+        Err(error) => Outcome::failed(FailureKind::Exit, error.to_string()),
+    }
+}
+
+/// Worker side of one file's delta in a commit.
+fn file_delta(
+    client: &RemoteClient,
+    git: &dyn strop_git::port::Git,
+    repo: &strop_git::RepoTarget,
+    sha: &str,
+    path: &std::path::Path,
+    cancel: &CancelToken,
+) -> Outcome<DiveData> {
+    let delta = |hunks| {
+        Outcome::Success(DiveData::Delta(PreparedDiff::new(
+            strop_core::layout::printable_text(path.to_string_lossy()).into_owned(),
+            hunks,
+        )))
+    };
+    match repo {
+        strop_git::RepoTarget::Local { .. } => {
+            let native = match super::git_memory::repo_or_unavailable(git, repo.workdir()) {
+                Ok(native) => native,
+                Err(failure) => {
+                    return Outcome::Failed {
+                        failure,
+                        partial: None,
+                    }
+                }
+            };
+            match native.commit_file_diff(sha, path) {
+                Ok(diff) => delta(diff.hunks),
+                Err(error) => Outcome::failed(FailureKind::Exit, error.to_string()),
+            }
+        }
+        strop_git::RepoTarget::Remote { endpoint, workdir } => {
+            let host = match client.host(endpoint, cancel) {
+                Ok(host) => host,
+                Err(error) => return Outcome::failed(FailureKind::Unavailable, error.to_string()),
+            };
+            match git.remote_commit_file_diff(endpoint, workdir, sha, path, &host, cancel) {
+                Ok(diff) => delta(diff.hunks),
+                Err(error) => Outcome::failed(FailureKind::Exit, error.to_string()),
+            }
+        }
+    }
+}
 
 impl Editor {
     pub(super) fn navigate_blame(&mut self, commit: Option<String>) {
@@ -129,85 +199,11 @@ impl Editor {
                 }
                 match &target {
                     DiveTarget::CommitFiles { sha } => {
-                        // numstat is one bounded run on either backend
-                        let host = super::git_memory::repo_host(&client, &repo, &cancel);
-                        let exec = match host.and_then(|host| {
-                            strop_git::GitExec::for_target(&repo, host.as_ref())
-                                .map_err(|error| error.to_string())
-                        }) {
-                            Ok(exec) => exec,
-                            Err(error) => {
-                                return Outcome::failed(
-                                    strop_core::worker::FailureKind::Unavailable,
-                                    error.to_string(),
-                                );
-                            }
-                        };
-                        match git.show_commit(&exec, &cancel, sha) {
-                            Ok(detail) => Outcome::Success(DiveData::Files(PreparedFiles::new(
-                                detail.summary,
-                                detail.files,
-                            ))),
-                            Err(error) => Outcome::failed(
-                                strop_core::worker::FailureKind::Exit,
-                                error.to_string(),
-                            ),
-                        }
+                        commit_files(&client, git.as_ref(), &repo, sha, &cancel)
                     }
-                    DiveTarget::FileDelta { sha, path } => match &repo {
-                        strop_git::RepoTarget::Local { .. } => {
-                            let native = match super::git_memory::repo_or_unavailable(
-                                git.as_ref(),
-                                repo.workdir(),
-                            ) {
-                                Ok(native) => native,
-                                Err(failure) => {
-                                    return Outcome::Failed {
-                                        failure,
-                                        partial: None,
-                                    }
-                                }
-                            };
-                            match native.commit_file_diff(sha, path) {
-                                Ok(diff) => Outcome::Success(DiveData::Delta(PreparedDiff::new(
-                                    strop_core::layout::printable_text(path.to_string_lossy())
-                                        .into_owned(),
-                                    diff.hunks,
-                                ))),
-                                Err(error) => Outcome::failed(
-                                    strop_core::worker::FailureKind::Exit,
-                                    error.to_string(),
-                                ),
-                            }
-                        }
-                        strop_git::RepoTarget::Remote { endpoint, workdir } => {
-                            let host = match client.host(endpoint, &cancel) {
-                                Ok(host) => host,
-                                Err(error) => {
-                                    return Outcome::failed(
-                                        strop_core::worker::FailureKind::Unavailable,
-                                        error.to_string(),
-                                    )
-                                }
-                            };
-                            match git.remote_commit_file_diff(
-                                endpoint, workdir, sha, path, &host, &cancel,
-                            ) {
-                                Ok(diff) => Outcome::Success(DiveData::Delta(PreparedDiff::new(
-                                    strop_core::layout::printable_text(path.to_string_lossy())
-                                        .into_owned(),
-                                    diff.hunks,
-                                ))),
-                                Err(error) => Outcome::Failed {
-                                    failure: strop_core::worker::Failure::new(
-                                        strop_core::worker::FailureKind::Exit,
-                                        error.to_string(),
-                                    ),
-                                    partial: None,
-                                },
-                            }
-                        }
-                    },
+                    DiveTarget::FileDelta { sha, path } => {
+                        file_delta(&client, git.as_ref(), &repo, sha, path, &cancel)
+                    }
                 }
             },
         );
