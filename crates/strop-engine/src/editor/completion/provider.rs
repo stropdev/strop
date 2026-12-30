@@ -20,6 +20,36 @@ struct PreparedMetadata {
     resolve_required: bool,
 }
 
+/// Bring an unbound document to its language service, asking for an
+/// attachment at most once per source.
+fn attach_for_completion(
+    editor: &mut Editor,
+    document: strop_core::id::DocumentId,
+    location: &strop_core::workspace::ResourceLocation,
+) {
+    // A completed trust/install/discovery refusal is not an invitation
+    // to rediscover or spawn on every typed character. Explicit trust
+    // and the existing attachment lifecycle own those retries.
+    let refused = editor
+        .lsp_state
+        .attach
+        .refused
+        .keys()
+        .any(|key| key.target == location.filesystem && key.path == location.path);
+    let requested = editor
+        .completion
+        .source
+        .as_ref()
+        .is_some_and(|source| source.language_attachment_requested);
+    if !refused && !requested && editor.lsp_state.attach.enabled {
+        if let Some(source) = &mut editor.completion.source {
+            source.language_attachment_requested = true;
+        }
+        editor.lsp_attach_document(document);
+    }
+    editor.lsp_did_open_document(document);
+}
+
 impl Editor {
     pub(super) fn completion_request_language(&mut self) {
         let Some(session) = &self.completion.session else {
@@ -48,27 +78,7 @@ impl Editor {
             return;
         };
         if !self.lsp_state.bindings.contains_key(&document) {
-            // A completed trust/install/discovery refusal is not an invitation
-            // to rediscover or spawn on every typed character. Explicit trust
-            // and the existing attachment lifecycle own those retries.
-            let refused = self
-                .lsp_state
-                .attach
-                .refused
-                .keys()
-                .any(|key| key.target == location.filesystem && key.path == location.path);
-            let requested = self
-                .completion
-                .source
-                .as_ref()
-                .is_some_and(|source| source.language_attachment_requested);
-            if !refused && !requested && self.lsp_state.attach.enabled {
-                if let Some(source) = &mut self.completion.source {
-                    source.language_attachment_requested = true;
-                }
-                self.lsp_attach_document(document);
-            }
-            self.lsp_did_open_document(document);
+            attach_for_completion(self, document, &location);
         }
         let Some(binding) = self.lsp_state.bindings.get(&document) else {
             let pending = self

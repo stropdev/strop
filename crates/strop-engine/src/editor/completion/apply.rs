@@ -7,6 +7,23 @@ use crate::editor::Editor;
 use strop_core::frontend_input::Key;
 use strop_core::worker::CancelReason;
 
+/// The prepared plan will not apply: end its work, say why, and drop a
+/// session that was waiting to type its commit character.
+fn refuse_prepared(editor: &mut Editor, message: String) {
+    if let Some(session) = &mut editor.completion.session {
+        session.acceptance = Acceptance::Idle;
+        end_work(
+            &mut editor.scheduler,
+            session.preparation.take(),
+            &strop_core::worker::Outcome::Success(()),
+        );
+    }
+    editor.world.message = message;
+    if editor.completion.commit_character.is_some() {
+        editor.completion_close(CancelReason::Dismissed);
+    }
+}
+
 impl Editor {
     pub(super) fn completion_prepare_documentation(&mut self) {
         self.completion_refresh_language_owner();
@@ -300,18 +317,7 @@ impl Editor {
             return;
         };
         if let Err(refusal) = prepared {
-            if let Some(session) = &mut self.completion.session {
-                session.acceptance = Acceptance::Idle;
-                end_work(
-                    &mut self.scheduler,
-                    session.preparation.take(),
-                    &strop_core::worker::Outcome::Success(()),
-                );
-            }
-            self.world.message = refusal.to_string();
-            if self.completion.commit_character.is_some() {
-                self.completion_close(CancelReason::Dismissed);
-            }
+            refuse_prepared(self, refusal.to_string());
             return;
         }
         let plan = self.calls().call(
@@ -358,18 +364,7 @@ impl Editor {
         let revision = plan.target.revision();
         let outcome = self.apply(document, revision, plan.edits, true);
         if let Err(error) = outcome {
-            if let Some(session) = &mut self.completion.session {
-                session.acceptance = Acceptance::Idle;
-                end_work(
-                    &mut self.scheduler,
-                    session.preparation.take(),
-                    &strop_core::worker::Outcome::Success(()),
-                );
-            }
-            self.world.message = format!("completion was not applied: {error}");
-            if self.completion.commit_character.is_some() {
-                self.completion_close(CancelReason::Dismissed);
-            }
+            refuse_prepared(self, format!("completion was not applied: {error}"));
             return;
         }
         let accepted_end = plan.caret_bytes.first().copied();
