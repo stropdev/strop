@@ -197,6 +197,60 @@ pub(super) fn render_shell_head(
     );
 }
 
+/// A header bar's runs as they are laid, counting its cells.
+struct Bar<'s> {
+    scratch: &'s mut Scratch,
+    used: usize,
+}
+
+impl Bar<'_> {
+    fn push(&mut self, text: &str, style: Style) {
+        self.scratch.text.push_str(text);
+        self.used += cells(text);
+        self.scratch.runs.push((self.scratch.text.len(), style));
+    }
+
+    /// Draw the rule to the last of `width` cells.
+    fn rule_to(&mut self, width: usize, style: Style) {
+        let rest = width.saturating_sub(self.used);
+        if rest > 0 {
+            self.push(&"─".repeat(rest), style);
+        }
+    }
+}
+
+/// ` exit N · 1.2s `; quick commands show no time.
+fn exit_badge(head: &ShellHead) -> String {
+    let status = match (head.failed, head.exit_code) {
+        (false, Some(0) | None) => "exit 0".to_owned(),
+        (_, Some(code)) => format!("exit {code}"),
+        (true, None) => "failed".to_owned(),
+    };
+    if head.elapsed_ms < 100 {
+        return format!(" {status} ");
+    }
+    let elapsed = strop_engine::view::rows::shell::format_elapsed(head.elapsed_ms);
+    format!(" {status} · {elapsed} ")
+}
+
+/// The pane's mark and number, or a plain rule.
+fn bar_lead(bar: &mut Bar<'_>, t: &Tokens, number: Option<usize>, border: Style, active: bool) {
+    let Some(number) = number else {
+        bar.push("── ", border);
+        return;
+    };
+    if active {
+        bar.push("▌", t.here(AccentRole::ActivePaneBar));
+        bar.push(" ", border);
+    } else {
+        bar.push("─ ", border);
+    }
+    bar.push(
+        &format!("{number} "),
+        Style::default().fg(if active { t.text } else { t.muted }),
+    );
+}
+
 fn render_shell_bar(
     t: &Tokens,
     scratch: &mut Scratch,
@@ -217,81 +271,42 @@ fn render_shell_bar(
         .fg(if active { t.text } else { t.muted })
         .add_modifier(Modifier::BOLD);
     let cmd_ink = Style::default().fg(if active { t.secondary } else { t.muted });
-    let badge = if head.elapsed_ms >= 100 {
-        let elapsed = strop_engine::view::rows::shell::format_elapsed(head.elapsed_ms);
-        match (head.failed, head.exit_code) {
-            (false, Some(0) | None) => format!(" exit 0 · {elapsed} "),
-            (_, Some(code)) => format!(" exit {code} · {elapsed} "),
-            (true, None) => format!(" failed · {elapsed} "),
-        }
-    } else {
-        match (head.failed, head.exit_code) {
-            (false, Some(0) | None) => " exit 0 ".to_owned(),
-            (_, Some(code)) => format!(" exit {code} "),
-            (true, None) => " failed ".to_owned(),
-        }
-    };
+    let badge = exit_badge(head);
     let badge_ink = Style::default()
         .fg(if head.failed { t.error } else { t.diff_add })
         .add_modifier(Modifier::BOLD);
     let badge_w = cells(&badge);
-    let mut used = 0usize;
-    let push = |scratch: &mut Scratch, used: &mut usize, text: &str, style: Style| {
-        scratch.text.push_str(text);
-        *used += cells(text);
-        scratch.runs.push((scratch.text.len(), style));
-    };
     scratch.clear();
-    if let Some(num) = number {
-        if active {
-            push(scratch, &mut used, "▌", t.here(AccentRole::ActivePaneBar));
-            push(scratch, &mut used, " ", border);
-        } else {
-            push(scratch, &mut used, "─ ", border);
-        }
-        push(
-            scratch,
-            &mut used,
-            &format!("{num} "),
-            Style::default().fg(if active { t.text } else { t.muted }),
-        );
-    } else {
-        push(scratch, &mut used, "── ", border);
-    }
-    push(scratch, &mut used, "[Shell Output]", title_ink);
-    let show_badge = w >= used.saturating_add(badge_w).saturating_add(6);
+    let mut bar = Bar { scratch, used: 0 };
+    bar_lead(&mut bar, t, number, border, active);
+    bar.push("[Shell Output]", title_ink);
+    let show_badge = w >= bar.used.saturating_add(badge_w).saturating_add(6);
     let tail_reserve = if show_badge { badge_w + 5 } else { 0 };
     let cmd_room = w
-        .saturating_sub(used)
+        .saturating_sub(bar.used)
         .saturating_sub(tail_reserve)
         .saturating_sub(2);
     if cmd_room >= 3 && !head.command.is_empty() {
         let cmd = strop_engine::view::clip::clip_end(&head.command, cmd_room);
-        push(scratch, &mut used, " ", border);
-        push(scratch, &mut used, &cmd, cmd_ink);
+        bar.push(" ", border);
+        bar.push(&cmd, cmd_ink);
     }
-    if show_badge && used + badge_w + 4 < w {
-        push(scratch, &mut used, " ", border);
+    if show_badge && bar.used + badge_w + 4 < w {
+        bar.push(" ", border);
         let fill = w
-            .saturating_sub(used)
+            .saturating_sub(bar.used)
             .saturating_sub(badge_w)
             .saturating_sub(4);
         if fill > 0 {
-            push(scratch, &mut used, &"─".repeat(fill), border);
+            bar.push(&"─".repeat(fill), border);
         }
-        push(scratch, &mut used, &badge, badge_ink);
-        let rem = w.saturating_sub(used);
-        if rem > 0 {
-            push(scratch, &mut used, &"─".repeat(rem), border);
-        }
-    } else if used + 2 <= w {
-        push(scratch, &mut used, " ", border);
-        let rem = w.saturating_sub(used);
-        if rem > 0 {
-            push(scratch, &mut used, &"─".repeat(rem), border);
-        }
+        bar.push(&badge, badge_ink);
+        bar.rule_to(w, border);
+    } else if bar.used + 2 <= w {
+        bar.push(" ", border);
+        bar.rule_to(w, border);
     }
-    RowPainter::new(grid, row, 0).fixed(scratch, w, 1);
+    RowPainter::new(grid, row, 0).fixed(bar.scratch, w, 1);
 }
 
 /// A static flag's cells.
