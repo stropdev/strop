@@ -139,6 +139,58 @@ impl RemoteKernel<'_> {
     }
 }
 
+/// What the observed source allows: a creation takes none, everything else a
+/// file or directory that still exists.
+fn admit_source(
+    intent: &OperationIntent,
+    source: Option<&LocatedObservation>,
+    destination: Option<&LocatedObservation>,
+    buffer_copy: bool,
+) -> Result<(), FsFailure> {
+    if matches!(
+        intent.kind,
+        OperationKind::CreateFile | OperationKind::CreateDirectory
+    ) {
+        if source.is_some() || destination.is_none() {
+            return Err(failure(
+                FsFailureKind::InvalidPath,
+                "creation requires one destination",
+            ));
+        }
+        return Ok(());
+    }
+    let before =
+        source.ok_or_else(|| failure(FsFailureKind::InvalidPath, "operation requires a source"))?;
+    let Some(observed) = &before.value else {
+        if buffer_copy {
+            return Ok(());
+        }
+        return Err(failure(FsFailureKind::Conflict, "source no longer exists"));
+    };
+    if !matches!(observed.kind, EntryKind::File | EntryKind::Directory) {
+        return Err(failure(
+            FsFailureKind::Unsupported,
+            "link and special-file operations are unsupported on a host",
+        ));
+    }
+    if intent.kind == OperationKind::Copy && observed.kind != EntryKind::File {
+        return Err(failure(
+            FsFailureKind::Unsupported,
+            "copy supports regular files; directories are not copied \
+             recursively over SSH",
+        ));
+    }
+    if observed.kind == EntryKind::Directory
+        && destination.is_some_and(|after| after.location.path.starts_with(&before.location.path))
+    {
+        return Err(failure(
+            FsFailureKind::InvalidPath,
+            "a directory cannot move into itself",
+        ));
+    }
+    Ok(())
+}
+
 impl StepKernel for RemoteKernel<'_> {
     fn namespace(&self) -> Filesystem {
         Filesystem::Remote(self.endpoint.clone())
@@ -215,52 +267,7 @@ impl StepKernel for RemoteKernel<'_> {
             }
             parents.push(parent);
         }
-        match intent.kind {
-            OperationKind::CreateFile | OperationKind::CreateDirectory => {
-                if source.is_some() || destination.is_none() {
-                    return Err(failure(
-                        FsFailureKind::InvalidPath,
-                        "creation requires one destination",
-                    ));
-                }
-            }
-            _ => {
-                let before = source.as_ref().ok_or_else(|| {
-                    failure(FsFailureKind::InvalidPath, "operation requires a source")
-                })?;
-                match &before.value {
-                    None if !buffer_copy => {
-                        return Err(failure(FsFailureKind::Conflict, "source no longer exists"))
-                    }
-                    None => {}
-                    Some(observed) => {
-                        if !matches!(observed.kind, EntryKind::File | EntryKind::Directory) {
-                            return Err(failure(
-                                FsFailureKind::Unsupported,
-                                "link and special-file operations are unsupported on a host",
-                            ));
-                        }
-                        if intent.kind == OperationKind::Copy && observed.kind != EntryKind::File {
-                            return Err(failure(
-                                FsFailureKind::Unsupported,
-                                "copy supports regular files; directories are not copied \
-                                 recursively over SSH",
-                            ));
-                        }
-                        if observed.kind == EntryKind::Directory
-                            && destination.as_ref().is_some_and(|after| {
-                                after.location.path.starts_with(&before.location.path)
-                            })
-                        {
-                            return Err(failure(
-                                FsFailureKind::InvalidPath,
-                                "a directory cannot move into itself",
-                            ));
-                        }
-                    }
-                }
-            }
-        }
+        admit_source(intent, source.as_ref(), destination.as_ref(), buffer_copy)?;
         if matches!(intent.kind, OperationKind::Rename | OperationKind::Copy)
             && destination.is_none()
         {

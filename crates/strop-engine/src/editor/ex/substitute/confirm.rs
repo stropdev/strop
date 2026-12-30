@@ -624,49 +624,45 @@ pub(crate) fn feed_confirm(editor: &mut Editor, key: Key) {
         editor.world.message = "substitute stopped: the buffer changed".into();
         return;
     }
-    if key == Key::Char('y') {
-        if !confirm_replace(editor) {
-            stop_changed(editor);
-            return;
-        }
-        if let Err(error) = advance_confirm(editor) {
-            stop_failed(editor, error);
-            return;
-        }
-        if confirm_range(editor).is_none() {
-            finish_confirm(editor, Ending::Replaced);
-        } else {
-            present_confirm(editor);
-        }
-    } else if key == Key::Char('n') {
-        if let Some(confirm) = editor.cmdline.ex.confirm.as_mut() {
-            if confirm.remaining.pop_front().is_some() {
-                confirm.seen = confirm.seen.saturating_add(1);
+    match key {
+        Key::Char('y') => {
+            if confirm_replace(editor) {
+                next_match(editor, Ending::Replaced);
+            } else {
+                stop_changed(editor);
             }
         }
-        if let Err(error) = advance_confirm(editor) {
-            stop_failed(editor, error);
-            return;
+        Key::Char('n') => {
+            if let Some(confirm) = editor.cmdline.ex.confirm.as_mut() {
+                if confirm.remaining.pop_front().is_some() {
+                    confirm.seen = confirm.seen.saturating_add(1);
+                }
+            }
+            next_match(editor, Ending::Stopped);
         }
-        if confirm_range(editor).is_none() {
-            finish_confirm(editor, Ending::Stopped);
-        } else {
-            present_confirm(editor);
-        }
-    } else if key == Key::Char('a') {
-        match confirm_replace_all(editor) {
+        Key::Char('a') => match confirm_replace_all(editor) {
             Ok(true) => finish_confirm(editor, Ending::All),
             Ok(false) => stop_changed(editor),
             Err(error) => stop_failed(editor, error),
+        },
+        Key::Char('l') => {
+            if confirm_replace(editor) {
+                finish_confirm(editor, Ending::Replaced);
+            } else {
+                stop_changed(editor);
+            }
         }
-    } else if key == Key::Char('l') {
-        if confirm_replace(editor) {
-            finish_confirm(editor, Ending::Replaced);
-        } else {
-            stop_changed(editor);
-        }
-    } else if matches!(key, Key::Char('q') | Key::Esc) {
-        finish_confirm(editor, Ending::Stopped);
+        Key::Char('q') | Key::Esc => finish_confirm(editor, Ending::Stopped),
+        _ => present_confirm(editor),
+    }
+}
+
+/// Show the next match; `done` is how the run ends when none is left.
+fn next_match(editor: &mut Editor, done: Ending) {
+    if let Err(error) = advance_confirm(editor) {
+        stop_failed(editor, error);
+    } else if confirm_range(editor).is_none() {
+        finish_confirm(editor, done);
     } else {
         present_confirm(editor);
     }

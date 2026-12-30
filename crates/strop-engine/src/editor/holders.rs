@@ -161,26 +161,7 @@ pub(super) fn remap(
         if *owner != id {
             return true;
         }
-        let mut at = *position;
-        for edit in edits {
-            let Some(mapped) = strop_kernel::anchors::map_mark(
-                at,
-                edit.start,
-                edit.old_end,
-                edit.new_end,
-                edit.starts_line,
-                edit.whole_lines,
-            ) else {
-                return false;
-            };
-            at = if is_journal {
-                mapped
-            } else {
-                position_through(at, &[edit.extent()])
-            };
-        }
-        *position = at;
-        true
+        move_mark(position, edits, is_journal, position_through)
     });
     // `gv` and `gi` remember rows of one document; their lines follow
     // lines inserted and deleted in it as in Vim.
@@ -244,28 +225,7 @@ pub(super) fn remap(
                     edit.new_end,
                     writing || !edit.starts_line,
                 );
-                let map = |offset| position_through(offset, &[edit.extent()]);
-                excerpt.matches.retain_mut(|(start, length)| {
-                    let Some((mapped_start, mapped_len)) = strop_kernel::anchors::map_fragile_span(
-                        *start,
-                        *length,
-                        edit.start,
-                        edit.old_end,
-                        edit.new_end,
-                    ) else {
-                        return false;
-                    };
-                    if is_journal {
-                        *start = mapped_start;
-                        *length = mapped_len;
-                    } else {
-                        let finish = start.saturating_add(*length);
-                        let mapped = map(*start);
-                        *length = map(finish).saturating_sub(mapped);
-                        *start = mapped;
-                    }
-                    true
-                });
+                move_matches(&mut excerpt.matches, edit, is_journal, position_through);
             }
         }
     }
@@ -277,6 +237,68 @@ pub(super) fn remap(
             .collect();
         cmdline.ex.marked.map_edits(id, &marked, document.buf());
     }
+}
+
+/// Move a mark through the edits of its document; `false` when its line was
+/// deleted.
+fn move_mark(
+    position: &mut usize,
+    edits: &[Applied],
+    is_journal: bool,
+    position_through: &impl Fn(usize, &[(usize, usize, usize)]) -> usize,
+) -> bool {
+    let mut at = *position;
+    for edit in edits {
+        let Some(mapped) = strop_kernel::anchors::map_mark(
+            at,
+            edit.start,
+            edit.old_end,
+            edit.new_end,
+            edit.starts_line,
+            edit.whole_lines,
+        ) else {
+            return false;
+        };
+        at = if is_journal {
+            mapped
+        } else {
+            position_through(at, &[edit.extent()])
+        };
+    }
+    *position = at;
+    true
+}
+
+/// Move an excerpt's query hits through one edit; a hit the edit cut into
+/// is dropped.
+fn move_matches(
+    matches: &mut Vec<(usize, usize)>,
+    edit: &Applied,
+    is_journal: bool,
+    position_through: &impl Fn(usize, &[(usize, usize, usize)]) -> usize,
+) {
+    let map = |offset| position_through(offset, &[edit.extent()]);
+    matches.retain_mut(|(start, length)| {
+        let Some((mapped_start, mapped_len)) = strop_kernel::anchors::map_fragile_span(
+            *start,
+            *length,
+            edit.start,
+            edit.old_end,
+            edit.new_end,
+        ) else {
+            return false;
+        };
+        if is_journal {
+            *start = mapped_start;
+            *length = mapped_len;
+        } else {
+            let finish = start.saturating_add(*length);
+            let mapped = map(*start);
+            *length = map(finish).saturating_sub(mapped);
+            *start = mapped;
+        }
+        true
+    });
 }
 
 #[cfg(test)]
