@@ -179,7 +179,7 @@ fn a_recording_macro_is_named_until_it_stops() {
         .collect::<String>()
         .find("rec")
         .unwrap() as u16;
-    assert_eq!(started[(at, 3)].fg, tokens().error);
+    assert_eq!(started[(at, 3)].fg, tokens().diag.error);
     e.feed_text("jd");
     assert!(
         row(&e, 80, 4).contains("rec @a"),

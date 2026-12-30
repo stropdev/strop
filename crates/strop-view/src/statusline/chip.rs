@@ -18,10 +18,10 @@ pub(crate) fn chip(chip: &Chip, t: &Tokens) -> (String, Style) {
     let filled = |color| Style::default().fg(t.on_accent).bg(color);
     let style = match chip.tone {
         ChipTone::Normal => Style::default().fg(t.secondary),
-        ChipTone::Insert => filled(t.mode_insert),
-        ChipTone::Pending => filled(t.mode_pending),
-        ChipTone::Visual => filled(t.mode_visual),
-        ChipTone::Excerpt => filled(t.mode_excerpt),
+        ChipTone::Insert => filled(t.mode.insert),
+        ChipTone::Pending => filled(t.mode.pending),
+        ChipTone::Visual => filled(t.mode.visual),
+        ChipTone::Excerpt => filled(t.mode.excerpt),
     };
     (pad(chip.label), style.add_modifier(Modifier::BOLD))
 }

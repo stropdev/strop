@@ -179,10 +179,10 @@ fn all_eight_states_at_the_three_design_widths() {
         let name = if compact { 11 } else { 15 };
         assert_eq!(grid[(name, 0)].fg, t.text);
         assert!(grid[(name, 0)].modifier.contains(Modifier::BOLD));
-        assert_eq!(grid[(0, 2)].bg, t.mode_pending);
-        assert_eq!(grid[(0, 3)].bg, t.mode_insert);
-        assert_eq!(grid[(0, 4)].bg, t.mode_visual);
-        assert_eq!(grid[(0, 7)].bg, t.mode_insert);
+        assert_eq!(grid[(0, 2)].bg, t.mode.pending);
+        assert_eq!(grid[(0, 3)].bg, t.mode.insert);
+        assert_eq!(grid[(0, 4)].bg, t.mode.visual);
+        assert_eq!(grid[(0, 7)].bg, t.mode.insert);
         assert_eq!(grid[(12, 7)].fg, t.text);
         assert!(grid[(12, 7)].modifier.contains(Modifier::BOLD));
         assert_eq!(grid[(18, 7)].fg, t.muted);
@@ -191,8 +191,8 @@ fn all_eight_states_at_the_three_design_widths() {
             assert_eq!(grid[(38, 0)].fg, t.muted);
             assert_eq!(grid[(40, 0)].fg, t.secondary);
             assert_eq!(grid[(columns - 23, 2)].fg, t.text);
-            assert_eq!(grid[(columns - 20, 3)].fg, t.error);
-            assert_eq!(grid[(columns - 29, 5)].fg, t.error);
+            assert_eq!(grid[(columns - 20, 3)].fg, t.diag.error);
+            assert_eq!(grid[(columns - 29, 5)].fg, t.diag.error);
         }
     }
 }

@@ -190,7 +190,7 @@ fn service_badges_appear_only_for_failures() {
     );
     let grid = grid(&e, 100, 4);
     let badge = failed.find("LSP!").unwrap() as u16;
-    assert_eq!(grid[(badge, 3)].fg, tokens().error);
+    assert_eq!(grid[(badge, 3)].fg, tokens().diag.error);
 
     let mut refused = editor("fn main() {}\n", Some("/w/src/main.rs"));
     attach(

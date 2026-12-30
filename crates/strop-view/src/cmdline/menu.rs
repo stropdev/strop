@@ -206,7 +206,7 @@ fn draw_row(
         base,
     ));
     if kind == MenuKind::Buffers && row.modified {
-        spans.push(Span::styled("  ●", base.fg(t.warning)));
+        spans.push(Span::styled("  ●", base.fg(t.diag.warning)));
     }
     if kind != MenuKind::Buffers && columns.abbrev > 0 {
         spans.push(Span::styled(

@@ -29,7 +29,7 @@ pub(super) fn render(line: &TabLine, t: &Tokens, frame: &mut Frame, area: Rect) 
                 Part::Plain => Style::default().fg(ink),
                 Part::Name if here => t.here(crate::style::AccentRole::ActiveTab),
                 Part::Name => Style::default().fg(ink).add_modifier(Modifier::BOLD),
-                Part::Unsaved => Style::default().fg(t.warning),
+                Part::Unsaved => Style::default().fg(t.diag.warning),
                 Part::More => Style::default().fg(t.faint),
             };
             Span::styled(text, style.bg(bg))

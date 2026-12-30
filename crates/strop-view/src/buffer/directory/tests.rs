@@ -139,8 +139,8 @@ fn an_edited_row_says_what_write_will_do_with_it() {
     );
     assert!(notice.contains(":w review them"), "{notice:?}");
     assert!(notice.contains(":e! drop them"), "{notice:?}");
-    assert_eq!(grid[(45, 2)].fg, crate::tokens().diff_add);
-    assert_eq!(grid[(45, 4)].fg, crate::tokens().diff_add);
+    assert_eq!(grid[(45, 2)].fg, crate::tokens().diff.add);
+    assert_eq!(grid[(45, 4)].fg, crate::tokens().diff.add);
     let mut editor = project();
     editor.feed_text("Gyyp");
     let grid = frame(&mut editor, 80, 8);

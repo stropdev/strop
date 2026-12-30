@@ -332,7 +332,7 @@ fn diff_background_and_annotation_use_absolute_cells() {
     );
     // the intra-line emphasis lands on the clipped 界 placeholder and
     // the row background pads in CELLS past the last glyph
-    assert_eq!(grid[(0, 0)].bg, crate::tokens().diff_add_strong_bg);
+    assert_eq!(grid[(0, 0)].bg, crate::tokens().diff.add_strong_bg);
     assert_eq!(grid[(5, 0)].bg, bg);
     let e = crate::test_editor(Buffer::from_text("abcd\n"));
     let style = super::super::RowStyle {
@@ -419,7 +419,7 @@ fn pane_scrollbar_carries_track_thumb_and_git_overview() {
         "\u{258e}",
         "the addition maps to its track row"
     );
-    assert_eq!(grid[(39, 6)].fg, crate::tokens().diff_add);
+    assert_eq!(grid[(39, 6)].fg, crate::tokens().diff.add);
 
     // Scrolling moves the thumb down — 0068 B2 contract: the thumb's
     // START is the viewport's fraction of the travel space
@@ -471,7 +471,7 @@ fn scrolling_past_a_git_mark_restores_the_thin_mark() {
     for y in 0..8 {
         let cell = &grid[(79, y)];
         assert_eq!((cell.symbol(), cell.fg), ("▐", thumb));
-        assert_eq!(cell.bg, if y == 3 { tokens.diff_add } else { tokens.base });
+        assert_eq!(cell.bg, if y == 3 { tokens.diff.add } else { tokens.base });
     }
     assert_eq!(grid[(79, 8)].symbol(), " ");
     e.set_head(99 * 5);
@@ -479,7 +479,7 @@ fn scrolling_past_a_git_mark_restores_the_thin_mark() {
     let grid = terminal.backend().buffer();
     let mark = &grid[(79, 3)];
     assert_eq!(mark.symbol(), "▎");
-    assert_eq!((mark.fg, mark.bg), (tokens.diff_add, tokens.base));
+    assert_eq!((mark.fg, mark.bg), (tokens.diff.add, tokens.base));
     let rows: Vec<_> = (0..29).filter(|&y| grid[(79, y)].symbol() == "▐").collect();
     assert_eq!(rows.len(), 8);
     assert!(rows.windows(2).all(|pair| pair[1] == pair[0] + 1));

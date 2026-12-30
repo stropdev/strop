@@ -150,11 +150,11 @@ pub(super) fn search_row(
     if let Some(delta) = delta {
         let edit = inline_window(line_text, start, end, &delta, budget, tab);
         let old = Style::default()
-            .fg(t.readable(t.diff_del, t.diff_del_bg))
-            .bg(t.diff_del_bg);
+            .fg(t.readable(t.diff.del, t.diff.del_bg))
+            .bg(t.diff.del_bg);
         let new = Style::default()
-            .fg(t.readable(t.diff_add, t.diff_add_strong_bg))
-            .bg(t.diff_add_strong_bg)
+            .fg(t.readable(t.diff.add, t.diff.add_strong_bg))
+            .bg(t.diff.add_strong_bg)
             .add_modifier(Modifier::BOLD);
         spans.extend([
             plain(edit.prefix, context),

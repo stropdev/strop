@@ -433,8 +433,8 @@ fn push_summary(spans: &mut Vec<Span<'static>>, t: &Tokens, summary: &str, room:
     let clean = printable_text(summary);
     if let Some((sign, rest, ink)) = clean
         .strip_prefix("+ ")
-        .map(|rest| ("+", rest, t.diff_add))
-        .or_else(|| clean.strip_prefix("- ").map(|rest| ("-", rest, t.diff_del)))
+        .map(|rest| ("+", rest, t.diff.add))
+        .or_else(|| clean.strip_prefix("- ").map(|rest| ("-", rest, t.diff.del)))
     {
         if room >= 3 {
             spans.push(Span::styled(
@@ -559,8 +559,8 @@ fn format_diff_line(
     total_w: usize,
 ) -> Line<'static> {
     let bg = match line.kind {
-        UndoDiffKind::Added => t.diff_add_bg,
-        UndoDiffKind::Removed => t.diff_del_bg,
+        UndoDiffKind::Added => t.diff.add_bg,
+        UndoDiffKind::Removed => t.diff.del_bg,
         UndoDiffKind::Context => t.base,
     };
     let mut spans = Vec::with_capacity(5);
@@ -579,14 +579,14 @@ fn format_diff_line(
             UndoDiffKind::Added => (
                 "+",
                 Style::default()
-                    .fg(t.readable(t.diff_add, bg))
+                    .fg(t.readable(t.diff.add, bg))
                     .bg(bg)
                     .add_modifier(Modifier::BOLD),
             ),
             UndoDiffKind::Removed => (
                 "-",
                 Style::default()
-                    .fg(t.readable(t.diff_del, bg))
+                    .fg(t.readable(t.diff.del, bg))
                     .bg(bg)
                     .add_modifier(Modifier::BOLD),
             ),

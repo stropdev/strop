@@ -142,7 +142,7 @@ fn role_style(t: &Tokens, role: Role, literal: Style) -> Style {
             .add_modifier(Modifier::BOLD),
         Role::Regex => Style::default().fg(t.syn.keyword),
         Role::Negation | Role::Error => Style::default()
-            .fg(t.error)
+            .fg(t.diag.error)
             .add_modifier(Modifier::UNDERLINED),
         Role::Incomplete => Style::default().fg(t.muted).add_modifier(Modifier::ITALIC),
     }

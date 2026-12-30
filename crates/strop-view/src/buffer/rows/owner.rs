@@ -292,7 +292,7 @@ fn sign(t: &Tokens, view: &PaneView, line_idx: usize) -> gutter::Mark {
     let mark = |symbol, color| painted(symbol, Style::default().fg(color));
     if let Some(directory) = view.body.directory {
         if directory.failed(line_idx) {
-            return mark("!", t.diff_del);
+            return mark("!", t.diff.del);
         }
         if view.overlays && view.body.buffer.line_of(view.cursor) == line_idx {
             return painted("▌", t.here(crate::style::AccentRole::SelectedRowBar));
@@ -312,7 +312,7 @@ fn sign(t: &Tokens, view: &PaneView, line_idx: usize) -> gutter::Mark {
             return mark("▎", t.git_sign(sign));
         }
         if view.marks.staged(view.doc, line_idx + 1) {
-            return mark("▎", t.dim(t.diff_add));
+            return mark("▎", t.dim(t.diff.add));
         }
     }
     mark(" ", t.muted)

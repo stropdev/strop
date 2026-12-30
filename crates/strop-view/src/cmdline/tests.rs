@@ -235,7 +235,7 @@ fn an_invalid_substitute_says_so_in_error_ink() {
     let at = row.find("invalid").expect("the error shows");
     let x = row[..at].chars().count() as u16;
     let t = crate::style::Tokens::new(ThemeId::Copper);
-    assert_eq!(grid[(x, 39)].fg, t.error);
+    assert_eq!(grid[(x, 39)].fg, t.diag.error);
 }
 
 /// The row and its menu paint from a `CmdlineView` alone: no `Editor`.

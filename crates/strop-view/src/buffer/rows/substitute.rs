@@ -19,13 +19,13 @@ pub(super) fn confirm_spans(
 ) -> Vec<Span<'static>> {
     let plain = Style::default().fg(t.text).bg(t.cursorline);
     let old = Style::default()
-        .fg(t.readable(t.diff_del, t.diff_del_bg))
-        .bg(t.diff_del_bg)
+        .fg(t.readable(t.diff.del, t.diff.del_bg))
+        .bg(t.diff.del_bg)
         .add_modifier(Modifier::CROSSED_OUT);
     let arrow = Style::default().fg(t.muted).bg(t.cursorline);
     let new = Style::default()
-        .fg(t.readable(t.diff_add, t.diff_add_strong_bg))
-        .bg(t.diff_add_strong_bg)
+        .fg(t.readable(t.diff.add, t.diff.add_strong_bg))
+        .bg(t.diff.add_strong_bg)
         .add_modifier(Modifier::BOLD);
     let style_at = |byte: usize| {
         if (preview.old.0..preview.old.1).contains(&byte) {
@@ -89,7 +89,7 @@ pub(super) fn spans(
     tab: usize,
 ) -> Vec<Span<'static>> {
     let plain = Style::default().fg(t.text);
-    let added = Style::default().fg(t.diff_add);
+    let added = Style::default().fg(t.diff.add);
     let mut spans: Vec<Span<'static>> = Vec::new();
     let mut run = String::new();
     let mut run_added = false;

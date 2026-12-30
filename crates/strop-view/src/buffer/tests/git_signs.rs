@@ -44,7 +44,7 @@ fn replacement_row_paints_the_change_colour() {
     );
     e.fixture_set_hunks(HunkSet::from_parts(vec![hunk], 3));
     assert_eq!(gutter_sign(&mut e, 0), None);
-    assert_eq!(gutter_sign(&mut e, 1), Some(crate::tokens().diff_change));
+    assert_eq!(gutter_sign(&mut e, 1), Some(crate::tokens().diff.change));
     assert_eq!(gutter_sign(&mut e, 2), None);
 }
 
@@ -66,7 +66,7 @@ fn emptied_file_paints_the_deletion_on_its_only_row() {
         ],
     );
     e.fixture_set_hunks(HunkSet::from_parts(vec![hunk], 1));
-    assert_eq!(gutter_sign(&mut e, 0), Some(crate::tokens().diff_del));
+    assert_eq!(gutter_sign(&mut e, 0), Some(crate::tokens().diff.del));
 }
 
 #[test]

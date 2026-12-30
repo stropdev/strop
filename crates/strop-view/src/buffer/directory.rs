@@ -30,7 +30,7 @@ pub(super) fn row(
 ) -> Option<Painted<'static>> {
     let name = text.to_string();
     let quiet = Style::default().fg(t.muted);
-    let pending = Style::default().fg(t.diff_add);
+    let pending = Style::default().fg(t.diff.add);
     let row_bg = focused.then_some(t.cursorline);
     if name.is_empty() {
         let quiet = match row_bg {

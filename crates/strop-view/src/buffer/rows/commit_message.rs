@@ -43,13 +43,13 @@ pub(super) fn spans(t: &Tokens, line: usize, text: &str) -> Option<Vec<Span<'sta
             let (fits, over) = text.split_at(split);
             let mut spans = vec![Span::styled(fits.to_owned(), subject)];
             if !over.is_empty() {
-                spans.push(Span::styled(over.to_owned(), subject.fg(t.warning)));
+                spans.push(Span::styled(over.to_owned(), subject.fg(t.diag.warning)));
             }
             Some(spans)
         }
         1 if !text.is_empty() => Some(vec![Span::styled(
             text.to_owned(),
-            Style::default().fg(t.warning),
+            Style::default().fg(t.diag.warning),
         )]),
         _ => None,
     }
@@ -69,7 +69,7 @@ mod tests {
         assert_eq!(painted[0].content.len(), 72);
         assert!(painted[0].style.add_modifier.contains(Modifier::BOLD));
         assert_eq!(painted[1].content, "past");
-        assert_eq!(painted[1].style.fg, Some(t.warning));
+        assert_eq!(painted[1].style.fg, Some(t.diag.warning));
         let short = spans(&t, 0, "docs: say how").unwrap();
         assert_eq!(short.len(), 1);
     }
@@ -78,7 +78,10 @@ mod tests {
     fn the_second_line_and_comments() {
         let t = Tokens::new(strop_core::theme::ThemeId::CopperLight);
         assert!(spans(&t, 1, "").is_none());
-        assert_eq!(spans(&t, 1, "oops").unwrap()[0].style.fg, Some(t.warning));
+        assert_eq!(
+            spans(&t, 1, "oops").unwrap()[0].style.fg,
+            Some(t.diag.warning)
+        );
         let comment = spans(&t, 5, "# On branch main").unwrap();
         assert_eq!(comment[0].style.fg, Some(t.syn.comment));
         assert!(comment[0].style.add_modifier.contains(Modifier::ITALIC));

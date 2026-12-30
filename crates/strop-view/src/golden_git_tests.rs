@@ -183,9 +183,9 @@ fn status_rail_aligns_both_sides_and_keeps_the_tint_off_code() {
         assert_eq!(cells(&grid, 4, 4), "│ @@");
         for (y, patch, tint, ink) in [
             (5, "│   1   1  line 1", t.surface, t.secondary),
-            (6, "│   2     -line 2", t.diff_del_bg, t.text),
-            (7, "│       2 +line revised", t.diff_add_bg, t.text),
-            (8, "│       3 +extra", t.diff_add_bg, t.text),
+            (6, "│   2     -line 2", t.diff.del_bg, t.text),
+            (7, "│       2 +line revised", t.diff.add_bg, t.text),
+            (8, "│       3 +extra", t.diff.add_bg, t.text),
             (9, "│   3   4  line 3", t.surface, t.secondary),
         ] {
             assert_eq!(cells(&grid, y, 99).trim_end(), patch);
@@ -253,7 +253,7 @@ fn status_rail_drops_numbers_before_signs_and_round_trips_pointer_and_caret() {
             );
             let t = crate::style::Tokens::new(editor.theme());
             assert_eq!(grid[(0, 7)].symbol(), "▌");
-            assert_eq!(grid[(sign, 7)].bg, t.diff_add_bg);
+            assert_eq!(grid[(sign, 7)].bg, t.diff.add_bg);
             assert_eq!(
                 grid[(0, 3)].bg,
                 t.preview,
@@ -349,12 +349,12 @@ fn conflict_buffer_and_actions() {
     );
     assert_eq!(
         grid[(text_x, start_y + 3)].bg,
-        t.diff_add_bg,
+        t.diff.add_bg,
         "theirs body wears theirs ground"
     );
     assert_eq!(
         grid[(text_x, start_y + 4)].bg,
-        t.diff_add_bg,
+        t.diff.add_bg,
         "theirs marker wears theirs ground"
     );
     assert!(cells(&grid, start_y, 60).contains("ours: main"));
@@ -449,7 +449,7 @@ fn hunk_card_under_line() {
         editor.set_theme(id);
         let t = Tokens::new(id);
         let grid = frame(&mut editor, &mut settle_analysis(), (100, 30));
-        assert_eq!(grid[(6, 7)].bg, t.diff_add_bg);
+        assert_eq!(grid[(6, 7)].bg, t.diff.add_bg);
         for y in 5..=9 {
             for x in 6..99 {
                 let cell = &grid[(x, y)];

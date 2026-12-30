@@ -57,6 +57,36 @@ impl AccentRole {
     ];
 }
 
+/// The mode chip's inks.
+#[derive(Clone, Copy)]
+pub(crate) struct ModeInks {
+    pub insert: Color,
+    pub visual: Color,
+    pub pending: Color,
+    pub excerpt: Color,
+}
+
+/// One ink for each diagnostic severity.
+#[derive(Clone, Copy)]
+pub(crate) struct DiagnosticInks {
+    pub error: Color,
+    pub warning: Color,
+    pub info: Color,
+    pub hint: Color,
+}
+
+/// What a change is written in, and the bands behind changed lines and words.
+#[derive(Clone, Copy)]
+pub(crate) struct DiffColours {
+    pub add: Color,
+    pub del: Color,
+    pub change: Color,
+    pub add_bg: Color,
+    pub del_bg: Color,
+    pub add_strong_bg: Color,
+    pub del_strong_bg: Color,
+}
+
 /// The token set as toolkit colours.
 #[derive(Clone, Copy)]
 pub(crate) struct Tokens {
@@ -70,10 +100,6 @@ pub(crate) struct Tokens {
     pub preview: Color,
     pub flash: Color,
     pub pair: Color,
-    pub diff_add_bg: Color,
-    pub diff_del_bg: Color,
-    pub diff_add_strong_bg: Color,
-    pub diff_del_strong_bg: Color,
     // inks
     pub text: Color,
     pub secondary: Color,
@@ -82,20 +108,10 @@ pub(crate) struct Tokens {
     pub guide: Color,
     pub on_accent: Color,
     accent: Color,
-    scrollbar: Color,
-    pub mode_insert: Color,
-    pub mode_visual: Color,
-    pub mode_pending: Color,
-    pub mode_excerpt: Color,
-    pub error: Color,
-    pub warning: Color,
-    pub info: Color,
-    pub hint: Color,
-    pub diff_add: Color,
-    pub diff_del: Color,
-    pub diff_change: Color,
+    pub mode: ModeInks,
+    pub diag: DiagnosticInks,
+    pub diff: DiffColours,
     pub syn: SyntaxInks,
-    base_rgb: Rgb,
 }
 
 impl Tokens {
@@ -112,10 +128,6 @@ impl Tokens {
             preview: color(bg.preview),
             flash: color(bg.flash),
             pair: color(bg.pair),
-            diff_add_bg: color(bg.diff_add),
-            diff_del_bg: color(bg.diff_del),
-            diff_add_strong_bg: color(bg.diff_add_strong),
-            diff_del_strong_bg: color(bg.diff_del_strong),
             text: color(fg.text),
             secondary: color(fg.secondary),
             muted: color(fg.muted),
@@ -123,23 +135,32 @@ impl Tokens {
             guide: color(fg.guide),
             on_accent: color(fg.on_accent),
             accent: color(theme.accent),
-            scrollbar: color(fg.scrollbar),
-            mode_insert: color(theme.mode.insert),
-            mode_visual: color(theme.mode.visual),
-            mode_pending: color(theme.mode.pending),
-            mode_excerpt: match id {
-                ThemeId::Copper => Color::Rgb(0xc9, 0xb2, 0xc4),
-                ThemeId::CopperLight => Color::Rgb(0x57, 0x44, 0x8a),
-                ThemeId::Alder => Color::Rgb(0xd3, 0xb2, 0xb1),
-                ThemeId::Carbide => Color::Rgb(0xd8, 0xb4, 0xf8),
+            mode: ModeInks {
+                insert: color(theme.mode.insert),
+                visual: color(theme.mode.visual),
+                pending: color(theme.mode.pending),
+                excerpt: match id {
+                    ThemeId::Copper => Color::Rgb(0xc9, 0xb2, 0xc4),
+                    ThemeId::CopperLight => Color::Rgb(0x57, 0x44, 0x8a),
+                    ThemeId::Alder => Color::Rgb(0xd3, 0xb2, 0xb1),
+                    ThemeId::Carbide => Color::Rgb(0xd8, 0xb4, 0xf8),
+                },
             },
-            error: color(theme.diag.error),
-            warning: color(theme.diag.warning),
-            info: color(theme.diag.info),
-            hint: color(theme.diag.hint),
-            diff_add: color(theme.diff.add),
-            diff_del: color(theme.diff.del),
-            diff_change: color(theme.diff.change),
+            diag: DiagnosticInks {
+                error: color(theme.diag.error),
+                warning: color(theme.diag.warning),
+                info: color(theme.diag.info),
+                hint: color(theme.diag.hint),
+            },
+            diff: DiffColours {
+                add: color(theme.diff.add),
+                del: color(theme.diff.del),
+                change: color(theme.diff.change),
+                add_bg: color(bg.diff_add),
+                del_bg: color(bg.diff_del),
+                add_strong_bg: color(bg.diff_add_strong),
+                del_strong_bg: color(bg.diff_del_strong),
+            },
             syn: SyntaxInks {
                 keyword: color(syn.keyword),
                 function: color(syn.function),
@@ -157,7 +178,6 @@ impl Tokens {
                 link: color(syn.link),
                 code: color(syn.code),
             },
-            base_rgb: bg.base,
         }
     }
 
@@ -192,10 +212,10 @@ impl Tokens {
     ) -> Color {
         use strop_engine::view::rows::diagnostics::DiagnosticSeverity as Severity;
         match severity {
-            Severity::Error => self.error,
-            Severity::Warning => self.warning,
-            Severity::Information => self.info,
-            Severity::Hint => self.hint,
+            Severity::Error => self.diag.error,
+            Severity::Warning => self.diag.warning,
+            Severity::Information => self.diag.info,
+            Severity::Hint => self.diag.hint,
         }
     }
 
@@ -204,15 +224,15 @@ impl Tokens {
     pub(crate) fn git_sign(&self, sign: strop_engine::view::hunks::Sign) -> Color {
         use strop_engine::view::hunks::Sign;
         match sign {
-            Sign::Add => self.diff_add,
-            Sign::Change => self.diff_change,
-            Sign::DeleteAfter => self.diff_del,
+            Sign::Add => self.diff.add,
+            Sign::Change => self.diff.change,
+            Sign::DeleteAfter => self.diff.del,
         }
     }
 
     /// The same half-cell thumb on a pane or a card.
     pub(crate) fn scrollbar_thumb(&self) -> Color {
-        self.scrollbar
+        color(self.id.palette().fg.scrollbar)
     }
 
     /// Syntax class → ink (one projection; `:theme` swaps the palette).
@@ -318,7 +338,7 @@ impl Tokens {
         let Color::Rgb(r, g, b) = c else {
             return c;
         };
-        let base = self.base_rgb;
+        let base = self.id.palette().bg.base;
         let share = |cell: u8, of: u16| {
             u16::from(cell)
                 .saturating_mul(of)
