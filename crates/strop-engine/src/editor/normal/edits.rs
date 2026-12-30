@@ -34,71 +34,73 @@ struct Number {
     negative: bool,
 }
 
+const PREFIXES: [(u32, &[u8]); 2] = [(16, b"xX"), (2, b"bB")];
+
+fn digit_at(bytes: &[u8], i: usize, radix: u32) -> bool {
+    bytes.get(i).is_some_and(|b| char::from(*b).is_digit(radix))
+}
+
+fn digits_end(bytes: &[u8], mut end: usize, radix: u32) -> usize {
+    while digit_at(bytes, end, radix) {
+        end += 1;
+    }
+    end
+}
+
+/// The `0x` / `0b` literal starting at `at`, if one does.
+fn prefixed_at(bytes: &[u8], at: usize, radix: u32, letters: &[u8]) -> Option<Number> {
+    let prefixed = bytes.get(at) == Some(&b'0')
+        && bytes.get(at + 1).is_some_and(|b| letters.contains(b))
+        && digit_at(bytes, at + 2, radix);
+    prefixed.then(|| Number {
+        start: at,
+        end: digits_end(bytes, at + 2, radix),
+        radix,
+        negative: false,
+    })
+}
+
+/// A prefixed literal the cursor is inside or on.
+fn prefixed_around(bytes: &[u8], col: usize) -> Option<Number> {
+    PREFIXES.into_iter().find_map(|(radix, letters)| {
+        let mut start = col.min(bytes.len().saturating_sub(1));
+        while start > 0 && (digit_at(bytes, start, radix) || letters.contains(&bytes[start])) {
+            start -= 1;
+        }
+        [start, start + 1]
+            .into_iter()
+            .find_map(|at| prefixed_at(bytes, at, radix, letters).filter(|number| number.end > col))
+    })
+}
+
 /// The number at or after byte column `col` (Neovim's default
 /// 'nrformats': decimal, `0x` hex, `0b` binary).
 fn number_at(line: &str, col: usize) -> Option<Number> {
     let bytes = line.as_bytes();
-    let digit = |i: usize, radix: u32| bytes.get(i).is_some_and(|b| char::from(*b).is_digit(radix));
-    let prefixed = |i: usize, radix: u32, letters: &[u8]| {
-        bytes.get(i) == Some(&b'0')
-            && bytes.get(i + 1).is_some_and(|b| letters.contains(b))
-            && digit(i + 2, radix)
-    };
-    // A prefixed literal the cursor is inside or on.
-    for (radix, letters) in [(16u32, b"xX"), (2, b"bB")] {
-        let mut start = col.min(bytes.len().saturating_sub(1));
-        while start > 0 && (digit(start, radix) || letters.contains(&bytes[start])) {
-            start -= 1;
-        }
-        for at in [start, start + 1] {
-            if prefixed(at, radix, letters) {
-                let mut end = at + 2;
-                while digit(end, radix) {
-                    end += 1;
-                }
-                if end > col {
-                    return Some(Number {
-                        start: at,
-                        end,
-                        radix,
-                        negative: false,
-                    });
-                }
-            }
-        }
+    if let Some(number) = prefixed_around(bytes, col) {
+        return Some(number);
     }
+    let digit = |i: usize| digit_at(bytes, i, 10);
     let mut start = col;
-    while start > 0 && digit(start, 10) && digit(start - 1, 10) {
+    while start > 0 && digit(start) && digit(start - 1) {
         start -= 1;
     }
-    while start < bytes.len() && !digit(start, 10) {
+    while start < bytes.len() && !digit(start) {
         start += 1;
     }
     if start >= bytes.len() {
         return None;
     }
-    for (radix, letters) in [(16u32, b"xX"), (2, b"bB")] {
-        if prefixed(start, radix, letters) {
-            let mut end = start + 2;
-            while digit(end, radix) {
-                end += 1;
-            }
-            return Some(Number {
-                start,
-                end,
-                radix,
-                negative: false,
-            });
-        }
-    }
-    let mut end = start;
-    while digit(end, 10) {
-        end += 1;
+    let prefixed = PREFIXES
+        .into_iter()
+        .find_map(|(radix, letters)| prefixed_at(bytes, start, radix, letters));
+    if prefixed.is_some() {
+        return prefixed;
     }
     let negative = start > 0 && bytes[start - 1] == b'-';
     Some(Number {
         start: start - usize::from(negative),
-        end,
+        end: digits_end(bytes, start, 10),
         radix: 10,
         negative,
     })

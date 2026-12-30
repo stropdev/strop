@@ -16,6 +16,7 @@ use super::super::Editor;
 use super::subscribe::reload_run;
 use super::{Record, ReloadKey, SubscribedScope};
 use crate::reducers::files::directory::DirectoryTask;
+use crate::world::World;
 
 impl Editor {
     /// A wake that finds the queue empty changes nothing. The producer pushes a record and then
@@ -169,86 +170,13 @@ impl Editor {
     /// thread, gives its canonical twin, and both are looked up in one
     /// index of the open documents.
     fn apply_notify_hints(&mut self, hints: Vec<NotifyHint>) {
-        use std::os::unix::ffi::OsStrExt;
-        // Every name an open local document or directory answers to.
-        let mut files: HashMap<&Path, Vec<DocumentId>> = HashMap::new();
-        let mut directories: HashMap<&Path, DocumentId> = HashMap::new();
-        for (id, document) in self.world.docs.iter() {
-            match &document.source {
-                DocumentSource::File => {
-                    for name in [
-                        document.buf().path.as_deref(),
-                        document.buf().file_identity(),
-                    ]
-                    .into_iter()
-                    .flatten()
-                    {
-                        let bound = files.entry(name).or_default();
-                        if !bound.contains(&id) {
-                            bound.push(id);
-                        }
-                    }
-                }
-                DocumentSource::Directory(directory)
-                    if matches!(directory.location.filesystem, Filesystem::Local) =>
-                {
-                    directories.insert(directory.location.path.as_path(), id);
-                }
-                _ => {}
-            }
-        }
-        let mut picker_paths: Vec<PathBuf> = Vec::new();
-        let mut reload: Vec<DocumentId> = Vec::new();
-        let mut dirty: Vec<DocumentId> = Vec::new();
-        let mut listings: Vec<DocumentId> = Vec::new();
-        let mut git_touched = false;
-        for hint in hints {
-            let relative = PathBuf::from(std::ffi::OsStr::from_bytes(&hint.path));
-            let absolute = self.world.cwd.join(&relative);
-            if relative
-                .components()
-                .any(|component| component.as_os_str() == ".git")
-            {
-                git_touched = true;
-            }
-            let canonical = self
-                .files
-                .notify
-                .root
-                .as_ref()
-                .map(|root| root.join(&relative));
-            let bound = [Some(absolute.as_path()), canonical.as_deref()]
-                .into_iter()
-                .flatten()
-                .filter_map(|name| files.get(name))
-                .flatten();
-            for &id in bound {
-                if self
-                    .world
-                    .docs
-                    .get(id)
-                    .is_some_and(|document| document.buf().is_dirty())
-                {
-                    if !dirty.contains(&id) {
-                        dirty.push(id);
-                    }
-                } else if !reload.contains(&id) {
-                    reload.push(id);
-                }
-            }
-            for name in [Some(absolute.as_path()), absolute.parent()]
-                .into_iter()
-                .flatten()
-            {
-                if let Some(&id) = directories.get(name) {
-                    if !listings.contains(&id) {
-                        listings.push(id);
-                    }
-                }
-            }
-            picker_paths.push(relative);
-        }
-        let directories = listings;
+        let Sorted {
+            reload,
+            dirty,
+            listings,
+            picker_paths,
+            git_touched,
+        } = sort_hints(&self.world, self.files.notify.root.as_deref(), hints);
         // A dirty buffer is observed like a clean one: the hint may be the
         // echo of this editor's own `:w` (#571), which only the fresh
         // observation can tell from an outside change.
@@ -258,7 +186,7 @@ impl Editor {
         for id in reload {
             self.request_notify_reload(id);
         }
-        for id in directories {
+        for id in listings {
             let _ = self.start_directory_task(id, DirectoryTask::Reload, None);
         }
         // A file hint (including our own :w) cannot by itself change the
@@ -530,4 +458,99 @@ fn dirty_external_change(
         Outcome::Success(Some(_)) | Outcome::Failed { .. } => Some(ExternalChange::Changed),
         Outcome::Cancelled(_) => None,
     }
+}
+
+/// Every name an open local document or directory answers to.
+struct OpenNames<'a> {
+    files: HashMap<&'a Path, Vec<DocumentId>>,
+    directories: HashMap<&'a Path, DocumentId>,
+}
+
+fn open_names(world: &World) -> OpenNames<'_> {
+    let mut files: HashMap<&Path, Vec<DocumentId>> = HashMap::new();
+    let mut directories: HashMap<&Path, DocumentId> = HashMap::new();
+    for (id, document) in world.docs.iter() {
+        match &document.source {
+            DocumentSource::File => {
+                for name in [
+                    document.buf().path.as_deref(),
+                    document.buf().file_identity(),
+                ]
+                .into_iter()
+                .flatten()
+                {
+                    let bound = files.entry(name).or_default();
+                    if !bound.contains(&id) {
+                        bound.push(id);
+                    }
+                }
+            }
+            DocumentSource::Directory(directory)
+                if matches!(directory.location.filesystem, Filesystem::Local) =>
+            {
+                directories.insert(directory.location.path.as_path(), id);
+            }
+            _ => {}
+        }
+    }
+    OpenNames { files, directories }
+}
+
+/// What one drain's hints touch, each document once, in hint order.
+#[derive(Default)]
+struct Sorted {
+    reload: Vec<DocumentId>,
+    dirty: Vec<DocumentId>,
+    listings: Vec<DocumentId>,
+    picker_paths: Vec<PathBuf>,
+    git_touched: bool,
+}
+
+fn push_once(ids: &mut Vec<DocumentId>, id: DocumentId) {
+    if !ids.contains(&id) {
+        ids.push(id);
+    }
+}
+
+fn sort_hints(world: &World, root: Option<&Path>, hints: Vec<NotifyHint>) -> Sorted {
+    use std::os::unix::ffi::OsStrExt;
+    let names = open_names(world);
+    let mut sorted = Sorted::default();
+    for hint in hints {
+        let relative = PathBuf::from(std::ffi::OsStr::from_bytes(&hint.path));
+        let absolute = world.cwd.join(&relative);
+        if relative
+            .components()
+            .any(|component| component.as_os_str() == ".git")
+        {
+            sorted.git_touched = true;
+        }
+        let canonical = root.map(|root| root.join(&relative));
+        let bound = [Some(absolute.as_path()), canonical.as_deref()]
+            .into_iter()
+            .flatten()
+            .filter_map(|name| names.files.get(name))
+            .flatten();
+        for &id in bound {
+            let dirty = world
+                .docs
+                .get(id)
+                .is_some_and(|document| document.buf().is_dirty());
+            if dirty {
+                push_once(&mut sorted.dirty, id);
+            } else {
+                push_once(&mut sorted.reload, id);
+            }
+        }
+        for name in [Some(absolute.as_path()), absolute.parent()]
+            .into_iter()
+            .flatten()
+        {
+            if let Some(&id) = names.directories.get(name) {
+                push_once(&mut sorted.listings, id);
+            }
+        }
+        sorted.picker_paths.push(relative);
+    }
+    sorted
 }
