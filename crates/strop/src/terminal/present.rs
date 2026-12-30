@@ -8,8 +8,10 @@
 //! half-written row between chunks. Terminals without mode 2026 ignore
 //! the bracket; the hidden cursor and the single write still hold.
 use crossterm::cursor::{Hide, SetCursorStyle};
+use crossterm::style::Colored;
 use crossterm::terminal::{BeginSynchronizedUpdate, EndSynchronizedUpdate};
 use ratatui::backend::CrosstermBackend;
+use ratatui::style::Color;
 use ratatui::{Frame, Terminal};
 use std::io::{self, BufWriter, Write};
 use std::mem::{discriminant, Discriminant};
@@ -43,10 +45,28 @@ pub fn present<W: Write, T>(
     }
     // ratatui ends the frame with the cursor shown at its position (or
     // left hidden) and flushes
-    let drawn = strop_server::paint(terminal, paint).map(drop);
+    let drawn = strop_server::paint(terminal, |frame| {
+        let painted = paint(frame);
+        if Colored::ansi_color_disabled_memoized() {
+            drop_colours(frame);
+        }
+        painted
+    })
+    .map(drop);
     crossterm::queue!(terminal.backend_mut(), EndSynchronizedUpdate)?;
     terminal.backend_mut().flush()?;
     drawn
+}
+
+/// `NO_COLOR` (#1200): crossterm answers it by writing a bare reset for each
+/// colour, which takes bold and underline away too. A cell without colours
+/// gives it none to suppress.
+fn drop_colours(frame: &mut Frame) {
+    for cell in &mut frame.buffer_mut().content {
+        cell.fg = Color::Reset;
+        cell.bg = Color::Reset;
+        cell.underline_color = Color::Reset;
+    }
 }
 
 #[cfg(test)]

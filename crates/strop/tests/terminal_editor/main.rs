@@ -10,6 +10,7 @@ mod mixed_search;
 mod mixed_symbols;
 mod mixed_work;
 mod mouse;
+mod no_color;
 mod perf;
 mod picker_split;
 

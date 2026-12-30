@@ -7,9 +7,12 @@ Earlier releases cite designs by number; find the original decision and its deli
 ### Changed
 
 - **Tauten's paved path** ([#1198](https://github.com/stropdev/strop/issues/1198)). Clocks and the environment are read through capabilities made once at startup, and every function is within the complexity limit (98 were over it).
+- **The look is checked in every palette** ([#1200](https://github.com/stropdev/strop/issues/1200)). Each recorded screen names theme roles instead of colours and must mean the same in all four palettes; every screen is also checked at six widths for legible text, whole key hints, aligned columns and the accent marking only where you are.
 
 ### Fixed
 
+- `NO_COLOR` no longer removes bold and underline along with the colours, and an empty `NO_COLOR` counts as unset.
+- The line number of a skipped hit in Replace is readable on the selected row.
 - A completion snippet with a backslash before a character outside ASCII no longer crashes the editor.
 - Starting in a directory whose path is not absolute reports that instead of crashing.
 

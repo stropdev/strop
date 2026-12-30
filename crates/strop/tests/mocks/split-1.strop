@@ -1,6 +1,0 @@
-settle
-keys :vs src/report.rs<cr>
-settle
-keys :sp src/main.rs<cr>
-settle
-frame

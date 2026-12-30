@@ -385,7 +385,7 @@ pub struct CellSpan {
     pub text: String,
 }
 
-/// Cell-run JSON observation retained for `strop headless --frames=FILE` and `mock-compare.py`.
+/// Cell-run JSON observation retained for `strop headless --frames=FILE`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Run(
     pub u16,

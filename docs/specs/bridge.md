@@ -80,7 +80,7 @@ pub struct Frame {
     pub text_input: bool,            // from the view
     pub facts: Option<Facts>,        // present when they differ from the acknowledged frame's, or the frame is full
 }
-/// Cell-run observation retained for headless JSON frames and mock-compare (`cell-codes.json`).
+/// Cell-run observation retained for headless JSON frames (`cell-codes.json`).
 pub struct Run(pub u16, pub String, pub u32, pub u32, pub u32, pub u16, pub bool);
 
 pub struct Facts {                   // a field is `None` exactly when its capability was not agreed

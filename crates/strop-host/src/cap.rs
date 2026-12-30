@@ -35,7 +35,7 @@ pub struct ProcessEnv {
     pub state_home: Option<PathBuf>,
     /// `XDG_RUNTIME_DIR`.
     pub runtime_dir: Option<PathBuf>,
-    /// `NO_COLOR` is set, to anything.
+    /// `NO_COLOR` is set to anything but nothing (no-color.org).
     pub no_color: bool,
     /// `TERM`, when it is text.
     pub term: Option<String>,
@@ -89,7 +89,7 @@ pub fn mint_host_caps() -> HostCaps {
             data_home: directory("XDG_DATA_HOME"),
             state_home: directory("XDG_STATE_HOME"),
             runtime_dir: directory("XDG_RUNTIME_DIR").filter(|dir| !dir.as_os_str().is_empty()),
-            no_color: std::env::var_os("NO_COLOR").is_some(),
+            no_color: std::env::var_os("NO_COLOR").is_some_and(|value| !value.is_empty()),
             term: std::env::var("TERM").ok(),
             color_term: std::env::var("COLORTERM").ok(),
             log: directory("STROP_LOG"),

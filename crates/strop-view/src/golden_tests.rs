@@ -123,7 +123,7 @@ pub(crate) fn plate(
         for theme in ThemeId::ALL {
             let grid = paint(editor, theme, (columns, size.1));
             let name = format!("{name} at {columns} columns");
-            crate::audit::assert_frame(&name, &crate::style::Tokens::new(theme), &grid);
+            crate::audit::assert_editor(&name, &crate::style::Tokens::new(theme), &grid, editor);
         }
     }
     paint(editor, ThemeId::default(), size);

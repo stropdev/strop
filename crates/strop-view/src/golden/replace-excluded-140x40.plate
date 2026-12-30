@@ -43,7 +43,7 @@
   1: 9:muted/raised 119:text/raised 12:muted/raised
   2: 3:accent/raised+b 12:text/raised 125:accent/raised
   3: 6:muted/surface 68:text/surface+b 3:muted/surface 2:guide/surface 5:secondary/surface 9:text/surface+b 34:secondary/surface 13:muted/surface
-  4: 1:accent/raised 4:muted/raised+b 3:faint/raised 60:muted/raised+s 8:muted/raised+i 5:guide/surface 3:muted/surface 56:syn_heading/surface+b
+  4: 1:accent/raised 4:muted/raised+b 3:muted/raised 60:muted/raised+s 8:muted/raised+i 5:guide/surface 3:muted/surface 56:syn_heading/surface+b
   5: 8:muted/surface 4:text/surface 8:diff_del/diff_del_bg 1:muted/surface 6:diff_add/diff_add_strong_bg+b 50:text/surface 4:guide/surface 59:muted/surface
   6: 12:muted/surface 62:text/surface+b 3:muted/surface 1:guide/surface 3:accent/raised 3:text/raised+b 4:text/raised 9:text/raised+b 24:text/raised 19:-/surface
   7: 8:muted/surface 8:text/surface 8:diff_del/diff_del_bg 1:muted/surface 6:diff_add/diff_add_strong_bg+b 46:text/surface 4:guide/surface 59:muted/surface

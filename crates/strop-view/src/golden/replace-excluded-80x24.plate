@@ -27,7 +27,7 @@
   1: 9:muted/raised 59:text/raised 12:muted/raised
   2: 3:accent/raised+b 12:text/raised 65:accent/raised
   3: 6:muted/surface 71:text/surface+b 3:muted/surface
-  4: 1:accent/raised 4:muted/raised+b 3:faint/raised 63:muted/raised+s 8:muted/raised+i 1:-/surface
+  4: 1:accent/raised 4:muted/raised+b 3:muted/raised 63:muted/raised+s 8:muted/raised+i 1:-/surface
   5: 8:muted/surface 4:text/surface 8:diff_del/diff_del_bg 1:muted/surface 6:diff_add/diff_add_strong_bg+b 53:text/surface
   6: 12:muted/surface 65:text/surface+b 3:muted/surface
   7: 8:muted/surface 8:text/surface 8:diff_del/diff_del_bg 1:muted/surface 6:diff_add/diff_add_strong_bg+b 49:text/surface

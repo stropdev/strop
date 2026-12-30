@@ -126,7 +126,7 @@ pub(super) fn search_row(
     if excluded && !numbers.is_empty() {
         // V2-03 (#1191): column-1 skip mark × with aligned muted line number.
         spans.push(plain("×", quiet.add_modifier(Modifier::BOLD)));
-        spans.push(plain(format!("{line:>4}  "), Style::default().fg(t.faint)));
+        spans.push(plain(format!("{line:>4}  "), quiet));
     } else {
         spans.push(plain(
             numbers,
