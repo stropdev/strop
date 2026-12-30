@@ -105,6 +105,58 @@ pub(super) enum Format {
     Search,
 }
 
+/// The `-` rows of one change; only the hunk's first row starts it.
+fn removed_rows(
+    view: &mut ReviewBuffer,
+    format: Format,
+    buffer: &Buffer,
+    change: &ChangedLines<'_>,
+    emphasis: &[Range<usize>],
+    hunk_start: &mut bool,
+) {
+    for line in change.first..=change.last {
+        let text = buffer.line_text(line);
+        let role = match format {
+            Format::Unified => ReviewRow::Removed,
+            Format::Search => ReviewRow::SearchLine(SearchLine {
+                old: Some(line.saturating_add(1)),
+                new: None,
+                hunk_start: *hunk_start,
+                emphasis: on_line(emphasis, buffer.line_start(line), text.len()),
+            }),
+        };
+        view.line(&format!("-{text}"), role);
+        *hunk_start = false;
+    }
+}
+
+/// The `+` rows of one change, numbered from `new`; returns the next number.
+fn added_rows(
+    view: &mut ReviewBuffer,
+    format: Format,
+    change: &ChangedLines<'_>,
+    emphasis: &[Range<usize>],
+    mut new: usize,
+) -> usize {
+    let mut offset = 0usize;
+    for raw in change.added.split_terminator('\n') {
+        let text = raw.strip_suffix('\r').unwrap_or(raw);
+        let role = match format {
+            Format::Unified => ReviewRow::Added,
+            Format::Search => ReviewRow::SearchLine(SearchLine {
+                old: None,
+                new: Some(new),
+                hunk_start: false,
+                emphasis: on_line(emphasis, offset, text.len()),
+            }),
+        };
+        view.line(&format!("+{text}"), role);
+        offset = offset.saturating_add(raw.len()).saturating_add(1);
+        new = new.saturating_add(1);
+    }
+    new
+}
+
 pub(super) fn file_diff(
     format: Format,
     label: &str,
@@ -162,36 +214,15 @@ pub(super) fn file_diff(
             } else {
                 Emphasis::default()
             };
-            for line in change.first..=change.last {
-                let text = buffer.line_text(line);
-                let role = match format {
-                    Format::Unified => ReviewRow::Removed,
-                    Format::Search => ReviewRow::SearchLine(SearchLine {
-                        old: Some(line.saturating_add(1)),
-                        new: None,
-                        hunk_start,
-                        emphasis: on_line(&spans.old, buffer.line_start(line), text.len()),
-                    }),
-                };
-                view.line(&format!("-{text}"), role);
-                hunk_start = false;
-            }
-            let mut offset = 0usize;
-            for raw in change.added.split_terminator('\n') {
-                let text = raw.strip_suffix('\r').unwrap_or(raw);
-                let role = match format {
-                    Format::Unified => ReviewRow::Added,
-                    Format::Search => ReviewRow::SearchLine(SearchLine {
-                        old: None,
-                        new: Some(new),
-                        hunk_start: false,
-                        emphasis: on_line(&spans.new, offset, text.len()),
-                    }),
-                };
-                view.line(&format!("+{text}"), role);
-                offset = offset.saturating_add(raw.len()).saturating_add(1);
-                new = new.saturating_add(1);
-            }
+            removed_rows(
+                &mut view,
+                format,
+                buffer,
+                change,
+                &spans.old,
+                &mut hunk_start,
+            );
+            new = added_rows(&mut view, format, change, &spans.new, new);
             cursor = change.last + 1;
         }
         for line in cursor..=last {

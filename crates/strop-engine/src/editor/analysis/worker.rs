@@ -45,6 +45,176 @@ enum Message {
     Forget(AnalysisTarget),
 }
 
+/// The actor's loop: one message at a time, until the sender is dropped or
+/// the editor stops taking results.
+fn run(
+    receiver: &mpsc::Receiver<Message>,
+    events: &super::AnalysisTx,
+    queries: &strop_syntax::Queries,
+) {
+    let mut slots: HashMap<AnalysisTarget, Slot> = HashMap::new();
+    while let Ok(message) = receiver.recv() {
+        let delivered = match message {
+            Message::Edits(target, edits) => {
+                if let Some(slot) = slots.get_mut(&target) {
+                    apply_edits(slot, edits);
+                }
+                true
+            }
+            Message::Forget(target) => {
+                slots.remove(&target);
+                true
+            }
+            Message::Syntax(job) => {
+                job(&mut Trees {
+                    slots: &mut slots,
+                    queries,
+                });
+                true
+            }
+            Message::Analyze(work) => {
+                let outcome = settle(std::panic::catch_unwind(std::panic::AssertUnwindSafe(
+                    || analyze_frame(&mut slots, queries, &work),
+                )));
+                events.deliver(AnalysisEvent::Completed(Box::new(Completion {
+                    ticket: work.ticket,
+                    outcome,
+                })))
+            }
+            Message::Match(work) => {
+                let outcome = settle(std::panic::catch_unwind(std::panic::AssertUnwindSafe(
+                    || match_pair(&work),
+                )));
+                events.deliver(AnalysisEvent::Matched(Box::new(Completion {
+                    ticket: work.ticket,
+                    outcome,
+                })))
+            }
+        };
+        if !delivered {
+            break;
+        }
+    }
+}
+
+/// Carry a slot's parsers and indentation index across journalled edits.
+fn apply_edits(slot: &mut Slot, edits: Vec<strop_core::Change>) {
+    for change in edits {
+        for highlighter in slot
+            .highlighter
+            .iter_mut()
+            .chain(slot.indentation.iter_mut())
+        {
+            highlighter.apply_edits(&[change.edit], change.revision);
+        }
+        if let Some((revision, _, _)) = slot
+            .guides
+            .as_mut()
+            .filter(|(_, _, index)| index.unaffected_by(&change.edit))
+        {
+            *revision = change.revision;
+        } else {
+            slot.guides = None;
+        }
+    }
+}
+
+fn settle<T>(result: std::thread::Result<Result<T, HighlightError>>) -> Outcome<T> {
+    match result {
+        Ok(Ok(value)) => Outcome::Success(value),
+        Ok(Err(HighlightError::Cancelled)) => Outcome::Cancelled(CancelReason::Superseded),
+        Ok(Err(error)) => Outcome::failed(FailureKind::Io, error.to_string()),
+        Err(_) => Outcome::failed(FailureKind::Panic, "display analysis failed"),
+    }
+}
+
+fn match_pair(work: &MatchWork) -> Result<Option<PairMatch>, HighlightError> {
+    let key = &work.ticket.key;
+    let cancelled = || work.cancel.load(Ordering::Acquire);
+    if cancelled() {
+        return Err(HighlightError::Cancelled);
+    }
+    let buffer = strop_core::Buffer::from_snapshot(work.rope.clone());
+    match match_delimiters(&buffer, key.caret, key.insert, cancelled) {
+        Ok(pair) => Ok(pair.map(|(first, second)| PairMatch { first, second })),
+        Err(MatchCancelled) => Err(HighlightError::Cancelled),
+    }
+}
+
+/// Highlight spans, line layouts, indent guides and the search summary for one
+/// viewport.
+fn analyze_frame(
+    slots: &mut HashMap<AnalysisTarget, Slot>,
+    queries: &strop_syntax::Queries,
+    work: &Work,
+) -> Result<FrameAnalysis, HighlightError> {
+    let key = &work.ticket.key;
+    let cancelled = || work.cancel.load(Ordering::Acquire);
+    if cancelled() {
+        return Err(HighlightError::Cancelled);
+    }
+    let slot = slot_for(slots, queries, &key.target, key.language, true);
+    let spans = match slot.highlighter.as_mut() {
+        Some(highlighter) => {
+            highlighter.highlight_while(&work.rope, key.revision, key.first, key.last, cancelled)?
+        }
+        None => Vec::new(),
+    };
+    let first_line = work.rope.byte_to_line(key.first.min(work.rope.len_bytes()));
+    let last_line = work
+        .rope
+        .byte_to_line(key.last.min(work.rope.len_bytes()))
+        .saturating_add(1)
+        .min(work.rope.len_lines());
+    let mut buffer = strop_core::Buffer::from_snapshot(work.rope.clone());
+    let layouts = slot
+        .layouts
+        .prepare(
+            &buffer,
+            &key.target,
+            key.revision,
+            key.tab,
+            (first_line..last_line).map(strop_core::id::LineIndex::new),
+            cancelled,
+        )
+        .ok_or(HighlightError::Cancelled)?;
+    let installed = buffer.install_line_layouts(buffer.revision(), &layouts);
+    debug_assert!(installed, "worker layouts belong to their frozen rope");
+    let guides = if key.guides {
+        let kept = slot
+            .guides
+            .take()
+            .filter(|(revision, tab, _)| *revision == key.revision && *tab == key.tab);
+        let entry = match kept {
+            Some(entry) => entry,
+            None => (
+                key.revision,
+                key.tab,
+                IndentGuides::build(&work.rope, key.tab, cancelled)
+                    .ok_or(HighlightError::Cancelled)?,
+            ),
+        };
+        let (_, _, index) = slot.guides.insert(entry);
+        index.frame(first_line, last_line, key.left, key.right)
+    } else {
+        strop_syntax::GuideFrame::default()
+    };
+    let search = match &key.search {
+        Some(query) => match super::search::summarize(&buffer, key, query, &work.cancel) {
+            Err(strop_grammar::QueryError::Cancelled) => return Err(HighlightError::Cancelled),
+            result => Some(result.map_err(|error| error.to_string())),
+        },
+        None => None,
+    };
+    Ok(FrameAnalysis {
+        spans,
+        guides,
+        search,
+        layouts,
+        tree: slot.highlighter.as_ref().and_then(Highlighter::syntax_tree),
+    })
+}
+
 #[derive(Clone)]
 pub(crate) struct Worker {
     sender: mpsc::Sender<Message>,
@@ -72,198 +242,7 @@ impl Worker {
                 stopped.deliver(AnalysisEvent::Stopped);
             },
             move |_token| {
-                let mut slots: HashMap<AnalysisTarget, Slot> = HashMap::new();
-                while let Ok(message) = receiver.recv() {
-                    match message {
-                        Message::Edits(target, edits) => {
-                            if let Some(slot) = slots.get_mut(&target) {
-                                for change in edits {
-                                    for highlighter in slot
-                                        .highlighter
-                                        .iter_mut()
-                                        .chain(slot.indentation.iter_mut())
-                                    {
-                                        highlighter.apply_edits(&[change.edit], change.revision);
-                                    }
-                                    if let Some((revision, _, _)) = slot
-                                        .guides
-                                        .as_mut()
-                                        .filter(|(_, _, index)| index.unaffected_by(&change.edit))
-                                    {
-                                        *revision = change.revision;
-                                    } else {
-                                        slot.guides = None;
-                                    }
-                                }
-                            }
-                        }
-                        Message::Forget(target) => {
-                            slots.remove(&target);
-                        }
-                        Message::Syntax(job) => job(&mut Trees {
-                            slots: &mut slots,
-                            queries: &queries,
-                        }),
-                        Message::Analyze(work) => {
-                            let key = &work.ticket.key;
-                            let cancelled = || work.cancel.load(Ordering::Acquire);
-                            let result =
-                                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                                    if cancelled() {
-                                        return Err(HighlightError::Cancelled);
-                                    }
-                                    let slot = slot_for(
-                                        &mut slots,
-                                        &queries,
-                                        &key.target,
-                                        key.language,
-                                        true,
-                                    );
-                                    let spans = match slot.highlighter.as_mut() {
-                                        Some(highlighter) => highlighter.highlight_while(
-                                            &work.rope,
-                                            key.revision,
-                                            key.first,
-                                            key.last,
-                                            cancelled,
-                                        )?,
-                                        None => Vec::new(),
-                                    };
-                                    let first_line = work
-                                        .rope
-                                        .byte_to_line(key.first.min(work.rope.len_bytes()));
-                                    let last_line = work
-                                        .rope
-                                        .byte_to_line(key.last.min(work.rope.len_bytes()))
-                                        .saturating_add(1)
-                                        .min(work.rope.len_lines());
-                                    let mut buffer =
-                                        strop_core::Buffer::from_snapshot(work.rope.clone());
-                                    let layouts = slot
-                                        .layouts
-                                        .prepare(
-                                            &buffer,
-                                            &key.target,
-                                            key.revision,
-                                            key.tab,
-                                            (first_line..last_line)
-                                                .map(strop_core::id::LineIndex::new),
-                                            cancelled,
-                                        )
-                                        .ok_or(HighlightError::Cancelled)?;
-                                    let installed =
-                                        buffer.install_line_layouts(buffer.revision(), &layouts);
-                                    debug_assert!(
-                                        installed,
-                                        "worker layouts belong to their frozen rope"
-                                    );
-                                    let guides = if key.guides {
-                                        let kept =
-                                            slot.guides.take().filter(|(revision, tab, _)| {
-                                                *revision == key.revision && *tab == key.tab
-                                            });
-                                        let entry = match kept {
-                                            Some(entry) => entry,
-                                            None => (
-                                                key.revision,
-                                                key.tab,
-                                                IndentGuides::build(&work.rope, key.tab, cancelled)
-                                                    .ok_or(HighlightError::Cancelled)?,
-                                            ),
-                                        };
-                                        let (_, _, index) = slot.guides.insert(entry);
-                                        index.frame(first_line, last_line, key.left, key.right)
-                                    } else {
-                                        strop_syntax::GuideFrame::default()
-                                    };
-                                    let search = if let Some(query) = &key.search {
-                                        match super::search::summarize(
-                                            &buffer,
-                                            key,
-                                            query,
-                                            &work.cancel,
-                                        ) {
-                                            Err(strop_grammar::QueryError::Cancelled) => {
-                                                return Err(HighlightError::Cancelled)
-                                            }
-                                            result => {
-                                                Some(result.map_err(|error| error.to_string()))
-                                            }
-                                        }
-                                    } else {
-                                        None
-                                    };
-                                    Ok(FrameAnalysis {
-                                        spans,
-                                        guides,
-                                        search,
-                                        layouts,
-                                        tree: slot
-                                            .highlighter
-                                            .as_ref()
-                                            .and_then(Highlighter::syntax_tree),
-                                    })
-                                }));
-                            let outcome = match result {
-                                Ok(Ok(frame)) => Outcome::Success(frame),
-                                Ok(Err(HighlightError::Cancelled)) => {
-                                    Outcome::Cancelled(CancelReason::Superseded)
-                                }
-                                Ok(Err(error)) => {
-                                    Outcome::failed(FailureKind::Io, error.to_string())
-                                }
-                                Err(_) => {
-                                    Outcome::failed(FailureKind::Panic, "display analysis failed")
-                                }
-                            };
-                            if !events.deliver(AnalysisEvent::Completed(Box::new(Completion {
-                                ticket: work.ticket,
-                                outcome,
-                            }))) {
-                                break;
-                            }
-                        }
-                        Message::Match(work) => {
-                            let key = &work.ticket.key;
-                            let cancelled = || work.cancel.load(Ordering::Acquire);
-                            let result =
-                                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                                    if cancelled() {
-                                        return Err(HighlightError::Cancelled);
-                                    }
-                                    let buffer =
-                                        strop_core::Buffer::from_snapshot(work.rope.clone());
-                                    match match_delimiters(
-                                        &buffer, key.caret, key.insert, cancelled,
-                                    ) {
-                                        Ok(pair) => {
-                                            Ok(pair
-                                                .map(|(first, second)| PairMatch { first, second }))
-                                        }
-                                        Err(MatchCancelled) => Err(HighlightError::Cancelled),
-                                    }
-                                }));
-                            let outcome = match result {
-                                Ok(Ok(pair)) => Outcome::Success(pair),
-                                Ok(Err(HighlightError::Cancelled)) => {
-                                    Outcome::Cancelled(CancelReason::Superseded)
-                                }
-                                Ok(Err(error)) => {
-                                    Outcome::failed(FailureKind::Io, error.to_string())
-                                }
-                                Err(_) => {
-                                    Outcome::failed(FailureKind::Panic, "display analysis failed")
-                                }
-                            };
-                            if !events.deliver(AnalysisEvent::Matched(Box::new(Completion {
-                                ticket: work.ticket,
-                                outcome,
-                            }))) {
-                                break;
-                            }
-                        }
-                    }
-                }
+                run(&receiver, &events, &queries);
                 Outcome::Success(())
             },
         );
