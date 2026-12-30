@@ -1,0 +1,25 @@
+                                                                        
+    ────────────────────────────────────────────────────────────────    
+    ▌ push(value: T)                                         method     
+      push_within_capacity(value: T)                         method     
+    ────────────────────────────────────────────────────────────────    
+      fn push(&mut self, value: T)                                      
+      Appends an element to the back of a collection.                   
+                                                                        
+                                                                        
+                                                                        
+                                                                        
+                                                                        
+
+  0: 72:-/default
+  1: 4:-/default 64:guide/surface 4:-/default
+  2: 4:-/default 2:faint/surface 2:text/surface+b 2:text/surface 58:muted/surface 4:-/default
+  3: 4:-/default 4:text/surface+b 18:secondary/surface 42:muted/surface 4:-/default
+  4: 4:-/default 64:guide/surface 4:-/default
+  5: 4:-/default 5:syn_keyword/surface 59:secondary/surface 4:-/default
+  6: 4:-/default 64:secondary/surface 4:-/default
+  7: 72:-/default
+  8: 72:-/default
+  9: 72:-/default
+ 10: 72:-/default
+ 11: 72:-/default

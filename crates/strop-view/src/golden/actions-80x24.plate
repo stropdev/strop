@@ -1,0 +1,49 @@
+   1  //! The modeline: one quiet row at the bottom edge.                       
+   2  //!                                                                       
+   3  //! Every width is a display cell, never a character.                     
+   4                                                                            
+   5  use std::path::Path;                                                      
+   6                                                                            
+   7  /// Gather the row.                                                       
+   8  pub struct Modeline {                                                     
+●  9  │   chip: String,  ▎ field `chip` is never read                           
+  10  │   dirty: bool,                                                          
+  11  │   line: usize,                                                          
+  12  }                                                                         
+  13                                                                            
+  14  impl Modeline {                                                           
+  15  │   fn gather(path: &Path, line: usize) -> Self {                         
+  16  │   │   let chip = format!(" {} ", "NORMAL");                             
+  17  │   │   // the filename must survive truncation                           
+  18  │   │   Self { chip, dirty: path.exists(), line }                         
+  19  │   }                                                                     
+─ actions  ❯ ▏ ───────────────────────────────────────────────────────────── 3  
+▌ Remove unused field `chip`                                                    
+  Prefix with an underscore: `_chip`                                            
+  Allow `dead_code` on this struct                                              
+ ACTIONS    enter run   ↑↓ move   ctrl-c close   esc close                      
+
+  0: 6:dim(muted)/base 73:dim(syn_comment)/base+i 1:-/default
+  1: 6:dim(muted)/base 73:dim(syn_comment)/base+i 1:-/default
+  2: 6:dim(muted)/base 73:dim(syn_comment)/base+i 1:-/default
+  3: 79:dim(muted)/base 1:-/default
+  4: 6:dim(muted)/base 4:dim(syn_keyword)/base 3:dim(syn_type)/base 2:dim(syn_punctuation)/base 4:dim(text)/base 2:dim(syn_punctuation)/base 4:dim(syn_type)/base 54:dim(syn_punctuation)/base 1:-/default
+  5: 79:dim(muted)/base 1:-/default
+  6: 6:dim(muted)/base 73:dim(syn_comment)/base+i 1:-/default
+  7: 6:dim(muted)/base 11:dim(syn_keyword)/base 9:dim(text)/base+b 53:dim(syn_punctuation)/base 1:-/default
+  8: 3:dim(mode_pending)/dim(cursorline)+b 3:dim(accent)/dim(cursorline) 4:dim(guide)/dim(cursorline) 4:dim(text)/dim(cursorline) 2:dim(syn_punctuation)/dim(cursorline) 6:dim(syn_type)/dim(cursorline) 3:dim(syn_punctuation)/dim(cursorline) 54:dim(mode_pending)/dim(cursorline)+i 1:-/default
+  9: 6:dim(muted)/base 4:dim(guide)/base 5:dim(text)/base 2:dim(syn_punctuation)/base 4:dim(syn_type)/base 58:dim(syn_punctuation)/base 1:-/default
+ 10: 6:dim(muted)/base 4:dim(guide)/base 4:dim(text)/base 2:dim(syn_punctuation)/base 5:dim(syn_type)/base 58:dim(syn_punctuation)/base 1:-/default
+ 11: 6:dim(muted)/base 73:dim(syn_punctuation)/base 1:-/default
+ 12: 79:dim(muted)/base 1:-/default
+ 13: 6:dim(muted)/base 5:dim(syn_keyword)/base 9:dim(syn_type)/base 59:dim(syn_punctuation)/base 1:-/default
+ 14: 6:dim(muted)/base 4:dim(guide)/base 3:dim(syn_keyword)/base 6:dim(text)/base+b 1:dim(syn_punctuation)/base 4:dim(text)/base 2:dim(syn_punctuation)/base 1:dim(syn_operator)/base 4:dim(syn_type)/base 2:dim(syn_punctuation)/base 4:dim(text)/base 2:dim(syn_punctuation)/base 5:dim(syn_type)/base 2:dim(syn_punctuation)/base 3:dim(syn_operator)/base 5:dim(syn_type)/base 25:dim(syn_punctuation)/base 1:-/default
+ 15: 6:dim(muted)/base 8:dim(guide)/base 4:dim(syn_keyword)/base 5:dim(text)/base 2:dim(syn_operator)/base 6:dim(text)/base 2:dim(syn_punctuation)/base 6:dim(syn_string)/base 2:dim(syn_punctuation)/base 8:dim(syn_string)/base 30:dim(syn_punctuation)/base 1:-/default
+ 16: 6:dim(muted)/base 8:dim(guide)/base 65:dim(syn_comment)/base+i 1:-/default
+ 17: 6:dim(muted)/base 8:dim(guide)/base 5:dim(text)/base 2:dim(syn_punctuation)/base 4:dim(text)/base 2:dim(syn_punctuation)/base 5:dim(text)/base 2:dim(syn_punctuation)/base 4:dim(text)/base 1:dim(syn_punctuation)/base 6:dim(text)/base 4:dim(syn_punctuation)/base 5:dim(text)/base 25:dim(syn_punctuation)/base 1:-/default
+ 18: 6:dim(muted)/base 4:dim(guide)/base 69:dim(syn_punctuation)/base 1:-/default
+ 19: 2:guide/surface 9:text/surface+b 2:text/surface 2:accent/surface 62:guide/surface 3:muted/surface
+ 20: 2:accent/raised 77:text/raised 1:-/surface
+ 21: 80:secondary/surface
+ 22: 80:secondary/surface
+ 23: 10:on_accent/mode_insert+b 8:text/surface+b 6:muted/surface 3:text/surface+b 7:muted/surface 7:text/surface+b 8:muted/surface 4:text/surface+b 27:muted/surface

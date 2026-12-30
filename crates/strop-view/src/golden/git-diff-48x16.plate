@@ -1,0 +1,33 @@
+───────── src/lib.rs ──────────────────── +3 -2▐
+   ⋮   ⋮  @@ -1,5 +1,5 @@                      ▐
+   1   1      let value_1 = compute(1);        ▐
+▎  2          let value_2 = compute(2);        ▐
+▎      2      let second = compute(2);         ▐
+   3   3      let value_3 = compute(3);        ▐
+   4   4      let value_4 = compute(4);        ▐
+   5   5      let value_5 = compute(5);        ▐
+   ⋮   ⋮  @@ -56,5 +56,6 @@                    ▐
+  56  56      let value_56 = compute(56);      ▐
+  57  57      let value_57 = compute(57);      ▐
+  58  58      let value_58 = compute(58);      ▐
+▎ 59          let value_59 = compute(59);      ▐
+▎     59      let token_59 = parse_token(input, 
+  60  60      let value_60 = compute(60);       
+  NORMAL   lib.rs [RO]                     1:1  
+
+  0: 10:muted/cursorline 4:secondary/cursorline 7:text/cursorline+b 21:muted/cursorline 3:diff_add/cursorline 2:diff_del/cursorline 1:scrollbar/base
+  1: 10:faint/surface 3:muted/surface 5:diff_del/surface 5:diff_add/surface 24:muted/surface 1:scrollbar/base
+  2: 14:muted/base 4:syn_keyword/base 8:text/base 2:syn_operator/base 7:text/base 1:syn_punctuation/base 1:syn_number/base 10:syn_punctuation/base 1:scrollbar/base
+  3: 3:diff_del/base+b 7:muted/base 8:syn_keyword/diff_del_bg 7:text/diff_del_strong_bg+b 3:syn_operator/diff_del_bg 7:text/diff_del_bg 1:syn_punctuation/diff_del_bg 1:syn_number/diff_del_bg 10:syn_punctuation/diff_del_bg 1:scrollbar/base
+  4: 7:diff_add/base+b 3:muted/base 8:syn_keyword/diff_add_bg 6:text/diff_add_strong_bg+b 3:syn_operator/diff_add_bg 7:text/diff_add_bg 1:syn_punctuation/diff_add_bg 1:syn_number/diff_add_bg 11:syn_punctuation/diff_add_bg 1:scrollbar/base
+  5: 14:muted/base 4:syn_keyword/base 8:text/base 2:syn_operator/base 7:text/base 1:syn_punctuation/base 1:syn_number/base 10:syn_punctuation/base 1:scrollbar/base
+  6: 14:muted/base 4:syn_keyword/base 8:text/base 2:syn_operator/base 7:text/base 1:syn_punctuation/base 1:syn_number/base 10:syn_punctuation/base 1:scrollbar/base
+  7: 14:muted/base 4:syn_keyword/base 8:text/base 2:syn_operator/base 7:text/base 1:syn_punctuation/base 1:syn_number/base 10:syn_punctuation/base 1:scrollbar/base
+  8: 10:faint/surface 3:muted/surface 6:diff_del/surface 6:diff_add/surface 22:muted/surface 1:scrollbar/base
+  9: 14:muted/base 4:syn_keyword/base 9:text/base 2:syn_operator/base 7:text/base 1:syn_punctuation/base 2:syn_number/base 8:syn_punctuation/base 1:scrollbar/base
+ 10: 14:muted/base 4:syn_keyword/base 9:text/base 2:syn_operator/base 7:text/base 1:syn_punctuation/base 2:syn_number/base 8:syn_punctuation/base 1:scrollbar/base
+ 11: 14:muted/base 4:syn_keyword/base 9:text/base 2:syn_operator/base 7:text/base 1:syn_punctuation/base 2:syn_number/base 8:syn_punctuation/base 1:scrollbar/base
+ 12: 2:diff_del/base+b 8:muted/base 8:syn_keyword/diff_del_bg 9:text/diff_del_strong_bg+b 2:syn_operator/diff_del_strong_bg+b 7:text/diff_del_strong_bg+b 1:syn_punctuation/diff_del_strong_bg+b 2:syn_number/diff_del_bg 8:syn_punctuation/diff_del_bg 1:scrollbar/base
+ 13: 6:diff_add/base+b 4:muted/base 8:syn_keyword/diff_add_bg 9:text/diff_add_strong_bg+b 2:syn_operator/diff_add_strong_bg+b 11:text/diff_add_strong_bg+b 1:syn_punctuation/diff_add_strong_bg+b 5:text/diff_add_strong_bg+b 1:syn_punctuation/diff_add_strong_bg+b 1:-/default
+ 14: 14:muted/base 4:syn_keyword/base 9:text/base 2:syn_operator/base 7:text/base 1:syn_punctuation/base 2:syn_number/base 8:syn_punctuation/base 1:-/default
+ 15: 11:secondary/surface+b 7:text/surface+b 25:mode_pending/surface 5:accent/surface+b

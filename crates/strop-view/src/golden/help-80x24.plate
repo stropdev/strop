@@ -1,0 +1,49 @@
+   Move  Edit  Visual  Leader  Windows  Git  Lists  Commands  More             ▐
+   strop <version> · ]] [[ section · enter open · / search · q close               
+                                                                                
+  ━ Move ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 
+                                                                                
+  ─ Moving ──────────────────────────────────────────────────────────────────── 
+    h j k l                    move (never off the line)                        
+    w b e W B E                word / WORD motions                              
+    zz zt zb                   center/top/bottom the cursor line                
+    H M L                      top/middle/bottom visible line                   
+    g;                         older change (changelist)                        
+    g,                         newer change (changelist)                        
+    ge gE { }                  word-end back / paragraph motions                
+    - +                        line up / down, on the first non-blank           
+    ( )                        sentence back / forward                          
+    [( [{ ]) ]}                the unmatched bracket before / after             
+    ]m [m ]M [M                next / previous function start or end (syntax    
+                               tree)                                            
+    ]] [[                      help: next / previous section                    
+    g_ g0 g^ g$ gj gk          last non-blank; line start, first non-blank,     
+                               end; line down / up                              
+    gn gN                      select the next / previous search match (cgn     
+                               then . changes each)                             
+  NORMAL   help [RO]  Move                                                 1:2  
+
+  0: 9:accent/base+b 70:muted/base 1:scrollbar/base
+  1: 16:text/base+b 2:muted/base 6:text/base+b 10:muted/base 6:info/base+b 7:muted/base 2:text/base+b 9:muted/base 2:text/base+b 19:muted/base 1:-/default
+  2: 79:-/base 1:-/default
+  3: 4:faint/base 5:text/base+b 70:faint/base 1:-/default
+  4: 79:-/base 1:-/default
+  5: 4:faint/base 7:text/base+b 68:faint/base 1:-/default
+  6: 31:text/base+b 48:text/base 1:-/default
+  7: 31:text/base+b 48:text/base 1:-/default
+  8: 31:text/base+b 48:text/base 1:-/default
+  9: 31:text/base+b 48:text/base 1:-/default
+ 10: 31:text/base+b 48:text/base 1:-/default
+ 11: 31:text/base+b 48:text/base 1:-/default
+ 12: 31:text/base+b 48:text/base 1:-/default
+ 13: 31:text/base+b 48:text/base 1:-/default
+ 14: 31:text/base+b 48:text/base 1:-/default
+ 15: 31:text/base+b 48:text/base 1:-/default
+ 16: 31:text/base+b 48:text/base 1:-/default
+ 17: 79:text/base 1:-/default
+ 18: 31:text/base+b 48:text/base 1:-/default
+ 19: 31:text/base+b 48:text/base 1:-/default
+ 20: 79:text/base 1:-/default
+ 21: 31:text/base+b 48:text/base 1:-/default
+ 22: 79:text/base 1:-/default
+ 23: 11:secondary/surface+b 5:text/surface+b 6:mode_pending/surface 53:secondary/surface 5:accent/surface+b

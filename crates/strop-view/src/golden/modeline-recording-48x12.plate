@@ -1,0 +1,25 @@
+   1  let value_0 = alpha + beta * 0;          ▐
+   2  let value_1 = alpha + beta * 1;          ▐
+   3  let value_2 = alpha + beta * 2;           
+   4  let value_3 = alpha + beta * 3;           
+   5  let value_4 = alpha + beta * 4;           
+   6  let value_5 = alpha + beta * 5;           
+   7  let value_6 = alpha + beta * 6;           
+   8  let value_7 = alpha + beta * 7;           
+   9  let value_8 = alpha + beta * 8;           
+  10  let value_9 = alpha + beta * 9;           
+  11  let value_10 = alpha + beta * 10;         
+  NORMAL   layout.rs              rec @a   2:1  
+
+  0: 6:muted/base 4:syn_keyword/base 8:text/base 2:syn_operator/base 6:text/base 2:syn_operator/base 5:text/base 2:syn_operator/base 1:syn_number/base 11:syn_punctuation/base 1:scrollbar/base
+  1: 1:-/cursorline 4:on_accent/accent+b 5:syn_keyword/cursorline 8:text/cursorline 2:syn_operator/cursorline 6:text/cursorline 2:syn_operator/cursorline 5:text/cursorline 2:syn_operator/cursorline 1:syn_number/cursorline 11:syn_punctuation/cursorline 1:scrollbar/base
+  2: 6:muted/base 4:syn_keyword/base 8:text/base 2:syn_operator/base 6:text/base 2:syn_operator/base 5:text/base 2:syn_operator/base 1:syn_number/base 11:syn_punctuation/base 1:-/default
+  3: 6:muted/base 4:syn_keyword/base 8:text/base 2:syn_operator/base 6:text/base 2:syn_operator/base 5:text/base 2:syn_operator/base 1:syn_number/base 11:syn_punctuation/base 1:-/default
+  4: 6:muted/base 4:syn_keyword/base 8:text/base 2:syn_operator/base 6:text/base 2:syn_operator/base 5:text/base 2:syn_operator/base 1:syn_number/base 11:syn_punctuation/base 1:-/default
+  5: 6:muted/base 4:syn_keyword/base 8:text/base 2:syn_operator/base 6:text/base 2:syn_operator/base 5:text/base 2:syn_operator/base 1:syn_number/base 11:syn_punctuation/base 1:-/default
+  6: 6:muted/base 4:syn_keyword/base 8:text/base 2:syn_operator/base 6:text/base 2:syn_operator/base 5:text/base 2:syn_operator/base 1:syn_number/base 11:syn_punctuation/base 1:-/default
+  7: 6:muted/base 4:syn_keyword/base 8:text/base 2:syn_operator/base 6:text/base 2:syn_operator/base 5:text/base 2:syn_operator/base 1:syn_number/base 11:syn_punctuation/base 1:-/default
+  8: 6:muted/base 4:syn_keyword/base 8:text/base 2:syn_operator/base 6:text/base 2:syn_operator/base 5:text/base 2:syn_operator/base 1:syn_number/base 11:syn_punctuation/base 1:-/default
+  9: 6:muted/base 4:syn_keyword/base 8:text/base 2:syn_operator/base 6:text/base 2:syn_operator/base 5:text/base 2:syn_operator/base 1:syn_number/base 11:syn_punctuation/base 1:-/default
+ 10: 6:muted/base 4:syn_keyword/base 9:text/base 2:syn_operator/base 6:text/base 2:syn_operator/base 5:text/base 2:syn_operator/base 2:syn_number/base 9:syn_punctuation/base 1:-/default
+ 11: 11:secondary/surface+b 23:text/surface+b 9:error/surface 5:accent/surface+b

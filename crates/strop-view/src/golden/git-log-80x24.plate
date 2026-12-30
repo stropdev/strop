@@ -1,0 +1,49 @@
+▌ *   0d21f9e  (main) notes: revision 5                       Ada Example    2d 
+  *   fd21dde  notes: revision 4                              Ada Example    2d 
+  *   19b4e9a  rename the doc, change the logo, add a token…  Ada Example    3d 
+  *   0d964a0  Merge branch 'feature/surfaces'                Ada Example    3d 
+  |\                                                                            
+  | * e8c1034  (feature/surfaces) layout: one token           Ada Example    4d 
+  | * ff9ea27  surfaces: parse tokens in three places with …  Ada Example    4d 
+  * | c756836  notes: main moved on                           Ada Example    3d 
+  |/                                                                            
+  *   8cc6dd6  base: the first commit of the project          Ada Example    5d 
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+  NORMAL   git log [RO]                                             main   1:1  
+
+  0: 2:accent/cursorline 4:syn_string/cursorline+b 10:secondary/cursorline 4:text/cursorline+b 2:secondary/cursorline 40:text/cursorline 17:muted/cursorline 1:-/default
+  1: 6:syn_string/base+b 9:secondary/base 47:text/base 17:muted/base 1:-/default
+  2: 6:syn_string/base+b 9:secondary/base 47:text/base 17:muted/base 1:-/default
+  3: 6:syn_string/base+b 9:secondary/base 47:text/base 17:muted/base 1:-/default
+  4: 79:syn_string/base 1:-/default
+  5: 4:syn_string/base 2:syn_function/base+b 28:secondary/base 28:text/base 17:muted/base 1:-/default
+  6: 4:syn_string/base 2:syn_function/base+b 9:secondary/base 47:text/base 17:muted/base 1:-/default
+  7: 4:syn_string/base+b 2:syn_function/base 9:secondary/base 47:text/base 17:muted/base 1:-/default
+  8: 79:syn_string/base 1:-/default
+  9: 6:syn_string/base+b 9:secondary/base 47:text/base 17:muted/base 1:-/default
+ 10: 79:faint/base 1:-/default
+ 11: 79:faint/base 1:-/default
+ 12: 79:faint/base 1:-/default
+ 13: 79:faint/base 1:-/default
+ 14: 79:faint/base 1:-/default
+ 15: 79:faint/base 1:-/default
+ 16: 79:faint/base 1:-/default
+ 17: 79:faint/base 1:-/default
+ 18: 79:faint/base 1:-/default
+ 19: 79:faint/base 1:-/default
+ 20: 79:faint/base 1:-/default
+ 21: 79:faint/base 1:-/default
+ 22: 79:faint/base 1:-/default
+ 23: 11:secondary/surface+b 8:text/surface+b 49:mode_pending/surface 7:muted/surface 5:accent/surface+b

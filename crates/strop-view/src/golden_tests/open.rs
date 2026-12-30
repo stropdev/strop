@@ -1,11 +1,11 @@
-use super::{assert_golden, editor, frame, settle_picker, workspace, ThemeId};
+use super::{editor, plate, settle_picker, workspace};
 use strop_picker::Listing;
 
 #[test]
 fn both_lists_show_live_places_at_every_design_width() {
     for (w, h) in [(140, 40), (100, 30), (80, 24), (48, 18)] {
         let root = workspace();
-        let mut e = editor(&root, ThemeId::Copper);
+        let mut e = editor(&root);
         e.feed_text("14G");
         e.open_fixture(&root.path().join("docs/remote.md")).unwrap();
         e.feed_text("3GA!<esc>");
@@ -13,17 +13,19 @@ fn both_lists_show_live_places_at_every_design_width() {
         for (name, list) in [("buffers", Listing::Buffers), ("files", Listing::Files)] {
             e.open_picker(list);
             e.wait_picker();
-            let grid = frame(&mut e, &mut settle_picker(), (w, h));
-            assert_golden(&format!("open-{name}-copper-{w}x{h}"), &grid);
+            plate(
+                &format!("open-{name}"),
+                &mut e,
+                &mut settle_picker(),
+                (w, h),
+            );
             if w == 100 && list == Listing::Buffers {
                 e.feed_text("<c-x>");
                 e.wait_picker();
-                let grid = frame(&mut e, &mut settle_picker(), (w, h));
-                assert_golden("open-refused-copper-100x30", &grid);
+                plate("open-refused", &mut e, &mut settle_picker(), (w, h));
                 e.feed_text("edito");
                 e.wait_picker();
-                let grid = frame(&mut e, &mut settle_picker(), (w, h));
-                assert_golden("open-empty-copper-100x30", &grid);
+                plate("open-empty", &mut e, &mut settle_picker(), (w, h));
             }
             e.close_picker();
         }

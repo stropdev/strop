@@ -1,0 +1,37 @@
+   5  pub struct Entry {                        
+   6  │   pub date: String,                    ▐
+   7  │   pub account: String,                 ▐
+   8  │   pub cents: i64,                      ▐
+   9  }                                        ▐
+  10                                           ▐
+  11  #[derive(Debug, Default)]                ▐
+  12  pub struct Ledger {                       
+  13  │   rows: Vec<Entry>,                     
+  14  }                                         
+  15                                            
+  16  impl Ledger {                             
+  17  │   pub fn push(&mut self, entry: Entry)  
+  18  │   │   self.entries.push(entry);         
+  19  │   }                                     
+ › replace entries with rows?            3 of 7 
+  21  │   pub fn entries→rows(&self) -> &[Entry 
+ CONFIRM    y yes   n no   q stop               
+
+  0: 6:muted/base 11:syn_keyword/base 6:text/base+b 24:syn_punctuation/base 1:-/default
+  1: 6:muted/base 4:guide/base 4:syn_keyword/base 4:text/base 2:syn_punctuation/base 6:syn_type/base 21:syn_punctuation/base 1:scrollbar/base
+  2: 6:muted/base 4:guide/base 4:syn_keyword/base 7:text/base 2:syn_punctuation/base 6:syn_type/base 18:syn_punctuation/base 1:scrollbar/base
+  3: 6:muted/base 4:guide/base 4:syn_keyword/base 5:text/base 2:syn_punctuation/base 3:syn_type/base 23:syn_punctuation/base 1:scrollbar/base
+  4: 6:muted/base 41:syn_punctuation/base 1:scrollbar/base
+  5: 47:muted/base 1:scrollbar/base
+  6: 6:muted/base 2:syn_punctuation/base 6:text/base 1:syn_punctuation/base 5:syn_type/base 2:syn_punctuation/base 7:syn_type/base 18:syn_punctuation/base 1:scrollbar/base
+  7: 6:muted/base 11:syn_keyword/base 7:text/base+b 23:syn_punctuation/base 1:-/default
+  8: 6:muted/base 4:guide/base 4:text/base 2:syn_punctuation/base 3:syn_type/base 1:syn_punctuation/base 5:syn_type/base 22:syn_punctuation/base 1:-/default
+  9: 6:muted/base 41:syn_punctuation/base 1:-/default
+ 10: 47:muted/base 1:-/default
+ 11: 6:muted/base 5:syn_keyword/base 7:syn_type/base 29:syn_punctuation/base 1:-/default
+ 12: 6:muted/base 4:guide/base 7:syn_keyword/base 4:text/base+b 1:syn_punctuation/base 1:syn_operator/base 4:syn_keyword/base 4:text/base 2:syn_punctuation/base 5:text/base 2:syn_punctuation/base 5:syn_type/base 2:syn_punctuation/base 1:-/default
+ 13: 6:muted/base 8:guide/base 4:text/base 1:syn_punctuation/base 7:text/pair 1:syn_punctuation/base 4:text/base 1:syn_punctuation/base 5:text/base 10:syn_punctuation/base 1:-/default
+ 14: 6:muted/base 4:guide/base 37:syn_punctuation/base 1:-/default
+ 15: 3:muted/surface 38:text/surface 7:muted/surface
+ 16: 1:-/cursorline 4:on_accent/accent+b 5:guide/cursorline 7:text/cursorline 7:diff_del/cursorline+s 1:muted/cursorline 4:diff_add/cursorline+b 18:text/cursorline 1:-/default
+ 17: 12:secondary/surface+b 2:text/surface+b 6:muted/surface 2:text/surface+b 5:muted/surface 2:text/surface+b 19:muted/surface

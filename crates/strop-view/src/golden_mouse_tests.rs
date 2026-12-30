@@ -1,13 +1,12 @@
 //! Golden frames for the mouse (mouse RFC, outside the proof (5)): a
-//! selection dragged across wide glyphs, in `copper` and `copper-light`. The drag
+//! selection dragged across wide glyphs, in every palette. The drag
 //! starts on the second cell of one wide glyph and ends on the second cell
 //! of another: both are selected whole, never half.
 
 use strop_core::frontend_input::{Input, Modifiers, MouseButton, MouseEvent, MouseKind};
 use strop_core::Buffer;
 
-use super::golden::assert_golden;
-use super::golden_tests::{frame, Settle, THEMES};
+use super::golden_tests::{frame, plate, Settle};
 use crate::editor::events::Request;
 use crate::editor::Editor;
 
@@ -32,25 +31,18 @@ fn at(editor: &Editor, row: u16, cell: usize) -> (u16, u16) {
 
 #[test]
 fn mouse_drag_wide() {
-    for theme in THEMES {
-        let mut editor = crate::test_editor(Buffer::from_text(
-            "let 名前 = \"山田太郎\";\nlet age = 42;\n",
-        ));
-        editor.set_theme(theme);
-        let mut settle: Settle = Box::new(|_| {});
-        // the first paint prepares the frame the pointer lands on
-        frame(&mut editor, &mut settle, SIZE);
-        let left = MouseButton::Left;
-        // `前` is cells 6-7, `田` cells 13-14 of `let 名前 = "山田太郎";`
-        let start = at(&editor, 0, 7);
-        let end = at(&editor, 0, 14);
-        send(&mut editor, MouseKind::Press(left), start);
-        send(&mut editor, MouseKind::Drag(left), end);
-        send(&mut editor, MouseKind::Release(left), end);
-        let grid = frame(&mut editor, &mut settle, SIZE);
-        assert_golden(
-            &format!("mouse-drag-wide-{}-{}x{}", theme.name(), SIZE.0, SIZE.1),
-            &grid,
-        );
-    }
+    let mut editor = crate::test_editor(Buffer::from_text(
+        "let 名前 = \"山田太郎\";\nlet age = 42;\n",
+    ));
+    let mut settle: Settle = Box::new(|_| {});
+    // the first paint prepares the frame the pointer lands on
+    frame(&mut editor, &mut settle, SIZE);
+    let left = MouseButton::Left;
+    // `前` is cells 6-7, `田` cells 13-14 of `let 名前 = "山田太郎";`
+    let start = at(&editor, 0, 7);
+    let end = at(&editor, 0, 14);
+    send(&mut editor, MouseKind::Press(left), start);
+    send(&mut editor, MouseKind::Drag(left), end);
+    send(&mut editor, MouseKind::Release(left), end);
+    plate("mouse-drag-wide", &mut editor, &mut settle, SIZE);
 }

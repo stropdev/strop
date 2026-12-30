@@ -1,5 +1,5 @@
 //! Changed-on-disk notice (#1063): both ways out at 100×30, 80×24 and 48×18.
-use super::{assert_golden, editor, frame, settle_analysis, workspace, ThemeId};
+use super::{editor, plate, settle_analysis, workspace};
 
 #[test]
 fn changed_on_disk_shows_both_ways_out() {
@@ -10,15 +10,15 @@ fn changed_on_disk_shows_both_ways_out() {
         std::fs::read_to_string(root.path().join("src/render/statusline.rs")).unwrap(),
     )
     .unwrap();
-    let mut e = editor(&root, ThemeId::Copper);
+    let mut e = editor(&root);
     e.open_fixture(&path).unwrap();
     e.feed_text("Omine<esc>");
     std::fs::write(&path, "// changed on disk\n").unwrap();
     e.feed_text(":w<cr>");
     e.wait_io().unwrap();
     for (w, h) in [(100, 30), (80, 24), (48, 18)] {
-        let grid = frame(&mut e, &mut settle_analysis(), (w, h));
-        let text = crate::golden::render_text(&grid);
+        let grid = plate("disk-1", &mut e, &mut settle_analysis(), (w, h));
+        let text = crate::grid_text(&grid, h);
         assert!(
             text.contains("src/ledger.rs changed on disk;"),
             "{w}x{h}:\n{text}"
@@ -34,6 +34,5 @@ fn changed_on_disk_shows_both_ways_out() {
                 "{w}x{h}:\n{text}"
             );
         }
-        assert_golden(&format!("disk-1-copper-{w}x{h}"), &grid);
     }
 }

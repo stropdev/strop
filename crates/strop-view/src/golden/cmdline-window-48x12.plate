@@ -1,0 +1,25 @@
+─ 1 src/render/statusline.rs ● ─────────────────
+   1  //! The modeline: one quiet row at the bo▐
+   2                                            
+   3  /// Gather the row.                       
+   4  pub struct Modeline {                     
+▌ 2 command line ───────────────────────────────
+   3  e src/render/statusline.rs                
+   4  2                                        ▐
+   5  %s/Modeline/Statusline/g                 ▐
+   6  4,6d                                     ▐
+   7                                            
+  NORMAL   command line                    7:1  
+
+  0: 2:faint/base 13:muted/base 14:muted/base+b 2:mode_pending/base 17:faint/base
+  1: 6:muted/base 41:syn_comment/base+i 1:scrollbar/base
+  2: 47:muted/base 1:-/default
+  3: 6:muted/base 41:syn_comment/base+i 1:-/default
+  4: 6:accent/base 11:syn_keyword/base 9:text/base+b 21:syn_punctuation/base 1:-/default
+  5: 2:accent/base 2:text/base 13:text/base+b 31:muted/base
+  6: 6:muted/base 41:text/base 1:-/default
+  7: 6:muted/base 41:text/base 1:scrollbar/base
+  8: 6:muted/base 3:text/base 8:text/pair 30:text/base 1:scrollbar/base
+  9: 6:muted/base 41:text/base 1:scrollbar/base
+ 10: 1:-/cursorline 4:on_accent/accent+b 42:-/cursorline 1:-/default
+ 11: 11:secondary/surface+b 32:text/surface+b 5:accent/surface+b

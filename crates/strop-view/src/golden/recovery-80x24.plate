@@ -1,0 +1,49 @@
+   1  //! The modeline: one quiet row at the bottom edge.                       
+   2  //!                                                                       
+   3  //! Every width is a display cell, never a character.                     
+   4                                                                            
+   5  use std::pa recovery draft                                                
+   6               src/render/statusline.rs                                     
+   7  /// Gather   saved just now                                               
+   8  pub struct   lines vs file: +1 -20                                        
+   9  │   chip: S  ▲ the file changed on disk since the draft                   
+  10  │   dirty:                                                                
+  11  │   line: u   r   recover the draft into this buffer                      
+  12  }             o   open the file read-only                                 
+  13                d   delete the draft                                        
+  14  impl Modeli   e esc   edit anyway                                         
+  15  │   fn gath                                                               
+  16  │   │   let chip = format!(" {} ", "NORMAL");                             
+  17  │   │   // the filename must survive truncation                           
+  18  │   │   Self { chip, dirty: path.exists(), line }                         
+  19  │   }                                                                     
+  20  }                                                                         
+~                                                                               
+~                                                                               
+~                                                                               
+  NORMAL   src/render/statusline.rs                                        1:1  
+
+  0: 1:-/cursorline 4:on_accent/accent+b 74:syn_comment/cursorline+i 1:-/default
+  1: 6:muted/base 73:syn_comment/base+i 1:-/default
+  2: 6:muted/base 73:syn_comment/base+i 1:-/default
+  3: 79:muted/base 1:-/default
+  4: 6:muted/base 4:syn_keyword/base 3:syn_type/base 2:syn_punctuation/base 2:text/base 46:text/surface+b 16:-/base 1:-/default
+  5: 17:muted/base 13:secondary/surface 33:text/surface+b 16:-/base 1:-/default
+  6: 6:muted/base 11:syn_comment/base+i 46:secondary/surface 16:-/base 1:-/default
+  7: 6:muted/base 11:syn_keyword/base 17:secondary/surface 3:diff_add/surface 26:diff_del/surface 16:-/base 1:-/default
+  8: 6:muted/base 4:guide/base 4:text/base 2:syn_punctuation/base 1:syn_type/base 46:mode_pending/surface 16:-/base 1:-/default
+  9: 6:muted/base 4:guide/base 5:text/base 2:syn_punctuation/base 46:-/surface 16:-/base 1:-/default
+ 10: 6:muted/base 4:guide/base 4:text/base 2:syn_punctuation/base 1:syn_type/base 2:-/surface 3:text/raised+b 41:text/surface 16:-/base 1:-/default
+ 11: 6:muted/base 11:syn_punctuation/base 2:-/surface 3:text/raised+b 41:text/surface 16:-/base 1:-/default
+ 12: 17:muted/base 2:-/surface 3:text/raised+b 41:text/surface 16:-/base 1:-/default
+ 13: 6:muted/base 5:syn_keyword/base 6:syn_type/base 2:-/surface 7:text/raised+b 37:text/surface 16:-/base 1:-/default
+ 14: 6:muted/base 4:guide/base 3:syn_keyword/base 4:text/base+b 46:-/surface 16:-/base 1:-/default
+ 15: 6:muted/base 8:guide/base 4:syn_keyword/base 5:text/base 2:syn_operator/base 6:text/base 2:syn_punctuation/base 6:syn_string/base 2:syn_punctuation/base 8:syn_string/base 30:syn_punctuation/base 1:-/default
+ 16: 6:muted/base 8:guide/base 65:syn_comment/base+i 1:-/default
+ 17: 6:muted/base 8:guide/base 5:text/base 2:syn_punctuation/base 4:text/base 2:syn_punctuation/base 5:text/base 2:syn_punctuation/base 4:text/base 1:syn_punctuation/base 6:text/base 4:syn_punctuation/base 5:text/base 25:syn_punctuation/base 1:-/default
+ 18: 6:muted/base 4:guide/base 69:syn_punctuation/base 1:-/default
+ 19: 6:muted/base 73:syn_punctuation/base 1:-/default
+ 20: 79:faint/base 1:-/default
+ 21: 79:faint/base 1:-/default
+ 22: 79:faint/base 1:-/default
+ 23: 11:secondary/surface+b 11:muted/surface 53:text/surface+b 5:accent/surface+b

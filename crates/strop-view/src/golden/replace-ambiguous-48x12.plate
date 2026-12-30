@@ -1,0 +1,25 @@
+ replace                       2 hits · 1 file  
+   Find  retry AND request          Aa  .*  \b  
+ ❯ With  attempt▏                               
+ retry.txt                                   2  
+▌    1  retry request                           
+     1  retry request                           
+─ retry.txt:1 ──────────────────── hit 1 of 2 ──
+▌  1  retry request                             
+                                                
+                                                
+                                                
+  SEARCH   replace needs one search term        
+
+  0: 31:text/surface+b 17:muted/surface
+  1: 9:muted/raised 6:text/raised 4:text/raised+b 17:text/raised 12:muted/raised
+  2: 3:accent/raised+b 13:text/raised 32:accent/raised
+  3: 45:text/surface+b 3:muted/surface
+  4: 5:accent/raised 3:muted/raised 5:text/pair+b 34:text/raised 1:-/surface
+  5: 8:muted/surface 6:text/surface 7:text/pair+b 27:-/surface
+  6: 2:guide/surface 9:text/surface+b 3:secondary/surface 21:guide/surface 11:muted/surface 2:guide/surface
+  7: 3:accent/raised 9:text/raised+b 7:text/raised 29:-/surface
+  8: 48:-/surface
+  9: 48:-/surface
+ 10: 48:-/surface
+ 11: 10:on_accent/mode_insert+b 38:text/surface+b

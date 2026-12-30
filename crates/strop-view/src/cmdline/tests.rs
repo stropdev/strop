@@ -1,4 +1,4 @@
-//! The command line's row and menu: golden frames in `copper` and `copper-light`
+//! The command line's row and menu: plates in every palette
 //! at 80×24, 120×40 and 48×12, and the layout rules as assertions.
 
 use ratatui::backend::TestBackend;
@@ -7,10 +7,9 @@ use strop_core::theme::ThemeId;
 use strop_core::Buffer;
 
 use crate::editor::Editor;
-use crate::golden::assert_golden;
+use crate::golden_tests::{plate, settle_analysis};
 
 const SIZES: [(u16, u16); 3] = [(80, 24), (120, 40), (48, 12)];
-const THEMES: [ThemeId; 2] = [ThemeId::Copper, ThemeId::CopperLight];
 
 const SOURCE: &str = "\
 //! The modeline: one quiet row at the bottom edge.
@@ -41,9 +40,8 @@ fn workspace() -> tempfile::TempDir {
     root
 }
 
-fn editor(root: &tempfile::TempDir, theme: ThemeId) -> Editor {
+fn editor(root: &tempfile::TempDir) -> Editor {
     let mut editor = crate::test_editor_in(Buffer::from_text(""), root.path().to_path_buf());
-    editor.set_theme(theme);
     for name in ["src/main.rs", "src/remote.rs", "src/render/statusline.rs"] {
         editor.feed_text(&format!(":e {name}<cr>"));
         editor.wait_io().unwrap();
@@ -68,17 +66,12 @@ fn frame(editor: &mut Editor, (columns, rows): (u16, u16)) -> ratatui::buffer::B
 }
 
 fn each(name: &str, scene: impl Fn(&mut Editor)) {
-    for theme in THEMES {
-        for size in SIZES {
-            let root = workspace();
-            let mut editor = editor(&root, theme);
-            scene(&mut editor);
-            let grid = frame(&mut editor, size);
-            assert_golden(
-                &format!("cmdline-{name}-{}-{}x{}", theme.name(), size.0, size.1),
-                &grid,
-            );
-        }
+    for size in SIZES {
+        let root = workspace();
+        let mut editor = editor(&root);
+        scene(&mut editor);
+        let name = format!("cmdline-{name}");
+        plate(&name, &mut editor, &mut settle_analysis(), size);
     }
 }
 
@@ -178,7 +171,7 @@ fn error() {
 #[test]
 fn the_line_is_the_bottom_row_and_owns_the_caret() {
     let root = workspace();
-    let mut editor = editor(&root, ThemeId::Copper);
+    let mut editor = editor(&root);
     editor.feed_text(":wri");
     let mut terminal = Terminal::new(TestBackend::new(80, 24)).unwrap();
     terminal
@@ -215,7 +208,7 @@ fn the_line_is_the_bottom_row_and_owns_the_caret() {
 #[test]
 fn a_backwards_range_names_its_lines() {
     let root = workspace();
-    let mut editor = editor(&root, ThemeId::Copper);
+    let mut editor = editor(&root);
     editor.feed_text("gg:3,");
     let grid = frame(&mut editor, (80, 24));
     assert!(row_text(&grid, 23).trim_end().ends_with("1–3 · 3 lines"));
@@ -224,7 +217,7 @@ fn a_backwards_range_names_its_lines() {
 #[test]
 fn the_right_side_gives_way_before_the_line_is_cut() {
     let root = workspace();
-    let mut editor = editor(&root, ThemeId::Copper);
+    let mut editor = editor(&root);
     editor.feed_text(":w averyveryverylongfilename");
     let grid = frame(&mut editor, (48, 12));
     let row = row_text(&grid, 11);
@@ -235,7 +228,7 @@ fn the_right_side_gives_way_before_the_line_is_cut() {
 #[test]
 fn an_invalid_substitute_says_so_in_error_ink() {
     let root = workspace();
-    let mut editor = editor(&root, ThemeId::Copper);
+    let mut editor = editor(&root);
     editor.feed_text(":%s/mode\\(line/x/");
     let grid = frame(&mut editor, (120, 40));
     let row = row_text(&grid, 39);

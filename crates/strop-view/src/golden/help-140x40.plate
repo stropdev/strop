@@ -1,0 +1,81 @@
+   Move  Edit  Visual  Leader  Windows  Git  Lists  Commands  More                                                                         ▐
+   strop <version> · ]] [[ section · enter open · / search · q close                                                                          ▐
+                                                                                                                                            
+  ━ Move ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 
+                                                                                                                                            
+  ─ Moving ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 
+    h j k l                    move (never off the line)                                                                                    
+    w b e W B E                word / WORD motions                                                                                          
+    zz zt zb                   center/top/bottom the cursor line                                                                            
+    H M L                      top/middle/bottom visible line                                                                               
+    g;                         older change (changelist)                                                                                    
+    g,                         newer change (changelist)                                                                                    
+    ge gE { }                  word-end back / paragraph motions                                                                            
+    - +                        line up / down, on the first non-blank                                                                       
+    ( )                        sentence back / forward                                                                                      
+    [( [{ ]) ]}                the unmatched bracket before / after                                                                         
+    ]m [m ]M [M                next / previous function start or end (syntax                                                                
+                               tree)                                                                                                        
+    ]] [[                      help: next / previous section                                                                                
+    g_ g0 g^ g$ gj gk          last non-blank; line start, first non-blank,                                                                 
+                               end; line down / up                                                                                          
+    gn gN                      select the next / previous search match (cgn                                                                 
+                               then . changes each)                                                                                         
+    0 $ G %                    line/file/pair jumps                                                                                         
+    gg                         top of file                                                                                                  
+    enter                      line down, first non-blank (collection: open                                                                 
+                               the file here; blame: the line's commit; help:                                                               
+                               the section under the cursor)                                                                                
+    tab                        jump list forward (ctrl-i)                                                                                   
+    ctrl-d ctrl-u ctrl-f ctrl-b                                                                                                             
+                               half/full page scroll (count = lines)                                                                        
+    ctrl-e ctrl-y              scroll the window one line down / up                                                                         
+    ctrl-^                     alternate buffer                                                                                             
+    grr                        references (LSP)                                                                                             
+    grn                        rename the symbol under the cursor (prompts                                                                  
+                               with its name)                                                                                               
+    gra                        actions here, as space a (code actions;                                                                      
+                               Neovim's key)                                                                                                
+    gri gI                     implementation (LSP)                                                                                         
+  NORMAL   help [RO]  Move                                                                                                             1:2  
+
+  0: 9:accent/base+b 130:muted/base 1:scrollbar/base
+  1: 16:text/base+b 2:muted/base 6:text/base+b 10:muted/base 6:info/base+b 7:muted/base 2:text/base+b 9:muted/base 2:text/base+b 79:muted/base 1:scrollbar/base
+  2: 139:-/base 1:-/default
+  3: 4:faint/base 5:text/base+b 130:faint/base 1:-/default
+  4: 139:-/base 1:-/default
+  5: 4:faint/base 7:text/base+b 128:faint/base 1:-/default
+  6: 31:text/base+b 108:text/base 1:-/default
+  7: 31:text/base+b 108:text/base 1:-/default
+  8: 31:text/base+b 108:text/base 1:-/default
+  9: 31:text/base+b 108:text/base 1:-/default
+ 10: 31:text/base+b 108:text/base 1:-/default
+ 11: 31:text/base+b 108:text/base 1:-/default
+ 12: 31:text/base+b 108:text/base 1:-/default
+ 13: 31:text/base+b 108:text/base 1:-/default
+ 14: 31:text/base+b 108:text/base 1:-/default
+ 15: 31:text/base+b 108:text/base 1:-/default
+ 16: 31:text/base+b 108:text/base 1:-/default
+ 17: 139:text/base 1:-/default
+ 18: 31:text/base+b 108:text/base 1:-/default
+ 19: 31:text/base+b 108:text/base 1:-/default
+ 20: 139:text/base 1:-/default
+ 21: 31:text/base+b 108:text/base 1:-/default
+ 22: 139:text/base 1:-/default
+ 23: 31:text/base+b 108:text/base 1:-/default
+ 24: 31:text/base+b 108:text/base 1:-/default
+ 25: 31:info/base+b 108:text/base 1:-/default
+ 26: 139:text/base 1:-/default
+ 27: 139:text/base 1:-/default
+ 28: 31:info/base+b 108:text/base 1:-/default
+ 29: 139:syn_type/base+b 1:-/default
+ 30: 139:text/base 1:-/default
+ 31: 31:syn_type/base+b 108:text/base 1:-/default
+ 32: 31:syn_type/base+b 108:text/base 1:-/default
+ 33: 31:text/base+b 108:text/base 1:-/default
+ 34: 31:text/base+b 108:text/base 1:-/default
+ 35: 139:text/base 1:-/default
+ 36: 31:text/base+b 108:text/base 1:-/default
+ 37: 139:text/base 1:-/default
+ 38: 31:text/base+b 108:text/base 1:-/default
+ 39: 11:secondary/surface+b 5:text/surface+b 6:mode_pending/surface 113:secondary/surface 5:accent/surface+b

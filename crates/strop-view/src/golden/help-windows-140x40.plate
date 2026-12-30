@@ -1,0 +1,81 @@
+  ━ Windows ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 
+                                                                                                                                            
+    :vs :sp                    split vertical / horizontal                                                                                  
+    space w 1 / 2 / 3 / 4 / 5 / 6 / 7 / 8 / 9                                                                                               
+                               focus pane 1-9                                                                                               
+    ctrl-o / ctrl-i            jump back / forward (jumplist; tab is ctrl-i)                                                                
+    ctrl-w h / j / k / l / w / W / p                                                                                                        
+                               window: left / down / up / right / next /                                                                    
+                               previous / last used (ctrl-w ctrl-{key} is the                                                               
+                               same)                                                                                                        
+    ctrl-w s / v / n           window: split below / split right / new empty                                                                
+                               buffer below                                                                                                 
+    ctrl-w c / q / o           window: close / quit (:q) / keep only this one                                                              ▐
+    ctrl-w =                   window: equal sizes (panes always are)                                                                      ▐
+    gt gT                      next / previous tab page; 3gt goes to tab page                                                               
+                               3, 3gT three back                                                                                            
+    g tab                      the tab page used before this one                                                                            
+    ctrl-w T                   window: move this pane to a new tab page                                                                     
+    ctrl-l                     redraw: full repaint when the terminal desyncs                                                               
+    ctrl-z                     suspend strop to the parent shell (fg resumes)                                                               
+                                                                                                                                            
+  ━ Git ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 
+                                                                                                                                            
+    space g                    git…                                                                                                         
+    space g g                  status: changed files                                                                                        
+    space g c                  commit (:wq commits, :q! aborts)                                                                             
+    space g b                  branches: switch / create                                                                                    
+    space g l                  log                                                                                                          
+    space g h                  file history                                                                                                 
+    space g B                  blame gutter / card                                                                                          
+    space g s                  hunk: stage                                                                                                  
+    space g u                  hunk: unstage                                                                                                
+    space g X                  hunk: discard                                                                                                
+    space g p                  hunk: preview                                                                                                
+    s u -                      status: stage / unstage / toggle the file, hunk                                                              
+                               or section                                                                                                   
+    S                          status: stage all (Visual s stages selected                                                                  
+                               files)                                                                                                       
+    =                          status: show / hide the file's diff                                                                          
+  NORMAL   help [RO]  Windows                                                                                                        222:1  
+
+  0: 4:faint/base 8:text/base+b 127:faint/base 1:-/default
+  1: 139:-/base 1:-/default
+  2: 31:text/base+b 108:text/base 1:-/default
+  3: 10:info/base+b 4:text/base+b 2:muted/base 2:text/base+b 2:muted/base 2:text/base+b 2:muted/base 2:text/base+b 2:muted/base 2:text/base+b 2:muted/base 2:text/base+b 2:muted/base 2:text/base+b 2:muted/base 2:text/base+b 2:muted/base 95:text/base+b 1:-/default
+  4: 139:text/base 1:-/default
+  5: 11:syn_type/base+b 2:muted/base 18:syn_type/base+b 108:text/base 1:-/default
+  6: 11:syn_type/base+b 2:text/base+b 2:muted/base 2:text/base+b 2:muted/base 2:text/base+b 2:muted/base 2:text/base+b 2:muted/base 2:text/base+b 2:muted/base 2:text/base+b 2:muted/base 104:text/base+b 1:-/default
+  7: 139:text/base 1:-/default
+  8: 139:text/base 1:-/default
+  9: 139:text/base 1:-/default
+ 10: 11:syn_type/base+b 2:text/base+b 2:muted/base 2:text/base+b 2:muted/base 12:text/base+b 108:text/base 1:-/default
+ 11: 139:text/base 1:-/default
+ 12: 11:syn_type/base+b 2:text/base+b 2:muted/base 2:text/base+b 2:muted/base 12:text/base+b 108:text/base 1:scrollbar/base
+ 13: 11:syn_type/base+b 20:text/base+b 108:text/base 1:scrollbar/base
+ 14: 31:text/base+b 108:text/base 1:-/default
+ 15: 139:text/base 1:-/default
+ 16: 6:text/base+b 25:info/base+b 108:text/base 1:-/default
+ 17: 11:syn_type/base+b 20:text/base+b 108:text/base 1:-/default
+ 18: 31:syn_type/base+b 108:text/base 1:-/default
+ 19: 31:syn_type/base+b 108:text/base 1:-/default
+ 20: 139:-/base 1:-/default
+ 21: 4:faint/base 4:text/base+b 131:faint/base 1:-/default
+ 22: 139:-/base 1:-/default
+ 23: 10:info/base+b 21:text/base+b 108:text/base 1:-/default
+ 24: 10:info/base+b 21:text/base+b 108:text/base 1:-/default
+ 25: 10:info/base+b 21:text/base+b 108:text/base 1:-/default
+ 26: 10:info/base+b 21:text/base+b 108:text/base 1:-/default
+ 27: 10:info/base+b 21:text/base+b 108:text/base 1:-/default
+ 28: 10:info/base+b 21:text/base+b 108:text/base 1:-/default
+ 29: 10:info/base+b 21:text/base+b 108:text/base 1:-/default
+ 30: 10:info/base+b 21:text/base+b 108:text/base 1:-/default
+ 31: 10:info/base+b 21:text/base+b 108:text/base 1:-/default
+ 32: 10:info/base+b 21:text/base+b 108:text/base 1:-/default
+ 33: 10:info/base+b 21:text/base+b 108:text/base 1:-/default
+ 34: 31:text/base+b 108:text/base 1:-/default
+ 35: 139:text/base 1:-/default
+ 36: 31:text/base+b 108:text/base 1:-/default
+ 37: 139:text/base 1:-/default
+ 38: 31:text/base+b 108:text/base 1:-/default
+ 39: 11:secondary/surface+b 5:text/surface+b 6:mode_pending/surface 111:secondary/surface 7:accent/surface+b

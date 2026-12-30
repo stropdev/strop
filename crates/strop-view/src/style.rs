@@ -6,6 +6,9 @@
 use ratatui::style::{Color, Modifier, Style};
 use strop_core::theme::{Rgb, Theme, ThemeId};
 
+#[cfg(test)]
+pub(crate) mod roles;
+
 pub(crate) const fn color(value: Rgb) -> Color {
     Color::Rgb(value.r, value.g, value.b)
 }

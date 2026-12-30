@@ -1,0 +1,49 @@
+   1  //! The modeline: one quiet row at the bottom edge.                       
+   2                                                                            
+   3  /// Gather the row.                                                       
+   4  pub struct Modeline {                                                     
+   5  │   chip: String,                                                         
+   6  │   dirty: bool,                                                          
+   7  │   line: usize,                                                          
+   8  }                                                                         
+   9                                                                            
+  10  impl Modeline {                                                           
+  11  │   fn gather(path: &Path, line: usize) -> Self {                         
+  12  │   │   let chip = format!(" {} ", "NORMAL");                             
+  13  │   │   Self { chip, dirty: path.exists(), line }                         
+  14  │   }                                                                     
+  15                                                                            
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+ ✗ not an editor command: wrte — did you mean :write?                           
+  NORMAL   src/render/statusline.rs ●                                     15:1  
+
+  0: 6:muted/base 73:syn_comment/base+i 1:-/default
+  1: 79:muted/base 1:-/default
+  2: 6:muted/base 73:syn_comment/base+i 1:-/default
+  3: 6:muted/base 11:syn_keyword/base 9:text/base+b 53:syn_punctuation/base 1:-/default
+  4: 6:muted/base 4:guide/base 4:text/base 2:syn_punctuation/base 6:syn_type/base 57:syn_punctuation/base 1:-/default
+  5: 6:muted/base 4:guide/base 5:text/base 2:syn_punctuation/base 4:syn_type/base 58:syn_punctuation/base 1:-/default
+  6: 6:muted/base 4:guide/base 4:text/base 2:syn_punctuation/base 5:syn_type/base 58:syn_punctuation/base 1:-/default
+  7: 6:muted/base 73:syn_punctuation/base 1:-/default
+  8: 79:muted/base 1:-/default
+  9: 6:muted/base 5:syn_keyword/base 9:syn_type/base 59:syn_punctuation/base 1:-/default
+ 10: 6:muted/base 4:guide/base 3:syn_keyword/base 6:text/base+b 1:syn_punctuation/base 4:text/base 2:syn_punctuation/base 1:syn_operator/base 4:syn_type/base 2:syn_punctuation/base 4:text/base 2:syn_punctuation/base 5:syn_type/base 2:syn_punctuation/base 3:syn_operator/base 5:syn_type/base 25:syn_punctuation/base 1:-/default
+ 11: 6:muted/base 8:guide/base 4:syn_keyword/base 5:text/base 2:syn_operator/base 6:text/base 2:syn_punctuation/base 6:syn_string/base 2:syn_punctuation/base 8:syn_string/base 30:syn_punctuation/base 1:-/default
+ 12: 6:muted/base 8:guide/base 5:text/base 2:syn_punctuation/base 4:text/base 2:syn_punctuation/base 5:text/base 2:syn_punctuation/base 4:text/base 1:syn_punctuation/base 6:text/base 4:syn_punctuation/base 5:text/base 25:syn_punctuation/base 1:-/default
+ 13: 6:muted/base 4:guide/base 69:syn_punctuation/base 1:-/default
+ 14: 1:-/cursorline 4:on_accent/accent+b 74:-/cursorline 1:-/default
+ 15: 79:faint/base 1:-/default
+ 16: 79:faint/base 1:-/default
+ 17: 79:faint/base 1:-/default
+ 18: 79:faint/base 1:-/default
+ 19: 79:faint/base 1:-/default
+ 20: 79:faint/base 1:-/default
+ 21: 79:faint/base 1:-/default
+ 22: 3:error/surface+b 77:error/surface
+ 23: 11:secondary/surface+b 11:muted/surface 14:text/surface+b 38:mode_pending/surface 6:accent/surface+b

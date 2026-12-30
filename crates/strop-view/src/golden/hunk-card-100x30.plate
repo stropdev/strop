@@ -1,0 +1,61 @@
+  14  }                                                                                             
+  15                                                                                                
+  16  impl Ledger {                                                                                 
+  17  │ ╭ pub fn push(&mut self, entry: Entry) {                                                    
+▎ 18  │ │     debug_assert!(entry.cents != 0);                                                      
+  19  ── unstaged · hunk 1 of 3 ───────────────────────────────────────────────────────────── +1 ── 
+  20       pub fn push(&mut self, entry: Entry) {                                                   
+  21  +        debug_assert!(entry.cents != 0);                                                     
+  22           self.entries.push(entry);                                                           ▐
+  23  ─────────────────────────────────────────────────────────────────────────────────────────────▐
+  24    s stage   X discard   ]c/[c next/prev   esc close                                          ▐
+  25  │                                                                                            ▐
+▎ 26  │   pub fn is_empty(&self) -> bool {                                                         ▐
+▎ 27  │   │   self.entries.is_empty()                                                              ▐
+▎ 28  │   }                                                                                        ▐
+▎ 29  │                                                                                            ▐
+▎ 30  │   /// The sum of every entry, in cents.                                                    ▐
+  31  │   pub fn total_cents(&self) -> i64 {                                                       ▐
+  32  │   │   self.entries.iter().map(|entry| entry.cents).sum()                                   ▐
+  33  │   }                                                                                        ▐
+  34  │                                                                                            ▐
+  35  │   /// The sum per account, in account order.                                               ▐
+  36  │   pub fn by_account(&self) -> BTreeMap<&str, i64> {                                        ▐
+  37  │   │   let mut totals = BTreeMap::new();                                                    ▐
+  38  │   │   for entry in &self.entries {                                                         ▐
+  39  │   │   │   *totals.entry(entry.account.as_str()).or_insert(0) += entry.cents;               ▎
+  40  │   │   }                                                                                    ▎
+  41  │   │   totals                                                                                
+  42  │   }                                                                                         
+  NORMAL   src/ledger.rs                                                               main*  18:1  
+
+  0: 6:muted/base 93:syn_punctuation/base 1:-/default
+  1: 99:muted/base 1:-/default
+  2: 6:muted/base 5:syn_keyword/base 7:syn_type/base 81:syn_punctuation/base 1:-/default
+  3: 6:muted/base 2:guide/base 2:accent/base 7:syn_keyword/base 4:text/base+b 1:syn_punctuation/base 1:syn_operator/base 4:syn_keyword/base 4:text/base 2:syn_punctuation/base 5:text/base 2:syn_punctuation/base 5:syn_type/base 54:syn_punctuation/base 1:-/default
+  4: 1:diff_add/cursorline+b 4:on_accent/accent+b 3:guide/cursorline 6:accent/cursorline 12:text/cursorline 2:syn_punctuation/cursorline 5:text/cursorline 1:syn_punctuation/cursorline 6:text/cursorline 3:syn_operator/cursorline 1:syn_number/cursorline 55:syn_punctuation/cursorline 1:-/default
+  5: 6:muted/base 3:guide/surface 23:text/surface+b 62:guide/surface 3:diff_add/surface+b 2:guide/surface 1:-/default
+  6: 6:muted/base 93:muted/surface 1:-/default
+  7: 6:muted/base 9:diff_add/diff_add_bg+b 84:text/diff_add_bg 1:-/default
+  8: 6:muted/base 93:muted/surface 1:scrollbar/base
+  9: 6:muted/base 93:guide/surface 1:scrollbar/base
+ 10: 6:muted/base 4:text/surface+b 8:muted/surface 2:text/surface+b 10:muted/surface 6:text/surface+b 12:muted/surface 4:text/surface+b 47:muted/surface 1:scrollbar/diff_add
+ 11: 6:muted/base 93:guide/base 1:scrollbar/base
+ 12: 2:diff_change/base+b 4:muted/base 4:guide/base 7:syn_keyword/base 8:text/base+b 1:syn_punctuation/base 1:syn_operator/base 4:text/base 2:syn_punctuation/base 3:syn_operator/base 5:syn_type/base 58:syn_punctuation/base 1:scrollbar/base
+ 13: 2:diff_change/base+b 4:muted/base 8:guide/base 4:text/base 1:syn_punctuation/base 7:text/base 1:syn_punctuation/base 8:text/base 64:syn_punctuation/base 1:scrollbar/base
+ 14: 2:diff_change/base+b 4:muted/base 4:guide/base 89:syn_punctuation/base 1:scrollbar/base
+ 15: 2:diff_change/base+b 4:muted/base 93:guide/base 1:scrollbar/diff_change
+ 16: 2:diff_change/base+b 4:muted/base 4:guide/base 89:syn_comment/base+i 1:scrollbar/diff_change
+ 17: 6:muted/base 4:guide/base 7:syn_keyword/base 11:text/base+b 1:syn_punctuation/base 1:syn_operator/base 4:text/base 2:syn_punctuation/base 3:syn_operator/base 4:syn_type/base 56:syn_punctuation/base 1:scrollbar/diff_change
+ 18: 6:muted/base 8:guide/base 4:text/base 1:syn_punctuation/base 7:text/base 1:syn_punctuation/base 4:text/base 3:syn_punctuation/base 3:text/base 2:syn_punctuation/base 5:text/base 2:syn_punctuation/base 5:text/base 1:syn_punctuation/base 5:text/base 2:syn_punctuation/base 3:text/base 37:syn_punctuation/base 1:scrollbar/base
+ 19: 6:muted/base 4:guide/base 89:syn_punctuation/base 1:scrollbar/base
+ 20: 6:muted/base 93:guide/base 1:scrollbar/base
+ 21: 6:muted/base 4:guide/base 89:syn_comment/base+i 1:scrollbar/base
+ 22: 6:muted/base 4:guide/base 7:syn_keyword/base 10:text/base+b 1:syn_punctuation/base 1:syn_operator/base 4:text/base 2:syn_punctuation/base 3:syn_operator/base 8:syn_type/base 1:syn_punctuation/base 1:syn_operator/base 3:syn_type/base 2:syn_punctuation/base 3:syn_type/base 43:syn_punctuation/base 1:scrollbar/base
+ 23: 6:muted/base 8:guide/base 8:syn_keyword/base 7:text/base 2:syn_operator/base 8:syn_type/base 2:syn_punctuation/base 3:text/base 55:syn_punctuation/base 1:scrollbar/base
+ 24: 6:muted/base 8:guide/base 4:syn_keyword/base 6:text/base 3:syn_keyword/base 1:syn_operator/base 4:text/base 1:syn_punctuation/base 8:text/base 58:syn_punctuation/base 1:scrollbar/base
+ 25: 6:muted/base 12:guide/base 1:syn_operator/base 6:text/base 1:syn_punctuation/base 5:text/base 1:syn_punctuation/base 5:text/base 1:syn_punctuation/base 7:text/base 1:syn_punctuation/base 6:text/base 4:syn_punctuation/base 9:text/base 1:syn_punctuation/base 1:syn_number/base 2:syn_punctuation/base 3:syn_operator/base 5:text/base 1:syn_punctuation/base 5:text/base 16:syn_punctuation/base 1:diff_add/base
+ 26: 6:muted/base 8:guide/base 85:syn_punctuation/base 1:diff_add/base
+ 27: 6:muted/base 8:guide/base 85:text/base 1:-/default
+ 28: 6:muted/base 4:guide/base 89:syn_punctuation/base 1:-/default
+ 29: 11:secondary/surface+b 4:muted/surface 72:text/surface+b 7:muted/surface 6:accent/surface+b

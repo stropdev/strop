@@ -1,0 +1,81 @@
+ replace                                                                                                 4 of 5 hits · 2 files · 1 skipped  
+   Find  modeline                                                                                                               Aa  .*  \b  
+ ❯ With  status▏                                                                                                                            
+ docs/remote.md                                                           2  │ docs/remote.md:3                                hit 1 of 5   
+▌×   3  The modeline identifies the endpoint.                       skipped  │   1  # Remote                                                
+     5  The modeline→status names the fixed root.                            │   2                                                          
+ src/render/statusline.rs                                                 3  │▌  3  The modeline identifies the endpoint.                   
+     1  //! The modeline→status: one quiet row at the bottom edge.           │   4                                                          
+     8  pub struct Modeline→status {                                         │   5  The modeline names the fixed root.                      
+    14  impl Modeline→status {                                               │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+  SEARCH    enter review 4   tab field   ctrl-x skip hit   ctrl-d skip file   esc close                                                     
+
+  0: 105:text/surface+b 35:muted/surface
+  1: 9:muted/raised 119:text/raised 12:muted/raised
+  2: 3:accent/raised+b 12:text/raised 125:accent/raised
+  3: 6:muted/surface 68:text/surface+b 3:muted/surface 2:guide/surface 5:secondary/surface 9:text/surface+b 34:secondary/surface 13:muted/surface
+  4: 1:accent/raised 4:muted/raised+b 3:faint/raised 60:muted/raised+s 8:muted/raised+i 5:guide/surface 3:muted/surface 56:syn_heading/surface+b
+  5: 8:muted/surface 4:text/surface 8:diff_del/diff_del_bg 1:muted/surface 6:diff_add/diff_add_strong_bg+b 50:text/surface 4:guide/surface 59:muted/surface
+  6: 12:muted/surface 62:text/surface+b 3:muted/surface 1:guide/surface 3:accent/raised 3:text/raised+b 4:text/raised 9:text/raised+b 24:text/raised 19:-/surface
+  7: 8:muted/surface 8:text/surface 8:diff_del/diff_del_bg 1:muted/surface 6:diff_add/diff_add_strong_bg+b 46:text/surface 4:guide/surface 59:muted/surface
+  8: 8:muted/surface 11:text/surface 8:diff_del/diff_del_bg 1:muted/surface 6:diff_add/diff_add_strong_bg+b 43:text/surface 4:guide/surface 3:muted/surface 56:text/surface
+  9: 8:muted/surface 5:text/surface 8:diff_del/diff_del_bg 1:muted/surface 6:diff_add/diff_add_strong_bg+b 49:text/surface 63:guide/surface
+ 10: 140:guide/surface
+ 11: 140:guide/surface
+ 12: 140:guide/surface
+ 13: 140:guide/surface
+ 14: 140:guide/surface
+ 15: 140:guide/surface
+ 16: 140:guide/surface
+ 17: 140:guide/surface
+ 18: 140:guide/surface
+ 19: 140:guide/surface
+ 20: 140:guide/surface
+ 21: 140:guide/surface
+ 22: 140:guide/surface
+ 23: 140:guide/surface
+ 24: 140:guide/surface
+ 25: 140:guide/surface
+ 26: 140:guide/surface
+ 27: 140:guide/surface
+ 28: 140:guide/surface
+ 29: 140:guide/surface
+ 30: 140:guide/surface
+ 31: 140:guide/surface
+ 32: 140:guide/surface
+ 33: 140:guide/surface
+ 34: 140:guide/surface
+ 35: 140:guide/surface
+ 36: 140:guide/surface
+ 37: 140:guide/surface
+ 38: 140:guide/surface
+ 39: 10:on_accent/mode_insert+b 8:text/surface+b 11:muted/surface 4:text/surface+b 8:muted/surface 7:text/surface+b 11:muted/surface 7:text/surface+b 12:muted/surface 4:text/surface+b 58:muted/surface

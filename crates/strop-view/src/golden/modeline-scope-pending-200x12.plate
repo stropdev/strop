@@ -1,0 +1,25 @@
+   1  //! The modeline's width plan.                                                                                                                                                                   ▐
+   2  pub(super) struct Modeline {                                                                                                                                                                     ▐
+─ delete ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  d          whole line                                                                                                                                                                                 
+  i          inside…                                                                                                                                                                                    
+  a          around…                                                                                                                                                                                    
+  w b e $ …  a motion                                                                                                                                                                                   
+●  8  │ │     let sizes = self.sizes();  ▎ unused variable                                                                                                                                              
+●  9  │ │     cells.min(sizes)                                                                                                                                                                          
+  10  │ ╰ }                                                                                                                                                                                             
+  11  │                                                                                                                                                                                                 
+ PENDING   crates/strop/src/render/statusline/layout.rs  impl Modeline › fit                                                                            "a3d      ●1 ▲2  feature/modeline-design   8:1  
+
+  0: 6:muted/base 193:syn_comment/base+i 1:scrollbar/base
+  1: 6:muted/base 3:syn_keyword/base 1:syn_punctuation/base 5:syn_keyword/base 2:syn_punctuation/base 7:syn_keyword/base 9:text/base+b 166:syn_punctuation/base 1:scrollbar/base
+  2: 2:guide/surface 7:text/surface+b 191:guide/surface
+  3: 13:text/surface+b 187:secondary/surface
+  4: 13:text/surface+b 187:secondary/surface
+  5: 13:text/surface+b 187:secondary/surface
+  6: 13:text/surface+b 187:secondary/surface
+  7: 1:error/cursorline+b 4:on_accent/accent+b 3:guide/cursorline 6:accent/cursorline 4:syn_keyword/cursorline 6:text/cursorline 2:syn_operator/cursorline 4:text/cursorline 1:syn_punctuation/cursorline 5:text/cursorline 5:syn_punctuation/cursorline 158:error/cursorline+i 1:-/default
+  8: 3:mode_pending/base+b 3:muted/base 2:guide/base 6:accent/base 5:text/base 1:syn_punctuation/base 3:text/base 1:syn_punctuation/base 5:text/base 170:syn_punctuation/base 1:-/default
+  9: 6:muted/base 2:guide/base 2:accent/base 189:syn_punctuation/base 1:-/default
+ 10: 6:muted/base 193:guide/base 1:-/default
+ 11: 10:on_accent/mode_pending+b 36:muted/surface 11:text/surface+b 16:muted/surface 79:secondary/surface 10:text/surface+b 3:error/surface 4:mode_pending/surface 26:muted/surface 5:accent/surface+b

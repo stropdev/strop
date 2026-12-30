@@ -1,0 +1,81 @@
+─ 1 src/render/statusline.rs ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   1  //! The modeline: one quiet row at the bottom edge.                                                                                  ▐
+   2  //!                                                                                                                                  ▐
+   3  //! Every width is a display cell, never a character.                                                                                ▐
+   4                                                                                                                                       ▐
+   5  use std::path::Path;                                                                                                                 ▐
+   6                                                                                                                                       ▐
+   7  /// Gather the row.                                                                                                                  ▐
+   8  pub struct Modeline {                                                                                                                ▐
+   9  │   chip: String,                                                                                                                    ▐
+  10  │   dirty: bool,                                                                                                                     ▐
+  11  │   line: usize,                                                                                                                     ▐
+  12  }                                                                                                                                    ▐
+  13                                                                                                                                       ▐
+  14  impl Modeline {                                                                                                                      ▐
+  15  │   fn gather(path: &Path, line: usize) -> Self {                                                                                    ▐
+  16  │   │   let chip = format!(" {} ", "NORMAL");                                                                                         
+  17  │   │   // the filename must survive truncation                                                                                       
+  18  │   │   Self { chip, dirty: path.exists(), line }                                                                                     
+─ 2 src/render/statusline.rs ────────────────────────────────────────┬▌ 3 src/render/statusline.rs ─────────────────────────────────────────
+   1  //! The modeline: one quiet row at the bottom edge.           ▐│   1  //! The modeline: one quiet row at the bottom edge.            ▐
+   2  //!                                                           ▐│   2  //!                                                            ▐
+   3  //! Every width is a display cell, never a character.         ▐│   3  //! Every width is a display cell, never a character.          ▐
+   4                                                                ▐│   4                                                                 ▐
+   5  use std::path::Path;                                          ▐│   5  use std::path::Path;                                           ▐
+   6                                                                ▐│   6                                                                 ▐
+   7  /// Gather the row.                                           ▐│   7  /// Gather the row.                                            ▐
+   8  pub struct Modeline {                                         ▐│   8  pub struct Modeline {                                          ▐
+   9  │   chip: String,                                             ▐│   9  │   chip: String,                                              ▐
+  10  │   dirty: bool,                                              ▐│  10  │   dirty: bool,                                               ▐
+  11  │   line: usize,                                              ▐│  11  │   line: usize,                                               ▐
+  12  }                                                             ▐│  12  }                                                              ▐
+  13                                                                ▐│  13                                                                 ▐
+  14  impl Modeline {                                               ▐│  14  impl Modeline {                                                ▐
+  15  │   fn gather(path: &Path, line: usize) -> Self {             ▐│  15  │   fn gather(path: &Path, line: usize) -> Self {              ▐
+  16  │   │   let chip = format!(" {} ", "NORMAL");                 ▐│  16  │   │   let chip = format!(" {} ", "NORMAL");                  ▐
+  17  │   │   // the filename must survive truncation               ▐│  17  │   │   // the filename must survive truncation                ▐
+  18  │   │   Self { chip, dirty: path.exists(), line }              │  18  │   │   Self { chip, dirty: path.exists(), line }               
+  19  │   }                                                          │  19  │   }                                                           
+  NORMAL   src/render/statusline.rs                                                                                                    1:1  
+
+  0: 2:faint/base 13:muted/base 14:muted/base+b 111:faint/base
+  1: 6:accent/base 133:syn_comment/base+i 1:scrollbar/base
+  2: 6:muted/base 133:syn_comment/base+i 1:scrollbar/base
+  3: 6:muted/base 133:syn_comment/base+i 1:scrollbar/base
+  4: 139:muted/base 1:scrollbar/base
+  5: 6:muted/base 4:syn_keyword/base 3:syn_type/base 2:syn_punctuation/base 4:text/base 2:syn_punctuation/base 4:syn_type/base 114:syn_punctuation/base 1:scrollbar/base
+  6: 139:muted/base 1:scrollbar/base
+  7: 6:muted/base 133:syn_comment/base+i 1:scrollbar/base
+  8: 6:muted/base 11:syn_keyword/base 9:text/base+b 113:syn_punctuation/base 1:scrollbar/base
+  9: 6:muted/base 4:guide/base 4:text/base 2:syn_punctuation/base 6:syn_type/base 117:syn_punctuation/base 1:scrollbar/base
+ 10: 6:muted/base 4:guide/base 5:text/base 2:syn_punctuation/base 4:syn_type/base 118:syn_punctuation/base 1:scrollbar/base
+ 11: 6:muted/base 4:guide/base 4:text/base 2:syn_punctuation/base 5:syn_type/base 118:syn_punctuation/base 1:scrollbar/base
+ 12: 6:muted/base 133:syn_punctuation/base 1:scrollbar/base
+ 13: 139:muted/base 1:scrollbar/base
+ 14: 6:muted/base 5:syn_keyword/base 9:syn_type/base 119:syn_punctuation/base 1:scrollbar/base
+ 15: 6:muted/base 4:guide/base 3:syn_keyword/base 6:text/base+b 1:syn_punctuation/base 4:text/base 2:syn_punctuation/base 1:syn_operator/base 4:syn_type/base 2:syn_punctuation/base 4:text/base 2:syn_punctuation/base 5:syn_type/base 2:syn_punctuation/base 3:syn_operator/base 5:syn_type/base 85:syn_punctuation/base 1:scrollbar/base
+ 16: 6:muted/base 8:guide/base 4:syn_keyword/base 5:text/base 2:syn_operator/base 6:text/base 2:syn_punctuation/base 6:syn_string/base 2:syn_punctuation/base 8:syn_string/base 90:syn_punctuation/base 1:-/default
+ 17: 6:muted/base 8:guide/base 125:syn_comment/base+i 1:-/default
+ 18: 6:muted/base 8:guide/base 5:text/base 2:syn_punctuation/base 4:text/base 2:syn_punctuation/base 5:text/base 2:syn_punctuation/base 4:text/base 1:syn_punctuation/base 6:text/base 4:syn_punctuation/base 5:text/base 85:syn_punctuation/base 1:-/default
+ 19: 2:faint/base 13:muted/base 14:muted/base+b 41:faint/base 2:accent/base 2:text/base 11:secondary/base 14:text/base+b 41:muted/base
+ 20: 6:accent/base 62:syn_comment/base+i 1:scrollbar/base 1:faint/base 1:-/cursorline 4:on_accent/accent+b 64:syn_comment/cursorline+i 1:scrollbar/base
+ 21: 6:muted/base 62:syn_comment/base+i 1:scrollbar/base 4:faint/base 3:muted/base 63:syn_comment/base+i 1:scrollbar/base
+ 22: 6:muted/base 62:syn_comment/base+i 1:scrollbar/base 4:faint/base 3:muted/base 63:syn_comment/base+i 1:scrollbar/base
+ 23: 68:muted/base 1:scrollbar/base 4:faint/base 66:muted/base 1:scrollbar/base
+ 24: 6:muted/base 4:syn_keyword/base 3:syn_type/base 2:syn_punctuation/base 4:text/base 2:syn_punctuation/base 4:syn_type/base 43:syn_punctuation/base 1:scrollbar/base 4:faint/base 3:muted/base 4:syn_keyword/base 3:syn_type/base 2:syn_punctuation/base 4:text/base 2:syn_punctuation/base 4:syn_type/base 44:syn_punctuation/base 1:scrollbar/base
+ 25: 68:muted/base 1:scrollbar/base 4:faint/base 66:muted/base 1:scrollbar/base
+ 26: 6:muted/base 62:syn_comment/base+i 1:scrollbar/base 4:faint/base 3:muted/base 63:syn_comment/base+i 1:scrollbar/base
+ 27: 6:muted/base 11:syn_keyword/base 9:text/base+b 42:syn_punctuation/base 1:scrollbar/base 4:faint/base 3:muted/base 11:syn_keyword/base 9:text/base+b 43:syn_punctuation/base 1:scrollbar/base
+ 28: 6:muted/base 4:guide/base 4:text/base 2:syn_punctuation/base 6:syn_type/base 46:syn_punctuation/base 1:scrollbar/base 4:faint/base 3:muted/base 4:guide/base 4:text/base 2:syn_punctuation/base 6:syn_type/base 47:syn_punctuation/base 1:scrollbar/base
+ 29: 6:muted/base 4:guide/base 5:text/base 2:syn_punctuation/base 4:syn_type/base 47:syn_punctuation/base 1:scrollbar/base 3:faint/base 4:muted/base 4:guide/base 5:text/base 2:syn_punctuation/base 4:syn_type/base 48:syn_punctuation/base 1:scrollbar/base
+ 30: 6:muted/base 4:guide/base 4:text/base 2:syn_punctuation/base 5:syn_type/base 47:syn_punctuation/base 1:scrollbar/base 3:faint/base 4:muted/base 4:guide/base 4:text/base 2:syn_punctuation/base 5:syn_type/base 48:syn_punctuation/base 1:scrollbar/base
+ 31: 6:muted/base 62:syn_punctuation/base 1:scrollbar/base 3:faint/base 4:muted/base 63:syn_punctuation/base 1:scrollbar/base
+ 32: 68:muted/base 1:scrollbar/base 3:faint/base 67:muted/base 1:scrollbar/base
+ 33: 6:muted/base 5:syn_keyword/base 9:syn_type/base 48:syn_punctuation/base 1:scrollbar/base 3:faint/base 4:muted/base 5:syn_keyword/base 9:syn_type/base 49:syn_punctuation/base 1:scrollbar/base
+ 34: 6:muted/base 4:guide/base 3:syn_keyword/base 6:text/base+b 1:syn_punctuation/base 4:text/base 2:syn_punctuation/base 1:syn_operator/base 4:syn_type/base 2:syn_punctuation/base 4:text/base 2:syn_punctuation/base 5:syn_type/base 2:syn_punctuation/base 3:syn_operator/base 5:syn_type/base 14:syn_punctuation/base 1:scrollbar/base 3:faint/base 4:muted/base 4:guide/base 3:syn_keyword/base 6:text/base+b 1:syn_punctuation/base 4:text/base 2:syn_punctuation/base 1:syn_operator/base 4:syn_type/base 2:syn_punctuation/base 4:text/base 2:syn_punctuation/base 5:syn_type/base 2:syn_punctuation/base 3:syn_operator/base 5:syn_type/base 15:syn_punctuation/base 1:scrollbar/base
+ 35: 6:muted/base 8:guide/base 4:syn_keyword/base 5:text/base 2:syn_operator/base 6:text/base 2:syn_punctuation/base 6:syn_string/base 2:syn_punctuation/base 8:syn_string/base 19:syn_punctuation/base 1:scrollbar/base 3:faint/base 4:muted/base 8:guide/base 4:syn_keyword/base 5:text/base 2:syn_operator/base 6:text/base 2:syn_punctuation/base 6:syn_string/base 2:syn_punctuation/base 8:syn_string/base 20:syn_punctuation/base 1:scrollbar/base
+ 36: 6:muted/base 8:guide/base 54:syn_comment/base+i 1:scrollbar/base 3:faint/base 4:muted/base 8:guide/base 55:syn_comment/base+i 1:scrollbar/base
+ 37: 6:muted/base 8:guide/base 5:text/base 2:syn_punctuation/base 4:text/base 2:syn_punctuation/base 5:text/base 2:syn_punctuation/base 4:text/base 1:syn_punctuation/base 6:text/base 4:syn_punctuation/base 5:text/base 14:syn_punctuation/base 1:-/default 3:faint/base 4:muted/base 8:guide/base 5:text/base 2:syn_punctuation/base 4:text/base 2:syn_punctuation/base 5:text/base 2:syn_punctuation/base 4:text/base 1:syn_punctuation/base 6:text/base 4:syn_punctuation/base 5:text/base 15:syn_punctuation/base 1:-/default
+ 38: 6:muted/base 4:guide/base 58:syn_punctuation/base 1:-/default 3:faint/base 4:muted/base 4:guide/base 59:syn_punctuation/base 1:-/default
+ 39: 11:secondary/surface+b 11:muted/surface 113:text/surface+b 5:accent/surface+b

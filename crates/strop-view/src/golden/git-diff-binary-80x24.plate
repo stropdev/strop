@@ -1,0 +1,49 @@
+───────── logo.bin ───────────────────────────────────────────────────── binary 
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+  NORMAL   logo.bin [RO]                                        @c1b9c8ba  1:1  
+
+  0: 10:muted/cursorline 9:text/cursorline+b 60:muted/cursorline 1:-/default
+  1: 79:faint/base 1:-/default
+  2: 79:faint/base 1:-/default
+  3: 79:faint/base 1:-/default
+  4: 79:faint/base 1:-/default
+  5: 79:faint/base 1:-/default
+  6: 79:faint/base 1:-/default
+  7: 79:faint/base 1:-/default
+  8: 79:faint/base 1:-/default
+  9: 79:faint/base 1:-/default
+ 10: 79:faint/base 1:-/default
+ 11: 79:faint/base 1:-/default
+ 12: 79:faint/base 1:-/default
+ 13: 79:faint/base 1:-/default
+ 14: 79:faint/base 1:-/default
+ 15: 79:faint/base 1:-/default
+ 16: 79:faint/base 1:-/default
+ 17: 79:faint/base 1:-/default
+ 18: 79:faint/base 1:-/default
+ 19: 79:faint/base 1:-/default
+ 20: 79:faint/base 1:-/default
+ 21: 79:faint/base 1:-/default
+ 22: 79:faint/base 1:-/default
+ 23: 11:secondary/surface+b 9:text/surface+b 44:mode_pending/surface 11:muted/surface 5:accent/surface+b

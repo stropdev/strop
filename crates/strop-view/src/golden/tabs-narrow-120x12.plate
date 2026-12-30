@@ -1,0 +1,25 @@
+ 1 layout.rs +2  2 statusline.rs ●  3 golden_modeline_tests.rs +1  4 README.md  5 Cargo.toml  6 breadcrumb.md           
+─ 1 golden_modeline_tests.rs ──────────────────────────────┬▌ 2 golden_modeline_tests.rs ───────────────────────────────
+   1  x                                                    │   1  x                                                     
+~                                                          │~                                                           
+~                                                          │~                                                           
+~                                                          │~                                                           
+~                                                          │~                                                           
+~                                                          │~                                                           
+~                                                          │~                                                           
+~                                                          │~                                                           
+~                                                          │~                                                           
+  NORMAL   golden_modeline_tests.rs                                                                           1/1  1:1  
+
+  0: 3:muted/surface 10:muted/surface+b 6:muted/surface 14:muted/surface+b 2:mode_pending/surface 3:text/base 25:accent/base+b 3:text/base 3:muted/surface 11:muted/surface+b 2:muted/surface 12:muted/surface+b 2:muted/surface 24:muted/surface+b
+  1: 2:faint/base 2:muted/base 25:muted/base+b 31:faint/base 2:accent/base 2:text/base 25:text/base+b 31:muted/base
+  2: 6:accent/base 52:text/base 1:-/default 1:faint/base 1:-/cursorline 4:on_accent/accent+b 1:-/cursorline 1:text/flash 52:-/cursorline 1:-/default
+  3: 58:faint/base 1:-/default 60:faint/base 1:-/default
+  4: 58:faint/base 1:-/default 60:faint/base 1:-/default
+  5: 58:faint/base 1:-/default 60:faint/base 1:-/default
+  6: 58:faint/base 1:-/default 60:faint/base 1:-/default
+  7: 58:faint/base 1:-/default 60:faint/base 1:-/default
+  8: 58:faint/base 1:-/default 60:faint/base 1:-/default
+  9: 58:faint/base 1:-/default 60:faint/base 1:-/default
+ 10: 58:faint/base 1:-/default 60:faint/base 1:-/default
+ 11: 11:secondary/surface+b 99:text/surface+b 5:secondary/surface 5:accent/surface+b

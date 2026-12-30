@@ -1,0 +1,49 @@
+   1  //! The modeline: one quiet row at the bo 
+   2  //!                                       
+   3  //! Every width is a display cell, never  
+   4                                            
+   5  use std::path::Path;                      
+   6                                            
+   7  /// Gather the row.                       
+   8  pub struct Modeline {                     
+   9  │   chip: String,                         
+  10  │   dirty: bool,                          
+  11  │   line: usize,                          
+─ g ────────────────────────────────────────────
+  Go to                                         
+  d   definition                                
+  D   declaration                               
+  y   type                                      
+  I   implementers                              
+  ri  implementations                           
+  rr  references                                
+  s   source/header                             
+  g   top of file                               
+  ;   older change                              
+  +33 more                                      
+ PENDING   statusline.rs        g          1:1  
+
+  0: 1:-/cursorline 4:on_accent/accent+b 42:syn_comment/cursorline+i 1:-/default
+  1: 6:muted/base 41:syn_comment/base+i 1:-/default
+  2: 6:muted/base 41:syn_comment/base+i 1:-/default
+  3: 47:muted/base 1:-/default
+  4: 6:muted/base 4:syn_keyword/base 3:syn_type/base 2:syn_punctuation/base 4:text/base 2:syn_punctuation/base 4:syn_type/base 22:syn_punctuation/base 1:-/default
+  5: 47:muted/base 1:-/default
+  6: 6:muted/base 41:syn_comment/base+i 1:-/default
+  7: 6:muted/base 11:syn_keyword/base 9:text/base+b 21:syn_punctuation/base 1:-/default
+  8: 6:muted/base 4:guide/base 4:text/base 2:syn_punctuation/base 6:syn_type/base 25:syn_punctuation/base 1:-/default
+  9: 6:muted/base 4:guide/base 5:text/base 2:syn_punctuation/base 4:syn_type/base 26:syn_punctuation/base 1:-/default
+ 10: 6:muted/base 4:guide/base 4:text/base 2:syn_punctuation/base 5:syn_type/base 26:syn_punctuation/base 1:-/default
+ 11: 2:guide/surface 2:text/surface+b 44:guide/surface
+ 12: 48:muted/surface
+ 13: 6:text/surface+b 42:secondary/surface
+ 14: 6:text/surface+b 42:secondary/surface
+ 15: 6:text/surface+b 42:secondary/surface
+ 16: 6:text/surface+b 42:secondary/surface
+ 17: 6:text/surface+b 42:secondary/surface
+ 18: 6:text/surface+b 42:secondary/surface
+ 19: 6:text/surface+b 42:secondary/surface
+ 20: 6:text/surface+b 42:secondary/surface
+ 21: 6:text/surface+b 42:secondary/surface
+ 22: 48:muted/surface
+ 23: 10:on_accent/mode_pending+b 33:text/surface+b 5:accent/surface+b

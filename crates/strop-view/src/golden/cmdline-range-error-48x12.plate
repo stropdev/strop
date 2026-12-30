@@ -1,0 +1,25 @@
+   5  │   chip: String,                         
+   6  │   dirty: bool,                          
+   7  │   line: usize,                          
+   8  }                                        ▐
+   9                                           ▐
+  10  impl Mod commands                     4  ▐
+  11  │   fn g   delete    d                  -▐
+  12  │   │      delmarks  delm               A▐
+  13  │   │      display   di                 )▐
+  14  │   }      detach    det                 ▐
+  15            tab  next                       
+ COMMAND    :'q,$d▏                mark not set 
+
+  0: 6:muted/base 4:guide/base 4:text/base 2:syn_punctuation/base 6:syn_type/base 25:syn_punctuation/base 1:-/default
+  1: 6:muted/base 4:guide/base 5:text/base 2:syn_punctuation/base 4:syn_type/base 26:syn_punctuation/base 1:-/default
+  2: 6:muted/base 4:guide/base 4:text/base 2:syn_punctuation/base 5:syn_type/base 26:syn_punctuation/base 1:-/default
+  3: 6:muted/base 41:syn_punctuation/base 1:scrollbar/base
+  4: 47:muted/base 1:scrollbar/base
+  5: 6:muted/base 5:syn_keyword/base 3:syn_type/base 30:text/surface+b 2:muted/surface 2:scrollbar/base
+  6: 6:muted/base 4:guide/base 3:syn_keyword/base 1:text/base+b 4:text/surface+b 9:text/surface 19:muted/surface 1:syn_operator/base 1:scrollbar/base
+  7: 6:muted/base 8:guide/base 4:text/surface+b 9:text/surface 19:muted/surface 1:syn_string/base 1:scrollbar/base
+  8: 6:muted/base 8:guide/base 4:text/surface+b 9:text/surface 19:muted/surface 1:syn_punctuation/base 1:scrollbar/base
+  9: 6:muted/base 4:guide/base 4:syn_punctuation/base 4:text/surface+b 9:text/surface 19:muted/surface 2:scrollbar/base
+ 10: 14:accent/cursorline 1:-/surface 5:text/raised+b 26:muted/surface 1:-/cursorline 1:-/default
+ 11: 10:on_accent/mode_insert+b 8:text/surface 17:accent/surface 13:error/surface

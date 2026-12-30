@@ -1,0 +1,101 @@
+─ commit c1b9c8ba0e ──────────────────────────────────────────────────────── Ada Example · 1 week ago                                                                                                   
+  rename the doc, change the logo, add a token, and say in one long subject line why every surface is a block now                                                                                       
+                                                                                                                                                                                                        
+─ Files ────────────────────────────────────────────────────────────────────────────── 3 files  +4 -2                                                                                                   
+▌ A crates/strop-engine/src/editor/collections/tests/a_very_long_module_name_for_projection.rs  +1 -0                                                                                                   
+  M logo.bin                                                                                   binary                                                                                                   
+  M src/lib.rs                                                                                  +3 -2                                                                                                   
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+  NORMAL   git files [RO]                                                                                                                                                               @c1b9c8ba  5:1  
+
+  0: 2:faint/base 7:muted/base 11:secondary/base+b 57:faint/base 122:secondary/base 1:-/default
+  1: 199:text/base+b 1:-/default
+  2: 199:-/base 1:-/default
+  3: 2:muted/base 6:text/base+b 79:muted/base 9:secondary/base 3:diff_add/base 100:diff_del/base 1:-/default
+  4: 2:accent/cursorline 2:diff_add/cursorline 49:secondary/cursorline 43:text/cursorline 3:diff_add/cursorline 100:diff_del/cursorline 1:-/default
+  5: 4:diff_change/base 91:text/base 104:muted/base 1:-/default
+  6: 4:diff_change/base 4:secondary/base 88:text/base 3:diff_add/base 100:diff_del/base 1:-/default
+  7: 199:faint/base 1:-/default
+  8: 199:faint/base 1:-/default
+  9: 199:faint/base 1:-/default
+ 10: 199:faint/base 1:-/default
+ 11: 199:faint/base 1:-/default
+ 12: 199:faint/base 1:-/default
+ 13: 199:faint/base 1:-/default
+ 14: 199:faint/base 1:-/default
+ 15: 199:faint/base 1:-/default
+ 16: 199:faint/base 1:-/default
+ 17: 199:faint/base 1:-/default
+ 18: 199:faint/base 1:-/default
+ 19: 199:faint/base 1:-/default
+ 20: 199:faint/base 1:-/default
+ 21: 199:faint/base 1:-/default
+ 22: 199:faint/base 1:-/default
+ 23: 199:faint/base 1:-/default
+ 24: 199:faint/base 1:-/default
+ 25: 199:faint/base 1:-/default
+ 26: 199:faint/base 1:-/default
+ 27: 199:faint/base 1:-/default
+ 28: 199:faint/base 1:-/default
+ 29: 199:faint/base 1:-/default
+ 30: 199:faint/base 1:-/default
+ 31: 199:faint/base 1:-/default
+ 32: 199:faint/base 1:-/default
+ 33: 199:faint/base 1:-/default
+ 34: 199:faint/base 1:-/default
+ 35: 199:faint/base 1:-/default
+ 36: 199:faint/base 1:-/default
+ 37: 199:faint/base 1:-/default
+ 38: 199:faint/base 1:-/default
+ 39: 199:faint/base 1:-/default
+ 40: 199:faint/base 1:-/default
+ 41: 199:faint/base 1:-/default
+ 42: 199:faint/base 1:-/default
+ 43: 199:faint/base 1:-/default
+ 44: 199:faint/base 1:-/default
+ 45: 199:faint/base 1:-/default
+ 46: 199:faint/base 1:-/default
+ 47: 199:faint/base 1:-/default
+ 48: 199:faint/base 1:-/default
+ 49: 11:secondary/surface+b 10:text/surface+b 163:mode_pending/surface 11:muted/surface 5:accent/surface+b

@@ -1,0 +1,49 @@
+ undo history  src/render/statusline.rs                              4 changes  
+────────────────────────────────────────────────────────────────────────────────
+  ◆    #4  here · just now          - "}↵"                             line 21  
+▌ ○    #3  1 undo · 2 min ago       + "/// The total.↵"                line 14  
+  │ ○  #2  side branch · 5 min ago  + "// two↵"                        line 14  
+  ○    #1  2 undos · 10 min ago     + "// one"                         line 13  
+                                                                                
+─ what restoring #3 changes ────────────────────────────────────────────────────
+    20        }                                                                 
+    21  + }                                                                     
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+   UNDO     enter restore   j k move   q close                                  
+
+  0: 15:text/base+b 11:muted/base 43:text/base 11:muted/base
+  1: 80:guide/base
+  2: 7:text/base+b 4:muted/base 5:text/base+b 20:muted/base 2:diff_del/base+b 33:text/base 9:muted/base
+  3: 2:accent/raised 5:secondary/raised 4:muted/raised 7:secondary/raised 18:muted/raised 2:diff_add/raised+b 33:text/raised 9:muted/raised
+  4: 7:secondary/base 4:muted/base 12:secondary/base 13:muted/base 2:diff_add/base+b 33:text/base 9:muted/base
+  5: 7:secondary/base 4:muted/base 8:secondary/base 17:muted/base 2:diff_add/base+b 33:text/base 9:muted/base
+  6: 80:-/base
+  7: 2:guide/base 26:muted/base 52:guide/base
+  8: 14:muted/base 66:secondary/base
+  9: 8:muted/diff_add_bg 2:diff_add/diff_add_bg+b 70:text/diff_add_bg
+ 10: 80:-/base
+ 11: 80:-/base
+ 12: 80:-/base
+ 13: 80:-/base
+ 14: 80:-/base
+ 15: 80:-/base
+ 16: 80:-/base
+ 17: 80:-/base
+ 18: 80:-/base
+ 19: 80:-/base
+ 20: 80:-/base
+ 21: 80:-/base
+ 22: 80:-/base
+ 23: 12:secondary/surface+b 6:text/surface+b 10:muted/surface 4:text/surface+b 7:muted/surface 2:text/surface+b 39:muted/surface

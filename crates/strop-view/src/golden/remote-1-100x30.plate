@@ -1,0 +1,61 @@
+ remote host                                                                                     2  
+ ❯ build.example▏                                                                                   
+────────────────────────────────────────────────────────────────────────────────────────────────────
+▌ Connect to ssh://build.example                                                                    
+  Add a host…                                                                                       
+                                                                                                    
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Uses your SSH config and keys. A new host asks before its key is trusted.                         
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+  REMOTE    enter connect   ↑↓ move   ctrl-c close   esc close                                      
+
+  0: 97:text/surface+b 3:muted/surface
+  1: 16:text/surface 84:accent/surface
+  2: 100:guide/surface
+  3: 2:accent/raised 11:text/raised 86:text/raised+b 1:-/surface
+  4: 100:text/surface
+  5: 100:-/surface
+  6: 100:guide/surface
+  7: 100:muted/surface
+  8: 100:-/surface
+  9: 100:-/surface
+ 10: 100:-/surface
+ 11: 100:-/surface
+ 12: 100:-/surface
+ 13: 100:-/surface
+ 14: 100:-/surface
+ 15: 100:-/surface
+ 16: 100:-/surface
+ 17: 100:-/surface
+ 18: 100:-/surface
+ 19: 100:-/surface
+ 20: 100:-/surface
+ 21: 100:-/surface
+ 22: 100:-/surface
+ 23: 100:-/surface
+ 24: 100:-/surface
+ 25: 100:-/surface
+ 26: 100:-/surface
+ 27: 100:-/surface
+ 28: 100:-/surface
+ 29: 10:on_accent/mode_insert+b 8:text/surface+b 10:muted/surface 3:text/surface+b 7:muted/surface 7:text/surface+b 8:muted/surface 4:text/surface+b 43:muted/surface

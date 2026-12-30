@@ -1,0 +1,49 @@
+   1  //! The modeline: one quiet row at the bottom edge.                       
+   2  //!                                                                       
+   3  //! Every width is a display cell, never a character.                     
+   4                                                                            
+   5  use std::path::Path;                                                      
+   6                                                                            
+   7  /// Gather the row.                                                       
+   8  pub struct Modeline {                                                     
+   9  │   chip: String,                                                         
+  10  │   dirty: bool,                                                          
+  11  │   line: usize,                                                          
+  12  }                                                                         
+  13                                                                            
+  14  impl Modeline {                                                           
+  15  │   fn gather(path: &Path, line: usize) -> Self {                         
+  16  │   │   let chip = format!(" {} ", "NORMAL");                             
+  17  │   │   // the filename must survive truncation                           
+  18  │   │   Self { chip, dirty: path.exists(), line }                         
+  19  │   }                                                                     
+  20  }                                                                         
+~                                                                               
+─ space g ──────────────────────────────────────────────────────────────────────
+  h  line history                                                               
+ PENDING   src/render/statusline.rs                    space g   2 lines   2:1  
+
+  0: 6:muted/base 51:muted/selection+i 22:-/base 1:-/default
+  1: 1:-/cursorline 4:on_accent/accent+b 1:-/cursorline 3:muted/selection+i 70:-/cursorline 1:-/default
+  2: 6:muted/base 73:syn_comment/base+i 1:-/default
+  3: 79:muted/base 1:-/default
+  4: 6:muted/base 4:syn_keyword/base 3:syn_type/base 2:syn_punctuation/base 4:text/base 2:syn_punctuation/base 4:syn_type/base 54:syn_punctuation/base 1:-/default
+  5: 79:muted/base 1:-/default
+  6: 6:muted/base 73:syn_comment/base+i 1:-/default
+  7: 6:muted/base 11:syn_keyword/base 9:text/base+b 53:syn_punctuation/base 1:-/default
+  8: 6:muted/base 4:guide/base 4:text/base 2:syn_punctuation/base 6:syn_type/base 57:syn_punctuation/base 1:-/default
+  9: 6:muted/base 4:guide/base 5:text/base 2:syn_punctuation/base 4:syn_type/base 58:syn_punctuation/base 1:-/default
+ 10: 6:muted/base 4:guide/base 4:text/base 2:syn_punctuation/base 5:syn_type/base 58:syn_punctuation/base 1:-/default
+ 11: 6:muted/base 73:syn_punctuation/base 1:-/default
+ 12: 79:muted/base 1:-/default
+ 13: 6:muted/base 5:syn_keyword/base 9:syn_type/base 59:syn_punctuation/base 1:-/default
+ 14: 6:muted/base 4:guide/base 3:syn_keyword/base 6:text/base+b 1:syn_punctuation/base 4:text/base 2:syn_punctuation/base 1:syn_operator/base 4:syn_type/base 2:syn_punctuation/base 4:text/base 2:syn_punctuation/base 5:syn_type/base 2:syn_punctuation/base 3:syn_operator/base 5:syn_type/base 25:syn_punctuation/base 1:-/default
+ 15: 6:muted/base 8:guide/base 4:syn_keyword/base 5:text/base 2:syn_operator/base 6:text/base 2:syn_punctuation/base 6:syn_string/base 2:syn_punctuation/base 8:syn_string/base 30:syn_punctuation/base 1:-/default
+ 16: 6:muted/base 8:guide/base 65:syn_comment/base+i 1:-/default
+ 17: 6:muted/base 8:guide/base 5:text/base 2:syn_punctuation/base 4:text/base 2:syn_punctuation/base 5:text/base 2:syn_punctuation/base 4:text/base 1:syn_punctuation/base 6:text/base 4:syn_punctuation/base 5:text/base 25:syn_punctuation/base 1:-/default
+ 18: 6:muted/base 4:guide/base 69:syn_punctuation/base 1:-/default
+ 19: 6:muted/base 73:syn_punctuation/base 1:-/default
+ 20: 79:faint/base 1:-/default
+ 21: 2:guide/surface 8:text/surface+b 70:guide/surface
+ 22: 5:text/surface+b 75:secondary/surface
+ 23: 10:on_accent/mode_pending+b 12:muted/surface 43:text/surface+b 10:secondary/surface 5:accent/surface+b

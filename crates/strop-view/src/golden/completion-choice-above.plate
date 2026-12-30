@@ -1,0 +1,25 @@
+                                                
+                                                
+                                                
+                                                
+                                                
+    ─────────────────────────────────────────── 
+      push(value: T)                    method  
+    ▌ push_within_capacity(value: T)    method  
+    ────────────────────────────── 2 more rows  
+      fn push_within_capacity(&mut self,        
+      value: T) -> Result<(), T>                
+                                                
+
+  0: 48:-/default
+  1: 48:-/default
+  2: 48:-/default
+  3: 48:-/default
+  4: 48:-/default
+  5: 4:-/default 43:guide/surface 1:-/default
+  6: 4:-/default 4:text/surface+b 2:text/surface 37:muted/surface 1:-/default
+  7: 4:-/default 2:accent/raised 2:text/raised+b 18:text/raised 21:muted/raised 1:-/default
+  8: 4:-/default 31:guide/surface 12:muted/surface 1:-/default
+  9: 4:-/default 5:syn_keyword/surface 38:secondary/surface 1:-/default
+ 10: 4:-/default 43:secondary/surface 1:-/default
+ 11: 48:-/default

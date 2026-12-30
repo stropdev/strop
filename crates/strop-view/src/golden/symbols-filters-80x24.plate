@@ -1,0 +1,49 @@
+ symbols                                                                     3  
+ ❯ ▏                                                                            
+kind:fn language:rust path:src/ glob:"**/*.rs"                                  
+▌ struct  Modeline                                                          :8  
+  impl    impl Modeline                                                    :14  
+  meth    gather                                                           :15  
+                                                                                
+─ src/render/statusline.rs:8 ──────────────────────────────── Rust · 20 lines ──
+   3  //! Every width is a display cell, never a character.                     
+   4                                                                            
+   5  use std::path::Path;                                                      
+   6                                                                            
+   7  /// Gather the row.                                                       
+▌  8  pub struct Modeline {                                                     
+   9      chip: String,                                                         
+  10      dirty: bool,                                                          
+  11      line: usize,                                                          
+  12  }                                                                         
+  13                                                                            
+  14  impl Modeline {                                                           
+  15      fn gather(path: &Path, line: usize) -> Self {                         
+  16          let chip = format!(" {} ", "NORMAL");                             
+  17          // the filename must survive truncation                           
+ SYMBOLS    enter open   alt-v right   alt-s below   ^c close   esc close       
+
+  0: 77:text/surface+b 3:muted/surface
+  1: 3:text/surface 77:accent/surface
+  2: 80:muted/surface
+  3: 2:accent/raised 8:syn_type/raised 66:text/raised 3:secondary/raised 1:-/surface
+  4: 10:syn_type/surface 65:text/surface 5:secondary/surface
+  5: 10:syn_function/surface 65:text/surface 5:secondary/surface
+  6: 80:-/surface
+  7: 2:guide/surface 11:secondary/surface 13:text/surface+b 3:secondary/surface 33:guide/surface 16:muted/surface 2:guide/surface
+  8: 6:muted/surface 74:syn_comment/surface+i
+  9: 80:muted/surface
+ 10: 6:muted/surface 4:syn_keyword/surface 3:syn_type/surface 2:syn_punctuation/surface 4:text/surface 2:syn_punctuation/surface 4:syn_type/surface 55:syn_punctuation/surface
+ 11: 80:muted/surface
+ 12: 6:muted/surface 74:syn_comment/surface+i
+ 13: 3:accent/raised 3:text/raised+b 11:syn_keyword/raised 9:text/raised+b 1:syn_punctuation/raised 53:-/surface
+ 14: 10:muted/surface 4:text/surface 2:syn_punctuation/surface 6:syn_type/surface 58:syn_punctuation/surface
+ 15: 10:muted/surface 5:text/surface 2:syn_punctuation/surface 4:syn_type/surface 59:syn_punctuation/surface
+ 16: 10:muted/surface 4:text/surface 2:syn_punctuation/surface 5:syn_type/surface 59:syn_punctuation/surface
+ 17: 6:muted/surface 74:syn_punctuation/surface
+ 18: 80:muted/surface
+ 19: 6:muted/surface 5:syn_keyword/surface 9:syn_type/surface 60:syn_punctuation/surface
+ 20: 10:muted/surface 3:syn_keyword/surface 6:text/surface+b 1:syn_punctuation/surface 4:text/surface 2:syn_punctuation/surface 1:syn_operator/surface 4:syn_type/surface 2:syn_punctuation/surface 4:text/surface 2:syn_punctuation/surface 5:syn_type/surface 2:syn_punctuation/surface 3:syn_operator/surface 5:syn_type/surface 26:syn_punctuation/surface
+ 21: 14:muted/surface 4:syn_keyword/surface 5:text/surface 2:syn_operator/surface 6:text/surface 2:syn_punctuation/surface 6:syn_string/surface 2:syn_punctuation/surface 8:syn_string/surface 31:syn_punctuation/surface
+ 22: 14:muted/surface 66:syn_comment/surface+i
+ 23: 10:on_accent/mode_insert+b 8:text/surface+b 7:muted/surface 6:text/surface+b 8:muted/surface 6:text/surface+b 8:muted/surface 3:text/surface+b 8:muted/surface 4:text/surface+b 12:muted/surface

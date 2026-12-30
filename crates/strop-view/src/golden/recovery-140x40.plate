@@ -1,0 +1,81 @@
+   1  //! The modeline: one quiet row at the bottom edge.                                                                                   
+   2  //!                                                                                                                                   
+   3  //! Every width is a display cell, never a character.                                                                                 
+   4                                                                                                                                        
+   5  use std::path::Path;                                                                                                                  
+   6                                                                                                                                        
+   7  /// Gather the row.                                                                                                                   
+   8  pub struct Modeline {                                                                                                                 
+   9  │   chip: String,                                                                                                                     
+  10  │   dirty: bool,                          recovery draft                                                                              
+  11  │   line: usize,                           src/render/statusline.rs                                                                   
+  12  }                                          saved just now                                                                             
+  13                                             lines vs file: +1 -20                                                                      
+  14  impl Modeline {                            ▲ the file changed on disk since the draft                                                 
+  15  │   fn gather(path: &Path, line: usize) -                                                                                             
+  16  │   │   let chip = format!(" {} ", "NORMA   r   recover the draft into this buffer                                                    
+  17  │   │   // the filename must survive trun   o   open the file read-only                                                               
+  18  │   │   Self { chip, dirty: path.exists()   d   delete the draft                                                                      
+  19  │   }                                       e esc   edit anyway                                                                       
+  20  }                                                                                                                                     
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+  NORMAL   src/render/statusline.rs                                                                                                    1:1  
+
+  0: 1:-/cursorline 4:on_accent/accent+b 134:syn_comment/cursorline+i 1:-/default
+  1: 6:muted/base 133:syn_comment/base+i 1:-/default
+  2: 6:muted/base 133:syn_comment/base+i 1:-/default
+  3: 139:muted/base 1:-/default
+  4: 6:muted/base 4:syn_keyword/base 3:syn_type/base 2:syn_punctuation/base 4:text/base 2:syn_punctuation/base 4:syn_type/base 114:syn_punctuation/base 1:-/default
+  5: 139:muted/base 1:-/default
+  6: 6:muted/base 133:syn_comment/base+i 1:-/default
+  7: 6:muted/base 11:syn_keyword/base 9:text/base+b 113:syn_punctuation/base 1:-/default
+  8: 6:muted/base 4:guide/base 4:text/base 2:syn_punctuation/base 6:syn_type/base 117:syn_punctuation/base 1:-/default
+  9: 6:muted/base 4:guide/base 5:text/base 2:syn_punctuation/base 4:syn_type/base 26:syn_punctuation/base 46:text/surface+b 46:-/base 1:-/default
+ 10: 6:muted/base 4:guide/base 4:text/base 2:syn_punctuation/base 5:syn_type/base 26:syn_punctuation/base 13:secondary/surface 33:text/surface+b 46:-/base 1:-/default
+ 11: 6:muted/base 41:syn_punctuation/base 46:secondary/surface 46:-/base 1:-/default
+ 12: 47:muted/base 17:secondary/surface 3:diff_add/surface 26:diff_del/surface 46:-/base 1:-/default
+ 13: 6:muted/base 5:syn_keyword/base 9:syn_type/base 27:syn_punctuation/base 46:mode_pending/surface 46:-/base 1:-/default
+ 14: 6:muted/base 4:guide/base 3:syn_keyword/base 6:text/base+b 1:syn_punctuation/base 4:text/base 2:syn_punctuation/base 1:syn_operator/base 4:syn_type/base 2:syn_punctuation/base 4:text/base 2:syn_punctuation/base 5:syn_type/base 2:syn_punctuation/base 1:syn_operator/base 46:-/surface 46:-/base 1:-/default
+ 15: 6:muted/base 8:guide/base 4:syn_keyword/base 5:text/base 2:syn_operator/base 6:text/base 2:syn_punctuation/base 6:syn_string/base 2:syn_punctuation/base 6:syn_string/base 2:-/surface 3:text/raised+b 41:text/surface 46:-/base 1:-/default
+ 16: 6:muted/base 8:guide/base 33:syn_comment/base+i 2:-/surface 3:text/raised+b 41:text/surface 46:-/base 1:-/default
+ 17: 6:muted/base 8:guide/base 5:text/base 2:syn_punctuation/base 4:text/base 2:syn_punctuation/base 5:text/base 2:syn_punctuation/base 4:text/base 1:syn_punctuation/base 6:text/base 2:syn_punctuation/base 2:-/surface 3:text/raised+b 41:text/surface 46:-/base 1:-/default
+ 18: 6:muted/base 4:guide/base 37:syn_punctuation/base 2:-/surface 7:text/raised+b 37:text/surface 46:-/base 1:-/default
+ 19: 6:muted/base 41:syn_punctuation/base 46:-/surface 46:-/base 1:-/default
+ 20: 139:faint/base 1:-/default
+ 21: 139:faint/base 1:-/default
+ 22: 139:faint/base 1:-/default
+ 23: 139:faint/base 1:-/default
+ 24: 139:faint/base 1:-/default
+ 25: 139:faint/base 1:-/default
+ 26: 139:faint/base 1:-/default
+ 27: 139:faint/base 1:-/default
+ 28: 139:faint/base 1:-/default
+ 29: 139:faint/base 1:-/default
+ 30: 139:faint/base 1:-/default
+ 31: 139:faint/base 1:-/default
+ 32: 139:faint/base 1:-/default
+ 33: 139:faint/base 1:-/default
+ 34: 139:faint/base 1:-/default
+ 35: 139:faint/base 1:-/default
+ 36: 139:faint/base 1:-/default
+ 37: 139:faint/base 1:-/default
+ 38: 139:faint/base 1:-/default
+ 39: 11:secondary/surface+b 11:muted/surface 113:text/surface+b 5:accent/surface+b

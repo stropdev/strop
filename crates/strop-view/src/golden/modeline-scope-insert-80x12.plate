@@ -1,0 +1,25 @@
+   1  //! The modeline's width plan.                                           ▐
+   2  pub(super) struct Modeline {                                             ▐
+   3  │   chip: String,                                                        ▐
+   4  }                                                                         
+   5                                                                            
+   6  impl Modeline {                                                           
+   7  │ ╭ pub(super) fn fit(&self, cells: usize) -> usize {                     
+   8  │ │     let sizes = self.sizes();                                         
+   9  │ │     cells.min(sizes)                                                  
+  10  │ │     let more = 1;                                                     
+  11  │ ╰ }                                                                     
+  INSERT   layout.rs ●  impl Modeline › fit                               10:22 
+
+  0: 6:muted/base 73:syn_comment/base+i 1:scrollbar/base
+  1: 6:muted/base 3:syn_keyword/base 1:syn_punctuation/base 5:syn_keyword/base 2:syn_punctuation/base 7:syn_keyword/base 9:text/base+b 46:syn_punctuation/base 1:scrollbar/base
+  2: 6:muted/base 4:guide/base 4:text/base 2:syn_punctuation/base 6:syn_type/base 57:syn_punctuation/base 1:scrollbar/base
+  3: 6:muted/base 73:syn_punctuation/base 1:-/default
+  4: 79:muted/base 1:-/default
+  5: 6:muted/base 5:syn_keyword/base 9:syn_type/base 59:syn_punctuation/base 1:-/default
+  6: 6:muted/base 2:guide/base 2:accent/base 3:syn_keyword/base 1:syn_punctuation/base 5:syn_keyword/base 2:syn_punctuation/base 3:syn_keyword/base 3:text/base+b 1:syn_punctuation/base 1:syn_operator/base 4:text/base 2:syn_punctuation/base 5:text/base 2:syn_punctuation/base 5:syn_type/base 2:syn_punctuation/base 3:syn_operator/base 6:syn_type/base 21:syn_punctuation/base 1:-/default
+  7: 6:muted/base 2:guide/base 6:accent/base 4:syn_keyword/base 6:text/base 2:syn_operator/base 4:text/base 1:syn_punctuation/base 5:text/base 43:syn_punctuation/base 1:-/default
+  8: 6:muted/base 2:guide/base 6:accent/base 5:text/base 1:syn_punctuation/base 3:text/base 1:syn_punctuation/base 5:text/base 50:syn_punctuation/base 1:-/default
+  9: 1:-/cursorline 4:on_accent/accent+b 3:guide/cursorline 6:accent/cursorline 4:syn_keyword/cursorline 5:text/cursorline 2:syn_operator/cursorline 1:syn_number/cursorline 53:syn_punctuation/cursorline 1:-/default
+ 10: 6:muted/base 2:guide/base 2:accent/base 69:syn_punctuation/base 1:-/default
+ 11: 10:on_accent/mode_insert+b 11:text/surface+b 3:mode_pending/surface 16:muted/surface 34:secondary/surface 6:accent/surface+b

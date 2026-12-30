@@ -1,0 +1,61 @@
+ jumps                                                                                           6  
+ ❯ ▏                                                                                                
+language:rust path:src/ glob:"**/*.rs" case:sensitive                                               
+  2 ahead  remote.md:5           docs/        The modeline names the fixed root.                    
+  1 ahead  remote.md:3           docs/        The modeline identifies the endpoint.                 
+  here     remote.md:1           docs/        # Remote                                              
+▌ 1 back   statusline.rs:14      src/render/  impl Modeline {                                       
+  2 back   statusline.rs:8       src/render/  pub struct Modeline {                                 
+  3 back   statusline.rs:1       src/render/  //! The modeline: one quiet row at the bottom edge.   
+                                                                                                    
+─ src/render/statusline.rs:14 ─────────────────────────────────────────────────── Rust · 20 lines ──
+   8  pub struct Modeline {                                                                         
+   9      chip: String,                                                                             
+  10      dirty: bool,                                                                              
+  11      line: usize,                                                                              
+  12  }                                                                                             
+  13                                                                                                
+▌ 14  impl Modeline {                                                                               
+  15      fn gather(path: &Path, line: usize) -> Self {                                             
+  16          let chip = format!(" {} ", "NORMAL");                                                 
+  17          // the filename must survive truncation                                               
+  18          Self { chip, dirty: path.exists(), line }                                             
+  19      }                                                                                         
+  20  }                                                                                             
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+  JUMPS     enter open   alt-v right   alt-s below   ↑↓ move   ^space filters   ^c close   esc close
+
+  0: 97:text/surface+b 3:muted/surface
+  1: 3:text/surface 97:accent/surface
+  2: 100:muted/surface
+  3: 11:secondary/surface 9:text/surface 80:secondary/surface
+  4: 11:secondary/surface 9:text/surface 80:secondary/surface
+  5: 11:secondary/surface 9:text/surface 80:secondary/surface
+  6: 2:accent/raised 9:secondary/raised 13:text/raised 75:secondary/raised 1:-/surface
+  7: 11:secondary/surface 13:text/surface 76:secondary/surface
+  8: 11:secondary/surface 13:text/surface 76:secondary/surface
+  9: 100:-/surface
+ 10: 2:guide/surface 11:secondary/surface 13:text/surface+b 4:secondary/surface 52:guide/surface 16:muted/surface 2:guide/surface
+ 11: 6:muted/surface 11:syn_keyword/surface 9:text/surface+b 74:syn_punctuation/surface
+ 12: 10:muted/surface 4:text/surface 2:syn_punctuation/surface 6:syn_type/surface 78:syn_punctuation/surface
+ 13: 10:muted/surface 5:text/surface 2:syn_punctuation/surface 4:syn_type/surface 79:syn_punctuation/surface
+ 14: 10:muted/surface 4:text/surface 2:syn_punctuation/surface 5:syn_type/surface 79:syn_punctuation/surface
+ 15: 6:muted/surface 94:syn_punctuation/surface
+ 16: 100:muted/surface
+ 17: 2:accent/raised 4:text/raised+b 5:syn_keyword/raised 9:syn_type/raised 1:syn_punctuation/raised 79:-/surface
+ 18: 10:muted/surface 3:syn_keyword/surface 6:text/surface+b 1:syn_punctuation/surface 4:text/surface 2:syn_punctuation/surface 1:syn_operator/surface 4:syn_type/surface 2:syn_punctuation/surface 4:text/surface 2:syn_punctuation/surface 5:syn_type/surface 2:syn_punctuation/surface 3:syn_operator/surface 5:syn_type/surface 46:syn_punctuation/surface
+ 19: 14:muted/surface 4:syn_keyword/surface 5:text/surface 2:syn_operator/surface 6:text/surface 2:syn_punctuation/surface 6:syn_string/surface 2:syn_punctuation/surface 8:syn_string/surface 51:syn_punctuation/surface
+ 20: 14:muted/surface 86:syn_comment/surface+i
+ 21: 14:muted/surface 5:text/surface 2:syn_punctuation/surface 4:text/surface 2:syn_punctuation/surface 5:text/surface 2:syn_punctuation/surface 4:text/surface 1:syn_punctuation/surface 6:text/surface 4:syn_punctuation/surface 5:text/surface 46:syn_punctuation/surface
+ 22: 10:muted/surface 90:syn_punctuation/surface
+ 23: 6:muted/surface 94:syn_punctuation/surface
+ 24: 100:-/surface
+ 25: 100:-/surface
+ 26: 100:-/surface
+ 27: 100:-/surface
+ 28: 100:-/surface
+ 29: 10:on_accent/mode_insert+b 8:text/surface+b 7:muted/surface 6:text/surface+b 8:muted/surface 6:text/surface+b 8:muted/surface 3:text/surface+b 7:muted/surface 7:text/surface+b 10:muted/surface 3:text/surface+b 8:muted/surface 4:text/surface+b 5:muted/surface

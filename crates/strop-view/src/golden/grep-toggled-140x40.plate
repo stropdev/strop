@@ -1,0 +1,81 @@
+ search                                                                                                                    2 hits · 1 file  
+ ❯ Find render▏                                                                                                                 Aa  .*  \b  
+ src/render/mod.rs ────────────────────────────────────────────────────── 2  │ src/render/mod.rs:4                             hit 1 of 2   
+▌    4  pub fn render() {                                                    │   1  //! Rendering root.                                     
+     5      statusline::render();                                            │   2  pub mod statusline;                                     
+                                                                             │   3                                                          
+                                                                             │▌  4  pub fn render() {                                       
+                                                                             │   5      statusline::render();                               
+                                                                             │   6  }                                                       
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+  SEARCH    enter open   alt-v right   alt-s below   ^t replace   ^x toggle hit   ^d toggle file   ^o collect   ^c close   esc close        
+
+  0: 123:text/surface+b 17:muted/surface
+  1: 3:accent/raised+b 11:text/raised 114:accent/raised 2:text/pair+b 6:muted/raised 2:text/pair+b 2:-/raised
+  2: 12:secondary/surface 7:text/surface+b 55:faint/surface 3:secondary/surface 2:guide/surface 11:secondary/surface 6:text/surface+b 31:secondary/surface 13:muted/surface
+  3: 5:accent/raised 3:secondary/raised 7:text/raised 6:text/raised+b 55:text/raised 5:guide/surface 3:muted/surface 56:syn_comment/surface+i
+  4: 12:secondary/surface 12:text/surface 6:text/surface+b 47:text/surface 4:guide/surface 3:muted/surface 8:syn_keyword/surface 10:syn_type/surface 38:syn_punctuation/surface
+  5: 81:guide/surface 59:muted/surface
+  6: 78:guide/surface 3:accent/raised 3:text/raised+b 7:syn_keyword/raised 6:text/raised+b 4:syn_punctuation/raised 39:-/surface
+  7: 81:guide/surface 7:muted/surface 10:syn_type/surface 2:syn_punctuation/surface 6:text/surface 34:syn_punctuation/surface
+  8: 81:guide/surface 3:muted/surface 56:syn_punctuation/surface
+  9: 140:guide/surface
+ 10: 140:guide/surface
+ 11: 140:guide/surface
+ 12: 140:guide/surface
+ 13: 140:guide/surface
+ 14: 140:guide/surface
+ 15: 140:guide/surface
+ 16: 140:guide/surface
+ 17: 140:guide/surface
+ 18: 140:guide/surface
+ 19: 140:guide/surface
+ 20: 140:guide/surface
+ 21: 140:guide/surface
+ 22: 140:guide/surface
+ 23: 140:guide/surface
+ 24: 140:guide/surface
+ 25: 140:guide/surface
+ 26: 140:guide/surface
+ 27: 140:guide/surface
+ 28: 140:guide/surface
+ 29: 140:guide/surface
+ 30: 140:guide/surface
+ 31: 140:guide/surface
+ 32: 140:guide/surface
+ 33: 140:guide/surface
+ 34: 140:guide/surface
+ 35: 140:guide/surface
+ 36: 140:guide/surface
+ 37: 140:guide/surface
+ 38: 140:guide/surface
+ 39: 10:on_accent/mode_insert+b 8:text/surface+b 7:muted/surface 6:text/surface+b 8:muted/surface 6:text/surface+b 8:muted/surface 3:text/surface+b 10:muted/surface 3:text/surface+b 13:muted/surface 3:text/surface+b 14:muted/surface 3:text/surface+b 10:muted/surface 3:text/surface+b 8:muted/surface 4:text/surface+b 13:muted/surface

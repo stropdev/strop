@@ -1,0 +1,25 @@
+ 1 file_…  2  3 ●  4  5  6  7  8  9  10  11 ›   
+   1  x                                         
+~                                               
+~                                               
+~                                               
+~                                               
+~                                               
+~                                               
+~                                               
+~                                               
+~                                               
+  NORMAL   file_1.rs                       1:1  
+
+  0: 3:text/base 7:accent/base+b 6:muted/surface 3:mode_pending/surface 25:muted/surface 4:faint/surface
+  1: 1:-/cursorline 4:on_accent/accent+b 1:-/cursorline 1:text/flash 40:-/cursorline 1:-/default
+  2: 47:faint/base 1:-/default
+  3: 47:faint/base 1:-/default
+  4: 47:faint/base 1:-/default
+  5: 47:faint/base 1:-/default
+  6: 47:faint/base 1:-/default
+  7: 47:faint/base 1:-/default
+  8: 47:faint/base 1:-/default
+  9: 47:faint/base 1:-/default
+ 10: 47:faint/base 1:-/default
+ 11: 11:secondary/surface+b 32:text/surface+b 5:accent/surface+b

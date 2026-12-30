@@ -338,7 +338,8 @@ fn accent_roles_are_closed() {
 fn only_here_is_accented() {
     for id in ThemeId::ALL {
         let root = crate::golden_tests::workspace();
-        let mut editor = crate::golden_tests::editor(&root, id);
+        let mut editor = crate::golden_tests::editor(&root);
+        editor.set_theme(id);
         editor.feed_text(":tab split<cr>:vsplit<cr>/line<cr>");
         editor.wait_analysis();
         let accent = crate::style::color(id.palette().accent);

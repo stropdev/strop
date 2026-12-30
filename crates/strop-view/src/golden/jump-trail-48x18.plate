@@ -1,0 +1,37 @@
+ jumps                                       6  
+ ❯ ▏                                            
+language:rust path:src/ glob:"**/*.rs" case:sens
+  2 ahead  remote.md:5           docs/          
+  1 ahead  remote.md:3           docs/          
+  here     remote.md:1           docs/         ▐
+▌ 1 back   statusline.rs:14      src/render/    
+  2 back   statusline.rs:8       src/render/    
+─ …c/render/statusline.rs:14  Rust · 20 lines ──
+  12  }                                         
+  13                                            
+▌ 14  impl Modeline {                           
+  15      fn gather(path: &Path, line: usize) ->
+  16          let chip = format!(" {} ", "NORMAL
+  17          // the filename must survive trunc
+  18          Self { chip, dirty: path.exists(),
+  19      }                                     
+  JUMPS     enter open   ^c close   esc close   
+
+  0: 45:text/surface+b 3:muted/surface
+  1: 3:text/surface 45:accent/surface
+  2: 48:muted/surface
+  3: 11:secondary/surface 9:text/surface 28:secondary/surface
+  4: 11:secondary/surface 9:text/surface 28:secondary/surface
+  5: 11:secondary/surface 9:text/surface 27:secondary/surface 1:scrollbar/surface
+  6: 2:accent/raised 9:secondary/raised 13:text/raised 23:secondary/raised 1:-/surface
+  7: 11:secondary/surface 13:text/surface 24:secondary/surface
+  8: 2:guide/surface 10:secondary/surface 13:text/surface+b 5:secondary/surface 16:muted/surface 2:guide/surface
+  9: 6:muted/surface 42:syn_punctuation/surface
+ 10: 48:muted/surface
+ 11: 2:accent/raised 4:text/raised+b 5:syn_keyword/raised 9:syn_type/raised 1:syn_punctuation/raised 27:-/surface
+ 12: 10:muted/surface 3:syn_keyword/surface 6:text/surface+b 1:syn_punctuation/surface 4:text/surface 2:syn_punctuation/surface 1:syn_operator/surface 4:syn_type/surface 2:syn_punctuation/surface 4:text/surface 2:syn_punctuation/surface 5:syn_type/surface 2:syn_punctuation/surface 2:syn_operator/surface
+ 13: 14:muted/surface 4:syn_keyword/surface 5:text/surface 2:syn_operator/surface 6:text/surface 2:syn_punctuation/surface 6:syn_string/surface 2:syn_punctuation/surface 7:syn_string/surface
+ 14: 14:muted/surface 34:syn_comment/surface+i
+ 15: 14:muted/surface 5:text/surface 2:syn_punctuation/surface 4:text/surface 2:syn_punctuation/surface 5:text/surface 2:syn_punctuation/surface 4:text/surface 1:syn_punctuation/surface 6:text/surface 3:syn_punctuation/surface
+ 16: 10:muted/surface 38:syn_punctuation/surface
+ 17: 10:on_accent/mode_insert+b 8:text/surface+b 7:muted/surface 3:text/surface+b 8:muted/surface 4:text/surface+b 8:muted/surface

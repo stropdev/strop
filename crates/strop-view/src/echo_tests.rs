@@ -24,8 +24,12 @@ fn golden_retained_action_beside_the_message() {
     let mut editor = crate::test_editor(Buffer::from_text("scratch\n"));
     editor.fixture_feedback_info("Remote connection restored");
     for columns in [36, 80] {
-        let grid = grid(&mut editor, columns, 6);
-        crate::golden::assert_golden(&format!("echo-action-copper-{columns}x6"), &grid);
+        crate::golden_tests::plate(
+            "echo-action",
+            &mut editor,
+            &mut crate::golden_tests::settle_analysis(),
+            (columns, 6),
+        );
     }
 }
 

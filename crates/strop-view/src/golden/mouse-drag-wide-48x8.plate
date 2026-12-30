@@ -1,0 +1,17 @@
+   1  let 名前 = "山田太郎";                    
+   2  let age = 42;                             
+~                                               
+~                                               
+~                                               
+~                                               
+~                                               
+  VISUAL   [scratch]                       1:18 
+
+  0: 1:-/cursorline 4:on_accent/accent+b 6:text/cursorline 1:-/default 1:text/selection 1:-/default 5:text/selection 1:-/default 1:text/selection 1:-/default 1:text/cursorline 1:-/default 1:text/cursorline 1:-/default 21:text/cursorline 1:-/default
+  1: 6:muted/base 41:text/base 1:-/default
+  2: 47:faint/base 1:-/default
+  3: 47:faint/base 1:-/default
+  4: 47:faint/base 1:-/default
+  5: 47:faint/base 1:-/default
+  6: 47:faint/base 1:-/default
+  7: 10:on_accent/mode_visual+b 33:text/surface+b 5:accent/surface+b

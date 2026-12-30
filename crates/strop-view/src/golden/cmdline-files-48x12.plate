@@ -1,0 +1,25 @@
+   5  │   chip: String,                         
+   6  │   dirty: bool,                          
+   7  │   line: usize,                          
+   8  }                                        ▐
+   9                                           ▐
+  10  impl Modeline {                          ▐
+  11  │   fn src/                       1/3 ) -▐
+  12  │   │  ▌ render/                      RMA▐
+  13  │   │    remote.rs                    s()▐
+  14  │   }    replay.rs                       ▐
+  15          tab  next                         
+ COMMAND    :e src/render/▏   :e[dit][!] [file] 
+
+  0: 6:muted/base 4:guide/base 4:text/base 2:syn_punctuation/base 6:syn_type/base 25:syn_punctuation/base 1:-/default
+  1: 6:muted/base 4:guide/base 5:text/base 2:syn_punctuation/base 4:syn_type/base 26:syn_punctuation/base 1:-/default
+  2: 6:muted/base 4:guide/base 4:text/base 2:syn_punctuation/base 5:syn_type/base 26:syn_punctuation/base 1:-/default
+  3: 6:muted/base 41:syn_punctuation/base 1:scrollbar/base
+  4: 47:muted/base 1:scrollbar/base
+  5: 6:muted/base 5:syn_keyword/base 9:syn_type/base 27:syn_punctuation/base 1:scrollbar/base
+  6: 6:muted/base 4:guide/base 2:syn_keyword/base 28:text/surface+b 4:muted/surface 2:syn_punctuation/base 1:syn_operator/base 1:scrollbar/base
+  7: 6:muted/base 6:guide/base 1:-/surface 2:accent/raised 2:text/raised+b 26:text/raised 1:-/surface 3:syn_string/base 1:scrollbar/base
+  8: 6:muted/base 6:guide/base 5:text/surface+b 27:text/surface 1:text/base 2:syn_punctuation/base 1:scrollbar/base
+  9: 6:muted/base 4:guide/base 2:syn_punctuation/base 5:text/surface+b 27:text/surface 4:scrollbar/base
+ 10: 12:accent/cursorline 1:-/surface 5:text/raised+b 26:muted/surface 3:-/cursorline 1:-/default
+ 11: 10:on_accent/mode_insert+b 16:text/surface 4:accent/surface 18:muted/surface

@@ -1,0 +1,81 @@
+  docs/  5 items                                                                                                                            
+   1  guide/                           now                                                                                                  
+▌  2  notes.txt                     6  now                                                                                                  
+   3  notes-copy.txt                6  now   copy of notes.txt                                                                              
+   4  remote-notes.md              84  now   was remote.md                                                                                  
+   5  new/                                   new                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+ › 4 changes waiting: 1 new, 1 rename, 1 copy, 1 trash                                                       :w review them   :e! drop them 
+  FOLDER    enter open   - up   o new   cw rename   dd trash   g. dotfiles                                                                  
+
+  0: 9:text/base+b 131:muted/base
+  1: 6:muted/base 33:secondary/base+b 100:muted/base 1:-/default
+  2: 3:accent/cursorline+b 3:accent/cursorline 30:text/cursorline+b 103:muted/cursorline 1:-/default
+  3: 6:muted/base 30:text/base 9:muted/base 94:diff_add/base 1:-/default
+  4: 6:muted/base 29:text/base 10:muted/base 94:diff_add/base 1:-/default
+  5: 6:muted/base 39:secondary/base+b 94:diff_add/base 1:-/default
+  6: 139:-/base 1:-/default
+  7: 139:-/base 1:-/default
+  8: 139:-/base 1:-/default
+  9: 139:-/base 1:-/default
+ 10: 139:-/base 1:-/default
+ 11: 139:-/base 1:-/default
+ 12: 139:-/base 1:-/default
+ 13: 139:-/base 1:-/default
+ 14: 139:-/base 1:-/default
+ 15: 139:-/base 1:-/default
+ 16: 139:-/base 1:-/default
+ 17: 139:-/base 1:-/default
+ 18: 139:-/base 1:-/default
+ 19: 139:-/base 1:-/default
+ 20: 139:-/base 1:-/default
+ 21: 139:-/base 1:-/default
+ 22: 139:-/base 1:-/default
+ 23: 139:-/base 1:-/default
+ 24: 139:-/base 1:-/default
+ 25: 139:-/base 1:-/default
+ 26: 139:-/base 1:-/default
+ 27: 139:-/base 1:-/default
+ 28: 139:-/base 1:-/default
+ 29: 139:-/base 1:-/default
+ 30: 139:-/base 1:-/default
+ 31: 139:-/base 1:-/default
+ 32: 139:-/base 1:-/default
+ 33: 139:-/base 1:-/default
+ 34: 139:-/base 1:-/default
+ 35: 139:-/base 1:-/default
+ 36: 139:-/base 1:-/default
+ 37: 139:-/base 1:-/default
+ 38: 3:text/surface+b 106:text/surface 3:text/surface+b 14:muted/surface 4:text/surface+b 10:muted/surface
+ 39: 12:secondary/surface+b 6:text/surface+b 7:muted/surface 2:text/surface+b 5:muted/surface 2:text/surface+b 6:muted/surface 3:text/surface+b 9:muted/surface 3:text/surface+b 8:muted/surface 3:text/surface+b 74:muted/surface

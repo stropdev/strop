@@ -1,0 +1,49 @@
+─ commit c1b9c8ba0e ────────────────────────────────── Ada Example · 1 week ago 
+  rename the doc, change the logo, add a token, and say in one long subject li… 
+                                                                                
+─ Files ──────────────────────────────────────────────────────── 3 files  +4 -2 
+▌ A …/editor/collections/tests/a_very_long_module_name_for_projection.rs  +1 -0 
+  M logo.bin                                                             binary 
+  M src/lib.rs                                                            +3 -2 
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+  NORMAL   git files [RO]                                       @c1b9c8ba  5:1  
+
+  0: 2:faint/base 7:muted/base 11:secondary/base+b 35:faint/base 24:secondary/base 1:-/default
+  1: 79:text/base+b 1:-/default
+  2: 79:-/base 1:-/default
+  3: 2:muted/base 6:text/base+b 57:muted/base 9:secondary/base 3:diff_add/base 2:diff_del/base 1:-/default
+  4: 2:accent/cursorline 2:diff_add/cursorline 27:secondary/cursorline 43:text/cursorline 3:diff_add/cursorline 2:diff_del/cursorline 1:-/default
+  5: 4:diff_change/base 69:text/base 6:muted/base 1:-/default
+  6: 4:diff_change/base 4:secondary/base 66:text/base 3:diff_add/base 2:diff_del/base 1:-/default
+  7: 79:faint/base 1:-/default
+  8: 79:faint/base 1:-/default
+  9: 79:faint/base 1:-/default
+ 10: 79:faint/base 1:-/default
+ 11: 79:faint/base 1:-/default
+ 12: 79:faint/base 1:-/default
+ 13: 79:faint/base 1:-/default
+ 14: 79:faint/base 1:-/default
+ 15: 79:faint/base 1:-/default
+ 16: 79:faint/base 1:-/default
+ 17: 79:faint/base 1:-/default
+ 18: 79:faint/base 1:-/default
+ 19: 79:faint/base 1:-/default
+ 20: 79:faint/base 1:-/default
+ 21: 79:faint/base 1:-/default
+ 22: 79:faint/base 1:-/default
+ 23: 11:secondary/surface+b 10:text/surface+b 43:mode_pending/surface 11:muted/surface 5:accent/surface+b

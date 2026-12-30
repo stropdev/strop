@@ -1,5 +1,5 @@
-//! 0100 §9's properties over painted frames: every block surface, both
-//! themes, every width from 20 to 200. Which row is a heading, a break or
+//! 0100 §9's properties over painted frames: every block surface, every
+//! theme, every width from 20 to 200. Which row is a heading, a break or
 //! a blank comes from the surfaces' typed rows, never from the glyphs;
 //! the frame is then checked against what those rows promise.
 use ratatui::backend::{Backend, TestBackend};
@@ -12,9 +12,9 @@ use crate::git_fixtures::{
 
 use super::golden_block_tests::{collection_workspace, history, open_commit_files};
 use super::golden_git_tests::{change, change_binary, keys};
-use super::golden_tests::THEMES;
 use super::style::Tokens;
 use crate::editor::{CollectionRow, DiffRow, Editor, FilesRow, StatusRow, Surface};
+use strop_core::theme::ThemeId;
 use strop_engine::view::geometry::Gutter;
 
 /// What a buffer line is, read from its surface's typed rows.
@@ -224,7 +224,7 @@ fn check(editor: &Editor, grid: &Buffer, accent_only_marks: bool, what: &str) {
 
 /// Every width from 20 to 200, both themes.
 fn sweep(name: &str, accent_only_marks: bool, scene: impl Fn() -> (tempfile::TempDir, Editor)) {
-    for theme in THEMES {
+    for theme in ThemeId::ALL {
         let (_root, mut editor) = scene();
         editor.set_theme(theme);
         for columns in 20..=200 {

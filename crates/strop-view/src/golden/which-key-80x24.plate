@@ -1,0 +1,49 @@
+   1  //! The modeline: one quiet row at the bottom edge.                       
+   2  //!                                                                       
+   3  //! Every width is a display cell, never a character.                     
+   4                                                                            
+   5  use std::path::Path;                                                      
+   6                                                                            
+   7  /// Gather the row.                                                       
+   8  pub struct Modeline {                                                     
+   9  │   chip: String,                                                         
+  10  │   dirty: bool,                                                          
+  11  │   line: usize,                                                          
+  12  }                                                                         
+  13                                                                            
+─ space ────────────────────────────────────────────────────────────────────────
+  Find                       Code                       Workspace               
+  f  file                    a  actions here            g  git …                
+  b  open buffer             k  hover docs              !  shell command        
+  /  text in project         d  diagnostics             o  remote host          
+  R  find and replace        m  selections …            w  window …             
+  e  this folder             u  undo tree               ?  every key            
+  s  symbol in file          =  format buffer                                   
+  S  symbol in project       |  pipe to shell                                   
+  j  jump list                                                                  
+ PENDING   src/render/statusline.rs                             space      1:1  
+
+  0: 1:-/cursorline 4:on_accent/accent+b 74:syn_comment/cursorline+i 1:-/default
+  1: 6:muted/base 73:syn_comment/base+i 1:-/default
+  2: 6:muted/base 73:syn_comment/base+i 1:-/default
+  3: 79:muted/base 1:-/default
+  4: 6:muted/base 4:syn_keyword/base 3:syn_type/base 2:syn_punctuation/base 4:text/base 2:syn_punctuation/base 4:syn_type/base 54:syn_punctuation/base 1:-/default
+  5: 79:muted/base 1:-/default
+  6: 6:muted/base 73:syn_comment/base+i 1:-/default
+  7: 6:muted/base 11:syn_keyword/base 9:text/base+b 53:syn_punctuation/base 1:-/default
+  8: 6:muted/base 4:guide/base 4:text/base 2:syn_punctuation/base 6:syn_type/base 57:syn_punctuation/base 1:-/default
+  9: 6:muted/base 4:guide/base 5:text/base 2:syn_punctuation/base 4:syn_type/base 58:syn_punctuation/base 1:-/default
+ 10: 6:muted/base 4:guide/base 4:text/base 2:syn_punctuation/base 5:syn_type/base 58:syn_punctuation/base 1:-/default
+ 11: 6:muted/base 73:syn_punctuation/base 1:-/default
+ 12: 79:muted/base 1:-/default
+ 13: 2:guide/surface 6:text/surface+b 72:guide/surface
+ 14: 80:muted/surface
+ 15: 5:text/surface+b 24:secondary/surface 3:text/surface+b 24:secondary/surface 3:text/surface+b 21:secondary/surface
+ 16: 5:text/surface+b 24:secondary/surface 3:text/surface+b 24:secondary/surface 3:text/surface+b 21:secondary/surface
+ 17: 5:text/surface+b 24:secondary/surface 3:text/surface+b 24:secondary/surface 3:text/surface+b 21:secondary/surface
+ 18: 5:text/surface+b 24:secondary/surface 3:text/surface+b 24:secondary/surface 3:text/surface+b 21:secondary/surface
+ 19: 5:text/surface+b 24:secondary/surface 3:text/surface+b 24:secondary/surface 3:text/surface+b 21:secondary/surface
+ 20: 5:text/surface+b 24:secondary/surface 3:text/surface+b 48:secondary/surface
+ 21: 5:text/surface+b 24:secondary/surface 3:text/surface+b 48:secondary/surface
+ 22: 5:text/surface+b 75:secondary/surface
+ 23: 10:on_accent/mode_pending+b 12:muted/surface 53:text/surface+b 5:accent/surface+b

@@ -1,0 +1,81 @@
+─ commit c1b9c8ba0e ──────────────────────────────────────────────────────── Ada Example · 1 week ago                   
+  rename the doc, change the logo, add a token, and say in one long subject line why every surface is a block now       
+                                                                                                                        
+─ Files ────────────────────────────────────────────────────────────────────────────── 3 files  +4 -2                   
+▌ A crates/strop-engine/src/editor/collections/tests/a_very_long_module_name_for_projection.rs  +1 -0                   
+  M logo.bin                                                                                   binary                   
+  M src/lib.rs                                                                                  +3 -2                   
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+  NORMAL   git files [RO]                                                                               @c1b9c8ba  5:1  
+
+  0: 2:faint/base 7:muted/base 11:secondary/base+b 57:faint/base 42:secondary/base 1:-/default
+  1: 119:text/base+b 1:-/default
+  2: 119:-/base 1:-/default
+  3: 2:muted/base 6:text/base+b 79:muted/base 9:secondary/base 3:diff_add/base 20:diff_del/base 1:-/default
+  4: 2:accent/cursorline 2:diff_add/cursorline 49:secondary/cursorline 43:text/cursorline 3:diff_add/cursorline 20:diff_del/cursorline 1:-/default
+  5: 4:diff_change/base 91:text/base 24:muted/base 1:-/default
+  6: 4:diff_change/base 4:secondary/base 88:text/base 3:diff_add/base 20:diff_del/base 1:-/default
+  7: 119:faint/base 1:-/default
+  8: 119:faint/base 1:-/default
+  9: 119:faint/base 1:-/default
+ 10: 119:faint/base 1:-/default
+ 11: 119:faint/base 1:-/default
+ 12: 119:faint/base 1:-/default
+ 13: 119:faint/base 1:-/default
+ 14: 119:faint/base 1:-/default
+ 15: 119:faint/base 1:-/default
+ 16: 119:faint/base 1:-/default
+ 17: 119:faint/base 1:-/default
+ 18: 119:faint/base 1:-/default
+ 19: 119:faint/base 1:-/default
+ 20: 119:faint/base 1:-/default
+ 21: 119:faint/base 1:-/default
+ 22: 119:faint/base 1:-/default
+ 23: 119:faint/base 1:-/default
+ 24: 119:faint/base 1:-/default
+ 25: 119:faint/base 1:-/default
+ 26: 119:faint/base 1:-/default
+ 27: 119:faint/base 1:-/default
+ 28: 119:faint/base 1:-/default
+ 29: 119:faint/base 1:-/default
+ 30: 119:faint/base 1:-/default
+ 31: 119:faint/base 1:-/default
+ 32: 119:faint/base 1:-/default
+ 33: 119:faint/base 1:-/default
+ 34: 119:faint/base 1:-/default
+ 35: 119:faint/base 1:-/default
+ 36: 119:faint/base 1:-/default
+ 37: 119:faint/base 1:-/default
+ 38: 119:faint/base 1:-/default
+ 39: 11:secondary/surface+b 10:text/surface+b 83:mode_pending/surface 11:muted/surface 5:accent/surface+b

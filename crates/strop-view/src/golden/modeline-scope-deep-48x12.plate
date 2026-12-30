@@ -1,0 +1,25 @@
+  16                                            
+  17  pub(super) fn allot(sizes: usize, cells:  
+● 18  │   sizes.min(cells)                      
+  19  }                                         
+  20                                            
+  21  mod tests {                              ▐
+  22  │   struct Fixture;                      ▐
+  23  │                                        ▐
+  24  │   impl Fixture {                       ▐
+  25  │   │ ╭ fn a_long_test_function() {       
+  26  │   │ │     let value = 1;                
+  NORMAL   layout.rs  … › a_long_test_f…  26:1  
+
+  0: 47:muted/base 1:-/default
+  1: 6:muted/base 3:syn_keyword/base 1:syn_punctuation/base 5:syn_keyword/base 2:syn_punctuation/base 3:syn_keyword/base 5:text/base+b 1:syn_punctuation/base 5:text/base 2:syn_punctuation/base 5:syn_type/base 2:syn_punctuation/base 5:text/base 2:syn_punctuation/base 1:-/default
+  2: 2:mode_pending/base+b 4:muted/base 4:guide/base 5:text/base 1:syn_punctuation/base 3:text/base 1:syn_punctuation/base 5:text/base 22:syn_punctuation/base 1:-/default
+  3: 6:muted/base 41:syn_punctuation/base 1:-/default
+  4: 47:muted/base 1:-/default
+  5: 6:muted/base 4:syn_keyword/base 6:syn_type/base 31:syn_punctuation/base 1:scrollbar/base
+  6: 6:muted/base 4:guide/base 7:syn_keyword/base 7:text/base+b 23:syn_punctuation/base 1:scrollbar/base
+  7: 6:muted/base 41:guide/base 1:scrollbar/base
+  8: 6:muted/base 4:guide/base 5:syn_keyword/base 8:syn_type/base 24:syn_punctuation/base 1:scrollbar/base
+  9: 6:muted/base 6:guide/base 2:accent/base 3:syn_keyword/base 20:text/base+b 10:syn_punctuation/base 1:-/default
+ 10: 1:-/cursorline 4:on_accent/accent+b 7:guide/cursorline 6:accent/cursorline 4:syn_keyword/cursorline 6:text/cursorline 2:syn_operator/cursorline 1:syn_number/cursorline 16:syn_punctuation/cursorline 1:-/default
+ 11: 11:secondary/surface+b 11:text/surface+b 4:muted/surface 16:secondary/surface 6:accent/surface+b

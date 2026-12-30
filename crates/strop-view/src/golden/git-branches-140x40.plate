@@ -1,0 +1,81 @@
+   1  line 1                                                                                                                                
+   2  line 2                                                                                                                                
+   3  line 3                                                                                                                                
+   4  line 4                                                                                                                                
+   5  line 5                                                                                                                                
+   6  line 6                                                                                                                                
+   7  line 7                                                                                                                                
+   8  line 8                                                                                                                                
+   9  line 9                                                                                                                                
+  10  line 10                                                                                                                               
+  11  line 11                                                                                                                               
+  12  line 12                                                                                                                               
+  13  line 13                                                                                                                               
+  14  line 14                                                                                                                               
+  15  line 15                                                                                                                               
+  16  line 16                                                                                                                               
+  17  line 17                                                                                                                               
+  18  line 18                                                                                                                               
+  19  line 19                                                                                                                               
+  20  line 20                                                                                                                               
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+─ branches  ❯ ▏ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 6  
+▌ main — current                                                                                                                            
+  feature/status-buffer                                                                                                                     
+  fix/blame-gutter                                                                                                                          
+  origin/fix/blame-gutter                                                                                                                   
+  origin/main                                                                                                                               
+  new branch from the typed name                                                                                                            
+ BRANCHES   enter switch   ↑↓ move   ctrl-c close   esc close                                                                               
+
+  0: 6:dim(accent)/dim(cursorline) 5:dim(text)/dim(cursorline) 128:dim(syn_number)/dim(cursorline) 1:-/default
+  1: 6:dim(muted)/base 5:dim(text)/base 128:dim(syn_number)/base 1:-/default
+  2: 6:dim(muted)/base 5:dim(text)/base 128:dim(syn_number)/base 1:-/default
+  3: 6:dim(muted)/base 5:dim(text)/base 128:dim(syn_number)/base 1:-/default
+  4: 6:dim(muted)/base 5:dim(text)/base 128:dim(syn_number)/base 1:-/default
+  5: 6:dim(muted)/base 5:dim(text)/base 128:dim(syn_number)/base 1:-/default
+  6: 6:dim(muted)/base 5:dim(text)/base 128:dim(syn_number)/base 1:-/default
+  7: 6:dim(muted)/base 5:dim(text)/base 128:dim(syn_number)/base 1:-/default
+  8: 6:dim(muted)/base 5:dim(text)/base 128:dim(syn_number)/base 1:-/default
+  9: 6:dim(muted)/base 5:dim(text)/base 128:dim(syn_number)/base 1:-/default
+ 10: 6:dim(muted)/base 5:dim(text)/base 128:dim(syn_number)/base 1:-/default
+ 11: 6:dim(muted)/base 5:dim(text)/base 128:dim(syn_number)/base 1:-/default
+ 12: 6:dim(muted)/base 5:dim(text)/base 128:dim(syn_number)/base 1:-/default
+ 13: 6:dim(muted)/base 5:dim(text)/base 128:dim(syn_number)/base 1:-/default
+ 14: 6:dim(muted)/base 5:dim(text)/base 128:dim(syn_number)/base 1:-/default
+ 15: 6:dim(muted)/base 5:dim(text)/base 128:dim(syn_number)/base 1:-/default
+ 16: 6:dim(muted)/base 5:dim(text)/base 128:dim(syn_number)/base 1:-/default
+ 17: 6:dim(muted)/base 5:dim(text)/base 128:dim(syn_number)/base 1:-/default
+ 18: 6:dim(muted)/base 5:dim(text)/base 128:dim(syn_number)/base 1:-/default
+ 19: 6:dim(muted)/base 5:dim(text)/base 128:dim(syn_number)/base 1:-/default
+ 20: 139:dim(faint)/base 1:-/default
+ 21: 139:dim(faint)/base 1:-/default
+ 22: 139:dim(faint)/base 1:-/default
+ 23: 139:dim(faint)/base 1:-/default
+ 24: 139:dim(faint)/base 1:-/default
+ 25: 139:dim(faint)/base 1:-/default
+ 26: 139:dim(faint)/base 1:-/default
+ 27: 139:dim(faint)/base 1:-/default
+ 28: 139:dim(faint)/base 1:-/default
+ 29: 139:dim(faint)/base 1:-/default
+ 30: 139:dim(faint)/base 1:-/default
+ 31: 139:dim(faint)/base 1:-/default
+ 32: 2:guide/surface 10:text/surface+b 2:text/surface 2:accent/surface 121:guide/surface 3:muted/surface
+ 33: 2:accent/raised 137:text/raised 1:-/surface
+ 34: 140:secondary/surface
+ 35: 140:secondary/surface
+ 36: 140:secondary/surface
+ 37: 140:secondary/surface
+ 38: 140:secondary/surface
+ 39: 10:on_accent/mode_insert+b 8:text/surface+b 9:muted/surface 3:text/surface+b 7:muted/surface 7:text/surface+b 8:muted/surface 4:text/surface+b 84:muted/surface

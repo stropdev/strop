@@ -1,0 +1,49 @@
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                       strop <version>                                             
+                       Vim's keys. Nothing to configure.                        
+                                                                                
+                                                                                
+                       space f     find a file                                  
+                       space /     search the project                           
+                       space e     browse this folder                           
+                       space g g   git status                                   
+                       space ?     every key                                    
+                                                                                
+                       :w          save                                         
+                       :q          quit                                         
+                       ctrl-z      suspend to shell                             
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+  NORMAL   [scratch]                                                       1:1  
+
+  0: 80:-/base
+  1: 80:-/base
+  2: 80:-/base
+  3: 80:-/base
+  4: 80:-/base
+  5: 29:text/base+b 51:muted/base
+  6: 80:secondary/base
+  7: 80:-/base
+  8: 80:-/base
+  9: 35:text/base+b 45:secondary/base
+ 10: 35:text/base+b 45:secondary/base
+ 11: 35:text/base+b 45:secondary/base
+ 12: 35:text/base+b 45:secondary/base
+ 13: 35:text/base+b 45:secondary/base
+ 14: 80:-/base
+ 15: 35:text/base+b 45:secondary/base
+ 16: 35:text/base+b 45:secondary/base
+ 17: 35:text/base+b 45:secondary/base
+ 18: 80:-/base
+ 19: 80:-/base
+ 20: 80:-/base
+ 21: 80:-/base
+ 22: 80:-/base
+ 23: 11:secondary/surface+b 64:text/surface+b 5:accent/surface+b
