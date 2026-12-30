@@ -1489,7 +1489,7 @@ dependencies = [
 
 [[package]]
 name = "strop-bridge"
-version = "0.85.1"
+version = "0.85.2"
 dependencies = [
  "serde",
  "serde_json",
@@ -1499,7 +1499,7 @@ dependencies = [
 
 [[package]]
 name = "strop-core"
-version = "0.85.1"
+version = "0.85.2"
 dependencies = [
  "loom",
  "parking_lot",
@@ -1518,7 +1518,7 @@ dependencies = [
 
 [[package]]
 name = "strop-editor"
-version = "0.85.1"
+version = "0.85.2"
 dependencies = [
  "crossterm",
  "libc",
@@ -1540,7 +1540,7 @@ dependencies = [
 
 [[package]]
 name = "strop-engine"
-version = "0.85.1"
+version = "0.85.2"
 dependencies = [
  "imbl",
  "loom",
@@ -1570,7 +1570,7 @@ dependencies = [
 
 [[package]]
 name = "strop-git"
-version = "0.85.1"
+version = "0.85.2"
 dependencies = [
  "serde",
  "serde_json",
@@ -1580,7 +1580,7 @@ dependencies = [
 
 [[package]]
 name = "strop-grammar"
-version = "0.85.1"
+version = "0.85.2"
 dependencies = [
  "memchr",
  "regex-cursor",
@@ -1594,7 +1594,7 @@ dependencies = [
 
 [[package]]
 name = "strop-host"
-version = "0.85.1"
+version = "0.85.2"
 dependencies = [
  "async-lsp",
  "base64",
@@ -1628,11 +1628,11 @@ dependencies = [
 
 [[package]]
 name = "strop-kernel"
-version = "0.85.1"
+version = "0.85.2"
 
 [[package]]
 name = "strop-lsp"
-version = "0.85.1"
+version = "0.85.2"
 dependencies = [
  "async-lsp",
  "parking_lot",
@@ -1648,7 +1648,7 @@ dependencies = [
 
 [[package]]
 name = "strop-picker"
-version = "0.85.1"
+version = "0.85.2"
 dependencies = [
  "flate2",
  "globset",
@@ -1669,7 +1669,7 @@ dependencies = [
 
 [[package]]
 name = "strop-remote"
-version = "0.85.1"
+version = "0.85.2"
 dependencies = [
  "loom",
  "parking_lot",
@@ -1684,7 +1684,7 @@ dependencies = [
 
 [[package]]
 name = "strop-server"
-version = "0.85.1"
+version = "0.85.2"
 dependencies = [
  "loom",
  "ratatui",
@@ -1704,7 +1704,7 @@ dependencies = [
 
 [[package]]
 name = "strop-syntax"
-version = "0.85.1"
+version = "0.85.2"
 dependencies = [
  "imbl",
  "ropey",
@@ -1737,7 +1737,7 @@ dependencies = [
 
 [[package]]
 name = "strop-view"
-version = "0.85.1"
+version = "0.85.2"
 dependencies = [
  "crossterm",
  "ratatui",

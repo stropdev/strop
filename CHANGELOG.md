@@ -4,6 +4,13 @@ Earlier releases cite designs by number; find the original decision and its deli
 
 ## Unreleased
 
+## 0.85.2 — 2026-12-30
+
+### Changed
+
+- **Tauten v2.2.0 boundaries** ([#1198](https://github.com/stropdev/strop/issues/1198)). New file, clock, environment or process access outside startup now fails the build gate, and so does a type that is serialized without a locked schema. 64 session, trace and tape shapes are locked, up from 36, with no format change: existing sessions, recovery files and recordings still load.
+- **Fewer ways to crash.** Impossible-by-construction code paths replace most of the remaining `unwrap` and `unreachable!` calls in the editor, the completion worker, the picker and the search-query parser.
+
 ## 0.85.0 — 2026-12-29
 
 ### Added
