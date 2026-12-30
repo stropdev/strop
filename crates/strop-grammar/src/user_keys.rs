@@ -238,22 +238,9 @@ pub struct CompiledUserKeys {
     insert: Vec<CompiledBinding>,
 }
 
-/// Parse one single key token (`Space`, `C-s`, `ctrl-s`, `<C-s>`, `<Esc>`, `<CR>`, `;`, ...).
-pub fn parse_key_token(raw: &str) -> Result<KeyToken, String> {
-    let trimmed = raw.trim();
-    if trimmed.is_empty() {
-        return Err("empty key token".into());
-    }
-    let inner = if trimmed.starts_with('<') && trimmed.ends_with('>') && trimmed.len() >= 3 {
-        &trimmed[1..trimmed.len() - 1]
-    } else if trimmed.starts_with('<') || (trimmed.len() > 1 && trimmed.ends_with('>')) {
-        return Err(format!("malformed key token `{trimmed}`"));
-    } else {
-        trimmed
-    };
-
-    let lower = inner.to_ascii_lowercase();
-    let tok = match lower.as_str() {
+/// The key tokens written as a name, lower-cased.
+fn named_key(name: &str) -> Option<KeyToken> {
+    Some(match name {
         "space" | "spc" => KeyToken::Space,
         "cr" | "enter" | "ret" | "return" => KeyToken::Enter,
         "esc" | "escape" => KeyToken::Esc,
@@ -270,57 +257,65 @@ pub fn parse_key_token(raw: &str) -> Result<KeyToken, String> {
         "pageup" | "pgup" => KeyToken::PageUp,
         "pagedown" | "pgdn" => KeyToken::PageDown,
         "c-space" | "ctrl-space" => KeyToken::Ctrl(' '),
-        _ => {
-            if let Some(rest) = lower
-                .strip_prefix("c-")
-                .or_else(|| lower.strip_prefix("ctrl-"))
-            {
-                let mut chars = rest.chars();
-                let Some(c) = chars.next() else {
-                    return Err(format!("missing key after modifier in `{trimmed}`"));
-                };
-                if chars.next().is_some() {
-                    return Err(format!("unsupported control key `{trimmed}`"));
-                }
-                let tok = KeyToken::Ctrl(c);
-                if tok.to_key().is_none() {
-                    return Err(format!("unsupported control key `{trimmed}`"));
-                }
-                return Ok(tok);
-            }
-            if let Some(rest) = lower
-                .strip_prefix("m-")
-                .or_else(|| lower.strip_prefix("alt-"))
-                .or_else(|| lower.strip_prefix("a-"))
-            {
-                let mut chars = rest.chars();
-                let Some(c) = chars.next() else {
-                    return Err(format!("missing key after modifier in `{trimmed}`"));
-                };
-                if chars.next().is_some() {
-                    return Err(format!("unsupported alt key `{trimmed}`"));
-                }
-                let tok = KeyToken::Alt(c);
-                if tok.to_key().is_none() {
-                    return Err(format!("unsupported alt key `{trimmed}`"));
-                }
-                return Ok(tok);
-            }
-            let mut chars = inner.chars();
-            let Some(c) = chars.next() else {
-                return Err(format!("empty key token `{trimmed}`"));
-            };
-            if chars.next().is_some() {
-                return Err(format!("unknown key token `{trimmed}`"));
-            }
-            if c == ' ' {
-                KeyToken::Space
-            } else {
-                KeyToken::Char(c)
-            }
-        }
+        _ => return None,
+    })
+}
+
+/// The one character after a `C-` or `M-` modifier.
+fn modified_key(
+    rest: &str,
+    modify: fn(char) -> KeyToken,
+    kind: &str,
+    token: &str,
+) -> Result<KeyToken, String> {
+    let mut chars = rest.chars();
+    let Some(c) = chars.next() else {
+        return Err(format!("missing key after modifier in `{token}`"));
     };
-    Ok(tok)
+    let key = modify(c);
+    if chars.next().is_some() || key.to_key().is_none() {
+        return Err(format!("unsupported {kind} key `{token}`"));
+    }
+    Ok(key)
+}
+
+/// Parse one single key token (`Space`, `C-s`, `ctrl-s`, `<C-s>`, `<Esc>`, `<CR>`, `;`, ...).
+pub fn parse_key_token(raw: &str) -> Result<KeyToken, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err("empty key token".into());
+    }
+    let inner = if trimmed.starts_with('<') && trimmed.ends_with('>') && trimmed.len() >= 3 {
+        &trimmed[1..trimmed.len() - 1]
+    } else if trimmed.starts_with('<') || (trimmed.len() > 1 && trimmed.ends_with('>')) {
+        return Err(format!("malformed key token `{trimmed}`"));
+    } else {
+        trimmed
+    };
+
+    let lower = inner.to_ascii_lowercase();
+    if let Some(key) = named_key(&lower) {
+        return Ok(key);
+    }
+    let prefixed = |prefixes: &[&str]| prefixes.iter().find_map(|p| lower.strip_prefix(p));
+    if let Some(rest) = prefixed(&["c-", "ctrl-"]) {
+        return modified_key(rest, KeyToken::Ctrl, "control", trimmed);
+    }
+    if let Some(rest) = prefixed(&["m-", "alt-", "a-"]) {
+        return modified_key(rest, KeyToken::Alt, "alt", trimmed);
+    }
+    let mut chars = inner.chars();
+    let Some(c) = chars.next() else {
+        return Err(format!("empty key token `{trimmed}`"));
+    };
+    if chars.next().is_some() {
+        return Err(format!("unknown key token `{trimmed}`"));
+    }
+    Ok(if c == ' ' {
+        KeyToken::Space
+    } else {
+        KeyToken::Char(c)
+    })
 }
 
 /// Parse a left-hand chord string (whitespace-separated key tokens, 1..=4 keys).
