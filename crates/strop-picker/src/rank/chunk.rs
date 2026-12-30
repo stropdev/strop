@@ -65,6 +65,33 @@ pub(super) struct Scratch {
     merged: Vec<Key>,
 }
 
+/// Whether the content expression hits `text`; the matched characters.
+fn exact_score(regex: &regex::Regex, text: &str, matched: &mut Vec<u32>) -> Option<u32> {
+    let mut found = false;
+    for hit in regex.find_iter(text) {
+        found = true;
+        let first = text[..hit.start()].chars().count();
+        let length = text[hit.start()..hit.end()].chars().count();
+        matched.extend((first..first + length).map(|column| column as u32));
+    }
+    found.then_some(1)
+}
+
+fn fuzzy_score(
+    request: &FilterRequest,
+    item: &crate::Item,
+    terms: &mut terms::Terms,
+    matcher: &mut nucleo_matcher::Matcher,
+    matched: &mut Vec<u32>,
+) -> Option<u32> {
+    if !request.paths {
+        return terms.score_text(&item.text, matcher, matched);
+    }
+    terms
+        .score_path(&item.text, matcher, matched)
+        .map(|score| score + request.priors.bonus(item))
+}
+
 /// `rank::before` as a total order: on keys with distinct `item` no two
 /// compare equal.
 fn by_rank(a: &Key, b: &Key) -> Ordering {
@@ -170,52 +197,40 @@ impl Pass {
                     0
                 })
             } else if let Some(regex) = &self.exact {
-                let mut found = false;
-                for hit in regex.find_iter(&item.text) {
-                    found = true;
-                    let first = item.text[..hit.start()].chars().count();
-                    let length = item.text[hit.start()..hit.end()].chars().count();
-                    matched.extend((first..first + length).map(|column| column as u32));
-                }
-                found.then_some(1)
+                exact_score(regex, &item.text, matched)
             } else {
                 let terms =
                     terms.get_or_insert_with(|| terms::Terms::new(&request.query, self.case));
                 let matcher = matcher.get_or_insert_with(|| {
                     nucleo_matcher::Matcher::new(nucleo_matcher::Config::DEFAULT)
                 });
-                if request.paths {
-                    terms
-                        .score_path(&item.text, matcher, matched)
-                        .map(|score| score + request.priors.bonus(item))
-                } else {
-                    terms.score_text(&item.text, matcher, matched)
-                }
+                fuzzy_score(request, item, terms, matcher, matched)
             };
-            if let Some(score) = score {
-                // Terms report their columns one after another; the renderer
-                // wants each matched cell once, left to right.
-                matched.sort_unstable();
-                matched.dedup();
-                columns.extend_from_slice(matched);
-                if let Order::Score = self.order {
-                    keys.push(Key {
-                        score,
-                        // the shorter path breaks a tie; other texts do not
-                        length: if request.paths && !request.query.is_empty() {
-                            item.text.len() as u32
-                        } else {
-                            0
-                        },
-                        item: rows.len() as u32,
-                    });
-                }
-                rows.push(Row {
-                    item: index,
+            let Some(score) = score else {
+                continue;
+            };
+            // Terms report their columns one after another; the renderer
+            // wants each matched cell once, left to right.
+            matched.sort_unstable();
+            matched.dedup();
+            columns.extend_from_slice(matched);
+            if let Order::Score = self.order {
+                keys.push(Key {
                     score,
-                    matches: start..columns.len(),
+                    // the shorter path breaks a tie; other texts do not
+                    length: if request.paths && !request.query.is_empty() {
+                        item.text.len() as u32
+                    } else {
+                        0
+                    },
+                    item: rows.len() as u32,
                 });
             }
+            rows.push(Row {
+                item: index,
+                score,
+                matches: start..columns.len(),
+            });
         }
         if cancelled() {
             return false;
