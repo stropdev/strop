@@ -15,6 +15,7 @@ pub(super) struct CompletionQuery {
     pub context: Arc<CompletionContext>,
 }
 
+#[tauten::persisted]
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(super) enum CandidateKey {
     Word(Arc<str>),
@@ -24,6 +25,7 @@ pub(super) enum CandidateKey {
     },
 }
 
+#[tauten::persisted]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(super) enum DeliveryScope {
     Query,

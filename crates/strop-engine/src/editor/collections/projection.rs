@@ -49,7 +49,12 @@ pub(super) fn render(
         {
             block_end += 1;
         }
-        let doc = docs.get(source).unwrap();
+        // A closed source has no text to show or write back to: its
+        // excerpts leave with it, never with stale view ranges.
+        let Some(doc) = docs.get(source) else {
+            collection.excerpts.drain(at..=block_end);
+            continue;
+        };
         text.push('\n');
         rows.push(CollectionRow::Blank);
         text.push_str(&doc.label(cwd));

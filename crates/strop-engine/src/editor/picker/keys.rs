@@ -63,15 +63,13 @@ impl Editor {
         let search = glue.picker.kind == Kind::Search;
         let replace = search && glue.picker.replacement_visible;
         // the suggestion list owns accept/cancel while open (0051 R02)
-        if glue.suggestions.is_some() {
+        if let Some(list) = glue.suggestions.as_mut() {
             match key {
                 Key::Up => {
-                    let list = glue.suggestions.as_mut().unwrap();
                     list.selected = list.selected.saturating_sub(1);
                     return;
                 }
                 Key::Down | Key::Tab => {
-                    let list = glue.suggestions.as_mut().unwrap();
                     list.selected = (list.selected + 1).min(list.items.len().saturating_sub(1));
                     return;
                 }

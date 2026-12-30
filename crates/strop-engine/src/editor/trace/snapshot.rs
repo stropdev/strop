@@ -45,6 +45,7 @@ impl Editor {
                 .insert(id, document.buf().trace_id())
                 != Some(document.buf().trace_id())
             {
+                #[tauten::persisted]
                 #[derive(serde::Serialize)]
                 struct DocumentRecord<'a> {
                     document: DocumentId,

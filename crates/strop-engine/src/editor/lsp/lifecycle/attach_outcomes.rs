@@ -284,7 +284,7 @@ impl Editor {
                 if sticky && !first {
                     return;
                 }
-                self.world.message = match decision {
+                let refusal = match decision {
                     attach::AttachDecision::NoServer => format!("no language server for {name}"),
                     attach::AttachDecision::TrustRequired { .. } => {
                         format!("lsp: {name} needs :trust for this project — :explain for details")
@@ -306,13 +306,12 @@ impl Editor {
                     attach::AttachDecision::Attached
                     | attach::AttachDecision::Discovered
                     | attach::AttachDecision::Reused(_)
-                    | attach::AttachDecision::Cancelled => {
-                        unreachable!("matched above")
-                    }
+                    | attach::AttachDecision::Cancelled => return,
                 };
-                if let Some(warning) = warning {
-                    self.world.message = format!("{} — {}", self.world.message, warning);
-                }
+                self.world.message = match warning {
+                    Some(warning) => format!("{refusal} — {warning}"),
+                    None => refusal,
+                };
             }
         }
         // A completion freed a warm-up slot: keep the bounded queue

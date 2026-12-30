@@ -11,6 +11,7 @@ use strop_core::selection::Selection;
 /// and whether anything is unsaved. Offsets are bytes into [`text`].
 ///
 /// [`text`]: Observation::text
+#[tauten::persisted]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Observation {
     /// The current buffer's text, whole. Never serialised: the state JSON is

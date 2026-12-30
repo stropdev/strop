@@ -147,21 +147,13 @@ impl Editor {
         let closed = self.current();
         self.remove_collection_source(closed);
         let released = self.release_document(closed);
-        if self.world.docs.is_empty() {
-            self.collect.build = None;
-            self.world.panes.clear();
-            self.world.active_pane = 0;
-            self.world.tabs = Default::default();
-            self.world.should_quit = true;
-        } else {
-            let next = self.world.mru.first().copied().unwrap_or_else(|| {
-                self.world
-                    .docs
-                    .iter()
-                    .next()
-                    .map(|(id, _)| id)
-                    .expect("docs non-empty")
-            });
+        let next = self
+            .world
+            .docs
+            .iter()
+            .next()
+            .map(|(first, _)| self.world.mru.first().copied().unwrap_or(first));
+        if let Some(next) = next {
             for pane in self
                 .world
                 .panes
@@ -184,6 +176,12 @@ impl Editor {
             } else if self.doc(next).directory_metadata_ref().is_some() {
                 self.restore_directory_view(next);
             }
+        } else {
+            self.collect.build = None;
+            self.world.panes.clear();
+            self.world.active_pane = 0;
+            self.world.tabs = Default::default();
+            self.world.should_quit = true;
         }
         self.lsp_retire_workspace_servers();
         if let Some(review) = released.review.filter(|_| !self.world.should_quit) {

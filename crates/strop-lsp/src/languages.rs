@@ -14,6 +14,7 @@ use serde::Deserialize;
 /// `file-types`, and compat beats 0005's reject-unknown strictness here.
 /// Helix's `[[language]]` array-of-tables form is *not* accepted;
 /// flatten pasted headers to `[language.NAME]` maps.
+#[tauten::persisted]
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
 pub(crate) struct LanguagesToml {

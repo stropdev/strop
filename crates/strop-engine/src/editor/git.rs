@@ -29,6 +29,12 @@ fn is_git_metadata_path(path: &std::path::Path) -> bool {
         || path.file_name() == Some(std::ffi::OsStr::new("COMMIT_EDITMSG"))
 }
 
+/// The buffer's file on the machine its repository lives on.
+enum GutterFile<'a> {
+    Local(std::path::PathBuf),
+    Remote(&'a strop_core::workspace::RemoteFile),
+}
+
 impl Editor {
     /// Register the next gutter diff. Render-safe (R6): pure checks and
     /// registration only — the diff itself runs on a worker against an
@@ -83,17 +89,20 @@ impl Editor {
         // file under any other target (local repo, or a different
         // endpoint) has no gutter here — clear honestly, never diff
         // against the wrong machine
-        let remote_file = match (&file, &context.repo) {
+        let gutter = match (&file, &context.repo) {
             (FileTarget::Remote(remote), strop_git::RepoTarget::Remote { endpoint, .. })
                 if endpoint == remote.endpoint() =>
             {
-                remote.absolute_file()
+                remote.absolute_file().map(GutterFile::Remote)
             }
-            (FileTarget::Local(_), strop_git::RepoTarget::Local { .. }) => None,
-            _ => {
-                self.cancel_hunk_owner();
-                return;
+            (FileTarget::Local(path), strop_git::RepoTarget::Local { .. }) => {
+                Some(GutterFile::Local(path.clone()))
             }
+            _ => None,
+        };
+        let Some(gutter) = gutter else {
+            self.cancel_hunk_owner();
+            return;
         };
         let key = HunkKey {
             document: doc,
@@ -126,69 +135,68 @@ impl Editor {
             })
         });
         let args = ticket.clone();
-        if let Some(remote) = remote_file {
-            // the remote gutter: bounded HEAD/index blob fetches plus
-            // the shared hunk semantics — never a local repository
-            let endpoint = remote.endpoint().clone();
-            let workdir = context.repo.workdir().to_path_buf();
-            let head_sha = context.head_sha.clone();
-            let rel = context.repo.rel_of(remote.path());
-            let client = self.remote_client();
-            let git = self.git_service();
-            self.launch_gutter_job(
-                ticket,
-                &args,
-                Box::new(move |_, cancel| {
-                    if cancel.is_cancelled() {
-                        return Outcome::Cancelled(CancelReason::Superseded);
-                    }
-                    let Some(rel) = rel else {
-                        return Outcome::failed(
-                            strop_core::worker::FailureKind::Exit,
-                            "buffer is outside the remote repository",
-                        );
-                    };
-                    let text = snapshot.to_string();
-                    let host = match client.host(&endpoint, &cancel) {
-                        Ok(host) => host,
-                        Err(error) => {
+        let path = match gutter {
+            GutterFile::Local(path) => path,
+            GutterFile::Remote(remote) => {
+                // the remote gutter: bounded HEAD/index blob fetches plus
+                // the shared hunk semantics — never a local repository
+                let endpoint = remote.endpoint().clone();
+                let workdir = context.repo.workdir().to_path_buf();
+                let head_sha = context.head_sha.clone();
+                let rel = context.repo.rel_of(remote.path());
+                let client = self.remote_client();
+                let git = self.git_service();
+                self.launch_gutter_job(
+                    ticket,
+                    &args,
+                    Box::new(move |_, cancel| {
+                        if cancel.is_cancelled() {
+                            return Outcome::Cancelled(CancelReason::Superseded);
+                        }
+                        let Some(rel) = rel else {
                             return Outcome::failed(
-                                strop_core::worker::FailureKind::Unavailable,
-                                error.to_string(),
-                            )
-                        }
-                    };
-                    match git.remote_gutter(
-                        strop_git::port::RemoteRepo {
-                            endpoint: &endpoint,
-                            workdir: &workdir,
-                        },
-                        head_sha.as_deref(),
-                        &rel,
-                        &text,
-                        &host,
-                        &cancel,
-                    ) {
-                        Ok((unstaged, staged, untracked)) => {
-                            Outcome::Success(HunkData::new(rel, unstaged, staged, rows, untracked))
-                        }
-                        Err(error) => Outcome::Failed {
-                            failure: strop_core::worker::Failure::new(
                                 strop_core::worker::FailureKind::Exit,
-                                error.to_string(),
-                            ),
-                            partial: None,
-                        },
-                    }
-                }),
-            );
-            return;
-        }
-        let workdir = context.repo.workdir().to_path_buf();
-        let path = match &file {
-            FileTarget::Local(path) => path.clone(),
-            FileTarget::Remote(_) => unreachable!("remote handled above"),
+                                "buffer is outside the remote repository",
+                            );
+                        };
+                        let text = snapshot.to_string();
+                        let host = match client.host(&endpoint, &cancel) {
+                            Ok(host) => host,
+                            Err(error) => {
+                                return Outcome::failed(
+                                    strop_core::worker::FailureKind::Unavailable,
+                                    error.to_string(),
+                                )
+                            }
+                        };
+                        match git.remote_gutter(
+                            strop_git::port::RemoteRepo {
+                                endpoint: &endpoint,
+                                workdir: &workdir,
+                            },
+                            head_sha.as_deref(),
+                            &rel,
+                            &text,
+                            &host,
+                            &cancel,
+                        ) {
+                            Ok((unstaged, staged, untracked)) => Outcome::Success(HunkData::new(
+                                rel, unstaged, staged, rows, untracked,
+                            )),
+                            Err(error) => Outcome::Failed {
+                                failure: strop_core::worker::Failure::new(
+                                    strop_core::worker::FailureKind::Exit,
+                                    error.to_string(),
+                                ),
+                                partial: None,
+                            },
+                        }
+                    }),
+                );
+                return;
+            }
         };
+        let workdir = context.repo.workdir().to_path_buf();
         self.launch_gutter_job(
             ticket,
             &args,

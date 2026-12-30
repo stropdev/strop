@@ -5,6 +5,7 @@ use strop_core::trace::{record_with, EventKind, EventSink};
 
 /// A path crossing the tape boundary. Reusable where a tuple carries a
 /// path; structs with path fields use `#[serde(with=...)]` directly.
+#[tauten::persisted]
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct NativePath(#[serde(with = "strop_core::path_serde")] pub std::path::PathBuf);
 

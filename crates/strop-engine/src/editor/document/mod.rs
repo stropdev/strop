@@ -25,10 +25,7 @@ impl Editor {
     /// The current document. Invariant: the editor always has one live
     /// document while it runs (closing the last one sets should_quit).
     pub fn cur(&self) -> &Document {
-        self.world
-            .docs
-            .get(self.current())
-            .expect("invariant: current document is live")
+        self.world.cur()
     }
 
     pub(crate) fn set_readonly(&mut self, reason: strop_core::ReadonlyReason) {

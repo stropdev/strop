@@ -149,12 +149,16 @@ struct Recorder {
 }
 
 /// Owning lifetime of a trace. Explicit finish reports errors; Drop still drains.
-pub struct TraceSession {
+#[tauten::must_finish]
+pub struct TraceSession(Option<Capture>);
+
+/// A running capture: what a [`TraceSession`] owns until it is closed.
+struct Capture {
     recorder: Arc<Recorder>,
-    worker: Option<JoinHandle<()>>,
+    worker: JoinHandle<()>,
 }
 
-fn open_session(path: &Path, options: TraceOptions) -> Result<TraceSession, TraceError> {
+fn open_capture(path: &Path, options: TraceOptions) -> Result<Capture, TraceError> {
     if !options.limits.valid() {
         return Err(TraceError::Incomplete("invalid capture limits".into()));
     }
@@ -188,10 +192,7 @@ fn open_session(path: &Path, options: TraceOptions) -> Result<TraceSession, Trac
         max_record: limits.record_bytes,
         path: capture_path,
     });
-    Ok(TraceSession {
-        recorder,
-        worker: Some(worker),
-    })
+    Ok(Capture { recorder, worker })
 }
 
 pub fn start(path: &Path, options: TraceOptions) -> Result<TraceSession, TraceError> {
@@ -202,13 +203,13 @@ pub fn start(path: &Path, options: TraceOptions) -> Result<TraceSession, TraceEr
     if active.is_some() {
         return Err(TraceError::AlreadyActive);
     }
-    let session = open_session(path, options)?;
-    *active = Some(Arc::clone(&session.recorder));
+    let capture = open_capture(path, options)?;
+    *active = Some(Arc::clone(&capture.recorder));
     CONTENT.store(options.content == ContentPolicy::Full, Ordering::Release);
     LOGICAL_MS.store(0, Ordering::Release);
     LOGICAL.store(options.clock == Clock::Logical, Ordering::Release);
     ENABLED.store(true, Ordering::Release);
-    Ok(session)
+    Ok(TraceSession(Some(capture)))
 }
 
 /// Start a trace session without publishing it to the process-global `ACTIVE`
@@ -219,7 +220,7 @@ pub(crate) fn start_isolated(
     path: &Path,
     options: TraceOptions,
 ) -> Result<TraceSession, TraceError> {
-    open_session(path, options)
+    open_capture(path, options).map(|capture| TraceSession(Some(capture)))
 }
 
 /// Unix timestamp in seconds sampled from a startup-minted [`tauten::cap::WallClock`].
@@ -342,22 +343,27 @@ fn mark_incomplete(message: &'static str) {
 impl TraceSession {
     #[cfg(test)]
     pub(crate) fn record<T: Serialize>(&self, kind: EventKind, fields: &T) {
-        record_to(&self.recorder, kind, fields);
+        if let Some(capture) = &self.0 {
+            record_to(&capture.recorder, kind, fields);
+        }
     }
 
     pub fn finish(mut self) -> Result<(), TraceError> {
-        self.close()
+        let closed = self.close();
+        // Emptied by `close`: forgetting it leaks nothing.
+        core::mem::forget(self);
+        closed
     }
 
     fn close(&mut self) -> Result<(), TraceError> {
-        let Some(worker) = self.worker.take() else {
+        let Some(Capture { recorder, worker }) = self.0.take() else {
             return Ok(());
         };
         {
             let mut active = ACTIVE.lock();
             if active
                 .as_ref()
-                .is_some_and(|value| Arc::ptr_eq(value, &self.recorder))
+                .is_some_and(|value| Arc::ptr_eq(value, &recorder))
             {
                 ENABLED.store(false, Ordering::Release);
                 CONTENT.store(false, Ordering::Release);
@@ -365,13 +371,12 @@ impl TraceSession {
                 *active = None;
             }
         }
-        self.recorder.admission.lock().sender.take();
+        recorder.admission.lock().sender.take();
         if worker.join().is_err() {
-            self.recorder
-                .failure
-                .fatal(|| "writer thread panicked".into());
+            recorder.failure.fatal(|| "writer thread panicked".into());
         }
-        match self.recorder.failure.message.lock().clone() {
+        let failure = recorder.failure.message.lock().clone();
+        match failure {
             Some((Severity::Fatal, error)) => Err(TraceError::Incomplete(error)),
             Some((Severity::Degraded, _)) | None => Ok(()),
         }

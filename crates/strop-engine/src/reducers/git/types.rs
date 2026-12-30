@@ -75,6 +75,7 @@ pub struct MutationKey {
 /// status row) or whole status entries (a file row, a section
 /// heading). Kept separate from the key — the key names the view, the
 /// op is the work.
+#[tauten::persisted]
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub(crate) enum MutationOp {
     Stage {

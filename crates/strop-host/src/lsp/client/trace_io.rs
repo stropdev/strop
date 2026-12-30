@@ -67,6 +67,7 @@ impl<T: AsyncWrite + Unpin> AsyncWrite for Observed<T> {
     }
 }
 
+#[tauten::persisted]
 #[derive(Debug, Serialize)]
 struct Message {
     server: String,

@@ -1,6 +1,201 @@
 {
   "format_version": 1,
   "shapes": {
+    "strop_core::diagnostics::<impl buffer::Buffer>::trace_history::AppliedHistory": {
+      "sha256": "577c666ad0b55c0b642bff8d261d695ca65a7b5db4f1fe92d87fa4713bfcb746",
+      "covered_adts": {
+        "strop_core::diagnostics::<impl buffer::Buffer>::trace_history::AppliedHistory": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "AppliedHistory",
+              "fields": [
+                {
+                  "name": "buffer",
+                  "ty": "diagnostics::BufferTraceId",
+                  "adt_paths": [
+                    "strop_core::diagnostics::BufferTraceId"
+                  ]
+                },
+                {
+                  "name": "revision",
+                  "ty": "u64"
+                },
+                {
+                  "name": "edits",
+                  "ty": "std::vec::Vec<diagnostics::<impl buffer::Buffer>::trace_history::HistoryEdit<'a>>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "strop_core::diagnostics::<impl buffer::Buffer>::trace_history::HistoryEdit"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_core::diagnostics::<impl buffer::Buffer>::trace_history::HistoryEdit": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "HistoryEdit",
+              "fields": [
+                {
+                  "name": "start_byte",
+                  "ty": "usize"
+                },
+                {
+                  "name": "bytes",
+                  "ty": "usize"
+                },
+                {
+                  "name": "kind",
+                  "ty": "history::EditKind",
+                  "adt_paths": [
+                    "strop_core::history::EditKind"
+                  ]
+                },
+                {
+                  "name": "text",
+                  "ty": "std::option::Option<&'a str>",
+                  "adt_paths": [
+                    "std::option::Option"
+                  ]
+                },
+                {
+                  "name": "text_truncated",
+                  "ty": "bool"
+                }
+              ]
+            }
+          ]
+        },
+        "strop_core::diagnostics::BufferTraceId": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "BufferTraceId",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "u64"
+                }
+              ]
+            }
+          ]
+        },
+        "strop_core::history::EditKind": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Insert",
+              "fields": []
+            },
+            {
+              "name": "Delete",
+              "fields": []
+            }
+          ]
+        }
+      },
+      "unfollowed_external": [
+        "std::alloc::Global",
+        "std::option::Option",
+        "std::vec::Vec"
+      ]
+    },
+    "strop_core::diagnostics::Mutation": {
+      "sha256": "5a3c0759352ddbc16d117268fc67909ef88308207dbae7ba539046766ac25c41",
+      "covered_adts": {
+        "strop_core::buffer::mutation::ChangeOrigin": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "User",
+              "fields": []
+            },
+            {
+              "name": "History",
+              "fields": []
+            },
+            {
+              "name": "System",
+              "fields": []
+            }
+          ]
+        },
+        "strop_core::diagnostics::BufferTraceId": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "BufferTraceId",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "u64"
+                }
+              ]
+            }
+          ]
+        },
+        "strop_core::diagnostics::Mutation": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Mutation",
+              "fields": [
+                {
+                  "name": "buffer",
+                  "ty": "diagnostics::BufferTraceId",
+                  "adt_paths": [
+                    "strop_core::diagnostics::BufferTraceId"
+                  ]
+                },
+                {
+                  "name": "source",
+                  "ty": "buffer::mutation::ChangeOrigin",
+                  "adt_paths": [
+                    "strop_core::buffer::mutation::ChangeOrigin"
+                  ]
+                },
+                {
+                  "name": "revision",
+                  "ty": "u64"
+                },
+                {
+                  "name": "start_byte",
+                  "ty": "usize"
+                },
+                {
+                  "name": "removed_bytes",
+                  "ty": "usize"
+                },
+                {
+                  "name": "inserted_bytes",
+                  "ty": "usize"
+                },
+                {
+                  "name": "inserted_text",
+                  "ty": "std::option::Option<std::string::String>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "text_truncated",
+                  "ty": "bool"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "unfollowed_external": [
+        "std::option::Option",
+        "std::string::String"
+      ]
+    },
     "strop_core::frontend_input::Input": {
       "sha256": "16797294650e7da9fe1bdcefd29af5ec14a6c4a70573f5b9c1ea9ee146335163",
       "covered_adts": {
@@ -1884,6 +2079,2454 @@
             },
             {
               "name": "Right",
+              "fields": []
+            }
+          ]
+        }
+      }
+    },
+    "strop_core::path_serde::Native": {
+      "sha256": "1f1d3fd5202e342e9986f65ff6dc0790a3751a922674e1e260c15356014189f9",
+      "covered_adts": {
+        "strop_core::path_serde::Native": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Unix",
+              "fields": [
+                {
+                  "name": "version",
+                  "ty": "u32"
+                },
+                {
+                  "name": "bytes",
+                  "ty": "std::vec::Vec<u8>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "unfollowed_external": [
+        "std::alloc::Global",
+        "std::vec::Vec"
+      ]
+    },
+    "strop_core::path_serde::option::PathRef": {
+      "sha256": "9ced2f38c6c1c8449f6c92759a04d104df395f1c6e5cc197e2ceac21bc5894ed",
+      "covered_adts": {
+        "strop_core::path_serde::option::PathRef": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "PathRef",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "&'a std::path::Path",
+                  "adt_paths": [
+                    "std::path::Path"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "unfollowed_external": [
+        "std::path::Path"
+      ]
+    },
+    "strop_core::trace::chunk::Chunk": {
+      "sha256": "7a098902e1c3ffbff9f268efb640d1d37ce5588cb6763fa8cb77348885d46cec",
+      "covered_adts": {
+        "strop_core::trace::chunk::Chunk": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Chunk",
+              "fields": [
+                {
+                  "name": "capture",
+                  "ty": "u64"
+                },
+                {
+                  "name": "event",
+                  "ty": "trace::event::EventKind",
+                  "adt_paths": [
+                    "strop_core::trace::event::EventKind"
+                  ]
+                },
+                {
+                  "name": "total",
+                  "ty": "usize"
+                },
+                {
+                  "name": "digest",
+                  "ty": "[u8; 32]"
+                },
+                {
+                  "name": "chunks",
+                  "ty": "u32"
+                },
+                {
+                  "name": "index",
+                  "ty": "u32"
+                },
+                {
+                  "name": "data",
+                  "ty": "&'a str"
+                }
+              ]
+            }
+          ]
+        },
+        "strop_core::trace::event::EventKind": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "SessionStart",
+              "fields": []
+            },
+            {
+              "name": "SessionEnd",
+              "fields": []
+            },
+            {
+              "name": "Input",
+              "fields": []
+            },
+            {
+              "name": "Paste",
+              "fields": []
+            },
+            {
+              "name": "State",
+              "fields": []
+            },
+            {
+              "name": "Document",
+              "fields": []
+            },
+            {
+              "name": "Mutation",
+              "fields": []
+            },
+            {
+              "name": "History",
+              "fields": []
+            },
+            {
+              "name": "Render",
+              "fields": []
+            },
+            {
+              "name": "Resize",
+              "fields": []
+            },
+            {
+              "name": "JobStarted",
+              "fields": []
+            },
+            {
+              "name": "JobFinished",
+              "fields": []
+            },
+            {
+              "name": "JobRejected",
+              "fields": []
+            },
+            {
+              "name": "LspMessage",
+              "fields": []
+            },
+            {
+              "name": "Replay",
+              "fields": []
+            },
+            {
+              "name": "ReplayChunk",
+              "fields": []
+            },
+            {
+              "name": "TraceEnd",
+              "fields": []
+            },
+            {
+              "name": "Error",
+              "fields": []
+            },
+            {
+              "name": "Panic",
+              "fields": []
+            }
+          ]
+        }
+      }
+    },
+    "strop_core::trace::chunk::ChunkBody": {
+      "sha256": "90ea5468acab670f68ee20659d9ade51a605146e15bc1011f93c947faaccb5b9",
+      "covered_adts": {
+        "strop_core::trace::chunk::ChunkBody": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "ChunkBody",
+              "fields": [
+                {
+                  "name": "capture",
+                  "ty": "u64"
+                },
+                {
+                  "name": "event",
+                  "ty": "trace::event::EventKind",
+                  "adt_paths": [
+                    "strop_core::trace::event::EventKind"
+                  ]
+                },
+                {
+                  "name": "total",
+                  "ty": "usize"
+                },
+                {
+                  "name": "digest",
+                  "ty": "[u8; 32]"
+                },
+                {
+                  "name": "chunks",
+                  "ty": "u32"
+                },
+                {
+                  "name": "index",
+                  "ty": "u32"
+                },
+                {
+                  "name": "data",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_core::trace::event::EventKind": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "SessionStart",
+              "fields": []
+            },
+            {
+              "name": "SessionEnd",
+              "fields": []
+            },
+            {
+              "name": "Input",
+              "fields": []
+            },
+            {
+              "name": "Paste",
+              "fields": []
+            },
+            {
+              "name": "State",
+              "fields": []
+            },
+            {
+              "name": "Document",
+              "fields": []
+            },
+            {
+              "name": "Mutation",
+              "fields": []
+            },
+            {
+              "name": "History",
+              "fields": []
+            },
+            {
+              "name": "Render",
+              "fields": []
+            },
+            {
+              "name": "Resize",
+              "fields": []
+            },
+            {
+              "name": "JobStarted",
+              "fields": []
+            },
+            {
+              "name": "JobFinished",
+              "fields": []
+            },
+            {
+              "name": "JobRejected",
+              "fields": []
+            },
+            {
+              "name": "LspMessage",
+              "fields": []
+            },
+            {
+              "name": "Replay",
+              "fields": []
+            },
+            {
+              "name": "ReplayChunk",
+              "fields": []
+            },
+            {
+              "name": "TraceEnd",
+              "fields": []
+            },
+            {
+              "name": "Error",
+              "fields": []
+            },
+            {
+              "name": "Panic",
+              "fields": []
+            }
+          ]
+        }
+      },
+      "unfollowed_external": [
+        "std::string::String"
+      ]
+    },
+    "strop_core::trace::export::Row": {
+      "sha256": "adde1f90d8052b4093d1ba4631ff62595f32c08869f3fd1ae94abe1e9fdaace4",
+      "covered_adts": {
+        "strop_core::trace::event::EventKind": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "SessionStart",
+              "fields": []
+            },
+            {
+              "name": "SessionEnd",
+              "fields": []
+            },
+            {
+              "name": "Input",
+              "fields": []
+            },
+            {
+              "name": "Paste",
+              "fields": []
+            },
+            {
+              "name": "State",
+              "fields": []
+            },
+            {
+              "name": "Document",
+              "fields": []
+            },
+            {
+              "name": "Mutation",
+              "fields": []
+            },
+            {
+              "name": "History",
+              "fields": []
+            },
+            {
+              "name": "Render",
+              "fields": []
+            },
+            {
+              "name": "Resize",
+              "fields": []
+            },
+            {
+              "name": "JobStarted",
+              "fields": []
+            },
+            {
+              "name": "JobFinished",
+              "fields": []
+            },
+            {
+              "name": "JobRejected",
+              "fields": []
+            },
+            {
+              "name": "LspMessage",
+              "fields": []
+            },
+            {
+              "name": "Replay",
+              "fields": []
+            },
+            {
+              "name": "ReplayChunk",
+              "fields": []
+            },
+            {
+              "name": "TraceEnd",
+              "fields": []
+            },
+            {
+              "name": "Error",
+              "fields": []
+            },
+            {
+              "name": "Panic",
+              "fields": []
+            }
+          ]
+        },
+        "strop_core::trace::export::Row": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Row",
+              "fields": [
+                {
+                  "name": "schema_version",
+                  "ty": "u32"
+                },
+                {
+                  "name": "seq",
+                  "ty": "u64"
+                },
+                {
+                  "name": "event",
+                  "ty": "trace::event::EventKind",
+                  "adt_paths": [
+                    "strop_core::trace::event::EventKind"
+                  ]
+                },
+                {
+                  "name": "fields",
+                  "ty": "serde_json::Value",
+                  "adt_paths": [
+                    "serde_json::Value"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "unfollowed_external": [
+        "serde_json::Value"
+      ]
+    },
+    "strop_core::trace::replay::Node": {
+      "sha256": "7195aa730c40c427afb0f44b1612207fd1d9d6beca34b4a73fa292f3c7a938b3",
+      "covered_adts": {
+        "strop_core::trace::replay::Node": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Seed",
+              "fields": [
+                {
+                  "name": "value",
+                  "ty": "serde_json::Value",
+                  "adt_paths": [
+                    "serde_json::Value"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Action",
+              "fields": [
+                {
+                  "name": "tick",
+                  "ty": "trace::replay::Tick",
+                  "adt_paths": [
+                    "strop_core::trace::replay::Tick"
+                  ]
+                },
+                {
+                  "name": "value",
+                  "ty": "serde_json::Value",
+                  "adt_paths": [
+                    "serde_json::Value"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Request",
+              "fields": [
+                {
+                  "name": "operation",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "arguments",
+                  "ty": "serde_json::Value",
+                  "adt_paths": [
+                    "serde_json::Value"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Call",
+              "fields": [
+                {
+                  "name": "operation",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "arguments",
+                  "ty": "serde_json::Value",
+                  "adt_paths": [
+                    "serde_json::Value"
+                  ]
+                },
+                {
+                  "name": "result",
+                  "ty": "serde_json::Value",
+                  "adt_paths": [
+                    "serde_json::Value"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Check",
+              "fields": [
+                {
+                  "name": "value",
+                  "ty": "serde_json::Value",
+                  "adt_paths": [
+                    "serde_json::Value"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "End",
+              "fields": []
+            }
+          ]
+        },
+        "strop_core::trace::replay::Tick": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Tick",
+              "fields": [
+                {
+                  "name": "monotonic_ms",
+                  "ty": "u64"
+                },
+                {
+                  "name": "unix_seconds",
+                  "ty": "i64"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "unfollowed_external": [
+        "serde_json::Value",
+        "std::string::String"
+      ]
+    },
+    "strop_engine::editor::completion::acceptance::CompletionAcceptancePlan": {
+      "sha256": "39be1a854f49c268e8055b20b4dd0f2556826513ea51e2e564e4c3d168590887",
+      "covered_adts": {
+        "strop_core::id::BufferRevision": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "BufferRevision",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "u64"
+                }
+              ]
+            }
+          ]
+        },
+        "strop_core::id::DocumentKind": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "DocumentKind",
+              "fields": []
+            }
+          ]
+        },
+        "strop_core::id::Id": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Id",
+              "fields": [
+                {
+                  "name": "index",
+                  "ty": "u32"
+                },
+                {
+                  "name": "generation",
+                  "ty": "u32"
+                },
+                {
+                  "name": "_kind",
+                  "ty": "std::marker::PhantomData<K>",
+                  "adt_paths": [
+                    "std::marker::PhantomData"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::editor::completion::acceptance::AcceptanceTarget": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "View",
+              "fields": [
+                {
+                  "name": "document",
+                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
+                  "adt_paths": [
+                    "strop_core::id::DocumentKind",
+                    "strop_core::id::Id"
+                  ]
+                },
+                {
+                  "name": "revision",
+                  "ty": "strop_core::id::BufferRevision",
+                  "adt_paths": [
+                    "strop_core::id::BufferRevision"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Source",
+              "fields": [
+                {
+                  "name": "document",
+                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
+                  "adt_paths": [
+                    "strop_core::id::DocumentKind",
+                    "strop_core::id::Id"
+                  ]
+                },
+                {
+                  "name": "revision",
+                  "ty": "strop_core::id::BufferRevision",
+                  "adt_paths": [
+                    "strop_core::id::BufferRevision"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::editor::completion::acceptance::CompletionAcceptancePlan": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "CompletionAcceptancePlan",
+              "fields": [
+                {
+                  "name": "target",
+                  "ty": "editor::completion::acceptance::AcceptanceTarget",
+                  "adt_paths": [
+                    "strop_engine::editor::completion::acceptance::AcceptanceTarget"
+                  ]
+                },
+                {
+                  "name": "edits",
+                  "ty": "std::vec::Vec<strop_core::Replacement>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "strop_core::Replacement"
+                  ]
+                },
+                {
+                  "name": "caret_bytes",
+                  "ty": "std::vec::Vec<usize>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec"
+                  ]
+                },
+                {
+                  "name": "recording",
+                  "ty": "editor::completion::acceptance::InsertRecordingUpdate",
+                  "adt_paths": [
+                    "strop_engine::editor::completion::acceptance::InsertRecordingUpdate"
+                  ]
+                },
+                {
+                  "name": "snippet",
+                  "ty": "std::option::Option<std::vec::Vec<world::snippet::SnippetStop>>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::option::Option",
+                    "std::vec::Vec",
+                    "strop_engine::world::snippet::SnippetStop"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::editor::completion::acceptance::InsertRecordingUpdate": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "InsertRecordingUpdate",
+              "fields": [
+                {
+                  "name": "remove_chars",
+                  "ty": "usize"
+                },
+                {
+                  "name": "append",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::world::snippet::SnippetStop": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "SnippetStop",
+              "fields": [
+                {
+                  "name": "index",
+                  "ty": "u32"
+                },
+                {
+                  "name": "offsets",
+                  "ty": "std::vec::Vec<(usize, usize)>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "unfollowed_external": [
+        "std::alloc::Global",
+        "std::marker::PhantomData",
+        "std::option::Option",
+        "std::string::String",
+        "std::vec::Vec",
+        "strop_core::Replacement"
+      ],
+      "unfollowed_generics": [
+        "strop_core::id::Id::_kind: std::marker::PhantomData<K>"
+      ]
+    },
+    "strop_engine::editor::completion::mailbox::CompletionDrain": {
+      "sha256": "8571697df964a9a655639d47fd6923a13f552d071a241b7f94d40b012b142026",
+      "covered_adts": {
+        "strop_core::id::BufferRevision": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "BufferRevision",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "u64"
+                }
+              ]
+            }
+          ]
+        },
+        "strop_core::id::DocumentKind": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "DocumentKind",
+              "fields": []
+            }
+          ]
+        },
+        "strop_core::id::Id": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Id",
+              "fields": [
+                {
+                  "name": "index",
+                  "ty": "u32"
+                },
+                {
+                  "name": "generation",
+                  "ty": "u32"
+                },
+                {
+                  "name": "_kind",
+                  "ty": "std::marker::PhantomData<K>",
+                  "adt_paths": [
+                    "std::marker::PhantomData"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_core::selection::Selection": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Selection",
+              "fields": [
+                {
+                  "name": "anchor",
+                  "ty": "usize"
+                },
+                {
+                  "name": "head",
+                  "ty": "usize"
+                }
+              ]
+            }
+          ]
+        },
+        "strop_core::worker::CancelReason": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Superseded",
+              "fields": []
+            },
+            {
+              "name": "OwnerClosed",
+              "fields": []
+            },
+            {
+              "name": "Dismissed",
+              "fields": []
+            },
+            {
+              "name": "Shutdown",
+              "fields": []
+            }
+          ]
+        },
+        "strop_core::worker::Failure": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Failure",
+              "fields": [
+                {
+                  "name": "kind",
+                  "ty": "worker::FailureKind",
+                  "adt_paths": [
+                    "strop_core::worker::FailureKind"
+                  ]
+                },
+                {
+                  "name": "message",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_core::worker::FailureKind": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "IdentityExhausted",
+              "fields": []
+            },
+            {
+              "name": "ThreadStart",
+              "fields": []
+            },
+            {
+              "name": "Panic",
+              "fields": []
+            },
+            {
+              "name": "Io",
+              "fields": []
+            },
+            {
+              "name": "Spawn",
+              "fields": []
+            },
+            {
+              "name": "Wait",
+              "fields": []
+            },
+            {
+              "name": "Exit",
+              "fields": []
+            },
+            {
+              "name": "InvalidInput",
+              "fields": []
+            },
+            {
+              "name": "Unavailable",
+              "fields": []
+            },
+            {
+              "name": "Protocol",
+              "fields": []
+            },
+            {
+              "name": "Disconnected",
+              "fields": []
+            }
+          ]
+        },
+        "strop_core::worker::Outcome": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Success",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "T"
+                }
+              ]
+            },
+            {
+              "name": "Failed",
+              "fields": [
+                {
+                  "name": "failure",
+                  "ty": "worker::Failure",
+                  "adt_paths": [
+                    "strop_core::worker::Failure"
+                  ]
+                },
+                {
+                  "name": "partial",
+                  "ty": "std::option::Option<T>",
+                  "adt_paths": [
+                    "std::option::Option"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Cancelled",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "worker::CancelReason",
+                  "adt_paths": [
+                    "strop_core::worker::CancelReason"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_core::worker::WorkerId": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "WorkerId",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "u64"
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::editor::completion::acceptance::AcceptanceRefusal": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "MissingSource",
+              "fields": []
+            },
+            {
+              "name": "Keyword",
+              "fields": []
+            },
+            {
+              "name": "Snippet",
+              "fields": []
+            },
+            {
+              "name": "WhitespaceMode",
+              "fields": []
+            },
+            {
+              "name": "Command",
+              "fields": []
+            },
+            {
+              "name": "ResolveRequired",
+              "fields": []
+            },
+            {
+              "name": "MixedSources",
+              "fields": []
+            },
+            {
+              "name": "SelectionMismatch",
+              "fields": []
+            },
+            {
+              "name": "InvalidRange",
+              "fields": []
+            },
+            {
+              "name": "Overlap",
+              "fields": []
+            },
+            {
+              "name": "Limit",
+              "fields": []
+            }
+          ]
+        },
+        "strop_engine::editor::completion::context::CompletionContext": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "CompletionContext",
+              "fields": [
+                {
+                  "name": "scope",
+                  "ty": "std::sync::Arc<editor::completion::context::CompletionScope>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::sync::Arc",
+                    "strop_engine::editor::completion::context::CompletionScope"
+                  ]
+                },
+                {
+                  "name": "view_revision",
+                  "ty": "strop_core::id::BufferRevision",
+                  "adt_paths": [
+                    "strop_core::id::BufferRevision"
+                  ]
+                },
+                {
+                  "name": "view_bytes",
+                  "ty": "usize"
+                },
+                {
+                  "name": "settings_generation",
+                  "ty": "u64"
+                },
+                {
+                  "name": "invocation",
+                  "ty": "editor::completion::context::Invocation",
+                  "adt_paths": [
+                    "strop_engine::editor::completion::context::Invocation"
+                  ]
+                },
+                {
+                  "name": "targets",
+                  "ty": "std::vec::Vec<editor::completion::context::CompletionTarget>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "strop_engine::editor::completion::context::CompletionTarget"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::editor::completion::context::CompletionScope": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "CompletionScope",
+              "fields": [
+                {
+                  "name": "view",
+                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
+                  "adt_paths": [
+                    "strop_core::id::DocumentKind",
+                    "strop_core::id::Id"
+                  ]
+                },
+                {
+                  "name": "pane",
+                  "ty": "usize"
+                },
+                {
+                  "name": "focus_epoch",
+                  "ty": "u64"
+                },
+                {
+                  "name": "cwd",
+                  "ty": "std::path::PathBuf",
+                  "adt_paths": [
+                    "std::path::PathBuf"
+                  ]
+                },
+                {
+                  "name": "sources",
+                  "ty": "std::vec::Vec<editor::completion::context::SourceBinding>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "strop_engine::editor::completion::context::SourceBinding"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::editor::completion::context::CompletionTarget": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "CompletionTarget",
+              "fields": [
+                {
+                  "name": "source",
+                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
+                  "adt_paths": [
+                    "strop_core::id::DocumentKind",
+                    "strop_core::id::Id"
+                  ]
+                },
+                {
+                  "name": "revision",
+                  "ty": "strop_core::id::BufferRevision",
+                  "adt_paths": [
+                    "strop_core::id::BufferRevision"
+                  ]
+                },
+                {
+                  "name": "selection",
+                  "ty": "strop_core::selection::Selection",
+                  "adt_paths": [
+                    "strop_core::selection::Selection"
+                  ]
+                },
+                {
+                  "name": "start",
+                  "ty": "usize"
+                },
+                {
+                  "name": "caret",
+                  "ty": "usize"
+                },
+                {
+                  "name": "end",
+                  "ty": "usize"
+                },
+                {
+                  "name": "view_start",
+                  "ty": "usize"
+                },
+                {
+                  "name": "view_end",
+                  "ty": "usize"
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::editor::completion::context::Invocation": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Automatic",
+              "fields": []
+            },
+            {
+              "name": "ManualCombined",
+              "fields": []
+            },
+            {
+              "name": "ManualWords",
+              "fields": []
+            },
+            {
+              "name": "ManualLanguage",
+              "fields": []
+            }
+          ]
+        },
+        "strop_engine::editor::completion::context::LanguageContext": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "LanguageContext",
+              "fields": [
+                {
+                  "name": "server",
+                  "ty": "strop_lsp::ServerId",
+                  "adt_paths": [
+                    "strop_lsp::ServerId"
+                  ]
+                },
+                {
+                  "name": "path",
+                  "ty": "std::path::PathBuf",
+                  "adt_paths": [
+                    "std::path::PathBuf"
+                  ]
+                },
+                {
+                  "name": "root",
+                  "ty": "std::path::PathBuf",
+                  "adt_paths": [
+                    "std::path::PathBuf"
+                  ]
+                },
+                {
+                  "name": "language",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "target",
+                  "ty": "strop_core::workspace::Filesystem",
+                  "adt_paths": [
+                    "strop_core::workspace::Filesystem"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::editor::completion::context::SourceBinding": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "SourceBinding",
+              "fields": [
+                {
+                  "name": "document",
+                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
+                  "adt_paths": [
+                    "strop_core::id::DocumentKind",
+                    "strop_core::id::Id"
+                  ]
+                },
+                {
+                  "name": "identity",
+                  "ty": "editor::completion::context::SourceIdentity",
+                  "adt_paths": [
+                    "strop_engine::editor::completion::context::SourceIdentity"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::editor::completion::context::SourceIdentity": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Scratch",
+              "fields": []
+            },
+            {
+              "name": "Local",
+              "fields": [
+                {
+                  "name": "path",
+                  "ty": "std::path::PathBuf",
+                  "adt_paths": [
+                    "std::path::PathBuf"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Remote",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "strop_core::workspace::RemoteFile",
+                  "adt_paths": [
+                    "strop_core::workspace::RemoteFile"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::editor::completion::mailbox::CompletionDrain": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "CompletionDrain",
+              "fields": [
+                {
+                  "name": "deliveries",
+                  "ty": "std::vec::Vec<std::sync::Arc<editor::completion::model::CompletionDelivery>>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::sync::Arc",
+                    "std::vec::Vec",
+                    "strop_engine::editor::completion::model::CompletionDelivery"
+                  ]
+                },
+                {
+                  "name": "capacity_changed",
+                  "ty": "bool"
+                },
+                {
+                  "name": "stopped",
+                  "ty": "std::option::Option<strop_core::worker::Outcome<()>>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "strop_core::worker::Outcome"
+                  ]
+                },
+                {
+                  "name": "usage",
+                  "ty": "editor::completion::mailbox::PublicationUsage",
+                  "adt_paths": [
+                    "strop_engine::editor::completion::mailbox::PublicationUsage"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::editor::completion::mailbox::PublicationUsage": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "PublicationUsage",
+              "fields": [
+                {
+                  "name": "retained_deliveries",
+                  "ty": "usize"
+                },
+                {
+                  "name": "charged_bytes",
+                  "ty": "usize"
+                },
+                {
+                  "name": "high_water_bytes",
+                  "ty": "usize"
+                },
+                {
+                  "name": "destroyed",
+                  "ty": "u64"
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::editor::completion::model::CandidateKey": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Word",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "std::sync::Arc<str>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::sync::Arc"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Language",
+              "fields": [
+                {
+                  "name": "request",
+                  "ty": "strop_lsp::RequestStamp",
+                  "adt_paths": [
+                    "strop_lsp::RequestStamp"
+                  ]
+                },
+                {
+                  "name": "ordinal",
+                  "ty": "u32"
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::editor::completion::model::CompletionDelivery": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "CompletionDelivery",
+              "fields": [
+                {
+                  "name": "query",
+                  "ty": "std::sync::Arc<editor::completion::model::CompletionQuery>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::sync::Arc",
+                    "strop_engine::editor::completion::model::CompletionQuery"
+                  ]
+                },
+                {
+                  "name": "scope",
+                  "ty": "editor::completion::model::DeliveryScope",
+                  "adt_paths": [
+                    "strop_engine::editor::completion::model::DeliveryScope"
+                  ]
+                },
+                {
+                  "name": "payload",
+                  "ty": "editor::completion::model::CompletionPayload",
+                  "adt_paths": [
+                    "strop_engine::editor::completion::model::CompletionPayload"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::editor::completion::model::CompletionPayload": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Words",
+              "fields": [
+                {
+                  "name": "outcome",
+                  "ty": "strop_core::worker::Outcome<editor::completion::words::WordSuggestions>",
+                  "adt_paths": [
+                    "strop_core::worker::Outcome",
+                    "strop_engine::editor::completion::words::WordSuggestions"
+                  ]
+                },
+                {
+                  "name": "work",
+                  "ty": "editor::completion::model::CompletionWorkStats",
+                  "adt_paths": [
+                    "strop_engine::editor::completion::model::CompletionWorkStats"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Language",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "strop_core::worker::Outcome<editor::completion::model::LanguageSuggestions>",
+                  "adt_paths": [
+                    "strop_core::worker::Outcome",
+                    "strop_engine::editor::completion::model::LanguageSuggestions"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Resolved",
+              "fields": [
+                {
+                  "name": "candidate",
+                  "ty": "editor::completion::model::CandidateKey",
+                  "adt_paths": [
+                    "strop_engine::editor::completion::model::CandidateKey"
+                  ]
+                },
+                {
+                  "name": "reply",
+                  "ty": "strop_lsp::completion::CompletionReply",
+                  "adt_paths": [
+                    "strop_lsp::completion::CompletionReply"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Documentation",
+              "fields": [
+                {
+                  "name": "candidate",
+                  "ty": "editor::completion::model::CandidateKey",
+                  "adt_paths": [
+                    "strop_engine::editor::completion::model::CandidateKey"
+                  ]
+                },
+                {
+                  "name": "outcome",
+                  "ty": "strop_core::worker::Outcome<editor::documentation::PreparedDocumentation>",
+                  "adt_paths": [
+                    "strop_core::worker::Outcome",
+                    "strop_engine::editor::documentation::PreparedDocumentation"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Acceptance",
+              "fields": [
+                {
+                  "name": "candidate",
+                  "ty": "editor::completion::model::CandidateKey",
+                  "adt_paths": [
+                    "strop_engine::editor::completion::model::CandidateKey"
+                  ]
+                },
+                {
+                  "name": "prepared",
+                  "ty": "std::result::Result<(), editor::completion::acceptance::AcceptanceRefusal>",
+                  "adt_paths": [
+                    "std::result::Result",
+                    "strop_engine::editor::completion::acceptance::AcceptanceRefusal"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::editor::completion::model::CompletionQuery": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "CompletionQuery",
+              "fields": [
+                {
+                  "name": "request",
+                  "ty": "strop_core::worker::WorkerId",
+                  "adt_paths": [
+                    "strop_core::worker::WorkerId"
+                  ]
+                },
+                {
+                  "name": "context",
+                  "ty": "std::sync::Arc<editor::completion::context::CompletionContext>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::sync::Arc",
+                    "strop_engine::editor::completion::context::CompletionContext"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::editor::completion::model::CompletionWorkStats": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "CompletionWorkStats",
+              "fields": [
+                {
+                  "name": "builds",
+                  "ty": "u64"
+                },
+                {
+                  "name": "incremental_updates",
+                  "ty": "u64"
+                },
+                {
+                  "name": "scanned_bytes",
+                  "ty": "u64"
+                },
+                {
+                  "name": "queries",
+                  "ty": "u64"
+                },
+                {
+                  "name": "indexed_words",
+                  "ty": "usize"
+                },
+                {
+                  "name": "indexed_word_bytes",
+                  "ty": "usize"
+                },
+                {
+                  "name": "retired_snapshots",
+                  "ty": "u64"
+                },
+                {
+                  "name": "retirement_high_water_bytes",
+                  "ty": "usize"
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::editor::completion::model::DeliveryScope": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Query",
+              "fields": []
+            },
+            {
+              "name": "Selection",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "strop_core::worker::WorkerId",
+                  "adt_paths": [
+                    "strop_core::worker::WorkerId"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Preparation",
+              "fields": [
+                {
+                  "name": "selection",
+                  "ty": "strop_core::worker::WorkerId",
+                  "adt_paths": [
+                    "strop_core::worker::WorkerId"
+                  ]
+                },
+                {
+                  "name": "work",
+                  "ty": "strop_core::worker::WorkerId",
+                  "adt_paths": [
+                    "strop_core::worker::WorkerId"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::editor::completion::model::LanguageSuggestions": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "LanguageSuggestions",
+              "fields": [
+                {
+                  "name": "origin",
+                  "ty": "strop_lsp::ReplyContext",
+                  "adt_paths": [
+                    "strop_lsp::ReplyContext"
+                  ]
+                },
+                {
+                  "name": "owner",
+                  "ty": "std::sync::Arc<editor::completion::context::LanguageContext>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::sync::Arc",
+                    "strop_engine::editor::completion::context::LanguageContext"
+                  ]
+                },
+                {
+                  "name": "items",
+                  "ty": "strop_lsp::completion::CompletionList",
+                  "adt_paths": [
+                    "strop_lsp::completion::CompletionList"
+                  ]
+                },
+                {
+                  "name": "resolve_required",
+                  "ty": "bool"
+                },
+                {
+                  "name": "prefix",
+                  "ty": "std::sync::Arc<str>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::sync::Arc"
+                  ]
+                },
+                {
+                  "name": "suffix",
+                  "ty": "std::sync::Arc<str>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::sync::Arc"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::editor::completion::words::IndexCoverage": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Complete",
+              "fields": []
+            },
+            {
+              "name": "Limited",
+              "fields": []
+            }
+          ]
+        },
+        "strop_engine::editor::completion::words::WordCandidate": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "WordCandidate",
+              "fields": [
+                {
+                  "name": "text",
+                  "ty": "std::sync::Arc<str>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::sync::Arc"
+                  ]
+                },
+                {
+                  "name": "occurrences",
+                  "ty": "u64"
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::editor::completion::words::WordSuggestions": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "WordSuggestions",
+              "fields": [
+                {
+                  "name": "revision",
+                  "ty": "strop_core::id::BufferRevision",
+                  "adt_paths": [
+                    "strop_core::id::BufferRevision"
+                  ]
+                },
+                {
+                  "name": "items",
+                  "ty": "std::vec::Vec<editor::completion::words::WordCandidate>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "strop_engine::editor::completion::words::WordCandidate"
+                  ]
+                },
+                {
+                  "name": "coverage",
+                  "ty": "editor::completion::words::IndexCoverage",
+                  "adt_paths": [
+                    "strop_engine::editor::completion::words::IndexCoverage"
+                  ]
+                },
+                {
+                  "name": "truncated",
+                  "ty": "bool"
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::editor::documentation::PreparedDocumentation": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "PreparedDocumentation",
+              "fields": [
+                {
+                  "name": "text",
+                  "ty": "std::sync::Arc<str>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::sync::Arc"
+                  ]
+                },
+                {
+                  "name": "spans",
+                  "ty": "std::vec::Vec<strop_syntax::Span>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "strop_syntax::Span"
+                  ]
+                },
+                {
+                  "name": "truncated",
+                  "ty": "bool"
+                }
+              ]
+            }
+          ]
+        },
+        "strop_lsp::completion::CompletionEntry": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "CompletionEntry",
+              "fields": [
+                {
+                  "name": "ordinal",
+                  "ty": "u32"
+                },
+                {
+                  "name": "item",
+                  "ty": "std::sync::Arc<completion::CompletionItem>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::sync::Arc",
+                    "strop_lsp::completion::CompletionItem"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_lsp::completion::CompletionItem": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "CompletionItem",
+              "fields": [
+                {
+                  "name": "protocol",
+                  "ty": "async_lsp::lsp_types::CompletionItem",
+                  "adt_paths": [
+                    "async_lsp::lsp_types::CompletionItem"
+                  ]
+                },
+                {
+                  "name": "extensions",
+                  "ty": "std::collections::BTreeMap<std::string::String, serde_json::Value>",
+                  "adt_paths": [
+                    "serde_json::Value",
+                    "std::alloc::Global",
+                    "std::collections::BTreeMap",
+                    "std::string::String"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_lsp::completion::CompletionList": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "CompletionList",
+              "fields": [
+                {
+                  "name": "items",
+                  "ty": "std::vec::Vec<completion::CompletionEntry>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "strop_lsp::completion::CompletionEntry"
+                  ]
+                },
+                {
+                  "name": "server_incomplete",
+                  "ty": "bool"
+                },
+                {
+                  "name": "client_truncated",
+                  "ty": "bool"
+                },
+                {
+                  "name": "omitted_oversized",
+                  "ty": "usize"
+                }
+              ]
+            }
+          ]
+        },
+        "strop_lsp::completion::CompletionReply": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "CompletionReply",
+              "fields": [
+                {
+                  "name": "context",
+                  "ty": "protocol::ReplyContext",
+                  "adt_paths": [
+                    "strop_lsp::protocol::ReplyContext"
+                  ]
+                },
+                {
+                  "name": "outcome",
+                  "ty": "strop_core::worker::Outcome<completion::CompletionResult>",
+                  "adt_paths": [
+                    "strop_core::worker::Outcome",
+                    "strop_lsp::completion::CompletionResult"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_lsp::completion::CompletionResult": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "List",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "completion::CompletionList",
+                  "adt_paths": [
+                    "strop_lsp::completion::CompletionList"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Resolved",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "std::sync::Arc<completion::CompletionItem>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::sync::Arc",
+                    "strop_lsp::completion::CompletionItem"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_lsp::protocol::LocKind": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "References",
+              "fields": []
+            },
+            {
+              "name": "Implementation",
+              "fields": []
+            },
+            {
+              "name": "TypeDefinition",
+              "fields": []
+            },
+            {
+              "name": "Declaration",
+              "fields": []
+            }
+          ]
+        },
+        "strop_lsp::protocol::PositionEncoding": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Utf8",
+              "fields": []
+            },
+            {
+              "name": "Utf16",
+              "fields": []
+            }
+          ]
+        },
+        "strop_lsp::protocol::ReplyContext": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "ReplyContext",
+              "fields": [
+                {
+                  "name": "stamp",
+                  "ty": "protocol::RequestStamp",
+                  "adt_paths": [
+                    "strop_lsp::protocol::RequestStamp"
+                  ]
+                },
+                {
+                  "name": "encoding",
+                  "ty": "protocol::PositionEncoding",
+                  "adt_paths": [
+                    "strop_lsp::protocol::PositionEncoding"
+                  ]
+                },
+                {
+                  "name": "kind",
+                  "ty": "protocol::RequestKind",
+                  "adt_paths": [
+                    "strop_lsp::protocol::RequestKind"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_lsp::protocol::RequestId": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "RequestId",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "u64"
+                }
+              ]
+            }
+          ]
+        },
+        "strop_lsp::protocol::RequestKind": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Goto",
+              "fields": []
+            },
+            {
+              "name": "Hover",
+              "fields": []
+            },
+            {
+              "name": "SwitchHeader",
+              "fields": []
+            },
+            {
+              "name": "Locations",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "protocol::LocKind",
+                  "adt_paths": [
+                    "strop_lsp::protocol::LocKind"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Format",
+              "fields": []
+            },
+            {
+              "name": "Rename",
+              "fields": []
+            },
+            {
+              "name": "CodeAction",
+              "fields": []
+            },
+            {
+              "name": "DocumentSymbols",
+              "fields": []
+            },
+            {
+              "name": "WillRenameFiles",
+              "fields": []
+            },
+            {
+              "name": "WorkspaceSymbols",
+              "fields": []
+            },
+            {
+              "name": "Completion",
+              "fields": []
+            },
+            {
+              "name": "CompletionResolve",
+              "fields": []
+            }
+          ]
+        },
+        "strop_lsp::protocol::RequestStamp": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "RequestStamp",
+              "fields": [
+                {
+                  "name": "request",
+                  "ty": "protocol::RequestId",
+                  "adt_paths": [
+                    "strop_lsp::protocol::RequestId"
+                  ]
+                },
+                {
+                  "name": "server",
+                  "ty": "protocol::ServerId",
+                  "adt_paths": [
+                    "strop_lsp::protocol::ServerId"
+                  ]
+                },
+                {
+                  "name": "document",
+                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
+                  "adt_paths": [
+                    "strop_core::id::DocumentKind",
+                    "strop_core::id::Id"
+                  ]
+                },
+                {
+                  "name": "revision",
+                  "ty": "strop_core::id::BufferRevision",
+                  "adt_paths": [
+                    "strop_core::id::BufferRevision"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_lsp::protocol::ServerId": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "ServerId",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "u64"
+                }
+              ]
+            }
+          ]
+        },
+        "strop_syntax::Class": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Keyword",
+              "fields": []
+            },
+            {
+              "name": "Function",
+              "fields": []
+            },
+            {
+              "name": "FunctionDefinition",
+              "fields": []
+            },
+            {
+              "name": "Type",
+              "fields": []
+            },
+            {
+              "name": "TypeDefinition",
+              "fields": []
+            },
+            {
+              "name": "String",
+              "fields": []
+            },
+            {
+              "name": "Comment",
+              "fields": []
+            },
+            {
+              "name": "Number",
+              "fields": []
+            },
+            {
+              "name": "Operator",
+              "fields": []
+            },
+            {
+              "name": "Punctuation",
+              "fields": []
+            },
+            {
+              "name": "Constant",
+              "fields": []
+            },
+            {
+              "name": "Variable",
+              "fields": []
+            },
+            {
+              "name": "Attribute",
+              "fields": []
+            },
+            {
+              "name": "Heading",
+              "fields": []
+            },
+            {
+              "name": "Link",
+              "fields": []
+            },
+            {
+              "name": "Code",
+              "fields": []
+            },
+            {
+              "name": "Quote",
+              "fields": []
+            },
+            {
+              "name": "List",
+              "fields": []
+            },
+            {
+              "name": "Tag",
+              "fields": []
+            }
+          ]
+        },
+        "strop_syntax::Span": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Span",
+              "fields": [
+                {
+                  "name": "start",
+                  "ty": "usize"
+                },
+                {
+                  "name": "end",
+                  "ty": "usize"
+                },
+                {
+                  "name": "class",
+                  "ty": "Class",
+                  "adt_paths": [
+                    "strop_syntax::Class"
+                  ]
+                },
+                {
+                  "name": "emphasis",
+                  "ty": "spans::Emphasis",
+                  "adt_paths": [
+                    "strop_syntax::spans::Emphasis"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_syntax::spans::Emphasis": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Emphasis",
+              "fields": [
+                {
+                  "name": "bold",
+                  "ty": "bool"
+                },
+                {
+                  "name": "italic",
+                  "ty": "bool"
+                },
+                {
+                  "name": "underline",
+                  "ty": "bool"
+                },
+                {
+                  "name": "strikethrough",
+                  "ty": "bool"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "unfollowed_external": [
+        "async_lsp::lsp_types::CompletionItem",
+        "serde_json::Value",
+        "std::alloc::Global",
+        "std::collections::BTreeMap",
+        "std::marker::PhantomData",
+        "std::option::Option",
+        "std::path::PathBuf",
+        "std::result::Result",
+        "std::string::String",
+        "std::sync::Arc",
+        "std::vec::Vec",
+        "strop_core::workspace::Filesystem",
+        "strop_core::workspace::RemoteFile",
+        "strop_lsp::ReplyContext",
+        "strop_lsp::RequestStamp",
+        "strop_lsp::ServerId"
+      ],
+      "unfollowed_generics": [
+        "strop_core::id::Id::_kind: std::marker::PhantomData<K>",
+        "strop_core::worker::Outcome::0: T",
+        "strop_core::worker::Outcome::partial: std::option::Option<T>"
+      ]
+    },
+    "strop_engine::editor::completion::model::CandidateKey": {
+      "sha256": "d486f797732f81f881bd2f73634b73adf492cbb155b4afd57883f854cd04d052",
+      "covered_adts": {
+        "strop_engine::editor::completion::model::CandidateKey": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Word",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "std::sync::Arc<str>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::sync::Arc"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Language",
+              "fields": [
+                {
+                  "name": "request",
+                  "ty": "strop_lsp::RequestStamp",
+                  "adt_paths": [
+                    "strop_lsp::RequestStamp"
+                  ]
+                },
+                {
+                  "name": "ordinal",
+                  "ty": "u32"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "unfollowed_external": [
+        "std::alloc::Global",
+        "std::sync::Arc",
+        "strop_lsp::RequestStamp"
+      ]
+    },
+    "strop_engine::editor::completion::model::DeliveryScope": {
+      "sha256": "473a8f9c77799b9c8fee8cb6df32cba9c2af428de9b4cc66c8512e4dc10aef74",
+      "covered_adts": {
+        "strop_core::worker::WorkerId": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "WorkerId",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "u64"
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::editor::completion::model::DeliveryScope": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Query",
+              "fields": []
+            },
+            {
+              "name": "Selection",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "strop_core::worker::WorkerId",
+                  "adt_paths": [
+                    "strop_core::worker::WorkerId"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Preparation",
+              "fields": [
+                {
+                  "name": "selection",
+                  "ty": "strop_core::worker::WorkerId",
+                  "adt_paths": [
+                    "strop_core::worker::WorkerId"
+                  ]
+                },
+                {
+                  "name": "work",
+                  "ty": "strop_core::worker::WorkerId",
+                  "adt_paths": [
+                    "strop_core::worker::WorkerId"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "strop_engine::editor::completion::provider::PreparedMetadata": {
+      "sha256": "8c048a6926e89c0b90e9fbc2b3ad5b028b84c4f42936ba02b7f4f79c2e291ce7",
+      "covered_adts": {
+        "strop_engine::editor::completion::provider::PreparedMetadata": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "PreparedMetadata",
+              "fields": [
+                {
+                  "name": "stamp",
+                  "ty": "strop_lsp::RequestStamp",
+                  "adt_paths": [
+                    "strop_lsp::RequestStamp"
+                  ]
+                },
+                {
+                  "name": "resolve_required",
+                  "ty": "bool"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "unfollowed_external": [
+        "strop_lsp::RequestStamp"
+      ]
+    },
+    "strop_engine::editor::completion::worker::WorkRefusal": {
+      "sha256": "750e8ab28ff6eb58ad426db1beb92517477b1be83a8a195f8b0274f306e49a62",
+      "covered_adts": {
+        "strop_engine::editor::completion::worker::WorkRefusal": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Closed",
+              "fields": []
+            },
+            {
+              "name": "Busy",
+              "fields": []
+            },
+            {
+              "name": "SourceTooLarge",
+              "fields": []
+            },
+            {
+              "name": "WrongSource",
               "fields": []
             }
           ]
@@ -21132,6 +23775,570 @@
         "strop_core::id::Id::_kind: std::marker::PhantomData<K>"
       ]
     },
+    "strop_engine::editor::lsp::attach::AttachArgs": {
+      "sha256": "2ec5f44c3727730a1e2a0b8f5c285063c399e23ba445aa5da71474c048c0dee2",
+      "covered_adts": {
+        "strop_core::worker::WorkerId": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "WorkerId",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "u64"
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::editor::lsp::attach::AttachArgs": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "AttachArgs",
+              "fields": [
+                {
+                  "name": "ticket",
+                  "ty": "strop_core::worker::WorkerId",
+                  "adt_paths": [
+                    "strop_core::worker::WorkerId"
+                  ]
+                },
+                {
+                  "name": "path",
+                  "ty": "std::path::PathBuf",
+                  "adt_paths": [
+                    "std::path::PathBuf"
+                  ]
+                },
+                {
+                  "name": "language",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "target",
+                  "ty": "strop_core::workspace::Filesystem",
+                  "adt_paths": [
+                    "strop_core::workspace::Filesystem"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "unfollowed_external": [
+        "std::path::PathBuf",
+        "std::string::String",
+        "strop_core::workspace::Filesystem"
+      ]
+    },
+    "strop_engine::editor::lsp::state::CloseArgs": {
+      "sha256": "6ae1a861ac866cc6d35935a460b1783709558982f65eb04049309158ee492e42",
+      "covered_adts": {
+        "strop_core::id::DocumentKind": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "DocumentKind",
+              "fields": []
+            }
+          ]
+        },
+        "strop_core::id::Id": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Id",
+              "fields": [
+                {
+                  "name": "index",
+                  "ty": "u32"
+                },
+                {
+                  "name": "generation",
+                  "ty": "u32"
+                },
+                {
+                  "name": "_kind",
+                  "ty": "std::marker::PhantomData<K>",
+                  "adt_paths": [
+                    "std::marker::PhantomData"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::editor::lsp::state::CloseArgs": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "CloseArgs",
+              "fields": [
+                {
+                  "name": "server",
+                  "ty": "strop_lsp::ServerId",
+                  "adt_paths": [
+                    "strop_lsp::ServerId"
+                  ]
+                },
+                {
+                  "name": "document",
+                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
+                  "adt_paths": [
+                    "strop_core::id::DocumentKind",
+                    "strop_core::id::Id"
+                  ]
+                },
+                {
+                  "name": "path",
+                  "ty": "std::path::PathBuf",
+                  "adt_paths": [
+                    "std::path::PathBuf"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "unfollowed_external": [
+        "std::marker::PhantomData",
+        "std::path::PathBuf",
+        "strop_lsp::ServerId"
+      ],
+      "unfollowed_generics": [
+        "strop_core::id::Id::_kind: std::marker::PhantomData<K>"
+      ]
+    },
+    "strop_engine::editor::lsp::state::SyncArgs": {
+      "sha256": "c7b8d704ae3339aec862839a0244971ee629011716c06ac0e798e459c47c55ec",
+      "covered_adts": {
+        "strop_core::id::BufferRevision": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "BufferRevision",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "u64"
+                }
+              ]
+            }
+          ]
+        },
+        "strop_core::id::DocumentKind": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "DocumentKind",
+              "fields": []
+            }
+          ]
+        },
+        "strop_core::id::Id": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Id",
+              "fields": [
+                {
+                  "name": "index",
+                  "ty": "u32"
+                },
+                {
+                  "name": "generation",
+                  "ty": "u32"
+                },
+                {
+                  "name": "_kind",
+                  "ty": "std::marker::PhantomData<K>",
+                  "adt_paths": [
+                    "std::marker::PhantomData"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::editor::lsp::state::SyncArgs": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "SyncArgs",
+              "fields": [
+                {
+                  "name": "server",
+                  "ty": "strop_lsp::ServerId",
+                  "adt_paths": [
+                    "strop_lsp::ServerId"
+                  ]
+                },
+                {
+                  "name": "document",
+                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
+                  "adt_paths": [
+                    "strop_core::id::DocumentKind",
+                    "strop_core::id::Id"
+                  ]
+                },
+                {
+                  "name": "revision",
+                  "ty": "strop_core::id::BufferRevision",
+                  "adt_paths": [
+                    "strop_core::id::BufferRevision"
+                  ]
+                },
+                {
+                  "name": "path",
+                  "ty": "std::path::PathBuf",
+                  "adt_paths": [
+                    "std::path::PathBuf"
+                  ]
+                },
+                {
+                  "name": "bytes",
+                  "ty": "usize"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "unfollowed_external": [
+        "std::marker::PhantomData",
+        "std::path::PathBuf",
+        "strop_lsp::ServerId"
+      ],
+      "unfollowed_generics": [
+        "strop_core::id::Id::_kind: std::marker::PhantomData<K>"
+      ]
+    },
+    "strop_engine::editor::notify::queue::Record": {
+      "sha256": "a4f079130001b8aec20858846eb4f0c6d87e9ba77ffa86dd53cf811ad0e59511",
+      "covered_adts": {
+        "strop_core::fs::notify::NotifyHint": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "NotifyHint",
+              "fields": [
+                {
+                  "name": "path",
+                  "ty": "std::vec::Vec<u8>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec"
+                  ]
+                },
+                {
+                  "name": "kind",
+                  "ty": "fs::notify::NotifyKind",
+                  "adt_paths": [
+                    "strop_core::fs::notify::NotifyKind"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_core::fs::notify::NotifyKind": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Created",
+              "fields": []
+            },
+            {
+              "name": "Removed",
+              "fields": []
+            },
+            {
+              "name": "Modified",
+              "fields": []
+            },
+            {
+              "name": "Renamed",
+              "fields": []
+            },
+            {
+              "name": "Ambiguous",
+              "fields": []
+            }
+          ]
+        },
+        "strop_core::fs::notify::Subscription": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Subscription",
+              "fields": [
+                {
+                  "name": "id",
+                  "ty": "u64"
+                },
+                {
+                  "name": "generation",
+                  "ty": "u64"
+                }
+              ]
+            }
+          ]
+        },
+        "strop_core::worker::CancelReason": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Superseded",
+              "fields": []
+            },
+            {
+              "name": "OwnerClosed",
+              "fields": []
+            },
+            {
+              "name": "Dismissed",
+              "fields": []
+            },
+            {
+              "name": "Shutdown",
+              "fields": []
+            }
+          ]
+        },
+        "strop_core::worker::Failure": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Failure",
+              "fields": [
+                {
+                  "name": "kind",
+                  "ty": "worker::FailureKind",
+                  "adt_paths": [
+                    "strop_core::worker::FailureKind"
+                  ]
+                },
+                {
+                  "name": "message",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_core::worker::FailureKind": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "IdentityExhausted",
+              "fields": []
+            },
+            {
+              "name": "ThreadStart",
+              "fields": []
+            },
+            {
+              "name": "Panic",
+              "fields": []
+            },
+            {
+              "name": "Io",
+              "fields": []
+            },
+            {
+              "name": "Spawn",
+              "fields": []
+            },
+            {
+              "name": "Wait",
+              "fields": []
+            },
+            {
+              "name": "Exit",
+              "fields": []
+            },
+            {
+              "name": "InvalidInput",
+              "fields": []
+            },
+            {
+              "name": "Unavailable",
+              "fields": []
+            },
+            {
+              "name": "Protocol",
+              "fields": []
+            },
+            {
+              "name": "Disconnected",
+              "fields": []
+            }
+          ]
+        },
+        "strop_core::worker::Outcome": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Success",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "T"
+                }
+              ]
+            },
+            {
+              "name": "Failed",
+              "fields": [
+                {
+                  "name": "failure",
+                  "ty": "worker::Failure",
+                  "adt_paths": [
+                    "strop_core::worker::Failure"
+                  ]
+                },
+                {
+                  "name": "partial",
+                  "ty": "std::option::Option<T>",
+                  "adt_paths": [
+                    "std::option::Option"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Cancelled",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "worker::CancelReason",
+                  "adt_paths": [
+                    "strop_core::worker::CancelReason"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::editor::notify::queue::Record": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Settled",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "strop_core::worker::Outcome<editor::notify::queue::SubscribedScope>",
+                  "adt_paths": [
+                    "strop_core::worker::Outcome",
+                    "strop_engine::editor::notify::queue::SubscribedScope"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Hints",
+              "fields": [
+                {
+                  "name": "subscription",
+                  "ty": "strop_core::fs::notify::Subscription",
+                  "adt_paths": [
+                    "strop_core::fs::notify::Subscription"
+                  ]
+                },
+                {
+                  "name": "hints",
+                  "ty": "std::vec::Vec<strop_core::fs::notify::NotifyHint>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "strop_core::fs::notify::NotifyHint"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Overflow",
+              "fields": [
+                {
+                  "name": "subscription",
+                  "ty": "strop_core::fs::notify::Subscription",
+                  "adt_paths": [
+                    "strop_core::fs::notify::Subscription"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Boundary",
+              "fields": [
+                {
+                  "name": "subscription",
+                  "ty": "strop_core::fs::notify::Subscription",
+                  "adt_paths": [
+                    "strop_core::fs::notify::Subscription"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::editor::notify::queue::SubscribedScope": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "SubscribedScope",
+              "fields": [
+                {
+                  "name": "subscription",
+                  "ty": "strop_core::fs::notify::Subscription",
+                  "adt_paths": [
+                    "strop_core::fs::notify::Subscription"
+                  ]
+                },
+                {
+                  "name": "root",
+                  "ty": "std::path::PathBuf",
+                  "adt_paths": [
+                    "std::path::PathBuf"
+                  ]
+                },
+                {
+                  "name": "owned_trace",
+                  "ty": "std::option::Option<std::vec::Vec<u8>>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::option::Option",
+                    "std::vec::Vec"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "unfollowed_external": [
+        "std::alloc::Global",
+        "std::option::Option",
+        "std::path::PathBuf",
+        "std::string::String",
+        "std::vec::Vec"
+      ],
+      "unfollowed_generics": [
+        "strop_core::worker::Outcome::0: T",
+        "strop_core::worker::Outcome::partial: std::option::Option<T>"
+      ]
+    },
     "strop_engine::editor::recovery::store::Published": {
       "sha256": "9f4a3493260193409545784fedc52e2cfc5fb0363b07e76f44a65f120774d2d1",
       "covered_adts": {
@@ -21641,6 +24848,233 @@
       ],
       "unfollowed_generics": [
         "strop_core::id::Id::_kind: std::marker::PhantomData<K>"
+      ]
+    },
+    "strop_engine::editor::trace::InputScope::enter::Input": {
+      "sha256": "ea6059b40a9446d230dd2e71ae65be80605ab39b03ff73eb26b9e96c6cefa5c8",
+      "covered_adts": {
+        "strop_core::frontend_input::Key": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Char",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "char"
+                }
+              ]
+            },
+            {
+              "name": "Esc",
+              "fields": []
+            },
+            {
+              "name": "Enter",
+              "fields": []
+            },
+            {
+              "name": "Backspace",
+              "fields": []
+            },
+            {
+              "name": "Up",
+              "fields": []
+            },
+            {
+              "name": "Down",
+              "fields": []
+            },
+            {
+              "name": "Left",
+              "fields": []
+            },
+            {
+              "name": "Right",
+              "fields": []
+            },
+            {
+              "name": "Home",
+              "fields": []
+            },
+            {
+              "name": "End",
+              "fields": []
+            },
+            {
+              "name": "PageUp",
+              "fields": []
+            },
+            {
+              "name": "PageDown",
+              "fields": []
+            },
+            {
+              "name": "Delete",
+              "fields": []
+            },
+            {
+              "name": "Tab",
+              "fields": []
+            },
+            {
+              "name": "Backtab",
+              "fields": []
+            },
+            {
+              "name": "CtrlC",
+              "fields": []
+            },
+            {
+              "name": "CtrlD",
+              "fields": []
+            },
+            {
+              "name": "CtrlR",
+              "fields": []
+            },
+            {
+              "name": "CtrlO",
+              "fields": []
+            },
+            {
+              "name": "CtrlSpace",
+              "fields": []
+            },
+            {
+              "name": "CtrlN",
+              "fields": []
+            },
+            {
+              "name": "CtrlP",
+              "fields": []
+            },
+            {
+              "name": "CtrlY",
+              "fields": []
+            },
+            {
+              "name": "CtrlE",
+              "fields": []
+            },
+            {
+              "name": "CtrlW",
+              "fields": []
+            },
+            {
+              "name": "CtrlA",
+              "fields": []
+            },
+            {
+              "name": "CtrlX",
+              "fields": []
+            },
+            {
+              "name": "CtrlU",
+              "fields": []
+            },
+            {
+              "name": "CtrlF",
+              "fields": []
+            },
+            {
+              "name": "CtrlB",
+              "fields": []
+            },
+            {
+              "name": "CtrlCaret",
+              "fields": []
+            },
+            {
+              "name": "CtrlV",
+              "fields": []
+            },
+            {
+              "name": "CtrlL",
+              "fields": []
+            },
+            {
+              "name": "CtrlT",
+              "fields": []
+            },
+            {
+              "name": "CtrlQ",
+              "fields": []
+            },
+            {
+              "name": "CtrlS",
+              "fields": []
+            },
+            {
+              "name": "CtrlZ",
+              "fields": []
+            },
+            {
+              "name": "Alt",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "char"
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::editor::trace::InputScope::enter::Input": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Input",
+              "fields": [
+                {
+                  "name": "action",
+                  "ty": "&'static str"
+                },
+                {
+                  "name": "source",
+                  "ty": "editor::trace::InputSource",
+                  "adt_paths": [
+                    "strop_engine::editor::trace::InputSource"
+                  ]
+                },
+                {
+                  "name": "key",
+                  "ty": "strop_core::frontend_input::Key",
+                  "adt_paths": [
+                    "strop_core::frontend_input::Key"
+                  ]
+                },
+                {
+                  "name": "replay",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::editor::trace::InputSource": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "External",
+              "fields": []
+            },
+            {
+              "name": "Synthetic",
+              "fields": []
+            },
+            {
+              "name": "Macro",
+              "fields": []
+            }
+          ]
+        }
+      },
+      "unfollowed_external": [
+        "std::string::String"
       ]
     },
     "strop_engine::editor::trace::drive::Action": {
@@ -31733,6 +35167,217 @@
         "strop_core::id::Id::_kind: std::marker::PhantomData<K>"
       ]
     },
+    "strop_engine::editor::trace::record_mouse::Mouse": {
+      "sha256": "6a8a0ffd7daea76a670e999fbd5e43e7d165a1e79141fa0b0d9c653f67f5efa6",
+      "covered_adts": {
+        "strop_core::frontend_input::Modifiers": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Modifiers",
+              "fields": [
+                {
+                  "name": "shift",
+                  "ty": "bool"
+                },
+                {
+                  "name": "control",
+                  "ty": "bool"
+                },
+                {
+                  "name": "alt",
+                  "ty": "bool"
+                },
+                {
+                  "name": "super_key",
+                  "ty": "bool"
+                },
+                {
+                  "name": "hyper",
+                  "ty": "bool"
+                },
+                {
+                  "name": "meta",
+                  "ty": "bool"
+                }
+              ]
+            }
+          ]
+        },
+        "strop_core::frontend_input::MouseButton": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Left",
+              "fields": []
+            },
+            {
+              "name": "Middle",
+              "fields": []
+            },
+            {
+              "name": "Right",
+              "fields": []
+            }
+          ]
+        },
+        "strop_core::frontend_input::MouseEvent": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "MouseEvent",
+              "fields": [
+                {
+                  "name": "kind",
+                  "ty": "frontend_input::MouseKind",
+                  "adt_paths": [
+                    "strop_core::frontend_input::MouseKind"
+                  ]
+                },
+                {
+                  "name": "column",
+                  "ty": "u16"
+                },
+                {
+                  "name": "row",
+                  "ty": "u16"
+                },
+                {
+                  "name": "modifiers",
+                  "ty": "frontend_input::Modifiers",
+                  "adt_paths": [
+                    "strop_core::frontend_input::Modifiers"
+                  ]
+                },
+                {
+                  "name": "clicks",
+                  "ty": "u8"
+                }
+              ]
+            }
+          ]
+        },
+        "strop_core::frontend_input::MouseKind": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Press",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "frontend_input::MouseButton",
+                  "adt_paths": [
+                    "strop_core::frontend_input::MouseButton"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Drag",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "frontend_input::MouseButton",
+                  "adt_paths": [
+                    "strop_core::frontend_input::MouseButton"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Release",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "frontend_input::MouseButton",
+                  "adt_paths": [
+                    "strop_core::frontend_input::MouseButton"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Wheel",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "frontend_input::Wheel",
+                  "adt_paths": [
+                    "strop_core::frontend_input::Wheel"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_core::frontend_input::Wheel": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Up",
+              "fields": []
+            },
+            {
+              "name": "Down",
+              "fields": []
+            },
+            {
+              "name": "Left",
+              "fields": []
+            },
+            {
+              "name": "Right",
+              "fields": []
+            }
+          ]
+        },
+        "strop_engine::editor::trace::InputSource": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "External",
+              "fields": []
+            },
+            {
+              "name": "Synthetic",
+              "fields": []
+            },
+            {
+              "name": "Macro",
+              "fields": []
+            }
+          ]
+        },
+        "strop_engine::editor::trace::record_mouse::Mouse": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Mouse",
+              "fields": [
+                {
+                  "name": "action",
+                  "ty": "&'static str"
+                },
+                {
+                  "name": "source",
+                  "ty": "editor::trace::InputSource",
+                  "adt_paths": [
+                    "strop_engine::editor::trace::InputSource"
+                  ]
+                },
+                {
+                  "name": "mouse",
+                  "ty": "strop_core::frontend_input::MouseEvent",
+                  "adt_paths": [
+                    "strop_core::frontend_input::MouseEvent"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
     "strop_engine::editor::trace::seed::DocSeed": {
       "sha256": "97196c5b9ac1c76e602747ad6c2293b27afff038f6bc3ad4a2c7db82c9cc7e5c",
       "covered_adts": {
@@ -32956,6 +36601,261 @@
         "strop_core::worker::Ticket::key: K"
       ]
     },
+    "strop_engine::editor::trace::snapshot::<impl editor::Editor>::trace_state::DocumentRecord": {
+      "sha256": "4ddfd944596effa8343c96e906505896d2b73f1315f821b51db5e8b01dbc3506",
+      "covered_adts": {
+        "strop_core::diagnostics::BufferTraceId": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "BufferTraceId",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "u64"
+                }
+              ]
+            }
+          ]
+        },
+        "strop_core::id::BufferRevision": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "BufferRevision",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "u64"
+                }
+              ]
+            }
+          ]
+        },
+        "strop_core::id::DocumentKind": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "DocumentKind",
+              "fields": []
+            }
+          ]
+        },
+        "strop_core::id::Id": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Id",
+              "fields": [
+                {
+                  "name": "index",
+                  "ty": "u32"
+                },
+                {
+                  "name": "generation",
+                  "ty": "u32"
+                },
+                {
+                  "name": "_kind",
+                  "ty": "std::marker::PhantomData<K>",
+                  "adt_paths": [
+                    "std::marker::PhantomData"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::editor::trace::snapshot::<impl editor::Editor>::trace_state::DocumentRecord": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "DocumentRecord",
+              "fields": [
+                {
+                  "name": "document",
+                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
+                  "adt_paths": [
+                    "strop_core::id::DocumentKind",
+                    "strop_core::id::Id"
+                  ]
+                },
+                {
+                  "name": "buffer",
+                  "ty": "strop_core::diagnostics::BufferTraceId",
+                  "adt_paths": [
+                    "strop_core::diagnostics::BufferTraceId"
+                  ]
+                },
+                {
+                  "name": "path",
+                  "ty": "&'a std::option::Option<std::path::PathBuf>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::path::PathBuf"
+                  ]
+                },
+                {
+                  "name": "name",
+                  "ty": "&'a std::option::Option<std::string::String>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "revision",
+                  "ty": "strop_core::id::BufferRevision",
+                  "adt_paths": [
+                    "strop_core::id::BufferRevision"
+                  ]
+                },
+                {
+                  "name": "bytes",
+                  "ty": "usize"
+                },
+                {
+                  "name": "readonly",
+                  "ty": "bool"
+                },
+                {
+                  "name": "text",
+                  "ty": "std::option::Option<std::string::String>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "text_truncated",
+                  "ty": "bool"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "unfollowed_external": [
+        "std::marker::PhantomData",
+        "std::option::Option",
+        "std::path::PathBuf",
+        "std::string::String"
+      ],
+      "unfollowed_generics": [
+        "strop_core::id::Id::_kind: std::marker::PhantomData<K>"
+      ]
+    },
+    "strop_engine::reducers::git::types::MutationOp": {
+      "sha256": "fb46c5c724076851615ecffead048f9ee210a6efad805ea5f0402516e9953bc5",
+      "covered_adts": {
+        "strop_engine::reducers::git::types::MutationOp": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Stage",
+              "fields": [
+                {
+                  "name": "hunk",
+                  "ty": "std::sync::Arc<strop_git::Hunk>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::sync::Arc",
+                    "strop_git::Hunk"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Unstage",
+              "fields": [
+                {
+                  "name": "hunk",
+                  "ty": "std::sync::Arc<strop_git::Hunk>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::sync::Arc",
+                    "strop_git::Hunk"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "DiscardHunk",
+              "fields": [
+                {
+                  "name": "hunk",
+                  "ty": "std::sync::Arc<strop_git::Hunk>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::sync::Arc",
+                    "strop_git::Hunk"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "StageFiles",
+              "fields": [
+                {
+                  "name": "entries",
+                  "ty": "std::vec::Vec<strop_git::StatusEntry>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "strop_git::StatusEntry"
+                  ]
+                },
+                {
+                  "name": "skipped",
+                  "ty": "std::option::Option<std::string::String>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::string::String"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "UnstageFiles",
+              "fields": [
+                {
+                  "name": "entries",
+                  "ty": "std::vec::Vec<strop_git::StatusEntry>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "strop_git::StatusEntry"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "DiscardFiles",
+              "fields": [
+                {
+                  "name": "entries",
+                  "ty": "std::vec::Vec<strop_git::StatusEntry>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "strop_git::StatusEntry"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "unfollowed_external": [
+        "std::alloc::Global",
+        "std::option::Option",
+        "std::string::String",
+        "std::sync::Arc",
+        "std::vec::Vec",
+        "strop_git::Hunk",
+        "strop_git::StatusEntry"
+      ]
+    },
     "strop_engine::reducers::picker::recent::Entry": {
       "sha256": "2b850d66d7afb1040dd1a491e990895ee1df1fc7ba158d81910a024e0d5a2486",
       "covered_adts": {
@@ -33045,6 +36945,228 @@
         "std::alloc::Global",
         "std::string::String",
         "std::vec::Vec"
+      ]
+    },
+    "strop_engine::reducers::shell::jobs::ShellIntent": {
+      "sha256": "694417da4f4d23884094e31f644e90ea6171d3881584ac5cb3b6b85fef9140bb",
+      "covered_adts": {
+        "strop_core::id::BufferRevision": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "BufferRevision",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "u64"
+                }
+              ]
+            }
+          ]
+        },
+        "strop_core::id::DocumentKind": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "DocumentKind",
+              "fields": []
+            }
+          ]
+        },
+        "strop_core::id::Id": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Id",
+              "fields": [
+                {
+                  "name": "index",
+                  "ty": "u32"
+                },
+                {
+                  "name": "generation",
+                  "ty": "u32"
+                },
+                {
+                  "name": "_kind",
+                  "ty": "std::marker::PhantomData<K>",
+                  "adt_paths": [
+                    "std::marker::PhantomData"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_core::worker::Ticket": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Ticket",
+              "fields": [
+                {
+                  "name": "request",
+                  "ty": "worker::WorkerId",
+                  "adt_paths": [
+                    "strop_core::worker::WorkerId"
+                  ]
+                },
+                {
+                  "name": "key",
+                  "ty": "K"
+                }
+              ]
+            }
+          ]
+        },
+        "strop_core::worker::WorkerId": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "WorkerId",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "u64"
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::reducers::shell::jobs::ShellIntent": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "ShellIntent",
+              "fields": [
+                {
+                  "name": "ticket",
+                  "ty": "strop_core::worker::Ticket<reducers::shell::jobs::ShellKey>",
+                  "adt_paths": [
+                    "strop_core::worker::Ticket",
+                    "strop_engine::reducers::shell::jobs::ShellKey"
+                  ]
+                },
+                {
+                  "name": "command",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "cwd",
+                  "ty": "std::path::PathBuf",
+                  "adt_paths": [
+                    "std::path::PathBuf"
+                  ]
+                },
+                {
+                  "name": "original",
+                  "ty": "std::option::Option<std::string::String>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::string::String"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::reducers::shell::jobs::ShellKey": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Display",
+              "fields": [
+                {
+                  "name": "origin",
+                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
+                  "adt_paths": [
+                    "strop_core::id::DocumentKind",
+                    "strop_core::id::Id"
+                  ]
+                },
+                {
+                  "name": "revision",
+                  "ty": "strop_core::id::BufferRevision",
+                  "adt_paths": [
+                    "strop_core::id::BufferRevision"
+                  ]
+                },
+                {
+                  "name": "focus",
+                  "ty": "strop_core::worker::WorkerId",
+                  "adt_paths": [
+                    "strop_core::worker::WorkerId"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Pipe",
+              "fields": [
+                {
+                  "name": "document",
+                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
+                  "adt_paths": [
+                    "strop_core::id::DocumentKind",
+                    "strop_core::id::Id"
+                  ]
+                },
+                {
+                  "name": "revision",
+                  "ty": "strop_core::id::BufferRevision",
+                  "adt_paths": [
+                    "strop_core::id::BufferRevision"
+                  ]
+                },
+                {
+                  "name": "start",
+                  "ty": "usize"
+                },
+                {
+                  "name": "end",
+                  "ty": "usize"
+                }
+              ]
+            },
+            {
+              "name": "Read",
+              "fields": [
+                {
+                  "name": "document",
+                  "ty": "strop_core::id::Id<strop_core::id::DocumentKind>",
+                  "adt_paths": [
+                    "strop_core::id::DocumentKind",
+                    "strop_core::id::Id"
+                  ]
+                },
+                {
+                  "name": "revision",
+                  "ty": "strop_core::id::BufferRevision",
+                  "adt_paths": [
+                    "strop_core::id::BufferRevision"
+                  ]
+                },
+                {
+                  "name": "at",
+                  "ty": "usize"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "unfollowed_external": [
+        "std::marker::PhantomData",
+        "std::option::Option",
+        "std::path::PathBuf",
+        "std::string::String"
+      ],
+      "unfollowed_generics": [
+        "strop_core::id::Id::_kind: std::marker::PhantomData<K>",
+        "strop_core::worker::Ticket::key: K"
       ]
     },
     "strop_engine::session::BufferState": {
@@ -34089,6 +38211,484 @@
         "std::path::PathBuf",
         "std::vec::Vec",
         "strop_core::workspace::RemoteLocation"
+      ]
+    },
+    "strop_engine::world::observation::Observation": {
+      "sha256": "5085b5dd0c497609fcb555dad09573a016c789cde1f5a0b5077054429743546e",
+      "covered_adts": {
+        "strop_core::selection::Selection": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Selection",
+              "fields": [
+                {
+                  "name": "anchor",
+                  "ty": "usize"
+                },
+                {
+                  "name": "head",
+                  "ty": "usize"
+                }
+              ]
+            }
+          ]
+        },
+        "strop_engine::world::observation::Observation": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Observation",
+              "fields": [
+                {
+                  "name": "text",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "mode",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "cursor",
+                  "ty": "usize"
+                },
+                {
+                  "name": "line",
+                  "ty": "usize"
+                },
+                {
+                  "name": "col",
+                  "ty": "usize"
+                },
+                {
+                  "name": "selections",
+                  "ty": "std::vec::Vec<strop_core::selection::Selection>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "strop_core::selection::Selection"
+                  ]
+                },
+                {
+                  "name": "extra_cursors",
+                  "ty": "std::vec::Vec<usize>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec"
+                  ]
+                },
+                {
+                  "name": "cmdline",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "message",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "panes",
+                  "ty": "usize"
+                },
+                {
+                  "name": "active_pane",
+                  "ty": "usize"
+                },
+                {
+                  "name": "layout",
+                  "ty": "serde_json::Value",
+                  "adt_paths": [
+                    "serde_json::Value"
+                  ]
+                },
+                {
+                  "name": "tabs",
+                  "ty": "std::vec::Vec<serde_json::Value>",
+                  "adt_paths": [
+                    "serde_json::Value",
+                    "std::alloc::Global",
+                    "std::vec::Vec"
+                  ]
+                },
+                {
+                  "name": "active_tab",
+                  "ty": "usize"
+                },
+                {
+                  "name": "picker",
+                  "ty": "bool"
+                },
+                {
+                  "name": "picker_input",
+                  "ty": "std::option::Option<std::string::String>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "picker_items",
+                  "ty": "std::option::Option<usize>",
+                  "adt_paths": [
+                    "std::option::Option"
+                  ]
+                },
+                {
+                  "name": "picker_streaming",
+                  "ty": "std::option::Option<bool>",
+                  "adt_paths": [
+                    "std::option::Option"
+                  ]
+                },
+                {
+                  "name": "register",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "registers",
+                  "ty": "std::collections::BTreeMap<std::string::String, std::string::String>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::collections::BTreeMap",
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "dirty",
+                  "ty": "bool"
+                },
+                {
+                  "name": "dirty_buffers",
+                  "ty": "usize"
+                },
+                {
+                  "name": "completion",
+                  "ty": "serde_json::Value",
+                  "adt_paths": [
+                    "serde_json::Value"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "unfollowed_external": [
+        "serde_json::Value",
+        "std::alloc::Global",
+        "std::collections::BTreeMap",
+        "std::option::Option",
+        "std::string::String",
+        "std::vec::Vec"
+      ]
+    },
+    "strop_engine::world::trace::NativePath": {
+      "sha256": "4e779cfa942a34efda0d97fad94bb6e61adcd4a88f9ce7a086a7020d2d095530",
+      "covered_adts": {
+        "strop_engine::world::trace::NativePath": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "NativePath",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "std::path::PathBuf",
+                  "adt_paths": [
+                    "std::path::PathBuf"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "unfollowed_external": [
+        "std::path::PathBuf"
+      ]
+    },
+    "strop_host::lsp::client::trace_io::Message": {
+      "sha256": "63b24b0df98b65fcdf75ad4ae2ab600bcfd683989778071066bf9a42fab198b7",
+      "covered_adts": {
+        "strop_host::lsp::client::trace_io::Direction": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Tx",
+              "fields": []
+            },
+            {
+              "name": "Rx",
+              "fields": []
+            }
+          ]
+        },
+        "strop_host::lsp::client::trace_io::Message": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Message",
+              "fields": [
+                {
+                  "name": "server",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "direction",
+                  "ty": "lsp::client::trace_io::Direction",
+                  "adt_paths": [
+                    "strop_host::lsp::client::trace_io::Direction"
+                  ]
+                },
+                {
+                  "name": "payload_bytes",
+                  "ty": "usize"
+                },
+                {
+                  "name": "id",
+                  "ty": "std::option::Option<serde_json::Value>",
+                  "adt_paths": [
+                    "serde_json::Value",
+                    "std::option::Option"
+                  ]
+                },
+                {
+                  "name": "method",
+                  "ty": "std::option::Option<std::string::String>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "response",
+                  "ty": "bool"
+                },
+                {
+                  "name": "error_code",
+                  "ty": "std::option::Option<serde_json::Value>",
+                  "adt_paths": [
+                    "serde_json::Value",
+                    "std::option::Option"
+                  ]
+                },
+                {
+                  "name": "error_message",
+                  "ty": "std::option::Option<std::string::String>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "payload",
+                  "ty": "std::option::Option<std::string::String>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::string::String"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "unfollowed_external": [
+        "serde_json::Value",
+        "std::option::Option",
+        "std::string::String"
+      ]
+    },
+    "strop_lsp::completion::CompletionTrigger": {
+      "sha256": "c43948fced2b3f541e5602b86f91e5272fc07dc77dfc29c53dcdef556cf1c5c9",
+      "covered_adts": {
+        "strop_lsp::completion::CompletionTrigger": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Invoked",
+              "fields": []
+            },
+            {
+              "name": "Character",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "char"
+                }
+              ]
+            },
+            {
+              "name": "Incomplete",
+              "fields": []
+            }
+          ]
+        }
+      }
+    },
+    "strop_lsp::languages::LanguagesToml": {
+      "sha256": "362d8a4b22671d478115958d70be9763c1bddd61ca154e230a66fa16e01ec2a3",
+      "covered_adts": {
+        "strop_lsp::languages::FormatterDef": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "FormatterDef",
+              "fields": [
+                {
+                  "name": "command",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "args",
+                  "ty": "std::vec::Vec<std::string::String>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::string::String",
+                    "std::vec::Vec"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_lsp::languages::LanguageDef": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "LanguageDef",
+              "fields": [
+                {
+                  "name": "language_servers",
+                  "ty": "std::vec::Vec<std::string::String>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::string::String",
+                    "std::vec::Vec"
+                  ]
+                },
+                {
+                  "name": "textwidth",
+                  "ty": "std::option::Option<usize>",
+                  "adt_paths": [
+                    "std::option::Option"
+                  ]
+                },
+                {
+                  "name": "formatter",
+                  "ty": "std::option::Option<languages::FormatterDef>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "strop_lsp::languages::FormatterDef"
+                  ]
+                },
+                {
+                  "name": "grammar",
+                  "ty": "std::option::Option<std::path::PathBuf>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::path::PathBuf"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_lsp::languages::LanguagesToml": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "LanguagesToml",
+              "fields": [
+                {
+                  "name": "language_server",
+                  "ty": "std::collections::BTreeMap<std::string::String, languages::ServerDef>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::collections::BTreeMap",
+                    "std::string::String",
+                    "strop_lsp::languages::ServerDef"
+                  ]
+                },
+                {
+                  "name": "language",
+                  "ty": "std::collections::BTreeMap<std::string::String, languages::LanguageDef>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::collections::BTreeMap",
+                    "std::string::String",
+                    "strop_lsp::languages::LanguageDef"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "strop_lsp::languages::ServerDef": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "ServerDef",
+              "fields": [
+                {
+                  "name": "command",
+                  "ty": "std::option::Option<std::string::String>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "args",
+                  "ty": "std::option::Option<std::vec::Vec<std::string::String>>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::option::Option",
+                    "std::string::String",
+                    "std::vec::Vec"
+                  ]
+                },
+                {
+                  "name": "config",
+                  "ty": "std::option::Option<serde_json::Value>",
+                  "adt_paths": [
+                    "serde_json::Value",
+                    "std::option::Option"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "unfollowed_external": [
+        "serde_json::Value",
+        "std::alloc::Global",
+        "std::collections::BTreeMap",
+        "std::option::Option",
+        "std::path::PathBuf",
+        "std::string::String",
+        "std::vec::Vec"
       ]
     }
   }

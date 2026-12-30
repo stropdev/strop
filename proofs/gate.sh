@@ -6,7 +6,7 @@
 #   3. Run `lake build` on Extracted, Kernel, and Audit
 #      (axiom audit, totality & coverage check, and single-session Tauten.Calibrate).
 #
-# Run inside `ghcr.io/tauten-dev/tauten-lean:v2.1.0` (directly or via `cargo tauten proofs`):
+# Run inside `ghcr.io/tauten-dev/tauten-lean:v2.2.0` (directly or via `cargo tauten proofs`):
 #   proofs/gate.sh [--update]
 set -euo pipefail
 

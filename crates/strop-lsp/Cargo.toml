@@ -15,6 +15,7 @@ parking_lot = "0.12"
 toml = "0.8"
 ropey.workspace = true
 thiserror = "2"
+tauten.workspace = true
 
 [dev-dependencies]
 tempfile = "3"

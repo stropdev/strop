@@ -387,15 +387,7 @@ impl Editor {
             .is_some_and(|(key, _)| {
                 self.resolution_matches(key, &Operation::Substitute(spec.clone()), cursors)
             });
-        if !matches {
-            return None;
-        }
-        let (_, ready) = self
-            .analysis
-            .resolution
-            .ready
-            .take()
-            .expect("matching ready plan");
+        let (_, ready) = self.analysis.resolution.ready.take_if(|_| matches)?;
         Some(ready.and_then(|data| {
             data.substitution
                 .ok_or_else(|| "substitution resolution returned no plan".into())

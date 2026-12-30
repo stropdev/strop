@@ -27,6 +27,63 @@ fn label(kind: strop_picker::Kind, query: &str) -> String {
     }
 }
 
+/// Each document's hits as excerpts with two lines of context, joined
+/// where they touch. A hit whose document is gone counts as `skipped`.
+fn excerpts_around(
+    docs: &strop_core::id::Arena<strop_core::id::DocumentKind, Document>,
+    by_doc: HashMap<DocumentId, Vec<SourceHit>>,
+    skipped: &mut usize,
+) -> Vec<Excerpt> {
+    let mut excerpts: Vec<Excerpt> = Vec::new();
+    for (source, mut hits) in by_doc {
+        hits.sort_unstable();
+        hits.dedup();
+        let Some(document) = docs.get(source) else {
+            *skipped += hits.len();
+            continue;
+        };
+        let buf = document.buf();
+        for SourceHit { line, span: hit } in hits {
+            if line >= buf.len_lines() {
+                continue;
+            }
+            let hit_start = buf.line_start(line);
+            let start = buf.line_start(line.saturating_sub(2));
+            let end_line = line.saturating_add(3);
+            let end = if end_line >= buf.len_lines() {
+                buf.len_bytes()
+            } else {
+                buf.line_start(end_line)
+            };
+            let span = hit.map(|(column, length)| (hit_start + column, length));
+            if let Some(previous) = excerpts
+                .last_mut()
+                .filter(|e| e.source == source && e.end >= start)
+            {
+                previous.end = previous.end.max(end);
+                if !previous.hit_anchors.contains(&hit_start) {
+                    previous.hit_anchors.push(hit_start);
+                }
+                previous.matches.extend(span);
+            } else {
+                excerpts.push(Excerpt {
+                    source,
+                    start,
+                    end,
+                    context: 2,
+                    hit_anchors: vec![hit_start],
+                    view_line: 0,
+                    view_lines: 0,
+                    view_start: 0,
+                    view_end: 0,
+                    matches: span.into_iter().collect(),
+                });
+            }
+        }
+    }
+    excerpts
+}
+
 impl Editor {
     pub(super) fn collection_sources(
         &self,
@@ -266,13 +323,13 @@ impl Editor {
             return;
         };
         build.waiting = build.waiting.saturating_sub(1);
+        let waiting = build.waiting;
         strop_core::trace::record_with(
             &*self.scheduler.trace_sink,
             strop_core::trace::EventKind::JobFinished,
-            || serde_json::json!({"service":"collection","result":"source-ready","waiting":build.waiting}),
+            || serde_json::json!({"service":"collection","result":"source-ready","waiting":waiting}),
         );
-        if build.waiting == 0 {
-            let build = self.collect.build.take().unwrap();
+        if let Some(build) = self.collect.build.take_if(|_| waiting == 0) {
             self.build_collection(build);
         }
     }
@@ -336,49 +393,7 @@ impl Editor {
             return;
         }
         let files = by_doc.len();
-        let mut excerpts: Vec<Excerpt> = Vec::new();
-        for (source, mut hits) in by_doc {
-            hits.sort_unstable();
-            hits.dedup();
-            let buf = &self.world.docs.get(source).unwrap().buf();
-            for SourceHit { line, span: hit } in hits {
-                if line >= buf.len_lines() {
-                    continue;
-                }
-                let hit_start = buf.line_start(line);
-                let start = buf.line_start(line.saturating_sub(2));
-                let end_line = line.saturating_add(3);
-                let end = if end_line >= buf.len_lines() {
-                    buf.len_bytes()
-                } else {
-                    buf.line_start(end_line)
-                };
-                let span = hit.map(|(column, length)| (hit_start + column, length));
-                if let Some(previous) = excerpts
-                    .last_mut()
-                    .filter(|e| e.source == source && e.end >= start)
-                {
-                    previous.end = previous.end.max(end);
-                    if !previous.hit_anchors.contains(&hit_start) {
-                        previous.hit_anchors.push(hit_start);
-                    }
-                    previous.matches.extend(span);
-                } else {
-                    excerpts.push(Excerpt {
-                        source,
-                        start,
-                        end,
-                        context: 2,
-                        hit_anchors: vec![hit_start],
-                        view_line: 0,
-                        view_lines: 0,
-                        view_start: 0,
-                        view_end: 0,
-                        matches: span.into_iter().collect(),
-                    });
-                }
-            }
-        }
+        let mut excerpts = excerpts_around(&self.world.docs, by_doc, &mut skipped);
         // Cards present in path order, not document-id order (0049 §6).
         excerpts.sort_by_cached_key(|excerpt| {
             let label = self

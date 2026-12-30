@@ -196,7 +196,9 @@ fn run_watchdog(shared: Arc<Shared>, timeout: Duration) {
                 observed = Some((running.request, running.progress.get(), now));
                 continue;
             }
-            let running = state.running.as_mut().expect("observed request is running");
+            let Some(running) = state.running.as_mut() else {
+                continue;
+            };
             running.stalled = true;
             let tx = running.tx.clone();
             let cancel = running.cancel.take();

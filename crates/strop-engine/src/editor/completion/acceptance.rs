@@ -36,6 +36,7 @@ impl AcceptanceTarget {
     }
 }
 
+#[tauten::persisted]
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub(crate) struct CompletionAcceptancePlan {
     pub target: AcceptanceTarget,

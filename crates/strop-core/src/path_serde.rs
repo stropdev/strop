@@ -11,6 +11,7 @@ pub enum PathError {
     Invalid,
 }
 
+#[tauten::persisted]
 #[derive(Serialize, Deserialize)]
 #[serde(tag = "encoding", deny_unknown_fields)]
 enum Native {
@@ -49,6 +50,7 @@ pub fn validate(path: &Path) -> Result<(), PathError> {
 
 pub mod option {
     use super::*;
+    #[tauten::persisted]
     struct PathRef<'a>(&'a Path);
     impl Serialize for PathRef<'_> {
         fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {

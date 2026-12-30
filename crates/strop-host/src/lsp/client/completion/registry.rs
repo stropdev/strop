@@ -226,9 +226,10 @@ impl Registry {
 
     /// Complete logical ownership without freeing an unacknowledged wire slot.
     pub(super) fn stop_logical(&self, stamp: RequestStamp, disposition: Disposition) {
-        if matches!(disposition, Disposition::Active | Disposition::Finished) {
+        // Active and finished requests have no stopped outcome to deliver.
+        let Some(outcome) = stopped_outcome(disposition) else {
             return;
-        }
+        };
         let target = {
             let mut state = self.0.lock();
             state
@@ -242,9 +243,6 @@ impl Registry {
                 })
         };
         if let Some((context, observer)) = target {
-            let Some(outcome) = stopped_outcome(disposition) else {
-                unreachable!("only cancelled/expired ownership reaches settlement");
-            };
             observer(CompletionTransportEvent::Reply(CompletionReply {
                 context,
                 outcome,

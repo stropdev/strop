@@ -1,4 +1,4 @@
-# tauten 2.1 (v2.1.0) workspace configuration (#1186, #1197).
+# tauten 2.2 (v2.2.0) workspace configuration (#1186, #1197).
 # Compiler-backed MIR/HIR effect budgets, selective intra-crate component
 # boundaries (#239), compiler-native structural health & complexity budgets
 # (#240), FFI/protocol checks, and transitive persisted ADT schema locking
@@ -206,7 +206,10 @@ deny_extern_c_unwind = true
 
 [startup]
 enabled = true
-strict_ambient = false
+# New I/O outside `#[tauten::startup]` takes a `tauten::cap::*` handle; the
+# ambient sites that predate this may only shrink (#1198).
+strict_ambient = true
+ratchet_file = "tauten-startup-ratchet.toml"
 deny_test_mocks_in_prod = true
 # Startup entry points are discovered directly from source `#[tauten::startup]` (tauten#236).
 
@@ -228,3 +231,9 @@ ratchet_file = "tauten-structure-ratchet.toml"
 [persisted]
 lock_file = "tauten-persisted.lock"
 # Persisted root ADTs are discovered directly from source `#[tauten::persisted]` (tauten#236).
+# A type that crosses serde without that marker is an error (TAU-P002, #1198).
+require_boundary_annotations = true
+# Audited: shapes another party owns, which strop only decodes.
+exempt_types = [
+  "strop_lsp::completion::WireItem", # the LSP `CompletionItem`
+]

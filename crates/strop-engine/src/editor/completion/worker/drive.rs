@@ -222,6 +222,23 @@ fn maintenance(shared: &Shared, journal: &mut WordJournal) -> Option<Maintenance
     })
 }
 
+/// Bring the word index to `source`: advance the current one through the
+/// journal, or build a new one when there is none to advance.
+fn refresh(
+    current: Option<OwnedIndex>,
+    owner: SourceOwner,
+    source: FrozenSource,
+    journal: &WordJournal,
+    cancelled: impl FnMut() -> bool,
+) -> Result<(OwnedIndex, IndexWork), IndexError> {
+    if let Some(mut owned) = current {
+        let work = owned.index.advance(source.text, journal, cancelled)?;
+        return Ok((owned, work));
+    }
+    let (index, work) = WordIndex::build(source.revision, source.text, cancelled)?;
+    Ok((OwnedIndex { owner, index }, work))
+}
+
 pub(super) fn run(shared: &Shared) {
     let mut index: Option<OwnedIndex> = None;
     let mut tasks = Tasks::new(shared.queries.clone());
@@ -246,34 +263,19 @@ pub(super) fn run(shared: &Shared) {
         }
         if let Some(job) = maintenance(shared, &mut journal) {
             if job.words {
-                let rebuild = !matches!(job.maintenance, Maintenance::Changed)
-                    || index.as_ref().is_none_or(|index| index.owner != job.owner);
+                // Only an index of this owner's previous text can advance. It is
+                // held here until the update lands: a failure leaves none.
+                let current = index.take().filter(|index| {
+                    matches!(job.maintenance, Maintenance::Changed) && index.owner == job.owner
+                });
+                let rebuild = current.is_none();
                 let mut cancelled = || {
                     tasks.pump(shared);
                     !shared.owns_source(job.owner)
                 };
-                let result: Result<IndexWork, IndexError> = if rebuild {
-                    index = None;
-                    match WordIndex::build(job.snapshot.revision, job.snapshot.text, &mut cancelled)
-                    {
-                        Ok((built, work)) => {
-                            index = Some(OwnedIndex {
-                                owner: job.owner,
-                                index: built,
-                            });
-                            Ok(work)
-                        }
-                        Err(error) => Err(error),
-                    }
-                } else if let Some(index) = &mut index {
-                    index
-                        .index
-                        .advance(job.snapshot.text, &journal, &mut cancelled)
-                } else {
-                    unreachable!("an absent index requires a rebuild")
-                };
+                let result = refresh(current, job.owner, job.snapshot, &journal, &mut cancelled);
                 match result {
-                    Ok(work) => {
+                    Ok((owned, work)) => {
                         tasks.stats.scanned_bytes = tasks
                             .stats
                             .scanned_bytes
@@ -284,16 +286,12 @@ pub(super) fn run(shared: &Shared) {
                             tasks.stats.incremental_updates =
                                 tasks.stats.incremental_updates.saturating_add(1);
                         }
-                        if let Some(index) = &index {
-                            tasks.stats.indexed_words = index.index.retained_words();
-                            tasks.stats.indexed_word_bytes = index.index.retained_word_bytes();
-                        }
+                        tasks.stats.indexed_words = owned.index.retained_words();
+                        tasks.stats.indexed_word_bytes = owned.index.retained_word_bytes();
+                        index = Some(owned);
                     }
-                    Err(IndexError::Cancelled) => {
-                        index = None;
-                    }
+                    Err(IndexError::Cancelled) => {}
                     Err(error) => {
-                        index = None;
                         let mut state = shared.state.lock();
                         if let Some(source) = state
                             .source

@@ -130,16 +130,14 @@ impl WordIndex {
         else {
             return Err(IndexError::StaleRevision);
         };
-        let dirty = windows::changed(previous, *before, &rope, journal)?;
+        // A rope clone shares its chunks: the old text outlives the snapshot.
+        let previous = previous.clone();
+        let dirty = windows::changed(&previous, *before, &rope, journal)?;
         let revision = journal.revision();
         if cancelled() {
             return Err(IndexError::Cancelled);
         }
-        let Snapshot::Current { rope: previous, .. } =
-            std::mem::replace(&mut self.snapshot, Snapshot::Invalid)
-        else {
-            unreachable!("snapshot ownership checked before replacement");
-        };
+        self.snapshot = Snapshot::Invalid;
         let mut work = IndexWork::default();
         for range in dirty.before {
             work.scanned_bytes +=

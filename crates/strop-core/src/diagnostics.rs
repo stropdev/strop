@@ -15,6 +15,7 @@ impl BufferTraceId {
     }
 }
 
+#[tauten::persisted]
 #[derive(Serialize)]
 struct Mutation {
     buffer: BufferTraceId,
@@ -123,6 +124,7 @@ impl Buffer {
             #[serde(skip_serializing_if = "std::ops::Not::not")]
             text_truncated: bool,
         }
+        #[tauten::persisted]
         #[derive(Serialize)]
         struct AppliedHistory<'a> {
             buffer: BufferTraceId,

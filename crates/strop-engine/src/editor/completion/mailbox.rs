@@ -50,6 +50,7 @@ impl Default for State {
     }
 }
 
+#[tauten::persisted]
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct CompletionDrain {
     pub deliveries: Vec<Arc<CompletionDelivery>>,

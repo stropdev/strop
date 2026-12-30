@@ -29,6 +29,7 @@ pub(crate) struct LiveTransport {
 /// native config/trust/executability work runs. `target` distinguishes
 /// the local workspace from a remote endpoint: the same language on
 /// two filesystems is two different attempts.
+#[tauten::persisted]
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct AttachArgs {
     pub ticket: WorkerId,

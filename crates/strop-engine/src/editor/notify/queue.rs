@@ -19,6 +19,7 @@ const MAX_HINTS: usize = 512;
 
 /// One semantic notify record. Subscription establishment rides the same
 /// queue so application order never depends on a cross-channel race.
+#[tauten::persisted]
 #[derive(Serialize, Deserialize)]
 pub(crate) enum Record {
     /// The subscription settled (typed outcome, never a guessed state).

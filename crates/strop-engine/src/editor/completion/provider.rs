@@ -13,6 +13,7 @@ use strop_lsp::completion::{
 };
 use strop_lsp::{RequestInput, RequestKind, RequestRefusal, RequestStamp};
 
+#[tauten::persisted]
 #[derive(serde::Serialize, serde::Deserialize)]
 struct PreparedMetadata {
     stamp: RequestStamp,

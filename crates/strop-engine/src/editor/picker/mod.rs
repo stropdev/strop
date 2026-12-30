@@ -630,89 +630,7 @@ impl Editor {
             column,
         } = &payload
         {
-            let name = glue
-                .picker
-                .current()
-                .expect("selected payload")
-                .facts()
-                .text
-                .to_owned();
-            let owner = glue.document_symbols;
-            let (query, buffer) = if glue.picker.kind == Kind::WorkspaceSymbols {
-                let scope = glue.wsymbols_generation;
-                let admitted = match column {
-                    strop_picker::SymbolColumn::Byte(_) => true,
-                    strop_picker::SymbolColumn::Server {
-                        server, encoding, ..
-                    } => {
-                        glue.wsources
-                            .get(server)
-                            .is_some_and(|(enc, _)| enc == encoding)
-                            && self
-                                .lsp_state
-                                .attach
-                                .attached
-                                .iter()
-                                .any(|a| a.server == *server)
-                    }
-                };
-                if !admitted || glue.query_diagnosed() {
-                    self.world.message = "workspace symbols changed — reopen the list".into();
-                    return;
-                }
-                let buffer = glue.ws_buffers.get(&location.path).copied();
-                let live = self.world.docs.iter().find_map(|(id, doc)| {
-                    (doc.file_target(&self.world.cwd)?
-                        .resource_location()?
-                        .eq(location))
-                    .then_some((id, doc.buf().revision()))
-                });
-                if buffer != live {
-                    self.world.message = "workspace symbol target changed — reopen the list".into();
-                    return;
-                }
-                let Some(root) = glue.file_root.as_ref() else {
-                    return;
-                };
-                let disk = location
-                    .local_path()
-                    .and_then(|path| path.strip_prefix(&root.path).ok())
-                    .and_then(|relative| glue.inventory.workspace_witness(relative));
-                self.analysis.symbols.jump = Some(super::symbols::jump::WorkspaceJump {
-                    query: scope,
-                    epoch: glue.inventory.epoch(),
-                    disk,
-                    root: root.clone(),
-                    workspace: self
-                        .world
-                        .workspaces
-                        .resolve(root)
-                        .map(|(id, context)| (id, context.incarnation)),
-                });
-                (Some(scope), buffer)
-            } else if let Some(owner) = owner {
-                if self.current() != owner.document
-                    || super::symbols::current_of(self, owner.document) != Some(owner)
-                {
-                    self.close_picker();
-                    self.world.message = "document symbols changed — reopen the list".into();
-                    return;
-                }
-                (None, Some((owner.document, owner.revision)))
-            } else {
-                self.world.message = "symbol list has no source — reopen it".into();
-                return;
-            };
-            let intent = super::io::OpenIntent::Symbol {
-                query,
-                buffer,
-                name,
-                location: location.clone(),
-                line: *line,
-                column: *column,
-            };
-            self.close_picker();
-            self.request_navigation_target(location.clone(), intent, destination);
+            accept_symbol(self, location, *line, *column, destination);
             return;
         }
         self.close_picker();
@@ -736,6 +654,101 @@ impl Editor {
             _ => {}
         }
     }
+}
+
+/// Go to the selected symbol, if the list still describes the text it
+/// was read from: a stale row says so instead of jumping elsewhere.
+fn accept_symbol(
+    editor: &mut Editor,
+    location: &strop_core::workspace::ResourceLocation,
+    line: strop_core::id::LineIndex,
+    column: strop_picker::SymbolColumn,
+    destination: OpenDestination,
+) {
+    let Some(glue) = editor.picker.active.as_mut() else {
+        return;
+    };
+    let Some(selected) = glue.picker.current() else {
+        editor.world.message = "no matching entries".into();
+        return;
+    };
+    let name = selected.facts().text.to_owned();
+    let owner = glue.document_symbols;
+    let (query, buffer) = if glue.picker.kind == Kind::WorkspaceSymbols {
+        let scope = glue.wsymbols_generation;
+        let admitted = match &column {
+            strop_picker::SymbolColumn::Byte(_) => true,
+            strop_picker::SymbolColumn::Server {
+                server, encoding, ..
+            } => {
+                glue.wsources
+                    .get(server)
+                    .is_some_and(|(enc, _)| enc == encoding)
+                    && editor
+                        .lsp_state
+                        .attach
+                        .attached
+                        .iter()
+                        .any(|a| a.server == *server)
+            }
+        };
+        if !admitted || glue.query_diagnosed() {
+            editor.world.message = "workspace symbols changed — reopen the list".into();
+            return;
+        }
+        let buffer = glue.ws_buffers.get(&location.path).copied();
+        let live = editor.world.docs.iter().find_map(|(id, doc)| {
+            (doc.file_target(&editor.world.cwd)?
+                .resource_location()?
+                .eq(location))
+            .then_some((id, doc.buf().revision()))
+        });
+        if buffer != live {
+            editor.world.message = "workspace symbol target changed — reopen the list".into();
+            return;
+        }
+        let Some(root) = glue.file_root.as_ref() else {
+            return;
+        };
+        let disk = location
+            .local_path()
+            .and_then(|path| path.strip_prefix(&root.path).ok())
+            .and_then(|relative| glue.inventory.workspace_witness(relative));
+        editor.analysis.symbols.jump = Some(super::symbols::jump::WorkspaceJump {
+            query: scope,
+            epoch: glue.inventory.epoch(),
+            disk,
+            root: root.clone(),
+            workspace: editor
+                .world
+                .workspaces
+                .resolve(root)
+                .map(|(id, context)| (id, context.incarnation)),
+        });
+        (Some(scope), buffer)
+    } else if let Some(owner) = owner {
+        if editor.current() != owner.document
+            || super::symbols::current_of(editor, owner.document) != Some(owner)
+        {
+            editor.close_picker();
+            editor.world.message = "document symbols changed — reopen the list".into();
+            return;
+        }
+        (None, Some((owner.document, owner.revision)))
+    } else {
+        editor.world.message = "symbol list has no source — reopen it".into();
+        return;
+    };
+    let intent = super::io::OpenIntent::Symbol {
+        query,
+        buffer,
+        name,
+        location: location.clone(),
+        line,
+        column,
+    };
+    editor.close_picker();
+    editor.request_navigation_target(location.clone(), intent, destination);
 }
 
 /// A key pressed ahead of its list: open the top row once it is

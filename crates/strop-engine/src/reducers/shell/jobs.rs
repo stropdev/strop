@@ -40,6 +40,7 @@ pub enum ShellKey {
     },
 }
 
+#[tauten::persisted]
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct ShellIntent {
     pub ticket: Ticket<ShellKey>,

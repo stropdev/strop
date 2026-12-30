@@ -10,6 +10,7 @@ use serde_json::Value;
 use crate::trace::{EventKind, MAX_CAPTURE_BYTES, MAX_RECORD_BYTES, SCHEMA_VERSION};
 
 /// One physical trace line as written by the writer.
+#[tauten::persisted]
 #[derive(Deserialize)]
 pub struct Row {
     pub schema_version: u32,

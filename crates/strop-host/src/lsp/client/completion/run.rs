@@ -32,32 +32,32 @@ impl lt::request::Request for ResolveRequest {
     const METHOD: &'static str = "completionItem/resolve";
 }
 
-struct RequestOwner {
-    client: Arc<CompletionClient>,
-    stamp: Option<RequestStamp>,
-}
+/// The one reply a completion request owes its registry slot. Every path
+/// through [`request`] finishes it; the drop answers only for a task the
+/// runtime aborted.
+#[tauten::must_finish]
+struct RequestOwner(Option<(Arc<CompletionClient>, RequestStamp)>);
 impl RequestOwner {
     fn finish(mut self, outcome: Outcome<CompletionResult>) {
-        if let Some(stamp) = self.stamp.take() {
-            self.client.environment.queue.cancel_completion(stamp);
-            self.client.environment.outbound.forget_request(stamp);
-            self.client.registry.finish(stamp, outcome);
+        self.settle(outcome);
+        // Emptied by `settle`: forgetting it leaks nothing.
+        core::mem::forget(self);
+    }
+
+    fn settle(&mut self, outcome: Outcome<CompletionResult>) {
+        if let Some((client, stamp)) = self.0.take() {
+            client.environment.queue.cancel_completion(stamp);
+            client.environment.outbound.forget_request(stamp);
+            client.registry.finish(stamp, outcome);
         }
     }
 }
 impl Drop for RequestOwner {
     fn drop(&mut self) {
-        if let Some(stamp) = self.stamp.take() {
-            self.client.environment.queue.cancel_completion(stamp);
-            self.client.environment.outbound.forget_request(stamp);
-            self.client.registry.finish(
-                stamp,
-                Outcome::failed(
-                    FailureKind::Disconnected,
-                    "completion task stopped with its language-service connection",
-                ),
-            );
-        }
+        self.settle(Outcome::failed(
+            FailureKind::Disconnected,
+            "completion task stopped with its language-service connection",
+        ));
     }
 }
 
@@ -66,10 +66,7 @@ pub(super) async fn request(
     pending: PendingCompletion,
     reservation: Reservation,
 ) {
-    let owner = RequestOwner {
-        client: client.clone(),
-        stamp: Some(pending.stamp),
-    };
+    let owner = RequestOwner(Some((client.clone(), pending.stamp)));
     let control = reservation.control;
     let mut start = pin!(reservation.start);
     let mut deadline = pin!(tokio::time::sleep(DEADLINE));
@@ -291,16 +288,12 @@ async fn exchange<R: lt::request::Request<Result = Value>>(
         }
         if disposition != Disposition::Active {
             client.registry.stop_logical(pending.stamp, disposition);
-            if matches!(transmission, Transmission::Identified(_)) {
-                let Transmission::Identified(identity) =
-                    std::mem::replace(&mut transmission, Transmission::CancellationSent)
-                else {
-                    unreachable!("wire identity checked above")
-                };
+            if let Transmission::Identified(identity) = &transmission {
                 let id = match identity {
-                    async_lsp::RequestId::Number(number) => lt::NumberOrString::Number(number),
-                    async_lsp::RequestId::String(text) => lt::NumberOrString::String(text),
+                    async_lsp::RequestId::Number(number) => lt::NumberOrString::Number(*number),
+                    async_lsp::RequestId::String(text) => lt::NumberOrString::String(text.clone()),
                 };
+                transmission = Transmission::CancellationSent;
                 if let Err(error) = env
                     .socket
                     .notify::<lt::notification::Cancel>(lt::CancelParams { id })

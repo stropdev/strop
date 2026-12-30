@@ -45,7 +45,7 @@ services:
 
   # Tauten 2.0 compiler-backed effect budgets & persisted schema lock (#1186, #1196).
   tauten:
-    image: ${STROP_TAUTEN_IMAGE:-ghcr.io/tauten-dev/tauten-cli:v2.1.0}
+    image: ${STROP_TAUTEN_IMAGE:-ghcr.io/tauten-dev/tauten-cli:v2.2.0}
     working_dir: /workspace
     volumes:
       - type: bind
@@ -53,7 +53,7 @@ services:
         target: /workspace
         read_only: true
       - strop-tauten-v2-cargo:/root/.cargo
-      - strop-tauten-v21-target:/tauten-target
+      - strop-tauten-v22-target:/tauten-target
     command:
       - sh
       - -eu
@@ -142,7 +142,7 @@ services:
   # lake build, axiom/totality/coverage audit, and single-session in-Lean
   # calibration inside tauten's pinned proofs image (linux/amd64, offline).
   proofs:
-    image: ghcr.io/tauten-dev/tauten-lean:v2.1.0
+    image: ghcr.io/tauten-dev/tauten-lean:v2.2.0
     platform: linux/amd64
     network_mode: none
     working_dir: /src
@@ -159,7 +159,7 @@ services:
 volumes:
   strop-tauten-v2-cargo:
     name: strop-tauten-v2-cargo
-  strop-tauten-v21-target:
-    name: strop-tauten-v21-target
+  strop-tauten-v22-target:
+    name: strop-tauten-v22-target
   strop-proofs-lake:
     name: strop-proofs-lake

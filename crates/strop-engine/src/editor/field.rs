@@ -202,8 +202,9 @@ impl FieldMachine {
             }
             _ => {}
         }
-        match command.op {
-            None | Some(Op::Delete | Op::Yank | Op::Change) => {}
+        let edit = match command.op {
+            None => None,
+            Some(op @ (Op::Delete | Op::Yank | Op::Change)) => Some(op),
             Some(Op::Indent | Op::Dedent) => {
                 return FieldReply::Refused("indent is not supported in a one-line field".into());
             }
@@ -213,7 +214,7 @@ impl FieldMachine {
                     op.name()
                 ));
             }
-        }
+        };
         let resolved = match grammar::resolve(field.buffer(), field.cursor(), command) {
             Ok(Some(resolved)) => resolved,
             Ok(None) => {
@@ -224,13 +225,13 @@ impl FieldMachine {
             }
             Err(error) => return FieldReply::Refused(error.to_string()),
         };
-        match command.op {
+        match edit {
             None => {
                 let cursor =
                     grammar::cursor_after(field.buffer(), field.cursor(), command, &resolved);
                 field.set_cursor(cursor);
             }
-            Some(op @ (Op::Yank | Op::Delete | Op::Change)) => {
+            Some(op) => {
                 let (start, end) = (resolved.range.start.get(), resolved.range.end.get());
                 if end > start {
                     self.write = Some(FieldWrite {
@@ -245,7 +246,6 @@ impl FieldMachine {
                     field.normal = op != Op::Change;
                 }
             }
-            Some(_) => unreachable!("other operators refuse above"),
         }
         FieldReply::Consumed
     }

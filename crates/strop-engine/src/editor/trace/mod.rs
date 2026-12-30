@@ -29,6 +29,7 @@ impl InputScope {
         }
         let counter = editor.scheduler.input_depth.clone();
         let depth = counter.fetch_add(1, Ordering::Relaxed);
+        #[tauten::persisted]
         #[derive(Serialize)]
         struct Input {
             action: &'static str,
@@ -61,6 +62,7 @@ pub(crate) fn record_mouse(editor: &Editor, event: strop_core::frontend_input::M
     if !editor.scheduler.trace_sink.enabled() {
         return;
     }
+    #[tauten::persisted]
     #[derive(Serialize)]
     struct Mouse {
         action: &'static str,

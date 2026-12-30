@@ -1640,6 +1640,7 @@ dependencies = [
  "serde",
  "serde_json",
  "strop-core",
+ "tauten",
  "tempfile",
  "thiserror",
  "toml",
@@ -1820,8 +1821,8 @@ dependencies = [
 
 [[package]]
 name = "tauten"
-version = "2.1.0"
-source = "git+https://github.com/tauten-dev/tauten?tag=v2.1.0#326de2384e0cb9b8953f70dbaa9b3bc09eee6efa"
+version = "2.2.0"
+source = "git+https://github.com/tauten-dev/tauten?tag=v2.2.0#e236a4cc6bd59389a1b0f604e906f06e2c4b44f2"
 dependencies = [
  "serde",
  "tauten-macros",
@@ -1830,8 +1831,8 @@ dependencies = [
 
 [[package]]
 name = "tauten-macros"
-version = "2.1.0"
-source = "git+https://github.com/tauten-dev/tauten?tag=v2.1.0#326de2384e0cb9b8953f70dbaa9b3bc09eee6efa"
+version = "2.2.0"
+source = "git+https://github.com/tauten-dev/tauten?tag=v2.2.0#e236a4cc6bd59389a1b0f604e906f06e2c4b44f2"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1840,8 +1841,8 @@ dependencies = [
 
 [[package]]
 name = "tauten-pool-kernel"
-version = "2.1.0"
-source = "git+https://github.com/tauten-dev/tauten?tag=v2.1.0#326de2384e0cb9b8953f70dbaa9b3bc09eee6efa"
+version = "2.2.0"
+source = "git+https://github.com/tauten-dev/tauten?tag=v2.2.0#e236a4cc6bd59389a1b0f604e906f06e2c4b44f2"
 
 [[package]]
 name = "tempfile"

@@ -34,6 +34,7 @@ const MIN_CHUNK_RECORD: usize = 4096;
 /// rather than by convention.
 static CAPTURE: AtomicU64 = AtomicU64::new(1);
 
+#[tauten::persisted]
 #[derive(Serialize)]
 struct Chunk<'a> {
     capture: u64,
@@ -45,6 +46,7 @@ struct Chunk<'a> {
     data: &'a str,
 }
 
+#[tauten::persisted]
 #[derive(Deserialize)]
 struct ChunkBody {
     capture: u64,

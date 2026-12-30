@@ -61,7 +61,9 @@ impl Editor {
                 .collect();
         }
         let previous = self.capture_rebuild_positions(id, None);
-        let collection = self.collect.collections.get_mut(&id).unwrap();
+        let Some(collection) = self.collect.collections.get_mut(&id) else {
+            return;
+        };
         collection.excerpts.splice(index..=index, resized);
         let mut at = 0;
         while at + 1 < collection.excerpts.len() {

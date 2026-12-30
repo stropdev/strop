@@ -53,6 +53,7 @@ struct WireItem {
     extensions: BTreeMap<String, serde_json::Value>,
 }
 
+#[tauten::persisted]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum CompletionTrigger {
     Invoked,

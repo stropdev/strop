@@ -79,19 +79,11 @@ pub(crate) fn lex(input: &str) -> Vec<Token> {
 fn lex_inner(input: &str, groups: bool) -> Vec<Token> {
     let mut tokens = Vec::new();
     let mut at = 0;
-    while at < input.len() {
-        let rest = &input[at..];
-        let ws = rest
-            .char_indices()
-            .take_while(|(_, c)| c.is_whitespace())
-            .map(|(i, c)| i + c.len_utf8())
-            .last()
-            .unwrap_or(0);
-        at += ws;
-        if at >= input.len() {
-            break;
+    while let Some(c) = input[at..].chars().next() {
+        if c.is_whitespace() {
+            at += c.len_utf8();
+            continue;
         }
-        let c = input[at..].chars().next().unwrap();
         if groups && (c == '(' || c == ')') {
             tokens.push(Token {
                 kind: TokenKind::Paren { open: c == '(' },
@@ -111,8 +103,7 @@ fn lex_inner(input: &str, groups: bool) -> Vec<Token> {
         // words keep their parens, `glob:**/(1)/*.rs` and `foo(1).txt`
         // stay whole); `)` only delimits when it closes a group.
         let mut paren_depth = 0usize;
-        while at < input.len() {
-            let c = input[at..].chars().next().unwrap();
+        while let Some(c) = input[at..].chars().next() {
             if c.is_whitespace() {
                 break;
             }
@@ -170,8 +161,7 @@ enum Quoted {
 fn take_quoted(input: &str, at: usize, quote: char) -> Quoted {
     let mut value = String::new();
     let mut i = at;
-    while i < input.len() {
-        let c = input[i..].chars().next().unwrap();
+    while let Some(c) = input[i..].chars().next() {
         if c == quote {
             return Quoted::Closed {
                 value,

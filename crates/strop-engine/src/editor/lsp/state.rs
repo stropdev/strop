@@ -17,6 +17,7 @@ pub(crate) use crate::reducers::lsp::Binding;
 /// Tape arguments for open/change — identity only; document content
 /// never enters the trace (metadata exports drop content-bearing
 /// fields, and R6 forbids per-change full-text materialization).
+#[tauten::persisted]
 #[derive(Debug, serde::Serialize)]
 pub(crate) struct SyncArgs {
     pub server: ServerId,
@@ -27,6 +28,7 @@ pub(crate) struct SyncArgs {
     pub bytes: usize,
 }
 
+#[tauten::persisted]
 #[derive(Debug, serde::Serialize)]
 pub(crate) struct CloseArgs {
     pub server: ServerId,

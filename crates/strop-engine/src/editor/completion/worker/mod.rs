@@ -17,6 +17,7 @@ pub(super) const MAX_SOURCE_BYTES: usize = 64 * 1024 * 1024;
 const MAX_RETIRED_WORK: usize = 8;
 const MAX_RETIRED_BYTES: usize = 72 * 1024 * 1024;
 
+#[tauten::persisted]
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, thiserror::Error,
 )]
