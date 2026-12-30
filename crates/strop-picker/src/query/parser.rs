@@ -348,124 +348,66 @@ impl SearchQuery {
             );
             return;
         }
-        match field {
-            Field::Language => self.language(value, negated, range),
-            Field::Path => route(
-                &mut self.paths,
-                &mut self.exclude_paths,
+        let applied = match field {
+            Field::Language => language(
+                &mut self.languages,
+                &mut self.exclude_languages,
                 negated,
-                value.into(),
+                value,
             ),
-            Field::FuzzyPath => route(
-                &mut self.fuzzy_paths,
-                &mut self.exclude_fuzzy_paths,
-                negated,
-                value.into(),
-            ),
-            Field::Glob => route(
-                &mut self.globs,
-                &mut self.exclude_globs,
-                negated,
-                value.into(),
-            ),
+            Field::Path => {
+                route(
+                    &mut self.paths,
+                    &mut self.exclude_paths,
+                    negated,
+                    value.into(),
+                );
+                Ok(())
+            }
+            Field::FuzzyPath => {
+                let (kept, excluded) = (&mut self.fuzzy_paths, &mut self.exclude_fuzzy_paths);
+                route(kept, excluded, negated, value.into());
+                Ok(())
+            }
+            Field::Glob => {
+                route(
+                    &mut self.globs,
+                    &mut self.exclude_globs,
+                    negated,
+                    value.into(),
+                );
+                Ok(())
+            }
             Field::Kind => {
                 if let Some(spec) = self.kind_value(value, range) {
                     route(&mut self.kinds, &mut self.exclude_kinds, negated, spec);
                 }
+                Ok(())
             }
-            Field::Repo => route(
-                &mut self.repos,
-                &mut self.exclude_repos,
-                negated,
-                value.into(),
-            ),
-            Field::Hidden | Field::Ignored => self.visibility(field, value, range),
-            Field::Case => self.case_option(value, range),
-            Field::Text | Field::Regex => self.expression(field, value, range),
-        }
-    }
-
-    fn language(&mut self, value: &str, negated: bool, range: &std::ops::Range<usize>) {
-        let Some(language) = languages::language_named(value) else {
-            return self.fail(
-                range,
-                format!("unknown language: {value}"),
-                closest_language(value).map(|lang| format!("did you mean language:{lang}?")),
-            );
-        };
-        route(
-            &mut self.languages,
-            &mut self.exclude_languages,
-            negated,
-            language.name,
-        );
-    }
-
-    /// `hidden:` / `ignored:`.
-    fn visibility(&mut self, field: Field, value: &str, range: &std::ops::Range<usize>) {
-        let key = field.key();
-        let parsed = match value {
-            "include" => true,
-            "exclude" => false,
-            _ => {
-                return self.fail(
-                    range,
-                    format!("{key}: expects include or exclude"),
-                    Some(format!("{key}:include or {key}:exclude")),
+            Field::Repo => {
+                route(
+                    &mut self.repos,
+                    &mut self.exclude_repos,
+                    negated,
+                    value.into(),
                 );
+                Ok(())
+            }
+            Field::Hidden => visibility(&mut self.hidden, key, value),
+            Field::Ignored => visibility(&mut self.ignored, key, value),
+            Field::Case => case_option(&mut self.case, value),
+            Field::Text => {
+                self.exact_expression = true;
+                expression(&mut self.content, ContentExpr::Literal(value.into()))
+            }
+            Field::Regex => {
+                self.exact_expression = true;
+                expression(&mut self.content, ContentExpr::Regex(value.into()))
             }
         };
-        let slot = if field == Field::Hidden {
-            &mut self.hidden
-        } else {
-            &mut self.ignored
-        };
-        if !agrees(slot, parsed) {
-            self.fail(
-                range,
-                format!("conflicting {key} options"),
-                Some("keep one".into()),
-            );
+        if let Err((message, suggestion)) = applied {
+            self.fail(range, message, suggestion);
         }
-    }
-
-    fn case_option(&mut self, value: &str, range: &std::ops::Range<usize>) {
-        let mode = match value {
-            "smart" => CaseMode::Smart,
-            "sensitive" => CaseMode::Sensitive,
-            "ignore" | "insensitive" => CaseMode::Ignore,
-            _ => {
-                return self.fail(
-                    range,
-                    "case: expects smart, sensitive, ignore or insensitive".into(),
-                    Some("case:insensitive".into()),
-                )
-            }
-        };
-        if !agrees(&mut self.case, mode) {
-            self.fail(
-                range,
-                "conflicting case options".into(),
-                Some("keep one".into()),
-            );
-        }
-    }
-
-    /// `text:` / `regex:`.
-    fn expression(&mut self, field: Field, value: &str, range: &std::ops::Range<usize>) {
-        self.exact_expression = true;
-        if self.content.is_some() {
-            return self.fail(
-                range,
-                "one search expression only".into(),
-                Some("remove one of them".into()),
-            );
-        }
-        self.content = Some(if field == Field::Text {
-            ContentExpr::Literal(value.to_string())
-        } else {
-            ContentExpr::Regex(value.to_string())
-        });
     }
 
     /// Bare words become one literal phrase (0051 §3: ordinary
@@ -495,6 +437,9 @@ impl SearchQuery {
     }
 }
 
+/// Why a qualifier's value was refused: the message and what to type.
+type Refusal = (String, Option<String>);
+
 /// A qualifier's value goes on the kept or the excluded list.
 fn route<T>(kept: &mut Vec<T>, excluded: &mut Vec<T>, negated: bool, value: T) {
     if negated {
@@ -507,6 +452,75 @@ fn route<T>(kept: &mut Vec<T>, excluded: &mut Vec<T>, negated: bool, value: T) {
 /// Set an option given once; false when an earlier one said otherwise.
 fn agrees<T: Copy + PartialEq>(slot: &mut Option<T>, value: T) -> bool {
     *slot.get_or_insert(value) == value
+}
+
+/// `language:`.
+fn language(
+    kept: &mut Vec<&'static str>,
+    excluded: &mut Vec<&'static str>,
+    negated: bool,
+    value: &str,
+) -> Result<(), Refusal> {
+    let Some(language) = languages::language_named(value) else {
+        return Err((
+            format!("unknown language: {value}"),
+            closest_language(value).map(|lang| format!("did you mean language:{lang}?")),
+        ));
+    };
+    route(kept, excluded, negated, language.name);
+    Ok(())
+}
+
+/// `hidden:` / `ignored:`.
+fn visibility(slot: &mut Option<bool>, key: &str, value: &str) -> Result<(), Refusal> {
+    let parsed = match value {
+        "include" => true,
+        "exclude" => false,
+        _ => {
+            return Err((
+                format!("{key}: expects include or exclude"),
+                Some(format!("{key}:include or {key}:exclude")),
+            ));
+        }
+    };
+    if agrees(slot, parsed) {
+        return Ok(());
+    }
+    Err((
+        format!("conflicting {key} options"),
+        Some("keep one".into()),
+    ))
+}
+
+/// `case:`.
+fn case_option(slot: &mut Option<CaseMode>, value: &str) -> Result<(), Refusal> {
+    let mode = match value {
+        "smart" => CaseMode::Smart,
+        "sensitive" => CaseMode::Sensitive,
+        "ignore" | "insensitive" => CaseMode::Ignore,
+        _ => {
+            return Err((
+                "case: expects smart, sensitive, ignore or insensitive".into(),
+                Some("case:insensitive".into()),
+            ))
+        }
+    };
+    if agrees(slot, mode) {
+        return Ok(());
+    }
+    Err(("conflicting case options".into(), Some("keep one".into())))
+}
+
+/// `text:` / `regex:`: at most one search expression.
+fn expression(slot: &mut Option<ContentExpr>, value: ContentExpr) -> Result<(), Refusal> {
+    if slot.is_some() {
+        return Err((
+            "one search expression only".into(),
+            Some("remove one of them".into()),
+        ));
+    }
+    *slot = Some(value);
+    Ok(())
 }
 
 #[cfg(test)]
