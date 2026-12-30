@@ -99,10 +99,10 @@ fn a_click_focuses_the_pane_under_the_pointer() {
     let mut editor = editor("left\nright\n");
     editor.feed_text(":vs<cr>");
     editor.prepare_view(GEOMETRY);
-    let other = 1 - editor.world.active_pane;
+    let other = 1 - editor.world.windows.active_pane;
     let at = cell(&editor, other, 1, 3);
     press(&mut editor, at);
-    assert_eq!(editor.world.active_pane, other);
+    assert_eq!(editor.world.windows.active_pane, other);
     assert_eq!(editor.head(), 8);
 }
 
@@ -181,18 +181,21 @@ fn the_wheel_scrolls_the_pane_under_the_pointer_and_the_next_frame_keeps_it() {
     let mut editor = editor(&text);
     editor.feed_text(":vs<cr>");
     editor.prepare_view(GEOMETRY);
-    let active = editor.world.active_pane;
+    let active = editor.world.windows.active_pane;
     let other = 1 - active;
     let over = cell(&editor, other, 2, 1);
     for _ in 0..2 {
         send(&mut editor, MouseKind::Wheel(Wheel::Down), over, 1);
     }
-    assert_eq!(editor.world.active_pane, active, "the wheel does not focus");
-    assert_eq!(editor.world.panes[other].view_top, 6);
-    let head = editor.world.panes[other].sels.primary().head;
+    assert_eq!(
+        editor.world.windows.active_pane, active,
+        "the wheel does not focus"
+    );
+    assert_eq!(editor.world.windows.panes[other].view_top, 6);
+    let head = editor.world.windows.panes[other].sels.primary().head;
     assert_eq!(editor.buf().line_of(head), 6, "the cursor is pulled in");
     editor.prepare_view(GEOMETRY);
-    assert_eq!(editor.world.panes[other].view_top, 6);
+    assert_eq!(editor.world.windows.panes[other].view_top, 6);
     // the focused pane: the next frame's follow leaves the wheel's top
     let here = cell(&editor, active, 2, 1);
     send(&mut editor, MouseKind::Wheel(Wheel::Down), here, 1);

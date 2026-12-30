@@ -323,7 +323,7 @@ fn queued_notification_after_last_pane_close_replays_to_quit() {
     tx.send(events::Completion::Notify).unwrap();
 
     keys(&mut editor, ":q!<cr>");
-    assert!(editor.world.panes.is_empty());
+    assert!(editor.world.windows.panes.is_empty());
     action(&mut editor, rx.try_recv().unwrap());
     editor
         .recorded_action(Action::Finish, editor.world.tape.now())
@@ -331,6 +331,6 @@ fn queued_notification_after_last_pane_close_replays_to_quit() {
 
     let replayed = replay_fixture(&editor);
     assert!(replayed.should_quit());
-    assert!(replayed.world.panes.is_empty());
+    assert!(replayed.world.windows.panes.is_empty());
     assert!(!replayed.async_pending());
 }

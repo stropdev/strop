@@ -60,9 +60,10 @@ fn review_split_from_empty_scratch_retains_live_panes() {
     e.feed_text(&format!(":vs {}<cr>", path.display()));
     e.wait_io().unwrap();
     e.feed_text(" w1");
-    assert_eq!(e.world.panes.len(), 2);
+    assert_eq!(e.world.windows.panes.len(), 2);
     assert!(e
         .world
+        .windows
         .panes
         .iter()
         .all(|p| e.world.docs.get(p.doc).is_some()));

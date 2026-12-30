@@ -84,7 +84,7 @@ impl Editor {
             "document":id,"buffer":document.buf().trace_id(),"revision":document.buf().revision(),
             "bytes":document.buf().len_bytes(),"dirty":document.buf().is_dirty(),"history_nodes":document.buf().history().depth(),
         })).collect();
-        let cursor = self.world.panes.get(self.world.active_pane).and_then(|pane| {
+        let cursor = self.world.windows.panes.get(self.world.windows.active_pane).and_then(|pane| {
             let document = self.world.docs.get(pane.doc)?;
             let selection = pane.sels.primary();
             Some(json!({"document":pane.doc,"head_byte":selection.head,"anchor_byte":selection.anchor,
@@ -99,7 +99,7 @@ impl Editor {
                     "pattern":capture_content.then(||search.query.source()),"backward":search.backward,
                     "whole_word":search.query.whole_word(),
                     "project":search.query.is_project()})),
-                "cursor":cursor,"documents":documents,"panes":self.world.panes,"layout":self.world.tabs.layout,"active_pane":self.world.active_pane,"tabs":self.world.tabs,
+                "cursor":cursor,"documents":documents,"panes":self.world.windows.panes,"layout":self.world.windows.tabs.layout,"active_pane":self.world.windows.active_pane,"tabs":self.world.windows.tabs,
                 "view_rows":self.world.view_rows,"message":Some(self.world.message.as_str()),"should_quit":self.world.should_quit,
                 "picker":self.picker.active.as_ref().map(|glue|json!({"id":glue.id.0.get(),
                     "request":glue.active.as_ref().map(|ticket|ticket.request.get()),"query":Some(glue.picker.input.text()),

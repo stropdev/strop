@@ -59,9 +59,10 @@ impl Editor {
         }
         for record in self
             .world
+            .windows
             .panes
             .iter_mut()
-            .chain(self.world.tabs.panes_mut())
+            .chain(self.world.windows.tabs.panes_mut())
             .flat_map(|pane| pane.jumps.entries.iter_mut().chain(pane.seen.iter_mut()))
             .chain(
                 self.world
@@ -113,7 +114,7 @@ impl Editor {
             return;
         };
         let keep = other_lines(document.buf(), &record);
-        let jumps = &mut self.world.panes[self.world.active_pane].jumps;
+        let jumps = &mut self.world.windows.panes[self.world.windows.active_pane].jumps;
         jumps.entries.retain(keep);
         jumps.entries.push(record);
         let excess = jumps.entries.len().saturating_sub(JUMP_LIST_CAP);
@@ -149,7 +150,10 @@ impl Editor {
             self.discover_git();
         }
         if let (Some(pane), Some(doc)) = (
-            self.world.panes.get_mut(self.world.active_pane),
+            self.world
+                .windows
+                .panes
+                .get_mut(self.world.windows.active_pane),
             self.world.docs.get(record.document),
         ) {
             pane.restore_record(doc.buf(), &record);
@@ -504,8 +508,8 @@ mod tests {
         assert_eq!(e.view().jumps, original);
         e.feed_text("gg");
         assert_ne!(e.view().jumps, original);
-        assert_eq!(e.world.panes[0].jumps, original);
-        e.world.active_pane = 0;
+        assert_eq!(e.world.windows.panes[0].jumps, original);
+        e.world.windows.active_pane = 0;
         assert_eq!(e.view().jumps, original);
     }
 
@@ -516,8 +520,14 @@ mod tests {
         e.split_document(true, e.current());
         let original = e.view().jumps.entries[0].offset;
         e.feed_text("ggOnew\u{1b}");
-        assert_eq!(e.world.panes[0].jumps.entries[0].offset, original + 4);
-        assert_eq!(e.world.panes[1].jumps.entries[0].offset, original + 4);
+        assert_eq!(
+            e.world.windows.panes[0].jumps.entries[0].offset,
+            original + 4
+        );
+        assert_eq!(
+            e.world.windows.panes[1].jumps.entries[0].offset,
+            original + 4
+        );
     }
 
     #[test]

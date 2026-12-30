@@ -348,7 +348,7 @@ fn edits_map_marks_jumps_and_other_panes() {
     let (_, mpos) = e.editing.places.marks[&'a'];
     assert_eq!(e.buf().line_of(mpos), 2);
     // pane 2's cursor tracked the edit: still on TARGET (line 2 now)
-    let pane2 = &e.world.panes[1];
+    let pane2 = &e.world.windows.panes[1];
     assert_eq!(e.buf().line_of(pane2.sels.primary().head), 2);
     assert!(e
         .buf()

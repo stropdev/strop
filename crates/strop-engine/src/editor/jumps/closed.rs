@@ -25,9 +25,10 @@ pub(super) fn retain(editor: &mut Editor, closed: DocumentId) {
     let buf = doc.buf();
     for pane in editor
         .world
+        .windows
         .panes
         .iter_mut()
-        .chain(editor.world.tabs.panes_mut())
+        .chain(editor.world.windows.tabs.panes_mut())
     {
         let jumps = &mut pane.jumps;
         for record in jumps.entries.iter().filter(|r| r.document == closed) {
@@ -58,9 +59,10 @@ pub(super) fn rebind(editor: &mut Editor, id: DocumentId) {
     }
     for pane in editor
         .world
+        .windows
         .panes
         .iter_mut()
-        .chain(editor.world.tabs.panes_mut())
+        .chain(editor.world.windows.tabs.panes_mut())
     {
         let JumpList {
             entries, closed, ..

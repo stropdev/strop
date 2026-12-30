@@ -101,6 +101,7 @@ pub(crate) fn close(editor: &mut Editor) {
     editor.world.mode = Mode::Normal;
     let Some(pane) = editor
         .world
+        .windows
         .panes
         .iter()
         .position(|pane| pane.doc == window.doc)
@@ -109,7 +110,7 @@ pub(crate) fn close(editor: &mut Editor) {
     };
     editor.focus_pane(pane);
     editor.close_buffer(true);
-    if editor.world.panes.len() > 1 {
+    if editor.world.windows.panes.len() > 1 {
         editor.close_pane_or_buffer(false);
     }
 }

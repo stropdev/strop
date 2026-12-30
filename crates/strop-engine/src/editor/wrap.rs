@@ -27,7 +27,12 @@ pub(crate) fn pane_text_width(editor: &Editor, doc: DocumentId, budget_width: us
 
 /// Active pane's text width for wrapping grammar motions (`gj`/`gk`/`g0`/`g^`/`g$`).
 pub(crate) fn active_width(editor: &Editor) -> usize {
-    let Some(pane) = editor.view.prepared.panes.get(editor.world.active_pane) else {
+    let Some(pane) = editor
+        .view
+        .prepared
+        .panes
+        .get(editor.world.windows.active_pane)
+    else {
         return 0;
     };
     pane_text_width(editor, pane.doc, usize::from(pane.budget.width))
@@ -80,13 +85,13 @@ pub(crate) fn scroll_to_cursor(
         return;
     }
     let opts = options(editor);
-    let doc = editor.world.panes[pane_index].doc;
+    let doc = editor.world.windows.panes[pane_index].doc;
     let width = pane_text_width(editor, doc, budget_width);
     if !opts.wrap || width == 0 {
-        editor.world.panes[pane_index].view_top_subrow = 0;
+        editor.world.windows.panes[pane_index].view_top_subrow = 0;
         return;
     }
-    let cursor = editor.world.panes[pane_index].sels.primary().head;
+    let cursor = editor.world.windows.panes[pane_index].sels.primary().head;
     let buf = editor.doc(doc).buf();
     let last_line = buf.last_content_line();
     let cur_line = buf.line_of(cursor).min(last_line);
@@ -104,9 +109,11 @@ pub(crate) fn scroll_to_cursor(
         true,
     );
 
-    let mut top_line = editor.world.panes[pane_index].view_top.min(last_line);
+    let mut top_line = editor.world.windows.panes[pane_index]
+        .view_top
+        .min(last_line);
     let top_segs = line_segments(editor, doc, top_line, width, opts);
-    let mut top_sub = editor.world.panes[pane_index]
+    let mut top_sub = editor.world.windows.panes[pane_index]
         .view_top_subrow
         .min(top_segs.len().saturating_sub(1));
 
@@ -155,9 +162,9 @@ pub(crate) fn scroll_to_cursor(
         }
     }
 
-    editor.world.panes[pane_index].view_top = top_line;
-    editor.world.panes[pane_index].view_top_subrow = top_sub;
-    editor.world.panes[pane_index].hscroll = strop_core::id::DisplayColumn::new(0);
+    editor.world.windows.panes[pane_index].view_top = top_line;
+    editor.world.windows.panes[pane_index].view_top_subrow = top_sub;
+    editor.world.windows.panes[pane_index].hscroll = strop_core::id::DisplayColumn::new(0);
 }
 
 /// Project `byte` in `doc` onto `(x, y)` inside `area` under soft-wrap.

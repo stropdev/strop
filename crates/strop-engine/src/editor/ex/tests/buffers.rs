@@ -387,10 +387,10 @@ fn x_and_up_write_only_a_modified_buffer() {
 fn new_buffers_and_window_commands() {
     let (mut e, [a, _, _]) = three_buffers();
     e.feed_text(":vnew<cr>");
-    assert_eq!(e.world.panes.len(), 2);
+    assert_eq!(e.world.windows.panes.len(), 2);
     assert_ne!(e.current(), a);
     e.feed_text(":b 1<cr>:only<cr>");
-    assert_eq!(e.world.panes.len(), 1);
+    assert_eq!(e.world.windows.panes.len(), 1);
     assert_eq!(e.current(), a);
     e.feed_text(":close<cr>");
     assert_eq!(e.message(), "cannot close the last window");

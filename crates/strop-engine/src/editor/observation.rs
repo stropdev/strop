@@ -33,10 +33,16 @@ pub(super) fn build(editor: &Editor, with_text: bool) -> Observation {
         extra_cursors: editor.extra_selections().iter().map(|s| s.head).collect(),
         cmdline: editor.cmdline.text().to_owned(),
         message: editor.world.message.clone(),
-        panes: editor.world.panes.len(),
-        active_pane: editor.world.active_pane,
+        panes: editor.world.windows.panes.len(),
+        active_pane: editor.world.windows.active_pane,
         layout: editor.layout().outline(),
-        tabs: editor.world.tabs.layouts().map(Layout::outline).collect(),
+        tabs: editor
+            .world
+            .windows
+            .tabs
+            .layouts()
+            .map(Layout::outline)
+            .collect(),
         active_tab: tabs::current(editor),
         picker: editor.picker_open(),
         picker_input: editor

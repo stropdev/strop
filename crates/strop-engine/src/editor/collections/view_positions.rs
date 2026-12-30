@@ -97,9 +97,10 @@ impl Editor {
         };
         let tops: Vec<usize> = self
             .world
+            .windows
             .panes
             .iter()
-            .chain(self.world.tabs.panes())
+            .chain(self.world.windows.tabs.panes())
             .filter(|pane| pane.doc == document)
             .map(|pane| old_text.line_to_byte(pane.view_top.min(old_last)))
             .collect();
@@ -120,9 +121,10 @@ impl Editor {
         let mut tops = tops.into_iter();
         for pane in self
             .world
+            .windows
             .panes
             .iter_mut()
-            .chain(self.world.tabs.panes_mut())
+            .chain(self.world.windows.tabs.panes_mut())
         {
             if pane.doc == document {
                 if let Some(top) = tops.next() {
