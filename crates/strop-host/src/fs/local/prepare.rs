@@ -1,4 +1,5 @@
 use super::*;
+use crate::cap::LocalFs;
 
 fn require_owner(owner: Option<u32>, principal: Option<u32>) -> Result<(), FsFailure> {
     match (owner, principal) {
@@ -33,10 +34,11 @@ pub fn prepare(
     context: &crate::fs::ExecutionContext,
     token: &CancelToken,
 ) -> Result<PreparedOperation, FsFailure> {
-    let ends = observe(intent, token)?;
+    let files = context.files();
+    let ends = observe(files, intent, token)?;
     intended_source(intent, &ends)?;
     match intent.kind {
-        OperationKind::Store => admit_store(intent, &ends, token)?,
+        OperationKind::Store => admit_store(files, intent, &ends, token)?,
         OperationKind::CreateFile | OperationKind::CreateDirectory => {
             if ends.source.is_some() || ends.destination.is_none() {
                 return Err(failure(
@@ -48,14 +50,14 @@ pub fn prepare(
         _ => admit_source(intent, &ends)?,
     }
     admit_destination(intent, &ends, allow_occupied)?;
-    let managed_source = managed_trash(intent, &ends, environment)?;
-    let mut parents = observe_parents(intent, &ends, token)?;
+    let managed_source = managed_trash(files, intent, &ends, environment)?;
+    let mut parents = observe_parents(files, intent, &ends, token)?;
     if let Some(root) = &managed_source {
-        crate::fs::trash::validate_private_directory(&root.path)?;
+        crate::fs::trash::validate_private_directory(files, &root.path)?;
         if !parents.iter().any(|parent| parent.location == *root) {
             parents.push(LocatedObservation {
                 location: root.clone(),
-                value: observation::observe(&root.path, false, false, token)?,
+                value: observation::observe(files, &root.path, false, false, token)?,
             });
         }
     }
@@ -69,6 +71,7 @@ pub fn prepare(
             .as_ref()
             .ok_or_else(|| failure(FsFailureKind::InvalidPath, "Trash requires a source"))?;
         Some(crate::fs::trash::root_for(
+            files,
             &source.location.path,
             environment,
         )?)
@@ -90,11 +93,16 @@ fn copies_buffer(intent: &OperationIntent) -> bool {
     intent.kind == OperationKind::Copy && intent.copy_version == CopyVersion::Buffer
 }
 
-fn observe(intent: &OperationIntent, token: &CancelToken) -> Result<Ends, FsFailure> {
+fn observe(
+    files: LocalFs,
+    intent: &OperationIntent,
+    token: &CancelToken,
+) -> Result<Ends, FsFailure> {
     let resolve = |location: &ResourceLocation| -> Result<ResourceLocation, FsFailure> {
-        Ok(ResourceLocation::local(guard::resolve(guard::local_path(
-            location,
-        )?)?))
+        Ok(ResourceLocation::local(guard::resolve(
+            files,
+            guard::local_path(location)?,
+        )?))
     };
     let source = intent.source.as_ref().map(resolve).transpose()?;
     let destination = intent.destination.as_ref().map(resolve).transpose()?;
@@ -112,7 +120,7 @@ fn observe(intent: &OperationIntent, token: &CancelToken) -> Result<Ends, FsFail
     // stored ones, never trust a name.
     let destination_digest = stores && displays(intent);
     let look = |location: ResourceLocation, digest, attributes| {
-        observation::observe(&location.path, digest, attributes, token)
+        observation::observe(files, &location.path, digest, attributes, token)
             .map(|value| LocatedObservation { location, value })
     };
     Ok(Ends {
@@ -149,6 +157,7 @@ fn intended_source(intent: &OperationIntent, ends: &Ends) -> Result<(), FsFailur
 }
 
 fn admit_store(
+    files: LocalFs,
     intent: &OperationIntent,
     ends: &Ends,
     token: &CancelToken,
@@ -198,7 +207,7 @@ fn admit_store(
     if let Some(content) = baseline::expected_bytes(&policy) {
         // The bytes are read here, for this check only: the prepared
         // observation stays as verification will see it.
-        let actual = observation::observe(&destination.location.path, true, false, token)?
+        let actual = observation::observe(files, &destination.location.path, true, false, token)?
             .and_then(|value| value.digest);
         if actual != Some(content) {
             return Err(failure(
@@ -292,13 +301,14 @@ fn admit_destination(
 /// The native Trash the source is in, for the operations allowed to read from it. Nothing
 /// else touches the Trash, and nothing writes into it by name.
 fn managed_trash(
+    files: LocalFs,
     intent: &OperationIntent,
     ends: &Ends,
     environment: &crate::fs::Environment,
 ) -> Result<Option<ResourceLocation>, FsFailure> {
     let root_of = |end: &Option<LocatedObservation>| {
         end.as_ref()
-            .map(|end| crate::fs::trash::managed_root(&end.location.path, environment))
+            .map(|end| crate::fs::trash::managed_root(files, &end.location.path, environment))
             .transpose()
             .map(Option::flatten)
     };
@@ -325,6 +335,7 @@ fn managed_trash(
 }
 
 fn observe_parents(
+    files: LocalFs,
     intent: &OperationIntent,
     ends: &Ends,
     token: &CancelToken,
@@ -344,7 +355,7 @@ fn observe_parents(
         if parents.iter().any(|parent| parent.location.path == path) {
             continue;
         }
-        let value = observation::observe(path, false, false, token)?;
+        let value = observation::observe(files, path, false, false, token)?;
         if value
             .as_ref()
             .is_some_and(|value| value.kind != EntryKind::Directory)

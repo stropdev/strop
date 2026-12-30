@@ -100,6 +100,7 @@ impl Wire {
         let tasks = Arc::new(super::TaskSupervisor::new());
         let queue = queue::start(queue::WireEnv {
             id,
+            files: crate::cap::mint_host_caps().files,
             name: "in-memory".into(),
             hint: String::new(),
             socket: socket.clone(),

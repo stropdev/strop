@@ -93,12 +93,12 @@ impl Repo {
     pub fn rel_path(&self, path: &Path) -> Result<PathBuf, GitError> {
         let parent = path.parent().ok_or(GitError::OutsideWorkdir)?;
         let name = path.file_name().ok_or(GitError::OutsideWorkdir)?;
-        let directory = if parent.is_absolute() {
-            parent.canonicalize()
-        } else {
-            self.workdir.join(parent).canonicalize()
-        }
-        .map_err(|error| GitError::Native(format!("resolve directory {parent:?}: {error}")))?;
+        let directory = self
+            .caps
+            .files
+            // An absolute parent replaces the workdir.
+            .canonicalize(self.workdir.join(parent))
+            .map_err(|error| GitError::Native(format!("resolve directory {parent:?}: {error}")))?;
         let rel = directory
             .strip_prefix(&self.workdir)
             .map_err(|_source| GitError::OutsideWorkdir)?;

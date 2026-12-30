@@ -200,7 +200,7 @@ mod tests {
 
         let clean = with_token(|token| {
             blame_file(
-                runner(&local(root)),
+                runner(&crate::cap::mint_host_caps(), &local(root)),
                 crate::cap::mint_host_caps().wall_clock,
                 &token,
                 Path::new("f.rs"),
@@ -218,7 +218,7 @@ mod tests {
         std::fs::write(root.join("f.rs"), "one\ntwo\nthree\n").unwrap();
         let dirty = with_token(|token| {
             blame_file(
-                runner(&local(root)),
+                runner(&crate::cap::mint_host_caps(), &local(root)),
                 crate::cap::mint_host_caps().wall_clock,
                 &token,
                 Path::new("f.rs"),
@@ -236,7 +236,7 @@ mod tests {
     fn blame_file_rejects_missing_file() {
         let dir = tempfile::tempdir().unwrap();
         assert!(with_token(|token| blame_file(
-            runner(&local(dir.path())),
+            runner(&crate::cap::mint_host_caps(), &local(dir.path())),
             crate::cap::mint_host_caps().wall_clock,
             &token,
             Path::new("nope.rs")
@@ -278,9 +278,15 @@ mod tests {
     }
 
     fn files_of(root: &Path, sha: &str) -> Vec<ChangedFile> {
-        with_token(|token| show_commit(runner(&local(root)), &token, sha))
-            .unwrap()
-            .files
+        with_token(|token| {
+            show_commit(
+                runner(&crate::cap::mint_host_caps(), &local(root)),
+                &token,
+                sha,
+            )
+        })
+        .unwrap()
+        .files
     }
 
     /// The review-repo bug: `src/日本語.rs` reached ChangedFiles as a
@@ -362,7 +368,14 @@ mod tests {
         let time: i64 = git_here(root, &["log", "-1", "--format=%at"])
             .parse()
             .unwrap();
-        let detail = with_token(|token| show_commit(runner(&local(root)), &token, &sha)).unwrap();
+        let detail = with_token(|token| {
+            show_commit(
+                runner(&crate::cap::mint_host_caps(), &local(root)),
+                &token,
+                &sha,
+            )
+        })
+        .unwrap();
         assert_eq!(
             detail.summary,
             CommitSummary {
@@ -401,9 +414,11 @@ mod tests {
             "--format=".into(),
             sha.clone().into(),
         ];
-        let numstat =
-            with_token(|token| runner(&local(root)).run_records("git show", &argv, &token))
-                .unwrap();
+        let numstat = with_token(|token| {
+            runner(&crate::cap::mint_host_caps(), &local(root))
+                .run_records("git show", &argv, &token)
+        })
+        .unwrap();
         let today = strop_git::numstat::parse_numstat(&numstat).unwrap();
         let files = files_of(root, &sha);
         let paths = |rows: &[ChangedFile]| rows.iter().map(|f| f.path.clone()).collect::<Vec<_>>();

@@ -28,7 +28,7 @@ pub fn run<E: Display + From<TraceError>>(
                     },
                     ..TraceOptions::default()
                 },
-                caps.clock,
+                caps,
             )
         })
         .transpose()?;

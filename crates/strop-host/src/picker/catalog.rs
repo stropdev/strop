@@ -10,6 +10,7 @@
 //! atoms undecidable — they admit, overfetching — because a lost line is
 //! worse than an extra candidate (0063 §4).
 
+use crate::cap::LocalFs;
 use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
@@ -56,6 +57,7 @@ impl ProjectCatalog {
     /// ignore/protected-path walk and deepest-boundary decision as a catalog.
     /// An ignored file in an observed directory is not an observed file.
     pub(crate) fn observe_target(
+        files: LocalFs,
         scope: &Path,
         target: &Path,
         cancelled: &impl Fn() -> bool,
@@ -67,7 +69,7 @@ impl ProjectCatalog {
         {
             return None;
         }
-        let mut observer = Self::observer(scope);
+        let mut observer = Self::observer(files, scope);
         for result in selection::ancestors_to(scope, target).build() {
             if cancelled() {
                 return None;
@@ -100,8 +102,12 @@ impl ProjectCatalog {
 
     /// Always observe directories afresh: a parent's mtime says nothing
     /// about its grandchildren. It cannot add paths to file or text selection.
-    pub(crate) fn scan(scope: &Path, cancelled: &impl Fn() -> bool) -> (Self, CatalogStats) {
-        let mut observer = Self::observer(scope);
+    pub(crate) fn scan(
+        files: LocalFs,
+        scope: &Path,
+        cancelled: &impl Fn() -> bool,
+    ) -> (Self, CatalogStats) {
+        let mut observer = Self::observer(files, scope);
         let mut exhausted = true;
         let mut builder = selection::builder(
             scope,
@@ -141,8 +147,9 @@ impl ProjectCatalog {
 
     /// Feed the same directories from an already running compatible selection
     /// walk. Not public: a caller cannot turn arbitrary paths into evidence.
-    pub(super) fn observer(scope: &Path) -> CatalogObserver {
+    pub(super) fn observer(files: LocalFs, scope: &Path) -> CatalogObserver {
         CatalogObserver {
+            files,
             probe: PathBuf::new(),
             branch: Branch::default(),
             catalog: Self {
@@ -197,6 +204,7 @@ impl ProjectCatalog {
 }
 
 pub(super) struct CatalogObserver {
+    files: LocalFs,
     probe: PathBuf,
     branch: Branch,
     catalog: ProjectCatalog,
@@ -237,7 +245,7 @@ impl CatalogObserver {
         self.probe.push(&catalog.scope);
         self.probe.push(relative);
         self.probe.push(".git");
-        let Ok(project) = inspect(&mut self.probe, relative) else {
+        let Ok(project) = inspect(self.files, &mut self.probe, relative) else {
             catalog.truncated = true;
             return;
         };
@@ -322,16 +330,20 @@ impl Branch {
     }
 }
 
-fn file_type(path: &Path) -> std::io::Result<Option<std::fs::FileType>> {
-    match path.symlink_metadata() {
+fn file_type(files: LocalFs, path: &Path) -> std::io::Result<Option<std::fs::FileType>> {
+    match files.symlink_metadata(path) {
         Ok(metadata) => Ok(Some(metadata.file_type())),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(error),
     }
 }
 
-fn inspect(probe: &mut PathBuf, relative: &Path) -> std::io::Result<Option<Project>> {
-    let git = file_type(probe)?.and_then(|ty| {
+fn inspect(
+    files: LocalFs,
+    probe: &mut PathBuf,
+    relative: &Path,
+) -> std::io::Result<Option<Project>> {
+    let git = file_type(files, probe)?.and_then(|ty| {
         if ty.is_dir() {
             Some(GitBoundary::Repository)
         } else if ty.is_file() {
@@ -344,7 +356,7 @@ fn inspect(probe: &mut PathBuf, relative: &Path) -> std::io::Result<Option<Proje
     for (index, (names, _)) in FAMILIES.iter().enumerate() {
         for name in *names {
             probe.set_file_name(name);
-            if file_type(probe)?.is_some_and(|ty| ty.is_file()) {
+            if file_type(files, probe)?.is_some_and(|ty| ty.is_file()) {
                 markers |= 1 << index;
                 break;
             }
@@ -390,7 +402,8 @@ mod tests {
         ] {
             fs::write(scope.join(marker), "").unwrap();
         }
-        let (catalog, _) = ProjectCatalog::scan(scope, &|| false);
+        let (catalog, _) =
+            ProjectCatalog::scan(crate::cap::mint_host_caps().files, scope, &|| false);
         assert!(!catalog.truncated);
         assert_eq!(
             owner(&catalog, "team-a/service/main.cpp"),
@@ -453,7 +466,8 @@ mod tests {
             fs::create_dir(scope.join(name)).unwrap();
             fs::write(scope.join(name).join("go.mod"), "").unwrap();
         }
-        let (catalog, _) = ProjectCatalog::scan(scope, &|| false);
+        let (catalog, _) =
+            ProjectCatalog::scan(crate::cap::mint_host_caps().files, scope, &|| false);
         for bytes in [b"p\xff\n", b"p\xfe\n"] {
             let path = Path::new(OsStr::from_bytes(bytes));
             assert_eq!(catalog.project_for(&path.join("n")).unwrap().root, path);
@@ -473,17 +487,19 @@ mod tests {
             fs::create_dir_all(scope.join(dir)).unwrap();
         }
         fs::write(scope.join("one/src/deep/go.mod"), "").unwrap();
-        let (before, _) = ProjectCatalog::scan(scope, &|| false);
+        let (before, _) =
+            ProjectCatalog::scan(crate::cap::mint_host_caps().files, scope, &|| false);
         fs::rename(
             scope.join("one/src/deep/go.mod"),
             scope.join("two/src/deep/go.mod"),
         )
         .unwrap();
-        let (after, _) = ProjectCatalog::scan(scope, &|| false);
+        let (after, _) = ProjectCatalog::scan(crate::cap::mint_host_caps().files, scope, &|| false);
         assert_eq!(owner(&before, "one/src/deep/f"), Path::new("one/src/deep"));
         assert_eq!(owner(&after, "one/src/deep/f"), Path::new(""));
         assert_eq!(owner(&after, "two/src/deep/f"), Path::new("two/src/deep"));
-        let (cancelled, _) = ProjectCatalog::scan(scope, &|| true);
+        let (cancelled, _) =
+            ProjectCatalog::scan(crate::cap::mint_host_caps().files, scope, &|| true);
         assert!(cancelled.truncated);
         assert_eq!(
             cancelled.repo_matches(Path::new("two/src/deep/f"), "deep"),

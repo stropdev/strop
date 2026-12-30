@@ -215,9 +215,15 @@ fn protected_store_refuses_replaced_inode_with_identical_content_and_mtime() {
     let file = root.path().join("note.txt");
     std::fs::write(&file, b"before\n").unwrap();
     with_token(|context, token| {
-        let observed = observation::observe(&file, true, true, &token)
-            .unwrap()
-            .unwrap();
+        let observed = observation::observe(
+            crate::cap::mint_host_caps().files,
+            &file,
+            true,
+            true,
+            &token,
+        )
+        .unwrap()
+        .unwrap();
         let mut intent = store_intent(&file, observed.modified, false, false, b"after\n");
         let policy = intent.store.as_mut().unwrap();
         policy.baseline_object = observed.identity;

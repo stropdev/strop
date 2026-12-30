@@ -23,7 +23,12 @@ mod tests {
         std::fs::create_dir_all(dir.join("src")).unwrap();
         std::fs::write(dir.join("src/lib.rs"), "fn disk_fn() {}\n").unwrap();
         // Extraction against revision 0 (the disk pass).
-        let mut index = SymbolIndex::build(&dir, &["src/lib.rs".into()], &|| false);
+        let mut index = SymbolIndex::build(
+            crate::cap::mint_host_caps().files,
+            &dir,
+            &["src/lib.rs".into()],
+            &|| false,
+        );
         assert_eq!(
             index.kind_decides(Path::new("src/lib.rs"), Some(1), &[SymbolKind::Function]),
             Some(true),
@@ -68,7 +73,12 @@ mod tests {
         let dir = std::env::temp_dir().join("strop-picker-lifecycle-trace-cancel");
         std::fs::create_dir_all(dir.join("src")).unwrap();
         std::fs::write(dir.join("src/lib.rs"), "fn disk_fn() {}\n").unwrap();
-        let mut index = SymbolIndex::build(&dir, &["src/lib.rs".into()], &|| false);
+        let mut index = SymbolIndex::build(
+            crate::cap::mint_host_caps().files,
+            &dir,
+            &["src/lib.rs".into()],
+            &|| false,
+        );
         assert_eq!(
             index.kind_decides(Path::new("src/lib.rs"), Some(1), &[SymbolKind::Function]),
             Some(true)

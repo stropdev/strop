@@ -6,8 +6,8 @@ fn fixture() -> (tempfile::TempDir, Parent, Parent, OsString) {
     let root = tempfile::tempdir().unwrap();
     let path = root.path().join("directory");
     std::fs::create_dir(&path).unwrap();
-    let parent = Parent::open(root.path()).unwrap();
-    let directory = Parent::open(&path).unwrap();
+    let parent = Parent::open(crate::cap::mint_host_caps().files, root.path()).unwrap();
+    let directory = Parent::open(crate::cap::mint_host_caps().files, &path).unwrap();
     // A crash: the lock is closed without being released, so its file stays.
     drop(NameLock::acquire(&directory, OsStr::new("old-child")).unwrap());
     let name = std::fs::read_dir(&path)
@@ -37,7 +37,9 @@ fn an_active_lock_is_never_unlinked() {
     let (_root, parent, directory, name) = fixture();
     let held = NameLock::acquire(&directory, OsStr::new("old-child")).unwrap();
     with_token(|_context, token| {
-        let approved = observation::stat(&directory.path).unwrap().unwrap();
+        let approved = observation::stat(crate::cap::mint_host_caps().files, &directory.path)
+            .unwrap()
+            .unwrap();
         let captured =
             DirectoryLocks::capture(&parent, OsStr::new("directory"), &approved, &token).unwrap();
         let error = captured
@@ -54,7 +56,9 @@ fn an_active_lock_is_never_unlinked() {
 fn replacement_of_a_captured_lock_is_not_adopted_for_cleanup() {
     let (root, parent, directory, name) = fixture();
     with_token(|_context, token| {
-        let approved = observation::stat(&directory.path).unwrap().unwrap();
+        let approved = observation::stat(crate::cap::mint_host_caps().files, &directory.path)
+            .unwrap()
+            .unwrap();
         let captured =
             DirectoryLocks::capture(&parent, OsStr::new("directory"), &approved, &token).unwrap();
         std::fs::rename(directory.path.join(&name), root.path().join("retired-lock")).unwrap();
@@ -73,7 +77,9 @@ fn lock_shaped_user_data_and_unknown_nfs_entries_are_preserved() {
     let (_root, parent, directory, name) = fixture();
     with_token(|_context, token| {
         std::fs::write(directory.path.join(&name), "must remain").unwrap();
-        let approved = observation::stat(&directory.path).unwrap().unwrap();
+        let approved = observation::stat(crate::cap::mint_host_caps().files, &directory.path)
+            .unwrap()
+            .unwrap();
         assert!(
             DirectoryLocks::capture(&parent, OsStr::new("directory"), &approved, &token).is_err()
         );
@@ -83,7 +89,9 @@ fn lock_shaped_user_data_and_unknown_nfs_entries_are_preserved() {
         );
         std::fs::write(directory.path.join(&name), "").unwrap();
         std::fs::write(directory.path.join(".nfs-unowned"), "not ours").unwrap();
-        let approved = observation::stat(&directory.path).unwrap().unwrap();
+        let approved = observation::stat(crate::cap::mint_host_caps().files, &directory.path)
+            .unwrap()
+            .unwrap();
         assert!(
             DirectoryLocks::capture(&parent, OsStr::new("directory"), &approved, &token).is_err()
         );
@@ -99,7 +107,9 @@ fn lock_shaped_user_data_and_unknown_nfs_entries_are_preserved() {
 fn new_arrivals_are_not_rescanned_or_deleted() {
     let (_root, parent, directory, name) = fixture();
     with_token(|_context, token| {
-        let approved = observation::stat(&directory.path).unwrap().unwrap();
+        let approved = observation::stat(crate::cap::mint_host_caps().files, &directory.path)
+            .unwrap()
+            .unwrap();
         let captured =
             DirectoryLocks::capture(&parent, OsStr::new("directory"), &approved, &token).unwrap();
         std::fs::write(directory.path.join("arrival"), "keep").unwrap();

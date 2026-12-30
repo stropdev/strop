@@ -83,6 +83,7 @@ pub(super) fn search(
     snapshots: &[SourceSnapshot],
     threads: usize,
 ) -> Outcome<()> {
+    let files = cache.lock().files;
     let scan = match SearchScan::begin(cache, scope.cwd) {
         Ok(scan) => scan,
         Err(error) => return error.outcome("search"),
@@ -163,11 +164,13 @@ pub(super) fn search(
         Schedule::ExamineFirst => scan
             .hint
             .as_deref()
-            .filter(|p| selection::admits_hint(scope.cwd, plan, policy, p, &stopped)),
+            .filter(|p| selection::admits_hint(files, scope.cwd, plan, policy, p, &stopped)),
         _ => None,
     };
     let checked = priority.filter(|path| lane()(path));
-    let walk = selection::stream(scope.cwd, plan, policy, &stopped, threads, checked, lane);
+    let walk = selection::stream(
+        files, scope.cwd, plan, policy, &stopped, threads, checked, lane,
+    );
     if scope.cancel.is_cancelled() || !scan.current(cache) {
         return Outcome::Cancelled(CancelReason::Superseded);
     }

@@ -124,7 +124,7 @@ fn the_active_path_is_the_captures_own_file_while_it_runs() {
     let session = start(
         &path,
         TraceOptions::default(),
-        crate::cap::mint_host_caps().clock,
+        &crate::cap::mint_host_caps(),
     )
     .unwrap();
     assert_eq!(active_path(), Some(path.canonicalize().unwrap()));
@@ -145,7 +145,7 @@ fn marking_a_capture_incomplete_ends_it_visibly() {
             content: ContentPolicy::Full,
             ..TraceOptions::default()
         },
-        crate::cap::mint_host_caps().clock,
+        &crate::cap::mint_host_caps(),
     )
     .unwrap();
     record_with(EventKind::Input, || serde_json::json!({"before": true}));
@@ -242,7 +242,7 @@ mod tape {
                 content: ContentPolicy::Full,
                 ..TraceOptions::default()
             },
-            crate::cap::mint_host_caps().clock,
+            &crate::cap::mint_host_caps(),
         )
         .unwrap();
         let tape = Tape::with_sink(crate::trace::global_sink(&crate::cap::mint_host_caps()));

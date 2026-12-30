@@ -28,7 +28,7 @@ use std::thread::JoinHandle;
 use std::time::Instant;
 
 use crate::cap::{unix_seconds, HostCaps};
-use tauten::cap::{MonotonicClock, WallClock};
+use tauten::cap::WallClock;
 
 static ACTIVE: LazyLock<Mutex<Option<Arc<Recorder>>>> = LazyLock::new(|| Mutex::new(None));
 static ENABLED: AtomicBool = AtomicBool::new(false);
@@ -164,7 +164,7 @@ struct Capture {
 fn open_capture(
     path: &Path,
     options: TraceOptions,
-    clock: MonotonicClock,
+    caps: &HostCaps,
 ) -> Result<Capture, TraceError> {
     if !options.limits.valid() {
         return Err(TraceError::Incomplete("invalid capture limits".into()));
@@ -173,12 +173,16 @@ fn open_capture(
     open.write(true).create_new(true);
     use std::os::unix::fs::OpenOptionsExt;
     open.mode(0o600);
-    let file = open.open(path).map_err(|source| TraceError::Open {
-        path: path.to_path_buf(),
-        source,
-    })?;
-    let capture_path = path
-        .canonicalize()
+    let file = caps
+        .files
+        .open_with(&open, path)
+        .map_err(|source| TraceError::Open {
+            path: path.to_path_buf(),
+            source,
+        })?;
+    let capture_path = caps
+        .files
+        .canonicalize(path)
         .ok()
         .or_else(|| path.is_absolute().then(|| path.to_path_buf()));
     let (sender, receiver) = channel();
@@ -192,7 +196,7 @@ fn open_capture(
     let recorder = Arc::new(Recorder {
         admission: Mutex::new(Admission::new(sender, limits)),
         failure,
-        started: clock.now(),
+        started: caps.clock.now(),
         clock: options.clock,
         stamps: AtomicU64::new(0),
         content: options.content == ContentPolicy::Full,
@@ -205,7 +209,7 @@ fn open_capture(
 pub fn start(
     path: &Path,
     options: TraceOptions,
-    clock: MonotonicClock,
+    caps: &HostCaps,
 ) -> Result<TraceSession, TraceError> {
     if !options.limits.valid() {
         return Err(TraceError::Incomplete("invalid capture limits".into()));
@@ -214,7 +218,7 @@ pub fn start(
     if active.is_some() {
         return Err(TraceError::AlreadyActive);
     }
-    let capture = open_capture(path, options, clock)?;
+    let capture = open_capture(path, options, caps)?;
     *active = Some(Arc::clone(&capture.recorder));
     CONTENT.store(options.content == ContentPolicy::Full, Ordering::Release);
     LOGICAL_MS.store(0, Ordering::Release);
@@ -231,7 +235,7 @@ pub(crate) fn start_isolated(
     path: &Path,
     options: TraceOptions,
 ) -> Result<TraceSession, TraceError> {
-    open_capture(path, options, crate::cap::mint_host_caps().clock)
+    open_capture(path, options, &crate::cap::mint_host_caps())
         .map(|capture| TraceSession(Some(capture)))
 }
 

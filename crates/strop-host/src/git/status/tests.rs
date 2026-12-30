@@ -137,10 +137,13 @@ fn a_failed_conflict_read_is_not_an_absent_file() {
     let dir = tempfile::tempdir().unwrap();
     let parent = dir.path().join("src");
     let file = parent.join("ledger.rs");
-    assert_eq!(regular_file(&file).unwrap(), None);
+    assert_eq!(
+        regular_file(crate::cap::mint_host_caps().files, &file).unwrap(),
+        None
+    );
     // ENOTDIR, even as root: the worktree parent changed shape.
     std::fs::write(&parent, "not a directory").unwrap();
-    let error = regular_file(&file).unwrap_err();
+    let error = regular_file(crate::cap::mint_host_caps().files, &file).unwrap_err();
     assert!(error.to_string().contains("src/ledger.rs"), "{error}");
 }
 

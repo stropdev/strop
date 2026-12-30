@@ -6,6 +6,7 @@
 //! model crate's; exit codes are data, and output bounds surface as
 //! `dropped` counts there.
 
+use crate::cap::Programs;
 use std::ffi::{OsStr, OsString};
 use std::path::Path;
 use std::process::Command;
@@ -32,6 +33,12 @@ pub(crate) const DEADLINE: Duration = Duration::from_secs(60);
 pub struct Runner<'a> {
     pub exec: &'a GitExec<'a>,
     pub clock: MonotonicClock,
+    pub programs: &'a Programs,
+}
+
+/// The program could not be started at all.
+fn not_started(error: std::io::Error) -> GitExecError {
+    GitExecError::Spawn(format!("spawn git: {error}"))
 }
 
 fn run_guarded(
@@ -42,12 +49,22 @@ fn run_guarded(
 ) -> Result<GitRun, GitExecError> {
     let clock = runner.clock;
     match runner.exec {
-        GitExec::Local { workdir } => {
-            capture(&mut local_git(workdir, argv), deadline, cancel, clock)
-        }
-        GitExec::Remote { host, workdir } => {
-            run_program(host, "git", workdir, argv, deadline, cancel, clock)
-        }
+        GitExec::Local { workdir } => capture(
+            &mut local_git(runner.programs, workdir, argv).map_err(not_started)?,
+            deadline,
+            cancel,
+            clock,
+        ),
+        GitExec::Remote { host, workdir } => run_program(
+            runner.programs,
+            host,
+            "git",
+            workdir,
+            argv,
+            deadline,
+            cancel,
+            clock,
+        ),
     }
 }
 
@@ -121,7 +138,13 @@ impl Runner<'_> {
             consume(&stdout);
             return Ok(());
         };
-        let mut command = local_git(workdir, &guarded(argv, Hooks::Off));
+        let mut command =
+            local_git(self.programs, workdir, &guarded(argv, Hooks::Off)).map_err(|error| {
+                ReadError::Exec {
+                    op,
+                    error: not_started(error),
+                }
+            })?;
         let policy = StreamPolicy {
             stderr_limit: STDERR_LIMIT,
             stderr_tail: 0,
@@ -154,6 +177,7 @@ impl Runner<'_> {
 
 /// `program argv…` on `host` in `workdir`.
 pub(crate) fn run_program(
+    programs: &Programs,
     host: &ExecHost,
     program: &str,
     workdir: &Path,
@@ -164,7 +188,8 @@ pub(crate) fn run_program(
 ) -> Result<GitRun, GitExecError> {
     let mut words: Vec<&OsStr> = vec![OsStr::new(program)];
     words.extend(argv.iter().map(OsString::as_os_str));
-    let mut command = crate::process::ssh_command(host, &words, Some(workdir));
+    let mut command =
+        crate::process::ssh_command(programs, host, &words, Some(workdir)).map_err(not_started)?;
     capture(&mut command, deadline, cancel, clock)
 }
 
@@ -225,15 +250,15 @@ fn guarded(argv: &[OsString], hooks: Hooks) -> Vec<OsString> {
 
 /// A local `git` in `workdir`; optional locks are off, so a read never
 /// rewrites the index behind the user's own git.
-fn local_git(workdir: &Path, argv: &[OsString]) -> Command {
-    let mut command = Command::new("git");
+fn local_git(programs: &Programs, workdir: &Path, argv: &[OsString]) -> std::io::Result<Command> {
+    let mut command = programs.command("git")?;
     command
         .arg("-C")
         .arg(workdir)
         .args(argv)
         .env("GIT_OPTIONAL_LOCKS", "0")
         .env("GIT_PAGER", "cat");
-    command
+    Ok(command)
 }
 
 fn capture(
@@ -267,10 +292,11 @@ fn capture(
 
 /// `exec` run on this process's clock.
 #[cfg(test)]
-pub(crate) fn runner<'a>(exec: &'a GitExec<'a>) -> Runner<'a> {
+pub(crate) fn runner<'a>(caps: &'a crate::cap::HostCaps, exec: &'a GitExec<'a>) -> Runner<'a> {
     Runner {
         exec,
-        clock: crate::cap::mint_host_caps().clock,
+        clock: caps.clock,
+        programs: &caps.programs,
     }
 }
 
@@ -316,7 +342,9 @@ mod tests {
             workdir: directory.path(),
         };
         let argv = ["ls-files".into(), "-z".into(), "--".into(), name.into()];
-        let run = with_token(|token| runner(&exec).run(&argv, &token)).expect("git runs");
+        let run =
+            with_token(|token| runner(&crate::cap::mint_host_caps(), &exec).run(&argv, &token))
+                .expect("git runs");
         assert!(run.success);
         assert_eq!(run.stdout, b"- odd \xff.txt\0");
     }
@@ -336,7 +364,9 @@ mod tests {
             "--quiet".into(),
             "no-such-ref".into(),
         ];
-        let run = with_token(|token| runner(&exec).run(&argv, &token)).expect("git runs");
+        let run =
+            with_token(|token| runner(&crate::cap::mint_host_caps(), &exec).run(&argv, &token))
+                .expect("git runs");
         assert!(!run.success);
         assert_eq!(run.code, Some(1));
     }
@@ -352,7 +382,9 @@ mod tests {
         };
         let argv: Vec<OsString> = vec!["log".into(), "--format=".into(), "no-such-sha".into()];
         assert!(
-            with_token(|token| runner(&exec).run_records("git log", &argv, &token)).is_err(),
+            with_token(|token| runner(&crate::cap::mint_host_caps(), &exec)
+                .run_records("git log", &argv, &token))
+            .is_err(),
             "an invalid revision must not become an empty successful record set"
         );
     }

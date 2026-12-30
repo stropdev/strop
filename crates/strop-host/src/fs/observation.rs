@@ -1,4 +1,5 @@
 //! Stable native observations and bounded streaming digests, on workers only.
+use crate::cap::LocalFs;
 use crate::fs::{failure, io_failure};
 use sha2::{Digest, Sha256};
 use std::io::Read;
@@ -32,8 +33,8 @@ fn time(seconds: i64, nanos: i64) -> Option<FileTime> {
 }
 
 /// Post-publication stat must run even if cancellation arrived after the syscall.
-pub(crate) fn stat(path: &Path) -> Result<Option<Observation>, FsFailure> {
-    match std::fs::symlink_metadata(path) {
+pub(crate) fn stat(files: LocalFs, path: &Path) -> Result<Option<Observation>, FsFailure> {
+    match files.symlink_metadata(path) {
         Ok(value) => Ok(Some(metadata(&value))),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(io_failure(error)),
@@ -41,6 +42,7 @@ pub(crate) fn stat(path: &Path) -> Result<Option<Observation>, FsFailure> {
 }
 
 pub fn observe(
+    files: LocalFs,
     path: &Path,
     digest: bool,
     attributes: bool,
@@ -49,7 +51,7 @@ pub fn observe(
     if token.is_cancelled() {
         return Err(failure(FsFailureKind::Cancelled, "inspection cancelled"));
     }
-    let before = match std::fs::symlink_metadata(path) {
+    let before = match files.symlink_metadata(path) {
         Ok(metadata) => metadata,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(io_failure(error)),

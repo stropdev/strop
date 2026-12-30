@@ -192,6 +192,7 @@ mod tests {
         )
         .unwrap();
         let index = crate::picker::symbols::SymbolIndex::build(
+            crate::cap::mint_host_caps().files,
             directory.path(),
             &[std::path::PathBuf::from("src/lib.rs")],
             &|| false,

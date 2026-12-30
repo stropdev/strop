@@ -57,6 +57,7 @@ impl Attempt {
         stage: stage::Stage<'_>,
         sound: impl FnOnce(&File) -> Result<(), FsFailure>,
     ) -> Result<StepOutcome, FsFailure> {
+        let files = stage.parent.files;
         if let Err(error) = &work {
             if self.may_be_public(error) {
                 return Ok(self.retained(operation, error, stage));
@@ -73,6 +74,7 @@ impl Attempt {
                 Ok(value) => Some(value),
                 Err(error) => {
                     return Ok(uncertain(
+                        files,
                         operation,
                         format!("{error}; cleanup: {cleanup:?}"),
                         None,
@@ -81,16 +83,23 @@ impl Attempt {
             };
         }
         if let Err(error) = sound {
-            return Ok(uncertain(operation, error.to_string(), self.publication));
+            return Ok(uncertain(
+                files,
+                operation,
+                error.to_string(),
+                self.publication,
+            ));
         }
         let leftover = |error: FsFailure| error.to_string();
         match work {
             Ok(()) => committed(
+                files,
                 operation,
                 cleanup.err().map(leftover).into_iter().collect(),
                 self.publication,
             ),
             Err(error) if self.published => Ok(uncertain(
+                files,
                 operation,
                 format!("{error}; cleanup: {cleanup:?}"),
                 self.publication,
@@ -129,9 +138,11 @@ impl Attempt {
         if let Some(owned) = self.publication {
             self.publication = witness(&stage.file, owned.content).ok();
         }
+        let files = stage.parent.files;
         let path = ResourceLocation::local(stage.parent.path.join(&stage.name)).label();
         stage.retain();
         uncertain(
+            files,
             operation,
             format!("{error}; private bookkeeping retained at {path}"),
             self.publication,

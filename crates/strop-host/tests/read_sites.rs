@@ -32,7 +32,12 @@ const EXCEPTIONS: &[(&str, &str)] = &[
     ("strop-view/src/golden.rs", "test oracle"),
 ];
 
+/// Matched with whitespace removed, so a call split over lines still counts.
+/// `files.` is the `LocalFs` capability.
 const READS: &[&str] = &[
+    "files.read(",
+    "files.read_to_string(",
+    "files.open(",
     "fs::read(",
     "fs::read_to_string(",
     "File::open(",
@@ -78,23 +83,27 @@ fn readers() -> Vec<String> {
                 .unwrap_or(&file)
                 .to_string_lossy()
                 .into_owned();
-            // the port itself
-            if relative.starts_with("strop-host/src/fs/") || is_test_file(&relative) {
+            // the port itself, and the capability it and the exceptions read with
+            if relative.starts_with("strop-host/src/fs/")
+                || relative == "strop-host/src/cap/files.rs"
+                || is_test_file(&relative)
+            {
                 continue;
             }
             let Ok(text) = std::fs::read_to_string(&file) else {
                 continue;
             };
             // production code ends where the test module begins
-            let production = text.split("#[cfg(test)]").next().unwrap_or("");
-            let reads = production
+            let production = text.split("#[cfg(test)]\nmod ").next().unwrap_or("");
+            let production: String = production
                 .lines()
                 .filter(|line| !line.trim_start().starts_with("//"))
-                .map(|line| {
-                    line.replace("strop_host::fs::read(", "")
-                        .replace("crate::fs::read(", "")
-                })
-                .any(|line| READS.iter().any(|read| line.contains(read)));
+                .flat_map(str::split_whitespace)
+                .collect();
+            let production = production
+                .replace("strop_host::fs::read(", "")
+                .replace("crate::fs::read(", "");
+            let reads = READS.iter().any(|read| production.contains(read));
             if reads {
                 found.push(relative);
             }

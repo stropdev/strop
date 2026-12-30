@@ -1,18 +1,18 @@
 //! Reading the log through [`Runner`].
 
+use crate::cap::HostCaps;
 use std::ffi::OsString;
 
 use strop_git::log::*;
 
 use crate::git::exec::Runner;
 use strop_git::{HistoryRead, ReadError};
-use tauten::cap::MonotonicClock;
 
 /// The whole log, a file's history or a line range's, streamed: `sink`
 /// gets the rows in git's order as they are parsed.
 pub fn read_history(
     read: &HistoryRead<'_>,
-    clock: MonotonicClock,
+    caps: &HostCaps,
     mut sink: impl FnMut(Vec<LogRow>),
 ) -> Result<(), ReadError> {
     let ranged = read.range.is_some();
@@ -43,7 +43,8 @@ pub fn read_history(
     let mut records = LogRecords::new(ranged);
     let runner = Runner {
         exec: read.exec,
-        clock,
+        clock: caps.clock,
+        programs: &caps.programs,
     };
     runner.stream_records("git log", &argv, read.cancel, |bytes| {
         let rows = records.push(bytes);
@@ -58,9 +59,9 @@ pub fn read_history(
 }
 
 /// [`read_history`] collected into one list.
-pub fn history(read: &HistoryRead<'_>, clock: MonotonicClock) -> Result<Vec<LogRow>, ReadError> {
+pub fn history(read: &HistoryRead<'_>, caps: &HostCaps) -> Result<Vec<LogRow>, ReadError> {
     let mut rows = Vec::new();
-    read_history(read, clock, |page| rows.extend(page))?;
+    read_history(read, caps, |page| rows.extend(page))?;
     Ok(rows)
 }
 

@@ -3,6 +3,7 @@
 //! native bytes; a missing `git` is typed, never an empty repository or
 //! a local retry. libgit2 remains local.
 
+use crate::cap::Programs;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
@@ -23,13 +24,15 @@ pub struct Link<'a> {
     pub host: &'a ExecHost,
     pub cancel: &'a CancelToken,
     pub clock: MonotonicClock,
+    pub programs: &'a Programs,
 }
 
 impl Link<'_> {
-    fn runner<'a>(&self, exec: &'a GitExec<'a>) -> Runner<'a> {
+    fn runner<'a>(&'a self, exec: &'a GitExec<'a>) -> Runner<'a> {
         Runner {
             exec,
             clock: self.clock,
+            programs: self.programs,
         }
     }
 }

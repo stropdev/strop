@@ -13,6 +13,7 @@ pub(crate) fn inventory(
     token: &CancelToken,
     heartbeat: &(impl Fn() + Sync),
 ) -> Delivery {
+    let files = cache.lock().files;
     let ScanRequest {
         root,
         query,
@@ -48,11 +49,12 @@ pub(crate) fn inventory(
     let mut delivery = (|| {
         let (paths, catalog, catalog_stats) = if build.flight.policy == selection::DISCOVERY_POLICY
         {
-            let mut observer = ProjectCatalog::observer(root);
+            let mut observer = ProjectCatalog::observer(files, root);
             let mut paths = Vec::new();
             let mut bytes = 0;
             let mut exceeded = false;
             let exhausted = selection::walk_observing(
+                files,
                 root,
                 plan,
                 policy,
@@ -78,8 +80,8 @@ pub(crate) fn inventory(
             // Different directory universes: a project boundary must not
             // acquire authority in an ignored directory just because a query
             // shows it.
-            let paths = selection::collect(root, plan, policy, &stopped, threads)?;
-            let (catalog, scanned) = ProjectCatalog::scan(root, &stopped);
+            let paths = selection::collect(files, root, plan, policy, &stopped, threads)?;
+            let (catalog, scanned) = ProjectCatalog::scan(files, root, &stopped);
             (paths, catalog, scanned)
         };
         if stopped() {
@@ -88,6 +90,7 @@ pub(crate) fn inventory(
         stats.catalog = catalog_stats;
         let symbols = need_symbols.then(|| {
             let (index, scanned) = SymbolIndex::refresh(
+                files,
                 build.prior.as_deref(),
                 root,
                 &paths,

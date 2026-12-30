@@ -33,18 +33,20 @@ impl LocalGit {
         Self(caps)
     }
 
-    fn runner<'a>(&self, exec: &'a GitExec<'a>) -> Runner<'a> {
+    fn runner<'a>(&'a self, exec: &'a GitExec<'a>) -> Runner<'a> {
         Runner {
             exec,
             clock: self.0.clock,
+            programs: &self.0.programs,
         }
     }
 
-    fn link<'a>(&self, host: &'a ExecHost, cancel: &'a CancelToken) -> remote::Link<'a> {
+    fn link<'a>(&'a self, host: &'a ExecHost, cancel: &'a CancelToken) -> remote::Link<'a> {
         remote::Link {
             host,
             cancel,
             clock: self.0.clock,
+            programs: &self.0.programs,
         }
     }
 }
@@ -177,7 +179,7 @@ impl Git for LocalGit {
         read: &HistoryRead<'_>,
         sink: &mut dyn FnMut(Vec<LogRow>),
     ) -> Result<(), ReadError> {
-        log::read_history(read, self.0.clock, sink)
+        log::read_history(read, &self.0, sink)
     }
 
     fn run_porcelain(

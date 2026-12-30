@@ -4,7 +4,7 @@
 //! Cancellation never waits for a process or joins a thread.
 
 use super::OwnedProcess;
-use crate::cap::HostCaps;
+use crate::cap::{HostCaps, Programs};
 use std::ffi::OsString;
 use std::io::{self, Read, Write};
 use std::path::PathBuf;
@@ -36,8 +36,8 @@ pub struct ProcessRequest {
 
 impl ProcessRequest {
     /// The `Command` for this request. A pin is consumed: its descriptors move into the command.
-    pub fn command(&mut self) -> Command {
-        let mut command = Command::new(&self.program);
+    pub fn command(&mut self, programs: &Programs) -> std::io::Result<Command> {
+        let mut command = programs.command(&self.program)?;
         command.args(&self.args);
         if let Some(cwd) = &self.cwd {
             command.current_dir(cwd);
@@ -48,15 +48,18 @@ impl ProcessRequest {
         for (key, value) in &self.env {
             command.env(key, value);
         }
-        command
+        Ok(command)
     }
 }
 
 pub use strop_core::process::RunOutput;
 
 /// Host implementation of [`strop_core::process::ProcessPort`] over bounded OS process groups.
-#[derive(Debug, Clone, Copy)]
-pub struct HostProcess(MonotonicClock);
+#[derive(Debug, Clone)]
+pub struct HostProcess {
+    clock: MonotonicClock,
+    programs: Programs,
+}
 
 impl strop_core::process::ProcessPort for HostProcess {
     fn run_bounded(
@@ -66,6 +69,7 @@ impl strop_core::process::ProcessPort for HostProcess {
         token: &CancelToken,
     ) -> Outcome<RunOutput> {
         run_bounded(
+            &self.programs,
             ProcessRequest {
                 program: spec.program,
                 args: spec.args,
@@ -77,14 +81,17 @@ impl strop_core::process::ProcessPort for HostProcess {
             },
             limit,
             token,
-            self.0,
+            self.clock,
         )
     }
 }
 
 /// Shared host process port installed by `strop-server` on the engine.
 pub fn port(caps: &HostCaps) -> std::sync::Arc<dyn strop_core::process::ProcessPort> {
-    std::sync::Arc::new(HostProcess(caps.clock))
+    std::sync::Arc::new(HostProcess {
+        clock: caps.clock,
+        programs: caps.programs.clone(),
+    })
 }
 
 enum IoDone {
@@ -307,13 +314,17 @@ fn supervise(
 /// process group that cancellation kills, and no thread joined on the way out. Streams drain
 /// concurrently; a child that exits early does not strand the writer.
 pub fn run_bounded(
+    programs: &Programs,
     mut request: ProcessRequest,
     limit: usize,
     token: &CancelToken,
     clock: MonotonicClock,
 ) -> Outcome<RunOutput> {
     let deadline = request.timeout.and_then(|d| clock.now().checked_add(d));
-    let mut command = request.command();
+    let mut command = match request.command(programs) {
+        Ok(command) => command,
+        Err(error) => return Outcome::failed(FailureKind::Spawn, error.to_string()),
+    };
     let input = request.input.take();
     command
         .stdin(if input.is_some() {
@@ -387,6 +398,7 @@ mod tests {
             },
             move |token| {
                 run_bounded(
+                    &crate::cap::mint_host_caps().programs,
                     shell(command, input.map(String::into_bytes)),
                     OUTPUT_LIMIT,
                     &token,
@@ -457,6 +469,7 @@ mod tests {
             },
             move |token| {
                 let result = run_bounded(
+                    &crate::cap::mint_host_caps().programs,
                     shell(&command, None),
                     OUTPUT_LIMIT,
                     &token,
@@ -487,6 +500,7 @@ mod tests {
         req.timeout = Some(Duration::from_millis(80));
         let start = std::time::Instant::now();
         let outcome = run_bounded(
+            &crate::cap::mint_host_caps().programs,
             req,
             OUTPUT_LIMIT,
             &CancelToken::fresh(),

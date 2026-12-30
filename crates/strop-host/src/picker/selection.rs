@@ -5,6 +5,7 @@
 //! project search results, even with `ignored:include`; neither are the
 //! editor's own protocol files (`strop_core::fs::is_protocol_path`).
 
+use crate::cap::LocalFs;
 use std::path::Path;
 use strop_picker::query::FileSelectionPlan;
 use strop_picker::{display_path, SelectionPolicy};
@@ -61,13 +62,14 @@ pub(crate) fn builder(cwd: &Path, effective: SelectionPolicy) -> ignore::WalkBui
 /// broken or unreadable link is skipped, never a walk-stopping error
 /// (one dangling link must not empty Space f / Space /).
 fn eligible<'a>(
+    files: LocalFs,
     entry: &'a ignore::DirEntry,
     cwd: &Path,
     plan: &FileSelectionPlan,
 ) -> Option<&'a Path> {
     let kind = entry.file_type()?;
     if kind.is_symlink() {
-        if !std::fs::metadata(entry.path()).ok()?.is_file() {
+        if !files.metadata(entry.path()).ok()?.is_file() {
             return None;
         }
     } else if !kind.is_file() {
@@ -84,18 +86,20 @@ fn eligible<'a>(
 /// directory by name makes the file finder list the same tree the same
 /// way everywhere.
 pub(crate) fn walk(
+    files: LocalFs,
     cwd: &Path,
     plan: &FileSelectionPlan,
     policy: SelectionPolicy,
     cancelled: &impl Fn() -> bool,
     emit: impl FnMut(std::path::PathBuf) -> bool,
 ) -> Result<(), String> {
-    walk_observing(cwd, plan, policy, cancelled, |_| {}, emit).map(|_| ())
+    walk_observing(files, cwd, plan, policy, cancelled, |_| {}, emit).map(|_| ())
 }
 
 /// Observe directories from this same authoritative walk, before any file
 /// predicates. Directory observation never excludes a candidate from selection.
 pub(crate) fn walk_observing(
+    files: LocalFs,
     cwd: &Path,
     plan: &FileSelectionPlan,
     policy: SelectionPolicy,
@@ -118,7 +122,7 @@ pub(crate) fn walk_observing(
             }
             continue;
         }
-        if let Some(rel) = eligible(&entry, cwd, plan) {
+        if let Some(rel) = eligible(files, &entry, cwd, plan) {
             if !emit(rel.to_owned()) {
                 return Ok(false);
             }
@@ -137,6 +141,7 @@ pub(crate) enum CollectError {
 
 /// Gather only for consumers whose evidence requires the complete path set.
 pub(crate) fn collect(
+    files: LocalFs,
     cwd: &Path,
     plan: &FileSelectionPlan,
     policy: SelectionPolicy,
@@ -155,7 +160,7 @@ pub(crate) fn collect(
         }
     }
     let gathered = parking_lot::Mutex::new(Vec::new());
-    stream(cwd, plan, policy, cancelled, threads, None, || {
+    stream(files, cwd, plan, policy, cancelled, threads, None, || {
         let mut run = Run {
             local: Vec::new(),
             gathered: &gathered,
@@ -176,6 +181,7 @@ pub(crate) fn collect(
 /// ignored/hidden ancestors. A miss or a walk problem falls back to the
 /// unpruned authoritative walk, which owns reporting enumeration failures.
 pub(crate) fn admits_hint(
+    files: LocalFs,
     cwd: &Path,
     plan: &FileSelectionPlan,
     policy: SelectionPolicy,
@@ -190,7 +196,7 @@ pub(crate) fn admits_hint(
         if entry.error().is_some() {
             break;
         }
-        if eligible(&entry, cwd, plan) == Some(hint) {
+        if eligible(files, &entry, cwd, plan) == Some(hint) {
             return true;
         }
     }
@@ -201,6 +207,7 @@ pub(crate) fn admits_hint(
 /// work in flight, no additional search pool and no path-sized queue. Only
 /// an already verified path from this very request can discharge a duplicate.
 pub(crate) fn stream<F>(
+    files: LocalFs,
     cwd: &Path,
     plan: &FileSelectionPlan,
     policy: SelectionPolicy,
@@ -242,7 +249,7 @@ where
                 interrupted.store(true, Ordering::Release);
                 return ignore::WalkState::Quit;
             }
-            let Some(rel) = eligible(&entry, cwd, plan) else {
+            let Some(rel) = eligible(files, &entry, cwd, plan) else {
                 return ignore::WalkState::Continue;
             };
             if Some(rel) == verified {
@@ -279,10 +286,17 @@ mod tests {
         let parsed = crate::picker::testing::parse_search(query);
         let plan = FileSelectionPlan::compile(&parsed).unwrap();
         let mut out = Vec::new();
-        walk(cwd, &plan, policy, &|| false, |rel| {
-            out.push(rel.display().to_string());
-            true
-        })
+        walk(
+            crate::cap::mint_host_caps().files,
+            cwd,
+            &plan,
+            policy,
+            &|| false,
+            |rel| {
+                out.push(rel.display().to_string());
+                true
+            },
+        )
         .unwrap();
         out
     }
@@ -342,7 +356,15 @@ mod tests {
         assert!(listed.contains(&".env".to_string()), "{listed:?}");
         // Content search gathers through the same builder.
         let plan = FileSelectionPlan::compile(&crate::picker::testing::parse_search("")).unwrap();
-        let gathered = super::collect(dir.path(), &plan, everything, &|| false, 2).unwrap();
+        let gathered = super::collect(
+            crate::cap::mint_host_caps().files,
+            dir.path(),
+            &plan,
+            everything,
+            &|| false,
+            2,
+        )
+        .unwrap();
         assert!(
             !gathered
                 .iter()

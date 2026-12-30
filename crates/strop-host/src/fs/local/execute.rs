@@ -1,4 +1,5 @@
 use super::*;
+use crate::cap::LocalFs;
 use outcome::publication_error;
 use rustix::fs::{AtFlags, Mode, OFlags, RenameFlags};
 use sha2::{Digest, Sha256};
@@ -66,6 +67,7 @@ fn execute_checked(
     token: &CancelToken,
     locks: &mut Vec<NameLock>,
 ) -> Result<StepOutcome, FsFailure> {
+    let files = context.files();
     not_cancelled(token, CANCELLED)?;
     if (copies_buffer(operation) || operation.intent.kind == OperationKind::Store)
         != contents.is_some()
@@ -84,16 +86,17 @@ fn execute_checked(
             "prepared process/principal capability changed",
         ));
     }
-    same_names(operation)?;
+    same_names(files, operation)?;
     let step = Step {
+        files,
         operation,
-        parents: hold_parents(operation, receipts)?,
+        parents: hold_parents(files, operation, receipts)?,
     };
     step.lock_names(locks)?;
     step.same_source(token)?;
     step.vacant_destination(receipts)?;
     let restore_info = if operation.intent.kind == OperationKind::Restore {
-        crate::fs::trash::prepare_restore(operation)?
+        crate::fs::trash::prepare_restore(files, operation)?
     } else {
         None
     };
@@ -110,7 +113,9 @@ fn execute_checked(
         OperationKind::Rename | OperationKind::Restore => step.rename()?,
         OperationKind::Remove => step.remove(token)?,
         OperationKind::Copy => return step.copy(contents, token),
-        OperationKind::Trash => return crate::fs::trash::execute(operation, context.wall(), token),
+        OperationKind::Trash => {
+            return crate::fs::trash::execute(files, operation, context.wall(), token)
+        }
         OperationKind::Store => {
             let destination = step.destination("missing store destination")?;
             return store::store(
@@ -137,7 +142,7 @@ fn copies_buffer(operation: &PreparedOperation) -> bool {
 }
 
 /// Both names still resolve to the places they did when the operation was prepared.
-fn same_names(operation: &PreparedOperation) -> Result<(), FsFailure> {
+fn same_names(files: LocalFs, operation: &PreparedOperation) -> Result<(), FsFailure> {
     let intent = &operation.intent;
     for (input, observed) in [
         (intent.source.as_ref(), operation.source.as_ref()),
@@ -147,7 +152,7 @@ fn same_names(operation: &PreparedOperation) -> Result<(), FsFailure> {
             continue;
         };
         if input.filesystem != observed.location.filesystem
-            || guard::resolve(guard::local_path(input)?)? != observed.location.path
+            || guard::resolve(files, guard::local_path(input)?)? != observed.location.path
         {
             return Err(failure(
                 FsFailureKind::Conflict,
@@ -159,12 +164,13 @@ fn same_names(operation: &PreparedOperation) -> Result<(), FsFailure> {
 }
 
 fn hold_parents(
+    files: LocalFs,
     operation: &PreparedOperation,
     receipts: &[StepReceipt],
 ) -> Result<Vec<Parent>, FsFailure> {
     let mut parents = Vec::new();
     for expected in &operation.parents {
-        let held = Parent::open(guard::local_path(&expected.location)?)?;
+        let held = Parent::open(files, guard::local_path(&expected.location)?)?;
         let expected = parent_expected(operation, expected, receipts).ok_or_else(|| {
             failure(
                 FsFailureKind::Conflict,
@@ -209,6 +215,7 @@ struct Applied {
 
 /// An operation whose parent directories are open and checked.
 struct Step<'a> {
+    files: LocalFs,
     operation: &'a PreparedOperation,
     parents: Vec<Parent>,
 }
@@ -241,6 +248,7 @@ impl Step<'_> {
         publication: Option<PublicationWitness>,
     ) -> Effect {
         Effect::Settled(Box::new(uncertain(
+            self.files,
             self.operation,
             detail.to_string(),
             publication,
@@ -305,6 +313,7 @@ impl Step<'_> {
         };
         let before = source.value.as_ref();
         let actual = observation::observe(
+            self.files,
             &source.location.path,
             before.is_some_and(|value| value.digest.is_some()),
             before.is_some_and(|value| value.attributes.is_some()),
@@ -341,7 +350,7 @@ impl Step<'_> {
         else {
             return Ok(());
         };
-        if observation::stat(&destination.location.path)?.is_some() {
+        if observation::stat(self.files, &destination.location.path)?.is_some() {
             return Err(failure(
                 FsFailureKind::Conflict,
                 "destination is occupied; no overwrite",
@@ -535,6 +544,7 @@ impl Step<'_> {
 
     fn not_published(&self, error: FsFailure, publication: Option<PublicationWitness>) -> Effect {
         Effect::Settled(Box::new(publication_error(
+            self.files,
             self.operation,
             error,
             publication,
@@ -555,6 +565,7 @@ impl Step<'_> {
                 .and_then(|_| parent.revalidate())
             {
                 return Ok(uncertain(
+                    self.files,
                     self.operation,
                     error.to_string(),
                     applied.publication,
@@ -572,6 +583,6 @@ impl Step<'_> {
                 applied.retired_locks
             ));
         }
-        committed(self.operation, warnings, applied.publication)
+        committed(self.files, self.operation, warnings, applied.publication)
     }
 }
