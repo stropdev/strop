@@ -7,8 +7,10 @@ use strop_core::Buffer;
 
 use super::walk::Walk;
 use super::{blocks, check_cancel, find_character, match_pair, words, Kind, StructuralOracle};
-use crate::query::{search_backward, search_forward, QueryError};
+use crate::query::{search_backward, search_forward, CompiledQuery, QueryError, SearchMatch};
 use crate::types::{Motion, Op};
+
+mod screen;
 
 /// A motion's destination.
 pub(crate) struct Moved {
@@ -112,6 +114,37 @@ fn off_line_end(walk: &mut Walk, kind: Kind, pending: bool) -> Kind {
     kind
 }
 
+/// What a motion starts from: the text, the cursor, how often, and the
+/// operator waiting for it.
+#[derive(Clone, Copy)]
+struct Start<'a> {
+    buf: &'a Buffer,
+    cursor: usize,
+    count: usize,
+    op: Option<Op>,
+}
+
+impl Start<'_> {
+    fn pending(self) -> bool {
+        self.op.is_some()
+    }
+
+    fn line(self) -> usize {
+        self.buf
+            .line_of(self.cursor)
+            .min(self.buf.last_content_line())
+    }
+
+    /// The line's last character: a base with its composing marks is one
+    /// (on an empty line the step back is bounded by the line's start).
+    fn last_char(self) -> usize {
+        let line = self.line();
+        let mut walk = Walk::new(self.buf, self.buf.line_end(line));
+        walk.dec();
+        walk.pos.max(self.buf.line_start(line))
+    }
+}
+
 /// Resolve one motion from `cursor`. `Ok(None)` is Vim's failed motion:
 /// nothing moves and a pending operator is cancelled.
 pub(crate) fn moved(
@@ -124,219 +157,45 @@ pub(crate) fn moved(
     oracle: Option<&dyn StructuralOracle>,
 ) -> Result<Option<Moved>, QueryError> {
     let count = typed_count.unwrap_or(1);
-    let pending = op.is_some();
-    let line = buf.line_of(cursor).min(buf.last_content_line());
-    let (line_start, line_end) = (buf.line_start(line), buf.line_end(line));
-    // the line's last character: a base with its composing marks is one
-    // (on an empty line the step back is bounded by the line's start)
-    let last_char = {
-        let mut walk = Walk::new(buf, line_end);
-        walk.dec();
-        walk.pos.max(line_start)
+    let at = Start {
+        buf,
+        cursor,
+        count,
+        op,
     };
     Ok(match motion {
-        Motion::Left => {
-            let mut walk = Walk::new(buf, cursor);
-            for _ in 0..count {
-                if walk.col() == 0 {
-                    break;
-                }
-                walk.dec();
-            }
-            exclusive(walk.pos)
-        }
-        Motion::Right => {
-            // The last character is as far as `l` goes; an operator that
-            // is stopped there takes that character too.
-            let mut pos = cursor.min(last_char);
-            let mut blocked = false;
-            for _ in 0..count {
-                if pos >= last_char {
-                    blocked = true;
-                    break;
-                }
-                pos = buf.cluster_end(pos);
-            }
-            if pending && blocked && line_end > line_start {
-                inclusive(pos)
-            } else {
-                exclusive(pos)
-            }
-        }
+        Motion::Left => left(at),
+        Motion::Right => right(at),
         Motion::Down { column, layout } | Motion::Up { column, layout } => {
             let down = matches!(motion, Motion::Down { .. });
-            let Some(target) = line_step(buf, cursor, down, count) else {
-                return Ok(None);
-            };
-            linewise(display_column(buf, cursor, target, *column, layout))
+            line_step(buf, cursor, down, count)
+                .and_then(|target| linewise(display_column(buf, cursor, target, *column, layout)))
         }
         Motion::ScreenDown { column, layout } | Motion::ScreenUp { column, layout } => {
             let down = matches!(motion, Motion::ScreenDown { .. });
-            if layout.wrap.wrap && layout.wrap_width > 0 {
-                let target = wrap_vertical(buf, cursor, down, count, *column, layout, pending)?;
-                return Ok(target.and_then(exclusive));
-            }
-            let Some(target) = line_step(buf, cursor, down, count) else {
-                return Ok(None);
-            };
-            // unlike j/k, an operator is cancelled when the count runs out
-            if pending && target.abs_diff(line) < count {
-                return Ok(None);
-            }
-            let wanted = column.unwrap_or_else(|| shown_cell(buf, cursor, layout.tab_width));
-            exclusive(buf.byte_at_cell(target, wanted, layout.tab_width, layout.allow_eol))
+            screen::vertical(at, down, *column, layout)
         }
-        Motion::ScreenLineStart { layout } => {
-            if layout.wrap.wrap && layout.wrap_width > 0 {
-                let slice = buf.text().byte_slice(line_start..line_end);
-                let segs = strop_core::layout::wrap_line(
-                    slice,
-                    layout.wrap_width,
-                    layout.tab_width,
-                    layout.wrap,
-                );
-                let (seg_idx, _) = strop_core::layout::byte_to_visual_in(
-                    slice,
-                    &segs,
-                    cursor.saturating_sub(line_start),
-                    layout.wrap_width,
-                    layout.tab_width,
-                    true,
-                );
-                return Ok(exclusive(line_start + segs[seg_idx].start_byte));
-            }
-            exclusive(line_start)
-        }
-        Motion::ScreenFirstNonBlank { layout } => {
-            if layout.wrap.wrap && layout.wrap_width > 0 {
-                let slice = buf.text().byte_slice(line_start..line_end);
-                let segs = strop_core::layout::wrap_line(
-                    slice,
-                    layout.wrap_width,
-                    layout.tab_width,
-                    layout.wrap,
-                );
-                let (seg_idx, _) = strop_core::layout::byte_to_visual_in(
-                    slice,
-                    &segs,
-                    cursor.saturating_sub(line_start),
-                    layout.wrap_width,
-                    layout.tab_width,
-                    true,
-                );
-                let seg = segs[seg_idx];
-                let s = line_start + seg.start_byte;
-                let e = line_start + seg.end_byte;
-                let seg_last = if e > s {
-                    buf.cluster_start(buf.clamp_boundary(e - 1)).max(s)
-                } else {
-                    s
-                };
-                let to = (s..e)
-                    .find(|&at| !matches!(buf.byte(at), b' ' | b'\t'))
-                    .unwrap_or(seg_last)
-                    .min(seg_last);
-                return Ok(exclusive(to));
-            }
-            exclusive(first_non_blank(buf, line).min(last_char))
-        }
-        Motion::ScreenLineEnd { layout } => {
-            if layout.wrap.wrap && layout.wrap_width > 0 {
-                let Some((target_line, seg_start, seg_end)) =
-                    wrap_step_segment(buf, cursor, true, count - 1, layout)
-                else {
-                    return Ok(None);
-                };
-                let start = buf.line_start(target_line) + seg_start;
-                let end = buf.line_start(target_line) + seg_end;
-                let to = if end > start {
-                    buf.cluster_start(buf.clamp_boundary(end - 1)).max(start)
-                } else {
-                    start
-                };
-                return Ok(inclusive(to));
-            }
-            let Some(target) = line_step(buf, cursor, true, count - 1) else {
-                return Ok(None);
-            };
-            let (start, end) = (buf.line_start(target), buf.line_end(target));
-            let to = buf
-                .cluster_start(buf.clamp_boundary(end.saturating_sub(1)))
-                .max(start);
-            inclusive(to)
-        }
+        Motion::ScreenLineStart { layout } => screen::line_start(at, layout),
+        Motion::ScreenFirstNonBlank { layout } => screen::row_first_non_blank(at, layout),
+        Motion::ScreenLineEnd { layout } => screen::line_end(at, layout),
         Motion::LineDown | Motion::LineUp => {
-            let Some(target) = line_step(buf, cursor, *motion == Motion::LineDown, count) else {
-                return Ok(None);
-            };
-            linewise(first_non_blank(buf, target))
+            line_step(buf, cursor, *motion == Motion::LineDown, count)
+                .and_then(|target| linewise(first_non_blank(buf, target)))
         }
-        Motion::Underscore => {
-            let Some(target) = line_step(buf, cursor, true, count - 1) else {
-                return Ok(None);
-            };
-            linewise(line_landing(buf, cursor, target, op))
-        }
-        Motion::WordForward | Motion::BigWordForward => {
-            let big = matches!(motion, Motion::BigWordForward);
-            let mut walk = Walk::new(buf, cursor);
-            let mut kind = Kind::Exclusive;
-            let on_text = !matches!(walk.ch(), None | Some(' ' | '\t'));
-            if op == Some(Op::Change) && on_text {
-                // Vim: `cw` on a word is `ce` — the blanks after it stay.
-                words::end(&mut walk, count, big, true, false);
-                kind = Kind::Inclusive;
-            } else {
-                words::forward(&mut walk, count, big, pending);
-            }
-            if walk.pos > cursor {
-                kind = off_line_end(&mut walk, kind, pending);
-            }
-            Some(Moved { to: walk.pos, kind })
-        }
-        Motion::WordBackward | Motion::BigWordBackward => {
-            let big = matches!(motion, Motion::BigWordBackward);
-            let mut walk = Walk::new(buf, cursor);
-            if !words::backward(&mut walk, count, big, false) && pending {
-                return Ok(None);
-            }
-            exclusive(walk.pos)
-        }
-        Motion::WordEnd | Motion::BigWordEnd => {
-            let big = matches!(motion, Motion::BigWordEnd);
-            let mut walk = Walk::new(buf, cursor);
-            words::end(&mut walk, count, big, false, false);
-            let mut kind = Kind::Inclusive;
-            if walk.pos > cursor {
-                kind = off_line_end(&mut walk, kind, pending);
-            }
-            Some(Moved { to: walk.pos, kind })
-        }
-        Motion::WordEndBackward | Motion::BigWordEndBackward => {
-            let big = matches!(motion, Motion::BigWordEndBackward);
-            let mut walk = Walk::new(buf, cursor);
-            if !words::end_backward(&mut walk, count, big, false) && pending {
-                return Ok(None);
-            }
-            inclusive(walk.pos)
-        }
-        Motion::ParagraphBackward | Motion::ParagraphForward => {
-            let forward = matches!(motion, Motion::ParagraphForward);
-            match blocks::paragraph(buf, cursor, forward, count) {
-                Some((to, true)) => inclusive(to),
-                Some((to, false)) => exclusive(to),
-                None => None,
-            }
-        }
-        Motion::SentenceBackward | Motion::SentenceForward => {
-            let forward = matches!(motion, Motion::SentenceForward);
-            let Some(to) = blocks::sentence(buf, cursor, forward, count) else {
-                return Ok(None);
-            };
-            let mut walk = Walk::new(buf, to);
-            let kind = off_line_end(&mut walk, Kind::Exclusive, pending);
-            Some(Moved { to: walk.pos, kind })
-        }
+        Motion::Underscore => line_step(buf, cursor, true, count - 1)
+            .and_then(|target| linewise(line_landing(buf, cursor, target, op))),
+        Motion::WordForward => word_forward(at, false),
+        Motion::BigWordForward => word_forward(at, true),
+        Motion::WordBackward => word_backward(at, false),
+        Motion::BigWordBackward => word_backward(at, true),
+        Motion::WordEnd => word_end(at, false),
+        Motion::BigWordEnd => word_end(at, true),
+        Motion::WordEndBackward => word_end_backward(at, false),
+        Motion::BigWordEndBackward => word_end_backward(at, true),
+        Motion::ParagraphBackward => paragraph(at, false),
+        Motion::ParagraphForward => paragraph(at, true),
+        Motion::SentenceBackward => sentence(at, false),
+        Motion::SentenceForward => sentence(at, true),
         Motion::UnmatchedOpen(open) | Motion::UnmatchedClose(open) => {
             let forward = matches!(motion, Motion::UnmatchedClose(_));
             let close = if *open == '(' { b')' } else { b'}' };
@@ -344,99 +203,27 @@ pub(crate) fn moved(
                 .and_then(exclusive)
         }
         Motion::MatchPair => match typed_count {
-            // N%: that percentage of the way through the buffer.
-            Some(percent) if percent > 100 => None,
-            Some(percent) => {
-                let lines = buf.last_content_line() + 1;
-                let target = (percent * lines).div_ceil(100).max(1) - 1;
-                linewise(same_column(buf, cursor, target))
-            }
+            Some(percent) => percentage(at, percent),
             None => match_pair(buf, cursor).and_then(inclusive),
         },
-        Motion::LineStart => exclusive(line_start),
-        Motion::FirstNonBlank => exclusive(first_non_blank(buf, line).min(last_char)),
-        Motion::LineEnd | Motion::LastNonBlank => {
-            let Some(target) = line_step(buf, cursor, true, count - 1) else {
-                return Ok(None);
-            };
-            let (start, end) = (buf.line_start(target), buf.line_end(target));
-            let mut to = buf
-                .cluster_start(buf.clamp_boundary(end.saturating_sub(1)))
-                .max(start);
-            if *motion == Motion::LastNonBlank {
-                while to > start && matches!(buf.byte(to), b' ' | b'\t') {
-                    to = buf.clamp_boundary(to.saturating_sub(1));
-                }
-            }
-            inclusive(to)
-        }
+        Motion::LineStart => exclusive(buf.line_start(at.line())),
+        Motion::FirstNonBlank => exclusive(first_non_blank(buf, at.line()).min(at.last_char())),
+        Motion::LineEnd => line_end(at, false),
+        Motion::LastNonBlank => line_end(at, true),
         Motion::Column { layout } => exclusive(buf.byte_at_cell(
-            line,
+            at.line(),
             count.saturating_sub(1).into(),
             layout.tab_width,
             layout.allow_eol,
         )),
-        Motion::FirstLine | Motion::LastLine => {
-            let target = match (motion, typed_count) {
-                (_, Some(n)) => n.saturating_sub(1),
-                (Motion::FirstLine, None) => 0,
-                (_, None) => buf.last_content_line(),
-            };
-            linewise(same_column(
-                buf,
-                cursor,
-                target.min(buf.last_content_line()),
-            ))
-        }
-        Motion::FindChar { ch, till, backward } => {
-            let Some(target) = find_character(buf, cursor.into(), *ch, *backward, count) else {
-                return Ok(None);
-            };
-            let target = target.get();
-            match (till, backward) {
-                (false, false) => inclusive(target),
-                (true, false) => inclusive(buf.clamp_boundary(target.saturating_sub(1))),
-                (false, true) => exclusive(target),
-                (true, true) => exclusive(buf.ceil_boundary(target + 1)),
-            }
-        }
-        Motion::Search(query) | Motion::SearchBackward(query) => {
-            let backward = matches!(motion, Motion::SearchBackward(_));
-            let mut target = cursor;
-            for _ in 0..count {
-                check_cancel(cancel)?;
-                // wrap at the file edge like `n`/`N`; query errors
-                // (cancellation) propagate as Err
-                let hit = if backward {
-                    match search_backward(buf, target, query)? {
-                        Some(hit) => Some(hit),
-                        // Project rows can have a zero-width hit at EOF.
-                        None => search_backward(buf, buf.len_bytes().saturating_add(1), query)?,
-                    }
-                } else {
-                    // Let the matcher clamp the start: a project search
-                    // strictly past EOF must wrap instead of finding EOF again.
-                    match search_forward(buf, target.saturating_add(1), query)? {
-                        Some(hit) => Some(hit),
-                        None => search_forward(buf, 0, query)?,
-                    }
-                };
-                let Some(hit) = hit else {
-                    return Ok(None);
-                };
-                target = hit.start.get();
-            }
-            exclusive(target)
-        }
-        Motion::Mark { at, exact, .. } => match (at, exact) {
-            (None, _) => None,
-            (Some(at), true) => exclusive((*at).min(buf.len_bytes())),
-            (Some(at), false) => linewise(first_non_blank(
-                buf,
-                buf.line_of((*at).min(buf.len_bytes()))
-                    .min(buf.last_content_line()),
-            )),
-        },
+        Motion::FirstLine => goto_line(at, typed_count, 0),
+        Motion::LastLine => goto_line(at, typed_count, buf.last_content_line()),
+        Motion::FindChar { ch, till, backward } => find(at, *ch, *till, *backward),
+        Motion::Search(query) => search(at, query, false, cancel)?,
+        Motion::SearchBackward(query) => search(at, query, true, cancel)?,
+        Motion::Mark {
+            at: mark, exact, ..
+        } => mark.and_then(|mark| to_mark(buf, mark, *exact)),
         Motion::Window { line: target, .. } => target.and_then(|target| {
             linewise(same_column(
                 buf,
@@ -456,6 +243,194 @@ pub(crate) fn moved(
             .map(|pos| pos.min(buf.len_bytes()))
             .and_then(exclusive),
     })
+}
+
+/// `h`: stops at the line's start.
+fn left(at: Start<'_>) -> Option<Moved> {
+    let mut walk = Walk::new(at.buf, at.cursor);
+    for _ in 0..at.count {
+        if walk.col() == 0 {
+            break;
+        }
+        walk.dec();
+    }
+    exclusive(walk.pos)
+}
+
+/// `l`: the last character is as far as it goes; an operator that is
+/// stopped there takes that character too.
+fn right(at: Start<'_>) -> Option<Moved> {
+    let last_char = at.last_char();
+    let mut pos = at.cursor.min(last_char);
+    let mut blocked = false;
+    for _ in 0..at.count {
+        if pos >= last_char {
+            blocked = true;
+            break;
+        }
+        pos = at.buf.cluster_end(pos);
+    }
+    let line = at.line();
+    if at.pending() && blocked && at.buf.line_end(line) > at.buf.line_start(line) {
+        inclusive(pos)
+    } else {
+        exclusive(pos)
+    }
+}
+
+/// Where a word motion stopped, taken off a line end it moved onto.
+fn word_stop(at: Start<'_>, mut walk: Walk<'_>, kind: Kind) -> Option<Moved> {
+    let kind = if walk.pos > at.cursor {
+        off_line_end(&mut walk, kind, at.pending())
+    } else {
+        kind
+    };
+    Some(Moved { to: walk.pos, kind })
+}
+
+fn word_forward(at: Start<'_>, big: bool) -> Option<Moved> {
+    let mut walk = Walk::new(at.buf, at.cursor);
+    let on_text = !matches!(walk.ch(), None | Some(' ' | '\t'));
+    if at.op == Some(Op::Change) && on_text {
+        // Vim: `cw` on a word is `ce` — the blanks after it stay.
+        words::end(&mut walk, at.count, big, true, false);
+        return word_stop(at, walk, Kind::Inclusive);
+    }
+    words::forward(&mut walk, at.count, big, at.pending());
+    word_stop(at, walk, Kind::Exclusive)
+}
+
+fn word_end(at: Start<'_>, big: bool) -> Option<Moved> {
+    let mut walk = Walk::new(at.buf, at.cursor);
+    words::end(&mut walk, at.count, big, false, false);
+    word_stop(at, walk, Kind::Inclusive)
+}
+
+fn word_backward(at: Start<'_>, big: bool) -> Option<Moved> {
+    let mut walk = Walk::new(at.buf, at.cursor);
+    if !words::backward(&mut walk, at.count, big, false) && at.pending() {
+        return None;
+    }
+    exclusive(walk.pos)
+}
+
+fn word_end_backward(at: Start<'_>, big: bool) -> Option<Moved> {
+    let mut walk = Walk::new(at.buf, at.cursor);
+    if !words::end_backward(&mut walk, at.count, big, false) && at.pending() {
+        return None;
+    }
+    inclusive(walk.pos)
+}
+
+/// `{` / `}`.
+fn paragraph(at: Start<'_>, forward: bool) -> Option<Moved> {
+    let (to, last_line) = blocks::paragraph(at.buf, at.cursor, forward, at.count)?;
+    if last_line {
+        inclusive(to)
+    } else {
+        exclusive(to)
+    }
+}
+
+/// `(` / `)`.
+fn sentence(at: Start<'_>, forward: bool) -> Option<Moved> {
+    let to = blocks::sentence(at.buf, at.cursor, forward, at.count)?;
+    let mut walk = Walk::new(at.buf, to);
+    let kind = off_line_end(&mut walk, Kind::Exclusive, at.pending());
+    Some(Moved { to: walk.pos, kind })
+}
+
+/// `N%`: that percentage of the way through the buffer.
+fn percentage(at: Start<'_>, percent: usize) -> Option<Moved> {
+    if percent > 100 {
+        return None;
+    }
+    let lines = at.buf.last_content_line() + 1;
+    let target = (percent * lines).div_ceil(100).max(1) - 1;
+    linewise(same_column(at.buf, at.cursor, target))
+}
+
+/// `$`, or `g_` (`trim`): the last (non-blank) character `count - 1`
+/// lines down.
+fn line_end(at: Start<'_>, trim: bool) -> Option<Moved> {
+    let buf = at.buf;
+    let target = line_step(buf, at.cursor, true, at.count - 1)?;
+    let (start, end) = (buf.line_start(target), buf.line_end(target));
+    let mut to = buf
+        .cluster_start(buf.clamp_boundary(end.saturating_sub(1)))
+        .max(start);
+    while trim && to > start && matches!(buf.byte(to), b' ' | b'\t') {
+        to = buf.clamp_boundary(to.saturating_sub(1));
+    }
+    inclusive(to)
+}
+
+/// `gg` / `G`: the counted line, else `fallback`.
+fn goto_line(at: Start<'_>, typed_count: Option<usize>, fallback: usize) -> Option<Moved> {
+    let target = typed_count.map_or(fallback, |n| n.saturating_sub(1));
+    let target = target.min(at.buf.last_content_line());
+    linewise(same_column(at.buf, at.cursor, target))
+}
+
+/// `f` `t` `F` `T`.
+fn find(at: Start<'_>, ch: char, till: bool, backward: bool) -> Option<Moved> {
+    let target = find_character(at.buf, at.cursor.into(), ch, backward, at.count)?.get();
+    match (till, backward) {
+        (false, false) => inclusive(target),
+        (true, false) => inclusive(at.buf.clamp_boundary(target.saturating_sub(1))),
+        (false, true) => exclusive(target),
+        (true, true) => exclusive(at.buf.ceil_boundary(target + 1)),
+    }
+}
+
+/// The next match from `from`, wrapping at the file edge like `n`/`N`.
+fn search_wrapping(
+    buf: &Buffer,
+    from: usize,
+    query: &CompiledQuery,
+    backward: bool,
+) -> Result<Option<SearchMatch>, QueryError> {
+    if backward {
+        return match search_backward(buf, from, query)? {
+            Some(hit) => Ok(Some(hit)),
+            // Project rows can have a zero-width hit at EOF.
+            None => search_backward(buf, buf.len_bytes().saturating_add(1), query),
+        };
+    }
+    // Let the matcher clamp the start: a project search strictly past
+    // EOF must wrap instead of finding EOF again.
+    match search_forward(buf, from.saturating_add(1), query)? {
+        Some(hit) => Ok(Some(hit)),
+        None => search_forward(buf, 0, query),
+    }
+}
+
+/// `/` `?` `n` `N`. Query errors (cancellation) propagate.
+fn search(
+    at: Start<'_>,
+    query: &CompiledQuery,
+    backward: bool,
+    cancel: Option<&AtomicBool>,
+) -> Result<Option<Moved>, QueryError> {
+    let mut target = at.cursor;
+    for _ in 0..at.count {
+        check_cancel(cancel)?;
+        let Some(hit) = search_wrapping(at.buf, target, query, backward)? else {
+            return Ok(None);
+        };
+        target = hit.start.get();
+    }
+    Ok(exclusive(target))
+}
+
+/// `` ` `` (`exact`) and `'`.
+fn to_mark(buf: &Buffer, mark: usize, exact: bool) -> Option<Moved> {
+    let mark = mark.min(buf.len_bytes());
+    if exact {
+        return exclusive(mark);
+    }
+    let line = buf.line_of(mark).min(buf.last_content_line());
+    linewise(first_non_blank(buf, line))
 }
 
 /// The spec-footer name of a motion.
@@ -509,146 +484,4 @@ pub(crate) fn name(motion: &Motion, op: Option<Op>) -> String {
         }
     };
     fixed.to_owned()
-}
-
-/// Step `steps` display rows down (`down = true`) or up (`down = false`) from
-/// `cursor` under soft line-wrap, returning `(target_line, seg_start, seg_end)`.
-fn wrap_step_segment(
-    buf: &Buffer,
-    cursor: usize,
-    down: bool,
-    steps: usize,
-    layout: &crate::ScreenLayout,
-) -> Option<(usize, usize, usize)> {
-    let last_line = buf.last_content_line();
-    let mut cur_line = buf.line_of(cursor).min(last_line);
-    let line_start = buf.line_start(cur_line);
-    let slice = buf.text().byte_slice(line_start..buf.line_end(cur_line));
-    let mut segs =
-        strop_core::layout::wrap_line(slice, layout.wrap_width, layout.tab_width, layout.wrap);
-    let (mut cur_seg, _) = strop_core::layout::byte_to_visual_in(
-        slice,
-        &segs,
-        cursor.saturating_sub(line_start),
-        layout.wrap_width,
-        layout.tab_width,
-        true,
-    );
-    let mut moved = 0usize;
-    while moved < steps {
-        if down {
-            if cur_seg + 1 < segs.len() {
-                cur_seg += 1;
-            } else if cur_line < last_line {
-                cur_line += 1;
-                let s = buf.line_start(cur_line);
-                let next_slice = buf.text().byte_slice(s..buf.line_end(cur_line));
-                segs = strop_core::layout::wrap_line(
-                    next_slice,
-                    layout.wrap_width,
-                    layout.tab_width,
-                    layout.wrap,
-                );
-                cur_seg = 0;
-            } else {
-                break;
-            }
-        } else if cur_seg > 0 {
-            cur_seg -= 1;
-        } else if cur_line > 0 {
-            cur_line -= 1;
-            let s = buf.line_start(cur_line);
-            let prev_slice = buf.text().byte_slice(s..buf.line_end(cur_line));
-            segs = strop_core::layout::wrap_line(
-                prev_slice,
-                layout.wrap_width,
-                layout.tab_width,
-                layout.wrap,
-            );
-            cur_seg = segs.len().saturating_sub(1);
-        } else {
-            break;
-        }
-        moved += 1;
-    }
-    let seg = segs[cur_seg];
-    Some((cur_line, seg.start_byte, seg.end_byte))
-}
-
-/// Resolve `gj` / `gk` under soft line-wrap, preserving desired visual column.
-fn wrap_vertical(
-    buf: &Buffer,
-    cursor: usize,
-    down: bool,
-    count: usize,
-    column: Option<strop_core::id::DisplayColumn>,
-    layout: &crate::ScreenLayout,
-    pending: bool,
-) -> Result<Option<usize>, QueryError> {
-    let last_line = buf.last_content_line();
-    let mut cur_line = buf.line_of(cursor).min(last_line);
-    let line_start = buf.line_start(cur_line);
-    let slice = buf.text().byte_slice(line_start..buf.line_end(cur_line));
-    let mut segs =
-        strop_core::layout::wrap_line(slice, layout.wrap_width, layout.tab_width, layout.wrap);
-    let (mut cur_seg, cur_vcol) = strop_core::layout::byte_to_visual_in(
-        slice,
-        &segs,
-        cursor.saturating_sub(line_start),
-        layout.wrap_width,
-        layout.tab_width,
-        true,
-    );
-    let wanted = column.map_or(cur_vcol, |c| c.get());
-    let mut moved = 0usize;
-    while moved < count {
-        if down {
-            if cur_seg + 1 < segs.len() {
-                cur_seg += 1;
-            } else if cur_line < last_line {
-                cur_line += 1;
-                let s = buf.line_start(cur_line);
-                let next_slice = buf.text().byte_slice(s..buf.line_end(cur_line));
-                segs = strop_core::layout::wrap_line(
-                    next_slice,
-                    layout.wrap_width,
-                    layout.tab_width,
-                    layout.wrap,
-                );
-                cur_seg = 0;
-            } else {
-                break;
-            }
-        } else if cur_seg > 0 {
-            cur_seg -= 1;
-        } else if cur_line > 0 {
-            cur_line -= 1;
-            let s = buf.line_start(cur_line);
-            let prev_slice = buf.text().byte_slice(s..buf.line_end(cur_line));
-            segs = strop_core::layout::wrap_line(
-                prev_slice,
-                layout.wrap_width,
-                layout.tab_width,
-                layout.wrap,
-            );
-            cur_seg = segs.len().saturating_sub(1);
-        } else {
-            break;
-        }
-        moved += 1;
-    }
-    if moved == 0 || (pending && moved < count) {
-        return Ok(None);
-    }
-    let target_start = buf.line_start(cur_line);
-    let target_slice = buf.text().byte_slice(target_start..buf.line_end(cur_line));
-    let rel = strop_core::layout::visual_to_byte_in(
-        target_slice,
-        &segs,
-        cur_seg,
-        wanted,
-        layout.tab_width,
-        layout.allow_eol,
-    );
-    Ok(Some(target_start + rel))
 }

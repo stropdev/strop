@@ -87,6 +87,104 @@ fn scan_start(
     }
 }
 
+/// The hunt for one delimiter's mate, line by line.
+struct Hunt {
+    open: u8,
+    close: u8,
+    forward: bool,
+    probe_line: usize,
+    probe_column: usize,
+    /// Whether the probe is backslash-escaped; its mate must agree.
+    parity: bool,
+    /// The double-quoted text the probe stands in.
+    scope: Option<Range<usize>>,
+    /// Same-kind delimiters passed and still unmatched.
+    depth: usize,
+}
+
+impl Hunt {
+    /// The mate on this line, if the hunt ends here.
+    fn scan(
+        &mut self,
+        line: ropey::RopeSlice<'_>,
+        line_number: usize,
+        quoted: &[Range<usize>],
+        cancelled: &impl Fn() -> bool,
+    ) -> Result<Option<usize>, MatchCancelled> {
+        let mut column = scan_start(
+            self.forward,
+            line_number == self.probe_line,
+            self.probe_column,
+            line,
+        );
+        while let Some(at) = self.next_column(&mut column, line.len_bytes()) {
+            if at.is_multiple_of(1024) && cancelled() {
+                return Err(MatchCancelled);
+            }
+            let candidate = line.byte(at);
+            if candidate != self.open && candidate != self.close {
+                continue;
+            }
+            if !self.same_scope(line, line_number, quoted, at) || escaped(line, at) != self.parity {
+                continue;
+            }
+            if candidate == if self.forward { self.open } else { self.close } {
+                self.depth += 1;
+            } else if self.depth == 0 {
+                return Ok(Some(at));
+            } else {
+                self.depth -= 1;
+            }
+        }
+        Ok(None)
+    }
+
+    /// The next column to look at in the hunt's direction, within the line.
+    fn next_column(&self, column: &mut usize, len: usize) -> Option<usize> {
+        if !self.forward {
+            *column = column.checked_sub(1)?;
+            return Some(*column);
+        }
+        let at = *column;
+        (at < len).then(|| {
+            *column = at.saturating_add(1);
+            at
+        })
+    }
+
+    /// Text in double quotes pairs with other quoted text on its own line
+    /// (vim does not tell the strings apart); outside, with the outside.
+    fn same_scope(
+        &self,
+        line: ropey::RopeSlice<'_>,
+        line_number: usize,
+        quoted: &[Range<usize>],
+        column: usize,
+    ) -> bool {
+        let region = quoted.partition_point(|range| range.end <= column);
+        let inside = quoted.get(region).filter(|range| range.contains(&column));
+        match &self.scope {
+            // (a bracket in a character literal has no scope)
+            Some(_) => {
+                line_number == self.probe_line
+                    && inside.is_some_and(|range| line.byte(range.start) == b'"')
+            }
+            None => inside.is_none(),
+        }
+    }
+
+    /// The line to scan after this one; quoted text never leaves its line.
+    fn next_line(&self, line_number: usize, lines: usize) -> Option<usize> {
+        if self.scope.is_some() {
+            None
+        } else if self.forward {
+            Some(line_number.saturating_add(1)).filter(|&next| next < lines)
+        } else {
+            line_number.checked_sub(1)
+        }
+    }
+}
+
 /// Match exactly the delimiter at `from`, without `%`'s initial line search.
 /// Cancellation is checked during quote classification as well as scanning.
 pub fn matching_delimiter_at(
@@ -103,7 +201,6 @@ pub fn matching_delimiter_at(
     let Some((open, close)) = delimiter_pair(byte) else {
         return Ok(None);
     };
-    let forward = byte == open;
     let probe_line = buf.line_of(from);
     let probe_column = from - buf.line_start(probe_line);
     let probe_text = buf.text().line(probe_line);
@@ -115,8 +212,17 @@ pub fn matching_delimiter_at(
         // vim pairs a bracket in a character literal as if it stood outside it
         .filter(|range| probe_text.byte(range.start) != b'\'')
         .cloned();
+    let mut hunt = Hunt {
+        open,
+        close,
+        forward: byte == open,
+        probe_line,
+        probe_column,
+        parity,
+        scope,
+        depth: 0,
+    };
     let mut line_number = probe_line;
-    let mut depth = 0usize;
     loop {
         let line = buf.text().line(line_number);
         let quoted = if line_number == probe_line {
@@ -124,64 +230,13 @@ pub fn matching_delimiter_at(
         } else {
             quotes(line, &cancelled)?
         };
-        let mut column = scan_start(forward, line_number == probe_line, probe_column, line);
-        loop {
-            if forward {
-                if column >= line.len_bytes() {
-                    break;
-                }
-            } else {
-                let Some(previous) = column.checked_sub(1) else {
-                    break;
-                };
-                column = previous;
-            }
-            if column.is_multiple_of(1024) && cancelled() {
-                return Err(MatchCancelled);
-            }
-            let candidate = line.byte(column);
-            if candidate == open || candidate == close {
-                let region = quoted.partition_point(|range| range.end <= column);
-                let inside = quoted.get(region).filter(|range| range.contains(&column));
-                // text in double quotes pairs with other quoted text on its own line
-                // (vim does not tell the strings apart); outside, with the outside
-                let same_scope = match &scope {
-                    // (a bracket in a character literal has no scope: see above)
-                    Some(_) => {
-                        line_number == probe_line
-                            && inside.is_some_and(|range| line.byte(range.start) == b'"')
-                    }
-                    None => inside.is_none(),
-                };
-                if same_scope && escaped(line, column) == parity {
-                    let opens = candidate == if forward { open } else { close };
-                    if opens {
-                        depth += 1;
-                    } else if depth == 0 {
-                        return Ok(Some(buf.line_start(line_number) + column));
-                    } else {
-                        depth -= 1;
-                    }
-                }
-            }
-            if forward {
-                column = column.saturating_add(1);
-            }
+        if let Some(column) = hunt.scan(line, line_number, &quoted, &cancelled)? {
+            return Ok(Some(buf.line_start(line_number) + column));
         }
-        if scope.is_some() {
+        let Some(next) = hunt.next_line(line_number, buf.len_lines()) else {
             return Ok(None);
-        }
-        if forward {
-            line_number = line_number.saturating_add(1);
-            if line_number >= buf.len_lines() {
-                return Ok(None);
-            }
-        } else {
-            let Some(previous) = line_number.checked_sub(1) else {
-                return Ok(None);
-            };
-            line_number = previous;
-        }
+        };
+        line_number = next;
     }
 }
 
