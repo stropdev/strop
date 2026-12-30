@@ -1,8 +1,9 @@
 //! What the process may reach, minted once at startup (#1187, #1198).
 //!
-//! [`mint_host_caps`] is the only place that takes the clocks and reads the
-//! environment. `main` calls it and every host port is built from the result,
-//! so nothing below it reads a clock or a variable of its own.
+//! [`mint_host_caps`] is the only place that takes the clocks, the files and
+//! the right to start programs, and reads the environment. `main` calls it and
+//! every host port is built from the result, so nothing below it reaches the
+//! machine on its own.
 
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -10,13 +11,19 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use strop_core::fs::Environment;
-use tauten::cap::{MonotonicClock, WallClock};
+use tauten::cap::{MonotonicClock, Subprocess, WallClock};
 
-/// The clocks and environment of this process. Clones share the environment.
+mod files;
+
+pub use files::{Authority as LocalFs, Programs};
+
+/// What this process may reach. Clones share the environment.
 #[derive(Debug, Clone)]
 pub struct HostCaps {
     pub wall_clock: WallClock,
     pub clock: MonotonicClock,
+    pub files: LocalFs,
+    pub programs: Programs,
     pub env: Arc<ProcessEnv>,
 }
 
@@ -82,6 +89,8 @@ pub fn mint_host_caps() -> HostCaps {
     HostCaps {
         wall_clock: WallClock::system(),
         clock: MonotonicClock::system(),
+        files: LocalFs::acquire(),
+        programs: Programs(Subprocess::any()),
         env: Arc::new(ProcessEnv {
             home: directory("HOME"),
             path: std::env::var_os("PATH"),

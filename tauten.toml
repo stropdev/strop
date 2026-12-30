@@ -179,6 +179,12 @@ allowed_deps = [
 match = ["strop_host"]
 effects = ["fs.read", "fs.write", "clock", "env", "process", "unsafe", "ffi"]
 
+# The file capability itself: the one module that calls `std::fs` by path.
+[components.strop_host_files]
+match = ["strop_host::cap::files"]
+effects = ["fs.read", "fs.write", "process"]
+strict_ambient = false
+
 [components.strop_remote]
 match = ["strop_remote"]
 effects = ["fs.read", "fs.write", "clock", "env", "process", "unsafe", "ffi"]
