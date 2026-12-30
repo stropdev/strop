@@ -2,9 +2,11 @@
 //! bookkeeping, per-project warm status rows, and the status-line
 //! message for every decision — silence is not a report.
 use super::super::super::picker::ProjectStatus;
+use super::super::attach::member::Job;
 use super::super::attach::AttachRecord;
 use super::super::*;
-use super::layer_suffix;
+use super::{layer_suffix, AttachKey};
+use std::path::PathBuf;
 
 impl Editor {
     /// A spawned server is initializing until it says ready, fails or is
@@ -99,17 +101,7 @@ impl Editor {
         // Warm-up completions feed per-project status rows (0063 §2);
         // document attach completions already have the status line.
         let warm = self.lsp_state.attach.warm_attempts.remove(&key);
-        if key.target != record.target
-            || key.language != record.language
-            || (member.is_some()
-                && matches!(
-                    record.outcome,
-                    attach::AttachDecision::Attached
-                        | attach::AttachDecision::Discovered
-                        | attach::AttachDecision::Reused(_)
-                )
-                && !key.path.starts_with(&record.root))
-        {
+        if differs_from_request(&key, &record, member.is_some()) {
             self.retire_superseded_transport(record.server);
             trace::services::rejected(
                 &*self.scheduler.trace_sink,
@@ -131,192 +123,30 @@ impl Editor {
         // Malformed layers are diagnosed whatever the outcome (0033
         // §2): a healthy fallback server must not erase them.
         self.record_layer_diagnostics(&layers);
-        let warning = layer_suffix(&layers);
-        match outcome {
-            attach::AttachDecision::Cancelled => {}
-            attach::AttachDecision::Reused(server) => {
-                if let Some(job) = &member {
-                    if self.lsp_state.attach.attached.iter().any(|a| {
-                        a.server == server
-                            && a.target == target
-                            && a.language == language
-                            && a.root == root
-                    }) && self.lsp_state.attach.members.servers.contains_key(&server)
-                    {
-                        self.lsp_accept_member_file(job, &key, server);
-                        if warm {
-                            self.record_project_status(
-                                key.path.clone(),
-                                ProjectStatus::healthy(&language),
-                            );
-                        }
-                    }
-                }
-            }
-            attach::AttachDecision::Attached | attach::AttachDecision::Discovered => {
-                let Some(server) = server else { return };
-                self.lsp_state.attach.refused.remove(&key);
-                // Discovery only spawned a replacement. Keep the old
-                // failure visible and explainable until this server Ready.
-                if let Some(existing) = self.lsp_state.attach.attached.iter().find(|attachment| {
-                    attachment.language == language
-                        && attachment.root == root
-                        && attachment.target == target
-                        // An ordinary ancestor config may already serve other
-                        // documents. Never adopt its unverified process (or
-                        // replace their binding); the certified cold placement
-                        // is usable only for its explicitly observed files.
-                        && (warm || member.is_some() == self.lsp_state.attach.members.servers.contains_key(&attachment.server))
-                }).map(|a| a.server) {
-                    self.retire_superseded_transport(Some(server));
-                    if let Some(job) = &member {
-                        // Concurrent warm/cold discoveries can finish in either
-                        // order. A different launch configuration is not reuse.
-                        if self.lsp_state.attach.members.servers.get(&existing)
-                            .is_none_or(|w| w.get() != job.witness.get()) {
-                            if warm {
-                                let conflict = attach::AttachDecision::SpawnFailed { reason: "another placement owns this root".into() };
-                                self.record_project_status(key.path.clone(), ProjectStatus::from_decision(&conflict, &language));
-                            }
-                            self.lsp_warm_progress();
-                            return;
-                        }
-                        self.lsp_accept_member_file(job, &key, existing);
-                    }
-                    if warm { self.record_project_status(key.path.clone(), ProjectStatus::healthy(&language)); }
-                    self.lsp_did_open_document(self.current());
-                    self.lsp_reopen_restarted(&language, &root, &target);
-                    self.lsp_warm_progress();
-                    return;
-                }
-                if warm {
-                    self.record_project_status(key.path.clone(), ProjectStatus::healthy(&language));
-                }
-                // The placement exists before any didOpen resolves
-                // against it — live and replayed alike.
-                self.lsp_state.attach.attached.push(attach::Attachment {
-                    language: language.clone(),
-                    root: root.clone(),
-                    server,
-                    target: target.clone(),
-                });
-                match warning {
-                    Some(warning) => self.world.message = format!("lsp: {warning}"),
-                    None => self.world.message = format!("lsp: {name} starting"),
-                }
-                let transport = self
-                    .lsp_state
-                    .attach
-                    .transport
-                    .lock()
-                    .ok()
-                    .and_then(|mut table| table.remove(&server));
-                match transport {
-                    Some(attach::LiveTransport { client, events }) => {
-                        self.lsp_state.servers.push(LspServer {
-                            id: server,
-                            name: name.clone(),
-                            language: language.clone(),
-                            root: root.clone(),
-                            target: target.clone(),
-                            client: Some(client),
-                            ready: false,
-                        });
-                        // The server is known: what it said while the editor
-                        // did not know it follows, in order.
-                        events.release(self.scheduler.engine_sender());
-                    }
-                    None => {
-                        // Replayed server: identity only, replies arrive
-                        // through the injected event stream.
-                        self.lsp_state.servers.push(LspServer {
-                            id: server,
-                            name: name.clone(),
-                            language: language.clone(),
-                            root: root.clone(),
-                            target: target.clone(),
-                            client: None,
-                            ready: false,
-                        });
-                    }
-                }
-                self.lsp_begin_initialize(server);
-                if let Some(job) = &member {
-                    self.lsp_state
-                        .attach
-                        .members
-                        .servers
-                        .insert(server, job.witness.clone());
-                    self.lsp_accept_member_file(job, &key, server);
-                }
-                self.lsp_did_open_document(self.current());
-                self.lsp_reopen_restarted(&language, &root, &target);
-            }
-            decision => {
-                if warm {
-                    self.record_project_status(
-                        key.path.clone(),
-                        ProjectStatus::from_decision(&decision, &language),
-                    );
-                }
-                if matches!(
-                    decision,
-                    attach::AttachDecision::TrustRequired { .. }
-                        | attach::AttachDecision::TrustError { .. }
-                ) {
-                    self.lsp_state
-                        .attach
-                        .trust_roots
-                        .insert(key.clone(), root.clone());
-                }
-                let sticky = !matches!(
-                    decision,
-                    attach::AttachDecision::TrustRequired { .. }
-                        | attach::AttachDecision::TrustError { .. }
-                        | attach::AttachDecision::RemoteIo { .. }
-                );
-                let first = self
-                    .lsp_state
-                    .attach
-                    .refused
-                    .insert(key, decision.clone())
-                    .is_none();
-                if sticky && !first {
-                    return;
-                }
-                let refusal = match decision {
-                    attach::AttachDecision::NoServer => format!("no language server for {name}"),
-                    attach::AttachDecision::TrustRequired { .. } => {
-                        format!("lsp: {name} needs :trust for this project — :explain for details")
-                    }
-                    attach::AttachDecision::NotExecutable {
-                        command,
-                        reason,
-                        hint,
-                    } => format!("lsp: {command} {reason} — {hint}"),
-                    attach::AttachDecision::TrustError { .. } => {
-                        format!("lsp: {name} trust check failed — :explain for details")
-                    }
-                    attach::AttachDecision::SpawnFailed { .. } => {
-                        format!("lsp: {name} did not start — :explain for details")
-                    }
-                    attach::AttachDecision::RemoteIo { .. } => {
-                        format!("lsp: {name} could not start on the host — :explain for details")
-                    }
-                    attach::AttachDecision::Attached
-                    | attach::AttachDecision::Discovered
-                    | attach::AttachDecision::Reused(_)
-                    | attach::AttachDecision::Cancelled => return,
-                };
-                self.world.message = match warning {
-                    Some(warning) => format!("{refusal} — {warning}"),
-                    None => refusal,
-                };
-            }
-        }
+        let arrival = Arrival {
+            key,
+            warm,
+            member,
+            language,
+            name,
+            root,
+            target,
+            warning: layer_suffix(&layers),
+        };
+        let slot = match outcome {
+            attach::AttachDecision::Cancelled => Slot::Freed,
+            attach::AttachDecision::Reused(server) => reuse_server(self, &arrival, server),
+            attach::AttachDecision::Attached | attach::AttachDecision::Discovered => match server {
+                Some(server) => place_server(self, arrival, server),
+                None => Slot::Kept,
+            },
+            decision => publish_refusal(self, arrival, decision),
+        };
         // A completion freed a warm-up slot: keep the bounded queue
         // moving (0063 §2).
-        self.lsp_warm_progress();
+        if matches!(slot, Slot::Freed) {
+            self.lsp_warm_progress();
+        }
     }
 
     /// Record newly reported malformed-layer diagnostics (0033 §2),
@@ -345,6 +175,265 @@ impl Editor {
             self.lsp_retire_client(server, client);
         }
     }
+}
+
+/// One admitted attach completion and the request it answers.
+struct Arrival {
+    key: AttachKey,
+    warm: bool,
+    member: Option<Job>,
+    language: String,
+    name: String,
+    root: PathBuf,
+    target: Filesystem,
+    warning: Option<String>,
+}
+
+/// Whether the completion lets the warm-up queue advance.
+enum Slot {
+    Freed,
+    Kept,
+}
+
+fn differs_from_request(key: &AttachKey, record: &attach::AttachRecord, member: bool) -> bool {
+    let places = matches!(
+        record.outcome,
+        attach::AttachDecision::Attached
+            | attach::AttachDecision::Discovered
+            | attach::AttachDecision::Reused(_)
+    );
+    key.target != record.target
+        || key.language != record.language
+        || (member && places && !key.path.starts_with(&record.root))
+}
+
+fn record_healthy(editor: &mut Editor, arrival: &Arrival) {
+    editor.record_project_status(
+        arrival.key.path.clone(),
+        ProjectStatus::healthy(&arrival.language),
+    );
+}
+
+/// The worker found a live server for a member file.
+fn reuse_server(editor: &mut Editor, arrival: &Arrival, server: ServerId) -> Slot {
+    let Some(job) = &arrival.member else {
+        return Slot::Freed;
+    };
+    let attach = &editor.lsp_state.attach;
+    let still_placed = attach.attached.iter().any(|a| {
+        a.server == server
+            && a.target == arrival.target
+            && a.language == arrival.language
+            && a.root == arrival.root
+    });
+    if still_placed && attach.members.servers.contains_key(&server) {
+        editor.lsp_accept_member_file(job, &arrival.key, server);
+        if arrival.warm {
+            record_healthy(editor, arrival);
+        }
+    }
+    Slot::Freed
+}
+
+/// The server already placed at this root that may serve this arrival.
+fn existing_placement(editor: &Editor, arrival: &Arrival) -> Option<ServerId> {
+    let attach = &editor.lsp_state.attach;
+    attach
+        .attached
+        .iter()
+        .find(|attachment| {
+            attachment.language == arrival.language
+                && attachment.root == arrival.root
+                && attachment.target == arrival.target
+                // An ordinary ancestor config may already serve other
+                // documents. Never adopt its unverified process (or replace
+                // their binding); the certified cold placement is usable
+                // only for its explicitly observed files.
+                && (arrival.warm
+                    || arrival.member.is_some()
+                        == attach.members.servers.contains_key(&attachment.server))
+        })
+        .map(|a| a.server)
+}
+
+/// A second discovery of a placed root retires its spawned replacement.
+fn adopt_existing(
+    editor: &mut Editor,
+    arrival: &Arrival,
+    spawned: ServerId,
+    existing: ServerId,
+) -> Slot {
+    editor.retire_superseded_transport(Some(spawned));
+    if let Some(job) = &arrival.member {
+        // Concurrent warm/cold discoveries can finish in either order. A
+        // different launch configuration is not reuse.
+        if editor
+            .lsp_state
+            .attach
+            .members
+            .servers
+            .get(&existing)
+            .is_none_or(|w| w.get() != job.witness.get())
+        {
+            if arrival.warm {
+                let conflict = attach::AttachDecision::SpawnFailed {
+                    reason: "another placement owns this root".into(),
+                };
+                editor.record_project_status(
+                    arrival.key.path.clone(),
+                    ProjectStatus::from_decision(&conflict, &arrival.language),
+                );
+            }
+            return Slot::Freed;
+        }
+        editor.lsp_accept_member_file(job, &arrival.key, existing);
+    }
+    if arrival.warm {
+        record_healthy(editor, arrival);
+    }
+    editor.lsp_did_open_document(editor.current());
+    editor.lsp_reopen_restarted(&arrival.language, &arrival.root, &arrival.target);
+    Slot::Freed
+}
+
+/// Publish a newly spawned server, or fold it into the existing placement.
+fn place_server(editor: &mut Editor, arrival: Arrival, server: ServerId) -> Slot {
+    editor.lsp_state.attach.refused.remove(&arrival.key);
+    // Discovery only spawned a replacement. Keep the old failure visible
+    // and explainable until this server Ready.
+    if let Some(existing) = existing_placement(editor, &arrival) {
+        return adopt_existing(editor, &arrival, server, existing);
+    }
+    if arrival.warm {
+        record_healthy(editor, &arrival);
+    }
+    // The placement exists before any didOpen resolves against it — live
+    // and replayed alike.
+    editor.lsp_state.attach.attached.push(attach::Attachment {
+        language: arrival.language.clone(),
+        root: arrival.root.clone(),
+        server,
+        target: arrival.target.clone(),
+    });
+    editor.world.message = match &arrival.warning {
+        Some(warning) => format!("lsp: {warning}"),
+        None => format!("lsp: {} starting", arrival.name),
+    };
+    register_server(editor, &arrival, server);
+    editor.lsp_begin_initialize(server);
+    if let Some(job) = &arrival.member {
+        editor
+            .lsp_state
+            .attach
+            .members
+            .servers
+            .insert(server, job.witness.clone());
+        editor.lsp_accept_member_file(job, &arrival.key, server);
+    }
+    editor.lsp_did_open_document(editor.current());
+    editor.lsp_reopen_restarted(&arrival.language, &arrival.root, &arrival.target);
+    Slot::Freed
+}
+
+/// Own the server record. A replayed server has identity only: its replies
+/// arrive through the injected event stream.
+fn register_server(editor: &mut Editor, arrival: &Arrival, server: ServerId) {
+    let transport = editor
+        .lsp_state
+        .attach
+        .transport
+        .lock()
+        .ok()
+        .and_then(|mut table| table.remove(&server));
+    let (client, events) = match transport {
+        Some(attach::LiveTransport { client, events }) => (Some(client), Some(events)),
+        None => (None, None),
+    };
+    editor.lsp_state.servers.push(LspServer {
+        id: server,
+        name: arrival.name.clone(),
+        language: arrival.language.clone(),
+        root: arrival.root.clone(),
+        target: arrival.target.clone(),
+        client,
+        ready: false,
+    });
+    // The server is known: what it said while the editor did not know it
+    // follows, in order.
+    if let Some(events) = events {
+        events.release(editor.scheduler.engine_sender());
+    }
+}
+
+/// Remember why no server attached and say so, once for a sticky refusal.
+fn publish_refusal(
+    editor: &mut Editor,
+    arrival: Arrival,
+    decision: attach::AttachDecision,
+) -> Slot {
+    if arrival.warm {
+        editor.record_project_status(
+            arrival.key.path.clone(),
+            ProjectStatus::from_decision(&decision, &arrival.language),
+        );
+    }
+    let trust = matches!(
+        decision,
+        attach::AttachDecision::TrustRequired { .. } | attach::AttachDecision::TrustError { .. }
+    );
+    if trust {
+        editor
+            .lsp_state
+            .attach
+            .trust_roots
+            .insert(arrival.key.clone(), arrival.root);
+    }
+    let sticky = !trust && !matches!(decision, attach::AttachDecision::RemoteIo { .. });
+    let first = editor
+        .lsp_state
+        .attach
+        .refused
+        .insert(arrival.key, decision.clone())
+        .is_none();
+    if sticky && !first {
+        return Slot::Kept;
+    }
+    let Some(refusal) = refusal_message(decision, &arrival.name) else {
+        return Slot::Kept;
+    };
+    editor.world.message = match arrival.warning {
+        Some(warning) => format!("{refusal} — {warning}"),
+        None => refusal,
+    };
+    Slot::Freed
+}
+
+/// `None`: the decision refused nothing.
+fn refusal_message(decision: attach::AttachDecision, name: &str) -> Option<String> {
+    Some(match decision {
+        attach::AttachDecision::NoServer => format!("no language server for {name}"),
+        attach::AttachDecision::TrustRequired { .. } => {
+            format!("lsp: {name} needs :trust for this project — :explain for details")
+        }
+        attach::AttachDecision::NotExecutable {
+            command,
+            reason,
+            hint,
+        } => format!("lsp: {command} {reason} — {hint}"),
+        attach::AttachDecision::TrustError { .. } => {
+            format!("lsp: {name} trust check failed — :explain for details")
+        }
+        attach::AttachDecision::SpawnFailed { .. } => {
+            format!("lsp: {name} did not start — :explain for details")
+        }
+        attach::AttachDecision::RemoteIo { .. } => {
+            format!("lsp: {name} could not start on the host — :explain for details")
+        }
+        attach::AttachDecision::Attached
+        | attach::AttachDecision::Discovered
+        | attach::AttachDecision::Reused(_)
+        | attach::AttachDecision::Cancelled => return None,
+    })
 }
 
 /// Attach completions reach the structured trace with their outcome
