@@ -384,7 +384,7 @@ fn trace_owned_hints_do_not_wake_the_editor_but_other_files_still_do() {
     let trace = strop_host::trace::start(
         &directory.path().join("capture.jsonl"),
         strop_core::trace::TraceOptions::default(),
-        strop_host::cap::mint_host_caps().clock,
+        &strop_host::cap::mint_host_caps(),
     )
     .unwrap();
     let subscription = Subscription {
@@ -426,7 +426,7 @@ fn the_owned_trace_is_known_before_the_settlement_is_visible() {
     let trace = strop_host::trace::start(
         &directory.path().join("capture.jsonl"),
         strop_core::trace::TraceOptions::default(),
-        strop_host::cap::mint_host_caps().clock,
+        &strop_host::cap::mint_host_caps(),
     )
     .unwrap();
     let mut editor = Editor::new_in(Buffer::from_text(""), directory.path().to_path_buf());

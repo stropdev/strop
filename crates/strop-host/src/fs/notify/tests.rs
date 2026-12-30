@@ -76,7 +76,7 @@ fn a_sibling_change_does_not_invalidate_the_watched_root() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path().join("watched");
     fs::create_dir(&root).unwrap();
-    let mut mgr = NotifyManager::new(test_config());
+    let mut mgr = NotifyManager::new(test_config(), crate::cap::mint_host_caps().files);
     let sub = subscribe(&mut mgr, &root, false);
     drain_idle(&mut mgr);
     fs::write(tmp.path().join("sibling"), b"outside").unwrap();
@@ -97,10 +97,13 @@ fn metadata_changes_drain_in_nonempty_batches() {
         for name in names {
             fs::write(root.join(name), b"unchanged").unwrap();
         }
-        let mut mgr = NotifyManager::new(NotifyConfig {
-            max_hints_per_event: cap,
-            ..test_config()
-        });
+        let mut mgr = NotifyManager::new(
+            NotifyConfig {
+                max_hints_per_event: cap,
+                ..test_config()
+            },
+            crate::cap::mint_host_caps().files,
+        );
         let sub = subscribe(&mut mgr, root, false);
         drain_idle(&mut mgr);
         for name in names {
@@ -127,7 +130,7 @@ fn metadata_changes_drain_in_nonempty_batches() {
 fn create_modify_rename_replace_delete_classify() {
     let tmp = tempfile::tempdir().expect("tmpdir");
     let root = tmp.path().to_path_buf();
-    let mut mgr = NotifyManager::new(test_config());
+    let mut mgr = NotifyManager::new(test_config(), crate::cap::mint_host_caps().files);
     let sub = subscribe(&mut mgr, &root, false);
     drain_idle(&mut mgr);
 
@@ -165,7 +168,7 @@ fn rename_out_of_scope_is_ambiguous_never_guessed() {
     let tmp = tempfile::tempdir().expect("tmpdir");
     let outside = tempfile::tempdir().expect("outside");
     let root = tmp.path().to_path_buf();
-    let mut mgr = NotifyManager::new(test_config());
+    let mut mgr = NotifyManager::new(test_config(), crate::cap::mint_host_caps().files);
     let sub = subscribe(&mut mgr, &root, false);
     fs::write(root.join("x"), b"x").expect("write");
     drain_idle(&mut mgr);
@@ -187,7 +190,7 @@ fn move_in_from_outside_is_created() {
     let outside = tempfile::tempdir().expect("outside");
     let root = tmp.path().to_path_buf();
     fs::write(outside.path().join("y"), b"y").expect("write outside");
-    let mut mgr = NotifyManager::new(test_config());
+    let mut mgr = NotifyManager::new(test_config(), crate::cap::mint_host_caps().files);
     let sub = subscribe(&mut mgr, &root, false);
     drain_idle(&mut mgr);
 
@@ -203,7 +206,7 @@ fn move_in_from_outside_is_created() {
 fn recursive_covers_new_directory_trees() {
     let tmp = tempfile::tempdir().expect("tmpdir");
     let root = tmp.path().to_path_buf();
-    let mut mgr = NotifyManager::new(test_config());
+    let mut mgr = NotifyManager::new(test_config(), crate::cap::mint_host_caps().files);
     let sub = subscribe(&mut mgr, &root, true);
     drain_idle(&mut mgr);
 
@@ -238,7 +241,7 @@ fn in_scope_directory_rename_rekeys_subtree() {
     let tmp = tempfile::tempdir().expect("tmpdir");
     let root = tmp.path().to_path_buf();
     fs::create_dir(root.join("old")).expect("mkdir");
-    let mut mgr = NotifyManager::new(test_config());
+    let mut mgr = NotifyManager::new(test_config(), crate::cap::mint_host_caps().files);
     let sub = subscribe(&mut mgr, &root, true);
     drain_idle(&mut mgr);
 
@@ -275,7 +278,7 @@ fn excluded_subtree_invalidates_baseline_at_subscribe() {
         max_watches_per_subscription: 2,
         ..test_config()
     };
-    let mut mgr = NotifyManager::new(config);
+    let mut mgr = NotifyManager::new(config, crate::cap::mint_host_caps().files);
     let sub = subscribe(&mut mgr, &root, true);
 
     let events = mgr.drain().expect("drain");
@@ -298,7 +301,7 @@ fn full_pending_queue_latches_overflow_never_silent_loss() {
         max_pending_hints: 4,
         ..test_config()
     };
-    let mut mgr = NotifyManager::new(config);
+    let mut mgr = NotifyManager::new(config, crate::cap::mint_host_caps().files);
     let sub = subscribe(&mut mgr, &root, false);
     drain_idle(&mut mgr);
 
@@ -316,7 +319,7 @@ fn full_pending_queue_latches_overflow_never_silent_loss() {
 fn generation_staleness_is_refused() {
     let tmp = tempfile::tempdir().expect("tmpdir");
     let root = tmp.path().to_path_buf();
-    let mut mgr = NotifyManager::new(test_config());
+    let mut mgr = NotifyManager::new(test_config(), crate::cap::mint_host_caps().files);
     let sub = subscribe(&mut mgr, &root, false);
 
     let stale = Subscription {
@@ -360,7 +363,7 @@ fn generation_staleness_is_refused() {
 fn unsubscribe_stops_events_promptly() {
     let tmp = tempfile::tempdir().expect("tmpdir");
     let root = tmp.path().to_path_buf();
-    let mut mgr = NotifyManager::new(test_config());
+    let mut mgr = NotifyManager::new(test_config(), crate::cap::mint_host_caps().files);
     let sub = subscribe(&mut mgr, &root, false);
     fs::write(root.join("before"), b"1").expect("write before");
     drain_idle(&mut mgr);
@@ -386,7 +389,7 @@ fn root_removal_and_rename_are_explicit() {
     fs::create_dir(&watched).expect("mkdir watched");
 
     // Deleting the scope root: empty-path Removed plus a rescan obligation.
-    let mut mgr = NotifyManager::new(test_config());
+    let mut mgr = NotifyManager::new(test_config(), crate::cap::mint_host_caps().files);
     let sub = subscribe(&mut mgr, &watched, true);
     drain_idle(&mut mgr);
     fs::remove_dir(&watched).expect("rmdir");
@@ -423,7 +426,7 @@ fn root_removal_and_rename_are_explicit() {
 fn reconcile_boundary_precedes_hints_and_sequences_are_monotone() {
     let tmp = tempfile::tempdir().expect("tmpdir");
     let root = tmp.path().to_path_buf();
-    let mut mgr = NotifyManager::new(test_config());
+    let mut mgr = NotifyManager::new(test_config(), crate::cap::mint_host_caps().files);
     let sub = subscribe(&mut mgr, &root, false);
 
     let events = mgr.drain().expect("drain");
@@ -468,7 +471,7 @@ fn churn_storm_bounds_hold() {
     let tmp = tempfile::tempdir().expect("tmpdir");
     let root = tmp.path().to_path_buf();
     let config = test_config();
-    let mut mgr = NotifyManager::new(config);
+    let mut mgr = NotifyManager::new(config, crate::cap::mint_host_caps().files);
     let sub = subscribe(&mut mgr, &root, false);
     fs::write(root.join("base"), b"x").expect("base");
     drain_idle(&mut mgr);
@@ -522,7 +525,7 @@ fn churn_storm_bounds_hold() {
 
 #[test]
 fn remote_scopes_are_typed_refusals() {
-    let mut mgr = NotifyManager::new(test_config());
+    let mut mgr = NotifyManager::new(test_config(), crate::cap::mint_host_caps().files);
     let remote = ResourceLocation::parse_uri("ssh://example.com/data").expect("remote uri");
     let err = mgr
         .subscribe(&remote, true)
@@ -551,7 +554,7 @@ fn subscription_limit_is_typed() {
         max_subscriptions: 1,
         ..test_config()
     };
-    let mut mgr = NotifyManager::new(config);
+    let mut mgr = NotifyManager::new(config, crate::cap::mint_host_caps().files);
     subscribe(&mut mgr, tmp.path(), false);
     let other = tempfile::tempdir().expect("other");
     let err = mgr
@@ -567,7 +570,7 @@ fn subscription_limit_is_typed() {
 fn poll_reports_readiness() {
     let tmp = tempfile::tempdir().expect("tmpdir");
     let root = tmp.path().to_path_buf();
-    let mut mgr = NotifyManager::new(test_config());
+    let mut mgr = NotifyManager::new(test_config(), crate::cap::mint_host_caps().files);
     subscribe(&mut mgr, &root, false);
     drain_idle(&mut mgr);
 

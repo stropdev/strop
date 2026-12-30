@@ -179,8 +179,9 @@ impl Editor {
 
     pub(crate) fn git_context(&self) -> Option<&strop_git::GitContext> {
         self.world
+            .windows
             .panes
-            .get(self.world.active_pane)
+            .get(self.world.windows.active_pane)
             .and_then(|pane| self.world.docs.get(pane.doc))
             .and_then(crate::editor::Document::git_context)
             .or(self.git.context.as_ref())

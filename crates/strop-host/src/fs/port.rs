@@ -3,7 +3,7 @@
 //! private state persistence (0700 directories, 0600 staging, fsynced publish).
 
 use std::collections::HashMap;
-use std::fs::{self, File};
+use std::fs::File;
 use std::io::{self, Read as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -20,7 +20,7 @@ use strop_core::workspace::{DirectorySnapshot, EntryKind, ResourceLocation};
 
 use super::notify::NotifyManager;
 use super::ExecutionContext;
-use crate::cap::HostCaps;
+use crate::cap::{HostCaps, LocalFs};
 
 /// Host local filesystem adapter bound to one native [`ExecutionContext`].
 pub struct HostLocalFs {
@@ -68,8 +68,9 @@ fn parent_directory(path: &Path) -> Result<&Path, PublishError> {
         .ok_or_else(|| PublishError::Invalid("state path has no parent".into()))
 }
 
-fn sync_directory(parent: &Path) -> Result<(), PublishError> {
-    File::open(parent)
+fn sync_directory(files: LocalFs, parent: &Path) -> Result<(), PublishError> {
+    files
+        .open(parent)
         .and_then(|file| file.sync_all())
         .map_err(|source| PublishError::Io {
             path: parent.to_path_buf(),
@@ -80,16 +81,17 @@ fn sync_directory(parent: &Path) -> Result<(), PublishError> {
 /// Private exclusive staging; updates replace the directory entry atomically.
 /// The store callback is also the fault-injection seam for tests.
 pub fn publish_state_with(
+    files: LocalFs,
     path: &Path,
     store: impl FnOnce(&mut File) -> io::Result<()>,
 ) -> Result<(), PublishError> {
     let parent = parent_directory(path)?;
-    let mut directory = fs::DirBuilder::new();
+    let mut directory = std::fs::DirBuilder::new();
     directory.recursive(true);
     use std::os::unix::fs::DirBuilderExt;
     directory.mode(0o700);
-    directory
-        .create(parent)
+    files
+        .create_dir_with(&directory, parent)
         .map_err(|source| PublishError::Io {
             path: parent.to_path_buf(),
             source,
@@ -131,7 +133,7 @@ pub fn publish_state_with(
             }),
         };
     }
-    sync_directory(parent)
+    sync_directory(files, parent)
 }
 
 impl LocalFsPort for HostLocalFs {
@@ -143,12 +145,13 @@ impl LocalFsPort for HostLocalFs {
         let mut observations = Vec::with_capacity(locations.len());
         for location in locations {
             self.context.admit(location)?;
-            let value = super::observe(&location.path, false, false, token)?;
+            let value = super::observe(self.context.files(), &location.path, false, false, token)?;
             let value = match value {
                 Some(observation) if observation.kind == EntryKind::SymbolicLink => {
-                    match fs::canonicalize(&location.path) {
+                    match self.context.files().canonicalize(&location.path) {
                         Ok(target) => {
-                            super::observe(&target, false, false, token)?.or(Some(observation))
+                            super::observe(self.context.files(), &target, false, false, token)?
+                                .or(Some(observation))
                         }
                         Err(_) => Some(observation),
                     }
@@ -215,11 +218,11 @@ impl LocalFsPort for HostLocalFs {
     }
 
     fn canonicalize(&self, path: &Path) -> io::Result<PathBuf> {
-        fs::canonicalize(path)
+        self.context.files().canonicalize(path)
     }
 
     fn stat(&self, path: &Path) -> io::Result<FileStat> {
-        let metadata = fs::metadata(path)?;
+        let metadata = self.context.files().metadata(path)?;
         Ok(FileStat {
             modified_ms: metadata.modified().map_or(0, system_time_millis),
             len: metadata.len(),
@@ -232,7 +235,7 @@ impl LocalFsPort for HostLocalFs {
         scope: &ResourceLocation,
         config: NotifyConfig,
     ) -> Result<Box<dyn WatcherPort>, String> {
-        let mut manager = NotifyManager::new(config);
+        let mut manager = NotifyManager::new(config, self.context.files());
         let subscription = manager
             .subscribe(scope, true)
             .map_err(|error| error.to_string())?;
@@ -243,10 +246,14 @@ impl LocalFsPort for HostLocalFs {
     }
 
     fn read_state(&self, path: &Path, max_bytes: u64) -> Result<Vec<u8>, PublishError> {
-        let file = File::open(path).map_err(|source| PublishError::Io {
-            path: path.to_path_buf(),
-            source,
-        })?;
+        let file = self
+            .context
+            .files()
+            .open(path)
+            .map_err(|source| PublishError::Io {
+                path: path.to_path_buf(),
+                source,
+            })?;
         let mut bytes = Vec::new();
         file.take(max_bytes + 1)
             .read_to_end(&mut bytes)
@@ -263,14 +270,14 @@ impl LocalFsPort for HostLocalFs {
     }
 
     fn publish_state(&self, path: &Path, bytes: &[u8]) -> Result<(), PublishError> {
-        publish_state_with(path, |file| {
+        publish_state_with(self.context.files(), path, |file| {
             file.write_all(bytes).and_then(|()| file.sync_all())
         })
     }
 
     fn remove_state(&self, path: &Path) -> Result<(), PublishError> {
-        match fs::remove_file(path) {
-            Ok(()) => sync_directory(parent_directory(path)?),
+        match self.context.files().remove_file(path) {
+            Ok(()) => sync_directory(self.context.files(), parent_directory(path)?),
             Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
             Err(source) => Err(PublishError::Io {
                 path: path.to_path_buf(),

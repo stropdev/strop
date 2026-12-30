@@ -52,7 +52,7 @@ fn ssh_fixture(tag: &str, config: &str) -> (Dir, HostSources) {
 }
 
 fn tokens(sources: &HostSources, typed: &str) -> Vec<String> {
-    enumerate_hosts(sources, &[]).complete(typed)
+    enumerate_hosts(strop_host::cap::mint_host_caps().files, sources, &[]).complete(typed)
 }
 
 #[test]
@@ -113,7 +113,7 @@ fn include_glob_relative_and_cycles_are_bounded() {
     std::fs::write(ssh.join("conf.d/b.conf"), "Host from-glob\n").unwrap();
     std::fs::write(ssh.join("extra"), "Host from-extra\n").unwrap();
     std::fs::write(ssh.join("cycle.config"), "Include config\nHost cyc\n").unwrap();
-    let enumeration = enumerate_hosts(&sources, &[]);
+    let enumeration = enumerate_hosts(strop_host::cap::mint_host_caps().files, &sources, &[]);
     assert_eq!(
         enumeration.complete(""),
         ["cyc", "cycle-a", "from-extra", "from-glob"]
@@ -135,7 +135,7 @@ fn relative_include_without_base_is_a_note() {
     let mut sources = HostSources::default();
     sources.push_config(config);
     std::fs::write(dir.join("partners.conf"), "Host partner\n").unwrap();
-    let enumeration = enumerate_hosts(&sources, &[]);
+    let enumeration = enumerate_hosts(strop_host::cap::mint_host_caps().files, &sources, &[]);
     assert_eq!(enumeration.complete(""), ["lonely"]);
     assert!(enumeration
         .notes()
@@ -158,7 +158,7 @@ fn known_hosts_variants() {
     );
     let mut sources = HostSources::default();
     sources.push_known_hosts(known);
-    let enumeration = enumerate_hosts(&sources, &[]);
+    let enumeration = enumerate_hosts(strop_host::cap::mint_host_caps().files, &sources, &[]);
     assert_eq!(
         enumeration.complete(""),
         [
@@ -176,7 +176,7 @@ fn known_hosts_variants() {
 #[test]
 fn inadmissible_names_are_skipped_not_guessed() {
     let (_dir, sources) = ssh_fixture("inadmissible", "Host =bad -worse okay\n");
-    let enumeration = enumerate_hosts(&sources, &[]);
+    let enumeration = enumerate_hosts(strop_host::cap::mint_host_caps().files, &sources, &[]);
     assert_eq!(enumeration.complete(""), ["okay"]);
     assert!(enumeration
         .notes()
@@ -201,7 +201,7 @@ fn history_is_admitted_first_and_deduplicates_identical_tokens() {
             CandidateOrigin::History,
         ),
     ];
-    let enumeration = enumerate_hosts(&sources, &history);
+    let enumeration = enumerate_hosts(strop_host::cap::mint_host_caps().files, &sources, &history);
     // Different users on one host are two honest endpoints; both surface.
     assert_eq!(
         enumeration.complete("hist"),
@@ -233,7 +233,7 @@ fn unreadable_input_is_a_note_not_a_failure() {
     sources
         .push_config(dir.join("config"))
         .push_known_hosts(dir.write("known_hosts", "rescued.example.com ssh-ed25519 AAAA\n"));
-    let enumeration = enumerate_hosts(&sources, &[]);
+    let enumeration = enumerate_hosts(strop_host::cap::mint_host_caps().files, &sources, &[]);
     assert_eq!(enumeration.complete(""), ["rescued.example.com"]);
     assert!(!enumeration.notes().is_empty());
 }
@@ -244,7 +244,7 @@ fn missing_files_are_silently_absent() {
     sources
         .push_config(PathBuf::from("/nonexistent/strop/config"))
         .push_known_hosts(PathBuf::from("/nonexistent/strop/known_hosts"));
-    let enumeration = enumerate_hosts(&sources, &[]);
+    let enumeration = enumerate_hosts(strop_host::cap::mint_host_caps().files, &sources, &[]);
     assert!(enumeration.candidates().is_empty());
     assert!(
         enumeration.notes().is_empty(),
@@ -259,7 +259,7 @@ fn quoted_tokens_and_comments_tokenize_like_ssh() {
         "tokenize",
         "# full-line comment\nHost \"quoted alias\" plain\nInclude ignored-by-this-test\n",
     );
-    let enumeration = enumerate_hosts(&sources, &[]);
+    let enumeration = enumerate_hosts(strop_host::cap::mint_host_caps().files, &sources, &[]);
     // A space inside quotes makes one token — not a valid endpoint,
     // so it is skipped rather than split into two guesses.
     assert_eq!(enumeration.complete(""), ["plain"]);
@@ -323,7 +323,7 @@ fn systemd_ssh_proxy_patterns_match_and_rejected_hosts_are_separated() {
     )
     .unwrap();
 
-    let enumeration = enumerate_hosts(&sources, &[]);
+    let enumeration = enumerate_hosts(strop_host::cap::mint_host_caps().files, &sources, &[]);
     assert_eq!(
         enumeration.complete(""),
         ["alice@devbox:2222", "staging"],

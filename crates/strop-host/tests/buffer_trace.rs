@@ -13,7 +13,7 @@ fn traced(content: ContentPolicy, body: impl FnOnce(&mut Buffer)) -> Vec<Value> 
         content,
         ..TraceOptions::default()
     };
-    let session = start(&path, options, strop_host::cap::mint_host_caps().clock).unwrap();
+    let session = start(&path, options, &strop_host::cap::mint_host_caps()).unwrap();
     let mut buffer = Buffer::from_text("hello");
     buffer.set_trace_sink(strop_host::trace::global_events());
     let id = serde_json::to_value(buffer.trace_id()).unwrap();

@@ -100,7 +100,7 @@ impl Editor {
         }
         if glue.partial_coverage
             || glue.picker.streaming
-            || glue.rank_pending.is_some()
+            || glue.ranker.pending()
             || glue.picker.error.is_some()
         {
             self.world.message =
@@ -110,7 +110,7 @@ impl Editor {
         // 0063 §4: the replaceable target must be exactly one
         // identifiable positive atom — an ambiguous query is a valid
         // search but an explicit refusal here, never a first-match.
-        let target = glue.query.as_ref().and_then(|query| {
+        let target = glue.field_query.parsed().and_then(|query| {
             strop_picker::query::ContentPlan::compile(query)
                 .ok()
                 .flatten()
@@ -140,7 +140,7 @@ impl Editor {
         let scope = context.scope.clone();
         let catalog = glue.picker.items.clone();
         let workset = glue.picker.workset_snapshot();
-        let replacement: Arc<str> = glue.picker.replace_input.text().into();
+        let replacement: Arc<str> = glue.picker.inputs.replace.text().into();
         let snapshots: Vec<_> = self
             .world
             .docs

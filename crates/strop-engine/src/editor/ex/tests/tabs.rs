@@ -41,13 +41,13 @@ fn tab_split_shows_this_buffer_alone_with_its_cursor() {
     let mut e = editor("one\ntwo\nthree\n");
     e.feed_text(":vs<cr>jj:tab split<cr>");
     assert_eq!(count(&e), 2);
-    assert_eq!(e.world.panes.len(), 1);
+    assert_eq!(e.world.windows.panes.len(), 1);
     assert_eq!(e.buf().line_of(e.head()), 2, "the cursor came along");
     assert_eq!(e.world.docs.len(), 1, "the same buffer");
     // the zoom loop: `:q` closes the tab page and the split is back
     e.feed_text(":q<cr>");
     assert_eq!(count(&e), 1);
-    assert_eq!(e.world.panes.len(), 2);
+    assert_eq!(e.world.windows.panes.len(), 2);
     assert_eq!(e.world.docs.len(), 1);
     e.feed_text(":tab sp<cr>:tab new<cr>");
     assert_eq!(count(&e), 3);
@@ -115,7 +115,7 @@ fn tabonly_keeps_this_tab_page_and_its_splits() {
     let mut e = tabs(3);
     e.feed_text(":vs<cr>:tabo!<cr>");
     assert_eq!(order(&e), ["t3"]);
-    assert_eq!(e.world.panes.len(), 2);
+    assert_eq!(e.world.windows.panes.len(), 2);
     e.feed_text(":tabo 2<cr>");
     assert_eq!(e.message(), "trailing characters: 2");
 }

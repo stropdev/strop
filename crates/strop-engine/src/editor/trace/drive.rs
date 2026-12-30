@@ -136,10 +136,10 @@ impl Editor {
             .collect();
         serde_json::json!({
             "documents": documents,
-            "panes": self.world.panes,
+            "panes": self.world.windows.panes,
             "mru": self.world.mru,
-            "active": self.world.active_pane,
-            "tabs": self.world.tabs,
+            "active": self.world.windows.active_pane,
+            "tabs": self.world.windows.tabs,
             "mode": self.world.mode.chip(),
             "theme": self.theme().name(),
             "quit": self.world.should_quit,

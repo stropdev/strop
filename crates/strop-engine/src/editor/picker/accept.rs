@@ -94,7 +94,7 @@ pub(super) fn remote_host(editor: &mut Editor, target: Option<RemoteLocation>) {
     let Some(glue) = editor.picker.active.as_ref() else {
         return;
     };
-    let text = glue.picker.input.text().trim();
+    let text = glue.picker.inputs.search.text().trim();
     let aimed_at_row = glue
         .picker
         .current()
@@ -104,7 +104,7 @@ pub(super) fn remote_host(editor: &mut Editor, target: Option<RemoteLocation>) {
     editor.open_remote_address();
     if let Some(draft) = draft.filter(|draft| !draft.is_empty()) {
         if let Some(glue) = editor.picker.active.as_mut() {
-            glue.picker.paste(&draft);
+            glue.picker.inputs.paste(&draft);
         }
     }
 }
@@ -123,7 +123,7 @@ pub(super) fn choice(editor: &mut Editor, payload: Option<Payload>) {
             editor.apply_theme(id);
         }
         (Kind::TabSize, Some(Payload::IndentChoice(choice))) => {
-            let draft = glue.picker.input.text().trim().to_string();
+            let draft = glue.picker.inputs.search.text().trim().to_string();
             let Some(document) = glue.indent_target else {
                 editor.world.message =
                     "indentation selector lost its source — reopen :tab-size".into();
@@ -133,7 +133,7 @@ pub(super) fn choice(editor: &mut Editor, payload: Option<Payload>) {
             editor.accept_indent_choice(document, choice, &draft);
         }
         (Kind::Branches, Some(Payload::Branch(choice))) => {
-            let typed = glue.picker.input.text().trim().to_string();
+            let typed = glue.picker.inputs.search.text().trim().to_string();
             editor.close_picker();
             editor.accept_branch(choice, &typed);
         }

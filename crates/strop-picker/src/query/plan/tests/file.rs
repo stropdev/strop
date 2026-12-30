@@ -59,13 +59,13 @@ fn path_scopes_default_to_smart_case_and_honor_overrides() {
 #[test]
 fn fuzzy_path_scope_matches_parent_components_without_reinterpreting_path() {
     let (query, fuzzy) = plan("fpath:modules/jweb/ parser");
-    assert_eq!(query.fuzzy_paths, ["modules/jweb/"]);
+    assert_eq!(query.fuzzy_paths.kept, ["modules/jweb/"]);
     assert!(fuzzy.allows("src/modules/jweb/Parser.java"));
     assert!(fuzzy.allows("modules/legacy/jweb/parser.java"));
     assert!(!fuzzy.allows("src/modules/other/parser.java"));
     assert!(!fuzzy.is_unfiltered());
     let (query, literal) = plan("path:modules/jweb/ parser");
-    assert!(query.fuzzy_paths.is_empty());
+    assert!(query.fuzzy_paths.kept.is_empty());
     assert!(literal.allows("src/modules/jweb/Parser.java"));
     assert!(!literal.allows("src/modules/other/Parser.java"));
     let (_, excluded) = plan("-fpath:modules/jweb/ parser");

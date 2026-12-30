@@ -39,7 +39,7 @@ impl Picker {
 
     pub fn default_non_file(&self) -> bool {
         self.kind == crate::Kind::Files
-            && self.input.text().is_empty()
+            && self.inputs.search.text().is_empty()
             && !self.selection_moved
             && self.open.after_close.is_none()
             && self

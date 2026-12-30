@@ -280,7 +280,7 @@ fn plant(editor: &mut Editor, ids: &[DocumentId; 2], holders: &Holders) {
     if let Some((slot, at)) = holders.insert {
         editor.editing.places.last_insert_pos = Some((ids[slot], linepos(editor, slot, at)));
     }
-    let pane = &mut editor.world.panes[0];
+    let pane = &mut editor.world.windows.panes[0];
     pane.jumps.entries.clear();
     for &(slot, caret, anchor, top, (extra_anchor, extra_head)) in &holders.jumps {
         let hscroll = pane
@@ -374,7 +374,7 @@ fn observe(editor: &Editor, ids: &[DocumentId; 2], texts: &[String; 2]) -> Holde
             let slot = slot_of(id);
             (slot, place(slot, at))
         });
-    let jumps = editor.world.panes[0]
+    let jumps = editor.world.windows.panes[0]
         .jumps
         .entries
         .iter()

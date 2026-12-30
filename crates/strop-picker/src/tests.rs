@@ -24,7 +24,7 @@ fn filter_and_rank() {
     ];
     let mut p = Picker::new(Kind::Files, items, false);
     for c in "render".chars() {
-        p.push_char(c);
+        p.inputs.search.insert_char(c);
     }
     p.install_ranking(rank::rank(&p.filter_request(), || false).unwrap().unwrap());
     assert_eq!(p.rows.len(), 1);
@@ -45,7 +45,7 @@ fn ranking_defaults_to_smart_case_and_sensitive_restores_exact_case() {
             vec![item("src/MixedCase.rs"), item("src/mixedcase.rs")],
             false,
         );
-        picker.paste(needle);
+        picker.inputs.paste(needle);
         picker.install_ranking(
             rank::rank(&picker.filter_request(), || false)
                 .unwrap()
@@ -58,15 +58,15 @@ fn ranking_defaults_to_smart_case_and_sensitive_restores_exact_case() {
         vec![item("src/MixedCase.rs"), item("src/mixedcase.rs")],
         false,
     );
-    picker.paste("MIXEDCASE");
-    picker.rank_mode = rank::MatchMode::Fuzzy(query::CaseMode::Sensitive);
+    picker.inputs.paste("MIXEDCASE");
+    picker.rank.mode = rank::MatchMode::Fuzzy(query::CaseMode::Sensitive);
     picker.install_ranking(
         rank::rank(&picker.filter_request(), || false)
             .unwrap()
             .unwrap(),
     );
     assert!(picker.rows.is_empty());
-    picker.rank_query = Some("MixedCase".into());
+    picker.rank.needle_override = Some("MixedCase".into());
     picker.install_ranking(
         rank::rank(&picker.filter_request(), || false)
             .unwrap()
@@ -80,8 +80,8 @@ fn ranking_defaults_to_smart_case_and_sensitive_restores_exact_case() {
         vec![item("src/MixedCase.rs"), item("src/mixedcase.rs")],
         false,
     );
-    picker.rank_query = Some("MIXEDCASE".into());
-    picker.rank_mode = rank::MatchMode::Exact(
+    picker.rank.needle_override = Some("MIXEDCASE".into());
+    picker.rank.mode = rank::MatchMode::Exact(
         std::sync::Arc::new(query::ContentExpr::Literal("MIXEDCASE".into())),
         query::CaseMode::Ignore,
     );
@@ -91,7 +91,7 @@ fn ranking_defaults_to_smart_case_and_sensitive_restores_exact_case() {
             .unwrap(),
     );
     assert_eq!(picker.rows.len(), 2);
-    picker.rank_mode = rank::MatchMode::Exact(
+    picker.rank.mode = rank::MatchMode::Exact(
         std::sync::Arc::new(query::ContentExpr::Literal("MIXEDCASE".into())),
         query::CaseMode::Sensitive,
     );
@@ -125,7 +125,7 @@ fn pinned_tail_survives_filtering_below_real_matches() {
     let mut p = Picker::new(Kind::RemoteHosts, items, false);
     p.pinned_tail = 1;
     for c in "ewosd".chars() {
-        p.push_char(c);
+        p.inputs.search.insert_char(c);
     }
     p.install_ranking(rank::rank(&p.filter_request(), || false).unwrap().unwrap());
     assert_eq!(p.rows.len(), 1, "the pinned row survives a dead query");
@@ -150,7 +150,7 @@ fn pinned_tail_survives_filtering_below_real_matches() {
     );
     p.pinned_tail = 1;
     for c in "prtdv".chars() {
-        p.push_char(c);
+        p.inputs.search.insert_char(c);
     }
     p.install_ranking(rank::rank(&p.filter_request(), || false).unwrap().unwrap());
     assert_eq!(p.rows.len(), 2);
@@ -182,7 +182,7 @@ fn pinned_head_ranks_first_above_matches_and_tail() {
         false,
     );
     p.pinned_tail = 1;
-    p.paste("build.example");
+    p.inputs.paste("build.example");
     let target = strop_core::workspace::RemoteLocation::parse("ssh://build.example/").unwrap();
     p.set_pinned_head(Some(Item {
         badge: None,
@@ -323,7 +323,7 @@ fn regex_query_never_hides_rg_rows() {
         false,
     );
     for c in "foo|bar".chars() {
-        p.push_char(c);
+        p.inputs.search.insert_char(c);
     }
     p.install_ranking(rank::rank(&p.filter_request(), || false).unwrap().unwrap());
     assert_eq!(p.rows.len(), 3);
@@ -354,7 +354,7 @@ fn rerank(picker: &mut Picker) {
 #[test]
 fn the_bar_rests_on_the_top_row_while_a_typed_query_meets_a_streaming_catalog() {
     let mut picker = Picker::new(Kind::Files, vec![], true);
-    picker.paste("Makefile");
+    picker.inputs.paste("Makefile");
     let batches = [
         vec![
             file("Documentation/Makefile"),
@@ -379,7 +379,7 @@ fn a_moved_bar_follows_its_file_until_the_query_changes() {
         vec![file("Documentation/Makefile"), file("arch/Makefile")],
         true,
     );
-    picker.paste("Makefile");
+    picker.inputs.paste("Makefile");
     rerank(&mut picker);
     picker.move_by(1);
     let chosen = picker.current().unwrap().text.clone();
@@ -388,9 +388,9 @@ fn a_moved_bar_follows_its_file_until_the_query_changes() {
     assert_eq!(picker.current().unwrap().text, chosen);
     assert_ne!(picker.selected, 0);
     // a new query is a new question: the bar returns to the top
-    picker.push_char('x');
+    picker.inputs.search.insert_char('x');
     picker.clear_results();
-    picker.pop_char();
+    picker.inputs.search.backspace();
     rerank(&mut picker);
     assert_eq!(picker.selected, 0);
     assert_eq!(picker.current().unwrap().text, "Makefile");
@@ -413,7 +413,7 @@ fn the_resting_row_applies_to_the_empty_query_only() {
     picker.resting_row = 1;
     rerank(&mut picker);
     assert_eq!(picker.current().unwrap().text, "before.rs");
-    picker.paste("older");
+    picker.inputs.paste("older");
     picker.clear_results();
     rerank(&mut picker);
     assert_eq!(picker.current().unwrap().text, "older.rs");

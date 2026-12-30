@@ -175,7 +175,7 @@ mod tests {
     ) {
         let query = crate::picker::testing::parse_search(text);
         let worker =
-            crate::picker::worker::SourceWorker::new(crate::cap::mint_host_caps().clock).unwrap();
+            crate::picker::worker::SourceWorker::new(&crate::cap::mint_host_caps()).unwrap();
         let request = worker.search(
             std::sync::Arc::new(query),
             strop_picker::SelectionPolicy {
@@ -205,7 +205,7 @@ mod tests {
         .unwrap();
         let (tx, rx) = channel();
         let worker =
-            crate::picker::worker::SourceWorker::new(crate::cap::mint_host_caps().clock).unwrap();
+            crate::picker::worker::SourceWorker::new(&crate::cap::mint_host_caps()).unwrap();
         let _request = worker.search(
             std::sync::Arc::new(crate::picker::testing::parse_search("needle")),
             strop_picker::SelectionPolicy {

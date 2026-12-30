@@ -3,6 +3,7 @@
 mod capture;
 mod pin;
 mod run;
+use crate::cap::Programs;
 pub use capture::{
     capture, capture_with, stream_with, CaptureError, CapturePolicy, CommandOutput, StdinPolicy,
     StreamError, StreamOutput, StreamPolicy,
@@ -20,14 +21,19 @@ use strop_core::worker::{CancelToken, Failure, FailureKind};
 
 /// Build a piped `ssh(1)` command running `argv` in `cwd` over `host`'s
 /// multiplexed control socket.
-pub fn ssh_command(host: &ExecHost, argv: &[&OsStr], cwd: Option<&Path>) -> Command {
-    let mut command = Command::new("ssh");
+pub fn ssh_command(
+    programs: &Programs,
+    host: &ExecHost,
+    argv: &[&OsStr],
+    cwd: Option<&Path>,
+) -> std::io::Result<Command> {
+    let mut command = programs.command("ssh")?;
     command
         .args(host.channel_argv(false, argv, cwd))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    command
+    Ok(command)
 }
 
 #[derive(Default)]

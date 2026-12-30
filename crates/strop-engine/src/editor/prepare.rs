@@ -84,6 +84,7 @@ impl Editor {
             self.refresh_hunks();
             let placed = self
                 .world
+                .windows
                 .tabs
                 .layout
                 .place(super::tabs::pane_area(self, geometry));
@@ -94,6 +95,7 @@ impl Editor {
             // back as pure cache hits.
             let panes: Vec<PreparedPane> = self
                 .world
+                .windows
                 .panes
                 .iter()
                 .enumerate()
@@ -114,7 +116,7 @@ impl Editor {
                         view_top: pane.view_top,
                         view_top_subrow: pane.view_top_subrow,
                         hscroll: pane.hscroll,
-                        overlays: index == self.world.active_pane,
+                        overlays: index == self.world.windows.active_pane,
                         bounds: WindowBounds::Complete, // refreshed below
                     }
                 })
@@ -127,7 +129,7 @@ impl Editor {
             self.view.prepared = PreparedView {
                 generation: self.view.view_generation,
                 geometry,
-                active_pane: self.world.active_pane,
+                active_pane: self.world.windows.active_pane,
                 panes,
                 dividers: placed.dividers,
                 picker,
@@ -165,7 +167,7 @@ impl Editor {
             .docs
             .get(doc)
             .is_some_and(|document| document.directory_metadata_ref().is_some())
-            || (self.world.panes.len() == 1 && self.shell_output_meta(doc).is_some());
+            || (self.world.windows.panes.len() == 1 && self.shell_output_meta(doc).is_some());
         if has_head && rect.width > 0 && rect.height > 0 {
             CellRect {
                 y: rect.y.saturating_add(1),
@@ -185,7 +187,7 @@ impl Editor {
     fn adjust_active_viewport(&mut self, rects: &[CellRect]) -> bool {
         let mut settled = true;
         for (index, rect) in rects.iter().enumerate() {
-            let pane_doc = self.world.panes[index].doc;
+            let pane_doc = self.world.windows.panes[index].doc;
             let content = self.pane_content_rect(pane_doc, *rect);
             // Every pane shares document revisions, but only the active
             // pane's cursor drives scrolling. Clamp inactive origins too:
@@ -194,14 +196,14 @@ impl Editor {
             if content.height != 0 {
                 if let Some(document) = self.world.docs.get(pane_doc) {
                     let content_rows = document.buf().last_content_line().saturating_add(1);
-                    self.world.panes[index].view_top = strop_kernel::viewport::clamp_top(
-                        self.world.panes[index].view_top,
+                    self.world.windows.panes[index].view_top = strop_kernel::viewport::clamp_top(
+                        self.world.windows.panes[index].view_top,
                         usize::from(content.height),
                         content_rows,
                     );
                 }
             }
-            if index != self.world.active_pane {
+            if index != self.world.windows.active_pane {
                 continue;
             }
             let h = usize::from(content.height);
@@ -415,17 +417,17 @@ impl Editor {
     fn view_stamp(&self, geometry: ViewGeometry) -> u64 {
         let mut stamp = std::collections::hash_map::DefaultHasher::new();
         (geometry.columns, geometry.rows).hash(&mut stamp);
-        self.world.panes.len().hash(&mut stamp);
-        self.world.tabs.layout.hash(&mut stamp);
-        (self.world.tabs.count(), super::tabs::current(self)).hash(&mut stamp);
-        self.world.active_pane.hash(&mut stamp);
+        self.world.windows.panes.len().hash(&mut stamp);
+        self.world.windows.tabs.layout.hash(&mut stamp);
+        (self.world.windows.tabs.count(), super::tabs::current(self)).hash(&mut stamp);
+        self.world.windows.active_pane.hash(&mut stamp);
         self.world.focus_epoch.hash(&mut stamp);
         usize::from(matches!(self.world.mode, Mode::Insert)).hash(&mut stamp);
         self.world.config.tab_size.hash(&mut stamp);
         self.world.config.wrap.hash(&mut stamp);
         self.world.config.linebreak.hash(&mut stamp);
         self.world.config.breakindent.hash(&mut stamp);
-        for pane in &self.world.panes {
+        for pane in &self.world.windows.panes {
             (pane.doc.index(), pane.doc.generation()).hash(&mut stamp);
             let document = self.world.docs.get(pane.doc);
             document
@@ -452,8 +454,8 @@ impl Editor {
                 (
                     glue.id,
                     glue.picker.kind.title(),
-                    glue.picker.replacement_visible,
-                    glue.picker.input.text().is_empty(),
+                    glue.picker.inputs.replacement_visible,
+                    glue.picker.inputs.search.text().is_empty(),
                     glue.picker.selected,
                     glue.picker.items.len(),
                     glue.picker.items.revision(),

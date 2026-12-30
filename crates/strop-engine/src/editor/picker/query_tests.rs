@@ -95,8 +95,8 @@ fn dirty_source_search_and_cancelled_replace_preserve_working_context() {
     );
     editor.feed(Key::Esc);
     let picker = &editor.picker.active.as_ref().unwrap().picker;
-    assert_eq!(picker.input.text(), "text:unsaved");
-    assert_eq!(picker.replace_input.text(), "changed");
+    assert_eq!(picker.inputs.search.text(), "text:unsaved");
+    assert_eq!(picker.inputs.replace.text(), "changed");
     assert_eq!(std::fs::read_to_string(&path).unwrap(), "disk old\n");
 }
 
@@ -162,7 +162,8 @@ fn a_source_warning_keeps_results_acceptable() {
         .as_mut()
         .unwrap()
         .picker
-        .input
+        .inputs
+        .search
         .set_text("needle");
     editor
         .picker_query_eval(strop_picker::Kind::Search)
@@ -248,15 +249,18 @@ fn qualifier_edits_do_not_clear_ranked_results() {
         facts: Default::default(),
     }]);
     // a parsed qualifier query: raw input differs from the rank needle
-    glue.picker.input.set_text("language:rust");
-    glue.picker.rank_query = Some(String::new());
+    glue.picker.inputs.search.set_text("language:rust");
+    glue.picker.rank.needle_override = Some(String::new());
     let ranking = strop_picker::rank::rank(&glue.picker.filter_request(), || false)
         .unwrap()
         .unwrap();
     assert!(glue.picker.install_ranking(ranking));
-    glue.ranked_query = Some(String::new());
+    glue.ranker.ranked(String::new());
     // typing another qualifier leaves the needle unchanged
-    glue.picker.input.set_text("language:rust path:src/");
+    glue.picker
+        .inputs
+        .search
+        .set_text("language:rust path:src/");
     editor.request_picker_ranking();
     let glue = editor.picker.active.as_ref().unwrap();
     assert_eq!(
@@ -285,8 +289,12 @@ fn boolean_queries_search_through_the_engine_surface() {
         picker.items.iter().map(|i| &i.text).collect::<Vec<_>>()
     );
     let glue = editor.picker.active.as_ref().unwrap();
-    assert!(glue.query.as_ref().unwrap().boolean.is_some());
-    assert_eq!(glue.status_row, "", "a default search draws no status row");
+    assert!(glue.field_query.parsed().unwrap().boolean.is_some());
+    assert_eq!(
+        glue.field_query.status_row(),
+        "",
+        "a default search draws no status row"
+    );
 }
 
 #[test]

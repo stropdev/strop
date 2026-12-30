@@ -19,7 +19,7 @@ pub mod suggest;
 pub use facts::{ItemFacts, RowFacts, SymbolRow};
 pub use highlight::{HighlightSpan, Role};
 pub use modes::SearchModes;
-pub use parser::{CaseMode, ContentExpr, QueryDiagnostic, QueryState, SearchQuery};
+pub use parser::{CaseMode, ContentExpr, Facet, QueryDiagnostic, QueryState, SearchQuery};
 pub use plan::{
     Admission, ContentPlan, ContinuingTerm, Evidence, FileSelectionPlan, ReplacementTarget,
 };

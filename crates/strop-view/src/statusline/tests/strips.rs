@@ -4,15 +4,18 @@
 use super::{editor, render, tokens, Rect, Terminal, TestBackend};
 use ratatui::style::Modifier;
 use strop_engine::editor::paint_view::bottom_row;
-use strop_engine::view::{BottomRow, Chip, ChipTone, StatusLine};
+use strop_engine::view::{BottomRow, Chip, ChipTone, GitReadout, StatusLine};
 
 fn ledger() -> StatusLine {
     let e = editor("", Some("/w/src/ledger.rs"));
     let BottomRow::Status(mut status) = bottom_row(&e).unwrap() else {
         panic!("expected file")
     };
-    status.git_context = "main".into();
-    status.worktree_dirty = true;
+    status.git = GitReadout::Branch {
+        name: "main".into(),
+        worktree_dirty: true,
+        staged: false,
+    };
     status.scope = Some((vec!["impl Ledger".into(), "push".into()], 18));
     status.lines = 42;
     status.line = 18;

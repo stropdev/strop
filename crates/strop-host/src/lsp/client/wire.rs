@@ -1,5 +1,6 @@
 //! Request plumbing shared by the launcher: response shapes and the
 //! locations family. Every path ends in a terminal event.
+use crate::cap::LocalFs;
 use async_lsp::lsp_types::{self as lt, TextDocumentPositionParams};
 use std::path::PathBuf;
 use strop_core::id::LineIndex;
@@ -192,8 +193,8 @@ const SOURCE_BYTES: u64 = 1024 * 1024;
 /// The line each location points at, for the list's rows. Local files
 /// only, each read once, within the bounds above; anything else yields
 /// an empty entry and the row shows its place without text.
-fn source_lines(items: &[ServerLocation]) -> Vec<String> {
-    let mut files: Vec<(&std::path::Path, Option<String>)> = Vec::new();
+fn source_lines(files: LocalFs, items: &[ServerLocation]) -> Vec<String> {
+    let mut texts: Vec<(&std::path::Path, Option<String>)> = Vec::new();
     items
         .iter()
         .map(|location| {
@@ -201,19 +202,20 @@ fn source_lines(items: &[ServerLocation]) -> Vec<String> {
                 return String::new();
             }
             let path = location.doc.path.as_path();
-            let known = files.iter().position(|(seen, _)| *seen == path);
+            let known = texts.iter().position(|(seen, _)| *seen == path);
             let index = match known {
                 Some(index) => index,
-                None if files.len() == SOURCE_FILES => return String::new(),
+                None if texts.len() == SOURCE_FILES => return String::new(),
                 None => {
-                    let small = std::fs::metadata(path)
+                    let small = files
+                        .metadata(path)
                         .is_ok_and(|metadata| metadata.is_file() && metadata.len() <= SOURCE_BYTES);
-                    let text = small.then(|| std::fs::read_to_string(path).ok()).flatten();
-                    files.push((path, text));
-                    files.len() - 1
+                    let text = small.then(|| files.read_to_string(path).ok()).flatten();
+                    texts.push((path, text));
+                    texts.len() - 1
                 }
             };
-            files[index]
+            texts[index]
                 .1
                 .as_deref()
                 .and_then(|text| text.lines().nth(location.position.line.get()))
@@ -328,7 +330,7 @@ pub(super) async fn request_locations(
                     },
                 );
             } else {
-                let sources = source_lines(&items);
+                let sources = source_lines(env.files, &items);
                 strop_core::shutdown::send_or_shutdown(
                     &env.tx,
                     LspEvent::Locations {

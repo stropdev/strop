@@ -192,8 +192,13 @@ impl Editor {
             self.remember_place(true);
             let doc = self.world.docs.get(id).filter(|_| restore);
             // current() above requires a live active pane; cancellation cannot remove it.
-            debug_assert!(self.world.active_pane < self.world.panes.len());
-            if let Some(pane) = self.world.panes.get_mut(self.world.active_pane) {
+            debug_assert!(self.world.windows.active_pane < self.world.windows.panes.len());
+            if let Some(pane) = self
+                .world
+                .windows
+                .panes
+                .get_mut(self.world.windows.active_pane)
+            {
                 pane.bind(id, doc);
             }
             self.clamp_cursor();

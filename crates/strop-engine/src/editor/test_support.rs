@@ -172,7 +172,7 @@ impl Editor {
     }
 
     pub fn seam_pane_count(&self) -> usize {
-        self.world.panes.len()
+        self.world.windows.panes.len()
     }
 
     pub fn seam_document_texts(&self) -> Vec<String> {
@@ -187,6 +187,7 @@ impl Editor {
     pub fn seam_split_on_first_doc(&mut self) {
         let first = self.first_doc();
         self.world
+            .windows
             .panes
             .push(Pane::fresh(first, Default::default()));
     }

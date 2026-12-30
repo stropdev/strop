@@ -1,4 +1,4 @@
-# tauten 2.2 (v2.2.0) workspace configuration (#1186, #1197).
+# tauten 2.3 (v2.3.0) workspace configuration (#1186, #1197).
 # Compiler-backed MIR/HIR effect budgets, selective intra-crate component
 # boundaries (#239), compiler-native structural health & complexity budgets
 # (#240), FFI/protocol checks, and transitive persisted ADT schema locking
@@ -179,6 +179,12 @@ allowed_deps = [
 match = ["strop_host"]
 effects = ["fs.read", "fs.write", "clock", "env", "process", "unsafe", "ffi"]
 
+# The file capability itself: the one module that calls `std::fs` by path.
+[components.strop_host_files]
+match = ["strop_host::cap::files"]
+effects = ["fs.read", "fs.write", "process"]
+strict_ambient = false
+
 [components.strop_remote]
 match = ["strop_remote"]
 effects = ["fs.read", "fs.write", "clock", "env", "process", "unsafe", "ffi"]
@@ -197,7 +203,7 @@ effects = ["fs.read", "fs.write", "clock", "env", "process", "unsafe"]
 
 [components.strop_dev]
 match = ["strop_dev"]
-effects = ["fs.read", "fs.write", "clock", "env", "unsafe"]
+effects = ["fs.read", "fs.write", "clock", "env", "process", "unsafe"]
 
 [protocol]
 deny_join_handle_drop = true
@@ -206,10 +212,9 @@ deny_extern_c_unwind = true
 
 [startup]
 enabled = true
-# New I/O outside `#[tauten::startup]` takes a `tauten::cap::*` handle; the
-# ambient sites that predate this may only shrink (#1198).
+# Clocks, files, processes and the environment come from `HostCaps`, minted in
+# `#[tauten::startup]`. No ambient site is left, so there is no ratchet (#1198).
 strict_ambient = true
-ratchet_file = "tauten-startup-ratchet.toml"
 deny_test_mocks_in_prod = true
 # Startup entry points are discovered directly from source `#[tauten::startup]` (tauten#236).
 

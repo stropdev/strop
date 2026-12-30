@@ -324,6 +324,7 @@ fn retire_snapshots(shared: &Shared, retired: &mut Vec<Rope>) {
 #[derive(Clone)]
 pub(crate) struct WireEnv {
     pub(crate) id: ServerId,
+    pub(crate) files: crate::cap::LocalFs,
     pub(crate) name: String,
     pub(crate) hint: String,
     pub(crate) socket: ServerSocket,

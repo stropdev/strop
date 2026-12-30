@@ -254,8 +254,9 @@ impl Client {
         workspace: Workspace,
         tx: impl Into<Events>,
         command: std::process::Command,
+        files: crate::cap::LocalFs,
     ) -> Result<Self, SpawnError> {
-        Self::spawn_checked(spec, workspace, tx, command, || Ok(()))
+        Self::spawn_checked(spec, workspace, tx, command, files, || Ok(()))
     }
 
     /// Run a native authority check on the process thread, immediately
@@ -266,6 +267,7 @@ impl Client {
         workspace: Workspace,
         tx: impl Into<Events>,
         command: std::process::Command,
+        files: crate::cap::LocalFs,
         check: impl FnOnce() -> std::io::Result<()> + Send + 'static,
     ) -> Result<Self, SpawnError> {
         let tx = tx.into();
@@ -340,6 +342,7 @@ impl Client {
         let tasks = Arc::new(super::TaskSupervisor::new());
         let env = WireEnv {
             id,
+            files,
             name: name.clone(),
             hint: hint.clone(),
             socket: socket.clone(),

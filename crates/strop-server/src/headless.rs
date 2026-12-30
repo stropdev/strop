@@ -182,7 +182,7 @@ mod script_tests {
             data_home: Some(cwd.join("data")),
             ..Default::default()
         });
-        editor.set_remote_port(strop_remote::RemoteClient::new(None).into_port());
+        editor.set_remote_port(strop_remote::RemoteClient::new(None, &caps).into_port());
         let mut editor = super::driver::replace_buffer(editor, "replacement\n").unwrap();
         editor.feed_text(":cd ~<cr>");
         assert_eq!(editor.message(), "no home directory");

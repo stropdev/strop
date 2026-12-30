@@ -3,7 +3,7 @@
 
 use strop_core::layout::printable_text;
 
-use crate::view::{Chip, ChipTone, StatusLine};
+use crate::view::{Chip, ChipTone, GitReadout, StatusLine};
 
 use super::super::{Editor, LspPhase, Mode, Surface};
 
@@ -25,13 +25,20 @@ pub(super) fn status_line(editor: &Editor) -> StatusLine {
         .remote_endpoint()
         .map(|endpoint| format!("ssh:{}", endpoint.host()))
         .unwrap_or_default();
-    let git_context = match commit {
-        Some(sha) => format!("@{}", sha.get(..8).unwrap_or(sha)),
-        None if namespace.is_empty() => editor
-            .git()
-            .and_then(|git| git.head_branch.clone())
-            .unwrap_or_default(),
-        None => String::new(),
+    let git = match commit {
+        Some(sha) => GitReadout::Commit(printable(format!("@{}", sha.get(..8).unwrap_or(sha)))),
+        None => GitReadout::Branch {
+            name: printable(if namespace.is_empty() {
+                editor
+                    .git()
+                    .and_then(|git| git.head_branch.clone())
+                    .unwrap_or_default()
+            } else {
+                String::new()
+            }),
+            worktree_dirty: !editor.hunks().is_empty() || editor.hunks_untracked(),
+            staged: !editor.staged_hunks().is_empty(),
+        },
     };
     let indent = editor.indentation_at(editor.current(), editor.head());
     let config = editor.config();
@@ -51,11 +58,8 @@ pub(super) fn status_line(editor: &Editor) -> StatusLine {
     StatusLine {
         mode_chip: chip(editor),
         rec: printable(rec),
-        git_context: printable(git_context),
+        git,
         namespace: printable(namespace),
-        worktree_dirty: commit.is_none()
-            && (!editor.hunks().is_empty() || editor.hunks_untracked()),
-        staged_mark: commit.is_none() && !editor.staged_hunks().is_empty(),
         dir: printable(dir),
         name: printable(name),
         dirty: buf.is_dirty() || editor.collection_unsaved(editor.current()),
@@ -100,7 +104,7 @@ pub fn chip(editor: &Editor) -> Chip {
     let (label, tone) = if let Some(glue) = editor.picker() {
         (
             picker_label(glue.picker.kind),
-            typing(glue.picker.input_normal()),
+            typing(glue.picker.inputs.normal()),
         )
     } else if let Some(sigil) = editor.cmdline_sigil() {
         if sigil == ':' && editor.cmdline_is_filter() {

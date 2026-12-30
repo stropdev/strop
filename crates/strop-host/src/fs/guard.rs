@@ -1,5 +1,6 @@
 //! Descriptor-pinned parents and deterministic cooperative name locks.
 //! Final checks do not promise CAS against nonparticipating namespace writers.
+use crate::cap::LocalFs;
 use crate::fs::{failure, io_failure, observation};
 use sha2::{Digest, Sha256};
 use std::ffi::OsString;
@@ -61,7 +62,7 @@ pub(crate) use strop_core::fs::is_protocol_path as reserved;
 
 /// Resolve existing ancestors but never follow the final entry. A missing suffix
 /// is retained for a reviewed creation chain, not created by this function.
-pub(crate) fn resolve(path: &Path) -> Result<PathBuf, FsFailure> {
+pub(crate) fn resolve(files: LocalFs, path: &Path) -> Result<PathBuf, FsFailure> {
     if !path.is_absolute() || path.as_os_str().as_encoded_bytes().contains(&0) || reserved(path) {
         return Err(failure(
             FsFailureKind::InvalidPath,
@@ -82,7 +83,7 @@ pub(crate) fn resolve(path: &Path) -> Result<PathBuf, FsFailure> {
         .to_path_buf();
     let mut missing = vec![name.to_owned()];
     let base = loop {
-        match std::fs::canonicalize(&ancestor) {
+        match files.canonicalize(&ancestor) {
             Ok(base) => break base,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
                 let leaf = ancestor.file_name().ok_or_else(|| {
@@ -122,12 +123,13 @@ pub(crate) fn resolve(path: &Path) -> Result<PathBuf, FsFailure> {
 }
 
 pub(crate) struct Parent {
+    pub files: LocalFs,
     pub path: PathBuf,
     pub file: File,
     pub identity: ObjectId,
 }
 impl Parent {
-    pub(crate) fn open(path: &Path) -> Result<Self, FsFailure> {
+    pub(crate) fn open(files: LocalFs, path: &Path) -> Result<Self, FsFailure> {
         use rustix::fs::{Mode, OFlags};
         let file = rustix::fs::open(
             path,
@@ -150,6 +152,7 @@ impl Parent {
             ));
         }
         let parent = Self {
+            files,
             path: path.to_path_buf(),
             file,
             identity,
@@ -158,8 +161,12 @@ impl Parent {
         Ok(parent)
     }
     pub(crate) fn revalidate(&self) -> Result<(), FsFailure> {
-        let current =
-            observation::metadata(&std::fs::symlink_metadata(&self.path).map_err(io_failure)?);
+        let current = observation::metadata(
+            &self
+                .files
+                .symlink_metadata(&self.path)
+                .map_err(io_failure)?,
+        );
         if current.kind != EntryKind::Directory || current.identity != Some(self.identity) {
             return Err(failure(
                 FsFailureKind::Conflict,
@@ -169,7 +176,7 @@ impl Parent {
         Ok(())
     }
     pub(crate) fn exact_existing_name(&self, name: &std::ffi::OsStr) -> Result<(), FsFailure> {
-        for entry in std::fs::read_dir(&self.path).map_err(io_failure)? {
+        for entry in self.files.read_dir(&self.path).map_err(io_failure)? {
             if entry.map_err(io_failure)?.file_name() == name {
                 return Ok(());
             }
@@ -182,6 +189,7 @@ impl Parent {
 }
 
 pub(crate) struct NameLock {
+    files: LocalFs,
     file: File,
     directory: File,
     parent: PathBuf,
@@ -199,6 +207,7 @@ impl NameLock {
         let (file, identity) = open_lock(parent, std::ffi::OsStr::new(&lock_name), true)?;
         let directory = parent.file.try_clone().map_err(io_failure)?;
         let lock = Self {
+            files: parent.files,
             file,
             directory,
             parent: parent.path.clone(),
@@ -233,7 +242,10 @@ impl NameLock {
     }
     pub(crate) fn revalidate(&self) -> Result<(), FsFailure> {
         let current = observation::metadata(
-            &std::fs::symlink_metadata(self.parent.join(&self.name)).map_err(io_failure)?,
+            &self
+                .files
+                .symlink_metadata(self.parent.join(&self.name))
+                .map_err(io_failure)?,
         );
         let held = observation::metadata(&self.file.metadata().map_err(io_failure)?);
         if current.identity != Some(self.identity)

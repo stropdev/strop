@@ -35,10 +35,11 @@ fn launch(arguments: Vec<OsString>, caps: &HostCaps) -> Result<(), Box<dyn Error
     let options = cli::parse(arguments.clone(), caps.env.log.clone())?;
     match &options.command {
         cli::Command::ReplayFull { trace } => {
-            return strop_server::run_full(trace, &mut io::stdout().lock()).map_err(Into::into);
+            return strop_server::run_full(caps.files, trace, &mut io::stdout().lock())
+                .map_err(Into::into);
         }
         cli::Command::ExportMetadata { trace } => {
-            let source = io::BufReader::new(std::fs::File::open(trace)?);
+            let source = io::BufReader::new(caps.files.open(trace)?);
             recording::metadata(source, &mut io::stdout().lock())?;
             return Ok(());
         }
@@ -72,24 +73,24 @@ fn execute(
         cli::Command::Version => println!("strop {}", env!("CARGO_PKG_VERSION")),
         cli::Command::Compat => print!("{}", strop_server::compat_report()),
         cli::Command::Config => {
-            let (configuration, error) = config::load(&caps.env);
+            let (configuration, error) = config::load(caps);
             if let Some(error) = error {
                 eprintln!("warning: {error}");
             }
             println!("strop config ({}):", config::path_display(&caps.env));
             print!("{}", configuration.knob_report());
         }
-        cli::Command::Update { check_only } => update::update(check_only, caps.wall_clock)?,
+        cli::Command::Update { check_only } => update::update(check_only, caps)?,
         cli::Command::Session(command) => {
             session_command::run(command, theme_flag, bridge_log, caps)?;
         }
         cli::Command::Ctl(command) => {
-            ctl_command::run(command, &caps.env)?;
+            ctl_command::run(command, caps)?;
         }
         cli::Command::Replay { trace } => {
             // `strop replay --script LOG | head` closes the pipe early;
             // that is the reader being done, not an error.
-            match strop_server::write_script(&trace, &mut io::stdout().lock()) {
+            match strop_server::write_script(caps.files, &trace, &mut io::stdout().lock()) {
                 Err(error) if error.kind() == io::ErrorKind::BrokenPipe => {}
                 other => other?,
             }
@@ -104,7 +105,7 @@ fn execute(
             stdin,
             frames,
         } => {
-            let script = std::fs::read_to_string(script)?;
+            let script = caps.files.read_to_string(script)?;
             let startup = Startup {
                 path,
                 readonly,
@@ -112,7 +113,7 @@ fn execute(
                 theme: theme_flag,
                 caps: caps.clone(),
             };
-            let mut frames_file = frames.map(std::fs::File::create).transpose()?;
+            let mut frames_file = frames.map(|path| caps.files.create(path)).transpose()?;
             strop_server::run_script(
                 startup,
                 &script,
@@ -137,9 +138,7 @@ fn execute(
                 return on_host::run(&target, readonly, theme_flag, caps);
             }
             let wire_log = match bridge_log {
-                Some(path) => {
-                    strop_bridge::wirelog::WireLog::to_writer(std::fs::File::create(path)?)
-                }
+                Some(path) => strop_bridge::wirelog::WireLog::to_writer(caps.files.create(path)?),
                 None => strop_bridge::wirelog::WireLog::off(),
             };
             let bridge = ui_stdio

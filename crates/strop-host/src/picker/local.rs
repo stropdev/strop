@@ -10,19 +10,18 @@ use strop_picker::query::SearchQuery;
 use strop_picker::{
     DiskShard, InventoryRoot, Project, SearchHost, SelectionPolicy, SourceSink, SourceSnapshot,
 };
-use tauten::cap::MonotonicClock;
 
 /// The real file system.
-struct LocalPickerIo(MonotonicClock);
+struct LocalPickerIo(HostCaps);
 
 /// The picker's file access, installed on the editor.
 pub fn port(caps: &HostCaps) -> Arc<dyn PickerIo> {
-    Arc::new(LocalPickerIo(caps.clock))
+    Arc::new(LocalPickerIo(caps.clone()))
 }
 
 impl PickerIo for LocalPickerIo {
     fn source(&self) -> Result<Box<dyn SourceBackend>, Failure> {
-        Ok(Box::new(crate::picker::worker::SourceWorker::new(self.0)?))
+        Ok(Box::new(crate::picker::worker::SourceWorker::new(&self.0)?))
     }
     fn observe_target(
         &self,
@@ -30,7 +29,12 @@ impl PickerIo for LocalPickerIo {
         target: &Path,
         cancelled: &dyn Fn() -> bool,
     ) -> Option<Project> {
-        crate::picker::catalog::ProjectCatalog::observe_target(scope, target, &cancelled)
+        crate::picker::catalog::ProjectCatalog::observe_target(
+            self.0.files,
+            scope,
+            target,
+            &cancelled,
+        )
     }
 }
 

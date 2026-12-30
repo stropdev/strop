@@ -8,6 +8,7 @@ pub(super) use search::SearchScan;
 mod walk;
 pub(super) use walk::inventory;
 
+use crate::cap::LocalFs;
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -157,28 +158,35 @@ impl Flight {
 // the same dev/ino while a ticket still bears it. A FIFO replacement fails at
 // open rather than parking the worker. No descriptor I/O on the editor thread.
 struct Directory {
+    files: LocalFs,
     _handle: std::fs::File,
     id: (u64, u64),
 }
 
 impl Directory {
-    fn open(path: &Path) -> Result<Arc<Self>, InventoryError> {
-        let handle = std::fs::File::options()
-            .read(true)
-            .custom_flags(libc::O_DIRECTORY)
-            .open(path)
+    fn open(files: LocalFs, path: &Path) -> Result<Arc<Self>, InventoryError> {
+        let handle = files
+            .open_with(
+                std::fs::File::options()
+                    .read(true)
+                    .custom_flags(libc::O_DIRECTORY),
+                path,
+            )
             .map_err(|e| InventoryError::Walk(format!("{}: {e}", path.display())))?;
         let metadata = handle
             .metadata()
             .map_err(|e| InventoryError::Walk(e.to_string()))?;
         Ok(Arc::new(Self {
+            files,
             _handle: handle,
             id: (metadata.dev(), metadata.ino()),
         }))
     }
 
     fn still_at(&self, path: &Path) -> bool {
-        std::fs::metadata(path).is_ok_and(|m| self.id == (m.dev(), m.ino()))
+        self.files
+            .metadata(path)
+            .is_ok_and(|m| self.id == (m.dev(), m.ino()))
     }
 }
 
@@ -324,8 +332,8 @@ impl Shards {
 
 /// The editor only marks generations/prefixes. Allocation-heavy values are
 /// released on a worker after it has released the owner's lock.
-#[derive(Default)]
 pub(crate) struct Caches {
+    pub(super) files: LocalFs,
     // Replaced on every root and watch transition. Loads must return the
     // ticket they received, not look it up again on delivery.
     epoch: Arc<()>,
@@ -334,6 +342,19 @@ pub(crate) struct Caches {
     // Oldest first. Four entries don't warrant a second path-to-slot map.
     scopes: Vec<Scope>,
     shards: Shards,
+}
+
+impl Caches {
+    pub(super) fn new(files: LocalFs) -> Self {
+        Self {
+            files,
+            epoch: Arc::default(),
+            pinned: None,
+            pinned_directory: None,
+            scopes: Vec::new(),
+            shards: Shards::default(),
+        }
+    }
 }
 
 struct Build {

@@ -185,12 +185,7 @@ pub struct StatusLine {
     pub mode_chip: Chip,
     /// `rec @a` while a macro records.
     pub rec: String,
-    /// Branch or historical commit identity.
-    pub git_context: String,
-    /// Unstaged or untracked changes (`*`).
-    pub worktree_dirty: bool,
-    /// Staged changes (`+`).
-    pub staged_mark: bool,
+    pub git: GitReadout,
     /// Source identity, not optional Git context.
     pub namespace: String,
     /// Secondary context, trailing separator kept.
@@ -219,6 +214,50 @@ pub struct StatusLine {
     pub search: Option<(usize, usize)>,
     /// `Spaces:2`, only when it differs from the configured default.
     pub indent: String,
+}
+
+/// What the status row says about Git. A historical view names its commit
+/// and has no working tree, so only a branch carries change marks.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum GitReadout {
+    /// `@1a2b3c4d`.
+    Commit(String),
+    Branch {
+        /// Empty outside a repository and on a remote endpoint.
+        name: String,
+        /// Unstaged or untracked changes (`*`).
+        worktree_dirty: bool,
+        /// Staged changes (`+`).
+        staged: bool,
+    },
+}
+
+impl GitReadout {
+    pub fn label(&self) -> &str {
+        match self {
+            Self::Commit(label) => label,
+            Self::Branch { name, .. } => name,
+        }
+    }
+
+    pub fn worktree_dirty(&self) -> bool {
+        matches!(
+            self,
+            Self::Branch {
+                worktree_dirty: true,
+                ..
+            }
+        )
+    }
+
+    pub fn staged(&self) -> bool {
+        matches!(self, Self::Branch { staged: true, .. })
+    }
+
+    /// The cells the change marks take.
+    pub fn mark_cells(&self) -> usize {
+        usize::from(self.worktree_dirty()).saturating_add(usize::from(self.staged()))
+    }
 }
 
 /// The mode chip: its label and which colour family it takes.

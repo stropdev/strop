@@ -160,7 +160,7 @@ fn fresh_deliver_lands_on_exactly_the_asked_document() {
     e.apply(d2, e.doc(d2).buf().revision(), cs("w"), false)
         .expect("the interleaved publication is fresh");
     let d2_before = observation(&e, d2);
-    let focus = (e.current(), e.world.active_pane);
+    let focus = (e.current(), e.world.windows.active_pane);
     // Deliver(r): Fresh(r) holds — the ticket lands.
     let committed = e
         .apply(d1, base, cs("v"), false)
@@ -179,7 +179,7 @@ fn fresh_deliver_lands_on_exactly_the_asked_document() {
     // ...and nothing else moved: the delivery cannot cross documents.
     assert_eq!(observation(&e, d2), d2_before, "Deliver touched d2");
     assert_eq!(
-        (e.current(), e.world.active_pane),
+        (e.current(), e.world.windows.active_pane),
         focus,
         "Deliver moved focus"
     );

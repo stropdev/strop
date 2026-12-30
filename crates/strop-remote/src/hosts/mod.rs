@@ -15,7 +15,6 @@
 //! job at open time — never enumeration's.
 
 use std::collections::HashSet;
-use std::fs::File;
 use std::io::Read;
 use std::num::NonZeroU16;
 use std::path::{Path, PathBuf};
@@ -24,6 +23,7 @@ pub use strop_core::remote::{
     CandidateOrigin, HostCandidate, HostEnumeration, HostSources, RejectedHost,
 };
 use strop_core::workspace::RemoteEndpoint;
+use strop_host::cap::LocalFs;
 
 #[cfg(test)]
 mod tests;
@@ -41,6 +41,7 @@ const MAX_NOTES: usize = 16;
 
 /// Shared state of one enumeration walk.
 struct Walk<'a> {
+    files: LocalFs,
     candidates: Vec<HostCandidate>,
     rejected: Vec<RejectedHost>,
     rejected_count: usize,
@@ -78,8 +79,13 @@ impl Walk<'_> {
 /// bounded: reads only the given files, spawns nothing, authenticates
 /// nothing. History candidates are admitted first (the endpoints the
 /// user actually opens), then config files in order, then known_hosts.
-pub fn enumerate_hosts(sources: &HostSources, history: &[HostCandidate]) -> HostEnumeration {
+pub fn enumerate_hosts(
+    files: LocalFs,
+    sources: &HostSources,
+    history: &[HostCandidate],
+) -> HostEnumeration {
     let mut walk = Walk {
+        files,
         candidates: Vec::new(),
         rejected: Vec::new(),
         rejected_count: 0,
@@ -140,7 +146,7 @@ fn admit(walk: &mut Walk, candidate: HostCandidate, source: Option<&Path>) -> Op
 /// Read one file, bounded; a missing file is silence, anything else is
 /// a note. Returns None when the file contributes nothing.
 fn read_bounded(walk: &mut Walk, path: &Path) -> Option<String> {
-    let file = match File::open(path) {
+    let file = match walk.files.open(path) {
         Ok(file) => file,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return None,
         Err(error) => {
@@ -196,7 +202,10 @@ fn parse_config(walk: &mut Walk, path: &Path, depth: usize) {
         }
         return;
     }
-    let identity = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    let identity = walk
+        .files
+        .canonicalize(path)
+        .unwrap_or_else(|_| path.to_path_buf());
     if !walk.seen_files.insert(identity) {
         if depth > 0 {
             walk.note(format!("Include cycle skipped: {}", path.display()));
@@ -359,7 +368,7 @@ fn glob_expand(walk: &mut Walk, pattern: &Path) -> Vec<PathBuf> {
         return vec![pattern.to_path_buf()];
     };
     let split = text[..wildcard].rfind('/').map_or(0, |at| at + 1);
-    let directory = match std::fs::canonicalize(Path::new(&text[..split])) {
+    let directory = match walk.files.canonicalize(Path::new(&text[..split])) {
         Ok(absolute) => absolute,
         Err(_) => return Vec::new(),
     };
@@ -367,7 +376,7 @@ fn glob_expand(walk: &mut Walk, pattern: &Path) -> Vec<PathBuf> {
         .join(&text[split..])
         .to_string_lossy()
         .into_owned();
-    let entries = match std::fs::read_dir(&directory) {
+    let entries = match walk.files.read_dir(&directory) {
         Ok(entries) => entries,
         Err(_) => return Vec::new(),
     };

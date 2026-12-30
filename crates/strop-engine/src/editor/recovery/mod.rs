@@ -83,9 +83,19 @@ pub(crate) enum SurfaceIntent {
     Discard(usize),
 }
 
-/// Recovery bookkeeping: clocks, queue, consent and the last known
-/// durable store contents. The durable checkpoint file itself is the
-/// source of truth; these maps are this session's view of it.
+/// The numbers this session's scratch drafts are stored under: one per
+/// document, in the order first captured, from 1. A number is never
+/// forgotten, so it is never reused.
+#[derive(Default)]
+struct ScratchIds(HashMap<DocumentId, u64>);
+
+impl ScratchIds {
+    fn id_for(&mut self, document: DocumentId) -> u64 {
+        let next = self.0.len() as u64 + 1;
+        *self.0.entry(document).or_insert(next)
+    }
+}
+
 /// One finished recovery job: a publication or a store read.
 #[derive(Debug, Serialize, Deserialize)]
 pub struct RecoveryDone {
@@ -105,6 +115,9 @@ impl RecoveryTx {
     }
 }
 
+/// Recovery bookkeeping: clocks, queue, consent and the last known
+/// durable store contents. The durable checkpoint file itself is the
+/// source of truth; these maps are this session's view of it.
 pub(crate) struct RecoveryState {
     tx: RecoveryTx,
     pub policy: Policy,
@@ -122,8 +135,7 @@ pub(crate) struct RecoveryState {
     durable: HashMap<DocumentId, BufferRevision>,
     durable_cohort: Option<(u64, u64)>,
     over_bound: Vec<(DocumentId, u64)>,
-    scratch_ids: HashMap<DocumentId, u64>,
-    next_scratch: u64,
+    scratch_ids: ScratchIds,
     pub(crate) last_error: Option<String>,
     announced: bool,
     pub(crate) loaded: Option<StoredCohort>,
@@ -154,8 +166,7 @@ impl RecoveryState {
             durable: HashMap::new(),
             durable_cohort: None,
             over_bound: Vec::new(),
-            scratch_ids: HashMap::new(),
-            next_scratch: 1,
+            scratch_ids: ScratchIds::default(),
             last_error: None,
             announced: false,
             loaded: None,
@@ -385,14 +396,9 @@ impl Editor {
                 DocumentSource::Remote(source) => DraftOrigin::RemoteFile {
                     label: source.file.to_string(),
                 },
-                _ => {
-                    let next = self.files.recovery.next_scratch;
-                    let scratch = *self.files.recovery.scratch_ids.entry(id).or_insert(next);
-                    if scratch == next {
-                        self.files.recovery.next_scratch += 1;
-                    }
-                    DraftOrigin::Scratch { id: scratch }
-                }
+                _ => DraftOrigin::Scratch {
+                    id: self.files.recovery.scratch_ids.id_for(id),
+                },
             };
             let source = store::RecordSource::Live(match &origin {
                 DraftOrigin::LocalFile { path, .. } => Some(path.clone()),

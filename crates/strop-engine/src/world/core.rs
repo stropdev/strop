@@ -47,9 +47,7 @@ impl World {
             .map_or_else(|error| error.to_string(), |_| String::new());
         Self {
             docs,
-            panes: vec![Pane::fresh(current, jumps)],
-            active_pane: 0,
-            tabs: super::tabs::Tabs::default(),
+            windows: super::tabs::Windows::new(Pane::fresh(current, jumps)),
             mru: vec![current],
             workspaces,
             cwd,
@@ -72,7 +70,7 @@ impl World {
     }
 
     pub(crate) fn current(&self) -> DocumentId {
-        self.panes[self.active_pane].doc
+        self.windows.focused().doc
     }
 
     pub(crate) fn doc(&self, id: DocumentId) -> &Document {
@@ -88,11 +86,11 @@ impl World {
     }
 
     pub(crate) fn pane(&self) -> &Pane {
-        &self.panes[self.active_pane]
+        self.windows.focused()
     }
 
     pub(crate) fn pane_mut(&mut self) -> &mut Pane {
-        &mut self.panes[self.active_pane]
+        self.windows.focused_mut()
     }
 
     pub(crate) fn sels(&self) -> &SelectionSet {

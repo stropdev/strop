@@ -2,6 +2,7 @@
 //! under a name nothing holds.
 use super::publish::{write_text, Attempt};
 use super::*;
+use crate::cap::LocalFs;
 use sha2::{Digest, Sha256};
 use std::io::{Read, Write};
 
@@ -16,11 +17,12 @@ pub(super) fn copy(
     contents: Option<&ropey::Rope>,
     token: &CancelToken,
 ) -> Result<StepOutcome, FsFailure> {
+    let files = destination_parent.files;
     let mut stage = stage::Stage::create(destination_parent)?;
     let mut attempt = Attempt::default();
     let work = stream_source(source, source_parent, contents, &mut stage, token)
         .and_then(|digest| {
-            unchanged(source, source_parent, token)?;
+            unchanged(files, source, source_parent, token)?;
             Ok(digest)
         })
         .and_then(|digest| publish(destination, &stage, digest, &mut attempt, token));
@@ -114,6 +116,7 @@ fn write_file(
 
 /// The source is still the version that was prepared, under the same parent.
 fn unchanged(
+    files: LocalFs,
     source: &LocatedObservation,
     parent: Option<&Parent>,
     token: &CancelToken,
@@ -122,7 +125,7 @@ fn unchanged(
         .value
         .as_ref()
         .is_some_and(|value| value.digest.is_some());
-    if observation::observe(&source.location.path, digested, false, token)? != source.value {
+    if observation::observe(files, &source.location.path, digested, false, token)? != source.value {
         return Err(failure(
             FsFailureKind::Conflict,
             "copy source changed during streaming",

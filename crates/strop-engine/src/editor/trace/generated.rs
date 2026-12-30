@@ -124,9 +124,10 @@ fn run(recipe: &[Step]) -> Result<(), String> {
             documents: vec![after],
             panes: editor
                 .world
+                .windows
                 .panes
                 .iter()
-                .chain(editor.world.tabs.panes())
+                .chain(editor.world.windows.tabs.panes())
                 .map(|pane| pane.doc)
                 .collect(),
         })?;

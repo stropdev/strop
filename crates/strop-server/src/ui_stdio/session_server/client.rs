@@ -4,7 +4,6 @@
 //! is next used, and that is reported, never silently reused (`DETACH` rule 8).
 use super::paths::SessionDir;
 use std::{
-    fs,
     io::{self, BufRead, BufReader, Read, Write},
     net::Shutdown,
     os::unix::net::UnixStream,
@@ -60,9 +59,14 @@ fn ask(dir: &SessionDir, name: &str, request: &str) -> io::Result<Option<String>
     Ok(Some(answer.trim_end().to_owned()))
 }
 
+fn has_sockets(dir: &SessionDir, name: &str) -> io::Result<bool> {
+    let files = dir.files();
+    Ok(files.exists(dir.socket(name)?) || files.exists(dir.control(name)?))
+}
+
 fn remove_sockets(dir: &SessionDir, name: &str) -> io::Result<()> {
     for path in [dir.socket(name)?, dir.control(name)?] {
-        match fs::remove_file(path) {
+        match dir.files().remove_file(path) {
             Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
             _ => {}
         }
@@ -88,7 +92,7 @@ fn parse_status(answer: &str) -> io::Result<Probe> {
 
 /// Ask the server of `name` how it is, and remove the sockets of a dead one.
 pub fn probe(dir: &SessionDir, name: &str) -> io::Result<Probe> {
-    let present = dir.socket(name)?.exists() || dir.control(name)?.exists();
+    let present = has_sockets(dir, name)?;
     match ask(dir, name, "status")? {
         Some(answer) => parse_status(&answer),
         None if present => {
@@ -139,7 +143,7 @@ pub fn stop(
     clock: MonotonicClock,
 ) -> io::Result<StopOutcome> {
     let request = if force { "stop --force" } else { "stop" };
-    let present = dir.socket(name)?.exists() || dir.control(name)?.exists();
+    let present = has_sockets(dir, name)?;
     let Some(answer) = ask(dir, name, request)? else {
         if !present {
             return Ok(StopOutcome::Absent);
@@ -154,7 +158,7 @@ pub fn stop(
         return Err(io::Error::other(answer));
     }
     let deadline = deadline(clock, STOP_WAIT);
-    while dir.control(name)?.exists() {
+    while dir.files().exists(dir.control(name)?) {
         if clock.now() >= deadline {
             return Err(io::Error::new(
                 io::ErrorKind::TimedOut,

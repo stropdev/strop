@@ -81,7 +81,7 @@ pub(crate) fn serve_session(
         .socket()
         .parent()
         .and_then(|p| p.parent())
-        .and_then(|base| crate::ctl::CtlDir::at(&base.join("ctl")).ok())
+        .and_then(|base| crate::ctl::CtlDir::at(&base.join("ctl"), caps.files).ok())
         .and_then(|dir| {
             crate::ctl::CtlServer::bind(&dir, bound.name(), Some(bound.name().to_owned())).ok()
         });

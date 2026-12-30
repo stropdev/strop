@@ -39,7 +39,7 @@ fn ctrl_x_closes_the_current_buffer_but_never_a_disk_row_or_a_different_owner() 
     e.wait_picker();
     assert_eq!(e.current(), first);
     assert!(e.world.docs.get(second).is_none());
-    assert_eq!(e.picker().unwrap().picker.input.text(), "b.rs");
+    assert_eq!(e.picker().unwrap().picker.inputs.search.text(), "b.rs");
     assert_eq!(rows(&e), ["b.rs"]);
     e.feed(Key::CtrlX);
     assert_eq!(e.message(), "that file is not open");

@@ -184,11 +184,7 @@ impl ContentPlan {
         })?;
         // The file selection already applies the path family; only the
         // filters it cannot judge make a per-line decision.
-        let admission = if query.kinds.is_empty()
-            && query.exclude_kinds.is_empty()
-            && query.repos.is_empty()
-            && query.exclude_repos.is_empty()
-        {
+        let admission = if query.kinds.is_empty() && query.repos.is_empty() {
             None
         } else {
             Admission::compile(query)?

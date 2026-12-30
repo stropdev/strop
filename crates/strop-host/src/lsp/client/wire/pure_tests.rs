@@ -26,12 +26,15 @@ fn rows_show_the_line_each_location_points_at() {
     let dir = tempfile::tempdir().unwrap();
     let a = file_with(dir.path(), "a.rs", "zero\none\ntwo\n");
     let b = file_with(dir.path(), "b.rs", "bee\n");
-    let lines = source_lines(&[
-        location_at(&a, 1),
-        location_at(&b, 0),
-        location_at(&a, 2),
-        location_at(&a, 9),
-    ]);
+    let lines = source_lines(
+        crate::cap::mint_host_caps().files,
+        &[
+            location_at(&a, 1),
+            location_at(&b, 0),
+            location_at(&a, 2),
+            location_at(&a, 9),
+        ],
+    );
     assert_eq!(lines, ["one", "bee", "two", ""]);
 }
 
@@ -51,13 +54,16 @@ fn unreadable_remote_and_large_sources_leave_the_row_empty() {
             column: strop_lsp::protocol::ServerColumn::new(0),
         },
     };
-    let lines = source_lines(&[
-        location_at(&missing, 0),
-        location_at(dir.path(), 0),
-        location_at(&big, 0),
-        location_at(&exact, 0),
-        remote,
-    ]);
+    let lines = source_lines(
+        crate::cap::mint_host_caps().files,
+        &[
+            location_at(&missing, 0),
+            location_at(dir.path(), 0),
+            location_at(&big, 0),
+            location_at(&exact, 0),
+            remote,
+        ],
+    );
     assert_eq!(lines[0], "");
     assert_eq!(lines[1], "");
     assert_eq!(lines[2], "");
@@ -73,13 +79,16 @@ fn only_the_first_sixty_four_files_are_read() {
         .map(|n| file_with(dir.path(), &format!("f{n}.rs"), "text\n"))
         .collect();
     let items: Vec<ServerLocation> = paths.iter().map(|path| location_at(path, 0)).collect();
-    let lines = source_lines(&items);
+    let lines = source_lines(crate::cap::mint_host_caps().files, &items);
     assert!(lines[..SOURCE_FILES].iter().all(|line| line == "text"));
     assert_eq!(lines[SOURCE_FILES], "");
     // A file already known is still served once the table is full.
     let mut again = items.clone();
     again.push(location_at(&paths[0], 0));
-    assert_eq!(source_lines(&again)[SOURCE_FILES + 1], "text");
+    assert_eq!(
+        source_lines(crate::cap::mint_host_caps().files, &again)[SOURCE_FILES + 1],
+        "text"
+    );
 }
 
 #[test]

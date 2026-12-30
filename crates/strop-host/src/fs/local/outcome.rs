@@ -1,6 +1,8 @@
 use super::*;
+use crate::cap::LocalFs;
 
 pub(super) fn uncertain(
+    files: LocalFs,
     operation: &PreparedOperation,
     mut detail: String,
     publication: Option<PublicationWitness>,
@@ -8,7 +10,7 @@ pub(super) fn uncertain(
     let observed_destination = match operation
         .destination
         .as_ref()
-        .map(|destination| observation::stat(&destination.location.path))
+        .map(|destination| observation::stat(files, &destination.location.path))
         .transpose()
     {
         Ok(value) => value.flatten(),
@@ -25,17 +27,19 @@ pub(super) fn uncertain(
     }
 }
 pub(super) fn publication_error(
+    files: LocalFs,
     operation: &PreparedOperation,
     error: FsFailure,
     publication: Option<PublicationWitness>,
 ) -> StepOutcome {
     if error.kind == FsFailureKind::Io {
-        uncertain(operation, error.to_string(), publication)
+        uncertain(files, operation, error.to_string(), publication)
     } else {
         StepOutcome::Refused(error)
     }
 }
 pub(super) fn committed(
+    files: LocalFs,
     operation: &PreparedOperation,
     warnings: Vec<String>,
     publication: Option<PublicationWitness>,
@@ -43,12 +47,12 @@ pub(super) fn committed(
     let source_after = operation
         .source
         .as_ref()
-        .map(|source| observation::stat(&source.location.path))
+        .map(|source| observation::stat(files, &source.location.path))
         .transpose();
     let destination_after = operation
         .destination
         .as_ref()
-        .map(|destination| observation::stat(&destination.location.path))
+        .map(|destination| observation::stat(files, &destination.location.path))
         .transpose();
     match (source_after, destination_after) {
         (Ok(source), Ok(destination)) => {
@@ -88,6 +92,7 @@ pub(super) fn committed(
             };
             if !valid {
                 return Ok(uncertain(
+                    files,
                     operation,
                     "post-publication names do not identify the intended outcome".into(),
                     publication,
@@ -102,7 +107,7 @@ pub(super) fn committed(
             })
         }
         (Err(error), _) | (_, Err(error)) => {
-            Ok(uncertain(operation, error.to_string(), publication))
+            Ok(uncertain(files, operation, error.to_string(), publication))
         }
     }
 }

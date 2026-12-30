@@ -1,6 +1,7 @@
 //! The working tree through libgit2 (0096): status, index and worktree
 //! mutations, branches, the commit-message template.
 
+use crate::cap::LocalFs;
 use std::collections::HashMap;
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
@@ -72,10 +73,10 @@ fn is_binary(bytes: &[u8]) -> bool {
 
 /// A worktree or Git state file can disappear before either operation.
 /// Treat both absences the same, but never hide a failed read.
-fn regular_file(path: &Path) -> Result<Option<Vec<u8>>, GitError> {
-    let read = std::fs::symlink_metadata(path).and_then(|meta| {
+fn regular_file(files: LocalFs, path: &Path) -> Result<Option<Vec<u8>>, GitError> {
+    let read = files.symlink_metadata(path).and_then(|meta| {
         if meta.is_file() {
-            std::fs::read(path).map(Some)
+            files.read(path).map(Some)
         } else {
             Ok(None)
         }
@@ -100,7 +101,7 @@ impl Repo {
         if index.get_path(rel, 2).is_none() || index.get_path(rel, 3).is_none() {
             return Ok((None, 0));
         }
-        let Some(bytes) = regular_file(&self.workdir.join(rel))? else {
+        let Some(bytes) = regular_file(self.caps.files, &self.workdir.join(rel))? else {
             return Ok((None, 0));
         };
         if is_binary(&bytes) {
@@ -279,10 +280,12 @@ impl Repo {
             ),
             Section::Unstaged | Section::Untracked | Section::Conflicts => {
                 let path = self.workdir.join(rel);
-                let new = match std::fs::symlink_metadata(&path) {
-                    Ok(meta) if meta.is_file() => {
-                        std::fs::read(&path).map_err(|error| io("read", &path, error))?
-                    }
+                let new = match self.caps.files.symlink_metadata(&path) {
+                    Ok(meta) if meta.is_file() => self
+                        .caps
+                        .files
+                        .read(&path)
+                        .map_err(|error| io("read", &path, error))?,
                     // deleted, or not a regular file: the new side is empty
                     _ => Vec::new(),
                 };
@@ -306,7 +309,7 @@ impl Repo {
         let mut index = self.inner.index().map_err(|error| native("index", error))?;
         index.read(true).map_err(|error| native("index", error))?;
         let path = self.workdir.join(rel);
-        match std::fs::symlink_metadata(&path) {
+        match self.caps.files.symlink_metadata(&path) {
             Ok(meta) if meta.is_dir() => index
                 .add_all([rel], git2::IndexAddOption::DEFAULT, None)
                 .map_err(|error| native("stage", error))?,
@@ -341,9 +344,9 @@ impl Repo {
         let path = self.workdir.join(&entry.rel);
         match entry.section {
             Section::Untracked => {
-                let removed = match std::fs::symlink_metadata(&path) {
-                    Ok(meta) if meta.is_dir() => std::fs::remove_dir_all(&path),
-                    Ok(_) => std::fs::remove_file(&path),
+                let removed = match self.caps.files.symlink_metadata(&path) {
+                    Ok(meta) if meta.is_dir() => self.caps.files.remove_dir_all(&path),
+                    Ok(_) => self.caps.files.remove_file(&path),
                     Err(error) => Err(error),
                 };
                 removed.map_err(|error| io("delete", &path, error))
@@ -523,7 +526,10 @@ impl Repo {
             ));
         }
         let path = self.git_dir().join("COMMIT_EDITMSG");
-        std::fs::write(&path, text).map_err(|error| io("write", &path, error))?;
+        self.caps
+            .files
+            .write(&path, text)
+            .map_err(|error| io("write", &path, error))?;
         Ok(path)
     }
 }

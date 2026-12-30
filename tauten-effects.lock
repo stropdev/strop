@@ -12,10 +12,9 @@
     "strop_bridge": [],
     "strop_core": [],
     "strop_dev": [
-      "fs.read",
-      "fs.write",
       "clock",
       "env",
+      "process",
       "unsafe"
     ],
     "strop_editor": [
@@ -42,7 +41,6 @@
     "strop_picker": [],
     "strop_remote": [
       "fs.read",
-      "fs.write",
       "clock",
       "env",
       "process",
@@ -71,10 +69,9 @@
     "strop_bridge": [],
     "strop_core": [],
     "strop_dev": [
-      "fs.read",
-      "fs.write",
       "clock",
       "env",
+      "process",
       "unsafe"
     ],
     "strop_editor": [
@@ -108,12 +105,16 @@
       "unsafe",
       "ffi"
     ],
+    "strop_host_files": [
+      "fs.read",
+      "fs.write",
+      "process"
+    ],
     "strop_kernel": [],
     "strop_lsp": [],
     "strop_picker": [],
     "strop_remote": [
       "fs.read",
-      "fs.write",
       "clock",
       "env",
       "process",

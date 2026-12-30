@@ -14,10 +14,30 @@ fn single_esc_closes_picker_immediately_and_tab_switches_scope() {
     assert_eq!(e.picker.active.as_ref().unwrap().picker.kind, Kind::Files);
     e.feed(strop_core::frontend_input::Key::Tab);
     assert_eq!(e.picker.active.as_ref().unwrap().picker.kind, Kind::Buffers);
-    assert_eq!(e.picker.active.as_ref().unwrap().picker.input.text(), "alp");
+    assert_eq!(
+        e.picker
+            .active
+            .as_ref()
+            .unwrap()
+            .picker
+            .inputs
+            .search
+            .text(),
+        "alp"
+    );
     e.feed(strop_core::frontend_input::Key::Tab);
     assert_eq!(e.picker.active.as_ref().unwrap().picker.kind, Kind::Files);
-    assert_eq!(e.picker.active.as_ref().unwrap().picker.input.text(), "alp");
+    assert_eq!(
+        e.picker
+            .active
+            .as_ref()
+            .unwrap()
+            .picker
+            .inputs
+            .search
+            .text(),
+        "alp"
+    );
     e.feed(strop_core::frontend_input::Key::Esc);
     assert!(!e.picker_open(), "single Esc closes picker immediately");
 }
@@ -32,7 +52,17 @@ fn picker_field_is_modal() {
     e.feed(strop_core::frontend_input::Key::Alt('n'));
     assert!(e.picker_open(), "Alt-N: picker stays open in normal mode");
     e.feed_text("0x"); // to 0, delete 'm'
-    assert_eq!(e.picker.active.as_ref().unwrap().picker.input.text(), "ain");
+    assert_eq!(
+        e.picker
+            .active
+            .as_ref()
+            .unwrap()
+            .picker
+            .inputs
+            .search
+            .text(),
+        "ain"
+    );
     e.feed(strop_core::frontend_input::Key::Esc);
     assert!(!e.picker_open(), "Esc closes");
 }
@@ -59,7 +89,14 @@ fn picker_normal_mode_jk_walk_results() {
     e.feed_text("i"); // back to insert
     e.feed_text("j"); // types into the query instead
     assert_eq!(
-        e.picker.active.as_ref().unwrap().picker.input.text(),
+        e.picker
+            .active
+            .as_ref()
+            .unwrap()
+            .picker
+            .inputs
+            .search
+            .text(),
         "j",
         "insert mode: j filters"
     );
@@ -74,7 +111,10 @@ fn field_after(query: &str, keys: &str) -> (String, bool) {
     e.feed(strop_core::frontend_input::Key::Alt('n'));
     e.feed_text(keys);
     let picker = &e.picker.active.as_ref().unwrap().picker;
-    (picker.input.text().to_string(), picker.input_normal())
+    (
+        picker.inputs.search.text().to_string(),
+        picker.inputs.normal(),
+    )
 }
 
 #[test]
@@ -115,7 +155,14 @@ fn picker_field_refusals_are_surfaced_never_swallowed() {
     e.feed_text(">w");
     assert!(e.world.message.contains("indent"), "{}", e.world.message);
     assert_eq!(
-        e.picker.active.as_ref().unwrap().picker.input.text(),
+        e.picker
+            .active
+            .as_ref()
+            .unwrap()
+            .picker
+            .inputs
+            .search
+            .text(),
         "main",
         "refusals never edit"
     );
@@ -144,12 +191,29 @@ fn picker_arrows_navigate_and_move_caret() {
     assert_eq!(e.picker.active.as_ref().unwrap().picker.selected, 0);
     e.feed(strop_core::frontend_input::Key::Left);
     assert_eq!(
-        e.picker.active.as_ref().unwrap().picker.input.cursor(),
+        e.picker
+            .active
+            .as_ref()
+            .unwrap()
+            .picker
+            .inputs
+            .search
+            .cursor(),
         0,
         "Left moves the caret"
     );
     e.feed(strop_core::frontend_input::Key::Right);
-    assert_eq!(e.picker.active.as_ref().unwrap().picker.input.cursor(), 1);
+    assert_eq!(
+        e.picker
+            .active
+            .as_ref()
+            .unwrap()
+            .picker
+            .inputs
+            .search
+            .cursor(),
+        1
+    );
 }
 
 #[test]
@@ -161,7 +225,14 @@ fn paste_into_picker_edits_the_field_not_the_document() {
     e.open_picker(strop_picker::Listing::Files);
     e.paste_bracketed("main");
     assert_eq!(
-        e.picker.active.as_ref().unwrap().picker.input.text(),
+        e.picker
+            .active
+            .as_ref()
+            .unwrap()
+            .picker
+            .inputs
+            .search
+            .text(),
         "main"
     );
     assert_eq!(e.buf().text(), "x\n", "the document is untouched");
@@ -170,7 +241,14 @@ fn paste_into_picker_edits_the_field_not_the_document() {
     e.feed(strop_core::frontend_input::Key::Left);
     e.paste_bracketed("__");
     assert_eq!(
-        e.picker.active.as_ref().unwrap().picker.input.text(),
+        e.picker
+            .active
+            .as_ref()
+            .unwrap()
+            .picker
+            .inputs
+            .search
+            .text(),
         "ma__in"
     );
     // paste works in the field's normal mode too (the ex line's
@@ -179,7 +257,14 @@ fn paste_into_picker_edits_the_field_not_the_document() {
     e.feed_text("0");
     e.paste_bracketed("#");
     assert_eq!(
-        e.picker.active.as_ref().unwrap().picker.input.text(),
+        e.picker
+            .active
+            .as_ref()
+            .unwrap()
+            .picker
+            .inputs
+            .search
+            .text(),
         "#ma__in"
     );
 }
@@ -193,7 +278,17 @@ fn paste_newline_into_picker_is_rejected_with_a_message() {
         e.world.message, "picker input cannot contain a newline",
         "a refused paste says so — silence reads as a broken terminal"
     );
-    assert_eq!(e.picker.active.as_ref().unwrap().picker.input.text(), "");
+    assert_eq!(
+        e.picker
+            .active
+            .as_ref()
+            .unwrap()
+            .picker
+            .inputs
+            .search
+            .text(),
+        ""
+    );
 }
 
 #[test]
@@ -243,7 +338,7 @@ fn remote_hosts_enter_connects_to_typed_host_and_add_row_carries_draft() {
     let glue = e.picker.active.as_ref().expect("the address box opens");
     assert_eq!(glue.picker.kind, Kind::RemoteAddress);
     assert_eq!(
-        glue.picker.input.text(),
+        glue.picker.inputs.search.text(),
         "ewosd-tt-925",
         "the typed destination arrives as the address draft"
     );
@@ -280,7 +375,14 @@ fn paste_into_remote_address_field_is_accepted_verbatim() {
     e.open_remote_address();
     e.paste_bracketed("ssh://user@example.com:2222/tmp/dir");
     assert_eq!(
-        e.picker.active.as_ref().unwrap().picker.input.text(),
+        e.picker
+            .active
+            .as_ref()
+            .unwrap()
+            .picker
+            .inputs
+            .search
+            .text(),
         "ssh://user@example.com:2222/tmp/dir"
     );
 }

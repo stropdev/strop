@@ -7,36 +7,14 @@ variants = 38
 [adts."strop_engine::editor::Editor"]
 inherent_methods = 1122
 
-[adts."strop_engine::editor::picker::PickerGlue"]
-fields = 32
-
-[adts."strop_engine::editor::recovery::RecoveryState"]
-fields = 21
-
-[adts."strop_engine::view::StatusLine"]
-fields = 22
-
-[adts."strop_engine::world::World"]
-fields = 22
-
 [adts."strop_engine::world::observation::Observation"]
 fields = 23
 
 [adts."strop_grammar::types::Motion"]
 variants = 43
 
-[adts."strop_host::git::repo::Repo"]
-inherent_methods = 43
-
 [adts."strop_kernel::grammar::OperatedFacts"]
 fields = 23
-
-[adts."strop_picker::Picker"]
-fields = 25
-inherent_methods = 46
-
-[adts."strop_picker::query::parser::SearchQuery"]
-fields = 24
 
 [adts."strop_view::style::Tokens"]
 fields = 34

@@ -67,6 +67,7 @@ impl<'a> DirectoryLocks<'a> {
             ));
         }
         let directory = Parent {
+            files: parent.files,
             path: parent.path.join(name),
             file,
             identity: expected,

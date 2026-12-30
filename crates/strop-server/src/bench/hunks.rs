@@ -28,7 +28,7 @@ fn press(bench: &Bench, drive: &mut Drive, key: Key) -> io::Result<Duration> {
 }
 
 pub(super) fn run(bench: &Bench) -> io::Result<()> {
-    let fixture = Fixture::new("hunks")?;
+    let fixture = Fixture::new(bench, "hunks")?;
     let (repo, generated) = repository(bench, &fixture)?;
     let mut drive = open(bench, &repo)?;
 

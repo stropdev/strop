@@ -71,7 +71,7 @@ mod tests {
         let session = crate::trace::start(
             &path,
             crate::trace::TraceOptions::default(),
-            crate::cap::mint_host_caps().clock,
+            &crate::cap::mint_host_caps(),
         )
         .unwrap();
         body();

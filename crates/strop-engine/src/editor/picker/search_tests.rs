@@ -35,10 +35,10 @@ fn toggling_a_live_query_keeps_its_producer_and_parked_editors() {
         Some(&owner),
         "presentation never restarts a producer"
     );
-    assert_eq!(glue.picker.input.text(), "needle");
-    assert_eq!(glue.picker.replace_input.text(), "literal $1");
-    assert_eq!(glue.picker.replace_input.cursor(), 9);
-    assert!(glue.picker.replace_input.normal);
+    assert_eq!(glue.picker.inputs.search.text(), "needle");
+    assert_eq!(glue.picker.inputs.replace.text(), "literal $1");
+    assert_eq!(glue.picker.inputs.replace.cursor(), 9);
+    assert!(glue.picker.inputs.replace.normal);
     editor.wait_picker();
     assert_eq!(
         editor
@@ -95,7 +95,7 @@ fn find_enter_opens_sources_in_both_presentations_and_resume_keeps_scope() {
         editor.wait_picker();
         assert_eq!(editor.search_scope().unwrap().root.path, root.path());
         let picker = &editor.picker.active.as_ref().unwrap().picker;
-        assert_eq!(picker.input.text(), "needle");
+        assert_eq!(picker.inputs.search.text(), "needle");
         let Payload::Grep {
             location: current_path,
             line: current_line,
@@ -110,7 +110,7 @@ fn find_enter_opens_sources_in_both_presentations_and_resume_keeps_scope() {
             (&path, line, col)
         );
         assert_eq!(picker.excluded_count(), 1);
-        assert_eq!(picker.replacement_visible, replacement);
+        assert_eq!(picker.inputs.replacement_visible, replacement);
     }
 }
 
@@ -513,7 +513,8 @@ fn remote_search_reentry_keeps_root_and_explicit_scope_stays_authoritative() {
         .active
         .as_ref()
         .unwrap()
-        .status_row
+        .field_query
+        .status_row()
         .contains("ssh://dev@example.com/srv/app"));
     editor.close_picker();
     editor.open_search(false);
@@ -535,7 +536,8 @@ fn remote_search_reentry_keeps_root_and_explicit_scope_stays_authoritative() {
         .active
         .as_ref()
         .unwrap()
-        .status_row
+        .field_query
+        .status_row()
         .contains("ssh://dev@example.com/other/app"));
 }
 

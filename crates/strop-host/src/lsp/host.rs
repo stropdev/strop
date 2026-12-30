@@ -3,7 +3,7 @@
 //! discovery, `PATH`/metadata executability probing, `openat2`-pinned project
 //! directories, and language server process spawning.
 
-use crate::cap::{HostCaps, ProcessEnv};
+use crate::cap::{HostCaps, LocalFs, Programs};
 use std::ffi::OsStr;
 use std::fs::File;
 use std::io::{self, Read as _};
@@ -130,20 +130,24 @@ impl LspClient for Client {
 }
 
 /// The server as a local process in `root`.
-pub fn local_command(spec: &ServerSpec<'_>, root: &Path) -> Command {
-    let mut command = Command::new(spec.command);
+pub fn local_command(
+    programs: &Programs,
+    spec: &ServerSpec<'_>,
+    root: &Path,
+) -> io::Result<Command> {
+    let mut command = programs.command(spec.command)?;
     command.args(spec.args).current_dir(root);
-    command
+    Ok(command)
 }
 
 /// Project layer (0012 §1): start in `directory` itself, then walk up.
-pub fn project_path(directory: &Path) -> Option<PathBuf> {
+pub fn project_path(files: LocalFs, directory: &Path) -> Option<PathBuf> {
     const LAYER: &str = ".strop/languages.toml";
     let mut probe = PathBuf::with_capacity(directory.as_os_str().len() + 1 + LAYER.len());
     probe.push(directory);
     loop {
         probe.push(LAYER);
-        if probe.is_file() {
+        if files.is_file(&probe) {
             return Some(probe);
         }
         probe.pop(); // languages.toml
@@ -154,17 +158,21 @@ pub fn project_path(directory: &Path) -> Option<PathBuf> {
     }
 }
 
-fn read_layer_text(path: &Path) -> Result<Option<String>, String> {
-    match std::fs::read_to_string(path) {
+fn read_layer_text(files: LocalFs, path: &Path) -> Result<Option<String>, String> {
+    match files.read_to_string(path) {
         Ok(text) => Ok(Some(text)),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(error.to_string()),
     }
 }
 
-fn load_languages_from_paths(xdg: Option<&Path>, project: Option<&Path>) -> Languages {
-    let xdg_read = xdg.map(|path| (path, read_layer_text(path)));
-    let project_read = project.map(|path| (path, read_layer_text(path)));
+fn load_languages_from_paths(
+    files: LocalFs,
+    xdg: Option<&Path>,
+    project: Option<&Path>,
+) -> Languages {
+    let xdg_read = xdg.map(|path| (path, read_layer_text(files, path)));
+    let project_read = project.map(|path| (path, read_layer_text(files, path)));
     Languages::load_layers(
         xdg_read.as_ref().map(|(path, content)| LayerText {
             path,
@@ -183,8 +191,13 @@ fn load_languages_from_paths(xdg: Option<&Path>, project: Option<&Path>) -> Lang
     )
 }
 
-fn load_opened_project(xdg: Option<&Path>, path: &Path, mut file: File) -> Languages {
-    let xdg_read = xdg.map(|path| (path, read_layer_text(path)));
+fn load_opened_project(
+    files: LocalFs,
+    xdg: Option<&Path>,
+    path: &Path,
+    mut file: File,
+) -> Languages {
+    let xdg_read = xdg.map(|path| (path, read_layer_text(files, path)));
     let mut text = String::new();
     let project_read = match file.read_to_string(&mut text) {
         Ok(_) => Ok(Some(text)),
@@ -209,7 +222,7 @@ fn load_opened_project(xdg: Option<&Path>, path: &Path, mut file: File) -> Langu
 }
 
 /// Workspace root starting in `directory`: its nearest Git root, else itself.
-pub fn workspace_root(directory: &Path, cwd: &Path) -> PathBuf {
+pub fn workspace_root(files: LocalFs, directory: &Path, cwd: &Path) -> PathBuf {
     let joined;
     let directory = if directory.is_absolute() {
         directory
@@ -221,7 +234,7 @@ pub fn workspace_root(directory: &Path, cwd: &Path) -> PathBuf {
     probe.push(directory);
     loop {
         probe.push(".git");
-        let repository = probe.exists();
+        let repository = files.exists(&probe);
         probe.pop();
         if repository {
             return probe;
@@ -234,10 +247,15 @@ pub fn workspace_root(directory: &Path, cwd: &Path) -> PathBuf {
 }
 
 /// Pre-spawn executability check settled by metadata alone (0033 §3).
-pub fn command_status(spec: &ServerSpec<'_>, root: &Path, path: Option<&OsStr>) -> CommandStatus {
+pub fn command_status(
+    files: LocalFs,
+    spec: &ServerSpec<'_>,
+    root: &Path,
+    path: Option<&OsStr>,
+) -> CommandStatus {
     let command = spec.command;
     if spec.absolute_command() || command.contains(std::path::is_separator) {
-        return file_status(&root.join(command));
+        return file_status(files, &root.join(command));
     }
     let Some(path) = path else {
         return CommandStatus::Unrunnable("not found on PATH");
@@ -248,15 +266,15 @@ pub fn command_status(spec: &ServerSpec<'_>, root: &Path, path: Option<&OsStr>) 
         } else {
             dir.join(command)
         };
-        if let CommandStatus::Executable = file_status(&candidate) {
+        if let CommandStatus::Executable = file_status(files, &candidate) {
             return CommandStatus::Executable;
         }
     }
     CommandStatus::Unrunnable("not found on PATH")
 }
 
-fn file_status(path: &Path) -> CommandStatus {
-    match std::fs::metadata(path) {
+fn file_status(files: LocalFs, path: &Path) -> CommandStatus {
+    match files.metadata(path) {
         Ok(metadata) if metadata.is_file() && executable(&metadata) => CommandStatus::Executable,
         Ok(_) => CommandStatus::Unrunnable("not executable"),
         Err(_) => CommandStatus::Unrunnable("no such file"),
@@ -300,6 +318,8 @@ fn open_directory(path: &Path) -> io::Result<File> {
 }
 
 struct HostPinnedProject {
+    programs: Programs,
+    files: LocalFs,
     project: PathBuf,
     identity: (u64, u64),
     pinned: PinnedDirectory,
@@ -314,7 +334,7 @@ impl HostPinnedProject {
         self.pinned.target_unchanged()
     }
 
-    fn command(self, spec: &ServerSpec<'_>) -> Command {
+    fn command(self, spec: &ServerSpec<'_>) -> io::Result<Command> {
         ProcessRequest {
             program: spec.command.into(),
             args: spec.args.iter().map(Into::into).collect(),
@@ -324,7 +344,7 @@ impl HostPinnedProject {
             input: None,
             timeout: None,
         }
-        .command()
+        .command(&self.programs)
     }
 }
 
@@ -348,8 +368,9 @@ impl PinnedProject for HostPinnedProject {
         events: Events,
         launch_check: Box<dyn FnOnce() -> io::Result<()> + Send>,
     ) -> Result<Arc<dyn LspClient>, String> {
-        let command = (*self).command(spec);
-        Client::spawn_checked(spec, workspace, events, command, launch_check)
+        let files = self.files;
+        let command = (*self).command(spec).map_err(|error| error.to_string())?;
+        Client::spawn_checked(spec, workspace, events, command, files, launch_check)
             .map(|client| Arc::new(client) as Arc<dyn LspClient>)
             .map_err(|error| error.to_string())
     }
@@ -357,24 +378,28 @@ impl PinnedProject for HostPinnedProject {
 
 /// Host LSP adapter backed by the native filesystem, environment, and process edge.
 #[derive(Debug, Clone)]
-pub struct HostLsp(Arc<ProcessEnv>);
+pub struct HostLsp(HostCaps);
 
 /// Shared host LSP port installed by `strop-server` on the editor.
 pub fn host_port(caps: &HostCaps) -> Arc<dyn LspHostPort> {
-    Arc::new(HostLsp(caps.env.clone()))
+    Arc::new(HostLsp(caps.clone()))
 }
 
 impl LspHostPort for HostLsp {
     fn xdg_path(&self) -> Option<PathBuf> {
-        Some(self.0.config_dir()?.join("languages.toml"))
+        Some(self.0.env.config_dir()?.join("languages.toml"))
     }
 
     fn project_path(&self, directory: &Path) -> Option<PathBuf> {
-        project_path(directory)
+        project_path(self.0.files, directory)
     }
 
     fn load_local_languages(&self, xdg: Option<&Path>, directory: &Path) -> Languages {
-        load_languages_from_paths(xdg, project_path(directory).as_deref())
+        load_languages_from_paths(
+            self.0.files,
+            xdg,
+            project_path(self.0.files, directory).as_deref(),
+        )
     }
 
     fn load_remote_languages(
@@ -382,7 +407,7 @@ impl LspHostPort for HostLsp {
         xdg: Option<&Path>,
         project: Option<RemoteLayer<'_>>,
     ) -> Languages {
-        let xdg_read = xdg.map(|path| (path, read_layer_text(path)));
+        let xdg_read = xdg.map(|path| (path, read_layer_text(self.0.files, path)));
         Languages::load_remote_layers(
             xdg_read.as_ref().map(|(path, content)| LayerText {
                 path,
@@ -396,7 +421,7 @@ impl LspHostPort for HostLsp {
     }
 
     fn workspace_root(&self, directory: &Path, cwd: &Path) -> PathBuf {
-        workspace_root(directory, cwd)
+        workspace_root(self.0.files, directory, cwd)
     }
 
     fn command_status(
@@ -405,7 +430,7 @@ impl LspHostPort for HostLsp {
         root: &Path,
         path: Option<&OsStr>,
     ) -> CommandStatus {
-        command_status(spec, root, path)
+        command_status(self.0.files, spec, root, path)
     }
 
     fn resolve_member(
@@ -441,7 +466,8 @@ impl LspHostPort for HostLsp {
             let relative = Path::new(".strop/languages.toml");
             match open_below(&dir, relative, OFlags::RDONLY | OFlags::NONBLOCK) {
                 Ok(file) if file.metadata()?.is_file() => {
-                    let languages = load_opened_project(xdg, &ancestor.join(relative), file);
+                    let languages =
+                        load_opened_project(self.0.files, xdg, &ancestor.join(relative), file);
                     layer = Some((languages, ancestor.to_owned(), dir));
                     break;
                 }
@@ -453,13 +479,19 @@ impl LspHostPort for HostLsp {
         let (languages, root, cwd) = match layer {
             Some(layer) => layer,
             None => {
-                let root = workspace_root(&project, workspace);
+                let root = workspace_root(self.0.files, &project, workspace);
                 let dir = pin_dir(&root)?;
-                (load_languages_from_paths(xdg, None), root, dir)
+                (
+                    load_languages_from_paths(self.0.files, xdg, None),
+                    root,
+                    dir,
+                )
             }
         };
         let meta = cwd.metadata()?;
         let pin = HostPinnedProject {
+            programs: self.0.programs.clone(),
+            files: self.0.files,
             project: project_root.to_path_buf(),
             identity: (meta.dev(), meta.ino()),
             pinned: PinnedDirectory::new(&root, cwd, target, target_file)?,
@@ -479,7 +511,9 @@ impl LspHostPort for HostLsp {
         events: Events,
         root: &Path,
     ) -> Result<Arc<dyn LspClient>, String> {
-        Client::spawn(spec, workspace, events, local_command(spec, root))
+        let command =
+            local_command(&self.0.programs, spec, root).map_err(|error| error.to_string())?;
+        Client::spawn(spec, workspace, events, command, self.0.files)
             .map(|client| Arc::new(client) as Arc<dyn LspClient>)
             .map_err(|error| error.to_string())
     }
@@ -492,8 +526,9 @@ impl LspHostPort for HostLsp {
         host: &ExecHost,
         root: &Path,
     ) -> Result<Arc<dyn LspClient>, String> {
-        let command = crate::process::ssh_command(host, &spec.argv(), Some(root));
-        Client::spawn(spec, workspace, events, command)
+        let command = crate::process::ssh_command(&self.0.programs, host, &spec.argv(), Some(root))
+            .map_err(|error| error.to_string())?;
+        Client::spawn(spec, workspace, events, command, self.0.files)
             .map(|client| Arc::new(client) as Arc<dyn LspClient>)
             .map_err(|error| error.to_string())
     }
@@ -502,6 +537,7 @@ impl LspHostPort for HostLsp {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::cap::ProcessEnv;
     use std::fs;
     use std::os::unix::fs::symlink;
     use strop_lsp::registry::for_extension;
@@ -525,7 +561,7 @@ mod tests {
         )
         .unwrap();
         let file = File::open(&path).unwrap();
-        let loaded = load_opened_project(None, &path, file);
+        let loaded = load_opened_project(crate::cap::mint_host_caps().files, None, &path, file);
         let spec = for_extension(".rs", &loaded).unwrap();
         assert_eq!(spec.command, "mine");
         assert!(spec.project_executable);
@@ -539,7 +575,11 @@ mod tests {
             ..ProcessEnv::default()
         };
         assert_eq!(
-            HostLsp(env.into()).xdg_path(),
+            HostLsp(HostCaps {
+                env: Arc::new(env),
+                ..crate::cap::mint_host_caps()
+            })
+            .xdg_path(),
             Some("/home/me/.config/strop/languages.toml".into())
         );
     }
@@ -553,9 +593,13 @@ mod tests {
         fs::create_dir_all(&layer).unwrap();
         fs::write(layer.join("languages.toml"), "").unwrap();
 
-        let found = project_path(&dir.join("src/deep")).unwrap();
+        let found =
+            project_path(crate::cap::mint_host_caps().files, &dir.join("src/deep")).unwrap();
         assert_eq!(found, layer.join("languages.toml"));
-        assert_eq!(project_path(dir), Some(found));
+        assert_eq!(
+            project_path(crate::cap::mint_host_caps().files, dir),
+            Some(found)
+        );
     }
 
     #[test]
@@ -580,7 +624,7 @@ mod tests {
                 }),
             );
             let spec = for_extension(".py", &merged).unwrap();
-            command_status(&spec, root, path)
+            command_status(crate::cap::mint_host_caps().files, &spec, root, path)
         }
 
         assert_eq!(
@@ -638,8 +682,18 @@ mod tests {
         fs::create_dir_all(inner.join("src/deep")).unwrap();
         fs::create_dir_all(outer.join(".git")).unwrap();
         fs::write(inner.join(".git"), "gitdir: elsewhere\n").unwrap();
-        assert_eq!(workspace_root(&inner.join("src/deep"), outer), inner);
-        assert_eq!(workspace_root(&inner, outer), inner);
+        assert_eq!(
+            workspace_root(
+                crate::cap::mint_host_caps().files,
+                &inner.join("src/deep"),
+                outer
+            ),
+            inner
+        );
+        assert_eq!(
+            workspace_root(crate::cap::mint_host_caps().files, &inner, outer),
+            inner
+        );
     }
 
     #[test]
@@ -649,9 +703,16 @@ mod tests {
         let cwd = fixture.path().join("unrelated");
         fs::create_dir_all(&source).unwrap();
         fs::create_dir_all(&cwd).unwrap();
-        assert_eq!(workspace_root(&source, &cwd), source);
         assert_eq!(
-            workspace_root(Path::new("source/deep"), fixture.path()),
+            workspace_root(crate::cap::mint_host_caps().files, &source, &cwd),
+            source
+        );
+        assert_eq!(
+            workspace_root(
+                crate::cap::mint_host_caps().files,
+                Path::new("source/deep"),
+                fixture.path()
+            ),
             source
         );
     }
@@ -664,7 +725,7 @@ mod tests {
         fs::create_dir_all(&physical).unwrap();
         symlink(&physical, &alias).unwrap();
         let document = alias.join("new.c");
-        let root = workspace_root(&alias, &physical);
+        let root = workspace_root(crate::cap::mint_host_caps().files, &alias, &physical);
         assert_eq!(root, alias);
         assert!(document.starts_with(root));
     }
@@ -680,6 +741,8 @@ mod tests {
         let target = open_below(&member, Path::new("."), OFlags::PATH).unwrap();
         let meta = member.metadata().unwrap();
         let pin = HostPinnedProject {
+            programs: crate::cap::mint_host_caps().programs,
+            files: crate::cap::mint_host_caps().files,
             project: PathBuf::from("member"),
             identity: (meta.dev(), meta.ino()),
             pinned: PinnedDirectory::new(&member_dir, member, &member_dir, target).unwrap(),
@@ -692,7 +755,7 @@ mod tests {
             project_executable: false,
             install_hint: None,
         };
-        let mut command = pin.command(&spec);
+        let mut command = pin.command(&spec).unwrap();
         let output = command.output().unwrap();
         assert!(output.status.success());
         assert_eq!(

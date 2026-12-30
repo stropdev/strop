@@ -1,4 +1,4 @@
-//! Private stages never expose half-written final files. Cleanup uses the pinned
+//! Private stages never expose half-written final parent.files. Cleanup uses the pinned
 //! parent and validates each owned name before removal; descriptors close first.
 use crate::fs::guard::Parent;
 use crate::fs::{failure, io_failure, observation};
@@ -124,8 +124,12 @@ impl<'a> Stage<'a> {
         } = self;
         parent.revalidate()?;
         let stage_path = parent.path.join(&name);
-        let current =
-            observation::metadata(&std::fs::symlink_metadata(&stage_path).map_err(io_failure)?);
+        let current = observation::metadata(
+            &parent
+                .files
+                .symlink_metadata(&stage_path)
+                .map_err(io_failure)?,
+        );
         if current.identity != Some(directory_identity) {
             return Err(failure(
                 FsFailureKind::Conflict,
@@ -134,7 +138,7 @@ impl<'a> Stage<'a> {
         }
         // NFS must see the file handle close before unlink/rmdir (0040).
         drop(file);
-        match std::fs::symlink_metadata(stage_path.join("contents")) {
+        match parent.files.symlink_metadata(stage_path.join("contents")) {
             Ok(metadata) if observation::metadata(&metadata).identity == Some(file_identity) => {
                 rustix::fs::unlinkat(&directory, "contents", AtFlags::empty())
                     .map_err(|error| io_failure(error.into()))?;
@@ -151,8 +155,13 @@ impl<'a> Stage<'a> {
         drop(directory);
         for attempt in 0..20 {
             parent.revalidate()?;
-            if observation::metadata(&std::fs::symlink_metadata(&stage_path).map_err(io_failure)?)
-                .identity
+            if observation::metadata(
+                &parent
+                    .files
+                    .symlink_metadata(&stage_path)
+                    .map_err(io_failure)?,
+            )
+            .identity
                 != Some(directory_identity)
             {
                 return Err(failure(
@@ -202,7 +211,7 @@ mod tests {
     #[test]
     fn a_stage_is_a_private_directory_holding_one_new_empty_file_and_cleanup_removes_both() {
         let root = tempfile::tempdir().unwrap();
-        let parent = Parent::open(root.path()).unwrap();
+        let parent = Parent::open(crate::cap::mint_host_caps().files, root.path()).unwrap();
         let stage = Stage::create(&parent).unwrap();
         assert!(stage.name.starts_with(".strop-fs-"));
         let directory = root.path().join(&stage.name);
@@ -222,7 +231,7 @@ mod tests {
     #[test]
     fn two_stages_in_one_directory_never_share_a_name() {
         let root = tempfile::tempdir().unwrap();
-        let parent = Parent::open(root.path()).unwrap();
+        let parent = Parent::open(crate::cap::mint_host_caps().files, root.path()).unwrap();
         let first = Stage::create(&parent).unwrap();
         let second = Stage::create(&parent).unwrap();
         assert_ne!(first.name, second.name);
@@ -233,7 +242,7 @@ mod tests {
     #[test]
     fn cleanup_accepts_a_stage_whose_contents_were_published_away() {
         let root = tempfile::tempdir().unwrap();
-        let parent = Parent::open(root.path()).unwrap();
+        let parent = Parent::open(crate::cap::mint_host_caps().files, root.path()).unwrap();
         let stage = Stage::create(&parent).unwrap();
         std::fs::rename(
             root.path().join(&stage.name).join("contents"),
@@ -247,7 +256,7 @@ mod tests {
     #[test]
     fn cleanup_refuses_a_stage_directory_that_was_swapped_and_removes_nothing_else() {
         let root = tempfile::tempdir().unwrap();
-        let parent = Parent::open(root.path()).unwrap();
+        let parent = Parent::open(crate::cap::mint_host_caps().files, root.path()).unwrap();
         let stage = Stage::create(&parent).unwrap();
         let path = root.path().join(&stage.name);
         std::fs::rename(&path, root.path().join("moved")).unwrap();
@@ -261,7 +270,7 @@ mod tests {
     #[test]
     fn cleanup_refuses_contents_that_are_no_longer_the_staged_file() {
         let root = tempfile::tempdir().unwrap();
-        let parent = Parent::open(root.path()).unwrap();
+        let parent = Parent::open(crate::cap::mint_host_caps().files, root.path()).unwrap();
         let stage = Stage::create(&parent).unwrap();
         let contents = root.path().join(&stage.name).join("contents");
         std::fs::remove_file(&contents).unwrap();
@@ -278,7 +287,7 @@ mod tests {
     #[test]
     fn cleanup_retries_while_something_else_empties_the_stage_and_gives_up_if_nothing_does() {
         let root = tempfile::tempdir().unwrap();
-        let parent = Parent::open(root.path()).unwrap();
+        let parent = Parent::open(crate::cap::mint_host_caps().files, root.path()).unwrap();
         let stage = Stage::create(&parent).unwrap();
         let extra = root.path().join(&stage.name).join("extra");
         std::fs::write(&extra, "x").unwrap();

@@ -192,10 +192,10 @@ impl Seed {
                 file: matches!(document.source, DocumentSource::File),
                 last_view: document.last_view.clone(),
             }),
-            panes: editor.world.panes.clone(),
+            panes: editor.world.windows.panes.clone(),
             mru: editor.world.mru.clone(),
-            active: editor.world.active_pane,
-            tabs: editor.world.tabs.clone(),
+            active: editor.world.windows.active_pane,
+            tabs: editor.world.windows.tabs.clone(),
             cwd: editor.world.cwd.clone(),
             state_dir: editor.world.state_dir.clone(),
             session_policy: editor.world.session_policy,
@@ -259,15 +259,17 @@ impl Seed {
             free: self.documents.free,
         })
         .map_err(io::Error::other)?;
+        let windows = crate::world::tabs::Windows {
+            panes: self.panes,
+            active_pane: self.active,
+            tabs: self.tabs,
+        };
         if docs.is_empty()
-            || self.active >= self.panes.len()
-            || !self.tabs.layout.well_formed()
-            || self.tabs.layout.leaves() != self.panes.len()
-            || !self.tabs.well_formed()
-            || self
+            || !windows.well_formed()
+            || windows
                 .panes
                 .iter()
-                .chain(self.tabs.panes())
+                .chain(windows.tabs.panes())
                 .any(|pane| docs.get(pane.doc).is_none())
             || self.mru.iter().any(|id| docs.get(*id).is_none())
         {
@@ -282,7 +284,7 @@ impl Seed {
                 return Err(io::Error::other("invalid initial document view"));
             }
         }
-        for pane in self.panes.iter().chain(self.tabs.panes()) {
+        for pane in windows.panes.iter().chain(windows.tabs.panes()) {
             let buffer = &docs
                 .get(pane.doc)
                 .ok_or_else(|| io::Error::other("invalid initial document reference"))?
@@ -330,10 +332,8 @@ impl Seed {
         }
         let mut editor = Editor::new_in(Buffer::from_text(""), self.cwd);
         editor.world.docs = docs;
-        editor.world.panes = self.panes;
+        editor.world.windows = windows;
         editor.world.mru = self.mru;
-        editor.world.active_pane = self.active;
-        editor.world.tabs = self.tabs;
         editor.world.state_dir = self.state_dir;
         editor.world.session_policy = self.session_policy;
         editor.world.config = self.config;

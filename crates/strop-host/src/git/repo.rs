@@ -93,19 +93,18 @@ impl Repo {
     pub fn rel_path(&self, path: &Path) -> Result<PathBuf, GitError> {
         let parent = path.parent().ok_or(GitError::OutsideWorkdir)?;
         let name = path.file_name().ok_or(GitError::OutsideWorkdir)?;
-        let directory = if parent.is_absolute() {
-            parent.canonicalize()
-        } else {
-            self.workdir.join(parent).canonicalize()
-        }
-        .map_err(|error| GitError::Native(format!("resolve directory {parent:?}: {error}")))?;
+        let directory = self
+            .caps
+            .files
+            // An absolute parent replaces the workdir.
+            .canonicalize(self.workdir.join(parent))
+            .map_err(|error| GitError::Native(format!("resolve directory {parent:?}: {error}")))?;
         let rel = directory
             .strip_prefix(&self.workdir)
             .map_err(|_source| GitError::OutsideWorkdir)?;
         Ok(rel.join(name))
     }
 
-    /// HEAD's content for `path`, if tracked.
     /// HEAD's blob bytes for a repo-relative path (typed, not lossy).
     pub(crate) fn head_bytes(&self, rel: &Path) -> Option<Vec<u8>> {
         let commit = self.inner.head().ok()?.peel_to_commit().ok()?;
@@ -125,74 +124,6 @@ impl Repo {
         Some(blob.content().to_vec())
     }
 
-    #[cfg(test)]
-    pub(crate) fn head_content(&self, path: &Path) -> Option<String> {
-        self.head_content_res(&self.rel_path(path).ok()?)
-            .ok()
-            .flatten()
-    }
-
-    /// HEAD's content for `path`, distinguishing "not in HEAD's tree"
-    /// (Ok(None) — untracked or unborn) from a native failure.
-    fn head_content_res(&self, rel: &Path) -> Result<Option<String>, GitError> {
-        match self.head_blob(rel)? {
-            Some(id) => self.blob_text(id, "HEAD").map(Some),
-            None => Ok(None),
-        }
-    }
-
-    /// The index's content for `path` (the staged version), if any.
-    pub fn index_content(&self, path: &Path) -> Option<String> {
-        self.index_content_res(&self.rel_path(path).ok()?)
-            .ok()
-            .flatten()
-    }
-
-    /// The index's content distinguishing "nothing staged" (Ok(None))
-    /// from a native failure. Reloads — never a stale snapshot.
-    fn index_content_res(&self, rel: &Path) -> Result<Option<String>, GitError> {
-        match self.read_index()?.blob(rel) {
-            Some(id) => self.blob_text(id, "index").map(Some),
-            None => Ok(None),
-        }
-    }
-
-    /// True when neither the index nor HEAD knows `path` — the buffer
-    /// is untracked, so hunk undo has nothing to restore from.
-    pub fn is_untracked(&self, path: &Path) -> Result<bool, GitError> {
-        let rel = self.rel_path(path)?;
-        Ok(self.index_content_res(&rel)?.is_none() && self.head_content_res(&rel)?.is_none())
-    }
-
-    /// Hunks between HEAD and the index — the STAGED set (0014 wave 4:
-    /// the four states are HEAD → index → worktree → live document, and
-    /// every command names its edge). Nothing staged is an honest
-    /// empty set; an unborn HEAD diffs the index against empty.
-    pub fn staged_hunks(&self, path: &Path) -> Result<Vec<Hunk>, GitError> {
-        let rel = self.rel_path(path)?;
-        let Some(index) = self.index_content_res(&rel)? else {
-            return Ok(vec![]);
-        };
-        let head = self.head_content_res(&rel)?.unwrap_or_default();
-        hunks_from_strings(&head, &index, &rel)
-    }
-
-    /// Hunks between the index and `content` — the UNSTAGED set (what
-    /// the gutter shows while you edit). When nothing is staged this
-    /// equals HEAD↔content, matching pre-0.5 behavior. An untracked
-    /// file reports one all-add hunk against empty.
-    pub fn unstaged_hunks(&self, path: &Path, content: &str) -> Result<Vec<Hunk>, GitError> {
-        let rel = self.rel_path(path)?;
-        let base = match self.index_content_res(&rel)? {
-            Some(index) => Some(index),
-            None => self.head_content_res(&rel)?,
-        };
-        match base {
-            Some(base) => hunks_from_strings(&base, content, &rel),
-            None => Ok(all_add_hunk(content)),
-        }
-    }
-
     /// Unstage one hunk, STRUCTURED (0018): the staged hunk's new side
     /// is what's in the index; swap that region for the old side.
     pub fn unstage_hunk(&self, rel: &Path, hunk: &Hunk) -> Result<(), GitError> {
@@ -202,17 +133,6 @@ impl Repo {
             .filter(|l| l.origin != LineOrigin::Addition)
             .collect();
         self.index_region_edit(rel, hunk.new_start, hunk.new_count, &old_side)
-    }
-
-    /// Hunks between HEAD and `content` for `path`. Untracked files
-    /// report a single all-Add hunk — a useful empty-history case, not
-    /// a failure. Native failures are typed, never empty.
-    pub fn hunks(&self, path: &Path, content: &str) -> Result<Vec<Hunk>, GitError> {
-        let rel = self.rel_path(path)?;
-        match self.head_content_res(&rel)? {
-            Some(old) => hunks_from_strings(&old, content, &rel),
-            None => Ok(all_add_hunk(content)),
-        }
     }
 
     /// One file's diff at `sha` vs its first parent, as structured
@@ -359,13 +279,12 @@ fn all_add_hunk(content: &str) -> Vec<Hunk> {
     }]
 }
 
-/// The gutter's typed hunk sets from the three content states — the
-/// shared semantics both backends feed (local libgit2 reads here,
-/// bounded remote blob fetches in `remote::gutter`): unstaged =
-/// index (or HEAD, or nothing staged)↔live text, staged = HEAD↔index,
-/// untracked = neither the index nor HEAD knows the path. Absent
-/// states are honest `None`s and behave exactly like the `Repo`
-/// methods local buffers use.
+/// The gutter's typed hunk sets from the three content states (0014 wave
+/// 4: HEAD → index → worktree → live document) — the semantics both
+/// backends feed (local libgit2 blob reads, bounded remote blob fetches
+/// in `remote::gutter`): unstaged = index (or HEAD, or nothing)↔live
+/// text, staged = HEAD↔index, untracked = neither the index nor HEAD
+/// knows the path. Absent states are honest `None`s.
 pub(crate) fn gutter_from_contents(
     head: Option<&str>,
     index: Option<&str>,
@@ -494,35 +413,9 @@ fn hunks_from_patch(patch: &git2::Patch) -> Vec<Hunk> {
 }
 
 #[cfg(test)]
-mod head_tests {
+mod edge_tests {
     use super::*;
-    use crate::git::tests::fixture;
-    use std::process::Command;
-
-    #[test]
-    fn head_content_probe() {
-        let dir = tempfile::tempdir().unwrap();
-        let root = dir.path();
-        let git = |args: &[&str]| {
-            Command::new("git")
-                .args(args)
-                .current_dir(root)
-                .output()
-                .unwrap();
-        };
-        git(&["init", "-q"]);
-        git(&["config", "user.email", "t@t.t"]);
-        git(&["config", "user.name", "t"]);
-        std::fs::write(root.join("f.rs"), "fn a() {}\n").unwrap();
-        git(&["add", "."]);
-        git(&["commit", "-qm", "init"]);
-        let repo = Repo::discover(root, &crate::cap::mint_host_caps()).unwrap();
-        eprintln!("workdir: {:?}", repo.workdir());
-        let abs = root.join("f.rs");
-        eprintln!("abs: {:?} rel: {:?}", abs, repo.rel_path(&abs));
-        eprintln!("head: {:?}", repo.head_content(&abs));
-        assert!(repo.head_content(&abs).is_some());
-    }
+    use crate::git::tests::{edges, fixture, head_content, index_content};
 
     /// 0014 wave 4: the four states are real and separately diffable.
     #[test]
@@ -530,38 +423,37 @@ mod head_tests {
         let (_d, repo, path) = fixture();
         // worktree edit, stage it, then edit again (live-only)
         std::fs::write(&path, "fn a() {}\nfn STAGED() {}\nfn c() {}\n").unwrap();
-        let staged = repo
-            .unstaged_hunks(&path, &std::fs::read_to_string(&path).unwrap())
-            .unwrap();
+        let live = std::fs::read_to_string(&path).unwrap();
+        let staged = edges(&repo, &path, &live).unwrap().0;
         assert_eq!(staged.len(), 1);
         let hunk = staged.into_iter().next().unwrap();
         repo.stage_hunk(Path::new("f.rs"), &hunk).unwrap();
         // index now differs from HEAD
-        let idx = repo.index_content(&path).unwrap();
+        let idx = index_content(&repo, &path).unwrap();
         assert!(idx.contains("STAGED"));
-        let head = repo.head_content(&path).unwrap();
+        let head = head_content(&repo, &path).unwrap();
         assert!(!head.contains("STAGED"));
         // staged set: HEAD↔index has the hunk; unstaged (index↔same content) is empty
-        assert_eq!(repo.staged_hunks(&path).unwrap().len(), 1);
+        assert_eq!(edges(&repo, &path, "").unwrap().1.len(), 1);
         let wt = std::fs::read_to_string(&path).unwrap();
-        assert!(repo.unstaged_hunks(&path, &wt).unwrap().is_empty());
+        assert!(edges(&repo, &path, &wt).unwrap().0.is_empty());
         // a further live-only edit shows in the unstaged set only
         let live = "fn a() {}\nfn STAGED() {}\nfn c() {}\nfn live()\n";
-        let unstaged = repo.unstaged_hunks(&path, live).unwrap();
+        let unstaged = edges(&repo, &path, live).unwrap().0;
         assert_eq!(unstaged.len(), 1);
         assert!(unstaged[0]
             .lines
             .iter()
             .any(|l| l.text.starts_with(b"fn live")));
         assert_eq!(
-            repo.staged_hunks(&path).unwrap().len(),
+            edges(&repo, &path, "").unwrap().1.len(),
             1,
             "staged untouched"
         );
         // unstage reverses the edge
-        let staged = repo.staged_hunks(&path).unwrap();
+        let staged = edges(&repo, &path, "").unwrap().1;
         repo.unstage_hunk(Path::new("f.rs"), &staged[0]).unwrap();
-        assert!(repo.staged_hunks(&path).unwrap().is_empty());
-        assert!(!repo.index_content(&path).unwrap().contains("STAGED"));
+        assert!(edges(&repo, &path, "").unwrap().1.is_empty());
+        assert!(!index_content(&repo, &path).unwrap().contains("STAGED"));
     }
 }

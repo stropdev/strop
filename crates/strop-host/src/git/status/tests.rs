@@ -1,5 +1,5 @@
 use super::*;
-use crate::git::tests::git;
+use crate::git::tests::{edges, git};
 use std::process::Command;
 
 mod operation;
@@ -137,10 +137,13 @@ fn a_failed_conflict_read_is_not_an_absent_file() {
     let dir = tempfile::tempdir().unwrap();
     let parent = dir.path().join("src");
     let file = parent.join("ledger.rs");
-    assert_eq!(regular_file(&file).unwrap(), None);
+    assert_eq!(
+        regular_file(crate::cap::mint_host_caps().files, &file).unwrap(),
+        None
+    );
     // ENOTDIR, even as root: the worktree parent changed shape.
     std::fs::write(&parent, "not a directory").unwrap();
-    let error = regular_file(&file).unwrap_err();
+    let error = regular_file(crate::cap::mint_host_caps().files, &file).unwrap_err();
     assert!(error.to_string().contains("src/ledger.rs"), "{error}");
 }
 
@@ -394,7 +397,7 @@ fn hunk_stage_and_unstage_preserve_native_index_paths() {
         let rel = Path::new(OsStr::from_bytes(name));
         let path = root.join(rel);
         std::fs::write(&path, "new\n").unwrap();
-        let unstaged = repo.unstaged_hunks(&path, "new\n").unwrap();
+        let unstaged = edges(&repo, &path, "new\n").unwrap().0;
         repo.stage_hunk(rel, &unstaged[0]).unwrap();
         assert_eq!(
             index_paths(),
@@ -403,7 +406,7 @@ fn hunk_stage_and_unstage_preserve_native_index_paths() {
         );
         assert_eq!(repo.index_bytes(rel).unwrap(), b"new\n");
 
-        let staged = repo.staged_hunks(&path).unwrap();
+        let staged = edges(&repo, &path, "new\n").unwrap().1;
         repo.unstage_hunk(rel, &staged[0]).unwrap();
         assert_eq!(
             index_paths(),

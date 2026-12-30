@@ -45,7 +45,7 @@ fn names(n: usize) -> Vec<String> {
 }
 
 fn every_pane(e: &Editor) -> usize {
-    e.world.panes.len() + e.world.tabs.panes().count()
+    e.world.windows.panes.len() + e.world.windows.tabs.panes().count()
 }
 
 #[test]
@@ -153,8 +153,8 @@ fn tab_only_keeps_this_one_and_its_panes() {
     e.window_command('v');
     only(&mut e);
     assert_eq!(order(&e), ["t3"]);
-    assert_eq!(e.world.panes.len(), 2);
-    assert_eq!(e.world.active_pane, 1);
+    assert_eq!(e.world.windows.panes.len(), 2);
+    assert_eq!(e.world.windows.active_pane, 1);
     assert_eq!(e.world.docs.len(), 4);
 }
 
@@ -198,17 +198,20 @@ fn ctrl_w_t_moves_the_pane_out_of_a_nest() {
         e.layout().outline().to_string(),
         r#"["row",[1,["col",[2,3]]]]"#
     );
-    assert_eq!(e.world.active_pane, 1);
+    assert_eq!(e.world.windows.active_pane, 1);
     let mut expected = e.layout().clone();
     let focus = expected.remove(1);
     e.window_command('T');
     assert_eq!(count(&e), 2);
     assert_eq!(current(&e), 1);
-    assert_eq!(e.world.panes.len(), 1);
+    assert_eq!(e.world.windows.panes.len(), 1);
     assert_eq!(*e.layout(), Layout::Leaf);
     step(&mut e, false, Some(1));
     assert_eq!(*e.layout(), expected, "the source tree is remove's result");
-    assert_eq!(e.world.active_pane, focus, "and its focus remove's answer");
+    assert_eq!(
+        e.world.windows.active_pane, focus,
+        "and its focus remove's answer"
+    );
     // one pane: nothing
     e.window_command('o');
     e.window_command('T');
@@ -227,7 +230,7 @@ fn closing_a_pane_owns_its_answer() {
     // `ctrl-w c` on a tab page's only pane closes the tab page
     e.window_command('c');
     assert_eq!(count(&e), 1);
-    assert_eq!(e.world.panes.len(), 1);
+    assert_eq!(e.world.windows.panes.len(), 1);
     assert_eq!(e.closing(), Closing::Buffer);
     e.window_command('c');
     assert_eq!(e.world.message, "cannot close the last window");
@@ -250,8 +253,8 @@ fn a_random_walk_keeps_every_tab_page_well_formed() {
         let mut e = Editor::new(Buffer::from_text("alpha\nbeta\n"));
         for _ in 0..12 {
             let panes = every_pane(&e);
-            let here = e.world.panes.len();
-            let parked = e.world.tabs.panes().count();
+            let here = e.world.windows.panes.len();
+            let parked = e.world.windows.tabs.panes().count();
             let tabs = count(&e);
             let expected = match next(11) {
                 0 => {
@@ -438,7 +441,12 @@ fn the_first_file_replaces_the_scratch_in_a_parked_pane() {
         e.world.docs.get(scratch).is_none(),
         "the scratch buffer went"
     );
-    assert!(e.world.tabs.panes().all(|pane| pane.doc == e.current()));
+    assert!(e
+        .world
+        .windows
+        .tabs
+        .panes()
+        .all(|pane| pane.doc == e.current()));
     assert!(well_formed(&e));
 }
 
@@ -508,7 +516,7 @@ fn a_collection_refreshed_under_a_parked_pane_resets_it() {
     open(&mut e, Pane::fresh(origin, Default::default()));
     search(&mut e);
     assert_eq!(e.current(), collection, "the same collection, refreshed");
-    let parked = e.world.tabs.panes().next().unwrap();
+    let parked = e.world.windows.tabs.panes().next().unwrap();
     assert_eq!(parked.doc, collection);
     assert_eq!(parked.sels.primary().head, 0);
 }
@@ -534,8 +542,8 @@ fn tab_pages_survive_the_seed_and_a_dead_parked_document_is_refused() {
     let tape = || std::rc::Rc::new(strop_core::trace::replay::Tape::replay(Vec::new()));
     let replayed = Seed::capture(&e).unwrap().into_editor(tape()).unwrap();
     assert_eq!(
-        serde_json::to_value(&replayed.world.tabs).unwrap(),
-        serde_json::to_value(&e.world.tabs).unwrap()
+        serde_json::to_value(&replayed.world.windows.tabs).unwrap(),
+        serde_json::to_value(&e.world.windows.tabs).unwrap()
     );
     assert_eq!(current(&replayed), 1);
     assert_eq!(
@@ -553,9 +561,10 @@ fn tab_pages_survive_the_seed_and_a_dead_parked_document_is_refused() {
 /// Every live pane's id: this tab page's panes, then the parked ones.
 fn pane_ids(e: &Editor) -> Vec<u32> {
     e.world
+        .windows
         .panes
         .iter()
-        .chain(e.world.tabs.panes())
+        .chain(e.world.windows.tabs.panes())
         .map(|pane| pane.id)
         .collect()
 }

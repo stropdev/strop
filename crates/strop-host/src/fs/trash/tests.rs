@@ -16,6 +16,7 @@ fn committed_rename_with_io_error_retains_trash_metadata_and_verifiable_recovery
         )
         .unwrap();
         let result = execute_with(
+            crate::cap::mint_host_caps().files,
             &operation,
             crate::cap::mint_host_caps().wall_clock,
             &token,
@@ -98,17 +99,27 @@ fn a_shared_trash_must_be_a_sticky_directory() {
     let directory = root.path().join("shared");
     std::fs::create_dir(&directory).unwrap();
     std::fs::set_permissions(&directory, std::fs::Permissions::from_mode(0o777)).unwrap();
-    assert!(!valid_shared(&directory).unwrap(), "not sticky");
+    assert!(
+        !valid_shared(crate::cap::mint_host_caps().files, &directory).unwrap(),
+        "not sticky"
+    );
     std::fs::set_permissions(&directory, std::fs::Permissions::from_mode(0o1777)).unwrap();
-    assert!(valid_shared(&directory).unwrap(), "sticky directory");
+    assert!(
+        valid_shared(crate::cap::mint_host_caps().files, &directory).unwrap(),
+        "sticky directory"
+    );
     let file = root.path().join("file");
     std::fs::write(&file, "x").unwrap();
     std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o1777)).unwrap();
     assert!(
-        !valid_shared(&file).unwrap(),
+        !valid_shared(crate::cap::mint_host_caps().files, &file).unwrap(),
         "a sticky file is not a trash"
     );
-    assert!(!valid_shared(&root.path().join("missing")).unwrap());
+    assert!(!valid_shared(
+        crate::cap::mint_host_caps().files,
+        &root.path().join("missing")
+    )
+    .unwrap());
 }
 
 #[test]
@@ -116,12 +127,13 @@ fn a_private_directory_is_created_0700_with_its_parents_and_reused() {
     use std::os::unix::fs::PermissionsExt;
     let root = tempfile::tempdir().unwrap();
     let path = root.path().join("a").join("b").join("trash");
-    private_directory(&path).unwrap();
+    private_directory(crate::cap::mint_host_caps().files, &path).unwrap();
     for directory in [&path, path.parent().unwrap()] {
         let mode = std::fs::metadata(directory).unwrap().permissions().mode();
         assert_eq!(mode & 0o777, 0o700, "{directory:?}");
     }
-    private_directory(&path).expect("an existing private directory is accepted");
+    private_directory(crate::cap::mint_host_caps().files, &path)
+        .expect("an existing private directory is accepted");
 }
 
 #[test]
@@ -132,25 +144,34 @@ fn a_directory_others_can_use_is_not_a_private_trash() {
     std::fs::create_dir(&open).unwrap();
     std::fs::set_permissions(&open, std::fs::Permissions::from_mode(0o755)).unwrap();
     assert_eq!(
-        validate_private_directory(&open).unwrap_err().kind,
+        validate_private_directory(crate::cap::mint_host_caps().files, &open)
+            .unwrap_err()
+            .kind,
         FsFailureKind::Permission
     );
     assert_eq!(
-        private_directory(&open).unwrap_err().kind,
+        private_directory(crate::cap::mint_host_caps().files, &open)
+            .unwrap_err()
+            .kind,
         FsFailureKind::Permission
     );
     let file = root.path().join("file");
     std::fs::write(&file, "x").unwrap();
     std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o700)).unwrap();
     assert_eq!(
-        validate_private_directory(&file).unwrap_err().kind,
+        validate_private_directory(crate::cap::mint_host_caps().files, &file)
+            .unwrap_err()
+            .kind,
         FsFailureKind::Permission,
         "a file is not a directory"
     );
     assert_eq!(
-        validate_private_directory(&root.path().join("missing"))
-            .unwrap_err()
-            .kind,
+        validate_private_directory(
+            crate::cap::mint_host_caps().files,
+            &root.path().join("missing")
+        )
+        .unwrap_err()
+        .kind,
         FsFailureKind::Conflict
     );
 }

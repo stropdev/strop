@@ -79,7 +79,7 @@ fn reads_never_run_the_repository_configured_programs() {
     let file = Path::new("f.txt");
     with_token(|token| {
         blame_line(
-            runner(&exec),
+            runner(&crate::cap::mint_host_caps(), &exec),
             crate::cap::mint_host_caps().wall_clock,
             &token,
             file,
@@ -87,13 +87,13 @@ fn reads_never_run_the_repository_configured_programs() {
         )
         .unwrap();
         blame_file(
-            runner(&exec),
+            runner(&crate::cap::mint_host_caps(), &exec),
             crate::cap::mint_host_caps().wall_clock,
             &token,
             file,
         )
         .unwrap();
-        show_commit(runner(&exec), &token, &head).unwrap();
+        show_commit(runner(&crate::cap::mint_host_caps(), &exec), &token, &head).unwrap();
         for (file, range) in [(None, None), (Some(file), None), (Some(file), Some((1, 2)))] {
             let read = HistoryRead {
                 exec: &exec,
@@ -102,10 +102,15 @@ fn reads_never_run_the_repository_configured_programs() {
                 file,
                 range,
             };
-            read_history(&read, crate::cap::mint_host_caps().clock, |_| {}).unwrap();
+            read_history(&read, &crate::cap::mint_host_caps(), |_| {}).unwrap();
         }
         let status: Vec<OsString> = vec!["status".into(), "--porcelain".into()];
-        assert!(runner(&exec).run(&status, &token).unwrap().success);
+        assert!(
+            runner(&crate::cap::mint_host_caps(), &exec)
+                .run(&status, &token)
+                .unwrap()
+                .success
+        );
     });
     assert!(
         !marker.exists(),

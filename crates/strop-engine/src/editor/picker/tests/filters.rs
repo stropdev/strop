@@ -121,7 +121,8 @@ fn query(e: &mut Editor, input: &str) -> Vec<String> {
         .as_mut()
         .unwrap()
         .picker
-        .input
+        .inputs
+        .search
         .set_text(input);
     e.picker_input_changed();
     e.wait_picker();
@@ -221,7 +222,8 @@ fn a_key_a_list_does_not_take_is_an_error_and_the_list_stays() {
             .as_mut()
             .unwrap()
             .picker
-            .input
+            .inputs
+            .search
             .set_text(&input);
         e.picker_input_changed();
         e.wait_picker();
@@ -231,7 +233,7 @@ fn a_key_a_list_does_not_take_is_an_error_and_the_list_stays() {
             error.starts_with(&format!("{}: does not filter {}", field.key(), schema.noun)),
             "{kind:?}: {error}"
         );
-        assert!(glue.query_diagnosed());
+        assert!(glue.field_query.diagnosed());
         assert_eq!(visible(&e), before, "{kind:?}: the list stays as it was");
     }
 }
@@ -266,7 +268,7 @@ fn symbols_kind_typed_one_key_at_a_time() {
     for c in ":f".chars() {
         e.feed(Key::Char(c));
         e.wait_picker();
-        assert!(e.picker.active.as_ref().unwrap().query_diagnosed());
+        assert!(e.picker.active.as_ref().unwrap().field_query.diagnosed());
         assert_eq!(visible(&e), word, "the list stays while typing");
     }
     let error = e
@@ -371,7 +373,7 @@ fn plain_lists_read_the_field_as_text() {
     e.wait_picker();
     let glue = e.picker.active.as_ref().unwrap();
     assert_eq!(glue.picker.error, None);
-    assert!(!glue.query_diagnosed());
+    assert!(!glue.field_query.diagnosed());
     assert!(glue.picker.rows.is_empty(), "matched as text, not a filter");
     e.feed(Key::CtrlSpace);
     assert!(

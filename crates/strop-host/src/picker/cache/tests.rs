@@ -60,7 +60,7 @@ fn late_rebuild_cannot_discharge_overflow_or_watch_transition() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
     fs::write(root.join("lib.rs"), "fn old() {}\n").unwrap();
-    let owner = Mutex::new(Caches::default());
+    let owner = Mutex::new(Caches::new(crate::cap::mint_host_caps().files));
     owner.lock().set_watching(root, true);
     current(&owner, root);
     for watch_change in [false, true] {
@@ -86,7 +86,7 @@ fn held_scan_cannot_restore_an_evicted_or_recreated_root() {
     let root = temp.path().join("workspace");
     fs::create_dir(&root).unwrap();
     fs::write(root.join("old.rs"), "fn old() {}\n").unwrap();
-    let owner = Mutex::new(Caches::default());
+    let owner = Mutex::new(Caches::new(crate::cap::mint_host_caps().files));
     owner.lock().set_watching(&root, true);
     let evicted = held(&root, &owner, || {
         for n in 0..SCOPE_LIMIT {
@@ -129,7 +129,7 @@ fn compatible_demand_receives_whole_walk_when_warm_consumer_cancels() {
     fs::write(root.join("sub/.ignore"), "ignored.rs\n").unwrap();
     fs::write(root.join("sub/ignored.rs"), "fn hidden() {}\n").unwrap();
     fs::write(root.join("sub/kept.rs"), "fn visible() {}\n").unwrap();
-    let owner = Mutex::new(Caches::default());
+    let owner = Mutex::new(Caches::new(crate::cap::mint_host_caps().files));
     owner.lock().set_watching(root, true);
     let (leader, cancel_leader) = CancelToken::standalone();
     let (demand, _demand_handle) = CancelToken::standalone();
@@ -194,7 +194,7 @@ fn narrower_and_include_ignored_requests_never_borrow_default_membership() {
         fs::write(folder.join(name), "needle").unwrap();
     }
     fs::write(root.join("outside.txt"), "needle").unwrap();
-    let owner = Mutex::new(Caches::default());
+    let owner = Mutex::new(Caches::new(crate::cap::mint_host_caps().files));
     owner.lock().set_watching(root, true);
     let default = held(root, &owner, || {
         for (cwd, text) in [
@@ -206,10 +206,19 @@ fn narrower_and_include_ignored_requests_never_borrow_default_membership() {
             let plan =
                 FileSelectionPlan::compile(&crate::picker::testing::parse_search(text)).unwrap();
             let mut reference = Vec::new();
-            selection::walk(cwd, &plan, selection::DISCOVERY_POLICY, &|| false, |p| {
-                reference.push(p);
-                true
-            })
+            selection::walk(
+                &selection::Selection {
+                    files: crate::cap::mint_host_caps().files,
+                    cwd,
+                    plan: &plan,
+                    policy: selection::DISCOVERY_POLICY,
+                },
+                &|| false,
+                |p| {
+                    reference.push(p);
+                    true
+                },
+            )
             .unwrap();
             let mut actual = Arc::unwrap_or_clone(selected.paths);
             actual.sort();
@@ -230,7 +239,7 @@ fn moved_child_project_cannot_be_republished_from_an_old_scan() {
     fs::create_dir_all(root.join("b/service")).unwrap();
     fs::write(root.join("a/service/pkg/go.mod"), "").unwrap();
     fs::write(root.join("a/service/pkg/loose.txt"), "needle").unwrap();
-    let owner = Mutex::new(Caches::default());
+    let owner = Mutex::new(Caches::new(crate::cap::mint_host_caps().files));
     owner.lock().set_watching(root, true);
     assert!(current(&owner, root)
         .catalog
@@ -268,10 +277,10 @@ fn cancelled_delivery_cannot_clear_a_newer_physical_scan_slot() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
     fs::write(root.join("sample.rs"), "fn sample() {}\n").unwrap();
-    let mut cache = Caches::default();
+    let mut cache = Caches::new(crate::cap::mint_host_caps().files);
     cache.set_watching(root, true);
     let pin = cache.root_ticket(root).unwrap();
-    let dir = Directory::open(root).unwrap();
+    let dir = Directory::open(crate::cap::mint_host_caps().files, root).unwrap();
     let observed = Directories {
         pinned: Some((pin.clone(), dir.clone())),
         folder: dir,
@@ -294,7 +303,10 @@ fn cancelled_delivery_cannot_clear_a_newer_physical_scan_slot() {
     let (token, cancel) = CancelToken::standalone();
     let first = begin(&mut cache, &token);
     // An actual, successful payload already exists when the scan is cancelled.
-    let result = Ok(current(&Mutex::new(Caches::default()), root));
+    let result = Ok(current(
+        &Mutex::new(Caches::new(crate::cap::mint_host_caps().files)),
+        root,
+    ));
     cancel.cancel(CancelReason::Superseded);
     let (new_token, _handle) = CancelToken::standalone();
     let second = begin(&mut cache, &new_token);
@@ -334,7 +346,7 @@ fn prefix_storm_coalesces_without_restoring_old_hints_on_abandon() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
     fs::write(root.join("loose.rs"), "fn loose() {}\n").unwrap();
-    let owner = Mutex::new(Caches::default());
+    let owner = Mutex::new(Caches::new(crate::cap::mint_host_caps().files));
     owner.lock().set_watching(root, true);
     current(&owner, root);
     owner.lock().invalidate(

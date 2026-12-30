@@ -146,7 +146,7 @@ impl Editor {
             self.world.message = "Ctrl-O collects search results, references or diagnostics".into();
             return;
         }
-        if glue.picker.streaming || glue.rank_pending.is_some() {
+        if glue.picker.streaming || glue.ranker.pending() {
             glue.deferred = Some(Deferred::Collect);
             self.world.message = "collecting when the list is complete…".into();
             return;
@@ -211,7 +211,7 @@ impl Editor {
             };
             return;
         }
-        let title = label(kind, glue.picker.input.text());
+        let title = label(kind, glue.picker.inputs.search.text());
         let owner = glue.id.0;
         self.close_picker();
         self.start_collection_build(title, hits, owner, picked);
@@ -345,8 +345,9 @@ impl Editor {
         let take_focus = build.focus_on_ready
             && self
                 .world
+                .windows
                 .panes
-                .get(self.world.active_pane)
+                .get(self.world.windows.active_pane)
                 .is_some_and(|pane| pane.doc == build.origin)
             && self
                 .world
@@ -464,12 +465,13 @@ impl Editor {
             collection.mapped = revision;
         }
         // A refreshed collection's old carets address text that is gone.
-        let active = self.world.active_pane;
+        let active = self.world.windows.active_pane;
         let panes = self
             .world
+            .windows
             .panes
             .iter_mut()
-            .chain(self.world.tabs.panes_mut());
+            .chain(self.world.windows.tabs.panes_mut());
         for (index, pane) in panes.enumerate() {
             // parked panes come after the visible ones: never `active`
             if pane.doc == id && index != active {

@@ -67,7 +67,7 @@ fn initialize_carries_workspace_folders_and_config_answers_pulls() {
             limits: strop_core::trace::Limits::default(),
             clock: strop_core::trace::Clock::Wall,
         },
-        crate::cap::mint_host_caps().clock,
+        &crate::cap::mint_host_caps(),
     )
     .unwrap();
     let config = serde_json::json!({"python": {"analysis": {"extraPaths": ["/opt/bb/lib"]}}});
@@ -139,7 +139,8 @@ fn spawn_local(
     out: &std::path::Path,
     tx: std::sync::mpsc::Sender<LspEvent>,
 ) -> Client {
-    let mut command = crate::lsp::local_command(spec, root);
+    let mut command =
+        crate::lsp::local_command(&crate::cap::mint_host_caps().programs, spec, root).unwrap();
     command.env("FAKE_LSP_OUT", out);
     Client::spawn(
         spec,
@@ -148,6 +149,7 @@ fn spawn_local(
         },
         tx,
         command,
+        crate::cap::mint_host_caps().files,
     )
     .expect("spawn")
 }
@@ -210,7 +212,9 @@ fn missing_local_program_fails_with_a_hint_naming_the_command() {
         &spec,
         workspace,
         tx,
-        crate::lsp::local_command(&spec, dir.path()),
+        crate::lsp::local_command(&crate::cap::mint_host_caps().programs, &spec, dir.path())
+            .unwrap(),
+        crate::cap::mint_host_caps().files,
     )
     .expect("spawn returns; the failure is an event");
     let hint = ready_then_failure(&rx)
@@ -238,7 +242,14 @@ fn remote_command_not_found_is_a_cannot_run_failure() {
         "echo 'sh: 1: strop-missing-remote: not found' >&2; exit 127",
     ]);
     let (tx, rx) = channel();
-    let client = Client::spawn(&spec, remote(dir.path()), tx, command).expect("spawn");
+    let client = Client::spawn(
+        &spec,
+        remote(dir.path()),
+        tx,
+        command,
+        crate::cap::mint_host_caps().files,
+    )
+    .expect("spawn");
     let hints = failures(client, &rx);
     let expected = format!(
         "cannot run `strop-missing-remote` on ssh://box.example{}: \
@@ -256,7 +267,14 @@ fn remote_ssh_failure_is_named_in_the_exit() {
     let mut command = std::process::Command::new("sh");
     command.args(["-c", "echo 'Connection refused' >&2; exit 255"]);
     let (tx, rx) = channel();
-    let client = Client::spawn(&spec, remote(dir.path()), tx, command).expect("spawn");
+    let client = Client::spawn(
+        &spec,
+        remote(dir.path()),
+        tx,
+        command,
+        crate::cap::mint_host_caps().files,
+    )
+    .expect("spawn");
     let hints = failures(client, &rx);
     assert!(
         hints.iter().any(|hint| hint

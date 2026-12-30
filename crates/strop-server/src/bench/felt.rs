@@ -17,10 +17,12 @@
 use super::Bench;
 use std::io::{self, BufReader};
 use std::path::PathBuf;
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Stdio};
 use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
+
+use strop_host::cap::LocalFs;
 
 use strop_bridge::{codec, input::Input, Client, Frame, Hello, Server, StyledSpan};
 
@@ -41,12 +43,13 @@ pub(super) fn binary(bench: &Bench) -> io::Result<PathBuf> {
     let own = std::env::current_exe()?;
     own.parent()
         .map(|dir| dir.join("strop"))
-        .filter(|path| path.exists())
+        .filter(|path| bench.caps.files.exists(path))
         .ok_or_else(|| io::Error::other("no strop binary: set STROP_BENCH_BINARY"))
 }
 
 /// A server and a thread that decodes what it says.
 struct Peer {
+    files: LocalFs,
     child: Child,
     messages: mpsc::Receiver<io::Result<Option<Server>>>,
     reader: Option<thread::JoinHandle<()>>,
@@ -56,7 +59,10 @@ struct Peer {
 
 impl Peer {
     fn spawn(bench: &Bench, dir: &std::path::Path, args: &[&str]) -> io::Result<Self> {
-        let mut child = Command::new(binary(bench)?)
+        let mut child = bench
+            .caps
+            .programs
+            .command(binary(bench)?)?
             .arg("--ui-stdio")
             .args(args)
             .current_dir(dir)
@@ -81,6 +87,7 @@ impl Peer {
             }
         });
         Ok(Self {
+            files: bench.caps.files,
             child,
             messages,
             reader: Some(reader),
@@ -138,7 +145,10 @@ impl Peer {
         // The kernel's account of the child, not a user's file (a developer-tool exception, FS-1).
         let mut status = String::new();
         std::io::Read::read_to_string(
-            &mut std::fs::File::open(format!("/proc/{}/status", self.child.id())).ok()?,
+            &mut self
+                .files
+                .open(format!("/proc/{}/status", self.child.id()))
+                .ok()?,
             &mut status,
         )
         .ok()?;
@@ -187,7 +197,7 @@ fn has_marked_text(rows: &[(u16, Vec<StyledSpan>)]) -> bool {
 
 fn bridge_at(bench: &Bench, cols: u16, rows: u16, marks: usize) -> io::Result<()> {
     let what = format!("bridge {cols}x{rows} marks={marks}");
-    let fixture = Fixture::new("felt_bridge")?;
+    let fixture = Fixture::new(bench, "felt_bridge")?;
     fixture.write(
         "marked.txt",
         &marked_text(usize::from(rows) + 8, usize::from(cols) + 8, marks),
@@ -275,7 +285,7 @@ pub(super) fn bridge(bench: &Bench) -> io::Result<()> {
 /// pastes without waiting for it.
 fn paste_growth(bench: &Bench) -> io::Result<u64> {
     let what = "paste memory";
-    let fixture = Fixture::new("felt_paste")?;
+    let fixture = Fixture::new(bench, "felt_paste")?;
     fixture.write("file.txt", "text\n")?;
     let mut peer = Peer::spawn(bench, &fixture.dir, &["file.txt"])?;
     let fail = |why: String| over(what, "resident-memory", why);
@@ -343,7 +353,7 @@ pub(super) fn paste(bench: &Bench) -> io::Result<()> {
 }
 
 pub(super) fn cold_start(bench: &Bench) -> io::Result<()> {
-    let fixture = Fixture::new("felt_cold")?;
+    let fixture = Fixture::new(bench, "felt_cold")?;
     fixture.write("file.txt", "text\n")?;
     let mut op = bench.op("first_frame");
     for _ in 0..10 {

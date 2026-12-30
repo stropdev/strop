@@ -29,7 +29,7 @@ from pathlib import Path
 
 # --- the ratchets: lower them, never raise them --------------------------------
 PANIC_SITES = 2  # unwrap() / expect( / panic!
-UNREACHABLE_SITES = 5
+UNREACHABLE_SITES = 3
 EDITOR_FIELDS = 16
 MAX_PROD_FILE_SLOC = 750
 # ---------------------------------------------------------------------------------
