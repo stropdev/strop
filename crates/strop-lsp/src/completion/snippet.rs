@@ -44,16 +44,17 @@ pub fn parse(source: &str) -> Result<Snippet, SnippetError> {
     while at < bytes.len() {
         match bytes[at] {
             b'\\' => {
-                let Some(&escaped) = bytes.get(at + 1) else {
-                    return Err(SnippetError::Unterminated);
-                };
+                let escaped = source[at + 1..]
+                    .chars()
+                    .next()
+                    .ok_or(SnippetError::Unterminated)?;
                 // a lone backslash is literal (spec: unknown escapes
                 // pass through)
-                if !matches!(escaped, b'$' | b'\\' | b'}') {
+                if !matches!(escaped, '$' | '\\' | '}') {
                     expansion.literal('\\');
                 }
-                expansion.literal(escaped as char);
-                at += 2;
+                expansion.literal(escaped);
+                at += 1 + escaped.len_utf8();
             }
             b'$' => match stop(source, at + 1)? {
                 Some((segment, end)) => {
@@ -180,6 +181,15 @@ mod tests {
         let parsed = parse("println!(\"{}\", value);").unwrap();
         assert_eq!(parsed.text, "println!(\"{}\", value);");
         assert_eq!(parsed.segments.len(), 1);
+    }
+
+    #[test]
+    fn a_backslash_before_any_other_character_is_literal() {
+        for source in ["\\é", "\\n", "a\\日b"] {
+            assert_eq!(parse(source).unwrap().text, source);
+        }
+        assert_eq!(parse("\\$1").unwrap().text, "$1");
+        assert_eq!(parse("a\\"), Err(SnippetError::Unterminated));
     }
 
     #[test]
