@@ -87,10 +87,10 @@ line in the [decision log](docs/specs/decisions.md). An RFC says why; a spec say
   protocol checks (`deny_extern_c_unwind = true`), and persisted root ADTs, and
   `tauten-persisted.lock` locks the transitive serialized schema of every
   `#[tauten::persisted]` root. `.github/scripts/tauten-gate.sh` runs
-  `cargo-tauten check` inside `ghcr.io/tauten-dev/tauten-cli:v2.2.0`: fix any
+  `cargo-tauten check` inside `ghcr.io/tauten-dev/tauten-cli:v2.3.0`: fix any
   new finding at the source rather than widening a budget. When a persisted type
   intentionally changes (with a semantic/protocol version bump), refresh the lock
-  with `cargo-tauten persisted --record` in `tauten-cli:v2.2.0`.
+  with `cargo-tauten persisted --record` in `tauten-cli:v2.3.0`.
 - **Ratchets only shrink (#1198).** `tauten-startup-ratchet.toml` lists the I/O
   calls that predate `strict_ambient`, `tauten-structure-ratchet.toml` the
   functions, types and panics over budget. New code never adds an entry; a change
@@ -131,7 +131,7 @@ tests, Loom, real sshd/Docker journeys, the Neovim differential harness.
   `publicFunctions`, and `auditTotality`). `proofs/Audit.lean` checks three
   things in a single Lean session: every public kernel function is named by a
   claim, every claim uses only Lean's three standard axioms, and
-  `TautenMachine.Calibrate` (prebuilt in `tauten-lean:v2.2.0`) perturbs every
+  `TautenMachine.Calibrate` (prebuilt in `tauten-lean:v2.3.0`) perturbs every
   extracted kernel definition in Lean and verifies each claim's proof fails
   against its perturbation ([0108 D4](docs/rfcs/2026-11-17-lean-and-correct.md),
   `#1186`).
@@ -139,7 +139,7 @@ tests, Loom, real sshd/Docker journeys, the Neovim differential harness.
   adaptors in proved code, explicit loops over slices. After changing it run
   `sh proofs/refresh.sh` and commit `proofs/Extracted/` — `cargo-tauten proofs`
   (`sh .github/scripts/proofs-ci.sh` or `docker compose run --rm proofs` inside
-  `ghcr.io/tauten-dev/tauten-lean:v2.2.0` with `--network none`) refuses drift
+  `ghcr.io/tauten-dev/tauten-lean:v2.3.0` with `--network none`) refuses drift
   between the crate and the committed translation.
 - **The survival rule:** an artefact stays only if it is a machine-checked
   proof about shipped code, a test of behaviour a user can see, or a

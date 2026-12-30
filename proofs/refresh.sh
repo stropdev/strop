@@ -4,7 +4,7 @@
 # result; the gate refuses any drift between the crate and the translation.
 set -eu
 cd "$(dirname "$0")/.."
-image="${STROP_PROOF_IMAGE:-ghcr.io/tauten-dev/tauten-lean:v2.2.0}"
+image="${STROP_PROOF_IMAGE:-ghcr.io/tauten-dev/tauten-lean:v2.3.0}"
 fresh="$(mktemp)"
 trap 'rm -f "$fresh"' EXIT
 docker run --rm --platform linux/amd64 --network none \
