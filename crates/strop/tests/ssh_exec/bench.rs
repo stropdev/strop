@@ -87,8 +87,13 @@ fn os<'a>(words: &[&'a str]) -> Vec<&'a OsStr> {
 }
 
 fn finite(host: &ExecHost, argv: &[&str], cwd: &Path) -> f64 {
+    let programs = strop_host::cap::mint_host_caps().programs;
     let started = Instant::now();
-    let output = host.command(&os(argv), Some(cwd)).output().unwrap();
+    let output = host
+        .command(&programs, &os(argv), Some(cwd))
+        .unwrap()
+        .output()
+        .unwrap();
     assert!(output.status.success(), "{output:?}");
     assert!(!output.stdout.is_empty());
     ms(started)
@@ -125,7 +130,8 @@ fn remote_latency_over_real_sshd() {
             .unwrap()
             .into();
     for index in 0..(WARMUP + samples.min(10)) {
-        let client = RemoteClient::with_control_dir(fixture.control());
+        let client =
+            RemoteClient::with_control_dir(fixture.control(), &strop_host::cap::mint_host_caps());
         let started = Instant::now();
         client.list(&listed, &token).unwrap();
         let elapsed = ms(started);
@@ -135,7 +141,8 @@ fn remote_latency_over_real_sshd() {
         client.disconnect_all().unwrap();
     }
 
-    let client = RemoteClient::with_control_dir(fixture.control());
+    let client =
+        RemoteClient::with_control_dir(fixture.control(), &strop_host::cap::mint_host_caps());
     let host = client.host(&host_endpoint, &token).unwrap();
     let file = |name: &str| RemoteFile::from_path(host_endpoint.clone(), ws.join(name)).unwrap();
     let mut open = Row {
@@ -183,10 +190,11 @@ fn remote_latency_over_real_sshd() {
         if keep {
             save.samples.push(ms(started));
         }
+        let programs = strop_host::cap::mint_host_caps().programs;
         let started = Instant::now();
         let mut child = host
-            .command(&os(&["rg", "--json", PATTERN, "."]), Some(&ws))
-            .spawn()
+            .command(&programs, &os(&["rg", "--json", PATTERN, "."]), Some(&ws))
+            .and_then(|mut command| command.spawn())
             .unwrap();
         let stdout = child.stdout.take().unwrap();
         let mut lines = std::io::BufReader::new(stdout).lines();

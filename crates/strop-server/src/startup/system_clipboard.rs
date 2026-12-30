@@ -3,10 +3,11 @@
 
 use crate::editor::ClipboardSource;
 use strop_core::worker::{FailureKind, Outcome};
+use strop_host::cap::Programs;
 
 /// Try the Wayland then X11 helpers; report failures rather than treating
 /// a missing or broken helper as an empty clipboard.
-pub(super) struct SystemClipboard;
+pub(super) struct SystemClipboard(pub(super) Programs);
 
 impl ClipboardSource for SystemClipboard {
     fn read(&self) -> Outcome<String> {
@@ -17,13 +18,14 @@ impl ClipboardSource for SystemClipboard {
         ];
         let mut failed = Vec::new();
         for (cmd, args) in providers {
-            let output = match std::process::Command::new(cmd)
-                .args(args)
-                .stdin(std::process::Stdio::null())
-                .stdout(std::process::Stdio::piped())
-                .stderr(std::process::Stdio::null())
-                .output()
-            {
+            let output = match self.0.command(cmd).and_then(|mut command| {
+                command
+                    .args(args)
+                    .stdin(std::process::Stdio::null())
+                    .stdout(std::process::Stdio::piped())
+                    .stderr(std::process::Stdio::null())
+                    .output()
+            }) {
                 Ok(output) => output,
                 // not installed: the next provider gets its chance
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,

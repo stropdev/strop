@@ -67,7 +67,7 @@ fn symbols_listed(editor: &Editor) -> bool {
 }
 
 pub(super) fn run(bench: &Bench) -> io::Result<()> {
-    let fixture = Fixture::new("symbols")?;
+    let fixture = Fixture::new(bench, "symbols")?;
     let path = fixture.write("big.rs", &source())?;
     let mut drive = Drive::new(
         bench,

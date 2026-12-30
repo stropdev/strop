@@ -45,14 +45,16 @@ pub(super) fn within(op: &Op, budget: Duration) -> io::Result<()> {
 
 /// 100 × 20 directories of 50 files: 100,000 paths with shared prefixes
 /// and repeated names, the shape that makes ranking work.
-fn finder_tree() -> io::Result<Fixture> {
-    let fixture = Fixture::new("find-100k")?;
+fn finder_tree(bench: &Bench) -> io::Result<Fixture> {
+    let fixture = Fixture::new(bench, "find-100k")?;
     for top in 0..100 {
         for mid in 0..20 {
             let dir = fixture.dir.join(format!("pkg{top:02}/unit{mid:02}"));
-            std::fs::create_dir_all(&dir)?;
+            fixture.files.create_dir_all(&dir)?;
             for file in 0..50 {
-                std::fs::write(dir.join(format!("part_{file:02}.rs")), "")?;
+                fixture
+                    .files
+                    .write(dir.join(format!("part_{file:02}.rs")), "")?;
             }
         }
     }
@@ -60,7 +62,7 @@ fn finder_tree() -> io::Result<Fixture> {
 }
 
 pub(super) fn finder(bench: &Bench) -> io::Result<()> {
-    let fixture = finder_tree()?;
+    let fixture = finder_tree(bench)?;
     let mut first_paint = bench.op("first_paint");
     let mut catalog = bench.op("catalog");
     let mut key = bench.op("key_list");
@@ -122,11 +124,11 @@ pub(super) fn finder(bench: &Bench) -> io::Result<()> {
 /// 8,000 files of 100 source-shaped lines (~48 MB). One file two thirds
 /// of the way through the tree holds the rare needle; every tenth file
 /// holds the common one.
-fn search_tree() -> io::Result<Fixture> {
-    let fixture = Fixture::new("search-tree")?;
+fn search_tree(bench: &Bench) -> io::Result<Fixture> {
+    let fixture = Fixture::new(bench, "search-tree")?;
     for dir in 0..80 {
         let path = fixture.dir.join(format!("crate{dir:02}/src"));
-        std::fs::create_dir_all(&path)?;
+        fixture.files.create_dir_all(&path)?;
         for file in 0..100 {
             let index = dir * 100 + file;
             let mut text = String::with_capacity(100 * 64);
@@ -143,14 +145,16 @@ fn search_tree() -> io::Result<Fixture> {
             if index == 5_333 {
                 text.push_str("let rare = schedule_once_only(deadline);\n");
             }
-            std::fs::write(path.join(format!("unit{file:02}.rs")), text)?;
+            fixture
+                .files
+                .write(path.join(format!("unit{file:02}.rs")), text)?;
         }
     }
     Ok(fixture)
 }
 
 pub(super) fn search(bench: &Bench) -> io::Result<()> {
-    let fixture = search_tree()?;
+    let fixture = search_tree(bench)?;
     let mut drive = Drive::new(
         bench,
         Editor::new_in(Buffer::from_text(""), fixture.dir.clone()),

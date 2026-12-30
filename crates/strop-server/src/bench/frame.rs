@@ -158,10 +158,10 @@ fn prose() -> String {
 /// The repository: a screen of commits written atomically via `git fast-import`
 /// into a single packfile (no loose-object storm or background `git gc`), then
 /// a staged and an unstaged working-tree change (#989, #969).
-fn repository(fixture: &Fixture) -> io::Result<()> {
+fn repository(bench: &Bench, fixture: &Fixture) -> io::Result<()> {
     let root = &fixture.dir;
-    std::fs::create_dir_all(root.join("src"))?;
-    super::git::git(root, &["init", "-q", "-b", "main"], None)?;
+    fixture.files.create_dir_all(root.join("src"))?;
+    super::git::git(bench, root, &["init", "-q", "-b", "main"], None)?;
 
     let main_rs = gen_source(10_000);
     let notes_txt = prose();
@@ -185,10 +185,10 @@ fn repository(fixture: &Fixture) -> io::Result<()> {
         let subject = format!("history {n}: a commit with a subject of ordinary length");
         append_commit(&mut stream, ts, &subject, &[]);
     }
-    super::git::git(root, &["fast-import", "--quiet"], Some(&stream))?;
-    super::git::git(root, &["reset", "-q", "--hard", "main"], None)?;
+    super::git::git(bench, root, &["fast-import", "--quiet"], Some(&stream))?;
+    super::git::git(bench, root, &["reset", "-q", "--hard", "main"], None)?;
     fixture.write("src/part_1.rs", &gen_source(41))?;
-    super::git::git(root, &["add", "src/part_1.rs"], None)?;
+    super::git::git(bench, root, &["add", "src/part_1.rs"], None)?;
     fixture.write("src/part_2.rs", &gen_source(79))?;
     Ok(())
 }
@@ -217,8 +217,8 @@ fn shows<P>(live: &Live<P>, name: &str, shown: impl Fn(&Editor) -> bool) -> io::
 }
 
 pub(super) fn run<P: Presenter>(bench: &Bench) -> io::Result<()> {
-    let fixture = Fixture::new("frame")?;
-    repository(&fixture)?;
+    let fixture = Fixture::new(bench, "frame")?;
+    repository(bench, &fixture)?;
     let root = fixture.dir.clone();
     let mut ops = Vec::new();
 

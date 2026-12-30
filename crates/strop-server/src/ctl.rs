@@ -22,6 +22,7 @@ use std::{
     time::Duration,
 };
 pub use strop_engine::editor::{CtlOpenDisposition, CtlStatus};
+use strop_host::cap::LocalFs;
 
 /// Maximum incoming control request line (8 MiB, matching shell capture limit).
 const MAX_REQUEST_BYTES: u64 = 8 * 1024 * 1024;
@@ -33,14 +34,17 @@ const IO_TIMEOUT: Duration = Duration::from_secs(10);
 /// Private `0700` directory holding `strop ctl` sockets (`$XDG_RUNTIME_DIR/strop/ctl` or
 /// `/tmp/strop-$UID/ctl`).
 #[derive(Clone, Debug)]
-pub struct CtlDir(PathBuf);
+pub struct CtlDir {
+    path: PathBuf,
+    files: LocalFs,
+}
 
 fn denied(message: String) -> io::Error {
     io::Error::new(io::ErrorKind::PermissionDenied, message)
 }
 
-fn check_private(path: &Path, uid: u32) -> io::Result<()> {
-    let meta = fs::symlink_metadata(path)?;
+fn check_private(files: LocalFs, path: &Path, uid: u32) -> io::Result<()> {
+    let meta = files.symlink_metadata(path)?;
     if !meta.is_dir() {
         return Err(denied(format!("{} is not a directory", path.display())));
     }
@@ -63,37 +67,37 @@ fn check_private(path: &Path, uid: u32) -> io::Result<()> {
 
 impl CtlDir {
     /// Default control socket directory for the current user.
-    pub fn for_current_user(runtime_dir: Option<&Path>) -> io::Result<Self> {
-        let uid = fs::metadata("/proc/self")?.uid();
+    pub fn for_current_user(runtime_dir: Option<&Path>, files: LocalFs) -> io::Result<Self> {
+        let uid = files.metadata("/proc/self")?.uid();
         match runtime_dir.filter(|dir| dir.is_absolute()) {
-            Some(dir) => Self::create(&dir.join("strop/ctl"), &[dir.join("strop")], uid),
+            Some(dir) => Self::create(files, &dir.join("strop/ctl"), &[dir.join("strop")], uid),
             None => {
                 let base = PathBuf::from(format!("/tmp/strop-{uid}"));
-                Self::create(&base.join("ctl"), std::slice::from_ref(&base), uid)
+                Self::create(files, &base.join("ctl"), std::slice::from_ref(&base), uid)
             }
         }
     }
 
     /// Control socket directory at an explicit path (created `0700`).
-    pub fn at(path: &Path) -> io::Result<Self> {
-        let uid = fs::metadata("/proc/self")?.uid();
-        Self::create(path, &[], uid)
+    pub fn at(path: &Path, files: LocalFs) -> io::Result<Self> {
+        let uid = files.metadata("/proc/self")?.uid();
+        Self::create(files, path, &[], uid)
     }
 
-    fn create(path: &Path, parents: &[PathBuf], uid: u32) -> io::Result<Self> {
-        fs::DirBuilder::new()
-            .recursive(true)
-            .mode(0o700)
-            .create(path)?;
+    fn create(files: LocalFs, path: &Path, parents: &[PathBuf], uid: u32) -> io::Result<Self> {
+        files.create_dir_with(fs::DirBuilder::new().recursive(true).mode(0o700), path)?;
         for parent in parents {
-            check_private(parent, uid)?;
+            check_private(files, parent, uid)?;
         }
-        check_private(path, uid)?;
-        Ok(Self(path.to_path_buf()))
+        check_private(files, path, uid)?;
+        Ok(Self {
+            path: path.to_path_buf(),
+            files,
+        })
     }
 
     pub fn path(&self) -> &Path {
-        &self.0
+        &self.path
     }
 
     pub fn socket(&self, name: &str) -> io::Result<PathBuf> {
@@ -104,12 +108,12 @@ impl CtlDir {
                 format!("invalid control socket name {name:?}"),
             ));
         }
-        Ok(self.0.join(format!("{name}.sock")))
+        Ok(self.path.join(format!("{name}.sock")))
     }
 
     pub fn sockets(&self) -> io::Result<Vec<PathBuf>> {
         let mut out = Vec::new();
-        for entry in fs::read_dir(&self.0)? {
+        for entry in self.files.read_dir(&self.path)? {
             let path = entry?.path();
             if path.extension().and_then(|e| e.to_str()) == Some("sock") {
                 out.push(path);
@@ -341,6 +345,7 @@ struct Pending {
 
 /// Owned `strop ctl` listener bound for the lifetime of an interactive TUI or `session serve`.
 pub struct CtlServer {
+    files: LocalFs,
     socket: PathBuf,
     session_name: Option<String>,
     rx: mpsc::Receiver<Pending>,
@@ -353,7 +358,7 @@ impl CtlServer {
     /// start the acceptor thread waking the calling loop thread on incoming requests.
     pub fn bind(dir: &CtlDir, name: &str, session_name: Option<String>) -> io::Result<Self> {
         let socket = dir.socket(name)?;
-        if socket.exists() {
+        if dir.files.exists(&socket) {
             match UnixStream::connect(&socket) {
                 Ok(_) => {
                     return Err(io::Error::new(
@@ -362,13 +367,14 @@ impl CtlServer {
                     ));
                 }
                 Err(err) if is_dead(&err) => {
-                    let _ = fs::remove_file(&socket);
+                    let _ = dir.files.remove_file(&socket);
                 }
                 Err(err) => return Err(err),
             }
         }
         let listener = UnixListener::bind(&socket)?;
-        fs::set_permissions(&socket, fs::Permissions::from_mode(0o600))?;
+        dir.files
+            .set_permissions(&socket, fs::Permissions::from_mode(0o600))?;
         let (tx, rx) = mpsc::channel();
         let stopping = Arc::new(AtomicBool::new(false));
         let owner = thread::current();
@@ -377,6 +383,7 @@ impl CtlServer {
             .name("strop-ctl-accept".into())
             .spawn(move || accept_loop(listener, tx, owner, thread_stopping))?;
         Ok(Self {
+            files: dir.files,
             socket,
             session_name,
             rx,
@@ -409,7 +416,7 @@ impl Drop for CtlServer {
         if let Some(handle) = self.accept_thread.take() {
             let _ = handle.join();
         }
-        let _ = fs::remove_file(&self.socket);
+        let _ = self.files.remove_file(&self.socket);
     }
 }
 
@@ -579,18 +586,21 @@ pub fn resolve_socket(explicit: Option<&Path>, dir: &CtlDir, cwd: &Path) -> io::
     if let Some(path) = explicit.filter(|p| !p.as_os_str().is_empty()) {
         return Ok(path.to_path_buf());
     }
-    let caller_cwd = fs::canonicalize(cwd).unwrap_or_else(|_| cwd.to_path_buf());
+    let caller_cwd = dir
+        .files
+        .canonicalize(cwd)
+        .unwrap_or_else(|_| cwd.to_path_buf());
     let mut live: Vec<(PathBuf, PathBuf)> = Vec::new();
     for sock in dir.sockets()? {
         match send(&sock, &CtlRequest::Status) {
             Ok(resp) if resp.ok => {
                 if let Some(st) = resp.status {
-                    let root = fs::canonicalize(&st.cwd).unwrap_or(st.cwd);
+                    let root = dir.files.canonicalize(&st.cwd).unwrap_or(st.cwd);
                     live.push((sock, root));
                 }
             }
             Err(err) if is_dead(&err) => {
-                let _ = fs::remove_file(&sock);
+                let _ = dir.files.remove_file(&sock);
             }
             _ => {}
         }

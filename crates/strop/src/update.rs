@@ -9,9 +9,8 @@
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
-use strop_server::unix_seconds;
-use tauten::cap::WallClock;
+use std::process::Stdio;
+use strop_server::{unix_seconds, HostCaps, LocalFs, Programs};
 
 use sha2::{Digest, Sha256};
 
@@ -80,12 +79,12 @@ struct Receipt {
 impl Receipt {
     /// Read the receipt beside `exe`; missing or malformed receipts are
     /// honest unknowns, not guessed provenance.
-    fn read(exe: &Path) -> Option<Receipt> {
-        Self::read_from(&exe.parent()?.join(RECEIPT_NAME))
+    fn read(files: LocalFs, exe: &Path) -> Option<Receipt> {
+        Self::read_from(files, &exe.parent()?.join(RECEIPT_NAME))
     }
 
-    fn read_from(path: &Path) -> Option<Receipt> {
-        let body = std::fs::read(path).ok()?;
+    fn read_from(files: LocalFs, path: &Path) -> Option<Receipt> {
+        let body = files.read(path).ok()?;
         let json: serde_json::Value = serde_json::from_slice(&body).ok()?;
         Some(Receipt {
             channel: Channel::named(json.get("channel")?.as_str()?),
@@ -230,12 +229,20 @@ fn target_triple(os: &str, arch: &str) -> Result<&'static str, String> {
 
 /// Run the system `program` with `arguments`, mapping a missing program or a
 /// failure to a message that names what the updater needs.
-fn run_tool(program: &str, arguments: &[&std::ffi::OsStr]) -> Result<Vec<u8>, String> {
-    let output = Command::new(program)
-        .args(arguments)
-        .stdin(Stdio::null())
-        .stderr(Stdio::piped())
-        .output()
+fn run_tool(
+    programs: &Programs,
+    program: &str,
+    arguments: &[&std::ffi::OsStr],
+) -> Result<Vec<u8>, String> {
+    let output = programs
+        .command(program)
+        .and_then(|mut command| {
+            command
+                .args(arguments)
+                .stdin(Stdio::null())
+                .stderr(Stdio::piped())
+                .output()
+        })
         .map_err(|error| {
             format!("strop update needs `{program}` on PATH (install.sh needs it too): {error}")
         })?;
@@ -272,9 +279,9 @@ fn curl_arguments<'a>(url: &'a str, limit: &'a str) -> Vec<&'a std::ffi::OsStr> 
     .to_vec()
 }
 
-fn http_get(url: &str, limit: u64) -> Result<Vec<u8>, String> {
+fn http_get(programs: &Programs, url: &str, limit: u64) -> Result<Vec<u8>, String> {
     let limit_text = limit.to_string();
-    let body = run_tool("curl", &curl_arguments(url, &limit_text))
+    let body = run_tool(programs, "curl", &curl_arguments(url, &limit_text))
         .map_err(|error| format!("download failed: {url}: {error}"))?;
     if body.len() as u64 > limit {
         return Err(format!("download exceeds {limit} bytes: {url}"));
@@ -282,12 +289,15 @@ fn http_get(url: &str, limit: u64) -> Result<Vec<u8>, String> {
     Ok(body)
 }
 
-fn download_to(url: &str, dest: &Path, limit: u64) -> Result<(), String> {
+fn download_to(caps: &HostCaps, url: &str, dest: &Path, limit: u64) -> Result<(), String> {
     let limit_text = limit.to_string();
     let mut arguments = curl_arguments(url, &limit_text);
     arguments.splice(0..0, [std::ffi::OsStr::new("--output"), dest.as_os_str()]);
-    run_tool("curl", &arguments).map_err(|error| format!("download failed: {url}: {error}"))?;
-    let size = std::fs::metadata(dest)
+    run_tool(&caps.programs, "curl", &arguments)
+        .map_err(|error| format!("download failed: {url}: {error}"))?;
+    let size = caps
+        .files
+        .metadata(dest)
         .map_err(|error| format!("download {}: {error}", dest.display()))?
         .len();
     if size > limit {
@@ -296,9 +306,10 @@ fn download_to(url: &str, dest: &Path, limit: u64) -> Result<(), String> {
     Ok(())
 }
 
-fn verify_sha256(path: &Path, expected: &str) -> Result<(), String> {
-    let mut input =
-        std::fs::File::open(path).map_err(|error| format!("open downloaded archive: {error}"))?;
+fn verify_sha256(files: LocalFs, path: &Path, expected: &str) -> Result<(), String> {
+    let mut input = files
+        .open(path)
+        .map_err(|error| format!("open downloaded archive: {error}"))?;
     let mut digest = Sha256::new();
     let mut buffer = [0_u8; 64 * 1024];
     loop {
@@ -320,6 +331,7 @@ fn verify_sha256(path: &Path, expected: &str) -> Result<(), String> {
 /// listing is exactly the package directory and its `strop` regular file:
 /// no other path, no link, no device.
 fn extract_archive(
+    programs: &Programs,
     archive_path: &Path,
     destination: &Path,
     version: &str,
@@ -330,7 +342,7 @@ fn extract_archive(
     let archive = archive_path.as_os_str();
     let list = |verbose: bool| -> Result<String, String> {
         let flags = std::ffi::OsStr::new(if verbose { "-tvzf" } else { "-tzf" });
-        let listing = run_tool("tar", &[flags, archive])
+        let listing = run_tool(programs, "tar", &[flags, archive])
             .map_err(|error| format!("read release archive: {error}"))?;
         String::from_utf8(listing)
             .map_err(|error| format!("release archive has a non-UTF-8 path: {error}"))
@@ -361,6 +373,7 @@ fn extract_archive(
         return Err(format!("release archive is missing {binary_name}"));
     }
     run_tool(
+        programs,
         "tar",
         &[
             std::ffi::OsStr::new("-xzf"),
@@ -381,14 +394,14 @@ fn stage(label: &str) {
 }
 
 /// `strop update [--check]`.
-pub(super) fn update(check_only: bool, clock: WallClock) -> Result<(), String> {
+pub(super) fn update(check_only: bool, caps: &HostCaps) -> Result<(), String> {
     let current = env!("CARGO_PKG_VERSION");
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let receipt_path = exe
         .parent()
         .map(|dir| dir.join(RECEIPT_NAME))
         .unwrap_or_else(|| PathBuf::from(RECEIPT_NAME));
-    let Some(receipt) = Receipt::read(&exe) else {
+    let Some(receipt) = Receipt::read(caps.files, &exe) else {
         return Err(format!(
             "no installation receipt at {} — this install predates receipts or is managed \
              by a package manager; upgrade through that manager, or reinstall with \
@@ -409,7 +422,7 @@ pub(super) fn update(check_only: bool, clock: WallClock) -> Result<(), String> {
 
     let triple = target_triple(std::env::consts::OS, std::env::consts::ARCH)?;
     stage("resolving release catalog…");
-    let body = http_get(CATALOG_URL, MAX_CATALOG_BYTES)?;
+    let body = http_get(&caps.programs, CATALOG_URL, MAX_CATALOG_BYTES)?;
     let catalog = Catalog::parse(&body)?;
     stage(&format!("latest is {}", catalog.tag));
 
@@ -438,21 +451,23 @@ pub(super) fn update(check_only: bool, clock: WallClock) -> Result<(), String> {
 
     stage(&format!("downloading {archive}…"));
     let archive_path = tmp.join(&archive);
-    download_to(&artifact.url, &archive_path, MAX_ARCHIVE_BYTES)?;
+    download_to(caps, &artifact.url, &archive_path, MAX_ARCHIVE_BYTES)?;
     stage("verifying checksum…");
-    verify_sha256(&archive_path, &artifact.sha256)?;
+    verify_sha256(caps.files, &archive_path, &artifact.sha256)?;
     stage("checksum verified");
 
     stage("extracting…");
-    let new_bin = extract_archive(&archive_path, tmp, &catalog.version, triple)?;
+    let new_bin = extract_archive(&caps.programs, &archive_path, tmp, &catalog.version, triple)?;
 
     stage("installing over current binary…");
     // staged write + atomic rename over self (rootle 0017)
     let parent = exe.parent().ok_or("executable has no parent directory")?;
     let mut staged =
         tempfile::NamedTempFile::new_in(parent).map_err(|error| format!("stage: {error}"))?;
-    let mut source =
-        std::fs::File::open(&new_bin).map_err(|error| format!("extracted binary: {error}"))?;
+    let mut source = caps
+        .files
+        .open(&new_bin)
+        .map_err(|error| format!("extracted binary: {error}"))?;
     std::io::copy(&mut source, staged.as_file_mut()).map_err(|error| format!("stage: {error}"))?;
     use std::os::unix::fs::PermissionsExt;
     staged
@@ -476,7 +491,7 @@ pub(super) fn update(check_only: bool, clock: WallClock) -> Result<(), String> {
         install_root: parent.to_path_buf(),
         previous_version: Some(receipt.version.clone()),
     };
-    if let Err(error) = refreshed.write(parent, unix_seconds(clock)) {
+    if let Err(error) = refreshed.write(parent, unix_seconds(caps.wall_clock)) {
         eprintln!("warning: installed, but could not refresh the installation receipt: {error}");
     }
     stage(&format!("installed to {}", exe.display()));
@@ -527,7 +542,11 @@ fn receipt_roundtrip() {
         previous_version: Some("0.32.0".into()),
     };
     receipt.write(dir.path(), 0).expect("receipt writes");
-    let read = Receipt::read(&dir.path().join("strop")).expect("receipt reads back");
+    let read = Receipt::read(
+        strop_server::mint_host_caps().files,
+        &dir.path().join("strop"),
+    )
+    .expect("receipt reads back");
     assert_eq!(read, receipt);
 }
 
@@ -535,7 +554,11 @@ fn receipt_roundtrip() {
 #[test]
 fn missing_receipt_is_unknown() {
     let dir = tempfile::tempdir().expect("tempdir");
-    assert!(Receipt::read(&dir.path().join("strop")).is_none());
+    assert!(Receipt::read(
+        strop_server::mint_host_caps().files,
+        &dir.path().join("strop")
+    )
+    .is_none());
 }
 
 #[cfg(test)]
@@ -556,12 +579,13 @@ fn channel_identity_comes_from_the_receipt() {
             ),
         )
         .expect("fixture receipt");
-        let receipt = Receipt::read(&exe).expect("receipt parses");
+        let receipt =
+            Receipt::read(strop_server::mint_host_caps().files, &exe).expect("receipt parses");
         assert_eq!(receipt.channel, want, "channel {name}");
     }
     // A malformed receipt is an honest unknown, not guessed provenance.
     std::fs::write(dir.path().join(RECEIPT_NAME), b"not json").expect("fixture");
-    assert!(Receipt::read(&exe).is_none());
+    assert!(Receipt::read(strop_server::mint_host_caps().files, &exe).is_none());
 }
 
 #[cfg(test)]
@@ -640,11 +664,14 @@ fn digest_mismatch_is_rejected() {
     std::fs::write(&archive, b"release bytes").expect("fixture archive");
     let expected = format!("{:x}", Sha256::digest(b"different bytes"));
     assert_eq!(
-        verify_sha256(&archive, &expected).unwrap_err().as_str(),
+        verify_sha256(strop_server::mint_host_caps().files, &archive, &expected)
+            .unwrap_err()
+            .as_str(),
         "checksum mismatch — aborting"
     );
     let expected = format!("{:x}", Sha256::digest(b"release bytes"));
-    verify_sha256(&archive, &expected).expect("matching digest");
+    verify_sha256(strop_server::mint_host_caps().files, &archive, &expected)
+        .expect("matching digest");
 }
 
 #[cfg(test)]
@@ -673,7 +700,7 @@ fn write_test_archive(path: &Path, package: &str, entry: Entry) {
         Entry::Symlink => std::os::unix::fs::symlink("/etc/passwd", directory.join("strop"))
             .expect("symlink entry"),
     }
-    let status = Command::new("tar")
+    let status = std::process::Command::new("tar")
         .arg("-czf")
         .arg(path)
         .arg("-C")
@@ -690,13 +717,25 @@ fn archive_layout_and_entry_types_are_enforced() {
     let dir = tempfile::tempdir().expect("tempdir");
     let archive = dir.path().join("release.tar.gz");
     write_test_archive(&archive, "strop-9.9.9-other-target", Entry::File(b"binary"));
-    let error = extract_archive(&archive, dir.path(), "9.9.9", "test-target")
-        .expect_err("wrong package layout");
+    let error = extract_archive(
+        &strop_server::mint_host_caps().programs,
+        &archive,
+        dir.path(),
+        "9.9.9",
+        "test-target",
+    )
+    .expect_err("wrong package layout");
     assert!(error.contains("unexpected path"), "{error}");
 
     write_test_archive(&archive, "strop-9.9.9-test-target", Entry::Symlink);
-    let error =
-        extract_archive(&archive, dir.path(), "9.9.9", "test-target").expect_err("symlink binary");
+    let error = extract_archive(
+        &strop_server::mint_host_caps().programs,
+        &archive,
+        dir.path(),
+        "9.9.9",
+        "test-target",
+    )
+    .expect_err("symlink binary");
     assert!(error.contains("invalid or duplicate binary"), "{error}");
 }
 
@@ -712,8 +751,14 @@ fn archive_extracts_binary_and_executable_permissions() {
         "strop-9.9.9-test-target",
         Entry::File(b"new strop binary"),
     );
-    let binary =
-        extract_archive(&archive, &destination, "9.9.9", "test-target").expect("release extracts");
+    let binary = extract_archive(
+        &strop_server::mint_host_caps().programs,
+        &archive,
+        &destination,
+        "9.9.9",
+        "test-target",
+    )
+    .expect("release extracts");
     assert_eq!(binary, destination.join("strop-9.9.9-test-target/strop"));
     assert_eq!(
         std::fs::read(&binary).expect("extracted binary"),

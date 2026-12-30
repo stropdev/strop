@@ -8,7 +8,11 @@ use strop_remote::exec::{ExecHost, ExecHostExt};
 use strop_remote::{Expect, RemoteClient, RemoteEntryKind, RemoteFailureKind};
 
 fn stdout_of(host: &ExecHost, argv: &[&OsStr], cwd: Option<&Path>) -> Vec<u8> {
-    let output = host.command(argv, cwd).output().unwrap();
+    let output = host
+        .command(&strop_host::cap::mint_host_caps().programs, argv, cwd)
+        .unwrap()
+        .output()
+        .unwrap();
     assert!(
         output.status.success(),
         "{argv:?}: {}",
@@ -31,11 +35,16 @@ fn exec_runs_argv_exactly_in_cwd_over_one_master() {
     let fixture = &scope.fixture;
     let (token, _owner) = token();
     let connect = || {
-        ExecHost::connect(&endpoint("fixture"), &fixture.control(), &token)
-            .expect("the master authenticates")
+        ExecHost::connect(
+            &strop_host::cap::mint_host_caps(),
+            &endpoint("fixture"),
+            &fixture.control(),
+            &token,
+        )
+        .expect("the master authenticates")
     };
     let host = connect();
-    assert!(host.is_connected());
+    assert!(host.is_connected(&strop_host::cap::mint_host_caps()));
     let work = tempfile::tempdir_in(fixture.root()).unwrap();
     let cwd = work.path().join("it's a dir");
     std::fs::create_dir(&cwd).unwrap();
@@ -58,19 +67,22 @@ fn exec_runs_argv_exactly_in_cwd_over_one_master() {
     // A second connect reuses the live master; disconnect stops it and
     // the next connect authenticates again.
     let again = connect();
-    assert!(again.is_connected());
-    host.disconnect().unwrap();
-    assert!(!again.is_connected());
+    assert!(again.is_connected(&strop_host::cap::mint_host_caps()));
+    host.disconnect(&strop_host::cap::mint_host_caps()).unwrap();
+    assert!(!again.is_connected(&strop_host::cap::mint_host_caps()));
     let fresh = connect();
     assert_eq!(stdout_of(&fresh, &[OsStr::new("true")], None), b"");
-    fresh.disconnect().unwrap();
+    fresh
+        .disconnect(&strop_host::cap::mint_host_caps())
+        .unwrap();
 }
 
 #[test]
 fn save_is_atomic_preserves_mode_and_refuses_a_changed_file() {
     let Some(scope) = serial() else { return };
     let fixture = &scope.fixture;
-    let client = RemoteClient::with_control_dir(fixture.control());
+    let client =
+        RemoteClient::with_control_dir(fixture.control(), &strop_host::cap::mint_host_caps());
     let (token, _owner) = token();
     let work = tempfile::tempdir_in(fixture.root()).unwrap();
     let path = work.path().join("note.txt");
@@ -191,7 +203,8 @@ fn save_is_atomic_preserves_mode_and_refuses_a_changed_file() {
 fn listing_reports_kinds_and_sizes_and_the_client_owns_its_master() {
     let Some(scope) = serial() else { return };
     let fixture = &scope.fixture;
-    let client = RemoteClient::with_control_dir(fixture.control());
+    let client =
+        RemoteClient::with_control_dir(fixture.control(), &strop_host::cap::mint_host_caps());
     let (token, _owner) = token();
     let work = tempfile::tempdir_in(fixture.root()).unwrap();
     std::fs::write(work.path().join("file"), "12345").unwrap();
@@ -205,7 +218,7 @@ fn listing_reports_kinds_and_sizes_and_the_client_owns_its_master() {
     // path's host lookup without I/O.
     let lease = client.connect(&endpoint("fixture"), &token).unwrap();
     let host = client.host(&endpoint("fixture"), &token).unwrap();
-    assert!(host.is_connected());
+    assert!(host.is_connected(&strop_host::cap::mint_host_caps()));
     assert_eq!(
         client.connected_host(&endpoint("fixture")),
         Some(host.clone())
@@ -213,7 +226,7 @@ fn listing_reports_kinds_and_sizes_and_the_client_owns_its_master() {
     // Dropping the last client stops the master it authenticated.
     drop(lease);
     drop(client);
-    assert!(!host.is_connected());
+    assert!(!host.is_connected(&strop_host::cap::mint_host_caps()));
 }
 
 #[test]
@@ -221,7 +234,8 @@ fn file_management_creates_renames_copies_removes_and_never_replaces() {
     use strop_remote::Mutation;
     let Some(scope) = serial() else { return };
     let fixture = &scope.fixture;
-    let client = RemoteClient::with_control_dir(fixture.control());
+    let client =
+        RemoteClient::with_control_dir(fixture.control(), &strop_host::cap::mint_host_caps());
     let (token, _owner) = token();
     let host = endpoint("fixture");
     let work = tempfile::tempdir_in(fixture.root()).unwrap();

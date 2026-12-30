@@ -5,19 +5,23 @@ use std::{
     os::unix::fs::{DirBuilderExt, MetadataExt},
     path::{Path, PathBuf},
 };
+use strop_host::cap::LocalFs;
 
 /// The directory of sockets: `$XDG_RUNTIME_DIR/strop/sessions`, or `/tmp/strop-$UID/sessions`
 /// without a runtime directory. Mode `0700`, owned by the user.
 #[derive(Clone, Debug)]
-pub struct SessionDir(PathBuf);
+pub struct SessionDir {
+    path: PathBuf,
+    files: LocalFs,
+}
 
 fn denied(message: String) -> io::Error {
     io::Error::new(io::ErrorKind::PermissionDenied, message)
 }
 
 /// `path` is a real directory (not a link) that the user owns and nobody else can enter.
-fn check_private(path: &Path, uid: u32) -> io::Result<()> {
-    let meta = fs::symlink_metadata(path)?;
+fn check_private(files: LocalFs, path: &Path, uid: u32) -> io::Result<()> {
+    let meta = files.symlink_metadata(path)?;
     if !meta.is_dir() {
         return Err(denied(format!("{} is not a directory", path.display())));
     }
@@ -41,55 +45,69 @@ fn check_private(path: &Path, uid: u32) -> io::Result<()> {
 impl SessionDir {
     /// The directory of the current user: under `runtime_dir` (`$XDG_RUNTIME_DIR`) when it is
     /// set, else under `/tmp/strop-$UID`.
-    pub fn for_current_user(runtime_dir: Option<&Path>) -> io::Result<Self> {
+    pub fn for_current_user(runtime_dir: Option<&Path>, files: LocalFs) -> io::Result<Self> {
         // The kernel's own answer to "who am I", without a libc call.
-        let uid = fs::metadata("/proc/self")?.uid();
+        let uid = files.metadata("/proc/self")?.uid();
         match runtime_dir.filter(|dir| dir.is_absolute()) {
-            Some(dir) => Self::create(&dir.join("strop/sessions"), &[dir.join("strop")], uid),
+            Some(dir) => Self::create(
+                files,
+                &dir.join("strop/sessions"),
+                &[dir.join("strop")],
+                uid,
+            ),
             None => {
                 let base = PathBuf::from(format!("/tmp/strop-{uid}"));
-                Self::create(&base.join("sessions"), std::slice::from_ref(&base), uid)
+                Self::create(
+                    files,
+                    &base.join("sessions"),
+                    std::slice::from_ref(&base),
+                    uid,
+                )
             }
         }
     }
 
     /// A directory at `path` (made with mode `0700` when missing), for callers that choose
     /// their own place, such as a test.
-    pub fn at(path: &Path) -> io::Result<Self> {
-        let uid = fs::metadata("/proc/self")?.uid();
-        Self::create(path, &[], uid)
+    pub fn at(path: &Path, files: LocalFs) -> io::Result<Self> {
+        let uid = files.metadata("/proc/self")?.uid();
+        Self::create(files, path, &[], uid)
     }
 
-    fn create(path: &Path, parents: &[PathBuf], uid: u32) -> io::Result<Self> {
-        fs::DirBuilder::new()
-            .recursive(true)
-            .mode(0o700)
-            .create(path)?;
+    fn create(files: LocalFs, path: &Path, parents: &[PathBuf], uid: u32) -> io::Result<Self> {
+        files.create_dir_with(fs::DirBuilder::new().recursive(true).mode(0o700), path)?;
         for parent in parents {
-            check_private(parent, uid)?;
+            check_private(files, parent, uid)?;
         }
-        check_private(path, uid)?;
-        Ok(Self(path.to_path_buf()))
+        check_private(files, path, uid)?;
+        Ok(Self {
+            path: path.to_path_buf(),
+            files,
+        })
     }
 
     pub fn path(&self) -> &Path {
-        &self.0
+        &self.path
+    }
+
+    pub(super) fn files(&self) -> LocalFs {
+        self.files
     }
 
     /// The bridge socket of session `name`.
     pub fn socket(&self, name: &str) -> io::Result<PathBuf> {
-        Ok(self.0.join(format!("{}.sock", checked(name)?)))
+        Ok(self.path.join(format!("{}.sock", checked(name)?)))
     }
 
     /// The control socket of session `name`: `status` and `stop` (a line protocol).
     pub fn control(&self, name: &str) -> io::Result<PathBuf> {
-        Ok(self.0.join(format!("{}.ctl", checked(name)?)))
+        Ok(self.path.join(format!("{}.ctl", checked(name)?)))
     }
 
     /// The names that have a socket here, sorted.
     pub fn names(&self) -> io::Result<Vec<String>> {
         let mut names = Vec::new();
-        for entry in fs::read_dir(&self.0)? {
+        for entry in self.files.read_dir(&self.path)? {
             let file = entry?.file_name();
             let file = file.to_string_lossy();
             if let Some(name) = file
@@ -126,6 +144,7 @@ fn checked(name: &str) -> io::Result<&str> {
 mod tests {
     use super::*;
     use std::os::unix::fs::PermissionsExt;
+    use strop_host::cap::mint_host_caps;
 
     #[test]
     fn a_name_cannot_leave_the_directory() {
@@ -140,7 +159,7 @@ mod tests {
     #[test]
     fn the_directory_is_private_and_a_loose_one_is_refused() {
         let root = tempfile::tempdir().unwrap();
-        let dir = SessionDir::for_current_user(Some(root.path())).unwrap();
+        let dir = SessionDir::for_current_user(Some(root.path()), mint_host_caps().files).unwrap();
         let mode = fs::metadata(dir.path()).unwrap().permissions().mode();
         assert_eq!(mode & 0o777, 0o700);
         assert_eq!(
@@ -148,14 +167,15 @@ mod tests {
             root.path().join("strop/sessions/work.sock")
         );
         fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o755)).unwrap();
-        let error = SessionDir::for_current_user(Some(root.path())).unwrap_err();
+        let error =
+            SessionDir::for_current_user(Some(root.path()), mint_host_caps().files).unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::PermissionDenied);
     }
 
     #[test]
     fn names_lists_each_session_once() {
         let root = tempfile::tempdir().unwrap();
-        let dir = SessionDir::at(&root.path().join("s")).unwrap();
+        let dir = SessionDir::at(&root.path().join("s"), mint_host_caps().files).unwrap();
         for file in ["b.sock", "b.ctl", "a.ctl", "stray.txt", ".x.sock"] {
             fs::write(dir.path().join(file), "").unwrap();
         }

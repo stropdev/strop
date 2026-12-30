@@ -1,10 +1,18 @@
 //! Running `git` to build a benchmark repository.
 
 use std::io::{self, Write};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
-pub(super) fn git(dir: &std::path::Path, args: &[&str], stdin: Option<&[u8]>) -> io::Result<()> {
-    let mut child = Command::new("git")
+pub(super) fn git(
+    bench: &super::Bench,
+    dir: &std::path::Path,
+    args: &[&str],
+    stdin: Option<&[u8]>,
+) -> io::Result<()> {
+    let mut child = bench
+        .caps
+        .programs
+        .command("git")?
         .args(["-c", "gc.auto=0", "-c", "maintenance.auto=false"])
         .args(args)
         .current_dir(dir)
