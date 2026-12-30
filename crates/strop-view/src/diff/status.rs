@@ -35,6 +35,117 @@ fn section_of(view: &StatusView, line: usize) -> Option<strop_git::Section> {
         })
 }
 
+/// `Upstream: name, ahead N, behind M`.
+fn tracking_spans(t: &Tokens, tracking: &strop_git::Tracking) -> Vec<Span<'static>> {
+    let quiet = Style::default().fg(t.muted);
+    let mut spans = vec![
+        Span::styled("Upstream: ", quiet),
+        Span::styled(tracking.upstream.clone(), Style::default().fg(t.secondary)),
+    ];
+    let mut rest = String::new();
+    if tracking.ahead > 0 {
+        rest.push_str(&format!(", ahead {}", tracking.ahead));
+    }
+    if tracking.behind > 0 {
+        rest.push_str(&format!(", behind {}", tracking.behind));
+    }
+    if !rest.is_empty() {
+        spans.push(Span::styled(rest, quiet));
+    }
+    spans
+}
+
+/// A section's ruled heading with its count. It keeps its rule on the
+/// cursor row: the band says where the cursor is, the rule where the
+/// block starts.
+fn section_heading<'a>(
+    t: &Tokens,
+    view: &'a StatusView,
+    section: strop_git::Section,
+    here: bool,
+    text_cells: usize,
+) -> Painted<'a> {
+    let heading = heading::Heading {
+        gutter: strop_engine::view::geometry::LIST_GUTTER,
+        rule: heading::Rule::Light,
+        name: heading::Name::Words(vec![Span::styled(
+            section.title(),
+            Style::default().fg(t.text).add_modifier(Modifier::BOLD),
+        )]),
+        marks: Vec::new(),
+        fact: heading::fact(t, view.count(section).to_string()),
+        focus: if here {
+            heading::Focus::Here
+        } else {
+            heading::Focus::Elsewhere
+        },
+    };
+    Painted::heading(t, &heading, text_cells)
+}
+
+/// The entry's `+N -M` (or `binary`, or its conflict) at the right edge,
+/// once the counts follow the snapshot (0101 §11).
+fn file_fact(t: &Tokens, view: &StatusView, index: usize) -> Vec<Span<'static>> {
+    match view.stat(index) {
+        Some(stat) if stat.binary => {
+            vec![Span::styled("binary", Style::default().fg(t.muted))]
+        }
+        Some(stat) => heading::stats(t, stat.added, stat.deleted),
+        None => view.conflict_fact(index).map_or_else(Vec::new, |fact| {
+            vec![
+                Span::styled(fact, Style::default().fg(t.warning)),
+                Span::raw(" "),
+            ]
+        }),
+    }
+}
+
+/// A file's row: change letter, path and fact.
+fn file_row(
+    t: &Tokens,
+    view: &StatusView,
+    index: usize,
+    text: &str,
+    selected: bool,
+    text_cells: usize,
+) -> Option<Vec<Span<'static>>> {
+    let entry = view.entry(index)?;
+    let letter = match entry.change {
+        Change::Added => t.diff_add,
+        Change::Deleted => t.diff_del,
+        Change::Modified | Change::TypeChanged => t.diff_change,
+        Change::Conflicted => t.warning,
+        Change::Untracked => t.muted,
+    };
+    let mut spans = vec![Span::styled(
+        format!("{} ", entry.change.letter()),
+        Style::default().fg(letter),
+    )];
+    let mut fact = file_fact(t, view, index);
+    // The conflict letter and count share warning ink. Unlike diff
+    // signs, it already clears 4.5:1 on the selected row's ground.
+    if selected && entry.change != Change::Conflicted {
+        for span in spans.iter_mut().chain(&mut fact) {
+            span.style.fg = span.style.fg.map(|ink| {
+                if ink == t.muted {
+                    t.secondary
+                } else {
+                    diff_line::over_tint(t, ink)
+                }
+            });
+        }
+    }
+    // the row idiom (0088 §2 "File names"): directory secondary, name text
+    let (_, path) = text.split_once(' ')?;
+    let role = if selected {
+        crate::file_name::Role::Heading
+    } else {
+        crate::file_name::Role::Row
+    };
+    spans.extend(crate::file_name::spans(path, role, t));
+    Some(block::fact_row(spans, fact, text_cells))
+}
+
 /// Paint line `line` of a status buffer. `None` renders as plain text
 /// (the "loading" row before the first snapshot lands).
 pub(crate) fn painted<'a>(
@@ -77,97 +188,18 @@ pub(crate) fn painted<'a>(
                 Style::default().fg(t.text).add_modifier(Modifier::BOLD),
             ),
         ]),
-        StatusRow::Tracking => {
-            let tracking = view.tree.tracking.as_ref()?;
-            let mut spans = vec![
-                Span::styled("Upstream: ", quiet),
-                Span::styled(tracking.upstream.clone(), Style::default().fg(t.secondary)),
-            ];
-            let mut rest = String::new();
-            if tracking.ahead > 0 {
-                rest.push_str(&format!(", ahead {}", tracking.ahead));
-            }
-            if tracking.behind > 0 {
-                rest.push_str(&format!(", behind {}", tracking.behind));
-            }
-            if !rest.is_empty() {
-                spans.push(Span::styled(rest, quiet));
-            }
-            list(spans)
-        }
+        StatusRow::Tracking => list(tracking_spans(t, view.tree.tracking.as_ref()?)),
         StatusRow::Clean => list(vec![Span::styled(
             "Nothing to commit, working tree clean",
             quiet,
         )]),
         StatusRow::Section(section) => {
             let here = section_of(view, cursor_line) == Some(section);
-            let heading = heading::Heading {
-                gutter: strop_engine::view::geometry::LIST_GUTTER,
-                rule: heading::Rule::Light,
-                name: heading::Name::Words(vec![Span::styled(
-                    section.title(),
-                    Style::default().fg(t.text).add_modifier(Modifier::BOLD),
-                )]),
-                marks: Vec::new(),
-                fact: heading::fact(t, view.count(section).to_string()),
-                focus: if here {
-                    heading::Focus::Here
-                } else {
-                    heading::Focus::Elsewhere
-                },
-            };
-            // a heading keeps its rule on the cursor row: the band says
-            // where the cursor is, the rule where the block starts
-            Painted::heading(t, &heading, text_cells)
+            section_heading(t, view, section, here, text_cells)
         }
         StatusRow::File(index) => {
-            let entry = view.entry(index)?;
-            let letter = match entry.change {
-                Change::Added => t.diff_add,
-                Change::Deleted => t.diff_del,
-                Change::Modified | Change::TypeChanged => t.diff_change,
-                Change::Conflicted => t.warning,
-                Change::Untracked => t.muted,
-            };
-            let mut spans = vec![Span::styled(
-                format!("{} ", entry.change.letter()),
-                Style::default().fg(letter),
-            )];
-            // the entry's `+N -M` (or `binary`) at the right edge, once
-            // the counts follow the snapshot (0101 §11)
-            let mut fact = match view.stat(index) {
-                Some(stat) if stat.binary => vec![Span::styled("binary", quiet)],
-                Some(stat) => heading::stats(t, stat.added, stat.deleted),
-                None => view.conflict_fact(index).map_or_else(Vec::new, |fact| {
-                    vec![
-                        Span::styled(fact, Style::default().fg(t.warning)),
-                        Span::raw(" "),
-                    ]
-                }),
-            };
-            // The conflict letter and count share warning ink. Unlike diff
-            // signs, it already clears 4.5:1 on the selected row's ground.
-            if selected && entry.change != Change::Conflicted {
-                for span in spans.iter_mut().chain(&mut fact) {
-                    span.style.fg = span.style.fg.map(|ink| {
-                        if ink == t.muted {
-                            t.secondary
-                        } else {
-                            diff_line::over_tint(t, ink)
-                        }
-                    });
-                }
-            }
-            // the row idiom (0088 §2 "File names"): directory secondary, name text
             let text: std::borrow::Cow<'_, str> = text.into();
-            let (_, path) = text.split_once(' ')?;
-            let role = if selected {
-                crate::file_name::Role::Heading
-            } else {
-                crate::file_name::Role::Row
-            };
-            spans.extend(crate::file_name::spans(path, role, t));
-            list(block::fact_row(spans, fact, text_cells))
+            list(file_row(t, view, index, &text, selected, text_cells)?)
         }
         StatusRow::Note(index) => {
             let binary = matches!(
