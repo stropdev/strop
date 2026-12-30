@@ -2,6 +2,7 @@
 //! the syntax tree's owner instead, see `indentation.rs`). No thread per key and
 //! no join on the editor thread; a frozen rope is the complete read input.
 use super::{ResolutionData, ResolutionEvent, ResolutionKey};
+use crate::world::analysis::LayoutCache;
 use crate::world::substitute;
 use std::sync::{
     atomic::{AtomicBool, Ordering},
@@ -47,95 +48,16 @@ impl ResolutionWorker {
                 stopped.deliver(ResolutionEvent::Stopped);
             },
             move |_token| {
-                let mut geometry = crate::world::analysis::LayoutCache::default();
+                let mut geometry = LayoutCache::default();
                 while let Ok(work) = receiver.recv() {
                     let work = *work;
-                    let outcome = if work.cancel.load(Ordering::Acquire) {
-                        Outcome::Cancelled(CancelReason::Superseded)
-                    } else {
-                        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                            let mut command = match work.task {
-                                Task::Substitute(mut spec) => {
-                                    spec.query = spec.query.cancellable(work.cancel.clone());
-                                    let buffer = strop_core::Buffer::from_snapshot(work.rope);
-                                    let substitution = substitute::plan(&buffer, &spec)?;
-                                    return Ok(ResolutionData {
-                                        resolved: Vec::new(),
-                                        plan: None,
-                                        layouts: Vec::new(),
-                                        indentation: None,
-                                        substitution: Some(substitution),
-                                    });
-                                }
-                                Task::Grammar(command) => command,
-                            };
-                            let buffer = strop_core::Buffer::from_snapshot(work.rope);
-                            bind_cancellation(&mut command.target, &work.cancel);
-                            let resolved = strop_grammar::resolve_many_cancellable(
-                                &buffer,
-                                &work.ticket.key.cursors,
-                                &command,
-                                &work.cancel,
-                            )
-                            .map_err(|error| error.to_string())?;
-                            let plan = if command.op.is_some() {
-                                strop_grammar::ActionPlan::from_resolved(
-                                    &work.ticket.key.cursors,
-                                    &resolved,
-                                )
-                            } else {
-                                None
-                            };
-                            let mut lines = std::collections::BTreeSet::new();
-                            for cursor in &work.ticket.key.cursors {
-                                lines.insert(strop_core::id::LineIndex::new(
-                                    buffer.line_of(*cursor),
-                                ));
-                            }
-                            for value in resolved.iter().flatten() {
-                                for byte in [
-                                    value.range.start.get(),
-                                    value.range.end.get(),
-                                    value.motion_target.unwrap_or(value.range.start.get()),
-                                ] {
-                                    lines.insert(strop_core::id::LineIndex::new(
-                                        buffer.line_of(byte),
-                                    ));
-                                }
-                            }
-                            let layouts = geometry
-                                .prepare(
-                                    &buffer,
-                                    &super::super::analysis::AnalysisTarget::Document(
-                                        work.ticket.key.document,
-                                    ),
-                                    work.ticket.key.revision,
-                                    work.ticket.key.tab,
-                                    lines,
-                                    || work.cancel.load(Ordering::Acquire),
-                                )
-                                .ok_or_else(|| "grammar resolution cancelled".to_string())?;
-                            Ok::<_, String>(ResolutionData {
-                                resolved,
-                                plan,
-                                layouts,
-                                indentation: None,
-                                substitution: None,
-                            })
-                        }));
-                        match result {
-                            _ if work.cancel.load(Ordering::Acquire) => {
-                                Outcome::Cancelled(CancelReason::Superseded)
-                            }
-                            Ok(Ok(data)) => Outcome::Success(data),
-                            Ok(Err(error)) => {
-                                Outcome::failed(FailureKind::InvalidInput, error.to_string())
-                            }
-                            Err(_) => {
-                                Outcome::failed(FailureKind::Panic, "grammar resolution failed")
-                            }
-                        }
-                    };
+                    let outcome = run(
+                        work.task,
+                        work.rope,
+                        &work.ticket.key,
+                        &work.cancel,
+                        &mut geometry,
+                    );
                     if !events.deliver(ResolutionEvent::Completed(Box::new(Completion {
                         ticket: work.ticket,
                         outcome,
@@ -156,6 +78,105 @@ impl ResolutionWorker {
         self.sender.send(Box::new(work)).map_err(|error| error.0)
     }
 }
+/// One request's outcome: cancellation wins over whatever was computed,
+/// and a panic in the resolver fails this request only.
+fn run(
+    task: Task,
+    rope: ropey::Rope,
+    key: &ResolutionKey,
+    cancel: &Arc<AtomicBool>,
+    geometry: &mut LayoutCache,
+) -> Outcome<ResolutionData> {
+    if cancel.load(Ordering::Acquire) {
+        return Outcome::Cancelled(CancelReason::Superseded);
+    }
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match task {
+        Task::Substitute(spec) => plan_substitution(rope, spec, cancel),
+        Task::Grammar(command) => resolve_grammar(rope, command, key, cancel, geometry),
+    }));
+    match result {
+        _ if cancel.load(Ordering::Acquire) => Outcome::Cancelled(CancelReason::Superseded),
+        Ok(Ok(data)) => Outcome::Success(data),
+        Ok(Err(error)) => Outcome::failed(FailureKind::InvalidInput, error),
+        Err(_) => Outcome::failed(FailureKind::Panic, "grammar resolution failed"),
+    }
+}
+
+fn plan_substitution(
+    rope: ropey::Rope,
+    mut spec: crate::world::substitute::SubstituteSpec,
+    cancel: &Arc<AtomicBool>,
+) -> Result<ResolutionData, String> {
+    spec.query = spec.query.cancellable(cancel.clone());
+    let buffer = strop_core::Buffer::from_snapshot(rope);
+    let substitution = substitute::plan(&buffer, &spec)?;
+    Ok(ResolutionData {
+        resolved: Vec::new(),
+        plan: None,
+        layouts: Vec::new(),
+        indentation: None,
+        substitution: Some(substitution),
+    })
+}
+
+fn resolve_grammar(
+    rope: ropey::Rope,
+    mut command: strop_grammar::Command,
+    key: &ResolutionKey,
+    cancel: &Arc<AtomicBool>,
+    geometry: &mut LayoutCache,
+) -> Result<ResolutionData, String> {
+    let buffer = strop_core::Buffer::from_snapshot(rope);
+    bind_cancellation(&mut command.target, cancel);
+    let resolved = strop_grammar::resolve_many_cancellable(&buffer, &key.cursors, &command, cancel)
+        .map_err(|error| error.to_string())?;
+    let plan = if command.op.is_some() {
+        strop_grammar::ActionPlan::from_resolved(&key.cursors, &resolved)
+    } else {
+        None
+    };
+    let layouts = geometry
+        .prepare(
+            &buffer,
+            &super::super::analysis::AnalysisTarget::Document(key.document),
+            key.revision,
+            key.tab,
+            shown_lines(&buffer, &key.cursors, &resolved),
+            || cancel.load(Ordering::Acquire),
+        )
+        .ok_or_else(|| "grammar resolution cancelled".to_string())?;
+    Ok(ResolutionData {
+        resolved,
+        plan,
+        layouts,
+        indentation: None,
+        substitution: None,
+    })
+}
+
+/// The lines whose layout presentation needs: each cursor's and each
+/// resolved range's ends and motion target.
+fn shown_lines(
+    buffer: &strop_core::Buffer,
+    cursors: &[usize],
+    resolved: &[Option<strop_grammar::Resolved>],
+) -> std::collections::BTreeSet<strop_core::id::LineIndex> {
+    let line = |byte: usize| strop_core::id::LineIndex::new(buffer.line_of(byte));
+    let mut lines: std::collections::BTreeSet<_> =
+        cursors.iter().map(|cursor| line(*cursor)).collect();
+    for value in resolved.iter().flatten() {
+        lines.extend(
+            [
+                value.range.start.get(),
+                value.range.end.get(),
+                value.motion_target.unwrap_or(value.range.start.get()),
+            ]
+            .map(line),
+        );
+    }
+    lines
+}
+
 fn bind_cancellation(target: &mut strop_grammar::Target, flag: &Arc<AtomicBool>) {
     use strop_grammar::{Motion, Target};
     match target {

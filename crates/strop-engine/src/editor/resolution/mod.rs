@@ -10,7 +10,7 @@ pub use crate::reducers::editing::resolution::ResolutionEvent;
 pub(crate) use crate::reducers::editing::resolution::{
     Operation, ResolutionData, ResolutionKey, ResolutionPurpose,
 };
-use crate::world::structural_indent::Trigger;
+use crate::world::structural_indent::{Batch as IndentRequest, Trigger};
 use crate::world::substitute::{self, SubstituteSpec, SubstitutionPlan};
 pub use deferred::DeferredInput;
 use std::collections::VecDeque;
@@ -554,26 +554,7 @@ impl Editor {
             return;
         };
         let key = completion.ticket.key;
-        let current = !self.world.finishing
-            && !self.world.docs.is_empty()
-            && self.current() == key.document
-            && self.world.active_pane == key.pane
-            && self.buf().revision() == key.revision
-            && (!pending.purpose.blocks_input() || self.all_cursors() == key.cursors)
-            && match &key.operation {
-                Operation::Grammar(_) | Operation::Substitute(_) => true,
-                Operation::Indentation(request) => {
-                    self.indentation_request(request.trigger).as_ref() == Some(request)
-                        && matches!(
-                            (request.trigger, self.world.mode),
-                            (
-                                Trigger::Enter | Trigger::Closer(_) | Trigger::Label,
-                                super::Mode::Insert
-                            ) | (Trigger::Above | Trigger::Below, super::Mode::Normal)
-                        )
-                }
-            };
-        if !current {
+        if !still_current(self, &key, pending.purpose) {
             deferred::discard(self, CancelReason::Superseded);
             if !self.world.finishing {
                 self.world.message =
@@ -581,29 +562,8 @@ impl Editor {
             }
             return;
         }
-        let ready = match completion.outcome {
-            Outcome::Success(data) => {
-                if !self
-                    .world
-                    .docs
-                    .get_mut(key.document)
-                    .is_some_and(|document| {
-                        document
-                            .meta()
-                            .install_line_layouts(key.revision, &data.layouts)
-                    })
-                {
-                    self.world.message = "invalid layout publication".into();
-                    deferred::discard(self, CancelReason::Superseded);
-                    return;
-                }
-                Ok(data)
-            }
-            Outcome::Failed { failure, .. } => Err(failure.message),
-            Outcome::Cancelled(_) => {
-                deferred::advance(self, deferred::Delivery::Resolution);
-                return;
-            }
+        let Some(ready) = publish(self, &key, completion.outcome) else {
+            return;
         };
         let succeeded = ready.is_ok();
         if let Err(error) = &ready {
@@ -614,44 +574,7 @@ impl Editor {
             let saved_depth = self.editing.repeat.macro_depth;
             self.editing.repeat.macro_depth = pending.macro_depth;
             // This delivery can take one queued input itself, before posting a wake.
-            deferred::action(self, |editor| {
-                if let Operation::Indentation(request) = &key.operation {
-                    if editor.indentation_request(request.trigger).as_ref() == Some(request)
-                        && matches!(
-                            (request.trigger, editor.world.mode),
-                            (
-                                Trigger::Enter | Trigger::Closer(_) | Trigger::Label,
-                                super::Mode::Insert
-                            ) | (Trigger::Above | Trigger::Below, super::Mode::Normal)
-                        )
-                    {
-                        editor.finish_indentation(request.trigger);
-                    }
-                    return;
-                }
-                if let Operation::Substitute(spec) = &key.operation {
-                    if pending.purpose == ResolutionPurpose::Execute {
-                        crate::editor::ex::substitute::execute_prepared_substitution(
-                            editor,
-                            spec.clone(),
-                        );
-                    }
-                    return;
-                }
-                let Operation::Grammar(command) = &key.operation else {
-                    return;
-                };
-                match pending.purpose {
-                    ResolutionPurpose::Motion => editor.move_cursor(command),
-                    ResolutionPurpose::Execute => editor.dispatch_grammar(command),
-                    ResolutionPurpose::IncSearch => editor.incsearch_jump(),
-                    ResolutionPurpose::Preview => {}
-                    ResolutionPurpose::VisualObject => editor.select_visual_object(command),
-                    ResolutionPurpose::RepeatSearch(invert) => editor.repeat_search(invert),
-                    ResolutionPurpose::DotRepeat => crate::editor::dot::repeat(editor, None),
-                    ResolutionPurpose::Indentation => {}
-                }
-            });
+            deferred::action(self, |editor| apply_resolved(editor, &key, pending.purpose));
             self.editing.repeat.macro_depth = saved_depth;
         }
         deferred::advance(self, deferred::Delivery::Resolution);
@@ -709,6 +632,94 @@ impl Editor {
                 depth,
             });
         deferred::schedule(self);
+    }
+}
+
+/// The captured indentation request is still the one the editor would make,
+/// in the mode that asked for it.
+fn indentation_asked(editor: &Editor, request: &IndentRequest) -> bool {
+    editor.indentation_request(request.trigger).as_ref() == Some(request)
+        && matches!(
+            (request.trigger, editor.world.mode),
+            (
+                Trigger::Enter | Trigger::Closer(_) | Trigger::Label,
+                super::Mode::Insert
+            ) | (Trigger::Above | Trigger::Below, super::Mode::Normal)
+        )
+}
+
+/// A result applies only to the source, cursors and settings it was asked for.
+fn still_current(editor: &Editor, key: &ResolutionKey, purpose: ResolutionPurpose) -> bool {
+    !editor.world.finishing
+        && !editor.world.docs.is_empty()
+        && editor.current() == key.document
+        && editor.world.active_pane == key.pane
+        && editor.buf().revision() == key.revision
+        && (!purpose.blocks_input() || editor.all_cursors() == key.cursors)
+        && match &key.operation {
+            Operation::Grammar(_) | Operation::Substitute(_) => true,
+            Operation::Indentation(request) => indentation_asked(editor, request),
+        }
+}
+
+/// Install the result's layouts and hand over what to cache. `None`: there
+/// is nothing to publish, and the input queue has been dealt with.
+fn publish(
+    editor: &mut Editor,
+    key: &ResolutionKey,
+    outcome: Outcome<ResolutionData>,
+) -> Option<Result<ResolutionData, String>> {
+    match outcome {
+        Outcome::Success(data) => {
+            let installed = editor
+                .world
+                .docs
+                .get_mut(key.document)
+                .is_some_and(|document| {
+                    document
+                        .meta()
+                        .install_line_layouts(key.revision, &data.layouts)
+                });
+            if !installed {
+                editor.world.message = "invalid layout publication".into();
+                deferred::discard(editor, CancelReason::Superseded);
+                return None;
+            }
+            Some(Ok(data))
+        }
+        Outcome::Failed { failure, .. } => Some(Err(failure.message)),
+        Outcome::Cancelled(_) => {
+            deferred::advance(editor, deferred::Delivery::Resolution);
+            None
+        }
+    }
+}
+
+fn apply_resolved(editor: &mut Editor, key: &ResolutionKey, purpose: ResolutionPurpose) {
+    let command = match &key.operation {
+        Operation::Grammar(command) => command,
+        Operation::Indentation(request) => {
+            if indentation_asked(editor, request) {
+                editor.finish_indentation(request.trigger);
+            }
+            return;
+        }
+        Operation::Substitute(spec) => {
+            if purpose == ResolutionPurpose::Execute {
+                crate::editor::ex::substitute::execute_prepared_substitution(editor, spec.clone());
+            }
+            return;
+        }
+    };
+    match purpose {
+        ResolutionPurpose::Motion => editor.move_cursor(command),
+        ResolutionPurpose::Execute => editor.dispatch_grammar(command),
+        ResolutionPurpose::IncSearch => editor.incsearch_jump(),
+        ResolutionPurpose::Preview => {}
+        ResolutionPurpose::VisualObject => editor.select_visual_object(command),
+        ResolutionPurpose::RepeatSearch(invert) => editor.repeat_search(invert),
+        ResolutionPurpose::DotRepeat => crate::editor::dot::repeat(editor, None),
+        ResolutionPurpose::Indentation => {}
     }
 }
 
