@@ -1,10 +1,11 @@
 //! One set of hints, selected by the same owner that receives the next key.
+use super::super::picker::PickerGlue;
 use super::super::{Editor, InputOwner, Mode};
 use super::{chip, cmdline, status};
 use crate::reducers::collect::ReviewAction;
 use crate::view::{chords, BottomRow, Chip, ChipTone, KeyHint, KeyRow};
 use strop_core::layout::printable_text;
-use strop_picker::{Field, Kind};
+use strop_picker::{Field, Kind, Payload, Picker};
 
 pub fn bottom_row(editor: &Editor) -> Option<BottomRow> {
     if editor.panes().is_empty() || cmdline::is_open(editor) {
@@ -51,6 +52,14 @@ fn surface(label: &'static str, hints: Vec<KeyHint>) -> KeyRow {
             tone: ChipTone::Normal,
         },
         hints,
+    )
+}
+
+fn cursor_position(editor: &Editor) -> String {
+    format!(
+        "{}:{}",
+        editor.buf().line_of(editor.head()).saturating_add(1),
+        editor.buf().col_of(editor.head()).saturating_add(1)
     )
 }
 
@@ -116,11 +125,7 @@ fn shell_output_row(editor: &Editor) -> KeyRow {
             chord("ctrl-z", "^z", "suspend", 1),
         ],
     );
-    row.position = Some(format!(
-        "{}:{}",
-        editor.buf().line_of(editor.head()).saturating_add(1),
-        editor.buf().col_of(editor.head()).saturating_add(1)
-    ));
+    row.position = Some(cursor_position(editor));
     row
 }
 
@@ -143,52 +148,13 @@ fn excerpt_set_row(editor: &Editor, hunks: usize) -> KeyRow {
             hint("q", "discard", 0),
         ],
     );
-    row.position = Some(format!(
-        "{}:{}",
-        editor.buf().line_of(editor.head()).saturating_add(1),
-        editor.buf().col_of(editor.head()).saturating_add(1)
-    ));
+    row.position = Some(cursor_position(editor));
     row
 }
 
 fn document(editor: &Editor) -> Option<KeyRow> {
     if editor.mode() == Mode::Insert {
-        let menu = editor.completion_menu()?;
-        let mut hints = Vec::new();
-        let chosen = menu.selected();
-        let accepting = menu
-            .row(chosen.unwrap_or(0))
-            .filter(|item| item.unsupported.is_none() && menu.action_status().is_none());
-        if chosen.is_some() {
-            if accepting.is_some() {
-                hints.push(chord("enter ctrl-y", "enter ^y", "accept", 0));
-            }
-            hints.push(hint("tab", "next", 1));
-        } else if !menu.is_empty() {
-            hints.push(hint("tab", "choose", 1));
-            if let Some(item) = accepting {
-                let (name, _) = item.signature();
-                hints.push(KeyHint {
-                    label: format!("accept {}", printable_text(name)).into(),
-                    ..chord(chords::ACCEPT, "^y", "accept", 0)
-                });
-            }
-        }
-        let mut dismiss = chord(chords::DISMISS, "^e", "dismiss", 0);
-        if menu.previewing() && menu.prefix().len_bytes() != 0 {
-            dismiss.label = format!("back to {}", menu.prefix()).into();
-        }
-        hints.push(dismiss);
-        if chosen.is_none() {
-            hints.push(hint("enter", "new line", 2));
-        }
-        let mut row = keys(chip(editor), hints);
-        row.position = Some(format!(
-            "{}:{}",
-            editor.buf().line_of(editor.head()).saturating_add(1),
-            editor.buf().col_of(editor.head()).saturating_add(1)
-        ));
-        return Some(row);
+        return completion_row(editor);
     }
     if editor.mode() != Mode::Normal {
         return None;
@@ -206,24 +172,49 @@ fn document(editor: &Editor) -> Option<KeyRow> {
     if let Some(hunks) = crate::editor::excerpt::active_included_hunks(editor, current) {
         return Some(excerpt_set_row(editor, hunks));
     }
-    if let Some(files) = editor.collect.review.search_files(current) {
-        let mut hints = Vec::new();
-        if files != 0 {
-            let noun = if files == 1 { "file" } else { "files" };
+    review_row(editor, current)
+}
+
+/// Insert mode shows keys only while the completion menu is open.
+fn completion_row(editor: &Editor) -> Option<KeyRow> {
+    let menu = editor.completion_menu()?;
+    let mut hints = Vec::new();
+    let chosen = menu.selected();
+    let accepting = menu
+        .row(chosen.unwrap_or(0))
+        .filter(|item| item.unsupported.is_none() && menu.action_status().is_none());
+    if chosen.is_some() {
+        if accepting.is_some() {
+            hints.push(chord("enter ctrl-y", "enter ^y", "accept", 0));
+        }
+        hints.push(hint("tab", "next", 1));
+    } else if !menu.is_empty() {
+        hints.push(hint("tab", "choose", 1));
+        if let Some(item) = accepting {
+            let (name, _) = item.signature();
             hints.push(KeyHint {
-                label: format!("write {files} {noun}").into(),
-                short: Some(("enter", "write")),
-                ..hint("enter", "write", 0)
+                label: format!("accept {}", printable_text(name)).into(),
+                ..chord(chords::ACCEPT, "^y", "accept", 0)
             });
         }
-        if editor.review_has_hunks(current) {
-            hints.push(hint("]c [c", "hunks", 1));
-        }
-        hints.push(KeyHint {
-            short: Some(("q", "back")),
-            ..hint("q", "back to search", 0)
-        });
-        return Some(surface("REVIEW", hints));
+    }
+    let mut dismiss = chord(chords::DISMISS, "^e", "dismiss", 0);
+    if menu.previewing() && menu.prefix().len_bytes() != 0 {
+        dismiss.label = format!("back to {}", menu.prefix()).into();
+    }
+    hints.push(dismiss);
+    if chosen.is_none() {
+        hints.push(hint("enter", "new line", 2));
+    }
+    let mut row = keys(chip(editor), hints);
+    row.position = Some(cursor_position(editor));
+    Some(row)
+}
+
+/// The keys of a review buffer in each of its stages.
+fn review_row(editor: &Editor, current: strop_core::id::DocumentId) -> Option<KeyRow> {
+    if let Some(files) = editor.collect.review.search_files(current) {
+        return Some(search_review_row(editor, current, files));
     }
     if editor.collect.review.completed(current) {
         return Some(surface(
@@ -231,23 +222,43 @@ fn document(editor: &Editor) -> Option<KeyRow> {
             vec![hint("u", "undo", 0), hint("q", "close", 0)],
         ));
     }
-    if editor.collect.review.live(current) || editor.files.filesystem.reviews(current) {
-        let mut hints = Vec::new();
-        if !editor.review_write_pending(current) {
-            for action in editor.review_actions() {
-                match action {
-                    ReviewAction::Apply => hints.push(hint("enter", "apply", 0)),
-                    ReviewAction::Revert => hints.push(hint("u", "revert", 0)),
-                    ReviewAction::Cancel => hints.push(hint("q", "cancel", 0)),
-                }
+    if !editor.collect.review.live(current) && !editor.files.filesystem.reviews(current) {
+        return None;
+    }
+    let mut hints = Vec::new();
+    if !editor.review_write_pending(current) {
+        for action in editor.review_actions() {
+            match action {
+                ReviewAction::Apply => hints.push(hint("enter", "apply", 0)),
+                ReviewAction::Revert => hints.push(hint("u", "revert", 0)),
+                ReviewAction::Cancel => hints.push(hint("q", "cancel", 0)),
             }
         }
-        if !hints.iter().any(|h| h.keys == "q") {
-            hints.push(hint("q", "close", 0));
-        }
-        return Some(surface("REVIEW", hints));
     }
-    None
+    if !hints.iter().any(|h| h.keys == "q") {
+        hints.push(hint("q", "close", 0));
+    }
+    Some(surface("REVIEW", hints))
+}
+
+fn search_review_row(editor: &Editor, current: strop_core::id::DocumentId, files: usize) -> KeyRow {
+    let mut hints = Vec::new();
+    if files != 0 {
+        let noun = if files == 1 { "file" } else { "files" };
+        hints.push(KeyHint {
+            label: format!("write {files} {noun}").into(),
+            short: Some(("enter", "write")),
+            ..hint("enter", "write", 0)
+        });
+    }
+    if editor.review_has_hunks(current) {
+        hints.push(hint("]c [c", "hunks", 1));
+    }
+    hints.push(KeyHint {
+        short: Some(("q", "back")),
+        ..hint("q", "back to search", 0)
+    });
+    surface("REVIEW", hints)
 }
 
 fn folder(editor: &Editor) -> Option<KeyRow> {
@@ -281,58 +292,12 @@ fn folder(editor: &Editor) -> Option<KeyRow> {
 
 fn picker(editor: &Editor) -> Option<KeyRow> {
     let glue = editor.picker()?;
-    let p = &glue.picker;
     if let Some(suggestions) = &glue.suggestions {
-        let mut hints = vec![KeyHint {
-            short: Some(("enter", "accept")),
-            ..hint("enter", "accept suggestion", 0)
-        }];
-        if suggestions.items.len() > 1 {
-            hints.push(hint("↑↓", "choose", 1));
-        }
-        hints.push(chord("ctrl-c", "^c", "close", 0));
-        hints.push(hint("esc", "dismiss", 0));
-        return Some(keys(chip(editor), hints));
+        return Some(suggestion_row(editor, suggestions.items.len()));
     }
-    let normal = p.input_normal();
-    let search = p.kind == Kind::Search;
-    let read_only = editor
-        .search_scope()
-        .is_some_and(|scope| scope.root.local_path().is_none());
     if glue.replacing() {
-        let needs_term =
-            !glue.has_replace_target() && !glue.query_diagnosed() && !p.input.text().is_empty();
-        let mut hints = Vec::new();
-        if let Some(count) = glue.review_count() {
-            hints.push(KeyHint {
-                keys: "enter",
-                label: format!("review {count}").into(),
-                short: None,
-                rank: 0,
-            });
-        }
-        if !read_only {
-            hints.push(hint("tab", "field", 1));
-        }
-        if p.current()
-            .is_some_and(|item| matches!(item.payload, strop_picker::Payload::Grep { .. }))
-        {
-            hints.extend([
-                chord("ctrl-x", "^x", "skip hit", 2),
-                chord("ctrl-d", "^d", "skip file", 3),
-            ]);
-        }
-        // Keep the reason visible even when it cannot share the row with Esc.
-        hints.push(hint("esc", "close", u8::from(needs_term)));
-        let mut row = keys(chip(editor), hints);
-        if needs_term {
-            row.context = Some(("replace needs one search term".into(), String::new()));
-        }
-        return Some(row);
+        return Some(replace_row(editor, glue));
     }
-    let ready = p.error.is_none() && !glue.query_diagnosed() && !glue.partial_coverage;
-    let included = p.rows.len() > p.excluded_count();
-    let mut hints = Vec::new();
     if glue.search_all_files() {
         return Some(keys(
             chip(editor),
@@ -343,8 +308,68 @@ fn picker(editor: &Editor) -> Option<KeyRow> {
             ],
         ));
     }
-    let open_row = matches!(p.kind, Kind::Files | Kind::Buffers)
-        && p.current().and_then(|item| p.open_row(item)).is_some();
+    Some(list_row(editor, glue))
+}
+
+fn suggestion_row(editor: &Editor, items: usize) -> KeyRow {
+    let mut hints = vec![KeyHint {
+        short: Some(("enter", "accept")),
+        ..hint("enter", "accept suggestion", 0)
+    }];
+    if items > 1 {
+        hints.push(hint("↑↓", "choose", 1));
+    }
+    hints.push(chord("ctrl-c", "^c", "close", 0));
+    hints.push(hint("esc", "dismiss", 0));
+    keys(chip(editor), hints)
+}
+
+/// An SSH search has nothing to replace into.
+fn read_only_search(editor: &Editor) -> bool {
+    editor
+        .search_scope()
+        .is_some_and(|scope| scope.root.local_path().is_none())
+}
+
+fn on_grep_hit(p: &Picker) -> bool {
+    p.current()
+        .is_some_and(|item| matches!(item.payload, Payload::Grep { .. }))
+}
+
+fn replace_row(editor: &Editor, glue: &PickerGlue) -> KeyRow {
+    let p = &glue.picker;
+    let needs_term =
+        !glue.has_replace_target() && !glue.query_diagnosed() && !p.input.text().is_empty();
+    let mut hints = Vec::new();
+    if let Some(count) = glue.review_count() {
+        hints.push(KeyHint {
+            keys: "enter",
+            label: format!("review {count}").into(),
+            short: None,
+            rank: 0,
+        });
+    }
+    if !read_only_search(editor) {
+        hints.push(hint("tab", "field", 1));
+    }
+    if on_grep_hit(p) {
+        hints.extend([
+            chord("ctrl-x", "^x", "skip hit", 2),
+            chord("ctrl-d", "^d", "skip file", 3),
+        ]);
+    }
+    // Keep the reason visible even when it cannot share the row with Esc.
+    hints.push(hint("esc", "close", u8::from(needs_term)));
+    let mut row = keys(chip(editor), hints);
+    if needs_term {
+        row.context = Some(("replace needs one search term".into(), String::new()));
+    }
+    row
+}
+
+/// What Enter does here, while there is something for it to do.
+fn enter_hint(glue: &PickerGlue) -> Option<KeyHint> {
+    let p = &glue.picker;
     let can_open = glue.can_accept_row();
     let (enter, accepts) = match p.kind {
         Kind::RemoteAddress => (
@@ -352,18 +377,13 @@ fn picker(editor: &Editor) -> Option<KeyRow> {
             p.error.is_none() && !p.input.text().trim().is_empty(),
         ),
         Kind::RemoteHosts => {
-            let label = if p.current().is_some_and(|item| {
+            let connects = p.current().is_some_and(|item| {
                 matches!(
                     item.payload,
-                    strop_picker::Payload::RemoteConnect(Some(_))
-                        | strop_picker::Payload::RemoteDirectory(_)
+                    Payload::RemoteConnect(Some(_)) | Payload::RemoteDirectory(_)
                 )
-            }) {
-                "connect"
-            } else {
-                "choose"
-            };
-            (label, can_open)
+            });
+            (if connects { "connect" } else { "choose" }, can_open)
         }
         Kind::Theme | Kind::TabSize => ("apply", can_open),
         Kind::Branches => ("switch", can_open),
@@ -377,19 +397,73 @@ fn picker(editor: &Editor) -> Option<KeyRow> {
         | Kind::Locations
         | Kind::Search => ("open", can_open),
     };
-    if accepts {
-        hints.push(hint("enter", enter, 0));
+    accepts.then(|| hint("enter", enter, 0))
+}
+
+fn search_hints(editor: &Editor, p: &Picker, hints: &mut Vec<KeyHint>) {
+    if !read_only_search(editor) {
+        if p.replacement_visible {
+            hints.push(hint("tab", "field", 1));
+        }
+        let toggle = if p.replacement_visible {
+            "hide replace"
+        } else {
+            "replace"
+        };
+        hints.push(chord("ctrl-t", "^t", toggle, 1));
     }
+    if on_grep_hit(p) {
+        hints.extend([
+            chord("ctrl-x", "^x", "toggle hit", 2),
+            chord("ctrl-d", "^d", "toggle file", 3),
+        ]);
+    }
+}
+
+/// A one-line query field in insert mode can take the yank register.
+fn offers_paste_yank(editor: &Editor, glue: &PickerGlue) -> bool {
+    !glue.picker.input_normal()
+        && !glue.field_keys.register
+        && matches!(
+            glue.picker.kind,
+            Kind::Files
+                | Kind::Buffers
+                | Kind::Jumps
+                | Kind::Symbols
+                | Kind::WorkspaceSymbols
+                | Kind::Actions
+                | Kind::TabSize
+        )
+        && editor.can_paste_picker_yank()
+}
+
+fn offers_filters(glue: &PickerGlue) -> bool {
+    let p = &glue.picker;
+    let schema = p.kind.schema();
+    !p.input_normal()
+        && !schema.is_plain()
+        && p.field == Field::Search
+        && glue.query.as_deref().map_or_else(
+            || p.input.text().is_empty(),
+            |query| strop_picker::query::suggest::has_suggestions(query, p.input.cursor(), schema),
+        )
+}
+
+fn list_row(editor: &Editor, glue: &PickerGlue) -> KeyRow {
+    let p = &glue.picker;
+    let ready = p.error.is_none() && !glue.query_diagnosed() && !glue.partial_coverage;
+    let included = p.rows.len() > p.excluded_count();
+    let open_row = matches!(p.kind, Kind::Files | Kind::Buffers)
+        && p.current().and_then(|item| p.open_row(item)).is_some();
+    let mut hints = Vec::new();
+    hints.extend(enter_hint(glue));
     if matches!(p.kind, Kind::Files | Kind::Buffers) {
-        hints.push(hint(
-            "tab",
-            if p.kind == Kind::Files {
-                "open"
-            } else {
-                "files"
-            },
-            2,
-        ));
+        let other = if p.kind == Kind::Files {
+            "open"
+        } else {
+            "files"
+        };
+        hints.push(hint("tab", other, 2));
     }
     if glue.can_split() {
         hints.extend([
@@ -403,30 +477,8 @@ fn picker(editor: &Editor) -> Option<KeyRow> {
             },
         ]);
     }
-    if search {
-        if !read_only {
-            if p.replacement_visible {
-                hints.push(hint("tab", "field", 1));
-            }
-            hints.push(chord(
-                "ctrl-t",
-                "^t",
-                if p.replacement_visible {
-                    "hide replace"
-                } else {
-                    "replace"
-                },
-                1,
-            ));
-        }
-        if p.current()
-            .is_some_and(|item| matches!(item.payload, strop_picker::Payload::Grep { .. }))
-        {
-            hints.extend([
-                chord("ctrl-x", "^x", "toggle hit", 2),
-                chord("ctrl-d", "^d", "toggle file", 3),
-            ]);
-        }
+    if p.kind == Kind::Search {
+        search_hints(editor, p, &mut hints);
     } else if open_row && ready && glue.rank_pending.is_none() {
         hints.push(chord("ctrl-x", "^x", "close", 0));
     } else if p.rows.len() > 1 {
@@ -438,31 +490,10 @@ fn picker(editor: &Editor) -> Option<KeyRow> {
     {
         hints.push(chord("ctrl-o", "^o", "collect", 2));
     }
-    if !normal
-        && !glue.field_keys.register
-        && matches!(
-            p.kind,
-            Kind::Files
-                | Kind::Buffers
-                | Kind::Jumps
-                | Kind::Symbols
-                | Kind::WorkspaceSymbols
-                | Kind::Actions
-                | Kind::TabSize
-        )
-        && editor.can_paste_picker_yank()
-    {
+    if offers_paste_yank(editor, glue) {
         hints.push(chord("ctrl-r \"", "^r \"", "paste yank", 3));
     }
-    let schema = p.kind.schema();
-    if !normal
-        && !schema.is_plain()
-        && p.field == Field::Search
-        && glue.query.as_deref().map_or_else(
-            || p.input.text().is_empty(),
-            |query| strop_picker::query::suggest::has_suggestions(query, p.input.cursor(), schema),
-        )
-    {
+    if offers_filters(glue) {
         hints.push(chord("ctrl-space", "^space", "filters", 4));
     }
     hints.push(if open_row {
@@ -471,7 +502,7 @@ fn picker(editor: &Editor) -> Option<KeyRow> {
         chord("ctrl-c", "^c", "close", 0)
     });
     hints.push(hint("esc", "close", 0));
-    Some(keys(chip(editor), hints))
+    keys(chip(editor), hints)
 }
 
 #[cfg(test)]

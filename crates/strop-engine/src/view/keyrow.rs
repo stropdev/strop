@@ -88,39 +88,35 @@ enum Line<'a> {
     },
 }
 
-fn fit_line(line: Line<'_>, columns: usize) -> Vec<Piece<'_>> {
-    let mut pieces = Vec::new();
-    let (hints, mut pending, mut right, mut position, mut recording, mut context) = match line {
-        Line::Bottom(row) => {
-            pieces.push(Piece::Chip(&row.chip, columns.min(CHIP_CELLS)));
-            (
-                row.hints.as_slice(),
-                row.pending.as_deref(),
-                row.right.as_deref(),
-                row.position.as_deref(),
-                row.recording,
-                row.context.as_ref(),
-            )
-        }
-        Line::Notice { hints, right } => (hints, None, right, None, false, None),
-    };
-    let prefix = pieces.len();
-    let mut short = false;
-    let mut rank = u8::MAX;
-    loop {
-        pieces.truncate(prefix);
-        if let Some((name, detail)) = context {
+/// The optional parts of one fitted row and how far its hints are reduced.
+struct Fitting<'a> {
+    hints: &'a [KeyHint],
+    context: Option<&'a (String, String)>,
+    pending: Option<&'a str>,
+    right: Option<&'a str>,
+    position: Option<&'a str>,
+    recording: bool,
+    short: bool,
+    rank: u8,
+}
+
+impl<'a> Fitting<'a> {
+    /// Append context, hints and the right-hand tail. Returns where the
+    /// tail starts and the highest rank shown.
+    fn append(&self, pieces: &mut Vec<Piece<'a>>) -> (usize, u8) {
+        if let Some((name, detail)) = self.context {
             pieces.extend([Piece::Gap(1), Piece::Name(name)]);
             if !detail.is_empty() {
                 pieces.extend([Piece::Gap(1), Piece::Quiet(detail)]);
             }
         }
         let mut highest = 0;
-        for (i, hint) in hints.iter().filter(|h| h.rank <= rank).enumerate() {
+        let shown = self.hints.iter().filter(|h| h.rank <= self.rank);
+        for (i, hint) in shown.enumerate() {
             highest = highest.max(hint.rank);
             let (key, label) = hint
                 .short
-                .filter(|_| short)
+                .filter(|_| self.short)
                 .unwrap_or((hint.keys, hint.label.as_ref()));
             pieces.extend([
                 Piece::Gap(if i == 0 { 2 } else { 3 }),
@@ -130,18 +126,78 @@ fn fit_line(line: Line<'_>, columns: usize) -> Vec<Piece<'_>> {
             ]);
         }
         let tail = pieces.len();
-        if let Some(text) = pending {
+        if let Some(text) = self.pending {
             pieces.extend([Piece::Gap(2), Piece::Name(text)]);
         }
-        if recording {
+        if self.recording {
             pieces.extend([Piece::Gap(2), Piece::Recording]);
         }
-        if let Some(text) = right {
+        if let Some(text) = self.right {
             pieces.extend([Piece::Gap(2), Piece::Quiet(text)]);
         }
-        if let Some(text) = position {
+        if let Some(text) = self.position {
             pieces.extend([Piece::Gap(2), Piece::Position(text)]);
         }
+        (tail, highest)
+    }
+
+    /// Give up the next least important thing. False when only the
+    /// mandatory hints are left.
+    fn shed(&mut self, highest: u8) -> bool {
+        if !self.short && highest > 0 {
+            self.short = true;
+        } else if highest > 0 {
+            self.rank = highest.saturating_sub(1);
+        } else if self.context.is_some() {
+            self.context = None;
+        } else if !self.short {
+            self.short = true;
+        } else if self.right.is_some() {
+            self.right = None;
+        } else if self.position.is_some() {
+            self.position = None;
+        } else if self.recording {
+            self.recording = false;
+        } else if self.pending.is_some() {
+            self.pending = None;
+        } else {
+            return false;
+        }
+        true
+    }
+}
+
+fn fit_line(line: Line<'_>, columns: usize) -> Vec<Piece<'_>> {
+    let mut pieces = Vec::new();
+    let mut fitting = match line {
+        Line::Bottom(row) => {
+            pieces.push(Piece::Chip(&row.chip, columns.min(CHIP_CELLS)));
+            Fitting {
+                hints: row.hints.as_slice(),
+                context: row.context.as_ref(),
+                pending: row.pending.as_deref(),
+                right: row.right.as_deref(),
+                position: row.position.as_deref(),
+                recording: row.recording,
+                short: false,
+                rank: u8::MAX,
+            }
+        }
+        Line::Notice { hints, right } => Fitting {
+            hints,
+            context: None,
+            pending: None,
+            right,
+            position: None,
+            recording: false,
+            short: false,
+            rank: u8::MAX,
+        },
+    };
+    let prefix = pieces.len();
+    loop {
+        pieces.truncate(prefix);
+        let (tail, highest) = fitting.append(&mut pieces);
         if prefix > 0 && tail < pieces.len() {
             pieces.push(Piece::Gap(1));
         }
@@ -151,33 +207,18 @@ fn fit_line(line: Line<'_>, columns: usize) -> Vec<Piece<'_>> {
             pieces.insert(gap, Piece::Gap(columns.saturating_sub(used)));
             return pieces;
         }
-        if !short && highest > 0 {
-            short = true;
-        } else if highest > 0 {
-            rank = highest.saturating_sub(1);
-        } else if context.is_some() {
-            context = None;
-        } else if !short {
-            short = true;
-        } else if right.is_some() {
-            right = None;
-        } else if position.is_some() {
-            position = None;
-        } else if recording {
-            recording = false;
-        } else if pending.is_some() {
-            pending = None;
-        } else {
-            // Only the optional chip and four pieces per mandatory hint remain.
-            while cells(&pieces) > columns {
-                pieces.truncate(pieces.len().saturating_sub(4));
-            }
-            if prefix == 0 {
-                pieces.insert(0, Piece::Gap(columns.saturating_sub(cells(&pieces))));
-            }
-            return pieces;
+        if !fitting.shed(highest) {
+            break;
         }
     }
+    // Only the optional chip and four pieces per mandatory hint remain.
+    while cells(&pieces) > columns {
+        pieces.truncate(pieces.len().saturating_sub(4));
+    }
+    if prefix == 0 {
+        pieces.insert(0, Piece::Gap(columns.saturating_sub(cells(&pieces))));
+    }
+    pieces
 }
 
 #[cfg(test)]
