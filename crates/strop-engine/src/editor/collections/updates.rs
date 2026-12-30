@@ -1,7 +1,7 @@
 //! Project source journals into clean views. Ordinary source edits never replace
 //! an entire excerpt: their exact view edits also remap carets and marks.
 use super::Projection;
-use super::{Collection, CollectionRow, Editor};
+use super::{Collection, CollectionRow, Editor, Excerpt};
 use crate::editor::transact::{Change, EditIntent};
 use std::collections::HashSet;
 use strop_core::id::DocumentId;
@@ -68,6 +68,85 @@ impl Collection {
     }
 }
 
+/// What one source edit does to one excerpt's body.
+enum Projected {
+    Untouched,
+    /// The view cannot take the edit exactly: render from the sources.
+    Rebuild,
+    Splice(ProjectedEdit),
+}
+
+fn project_edit(excerpt: &Excerpt, index: usize, edit: &Replacement) -> Projected {
+    let (start, end) = (edit.range.start.get(), edit.range.end.get());
+    if end < excerpt.start || start > excerpt.end || (end == excerpt.start && start < end) {
+        return Projected::Untouched;
+    }
+    // An insertion at the end joins the excerpt only when it continues a last
+    // line that has no newline (`transact.rs`): render from the sources
+    // rather than decide twice.
+    if start < excerpt.start || end > excerpt.end || start == excerpt.end {
+        return Projected::Rebuild;
+    }
+    let terminal = end == excerpt.end;
+    Projected::Splice(ProjectedEdit {
+        replacement: Replacement::new(
+            Range::charwise(
+                excerpt.view_start + start - excerpt.start,
+                if terminal {
+                    excerpt.view_end
+                } else {
+                    excerpt.view_start + end - excerpt.start
+                },
+            ),
+            edit.text.clone(),
+        ),
+        terminal_excerpt: terminal.then_some(index),
+    })
+}
+
+/// One source's edits as view edits of one collection, or `true` for a
+/// rebuild, which carries no edits.
+fn project_source(
+    collection: &Collection,
+    source: DocumentId,
+    edits: &[Replacement],
+    line_change: bool,
+) -> (Vec<ProjectedEdit>, bool) {
+    let mut projected = Vec::new();
+    let mut rebuild = false;
+    let mut first = usize::MAX;
+    let mut last = 0;
+    for (index, excerpt) in collection.excerpts.iter().enumerate() {
+        if excerpt.source != source {
+            continue;
+        }
+        first = first.min(excerpt.start);
+        last = last.max(excerpt.end);
+        for edit in edits {
+            match project_edit(excerpt, index, edit) {
+                Projected::Untouched => {}
+                Projected::Rebuild => rebuild = true,
+                Projected::Splice(edit) => projected.push(edit),
+            }
+        }
+    }
+    if line_change && first != usize::MAX {
+        // Edits in an omitted gap may change its displayed line count.
+        rebuild |= edits.iter().any(|edit| {
+            let (start, end) = (edit.range.start.get(), edit.range.end.get());
+            start < last
+                && end > first
+                && !collection.excerpts.iter().any(|excerpt| {
+                    excerpt.source == source && start >= excerpt.start && end <= excerpt.end
+                })
+        });
+    }
+    if rebuild {
+        projected.clear();
+    }
+    (projected, rebuild)
+}
+
 impl Editor {
     pub(crate) fn prepare_collection_updates(
         &self,
@@ -94,72 +173,13 @@ impl Editor {
             if !clean.contains(id) {
                 continue;
             }
-            let mut update = ProjectionUpdate {
+            let (projected, rebuild) = project_source(collection, source, &edits, line_change);
+            let update = ProjectionUpdate {
                 document: *id,
-                edits: Vec::new(),
-                rebuild: None,
+                edits: projected,
+                rebuild: rebuild
+                    .then(|| self.capture_rebuild_positions(*id, Some((source, changes)))),
             };
-            let mut rebuild = false;
-            let mut first = usize::MAX;
-            let mut last = 0;
-            for (index, excerpt) in collection.excerpts.iter().enumerate() {
-                if excerpt.source != source {
-                    continue;
-                }
-                first = first.min(excerpt.start);
-                last = last.max(excerpt.end);
-                for edit in &edits {
-                    let (start, end) = (edit.range.start.get(), edit.range.end.get());
-                    if end < excerpt.start
-                        || start > excerpt.end
-                        || (end == excerpt.start && start < end)
-                    {
-                        continue;
-                    }
-                    if start < excerpt.start || end > excerpt.end {
-                        rebuild = true;
-                        continue;
-                    }
-                    if start == excerpt.end {
-                        // An insertion at the end joins the excerpt only
-                        // when it continues a last line that has no
-                        // newline (`transact.rs`): render from the
-                        // sources rather than decide twice.
-                        rebuild = true;
-                        continue;
-                    }
-                    let terminal = end == excerpt.end;
-                    update.edits.push(ProjectedEdit {
-                        replacement: Replacement::new(
-                            Range::charwise(
-                                excerpt.view_start + start - excerpt.start,
-                                if terminal {
-                                    excerpt.view_end
-                                } else {
-                                    excerpt.view_start + end - excerpt.start
-                                },
-                            ),
-                            edit.text.clone(),
-                        ),
-                        terminal_excerpt: terminal.then_some(index),
-                    });
-                }
-            }
-            if line_change && first != usize::MAX {
-                // Edits in an omitted gap may change its displayed line count.
-                rebuild |= edits.iter().any(|edit| {
-                    let (start, end) = (edit.range.start.get(), edit.range.end.get());
-                    start < last
-                        && end > first
-                        && !collection.excerpts.iter().any(|excerpt| {
-                            excerpt.source == source && start >= excerpt.start && end <= excerpt.end
-                        })
-                });
-            }
-            if rebuild {
-                update.edits.clear();
-                update.rebuild = Some(self.capture_rebuild_positions(*id, Some((source, changes))));
-            }
             if update.rebuild.is_some() || !update.edits.is_empty() {
                 updates.push(update);
             }
