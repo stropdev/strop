@@ -236,9 +236,8 @@ pub(crate) struct FileContents {
 }
 
 /// Fetch a file's HEAD and index contents and assemble the gutter's
-/// typed hunk sets against the live buffer text — the same semantics
-/// [`crate::git::Repo::unstaged_hunks`]/[`staged_hunks`]/[`is_untracked`]
-/// give local buffers, from bounded remote reads. Untracked files
+/// typed hunk sets against the live buffer text — the gutter semantics
+/// local buffers have, from bounded remote reads. Untracked files
 /// report one all-add hunk, matching local behavior.
 pub fn gutter(
     endpoint: &RemoteEndpoint,
