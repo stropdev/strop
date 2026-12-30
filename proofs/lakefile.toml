@@ -3,7 +3,7 @@
 # `aeneas` is unpacked at /opt/aeneas and `TautenMachine` at /opt/tauten-machine;
 # lake-manifest.json pins mathlib and the rest.
 name = "strop-proofs"
-defaultTargets = ["Extracted", "Kernel", "Audit"]
+defaultTargets = ["Extracted", "Kernel", "Audit", "Draw", "DrawAudit"]
 
 [[require]]
 name = "aeneas"
@@ -26,3 +26,13 @@ name = "Kernel"
 [[lean_lib]]
 name = "Audit"
 roots = ["Audit"]
+
+# Integer models of the UI's drawing arithmetic and their laws (#1200): no
+# Aeneas, locked to the shipped Rust by the vectors the gate regenerates.
+[[lean_lib]]
+name = "Draw"
+globs = ["Draw.+"]
+
+[[lean_lib]]
+name = "DrawAudit"
+roots = ["DrawAudit"]

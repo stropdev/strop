@@ -41,6 +41,7 @@ strop-core = { path = "../strop-core", features = ["test-support"] }
 strop-syntax = { path = "../strop-syntax", features = ["test-support"] }
 ratatui = "0.29"
 tempfile = "3"
+proptest = { version = "1", default-features = false, features = ["std"] }
 
 # 0057 VF11: Loom-instrumented coordination campaigns over the REAL
 # bounded event channel (editor/events/channel.rs). Runs as
