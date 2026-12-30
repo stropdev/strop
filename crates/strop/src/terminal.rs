@@ -8,7 +8,9 @@ use crossterm::terminal::{
     disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen,
 };
 use std::io::{self, Write};
-use std::time::Instant;
+use strop_server::HostCaps;
+use tauten::cap::MonotonicClock;
+
 use strop_server::{
     host::{self, CursorShape, CursorStyle, Frontend, HostOutputs},
     input::Request,
@@ -95,7 +97,7 @@ impl Drop for TerminalLease {
     }
 }
 
-pub(crate) fn run(startup: TerminalStartup) -> io::Result<()> {
+pub(crate) fn run(startup: TerminalStartup, caps: &HostCaps) -> io::Result<()> {
     let previous_hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         restore_terminal();
@@ -106,8 +108,7 @@ pub(crate) fn run(startup: TerminalStartup) -> io::Result<()> {
     let _lease = TerminalLease;
     let mut effects = TerminalEffects::default();
     let (mut session, requests) = startup.connect();
-    let runtime = std::env::var_os("XDG_RUNTIME_DIR").map(std::path::PathBuf::from);
-    let ctl = strop_server::ctl::CtlDir::for_current_user(runtime.as_deref())
+    let ctl = strop_server::ctl::CtlDir::for_current_user(caps.env.runtime_dir.as_deref())
         .ok()
         .and_then(|dir| {
             strop_server::ctl::CtlServer::bind(&dir, &format!("tui-{}", std::process::id()), None)
@@ -123,11 +124,17 @@ pub(crate) fn run(startup: TerminalStartup) -> io::Result<()> {
     if let Some(sink) = session.stdin_sink() {
         reader::spawn_stdin(sink);
     }
-    reader::spawn(requests, session.interrupt())?;
+    reader::spawn(requests, session.interrupt(), caps.clock)?;
     // A failed step (a tape failure in the frame step included) still ends
     // the session the way a quit does, so accepted writes settle; the first
     // failure is the one reported, after the lease has restored the screen.
-    let ended = drive(&mut session, &mut terminal, &mut effects, ctl.as_ref());
+    let ended = drive(
+        &mut session,
+        &mut terminal,
+        &mut effects,
+        ctl.as_ref(),
+        caps.clock,
+    );
     drop(ctl);
     ended.and(session.shutdown())
 }
@@ -138,6 +145,7 @@ fn drive<W: Write>(
     terminal: &mut ratatui::Terminal<ratatui::backend::CrosstermBackend<W>>,
     effects: &mut TerminalEffects,
     ctl: Option<&strop_server::ctl::CtlServer>,
+    clock: MonotonicClock,
 ) -> io::Result<()> {
     while !effects.quit {
         if let Some(server) = ctl {
@@ -145,7 +153,7 @@ fn drive<W: Write>(
                 effects.apply(terminal.backend_mut(), session.host_outputs())?;
             }
         }
-        let step = run_turn(session, terminal.backend_mut(), effects, Instant::now)?;
+        let step = run_turn(session, terminal.backend_mut(), effects, || clock.now())?;
         if effects.quit || step == Step::InputClosed {
             break;
         }
@@ -155,12 +163,12 @@ fn drive<W: Write>(
                 break;
             }
         }
-        if let Some(frame) = session.frame_due(Instant::now()) {
+        if let Some(frame) = session.frame_due(clock.now()) {
             effects.paint(session, terminal)?;
-            session.painted(frame, Instant::now());
+            session.painted(frame, clock.now());
         }
         if step == Step::Idle {
-            let idle = session.idle(Instant::now())?;
+            let idle = session.idle(clock.now())?;
             if let Some(woken) = idle.woken {
                 effects.apply(terminal.backend_mut(), woken)?;
                 if effects.quit {
@@ -264,7 +272,7 @@ fn run_turn(
     session: &mut Session,
     output: &mut impl Write,
     effects: &mut TerminalEffects,
-    now: impl Fn() -> Instant,
+    now: impl Fn() -> std::time::Instant,
 ) -> io::Result<Step> {
     loop {
         let Turn { step, host } = session.turn(now())?;

@@ -12,6 +12,7 @@
 //! are held against the 95th percentile, so one scheduler hiccup is not a
 //! regression and a real one is.
 
+use super::Bench;
 use std::io;
 use std::time::Duration;
 
@@ -58,14 +59,15 @@ fn finder_tree() -> io::Result<Fixture> {
     Ok(fixture)
 }
 
-pub(super) fn finder() -> io::Result<()> {
+pub(super) fn finder(bench: &Bench) -> io::Result<()> {
     let fixture = finder_tree()?;
-    let mut first_paint = Op::new("first_paint");
-    let mut catalog = Op::new("catalog");
-    let mut key = Op::new("key_list");
-    let mut with_preview = Op::new("key_preview");
+    let mut first_paint = bench.op("first_paint");
+    let mut catalog = bench.op("catalog");
+    let mut key = bench.op("key_list");
+    let mut with_preview = bench.op("key_preview");
     for _ in 0..5 {
         let mut drive = Drive::new(
+            bench,
             Editor::new_in(Buffer::from_text(""), fixture.dir.clone()),
             120,
             40,
@@ -78,7 +80,7 @@ pub(super) fn finder() -> io::Result<()> {
         picker_settled_ok(&drive)?;
         // a name, then a second term that narrows by directory
         for typed in "part_42.rs pkg07".chars() {
-            let started = std::time::Instant::now();
+            let started = bench.now();
             drive.key(Key::Char(typed))?;
             // the list: this key's ranking installed and painted
             drive.wait_until(SETTLE, |editor| {
@@ -149,15 +151,16 @@ fn search_tree() -> io::Result<Fixture> {
     Ok(fixture)
 }
 
-pub(super) fn search() -> io::Result<()> {
+pub(super) fn search(bench: &Bench) -> io::Result<()> {
     let fixture = search_tree()?;
     let mut drive = Drive::new(
+        bench,
         Editor::new_in(Buffer::from_text(""), fixture.dir.clone()),
         120,
         40,
     )?;
-    let mut first_hit = Op::new("first_hit");
-    let mut complete = Op::new("complete");
+    let mut first_hit = bench.op("first_hit");
+    let mut complete = bench.op("complete");
     // one unmeasured pass reads the tree into the page cache: the budget
     // is for searching, not for a cold disk
     for (needle, hits, measured) in [
@@ -168,7 +171,7 @@ pub(super) fn search() -> io::Result<()> {
         for _ in 0..if measured { 5 } else { 1 } {
             drive.editor_mut().open_search(false);
             drive.key(Key::CtrlU)?;
-            let started = std::time::Instant::now();
+            let started = bench.now();
             drive.input(Request::Input(strop_core::frontend_input::Input::Paste(
                 needle.into(),
             )))?;

@@ -103,7 +103,7 @@ fn remote_hosts_fixture() -> (tempfile::TempDir, crate::editor::Editor) {
         home: Some(home),
         ..Default::default()
     });
-    e.set_remote_port(strop_remote::RemoteClient::new().into_port());
+    e.set_remote_port(strop_remote::RemoteClient::new(None).into_port());
     (dir, e)
 }
 

@@ -164,7 +164,7 @@ mod tests {
 
     fn request(root: &Path, target: &str, warm: bool) -> Request {
         Request {
-            io: Some(Arc::new(strop_host::picker::LocalPickerIo)),
+            io: Some(strop_host::picker::port(&strop_host::cap::mint_host_caps())),
             target: root.join(target),
             warm,
             witness: Arc::default(),
@@ -179,7 +179,7 @@ mod tests {
         } else {
             r.target.parent().unwrap()
         };
-        let host = strop_host::lsp::host_port();
+        let host = strop_host::lsp::host_port(&strop_host::cap::mint_host_caps());
         r.resolve(&*host, root, dir, "rust", None, &token)?
             .ok_or_else(|| denied("not a project"))
     }

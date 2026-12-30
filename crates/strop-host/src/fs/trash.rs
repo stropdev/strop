@@ -12,6 +12,7 @@ use std::path::Path;
 use strop_core::worker::CancelToken;
 use strop_core::workspace::operation::*;
 use strop_core::workspace::{EntryKind, ObjectId, Observation, ResourceLocation};
+use tauten::cap::WallClock;
 
 pub(crate) fn root_for(
     source: &Path,
@@ -195,10 +196,12 @@ impl Info {
 
 pub(crate) fn execute(
     operation: &PreparedOperation,
+    wall: WallClock,
     token: &CancelToken,
 ) -> Result<StepOutcome, FsFailure> {
     execute_with(
         operation,
+        wall,
         token,
         |source_parent, source_name, destination_parent, destination_name| {
             rustix::fs::renameat_with(
@@ -215,6 +218,7 @@ pub(crate) fn execute(
 
 fn execute_with(
     operation: &PreparedOperation,
+    wall: WallClock,
     token: &CancelToken,
     rename: impl FnOnce(&File, &std::ffi::OsStr, &File, &std::ffi::OsStr) -> Result<(), FsFailure>,
 ) -> Result<StepOutcome, FsFailure> {
@@ -291,7 +295,7 @@ fn execute_with(
             write!(
                 info.file,
                 "[Trash Info]\nPath={encoded}\nDeletionDate={}\n",
-                deletion_date()?
+                deletion_date(wall)?
             )
             .map_err(io_failure)?;
             info.file.sync_all().map_err(io_failure)?;
@@ -414,8 +418,9 @@ fn execute_with(
     })
 }
 
-fn deletion_date() -> Result<String, FsFailure> {
-    let seconds = std::time::SystemTime::now()
+fn deletion_date(wall: WallClock) -> Result<String, FsFailure> {
+    let seconds = wall
+        .now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_err(|error| failure(FsFailureKind::Io, error.to_string()))?
         .as_secs();

@@ -17,9 +17,18 @@ fn trace_lifecycle_is_exclusive_ordered_and_durable() {
     });
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("session.jsonl");
-    let session = start(&path, TraceOptions::default()).unwrap();
+    let session = start(
+        &path,
+        TraceOptions::default(),
+        crate::cap::mint_host_caps().clock,
+    )
+    .unwrap();
     assert!(matches!(
-        start(&path, TraceOptions::default()),
+        start(
+            &path,
+            TraceOptions::default(),
+            crate::cap::mint_host_caps().clock
+        ),
         Err(TraceError::AlreadyActive)
     ));
     std::thread::scope(|scope| {
@@ -76,7 +85,11 @@ fn trace_lifecycle_is_exclusive_ordered_and_durable() {
         0o600
     );
     assert!(matches!(
-        start(&path, TraceOptions::default()),
+        start(
+            &path,
+            TraceOptions::default(),
+            crate::cap::mint_host_caps().clock
+        ),
         Err(TraceError::Open { .. })
     ));
     assert_eq!(
@@ -91,6 +104,7 @@ fn trace_lifecycle_is_exclusive_ordered_and_durable() {
             content: ContentPolicy::Full,
             ..TraceOptions::default()
         },
+        crate::cap::mint_host_caps().clock,
     )
     .unwrap();
     assert!(capture_content());
@@ -240,7 +254,8 @@ fn invalid_limits_are_refused_before_any_file_exists() {
                 TraceOptions {
                     limits,
                     ..TraceOptions::default()
-                }
+                },
+                crate::cap::mint_host_caps().clock
             ),
             Err(TraceError::Incomplete(_))
         ));
@@ -364,7 +379,12 @@ fn metadata_export_removes_every_content_bearing_field() {
     let path = directory.path().join("privacy.jsonl");
     let secret = "hunter2-hunter2-hunter2";
     let paste = "top secret paste payload";
-    let session = start(&path, TraceOptions::default()).unwrap();
+    let session = start(
+        &path,
+        TraceOptions::default(),
+        crate::cap::mint_host_caps().clock,
+    )
+    .unwrap();
     record(
         EventKind::SessionStart,
         &serde_json::json!({"argv":["strop","/home/user/secret-project/main.rs"],"cwd":"/home/user/secret-project"}),
@@ -446,8 +466,13 @@ fn replay_nodes_require_complete_full_content_capture() {
     let directory = tempfile::tempdir().unwrap();
     // Metadata capture: forensic nodes were never recorded.
     let meta = directory.path().join("meta.jsonl");
-    let session = start(&meta, TraceOptions::default()).unwrap();
-    replay::Tape::with_sink(crate::trace::global_sink())
+    let session = start(
+        &meta,
+        TraceOptions::default(),
+        crate::cap::mint_host_caps().clock,
+    )
+    .unwrap();
+    replay::Tape::with_sink(crate::trace::global_sink(&crate::cap::mint_host_caps()))
         .finish()
         .unwrap();
     session.finish().unwrap();
@@ -463,13 +488,14 @@ fn replay_nodes_require_complete_full_content_capture() {
             content: ContentPolicy::Full,
             ..TraceOptions::default()
         },
+        crate::cap::mint_host_caps().clock,
     )
     .unwrap();
     record(
         EventKind::SessionStart,
         &serde_json::json!({"full_content":true}),
     );
-    let tape = replay::Tape::with_sink(crate::trace::global_sink());
+    let tape = replay::Tape::with_sink(crate::trace::global_sink(&crate::cap::mint_host_caps()));
     tape.seed(&serde_json::json!({"documents":1})).unwrap();
     let mut tick = replay::Tick::default();
     tick.monotonic_ms += 1;
@@ -520,13 +546,14 @@ fn oversize_forensic_value_chunks_and_replays_completely() {
             content: ContentPolicy::Full,
             ..TraceOptions::default()
         },
+        crate::cap::mint_host_caps().clock,
     )
     .unwrap();
     record(
         EventKind::SessionStart,
         &serde_json::json!({"full_content":true}),
     );
-    let tape = replay::Tape::with_sink(crate::trace::global_sink());
+    let tape = replay::Tape::with_sink(crate::trace::global_sink(&crate::cap::mint_host_caps()));
     tape.seed(&serde_json::json!({"documents":1})).unwrap();
     let huge = "xyzzy".repeat(100_000); // 500_000 bytes, well over the record cap
     tape.check(&serde_json::json!({"completion": huge}))
@@ -720,7 +747,7 @@ fn tape_divergences_are_sticky_and_never_reach_native() {
 fn live_tape_without_capture_runs_native_and_records_nothing() {
     let _session = SESSION.lock();
     assert!(!capture_content());
-    let tape = replay::Tape::with_sink(crate::trace::global_sink());
+    let tape = replay::Tape::with_sink(crate::trace::global_sink(&crate::cap::mint_host_caps()));
     tape.seed(&serde_json::json!({"n":1})).unwrap();
     assert!(tape
         .request("shell.display", &serde_json::json!({"ticket":1}))

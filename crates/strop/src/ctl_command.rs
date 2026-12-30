@@ -7,16 +7,17 @@ use std::{
     os::unix::ffi::OsStrExt,
     path::{Path, PathBuf},
 };
-use strop_server::ctl::{self, CtlDir, CtlRequest};
+use strop_server::{
+    ctl::{self, CtlDir, CtlRequest},
+    ProcessEnv,
+};
 
 const MAX_STDIN_BYTES: u64 = 8 * 1024 * 1024;
 
-pub(crate) fn run(command: CtlCommand) -> Result<(), Box<dyn Error>> {
-    let runtime = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from);
-    let dir = CtlDir::for_current_user(runtime.as_deref())?;
-    let explicit = std::env::var_os("STROP_SOCKET").map(PathBuf::from);
+pub(crate) fn run(command: CtlCommand, env: &ProcessEnv) -> Result<(), Box<dyn Error>> {
+    let dir = CtlDir::for_current_user(env.runtime_dir.as_deref())?;
     let cwd = std::env::current_dir()?;
-    let socket = ctl::resolve_socket(explicit.as_deref(), &dir, &cwd)?;
+    let socket = ctl::resolve_socket(env.socket.as_deref(), &dir, &cwd)?;
 
     let request = match command {
         CtlCommand::Status => CtlRequest::Status,

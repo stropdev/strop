@@ -281,64 +281,8 @@ impl Walker {
             return self.feed(key);
         }
         if self.motion.is_empty() {
-            if self.path.is_empty() {
-                match key {
-                    Key::Char('"' | ':' | '/' | '?') => return self.feed(key),
-                    Key::Char(c)
-                        if c.is_ascii_digit() && (c != '0' || self.state.count1.is_some()) =>
-                    {
-                        return self.feed(key)
-                    }
-                    _ => {}
-                }
-            }
-            let mut path = self.path.clone();
-            path.push(key_token(key));
-            if let Some(row) = keymap::find_visual_row(&path) {
-                let arg = path.last().and_then(|t| t.chars().last()).unwrap_or('\0');
-                match row.handler {
-                    Handler::Visual(_) | Handler::Selection(_) | Handler::Leaf(_) => {
-                        let (count, register) = (self.state.count(), self.state.register);
-                        self.clear();
-                        return Action::Row {
-                            row,
-                            count,
-                            register,
-                            arg: Some(arg),
-                            key: arg,
-                        };
-                    }
-                    Handler::Prefix => {
-                        self.path = path;
-                        return Action::Pending;
-                    }
-                    // `space |`: the completing key is the prompt's sigil
-                    Handler::TextLine => {
-                        if let Some(sigil) = Sigil::of_key(key) {
-                            return self.enter_text(sigil);
-                        }
-                    }
-                    // `i<a>` / `a<a>`: the grammar's text objects
-                    _ => {}
-                }
-            } else if keymap::any_visual_child(&path) {
-                self.path = path;
-                return Action::Pending;
-            } else if path[0] == "space" {
-                // the leader is Visual's own namespace: what Visual's
-                // which-key card does not list is not bound here
-                self.clear();
-                return Action::Unbound(path.join(" "));
-            } else if keymap::find_row(&path).is_none() && keymap::any_child(&path) {
-                self.path = path;
-                return Action::Pending;
-            }
-            // not a Visual row: the pending path is motion text, so the
-            // sequence parses as one motion (`gg`, `iw`, `'a`)
-            for token in std::mem::take(&mut self.path) {
-                if token.chars().count() == 1 {
-                    self.motion.push_str(&token);
-                }
+            if let Some(action) = self.visual_walk(key) {
+                return action;
             }
         }
         // arrows speak hjkl at the key layer like everywhere else
@@ -363,17 +307,86 @@ impl Walker {
             }
             strop_grammar::Parse::Incomplete => Action::Pending,
             strop_grammar::Parse::Invalid => self.invalid(),
-            strop_grammar::Parse::QueryError(error) => {
-                self.clear();
-                Action::QueryError(error)
-            }
-            strop_grammar::Parse::Complete(mut command) => {
-                command.count = self.state.count();
-                command.register = self.state.register;
-                self.clear();
-                Action::Grammar(Box::new(command))
+            strop_grammar::Parse::QueryError(error) => self.query_error(error),
+            strop_grammar::Parse::Complete(command) => self.grammar(command),
+        }
+    }
+
+    /// A visual key before any motion text: the walk, a Visual row or a
+    /// trie prefix. `None` leaves the key to the grammar, the pending path
+    /// having become motion text.
+    fn visual_walk(&mut self, key: Key) -> Option<Action> {
+        if self.path.is_empty() {
+            match key {
+                Key::Char('"' | ':' | '/' | '?') => return Some(self.feed(key)),
+                Key::Char(c) if c.is_ascii_digit() && (c != '0' || self.state.count1.is_some()) => {
+                    return Some(self.feed(key))
+                }
+                _ => {}
             }
         }
+        let mut path = self.path.clone();
+        path.push(key_token(key));
+        if let Some(row) = keymap::find_visual_row(&path) {
+            let arg = path.last().and_then(|t| t.chars().last()).unwrap_or('\0');
+            match row.handler {
+                Handler::Visual(_) | Handler::Selection(_) | Handler::Leaf(_) => {
+                    let (count, register) = (self.state.count(), self.state.register);
+                    self.clear();
+                    return Some(Action::Row {
+                        row,
+                        count,
+                        register,
+                        arg: Some(arg),
+                        key: arg,
+                    });
+                }
+                Handler::Prefix => {
+                    self.path = path;
+                    return Some(Action::Pending);
+                }
+                // `space |`: the completing key is the prompt's sigil
+                Handler::TextLine => {
+                    if let Some(sigil) = Sigil::of_key(key) {
+                        return Some(self.enter_text(sigil));
+                    }
+                }
+                // `i<a>` / `a<a>`: the grammar's text objects
+                _ => {}
+            }
+        } else if keymap::any_visual_child(&path) {
+            self.path = path;
+            return Some(Action::Pending);
+        } else if path[0] == "space" {
+            // the leader is Visual's own namespace: what Visual's
+            // which-key card does not list is not bound here
+            self.clear();
+            return Some(Action::Unbound(path.join(" ")));
+        } else if keymap::find_row(&path).is_none() && keymap::any_child(&path) {
+            self.path = path;
+            return Some(Action::Pending);
+        }
+        // not a Visual row: the pending path is motion text, so the
+        // sequence parses as one motion (`gg`, `iw`, `'a`)
+        for token in std::mem::take(&mut self.path) {
+            if token.chars().count() == 1 {
+                self.motion.push_str(&token);
+            }
+        }
+        None
+    }
+
+    /// A completed grammar command takes the typed count and register.
+    fn grammar(&mut self, mut command: Command) -> Action {
+        command.count = self.state.count();
+        command.register = self.state.register;
+        self.clear();
+        Action::Grammar(Box::new(command))
+    }
+
+    fn query_error(&mut self, error: strop_grammar::QueryError) -> Action {
+        self.clear();
+        Action::QueryError(error)
     }
 
     /// One key event in, one typed step out.
@@ -416,65 +429,8 @@ impl Walker {
             return Action::Pending;
         }
 
-        // --- operator pending: digits extend count2 (contextual zero),
-        // everything else is motion text for the grammar
         if self.state.op.is_some() {
-            // an operator awaiting its motion can take a SEARCH as the
-            // motion (d/foo⏎): the prompt opens carrying the typed
-            // state — counts/register/operator survive the crossing
-            // (`g??` is the doubled rot13 operator, not a search)
-            if self.motion.is_empty() {
-                match key {
-                    Key::Char('?') if self.state.op == Some(Op::Rot13) => {}
-                    Key::Char('/') => return self.enter_text(Sigil::Search),
-                    Key::Char('?') => return self.enter_text(Sigil::SearchBackward),
-                    _ => {}
-                }
-            }
-            // after f/F/t/T the next char is the TARGET — digits are
-            // text there (0023: df2 deletes through "2")
-            let is_find = matches!(self.motion.as_str(), "f" | "F" | "t" | "T");
-            if let Key::Char(c) = key {
-                if !is_find && c.is_ascii_digit() && (c != '0' || self.state.count2.is_some()) {
-                    self.state.count2 = Some(Self::push_digit(self.state.count2, c));
-                    return Action::Pending;
-                }
-            }
-            // motion TEXT is literal (0020 §4): a space in /foo bar is
-            // a space, not the leader token; Enter completes a search
-            // as \r, not the word "enter"
-            // a whole motion (after at most a force) may be an arrow, Home
-            // or End: `d<Down>` is `dj`, `d<End>` is `d$` (Vim)
-            let whole = matches!(self.motion.as_str(), "" | "v" | "V" | "\x16");
-            let motion_char = match key {
-                Key::Char(c) => c.to_string(),
-                Key::Enter => "\r".into(),
-                // `d ctrl-v j`: the blockwise force, as the grammar spells it
-                Key::CtrlV => "\x16".into(),
-                Key::Up if whole => "k".into(),
-                Key::Down if whole => "j".into(),
-                Key::Left if whole => "h".into(),
-                Key::Right if whole => "l".into(),
-                Key::Home if whole => "0".into(),
-                Key::End if whole => "$".into(),
-                _ => return self.invalid(),
-            };
-            let _ = token;
-            self.motion.push_str(&motion_char);
-            return match strop_grammar::parse(&self.op_string()) {
-                strop_grammar::Parse::Complete(mut cmd) => {
-                    cmd.register = self.state.register.filter(|r| *r != '\0');
-                    cmd.count = self.state.count();
-                    self.clear();
-                    Action::Grammar(Box::new(cmd))
-                }
-                strop_grammar::Parse::Incomplete => Action::Pending,
-                strop_grammar::Parse::Invalid => self.invalid(),
-                strop_grammar::Parse::QueryError(error) => {
-                    self.clear();
-                    Action::QueryError(error)
-                }
-            };
+            return self.feed_operator_pending(key);
         }
 
         // --- ground state: counts before anything (contextual zero)
@@ -488,115 +444,67 @@ impl Walker {
             }
         }
 
-        // --- the trie: extend the path, consult the table
+        self.walk_trie(key, token)
+    }
+
+    /// Operator pending: digits extend count2 (contextual zero),
+    /// everything else is motion text for the grammar.
+    fn feed_operator_pending(&mut self, key: Key) -> Action {
+        // an operator awaiting its motion can take a SEARCH as the
+        // motion (d/foo⏎): the prompt opens carrying the typed
+        // state — counts/register/operator survive the crossing
+        // (`g??` is the doubled rot13 operator, not a search)
+        if self.motion.is_empty() {
+            match key {
+                Key::Char('?') if self.state.op == Some(Op::Rot13) => {}
+                Key::Char('/') => return self.enter_text(Sigil::Search),
+                Key::Char('?') => return self.enter_text(Sigil::SearchBackward),
+                _ => {}
+            }
+        }
+        // after f/F/t/T the next char is the TARGET — digits are
+        // text there (0023: df2 deletes through "2")
+        let is_find = matches!(self.motion.as_str(), "f" | "F" | "t" | "T");
+        if let Key::Char(c) = key {
+            if !is_find && c.is_ascii_digit() && (c != '0' || self.state.count2.is_some()) {
+                self.state.count2 = Some(Self::push_digit(self.state.count2, c));
+                return Action::Pending;
+            }
+        }
+        // motion TEXT is literal (0020 §4): a space in /foo bar is
+        // a space, not the leader token; Enter completes a search
+        // as \r, not the word "enter"
+        // a whole motion (after at most a force) may be an arrow, Home
+        // or End: `d<Down>` is `dj`, `d<End>` is `d$` (Vim)
+        let whole = matches!(self.motion.as_str(), "" | "v" | "V" | "\x16");
+        let motion_char = match key {
+            Key::Char(c) => c.to_string(),
+            Key::Enter => "\r".into(),
+            // `d ctrl-v j`: the blockwise force, as the grammar spells it
+            Key::CtrlV => "\x16".into(),
+            Key::Up if whole => "k".into(),
+            Key::Down if whole => "j".into(),
+            Key::Left if whole => "h".into(),
+            Key::Right if whole => "l".into(),
+            Key::Home if whole => "0".into(),
+            Key::End if whole => "$".into(),
+            _ => return self.invalid(),
+        };
+        self.motion.push_str(&motion_char);
+        match strop_grammar::parse(&self.op_string()) {
+            strop_grammar::Parse::Complete(command) => self.grammar(command),
+            strop_grammar::Parse::Incomplete => Action::Pending,
+            strop_grammar::Parse::Invalid => self.invalid(),
+            strop_grammar::Parse::QueryError(error) => self.query_error(error),
+        }
+    }
+
+    /// The trie: extend the path, consult the table.
+    fn walk_trie(&mut self, key: Key, token: String) -> Action {
         self.path.push(token);
         let path_str = self.path.concat();
         if let Some(row) = keymap::find_row(&self.path) {
-            let row: &'static Binding = row;
-            match row.handler {
-                Handler::Prefix => Action::Pending,
-                Handler::Operator => {
-                    // typed op-pending (0016): the operator is machine
-                    // state; the motion collects as text for the grammar
-                    if let Some(op) = Op::from_keys(&path_str) {
-                        self.state.op = Some(op);
-                        self.path.clear();
-                        self.motion.clear();
-                    } else {
-                        self.clear();
-                    }
-                    Action::Pending
-                }
-                Handler::Motion | Handler::ObjectPrefix => {
-                    // single-key grammar atoms ride the grammar too —
-                    // the machine's output is always typed
-                    match strop_grammar::parse(&path_str) {
-                        strop_grammar::Parse::Complete(mut cmd) => {
-                            cmd.register = self.state.register;
-                            cmd.count = self.state.count();
-                            self.clear();
-                            Action::Grammar(Box::new(cmd))
-                        }
-                        strop_grammar::Parse::Incomplete => Action::Pending,
-                        strop_grammar::Parse::Invalid => self.invalid(),
-                        strop_grammar::Parse::QueryError(error) => {
-                            self.clear();
-                            Action::QueryError(error)
-                        }
-                    }
-                }
-                Handler::AbsorbChar(AbsorbKind::Find) => {
-                    // f<c> family: grammar resolves the completed find
-                    match strop_grammar::parse(&path_str) {
-                        strop_grammar::Parse::Complete(mut cmd) => {
-                            cmd.register = self.state.register;
-                            cmd.count = self.state.count();
-                            self.clear();
-                            Action::Grammar(Box::new(cmd))
-                        }
-                        strop_grammar::Parse::QueryError(error) => {
-                            self.clear();
-                            Action::QueryError(error)
-                        }
-                        _ => {
-                            self.clear();
-                            Action::Pending
-                        }
-                    }
-                }
-                Handler::AbsorbChar(_) => {
-                    // the placeholder matched this key — it IS the arg
-                    let count = self.state.count();
-                    let register = self.state.register;
-                    let c = self
-                        .path
-                        .last()
-                        .and_then(|t| t.chars().last())
-                        .unwrap_or('\0');
-                    self.clear();
-                    Action::Row {
-                        row,
-                        count,
-                        register,
-                        arg: Some(c),
-                        key: c,
-                    }
-                }
-                Handler::TextLine => {
-                    // A leader can open a text line too ("space |"): the
-                    // completing key is the sigil, not the first token's 's'.
-                    match Sigil::of_key(key) {
-                        Some(sigil) => self.enter_text(sigil),
-                        None => {
-                            self.clear();
-                            Action::Invalid(path_str)
-                        }
-                    }
-                }
-                Handler::Alias(_) | Handler::Leaf(_) => {
-                    let count = self.state.count();
-                    let register = self.state.register;
-                    let key = self
-                        .path
-                        .last()
-                        .and_then(|t| t.chars().last())
-                        .unwrap_or('\0');
-                    self.path.clear();
-                    self.state = ParserState::default();
-                    Action::Row {
-                        row,
-                        count,
-                        register,
-                        arg: None,
-                        key,
-                    }
-                }
-                Handler::AbsorbRegister
-                | Handler::Soon
-                | Handler::Contextual
-                | Handler::Visual(_)
-                | Handler::Selection(_) => self.invalid(),
-            }
+            self.take_row(row, key, path_str)
         } else if keymap::any_child(&self.path) {
             Action::Pending
         } else if self.path.first().is_some_and(|token| token == "ctrl-w") {
@@ -606,26 +514,108 @@ impl Walker {
             self.clear();
             Action::Unbound(keys)
         } else {
-            // not in the table: maybe a bare grammar atom (motions that
-            // need no row), else a dead key — say so (0016)
-            match strop_grammar::parse(&path_str) {
-                strop_grammar::Parse::Complete(mut cmd) => {
-                    cmd.register = self.state.register;
-                    cmd.count = self.state.count();
+            self.bare_atom(path_str)
+        }
+    }
+
+    /// Not in the table: maybe a bare grammar atom (motions that need no
+    /// row), else a dead key — say so (0016).
+    fn bare_atom(&mut self, path_str: String) -> Action {
+        match strop_grammar::parse(&path_str) {
+            strop_grammar::Parse::Complete(command) => self.grammar(command),
+            strop_grammar::Parse::Incomplete => Action::Pending,
+            strop_grammar::Parse::Invalid => {
+                self.clear();
+                Action::Invalid(path_str)
+            }
+            strop_grammar::Parse::QueryError(error) => self.query_error(error),
+        }
+    }
+
+    /// A completed table row, by what its handler does with the walk.
+    fn take_row(&mut self, row: &'static Binding, key: Key, path_str: String) -> Action {
+        match row.handler {
+            Handler::Prefix => Action::Pending,
+            Handler::Operator => {
+                // typed op-pending (0016): the operator is machine
+                // state; the motion collects as text for the grammar
+                if let Some(op) = Op::from_keys(&path_str) {
+                    self.state.op = Some(op);
+                    self.path.clear();
+                    self.motion.clear();
+                } else {
                     self.clear();
-                    Action::Grammar(Box::new(cmd))
                 }
+                Action::Pending
+            }
+            // single-key grammar atoms ride the grammar too —
+            // the machine's output is always typed
+            Handler::Motion | Handler::ObjectPrefix => match strop_grammar::parse(&path_str) {
+                strop_grammar::Parse::Complete(command) => self.grammar(command),
                 strop_grammar::Parse::Incomplete => Action::Pending,
-                strop_grammar::Parse::Invalid => {
+                strop_grammar::Parse::Invalid => self.invalid(),
+                strop_grammar::Parse::QueryError(error) => self.query_error(error),
+            },
+            // f<c> family: grammar resolves the completed find
+            Handler::AbsorbChar(AbsorbKind::Find) => match strop_grammar::parse(&path_str) {
+                strop_grammar::Parse::Complete(command) => self.grammar(command),
+                strop_grammar::Parse::QueryError(error) => self.query_error(error),
+                _ => {
+                    self.clear();
+                    Action::Pending
+                }
+            },
+            Handler::AbsorbChar(_) => {
+                // the placeholder matched this key — it IS the arg
+                let count = self.state.count();
+                let register = self.state.register;
+                let c = self.last_char();
+                self.clear();
+                Action::Row {
+                    row,
+                    count,
+                    register,
+                    arg: Some(c),
+                    key: c,
+                }
+            }
+            // A leader can open a text line too ("space |"): the
+            // completing key is the sigil, not the first token's 's'.
+            Handler::TextLine => match Sigil::of_key(key) {
+                Some(sigil) => self.enter_text(sigil),
+                None => {
                     self.clear();
                     Action::Invalid(path_str)
                 }
-                strop_grammar::Parse::QueryError(error) => {
-                    self.clear();
-                    Action::QueryError(error)
+            },
+            Handler::Alias(_) | Handler::Leaf(_) => {
+                let count = self.state.count();
+                let register = self.state.register;
+                let key = self.last_char();
+                self.path.clear();
+                self.state = ParserState::default();
+                Action::Row {
+                    row,
+                    count,
+                    register,
+                    arg: None,
+                    key,
                 }
             }
+            Handler::AbsorbRegister
+            | Handler::Soon
+            | Handler::Contextual
+            | Handler::Visual(_)
+            | Handler::Selection(_) => self.invalid(),
         }
+    }
+
+    /// The character of the key that completed the path.
+    fn last_char(&self) -> char {
+        self.path
+            .last()
+            .and_then(|t| t.chars().last())
+            .unwrap_or('\0')
     }
 
     /// The motion string as the grammar expects it (op + motion text;

@@ -4,6 +4,15 @@ Earlier releases cite designs by number; find the original decision and its deli
 
 ## Unreleased
 
+### Changed
+
+- **Tauten's paved path** ([#1198](https://github.com/stropdev/strop/issues/1198)). Clocks and the environment are read through capabilities made once at startup, and every function is within the complexity limit (98 were over it).
+
+### Fixed
+
+- A completion snippet with a backslash before a character outside ASCII no longer crashes the editor.
+- Starting in a directory whose path is not absolute reports that instead of crashing.
+
 ## 0.85.2 — 2026-12-30
 
 ### Changed

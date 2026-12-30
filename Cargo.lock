@@ -1530,6 +1530,7 @@ dependencies = [
  "strop-bridge",
  "strop-core",
  "strop-engine",
+ "strop-host",
  "strop-remote",
  "strop-server",
  "strop-view",

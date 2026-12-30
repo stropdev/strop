@@ -48,6 +48,7 @@ path = "src/bin/strop-dev/main.rs"
 strop-core = { path = "../strop-core" }
 strop-view = { path = "../strop-view" }
 strop-remote = { path = "../strop-remote" }
+strop-host = { path = "../strop-host" }
 libc = "0.2"
 vt100 = "0.15"
 strop-engine = { path = "../strop-engine", default-features = false, features = ["test-support"] }

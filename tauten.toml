@@ -197,7 +197,7 @@ effects = ["fs.read", "fs.write", "clock", "env", "process", "unsafe"]
 
 [components.strop_dev]
 match = ["strop_dev"]
-effects = ["fs.read", "fs.write", "clock", "env", "process", "unsafe"]
+effects = ["fs.read", "fs.write", "clock", "env", "unsafe"]
 
 [protocol]
 deny_join_handle_drop = true

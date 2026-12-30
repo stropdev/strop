@@ -8,14 +8,15 @@
 //! headless driver use, because that is where the after-event work that
 //! fetches symbols ahead of the key runs.
 
+use super::Bench;
 use std::io;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use strop_core::frontend_input::Key;
 use strop_core::Buffer;
 use strop_picker::Kind;
 
-use super::{Drive, Fixture, Op, SETTLE};
+use super::{Drive, Fixture, SETTLE};
 use crate::editor::io::OpenIntent;
 use crate::editor::Editor;
 use crate::{Delivery, Session};
@@ -69,10 +70,11 @@ fn symbols_listed(editor: &Editor) -> bool {
     })
 }
 
-pub(super) fn run() -> io::Result<()> {
+pub(super) fn run(bench: &Bench) -> io::Result<()> {
     let fixture = Fixture::new("symbols")?;
     let path = fixture.write("big.rs", &source())?;
     let mut drive = Drive::new(
+        bench,
         Editor::new_in(Buffer::from_text(""), fixture.dir.clone()),
         120,
         40,
@@ -83,10 +85,10 @@ pub(super) fn run() -> io::Result<()> {
     drive.settle(SETTLE)?;
     drive.session.set_delivery(Delivery::Recorded);
 
-    let mut build = Op::new("build");
-    let mut open_kept = Op::new("open_kept");
-    let mut open_after_edit = Op::new("open_edited");
-    let mut key_during = Op::new("key_in_build");
+    let mut build = bench.op("build");
+    let mut open_kept = bench.op("open_kept");
+    let mut open_after_edit = bench.op("open_edited");
+    let mut key_during = bench.op("key_in_build");
 
     // the first turn after the open starts the build
     build.try_time(|| {
@@ -95,7 +97,7 @@ pub(super) fn run() -> io::Result<()> {
     })?;
 
     for _ in 0..20 {
-        let started = Instant::now();
+        let started = bench.now();
         turn(&mut drive, Key::Char(' '))?;
         turn(&mut drive, Key::Char('s'))?;
         pump(&mut drive, symbols_listed)?;
@@ -110,7 +112,7 @@ pub(super) fn run() -> io::Result<()> {
 
     // 0109: a filter typed into the kept list; the key's turn is input
     // and a frame, the rows follow from the ranking pass
-    let mut filter_key = Op::new("filter_key");
+    let mut filter_key = bench.op("filter_key");
     for _ in 0..10 {
         turn(&mut drive, Key::Char(' '))?;
         turn(&mut drive, Key::Char('s'))?;
@@ -148,7 +150,7 @@ pub(super) fn run() -> io::Result<()> {
             ));
         }
         // a press now adopts the build: rows when it lands
-        let started = Instant::now();
+        let started = bench.now();
         turn(&mut drive, Key::Char(' '))?;
         turn(&mut drive, Key::Char('s'))?;
         pump(&mut drive, symbols_listed)?;
@@ -160,14 +162,14 @@ pub(super) fn run() -> io::Result<()> {
 
     // 0107: the breadcrumb on the row while the cursor moves, and the
     // index carried through typing
-    let mut motion = Op::new("scope_motion");
-    let mut lookup = Op::new("scope_lookup");
-    let mut carried = Op::new("key_carried");
-    let mut switch = Op::new("scope_switch");
+    let mut motion = bench.op("scope_motion");
+    let mut lookup = bench.op("scope_lookup");
+    let mut carried = bench.op("key_carried");
+    let mut switch = bench.op("scope_switch");
     drive.settle(SETTLE)?;
     for _ in 0..300 {
         motion.try_time(|| turn(&mut drive, Key::Char('j')))?;
-        let started = Instant::now();
+        let started = bench.now();
         let shown = drive
             .editor_mut()
             .scope_path()

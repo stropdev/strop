@@ -9,18 +9,20 @@ mod session_command;
 pub mod terminal;
 mod update;
 
+pub use strop_server::mint_host_caps;
 use strop_server::{
     config::{self, ThemeId},
-    recording, Startup,
+    recording, HostCaps, ProcessEnv, Startup,
 };
 
 use std::error::Error;
+use std::ffi::OsString;
 use std::io::{self, IsTerminal, Write};
 use std::process::ExitCode;
 
 /// The whole program: argument parsing, the editor and its exit status.
-pub fn run() -> ExitCode {
-    match launch() {
+pub fn run(arguments: Vec<OsString>, caps: &HostCaps) -> ExitCode {
+    match launch(arguments, caps) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("strop: {error}");
@@ -29,9 +31,8 @@ pub fn run() -> ExitCode {
     }
 }
 
-fn launch() -> Result<(), Box<dyn Error>> {
-    let arguments: Vec<_> = std::env::args_os().skip(1).collect();
-    let options = cli::parse(arguments.clone())?;
+fn launch(arguments: Vec<OsString>, caps: &HostCaps) -> Result<(), Box<dyn Error>> {
+    let options = cli::parse(arguments.clone(), caps.env.log.clone())?;
     match &options.command {
         cli::Command::ReplayFull { trace } => {
             return strop_server::run_full(trace, &mut io::stdout().lock()).map_err(Into::into);
@@ -48,11 +49,13 @@ fn launch() -> Result<(), Box<dyn Error>> {
         options.trace_path.as_deref(),
         options.content,
         matches!(options.command, cli::Command::Headless { .. }),
+        caps,
         || {
             execute(
                 options.command,
                 options.theme,
                 options.bridge_log.as_deref(),
+                caps,
             )
         },
     )
@@ -62,25 +65,26 @@ fn execute(
     command: cli::Command,
     theme_flag: Option<ThemeId>,
     bridge_log: Option<&std::path::Path>,
+    caps: &HostCaps,
 ) -> Result<(), Box<dyn Error>> {
     match command {
-        cli::Command::Help => print_help(),
+        cli::Command::Help => print_help(&caps.env),
         cli::Command::Version => println!("strop {}", env!("CARGO_PKG_VERSION")),
         cli::Command::Compat => print!("{}", strop_server::compat_report()),
         cli::Command::Config => {
-            let (configuration, error) = config::load();
+            let (configuration, error) = config::load(&caps.env);
             if let Some(error) = error {
                 eprintln!("warning: {error}");
             }
-            println!("strop config ({}):", config::path_display());
+            println!("strop config ({}):", config::path_display(&caps.env));
             print!("{}", configuration.knob_report());
         }
-        cli::Command::Update { check_only } => update::update(check_only)?,
+        cli::Command::Update { check_only } => update::update(check_only, caps.wall_clock)?,
         cli::Command::Session(command) => {
-            session_command::run(command, theme_flag, bridge_log)?;
+            session_command::run(command, theme_flag, bridge_log, caps)?;
         }
         cli::Command::Ctl(command) => {
-            ctl_command::run(command)?;
+            ctl_command::run(command, &caps.env)?;
         }
         cli::Command::Replay { trace } => {
             // `strop replay --script LOG | head` closes the pipe early;
@@ -106,6 +110,7 @@ fn execute(
                 readonly,
                 stdin,
                 theme: theme_flag,
+                caps: caps.clone(),
             };
             let mut frames_file = frames.map(std::fs::File::create).transpose()?;
             strop_server::run_script(
@@ -129,7 +134,7 @@ fn execute(
                     .as_ref()
                     .and_then(strop_server::location::FileLocation::remote)
                     .ok_or("--on-host requires an ssh:// URL operand")?;
-                return on_host::run(&target, readonly, theme_flag);
+                return on_host::run(&target, readonly, theme_flag, caps);
             }
             let wire_log = match bridge_log {
                 Some(path) => {
@@ -145,10 +150,11 @@ fn execute(
                 readonly,
                 stdin,
                 theme: theme_flag,
+                caps: caps.clone(),
             };
             match bridge {
                 Some(transport) => strop_server::serve(startup, transport)?,
-                None => terminal::run(startup.terminal()?)?,
+                None => terminal::run(startup.terminal()?, caps)?,
             }
         }
     }
@@ -156,10 +162,9 @@ fn execute(
     Ok(())
 }
 
-fn print_help() {
-    let color = std::io::stdout().is_terminal()
-        && std::env::var_os("NO_COLOR").is_none()
-        && std::env::var("TERM").as_deref() != Ok("dumb");
+fn print_help(env: &ProcessEnv) {
+    let color =
+        std::io::stdout().is_terminal() && !env.no_color && env.term.as_deref() != Some("dumb");
     let paint = |code: &str, text: &str| {
         if color {
             format!("\x1b[{code}m{text}\x1b[0m")

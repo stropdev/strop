@@ -82,6 +82,23 @@ impl<K, T> Default for Arena<K, T> {
 }
 
 impl<K, T> Arena<K, T> {
+    /// An arena that starts with one value, which always has room.
+    pub fn with_first(value: T) -> (Self, Id<K>) {
+        let arena = Self {
+            slots: vec![Slot {
+                generation: 0,
+                value: Some(value),
+            }],
+            ..Self::default()
+        };
+        let first = Id {
+            index: 0,
+            generation: 0,
+            _kind: std::marker::PhantomData,
+        };
+        (arena, first)
+    }
+
     /// Checked insertion: reuses a free slot only when its generation
     /// can advance without wrapping; retired (wrap-risk) slots are
     /// dropped from the free list for good. Fails only when no slot is
@@ -374,6 +391,15 @@ mod tests {
         assert_eq!(a.get(three).map(String::as_str), Some("three"));
         assert_eq!(a.get(two).map(String::as_str), Some("two"));
         assert_eq!(a.len(), 2);
+    }
+
+    #[test]
+    fn a_first_value_gets_the_id_it_would_get_by_insertion() {
+        let (mut seeded, first) = Arena::<DocumentKind, &str>::with_first("one");
+        let mut inserted = Arena::default();
+        assert_eq!(inserted.try_insert("one"), Ok(first));
+        assert_eq!(seeded.get(first), Some(&"one"));
+        assert_eq!(seeded.try_insert("two"), inserted.try_insert("two"));
     }
 
     /// Seeded at the generation boundary (0056 AR13): a slot at

@@ -20,9 +20,10 @@ fn recorded_under(clock: Clock) -> (String, Vec<strop_core::trace::replay::Tick>
             clock,
             ..TraceOptions::default()
         },
+        strop_host::cap::mint_host_caps().clock,
     )
     .unwrap();
-    let sink = global_sink();
+    let sink = global_sink(&strop_host::cap::mint_host_caps());
     let mut ticks = vec![sink.host_tick()];
     advance_logical_clock(40);
     ticks.push(sink.host_tick());

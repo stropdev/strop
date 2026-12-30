@@ -347,40 +347,31 @@ fn append_review_deletion_hint(line: &mut Line<'_>, t: &Tokens, width: u16) {
     }
 }
 
-pub(super) fn render(
-    frame: &mut Frame,
-    t: &Tokens,
-    glue: &PickerView<'_>,
-    layout: ListLayout,
-    placed: &mut Option<(u16, u16)>,
-) {
-    let p = glue.picker;
-    let head = crate::from_cells(layout.head);
-    if head.is_empty() {
-        return;
-    }
-    let top = Rect { height: 1, ..head };
-    let fields = if layout.docked {
-        rule(frame, top, t);
-        title(frame, t, glue, top, true)
-    } else if head.height > 1 {
-        title(frame, t, glue, top, false);
-        Rect {
-            y: head.y.saturating_add(1),
-            height: head.height.saturating_sub(1),
-            ..head
-        }
-    } else {
-        head
-    };
-    let with_active = p.replacement_visible && p.field == Field::Replace;
-    let both = p.replacement_visible && fields.height > 1;
-    let glyph = if p.input_normal() { "▮" } else { "❯" };
-    let inset = u16::from(fields.width > 1);
-    let width = fields.width.saturating_sub(inset);
-    let tonal_well = !layout.docked && matches!(p.kind, Kind::Files | Kind::Buffers | Kind::Search);
-    let mut marked = None;
-    for row in 0..fields.height {
+/// The prompt row or rows under the title.
+struct Form<'a, 'g> {
+    t: &'a Tokens,
+    glue: &'a PickerView<'g>,
+    area: Rect,
+    docked: bool,
+}
+
+/// What one prompt row painted.
+struct PromptRow {
+    /// The replacement field, not the query.
+    with: bool,
+    /// The query's diagnosed span, in the dock's cells.
+    marked: Option<(u16, u16)>,
+}
+
+impl Form<'_, '_> {
+    fn row(&self, frame: &mut Frame, row: u16, placed: &mut Option<(u16, u16)>) -> PromptRow {
+        let (t, glue, fields) = (self.t, self.glue, self.area);
+        let p = glue.picker;
+        let with_active = p.replacement_visible && p.field == Field::Replace;
+        let both = p.replacement_visible && fields.height > 1;
+        let glyph = if p.input_normal() { "▮" } else { "❯" };
+        let inset = u16::from(fields.width > 1);
+        let width = fields.width.saturating_sub(inset);
         let with = if both { row == 1 } else { with_active };
         let focused = with == with_active;
         let label = field_label(p, glyph, with, focused);
@@ -407,36 +398,92 @@ pub(super) fn render(
         );
         let x = fields.x.saturating_add(inset);
         let y = fields.y.saturating_add(row);
-        if !with {
-            marked = field
-                .marked
-                .map(|(column, len)| (column.saturating_add(inset), len));
-        }
         let mut line = field.line;
         if with && glue.review_deletion {
             append_review_deletion_hint(&mut line, t, field_width);
         }
         let field_rect = Rect::new(fields.x, y, fields.width, 1);
+        let tonal_well =
+            !self.docked && matches!(p.kind, Kind::Files | Kind::Buffers | Kind::Search);
         if tonal_well {
             render_tonal_well(
                 frame, t, glue, line, field_rect, inset, focused, with, show_chips,
             );
         } else {
-            if inset > 0 {
-                line.spans.insert(0, Span::raw(" "));
-            }
-            if layout.docked {
-                line.spans.push(Span::raw(" "));
-            }
-            frame.render_widget(Paragraph::new(line), field_rect);
-            if show_chips {
-                if let Some(modes) = glue.search_modes {
-                    render_search_chips(frame, t, modes, field_rect, None);
-                }
-            }
+            self.plain_field(frame, line, field_rect, inset > 0, show_chips);
         }
         if let Some(column) = field.cursor.filter(|column| *column < field_width) {
             crate::place_cursor(frame, placed, (x.saturating_add(column), y));
+        }
+        PromptRow {
+            with,
+            marked: field
+                .marked
+                .map(|(column, len)| (column.saturating_add(inset), len)),
+        }
+    }
+
+    fn plain_field(
+        &self,
+        frame: &mut Frame,
+        mut line: Line<'_>,
+        area: Rect,
+        inset: bool,
+        show_chips: bool,
+    ) {
+        if inset {
+            line.spans.insert(0, Span::raw(" "));
+        }
+        if self.docked {
+            line.spans.push(Span::raw(" "));
+        }
+        frame.render_widget(Paragraph::new(line), area);
+        if let Some(modes) = self.glue.search_modes.filter(|_| show_chips) {
+            render_search_chips(frame, self.t, modes, area, None);
+        }
+    }
+}
+
+/// Draw the title; the cells left for the fields.
+fn heading(frame: &mut Frame, t: &Tokens, glue: &PickerView<'_>, head: Rect, docked: bool) -> Rect {
+    let top = Rect { height: 1, ..head };
+    if docked {
+        rule(frame, top, t);
+        return title(frame, t, glue, top, true);
+    }
+    if head.height <= 1 {
+        return head;
+    }
+    title(frame, t, glue, top, false);
+    Rect {
+        y: head.y.saturating_add(1),
+        height: head.height.saturating_sub(1),
+        ..head
+    }
+}
+
+pub(super) fn render(
+    frame: &mut Frame,
+    t: &Tokens,
+    glue: &PickerView<'_>,
+    layout: ListLayout,
+    placed: &mut Option<(u16, u16)>,
+) {
+    let head = crate::from_cells(layout.head);
+    if head.is_empty() {
+        return;
+    }
+    let form = Form {
+        t,
+        glue,
+        area: heading(frame, t, glue, head, layout.docked),
+        docked: layout.docked,
+    };
+    let mut marked = None;
+    for row in 0..form.area.height {
+        let painted = form.row(frame, row, placed);
+        if !painted.with {
+            marked = painted.marked;
         }
     }
     if let Some(area) = layout.rule.map(crate::from_cells) {

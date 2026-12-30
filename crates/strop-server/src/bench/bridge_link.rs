@@ -1,12 +1,14 @@
 //! Bridge link benchmark (#1098): typing echo, held-key frame rate, streaming,
 //! key-behind-scroll latency, and Protocol 3 frame wire sizes over a delayed,
 //! bandwidth-limited relay.
+use super::Bench;
 use std::io::{self, BufReader, Read, Write};
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
+use tauten::cap::MonotonicClock;
 
 use strop_bridge::{
     codec,
@@ -15,7 +17,7 @@ use strop_bridge::{
     Client, Frame, Hello, Server,
 };
 
-use super::{gen_source, Fixture, Op};
+use super::{gen_source, Fixture};
 
 const FRAME_WAIT: Duration = Duration::from_secs(20);
 
@@ -83,8 +85,8 @@ fn release_time(
     finish
 }
 
-fn sleep_until(target: Instant) {
-    let now = Instant::now();
+fn sleep_until(clock: MonotonicClock, target: Instant) {
+    let now = clock.now();
     if target > now {
         thread::sleep(target - now);
     }
@@ -95,13 +97,21 @@ struct RelayedPeer {
     tx_client: Option<mpsc::Sender<(Instant, Vec<u8>)>>,
     rx_server: mpsc::Receiver<io::Result<Option<(Server, usize)>>>,
     mirror: Mirror,
+    clock: MonotonicClock,
     threads: Vec<thread::JoinHandle<()>>,
 }
 
 impl RelayedPeer {
-    fn spawn(dir: &Path, home: &Path, args: &[&str], link: Link) -> io::Result<Self> {
+    fn spawn(
+        bench: &Bench,
+        dir: &Path,
+        home: &Path,
+        args: &[&str],
+        link: Link,
+    ) -> io::Result<Self> {
         std::fs::create_dir_all(home)?;
-        let bin = super::felt::binary()?;
+        let bin = super::felt::binary(bench)?;
+        let clock = bench.caps.clock;
         let mut child = Command::new(bin)
             .arg("--ui-stdio")
             .args(args)
@@ -126,7 +136,7 @@ impl RelayedPeer {
 
         let up = thread::spawn(move || {
             for (due, packet) in rx_client {
-                sleep_until(due);
+                sleep_until(clock, due);
                 if stdin.write_all(&packet).is_err() || stdin.flush().is_err() {
                     break;
                 }
@@ -134,19 +144,19 @@ impl RelayedPeer {
         });
         let down = thread::spawn(move || {
             let mut stream = BufReader::new(stdout);
-            let mut bucket = Instant::now();
+            let mut bucket = clock.now();
             loop {
                 match read_packet_sized::<Server>(&mut stream) {
                     Ok(Some((msg, wire_len))) => {
                         if link.rtt_ms > 0 || link.bits_per_sec.is_some() {
                             let due = release_time(
-                                Instant::now(),
+                                clock.now(),
                                 wire_len,
                                 half_rtt,
                                 link.bits_per_sec,
                                 &mut bucket,
                             );
-                            sleep_until(due);
+                            sleep_until(clock, due);
                         }
                         if tx_server.send(Ok(Some((msg, wire_len)))).is_err() {
                             break;
@@ -169,6 +179,7 @@ impl RelayedPeer {
             tx_client: Some(tx_client),
             rx_server,
             mirror: Mirror::new(),
+            clock,
             threads: vec![up, down],
         };
         peer.handshake(half_rtt)?;
@@ -181,7 +192,7 @@ impl RelayedPeer {
             .tx_client
             .as_ref()
             .ok_or_else(|| io::Error::other("relay closed"))?;
-        tx.send((Instant::now() + delay, packet))
+        tx.send((self.clock.now() + delay, packet))
             .map_err(|_| io::Error::new(io::ErrorKind::BrokenPipe, "relay closed"))
     }
 
@@ -225,9 +236,9 @@ impl RelayedPeer {
         delay: Duration,
         mut pred: impl FnMut(&Mirror, usize) -> bool,
     ) -> io::Result<usize> {
-        let deadline = Instant::now() + FRAME_WAIT;
+        let deadline = self.clock.now() + FRAME_WAIT;
         loop {
-            let left = deadline.saturating_duration_since(Instant::now());
+            let left = deadline.saturating_duration_since(self.clock.now());
             if left.is_zero() {
                 return Err(io::Error::new(
                     io::ErrorKind::TimedOut,
@@ -294,10 +305,10 @@ fn read_packet_sized<M: codec::WireMessage>(
     Ok(msg.map(|m| (m, raw.len())))
 }
 
-fn measure_frame_sizes(dir: &Path) -> io::Result<()> {
+fn measure_frame_sizes(bench: &Bench, dir: &Path) -> io::Result<()> {
     let link = LINKS[0];
     let delay = Duration::ZERO;
-    let mut peer = RelayedPeer::spawn(dir, &dir.join("home-sizes"), &["src.rs"], link)?;
+    let mut peer = RelayedPeer::spawn(bench, dir, &dir.join("home-sizes"), &["src.rs"], link)?;
     println!("bridge_link frame wire sizes (Protocol 3 binary styled spans):");
     for (cols, rows) in [(80, 24), (160, 50), (200, 60)] {
         peer.send(&Client::Resize { cols, rows }, delay)?;
@@ -319,9 +330,15 @@ fn measure_frame_sizes(dir: &Path) -> io::Result<()> {
     Ok(())
 }
 
-fn measure_link(dir: &Path, idx: usize, link: Link, smoke: bool) -> io::Result<()> {
+fn measure_link(bench: &Bench, dir: &Path, idx: usize, link: Link) -> io::Result<()> {
     let delay = Duration::from_millis(link.rtt_ms / 2);
-    let mut peer = RelayedPeer::spawn(dir, &dir.join(format!("home-{idx}")), &["src.rs"], link)?;
+    let mut peer = RelayedPeer::spawn(
+        bench,
+        dir,
+        &dir.join(format!("home-{idx}")),
+        &["src.rs"],
+        link,
+    )?;
     peer.send(
         &Client::Resize {
             cols: 160,
@@ -338,21 +355,21 @@ fn measure_link(dir: &Path, idx: usize, link: Link, smoke: bool) -> io::Result<(
     peer.wait_for("enter insert", delay, |m, _| {
         (0..m.rows().len()).any(|r| m.row_text(r).contains("INSERT"))
     })?;
-    let key_count = if smoke { 5 } else { 24 };
-    let mut typing = Op::new("typing");
+    let key_count = if bench.smoke { 5 } else { 24 };
+    let mut typing = bench.op("typing");
     let mut expected = String::new();
     for i in 0..key_count {
         let ch = (b'a' + (i % 26) as u8) as char;
         expected.push(ch);
-        let sent = Instant::now();
+        let sent = bench.now();
         peer.key(KeyCode::Char(ch), delay)?;
         let needle = format!("{expected}fn work_");
         peer.wait_for("typing key", delay, |m, _| {
             (0..m.rows().len()).any(|r| m.row_text(r).contains(&needle))
         })?;
         typing.samples.push(sent.elapsed());
-        if !smoke {
-            sleep_until(sent + Duration::from_millis(83));
+        if !bench.smoke {
+            sleep_until(bench.caps.clock, sent + Duration::from_millis(83));
         }
     }
     // Two Escapes ensure both any completion popup and Insert mode close cleanly.
@@ -363,8 +380,8 @@ fn measure_link(dir: &Path, idx: usize, link: Link, smoke: bool) -> io::Result<(
     })?;
 
     // 2. Held `j` at 30/s (cursor motion + scroll).
-    let steps = if smoke { 6 } else { 30 };
-    let start = Instant::now();
+    let steps = if bench.smoke { 6 } else { 30 };
+    let start = bench.now();
     let mut frames_seen = 0usize;
     let mut max_gap = Duration::ZERO;
     let mut last_frame = start;
@@ -372,21 +389,21 @@ fn measure_link(dir: &Path, idx: usize, link: Link, smoke: bool) -> io::Result<(
         peer.key(KeyCode::Char('j'), delay)?;
         let target = start + Duration::from_millis((i as u64 + 1) * 33);
         while let Ok((Server::Frame(frame), _)) = peer.recv(Duration::from_millis(1)) {
-            let now = Instant::now();
+            let now = bench.now();
             max_gap = max_gap.max(now.saturating_duration_since(last_frame));
             last_frame = now;
             frames_seen += 1;
             peer.apply_frame(frame, delay)?;
         }
-        if !smoke {
-            sleep_until(target);
+        if !bench.smoke {
+            sleep_until(bench.caps.clock, target);
         }
     }
     let elapsed = start.elapsed().as_secs_f64().max(0.001);
     let fps = frames_seen as f64 / elapsed;
 
     // 3. Key behind a scroll: send `I` + unique marker right after scroll burst.
-    let sent = Instant::now();
+    let sent = bench.now();
     peer.key(KeyCode::Char('I'), delay)?;
     peer.key(KeyCode::Char('Q'), delay)?;
     peer.wait_for("behind scroll", delay, |m, _| {
@@ -407,14 +424,13 @@ fn measure_link(dir: &Path, idx: usize, link: Link, smoke: bool) -> io::Result<(
     Ok(())
 }
 
-pub(super) fn run() -> io::Result<()> {
-    let smoke = std::env::var_os("STROP_BENCH_SMOKE").is_some();
+pub(super) fn run(bench: &Bench) -> io::Result<()> {
     let fixture = Fixture::new("bridge_link")?;
-    fixture.write("src.rs", &gen_source(if smoke { 120 } else { 400 }))?;
-    measure_frame_sizes(&fixture.dir)?;
-    let links = if smoke { &LINKS[..1] } else { &LINKS[..] };
+    fixture.write("src.rs", &gen_source(if bench.smoke { 120 } else { 400 }))?;
+    measure_frame_sizes(bench, &fixture.dir)?;
+    let links = if bench.smoke { &LINKS[..1] } else { &LINKS[..] };
     for (idx, &link) in links.iter().enumerate() {
-        measure_link(&fixture.dir, idx, link, smoke)?;
+        measure_link(bench, &fixture.dir, idx, link)?;
     }
     Ok(())
 }

@@ -374,7 +374,7 @@ fn native_byte_and_control_names_roundtrip_exactly() {
 fn cancellation_before_publication_leaves_no_effect() {
     let root = tempfile::tempdir().unwrap();
     let destination = root.path().join("never");
-    let context = crate::fs::ExecutionContext::native();
+    let context = crate::fs::ExecutionContext::native(&crate::cap::mint_host_caps());
     let (token, handle) = strop_core::worker::CancelToken::standalone();
     let operation = local::prepare(
         &intent(OperationKind::CreateFile, None, Some(&destination)),

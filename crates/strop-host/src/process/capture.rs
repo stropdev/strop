@@ -25,9 +25,10 @@
 use super::OwnedProcess;
 use std::io::{self, Read, Write};
 use std::process::{ChildStdin, Command, ExitStatus, Stdio};
-use std::sync::mpsc::{channel, RecvTimeoutError};
+use std::sync::mpsc::{channel, Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 use strop_core::worker::{CancelToken, Failure, FailureKind};
+use tauten::cap::MonotonicClock;
 
 const LIMIT: u64 = 64 * 1024;
 const DEADLINE: Duration = Duration::from_secs(30);
@@ -36,6 +37,7 @@ const CHUNK: usize = 64 * 1024;
 
 /// One captured pipe: the retained bytes and how many arrived beyond
 /// the retention window.
+#[derive(Default)]
 struct Retained {
     bytes: Vec<u8>,
     dropped: u64,
@@ -155,8 +157,12 @@ fn read_pipe(mut pipe: impl Read, head: u64, tail: u64) -> io::Result<Retained> 
 
 /// At most 64 KiB per pipe, 30 seconds, stdin from `/dev/null`. No
 /// terminal input/output is inherited.
-pub fn capture(command: &mut Command, token: &CancelToken) -> Result<CommandOutput, Failure> {
-    capture_with(command, token, &CapturePolicy::default()).map_err(|error| match error {
+pub fn capture(
+    command: &mut Command,
+    token: &CancelToken,
+    clock: MonotonicClock,
+) -> Result<CommandOutput, Failure> {
+    capture_with(command, token, &CapturePolicy::default(), clock).map_err(|error| match error {
         CaptureError::Spawn(message) => Failure::new(FailureKind::Spawn, message),
         CaptureError::Cancelled => {
             Failure::new(FailureKind::Unavailable, "configuration command cancelled")
@@ -172,6 +178,93 @@ pub fn capture(command: &mut Command, token: &CancelToken) -> Result<CommandOutp
     })
 }
 
+/// Start the child in its own process group, stdout and stderr piped.
+fn start(
+    command: &mut Command,
+    stdin: Stdio,
+    token: &CancelToken,
+) -> Result<OwnedProcess, CaptureError> {
+    command.stdin(stdin);
+    command.stdout(Stdio::piped());
+    command.stderr(Stdio::piped());
+    OwnedProcess::spawn(command, token).map_err(|failure| {
+        if failure.kind == FailureKind::Spawn {
+            CaptureError::Spawn(failure.message)
+        } else {
+            CaptureError::Failure(failure)
+        }
+    })
+}
+
+fn failed(kind: FailureKind, message: impl Into<String>) -> CaptureError {
+    CaptureError::Failure(Failure::new(kind, message))
+}
+
+fn present<T>(pipe: Option<T>, missing: &'static str) -> Result<T, CaptureError> {
+    pipe.ok_or_else(|| failed(FailureKind::Protocol, missing))
+}
+
+fn read<T>(result: io::Result<T>) -> Result<T, CaptureError> {
+    result.map_err(|error| failed(FailureKind::Io, error.to_string()))
+}
+
+fn thread<'scope>(
+    scope: &'scope std::thread::Scope<'scope, '_>,
+    name: &'static str,
+    work: impl FnOnce() + Send + 'scope,
+) -> Result<(), CaptureError> {
+    std::thread::Builder::new()
+        .name(name.into())
+        .spawn_scoped(scope, work)
+        .map(drop)
+        .map_err(|error| failed(FailureKind::ThreadStart, error.to_string()))
+}
+
+/// A child whose pipes are being read by threads that report to `events`. Owned INSIDE the
+/// thread scope: unwinding kills the pipes before the scope joins.
+struct Supervised<'a, T> {
+    process: OwnedProcess,
+    events: Receiver<T>,
+    token: &'a CancelToken,
+    clock: MonotonicClock,
+    deadline: Instant,
+    budget: Duration,
+}
+
+enum Next<T> {
+    Event(T),
+    Exited(ExitStatus),
+}
+
+impl<T> Supervised<'_, T> {
+    /// The next event, or how the child exited once its output is `complete`.
+    fn next(&mut self, complete: bool) -> Result<Next<T>, CaptureError> {
+        loop {
+            if self.token.is_cancelled() {
+                return Err(CaptureError::Cancelled);
+            }
+            if self.clock.now() >= self.deadline {
+                return Err(CaptureError::TimedOut(self.budget));
+            }
+            let exited = self.process.has_exited().map_err(CaptureError::Failure)?;
+            if exited {
+                // descendants cannot retain the pipes
+                self.process.terminate().map_err(CaptureError::Failure)?;
+                if complete {
+                    let status = self.process.wait().map_err(CaptureError::Failure)?;
+                    return Ok(Next::Exited(status));
+                }
+            }
+            match self.events.recv_timeout(POLL) {
+                Ok(event) => return Ok(Next::Event(event)),
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) if !exited => std::thread::park_timeout(POLL),
+                Err(error) => return Err(failed(FailureKind::Disconnected, error.to_string())),
+            }
+        }
+    }
+}
+
 /// Run one command to completion under explicit bounds. The child runs
 /// in its own process group owned by [`OwnedProcess`]; cancellation
 /// SIGKILLs it, the deadline kills it, and both pipes are drained
@@ -180,133 +273,79 @@ pub fn capture_with(
     command: &mut Command,
     token: &CancelToken,
     policy: &CapturePolicy,
+    clock: MonotonicClock,
 ) -> Result<CommandOutput, CaptureError> {
-    let failure =
-        |kind: FailureKind, message: String| CaptureError::Failure(Failure::new(kind, message));
     std::thread::scope(|scope| {
-        command.stdout(Stdio::piped());
-        command.stderr(Stdio::piped());
-        match policy.stdin {
-            StdinPolicy::Null => command.stdin(Stdio::null()),
-            StdinPolicy::Held | StdinPolicy::HeldInput(_) => command.stdin(Stdio::piped()),
+        let stdin = match policy.stdin {
+            StdinPolicy::Null => Stdio::null(),
+            StdinPolicy::Held | StdinPolicy::HeldInput(_) => Stdio::piped(),
         };
-        // Owned here, INSIDE scope: unwinding kills pipes before scope joins.
-        let mut process = OwnedProcess::spawn(command, token).map_err(|failure| {
-            if failure.kind == FailureKind::Spawn {
-                CaptureError::Spawn(failure.message)
-            } else {
-                CaptureError::Failure(failure)
-            }
-        })?;
+        let mut process = start(command, stdin, token)?;
         // Held: keep the writer alive until the child has exited; its
         // drop afterwards is pure pipe hygiene.
-        let mut lease = if !matches!(policy.stdin, StdinPolicy::Null) {
-            process.take_stdin()
-        } else {
-            None
+        let mut lease = match policy.stdin {
+            StdinPolicy::Null => None,
+            StdinPolicy::Held | StdinPolicy::HeldInput(_) => process.take_stdin(),
         };
-        let stdout = process
-            .take_stdout()
-            .ok_or_else(|| failure(FailureKind::Protocol, "missing stdout".into()))?;
-        let stderr = process
-            .take_stderr()
-            .ok_or_else(|| failure(FailureKind::Protocol, "missing stderr".into()))?;
-        let (tx, rx) = channel();
+        let stdout = present(process.take_stdout(), "missing stdout")?;
+        let stderr = present(process.take_stderr(), "missing stderr")?;
+        let (tx, events) = channel();
+        let mut input_finished = true;
+        if let StdinPolicy::HeldInput(chunks) = policy.stdin {
+            input_finished = false;
+            let mut stdin = present(lease.take(), "missing stdin")?;
+            let tx = tx.clone();
+            thread(scope, "capture-stdin", move || {
+                let written = chunks.iter().try_for_each(|chunk| stdin.write_all(chunk));
+                strop_core::shutdown::send_or_shutdown(&tx, Stream::Stdin(written.map(|()| stdin)));
+            })?;
+        }
         let out_tx = tx.clone();
         let out_limit = policy.stdout_limit;
-        let err_limit = policy.stderr_limit;
-        let err_tail = policy.stderr_tail;
-        let mut input_finished = !matches!(policy.stdin, StdinPolicy::HeldInput(_));
+        thread(scope, "capture-stdout", move || {
+            let output = read_pipe(stdout, out_limit, 0);
+            strop_core::shutdown::send_or_shutdown(&out_tx, Stream::Stdout(output));
+        })?;
+        let (err_limit, err_tail) = (policy.stderr_limit, policy.stderr_tail);
+        thread(scope, "capture-stderr", move || {
+            let output = read_pipe(stderr, err_limit, err_tail);
+            strop_core::shutdown::send_or_shutdown(&tx, Stream::Stderr(output));
+        })?;
+        let mut child = Supervised {
+            process,
+            events,
+            token,
+            deadline: clock.now() + policy.deadline,
+            budget: policy.deadline,
+            clock,
+        };
+        let (mut stdout, mut stderr) = (None::<Retained>, None::<Retained>);
         let mut stdin_error = None;
-        if let StdinPolicy::HeldInput(chunks) = policy.stdin {
-            let mut stdin = lease
-                .take()
-                .ok_or_else(|| failure(FailureKind::Protocol, "missing stdin".into()))?;
-            let input_tx = tx.clone();
-            std::thread::Builder::new()
-                .name("capture-stdin".into())
-                .spawn_scoped(scope, move || {
-                    let written = chunks.iter().try_for_each(|chunk| stdin.write_all(chunk));
-                    strop_core::shutdown::send_or_shutdown(
-                        &input_tx,
-                        Stream::Stdin(written.map(|()| stdin)),
-                    );
-                })
-                .map_err(|error| failure(FailureKind::ThreadStart, error.to_string()))?;
-        }
-        std::thread::Builder::new()
-            .name("capture-stdout".into())
-            .spawn_scoped(scope, move || {
-                strop_core::shutdown::send_or_shutdown(
-                    &out_tx,
-                    Stream::Stdout(read_pipe(stdout, out_limit, 0)),
-                );
-            })
-            .map_err(|error| failure(FailureKind::ThreadStart, error.to_string()))?;
-        std::thread::Builder::new()
-            .name("capture-stderr".into())
-            .spawn_scoped(scope, move || {
-                strop_core::shutdown::send_or_shutdown(
-                    &tx,
-                    Stream::Stderr(read_pipe(stderr, err_limit, err_tail)),
-                );
-            })
-            .map_err(|error| failure(FailureKind::ThreadStart, error.to_string()))?;
-        let deadline = Instant::now() + policy.deadline;
-        let mut stdout: Option<Retained> = None;
-        let mut stderr: Option<Retained> = None;
-        loop {
-            if token.is_cancelled() {
-                return Err(CaptureError::Cancelled);
-            }
-            if Instant::now() >= deadline {
-                return Err(CaptureError::TimedOut(policy.deadline));
-            }
-            let exited = process.has_exited().map_err(CaptureError::Failure)?;
-            if exited {
-                process.terminate().map_err(CaptureError::Failure)?; // descendants cannot retain the pipes
-                match (stdout.take(), stderr.take()) {
-                    (Some(stdout), Some(stderr)) if input_finished => {
-                        let status = process.wait().map_err(CaptureError::Failure)?;
-                        drop(lease);
-                        return Ok(CommandOutput {
-                            status,
-                            stdout: stdout.bytes,
-                            stderr: stderr.bytes,
-                            stdout_dropped: stdout.dropped,
-                            stderr_dropped: stderr.dropped,
-                            stdin_error,
-                        });
-                    }
-                    (out, err) => {
-                        stdout = out;
-                        stderr = err;
-                    }
-                }
-            }
-            let event = match rx.recv_timeout(POLL) {
-                Ok(event) => event,
-                Err(RecvTimeoutError::Timeout) => continue,
-                Err(RecvTimeoutError::Disconnected) if !exited => {
-                    std::thread::park_timeout(POLL);
-                    continue;
-                }
-                Err(error) => return Err(failure(FailureKind::Disconnected, error.to_string())),
-            };
-            let (slot, result) = match event {
-                Stream::Stdout(result) => (&mut stdout, result),
-                Stream::Stderr(result) => (&mut stderr, result),
-                Stream::Stdin(result) => {
+        let status = loop {
+            let complete = stdout.is_some() && stderr.is_some() && input_finished;
+            match child.next(complete)? {
+                Next::Exited(status) => break status,
+                Next::Event(Stream::Stdout(output)) => stdout = Some(read(output)?),
+                Next::Event(Stream::Stderr(output)) => stderr = Some(read(output)?),
+                Next::Event(Stream::Stdin(written)) => {
                     input_finished = true;
-                    match result {
+                    match written {
                         Ok(stdin) => lease = Some(stdin),
                         Err(error) => stdin_error = Some(error),
                     }
-                    continue;
                 }
-            };
-            *slot = Some(result.map_err(|error| failure(FailureKind::Io, error.to_string()))?);
-        }
+            }
+        };
+        drop(lease);
+        let (stdout, stderr) = (stdout.unwrap_or_default(), stderr.unwrap_or_default());
+        Ok(CommandOutput {
+            status,
+            stdout: stdout.bytes,
+            stderr: stderr.bytes,
+            stdout_dropped: stdout.dropped,
+            stderr_dropped: stderr.dropped,
+            stdin_error,
+        })
     })
 }
 
@@ -344,6 +383,17 @@ pub enum StreamError<E> {
     TimedOut(Duration),
     Failure(Failure),
     Consumer(E),
+}
+
+impl<E> From<CaptureError> for StreamError<E> {
+    fn from(error: CaptureError) -> Self {
+        match error {
+            CaptureError::Spawn(message) => Self::Spawn(message),
+            CaptureError::Cancelled => Self::Cancelled,
+            CaptureError::TimedOut(budget) => Self::TimedOut(budget),
+            CaptureError::Failure(failure) => Self::Failure(failure),
+        }
+    }
 }
 
 enum StreamEvent {
@@ -388,105 +438,63 @@ pub fn stream_with<E>(
     command: &mut Command,
     token: &CancelToken,
     policy: &StreamPolicy,
+    clock: MonotonicClock,
     mut consume: impl FnMut(&[u8]) -> Result<(), E>,
 ) -> Result<StreamOutput, StreamError<E>> {
-    let failure =
-        |kind: FailureKind, message: String| StreamError::Failure(Failure::new(kind, message));
     std::thread::scope(|scope| {
-        command.stdout(Stdio::piped());
-        command.stderr(Stdio::piped());
-        command.stdin(if policy.hold_stdin {
+        let stdin = if policy.hold_stdin {
             Stdio::piped()
         } else {
             Stdio::null()
-        });
-        // Owned here, INSIDE scope: unwinding kills pipes before scope joins.
-        let mut process = OwnedProcess::spawn(command, token).map_err(|failure| {
-            if failure.kind == FailureKind::Spawn {
-                StreamError::Spawn(failure.message)
-            } else {
-                StreamError::Failure(failure)
-            }
-        })?;
-        let _stdin_lease = if policy.hold_stdin {
-            Some(
-                process
-                    .take_stdin()
-                    .ok_or_else(|| failure(FailureKind::Protocol, "missing stdin lease".into()))?,
-            )
-        } else {
-            None
         };
-        let stdout = process
-            .take_stdout()
-            .ok_or_else(|| failure(FailureKind::Protocol, "missing stdout".into()))?;
-        let stderr = process
-            .take_stderr()
-            .ok_or_else(|| failure(FailureKind::Protocol, "missing stderr".into()))?;
+        let mut process = start(command, stdin, token)?;
+        let _stdin_lease = policy
+            .hold_stdin
+            .then(|| present(process.take_stdin(), "missing stdin lease"))
+            .transpose()?;
+        let stdout = present(process.take_stdout(), "missing stdout")?;
+        let stderr = present(process.take_stderr(), "missing stderr")?;
         // Bounded in flight: the reader runs at most a few chunks ahead
         // of the consumer, and the pipe itself back-pressures the child.
-        let (tx, rx) = std::sync::mpsc::sync_channel::<StreamEvent>(4);
+        let (tx, events) = std::sync::mpsc::sync_channel::<StreamEvent>(4);
         let out_tx = tx.clone();
-        std::thread::Builder::new()
-            .name("stream-stdout".into())
-            .spawn_scoped(scope, move || stream_stdout(stdout, &out_tx))
-            .map_err(|error| failure(FailureKind::ThreadStart, error.to_string()))?;
-        let err_limit = policy.stderr_limit;
-        let err_tail = policy.stderr_tail;
-        std::thread::Builder::new()
-            .name("stream-stderr".into())
-            .spawn_scoped(scope, move || {
-                strop_core::shutdown::send_or_shutdown(
-                    &tx,
-                    StreamEvent::Stderr(read_pipe(stderr, err_limit, err_tail)),
-                );
-            })
-            .map_err(|error| failure(FailureKind::ThreadStart, error.to_string()))?;
-        let deadline = Instant::now() + policy.deadline;
+        thread(scope, "stream-stdout", move || {
+            stream_stdout(stdout, &out_tx);
+        })?;
+        let (err_limit, err_tail) = (policy.stderr_limit, policy.stderr_tail);
+        thread(scope, "stream-stderr", move || {
+            let output = read_pipe(stderr, err_limit, err_tail);
+            strop_core::shutdown::send_or_shutdown(&tx, StreamEvent::Stderr(output));
+        })?;
+        let mut child = Supervised {
+            process,
+            events,
+            token,
+            deadline: clock.now() + policy.deadline,
+            budget: policy.deadline,
+            clock,
+        };
         let mut stdout_done = false;
-        let mut stderr: Option<Retained> = None;
-        loop {
-            if token.is_cancelled() {
-                return Err(StreamError::Cancelled);
-            }
-            if Instant::now() >= deadline {
-                return Err(StreamError::TimedOut(policy.deadline));
-            }
-            let exited = process.has_exited().map_err(StreamError::Failure)?;
-            if exited {
-                process.terminate().map_err(StreamError::Failure)?; // descendants cannot retain the pipes
-                if stdout_done {
-                    if let Some(stderr) = stderr.take() {
-                        let status = process.wait().map_err(StreamError::Failure)?;
-                        return Ok(StreamOutput {
-                            status,
-                            stderr: stderr.bytes,
-                            stderr_dropped: stderr.dropped,
-                        });
-                    }
+        let mut stderr = None::<Retained>;
+        let status = loop {
+            match child.next(stdout_done && stderr.is_some())? {
+                Next::Exited(status) => break status,
+                Next::Event(StreamEvent::Chunk(chunk)) => {
+                    consume(&chunk).map_err(StreamError::Consumer)?;
                 }
-            }
-            let event = match rx.recv_timeout(POLL) {
-                Ok(event) => event,
-                Err(RecvTimeoutError::Timeout) => continue,
-                Err(RecvTimeoutError::Disconnected) if !exited => {
-                    std::thread::park_timeout(POLL);
-                    continue;
-                }
-                Err(error) => return Err(failure(FailureKind::Disconnected, error.to_string())),
-            };
-            match event {
-                StreamEvent::Chunk(chunk) => consume(&chunk).map_err(StreamError::Consumer)?,
-                StreamEvent::Stdout(result) => {
-                    result.map_err(|error| failure(FailureKind::Io, error.to_string()))?;
+                Next::Event(StreamEvent::Stdout(ended)) => {
+                    read(ended)?;
                     stdout_done = true;
                 }
-                StreamEvent::Stderr(result) => {
-                    stderr =
-                        Some(result.map_err(|error| failure(FailureKind::Io, error.to_string()))?);
-                }
+                Next::Event(StreamEvent::Stderr(output)) => stderr = Some(read(output)?),
             }
-        }
+        };
+        let stderr = stderr.unwrap_or_default();
+        Ok(StreamOutput {
+            status,
+            stderr: stderr.bytes,
+            stderr_dropped: stderr.dropped,
+        })
     })
 }
 

@@ -1,12 +1,12 @@
 use super::registry::{stopped_outcome, Control, Disposition, Reservation};
-use super::CompletionClient;
+use super::{CompletionClient, Environment};
 use crate::lsp::client::outbound::Method;
 use async_lsp::lsp_types as lt;
 use serde_json::Value;
 use std::future::{poll_fn, Future};
 use std::pin::{pin, Pin};
 use std::sync::Arc;
-use std::task::Poll;
+use std::task::{Context, Poll};
 use std::time::Duration;
 use strop_core::worker::{CancelReason, FailureKind, Outcome};
 use strop_lsp::completion::{
@@ -68,9 +68,33 @@ pub(super) async fn request(
 ) {
     let owner = RequestOwner(Some((client.clone(), pending.stamp)));
     let control = reservation.control;
-    let mut start = pin!(reservation.start);
     let mut deadline = pin!(tokio::time::sleep(DEADLINE));
-    let ready = poll_fn(|context| {
+    let outcome = if started(&control, reservation.start, deadline.as_mut()).await {
+        let env = &client.environment;
+        if env.caps.supports(pending.input.kind) {
+            answer(&client, &pending, &control, deadline).await
+        } else {
+            Err(Outcome::failed(
+                FailureKind::Unavailable,
+                "completion method is not supported by this language server",
+            ))
+        }
+    } else {
+        Err(stopped_outcome(control.disposition()).unwrap_or_else(|| {
+            Outcome::failed(FailureKind::Disconnected, "completion queue closed")
+        }))
+    };
+    owner.finish(outcome.map_or_else(|stopped| stopped, Outcome::Success));
+}
+
+/// Wait for this request's turn; false once it was cancelled, expired or its queue closed.
+async fn started(
+    control: &Control,
+    start: oneshot::Receiver<()>,
+    mut deadline: Pin<&mut Sleep>,
+) -> bool {
+    let mut start = pin!(start);
+    poll_fn(|context| {
         if control.poll(context) != Disposition::Active {
             return Poll::Ready(false);
         }
@@ -87,124 +111,93 @@ pub(super) async fn request(
             Poll::Pending => Poll::Pending,
         }
     })
-    .await;
-    if !ready {
-        owner.finish(stopped_outcome(control.disposition()).unwrap_or_else(|| {
-            Outcome::failed(FailureKind::Disconnected, "completion queue closed")
-        }));
-        return;
-    }
-    let env = &client.environment;
-    if !env.caps.supports(pending.input.kind) {
-        owner.finish(Outcome::failed(
-            FailureKind::Unavailable,
-            "completion method is not supported by this language server",
-        ));
-        return;
-    }
-    let encoding = env.caps.encoding();
-    let outcome = match &pending.call {
+    .await
+}
+
+/// Ask the server and decode what it says; `Err` is how the request ended without an answer.
+async fn answer(
+    client: &CompletionClient,
+    pending: &PendingCompletion,
+    control: &Control,
+    mut deadline: Pin<&mut Sleep>,
+) -> Result<CompletionResult, Outcome<CompletionResult>> {
+    let (trigger, prefix_start) = match &pending.call {
         CompletionCall::Query {
             trigger,
             prefix_start,
-        } => {
-            let position =
-                match super::super::api::request_position(&env.workspace, encoding, &pending.input)
-                {
-                    Ok(position) => position,
-                    Err(reason) => {
-                        owner.finish(Outcome::failed(FailureKind::InvalidInput, reason));
-                        return;
-                    }
-                };
-            let server_caret = ServerColumn::new(position.position.character as usize);
-            let (trigger_kind, trigger_character) = match trigger {
-                CompletionTrigger::Invoked => (lt::CompletionTriggerKind::INVOKED, None),
-                CompletionTrigger::Character(character) => (
-                    lt::CompletionTriggerKind::TRIGGER_CHARACTER,
-                    Some(character.to_string()),
-                ),
-                CompletionTrigger::Incomplete => (
-                    lt::CompletionTriggerKind::TRIGGER_FOR_INCOMPLETE_COMPLETIONS,
-                    None,
-                ),
-            };
-            let params = lt::CompletionParams {
-                text_document_position: position,
-                work_done_progress_params: Default::default(),
-                partial_result_params: Default::default(),
-                context: Some(lt::CompletionContext {
-                    trigger_kind,
-                    trigger_character,
-                }),
-            };
-            match exchange::<QueryRequest>(
-                &client,
-                &pending,
-                &control,
-                deadline.as_mut(),
-                Method::Completion,
-                params,
-            )
-            .await
-            {
-                Ok(value) => {
-                    if let Some(stopped) = stopped_outcome(control.disposition()) {
-                        stopped
-                    } else {
-                        let decoded = CompletionFilter::new(
-                            &pending.input,
-                            *prefix_start,
-                            server_caret,
-                            encoding,
-                        )
-                        .and_then(|filter| {
-                            strop_lsp::completion::decode_list(value, &filter, || {
-                                if tokio::time::Instant::now() >= deadline.deadline() {
-                                    control.expire();
-                                }
-                                control.disposition() != Disposition::Active
-                            })
-                        });
-                        match decoded {
-                            Ok(items) => Outcome::Success(CompletionResult::List(items)),
-                            Err(CompletionDecodeError::Cancelled) => {
-                                stopped_outcome(control.disposition())
-                                    .unwrap_or(Outcome::Cancelled(CancelReason::Superseded))
-                            }
-                            Err(error) => Outcome::failed(FailureKind::Protocol, error.to_string()),
-                        }
-                    }
-                }
-                Err(outcome) => outcome,
-            }
-        }
+        } => (trigger, *prefix_start),
         CompletionCall::Resolve { item } => {
-            match exchange::<ResolveRequest>(
-                &client,
-                &pending,
-                &control,
-                deadline.as_mut(),
+            let value = exchange::<ResolveRequest>(
+                client,
+                pending,
+                control,
+                deadline,
                 Method::Resolve,
                 item.clone(),
             )
-            .await
-            {
-                Ok(value) => {
-                    if let Some(stopped) = stopped_outcome(control.disposition()) {
-                        stopped
-                    } else {
-                        match strop_lsp::completion::decode_resolved(value, item) {
-                            Ok(item) => Outcome::Success(CompletionResult::Resolved(item)),
-                            Err(error) => Outcome::failed(FailureKind::Protocol, error.to_string()),
-                        }
-                    }
-                }
-                Err(outcome) => outcome,
-            }
+            .await?;
+            stopped_outcome(control.disposition()).map_or(Ok(()), Err)?;
+            return strop_lsp::completion::decode_resolved(value, item)
+                .map(CompletionResult::Resolved)
+                .map_err(|error| Outcome::failed(FailureKind::Protocol, error.to_string()));
         }
     };
-    owner.finish(outcome);
+    let env = &client.environment;
+    let encoding = env.caps.encoding();
+    let position = super::super::api::request_position(&env.workspace, encoding, &pending.input)
+        .map_err(|reason| Outcome::failed(FailureKind::InvalidInput, reason))?;
+    let server_caret = ServerColumn::new(position.position.character as usize);
+    let value = exchange::<QueryRequest>(
+        client,
+        pending,
+        control,
+        deadline.as_mut(),
+        Method::Completion,
+        query(position, trigger),
+    )
+    .await?;
+    stopped_outcome(control.disposition()).map_or(Ok(()), Err)?;
+    CompletionFilter::new(&pending.input, prefix_start, server_caret, encoding)
+        .and_then(|filter| {
+            strop_lsp::completion::decode_list(value, &filter, || {
+                if tokio::time::Instant::now() >= deadline.deadline() {
+                    control.expire();
+                }
+                control.disposition() != Disposition::Active
+            })
+        })
+        .map(CompletionResult::List)
+        .map_err(|error| match error {
+            CompletionDecodeError::Cancelled => stopped_outcome(control.disposition())
+                .unwrap_or(Outcome::Cancelled(CancelReason::Superseded)),
+            error => Outcome::failed(FailureKind::Protocol, error.to_string()),
+        })
+}
+
+fn query(
+    position: lt::TextDocumentPositionParams,
+    trigger: &CompletionTrigger,
+) -> lt::CompletionParams {
+    let (trigger_kind, trigger_character) = match trigger {
+        CompletionTrigger::Invoked => (lt::CompletionTriggerKind::INVOKED, None),
+        CompletionTrigger::Character(character) => (
+            lt::CompletionTriggerKind::TRIGGER_CHARACTER,
+            Some(character.to_string()),
+        ),
+        CompletionTrigger::Incomplete => (
+            lt::CompletionTriggerKind::TRIGGER_FOR_INCOMPLETE_COMPLETIONS,
+            None,
+        ),
+    };
+    lt::CompletionParams {
+        text_document_position: position,
+        work_done_progress_params: Default::default(),
+        partial_result_params: Default::default(),
+        context: Some(lt::CompletionContext {
+            trigger_kind,
+            trigger_character,
+        }),
+    }
 }
 
 enum Transmission {
@@ -212,6 +205,65 @@ enum Transmission {
     AwaitingIdentity(oneshot::Receiver<async_lsp::RequestId>),
     Identified(async_lsp::RequestId),
     CancellationSent,
+}
+
+impl Transmission {
+    /// Learn the identity the transport gave the request, once it has one.
+    fn identify(&mut self, context: &mut Context<'_>) -> Result<(), Outcome<CompletionResult>> {
+        let Self::AwaitingIdentity(identity) = self else {
+            return Ok(());
+        };
+        match Pin::new(identity).poll(context) {
+            Poll::Ready(Ok(identity)) => *self = Self::Identified(identity),
+            Poll::Ready(Err(_)) => {
+                return Err(Outcome::failed(
+                    FailureKind::Disconnected,
+                    "completion frame identity closed with the transport",
+                ))
+            }
+            Poll::Pending => {}
+        }
+        Ok(())
+    }
+
+    /// Tell the server, once, that nobody waits for the answer any more.
+    fn cancel(&mut self, env: &Environment) -> Result<(), Outcome<CompletionResult>> {
+        let Self::Identified(identity) = self else {
+            return Ok(());
+        };
+        let id = match identity {
+            async_lsp::RequestId::Number(number) => lt::NumberOrString::Number(*number),
+            async_lsp::RequestId::String(text) => lt::NumberOrString::String(text.clone()),
+        };
+        *self = Self::CancellationSent;
+        env.socket
+            .notify::<lt::notification::Cancel>(lt::CancelParams { id })
+            .map_err(|error| Outcome::failed(FailureKind::Disconnected, error_message(error)))
+    }
+}
+
+/// Register the request as the one about to be written.
+fn submit(
+    env: &Environment,
+    pending: &PendingCompletion,
+    control: &Control,
+    method: Method,
+) -> Result<Transmission, Outcome<CompletionResult>> {
+    // The wire worker keeps this barrier until submitted() or finish().
+    // Later changes can be admitted without waiting for serialization,
+    // but cannot enter async-lsp ahead of this request.
+    let owns = env
+        .sync
+        .lock()
+        .owns(env.server, &pending.stamp, &pending.input.path);
+    if !owns {
+        control.cancel(CancelReason::Superseded);
+        return Err(Outcome::Cancelled(CancelReason::Superseded));
+    }
+    env.outbound
+        .submitted(pending.stamp, method)
+        .map(Transmission::AwaitingIdentity)
+        .map_err(|error| Outcome::failed(FailureKind::Unavailable, error.to_string()))
 }
 
 async fn exchange<R: lt::request::Request<Result = Value>>(
@@ -237,73 +289,27 @@ async fn exchange<R: lt::request::Request<Result = Value>>(
             control.expire();
             disposition = control.disposition();
         }
-        let polled = if matches!(transmission, Transmission::Unsent) {
+        let sending = matches!(transmission, Transmission::Unsent);
+        if sending {
             if let Some(stopped) = stopped_outcome(disposition) {
                 return Poll::Ready(Err(stopped));
             }
-            // The wire worker keeps this barrier until submitted() or finish().
-            // Later changes can be admitted without waiting for serialization,
-            // but cannot enter async-lsp ahead of this request.
-            let owns = env
-                .sync
-                .lock()
-                .owns(env.server, &pending.stamp, &pending.input.path);
-            if !owns {
-                control.cancel(CancelReason::Superseded);
-                return Poll::Ready(Err(Outcome::Cancelled(CancelReason::Superseded)));
-            }
-            let identity = match env.outbound.submitted(pending.stamp, method) {
-                Ok(identity) => identity,
-                Err(error) => {
-                    return Poll::Ready(Err(Outcome::failed(
-                        FailureKind::Unavailable,
-                        error.to_string(),
-                    )))
-                }
-            };
-            transmission = Transmission::AwaitingIdentity(identity);
-            let polled = response.as_mut().poll(context);
+            transmission = submit(env, pending, control, method)?;
+        }
+        let polled = response.as_mut().poll(context);
+        if sending {
             control.submitted();
-            polled
-        } else {
-            response.as_mut().poll(context)
-        };
+        }
         if let Poll::Ready(result) = polled {
             return Poll::Ready(
                 result
                     .map_err(|error| Outcome::failed(FailureKind::Protocol, error_message(error))),
             );
         }
-        if let Transmission::AwaitingIdentity(identity) = &mut transmission {
-            match Pin::new(identity).poll(context) {
-                Poll::Ready(Ok(identity)) => transmission = Transmission::Identified(identity),
-                Poll::Ready(Err(_)) => {
-                    return Poll::Ready(Err(Outcome::failed(
-                        FailureKind::Disconnected,
-                        "completion frame identity closed with the transport",
-                    )))
-                }
-                Poll::Pending => {}
-            }
-        }
+        transmission.identify(context)?;
         if disposition != Disposition::Active {
             client.registry.stop_logical(pending.stamp, disposition);
-            if let Transmission::Identified(identity) = &transmission {
-                let id = match identity {
-                    async_lsp::RequestId::Number(number) => lt::NumberOrString::Number(*number),
-                    async_lsp::RequestId::String(text) => lt::NumberOrString::String(text.clone()),
-                };
-                transmission = Transmission::CancellationSent;
-                if let Err(error) = env
-                    .socket
-                    .notify::<lt::notification::Cancel>(lt::CancelParams { id })
-                {
-                    return Poll::Ready(Err(Outcome::failed(
-                        FailureKind::Disconnected,
-                        error_message(error),
-                    )));
-                }
-            }
+            transmission.cancel(env)?;
         }
         // Advisory cancellation does not release this future or its physical
         // slot. An ignoring server can make completion busy, not unbounded.

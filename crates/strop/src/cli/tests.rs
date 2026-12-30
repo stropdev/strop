@@ -1,7 +1,7 @@
 use super::*;
 
 fn parse(args: &[&str]) -> Result<Options, String> {
-    parse_with_log(args.iter().map(OsString::from).collect(), None)
+    super::parse(args.iter().map(OsString::from).collect(), None)
 }
 
 #[test]
@@ -9,9 +9,9 @@ fn replay_and_export_never_open_a_second_log() {
     for command in ["replay", "export"] {
         assert!(parse(&["--log", command, "session.jsonl"]).is_err());
         let args = vec![command.into(), "session.jsonl".into()];
-        assert!(parse_with_log(args, Some("out.jsonl".into())).is_err());
+        assert!(super::parse(args, Some("out.jsonl".into())).is_err());
     }
-    let empty = parse_with_log(Vec::new(), Some(OsString::new())).unwrap();
+    let empty = super::parse(Vec::new(), Some(PathBuf::new())).unwrap();
     assert_eq!(empty.trace_path, None);
 }
 

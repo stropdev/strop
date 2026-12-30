@@ -1,6 +1,11 @@
+//! File copy: the source, or the buffer's text, streamed into a private stage and published
+//! under a name nothing holds.
+use super::publish::{write_text, Attempt};
 use super::*;
 use sha2::{Digest, Sha256};
 use std::io::{Read, Write};
+
+const CANCELLED: &str = "copy cancelled before publication";
 
 pub(super) fn copy(
     operation: &PreparedOperation,
@@ -11,229 +16,167 @@ pub(super) fn copy(
     contents: Option<&ropey::Rope>,
     token: &CancelToken,
 ) -> Result<StepOutcome, FsFailure> {
-    use rustix::fs::{Mode, OFlags};
     let mut stage = stage::Stage::create(destination_parent)?;
-    let mut attempted = false;
-    let mut published = false;
-    let mut publication = None;
-    let mut public_file = None;
-    let work = (|| -> Result<(), FsFailure> {
-        let mut original = if let Some(parent) = source_parent {
-            Some(
-                rustix::fs::openat(
-                    &parent.file,
-                    source.location.path.file_name().ok_or_else(|| {
-                        failure(FsFailureKind::InvalidPath, "copy source has no basename")
-                    })?,
-                    OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
-                    Mode::empty(),
-                )
-                .map(File::from)
-                .map_err(|error| io_failure(error.into()))?,
-            )
-        } else {
-            None
-        };
-        let metadata = original
+    let mut attempt = Attempt::default();
+    let work = stream_source(source, source_parent, contents, &mut stage, token)
+        .and_then(|digest| {
+            unchanged(source, source_parent, token)?;
+            Ok(digest)
+        })
+        .and_then(|digest| publish(destination, &stage, digest, &mut attempt, token));
+    attempt.settle(operation, work, stage, |_| Ok(()))
+}
+
+/// Fill the stage with the copied bytes and their attributes; the digest of what was written.
+fn stream_source(
+    source: &LocatedObservation,
+    parent: Option<&Parent>,
+    contents: Option<&ropey::Rope>,
+    stage: &mut stage::Stage<'_>,
+    token: &CancelToken,
+) -> Result<[u8; 32], FsFailure> {
+    let mut original = parent.map(|parent| open(source, parent)).transpose()?;
+    let metadata = original
+        .as_ref()
+        .map(|file| file.metadata().map_err(io_failure))
+        .transpose()?;
+    if let Some(metadata) = &metadata {
+        if !source
+            .value
             .as_ref()
-            .map(|file| file.metadata().map_err(io_failure))
-            .transpose()?;
-        if let Some(metadata) = &metadata {
-            if !source
-                .value
-                .as_ref()
-                .is_some_and(|before| before.same_metadata(&observation::metadata(metadata)))
-            {
-                return Err(failure(
-                    FsFailureKind::Conflict,
-                    "copy source descriptor differs from the prepared version",
-                ));
-            }
-        }
-        let attributes = original
-            .as_ref()
-            .map(crate::fs::attributes::read)
-            .transpose()?;
-        let mut digest = Sha256::new();
-        if let Some(contents) = contents {
-            for chunk in contents.chunks() {
-                if token.is_cancelled() {
-                    return Err(failure(
-                        FsFailureKind::Cancelled,
-                        "copy cancelled before publication",
-                    ));
-                }
-                stage.file.write_all(chunk.as_bytes()).map_err(io_failure)?;
-                digest.update(chunk.as_bytes());
-            }
-        } else {
-            let original = original
-                .as_mut()
-                .ok_or_else(|| failure(FsFailureKind::Conflict, "stored copy source is missing"))?;
-            let mut chunk = [0_u8; 64 * 1024];
-            loop {
-                if token.is_cancelled() {
-                    return Err(failure(
-                        FsFailureKind::Cancelled,
-                        "copy cancelled before publication",
-                    ));
-                }
-                let count = original.read(&mut chunk).map_err(io_failure)?;
-                if count == 0 {
-                    break;
-                }
-                stage.file.write_all(&chunk[..count]).map_err(io_failure)?;
-                digest.update(&chunk[..count]);
-            }
-        }
-        let digest: [u8; 32] = digest.finalize().into();
-        if contents.is_none()
-            && source.value.as_ref().and_then(|value| value.digest) != Some(digest)
+            .is_some_and(|before| before.same_metadata(&observation::metadata(metadata)))
         {
+            return Err(failure(
+                FsFailureKind::Conflict,
+                "copy source descriptor differs from the prepared version",
+            ));
+        }
+    }
+    let attributes = original
+        .as_ref()
+        .map(crate::fs::attributes::read)
+        .transpose()?;
+    let digest = if let Some(contents) = contents {
+        write_text(&mut stage.file, contents, token, CANCELLED)?
+    } else {
+        let original = original
+            .as_mut()
+            .ok_or_else(|| failure(FsFailureKind::Conflict, "stored copy source is missing"))?;
+        let digest = write_file(&mut stage.file, original, token)?;
+        if source.value.as_ref().and_then(|value| value.digest) != Some(digest) {
             return Err(failure(
                 FsFailureKind::Conflict,
                 "streamed copy bytes differ from the prepared source digest",
             ));
         }
-        if let (Some(metadata), Some(attributes)) = (&metadata, &attributes) {
-            crate::fs::attributes::apply(&stage.file, metadata, attributes, contents.is_none())?;
-        }
-        stage.file.sync_all().map_err(io_failure)?;
-        if observation::observe(
-            &source.location.path,
-            source
-                .value
-                .as_ref()
-                .is_some_and(|value| value.digest.is_some()),
-            false,
-            token,
-        )? != source.value
-        {
-            return Err(failure(
-                FsFailureKind::Conflict,
-                "copy source changed during streaming",
-            ));
-        }
-        if let Some(parent) = source_parent {
-            parent.revalidate()?;
-        }
-        destination_parent.revalidate()?;
-        if token.is_cancelled() {
-            return Err(failure(
-                FsFailureKind::Cancelled,
-                "copy cancelled before publication",
-            ));
-        }
-        publication = Some(witness(&stage.file, Some(digest))?);
-        let name = destination.location.path.file_name().ok_or_else(|| {
-            failure(
-                FsFailureKind::InvalidPath,
-                "copy destination has no basename",
-            )
-        })?;
-        attempted = true;
-        #[cfg(test)]
-        store::test_support::check(
-            store::test_support::Fault::BeforeRename,
-            &destination.location.path,
-        )?;
-        #[cfg(test)]
-        store::test_support::check(
-            store::test_support::Fault::ConflictAtPublication,
-            &destination.location.path,
-        )?;
-        {
-            rustix::fs::linkat(
-                &stage.directory,
-                "contents",
-                &destination_parent.file,
-                name,
-                rustix::fs::AtFlags::empty(),
-            )
-            .map_err(|error| io_failure(error.into()))?;
-            published = true;
-            // A public-path O_PATH handle needs no read permission and keeps the
-            // inode alive while the private NFS dentry is closed and unlinked.
-            let file = rustix::fs::openat(
-                &destination_parent.file,
-                name,
-                OFlags::PATH | OFlags::NOFOLLOW | OFlags::CLOEXEC,
-                Mode::empty(),
-            )
-            .map(File::from)
-            .map_err(|error| io_failure(error.into()))?;
-            let observed = witness(&file, Some(digest))?;
-            if publication.is_none_or(|owned| owned.identity != observed.identity) {
-                return Err(failure(
-                    FsFailureKind::Conflict,
-                    "copy destination was replaced before acknowledgement",
-                ));
-            }
-            public_file = Some(file);
-        }
-        #[cfg(test)]
-        store::test_support::check(
-            store::test_support::Fault::BeforeDirectorySync,
-            &destination.location.path,
-        )?;
-        destination_parent.file.sync_all().map_err(io_failure)?;
-        Ok(())
-    })();
-    if let Err(error) = &work {
-        if public_file.is_none() && (published || (attempted && error.kind == FsFailureKind::Io)) {
-            if let Some(owned) = publication {
-                publication = witness(&stage.file, owned.content).ok();
-            }
-            let retained =
-                ResourceLocation::local(destination_parent.path.join(&stage.name)).label();
-            stage.retain();
-            return Ok(uncertain(
-                operation,
-                format!("{error}; private bookkeeping retained at {retained}"),
-                publication,
-            ));
-        }
-    }
-    let cleanup = stage.cleanup();
-    if let Some(file) = &public_file {
-        publication = match witness(file, publication.and_then(|value| value.content)) {
-            Ok(value) => Some(value),
-            Err(error) => {
-                return Ok(uncertain(
-                    operation,
-                    format!("{error}; cleanup: {cleanup:?}"),
-                    None,
-                ))
-            }
-        };
-    }
-    let result = match work {
-        Ok(()) => committed(
-            operation,
-            cleanup
-                .err()
-                .map(|error| error.to_string())
-                .into_iter()
-                .collect(),
-            publication,
-        ),
-        Err(error) if published => Ok(uncertain(
-            operation,
-            format!("{error}; cleanup: {cleanup:?}"),
-            publication,
-        )),
-        Err(error) => Err(failure(
-            error.kind,
-            format!(
-                "{}{}",
-                error.detail,
-                cleanup
-                    .err()
-                    .map(|error| format!("; {error}"))
-                    .unwrap_or_default()
-            ),
-        )),
+        digest
     };
-    drop(public_file);
-    result
+    if let (Some(metadata), Some(attributes)) = (&metadata, &attributes) {
+        crate::fs::attributes::apply(&stage.file, metadata, attributes, contents.is_none())?;
+    }
+    stage.file.sync_all().map_err(io_failure)?;
+    Ok(digest)
+}
+
+fn open(source: &LocatedObservation, parent: &Parent) -> Result<File, FsFailure> {
+    use rustix::fs::{Mode, OFlags};
+    rustix::fs::openat(
+        &parent.file,
+        source
+            .location
+            .path
+            .file_name()
+            .ok_or_else(|| failure(FsFailureKind::InvalidPath, "copy source has no basename"))?,
+        OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+        Mode::empty(),
+    )
+    .map(File::from)
+    .map_err(|error| io_failure(error.into()))
+}
+
+fn write_file(
+    stage: &mut File,
+    original: &mut File,
+    token: &CancelToken,
+) -> Result<[u8; 32], FsFailure> {
+    let mut digest = Sha256::new();
+    let mut chunk = [0_u8; 64 * 1024];
+    loop {
+        not_cancelled(token, CANCELLED)?;
+        let count = original.read(&mut chunk).map_err(io_failure)?;
+        if count == 0 {
+            return Ok(digest.finalize().into());
+        }
+        stage.write_all(&chunk[..count]).map_err(io_failure)?;
+        digest.update(&chunk[..count]);
+    }
+}
+
+/// The source is still the version that was prepared, under the same parent.
+fn unchanged(
+    source: &LocatedObservation,
+    parent: Option<&Parent>,
+    token: &CancelToken,
+) -> Result<(), FsFailure> {
+    let digested = source
+        .value
+        .as_ref()
+        .is_some_and(|value| value.digest.is_some());
+    if observation::observe(&source.location.path, digested, false, token)? != source.value {
+        return Err(failure(
+            FsFailureKind::Conflict,
+            "copy source changed during streaming",
+        ));
+    }
+    parent.map_or(Ok(()), Parent::revalidate)
+}
+
+fn publish(
+    destination: &LocatedObservation,
+    stage: &stage::Stage<'_>,
+    digest: [u8; 32],
+    attempt: &mut Attempt,
+    token: &CancelToken,
+) -> Result<(), FsFailure> {
+    let parent = stage.parent;
+    parent.revalidate()?;
+    not_cancelled(token, CANCELLED)?;
+    attempt.publication = Some(witness(&stage.file, Some(digest))?);
+    let name = destination.location.path.file_name().ok_or_else(|| {
+        failure(
+            FsFailureKind::InvalidPath,
+            "copy destination has no basename",
+        )
+    })?;
+    attempt.attempted = true;
+    #[cfg(test)]
+    store::test_support::check(
+        store::test_support::Fault::BeforeRename,
+        &destination.location.path,
+    )?;
+    #[cfg(test)]
+    store::test_support::check(
+        store::test_support::Fault::ConflictAtPublication,
+        &destination.location.path,
+    )?;
+    rustix::fs::linkat(
+        &stage.directory,
+        "contents",
+        &parent.file,
+        name,
+        rustix::fs::AtFlags::empty(),
+    )
+    .map_err(|error| io_failure(error.into()))?;
+    attempt.published = true;
+    attempt.acknowledge(
+        parent,
+        name,
+        "copy destination was replaced before acknowledgement",
+    )?;
+    #[cfg(test)]
+    store::test_support::check(
+        store::test_support::Fault::BeforeDirectorySync,
+        &destination.location.path,
+    )?;
+    parent.file.sync_all().map_err(io_failure)
 }

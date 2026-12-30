@@ -11,6 +11,7 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
+use tauten::cap::MonotonicClock;
 
 /// How long `attach` waits for a server it started to listen.
 const START_WAIT: Duration = Duration::from_secs(15);
@@ -34,10 +35,9 @@ pub enum Probe {
 }
 
 /// `wait` from now (saturating at now: a clock that cannot count that far gives no patience).
-fn deadline(wait: Duration) -> Instant {
-    Instant::now()
-        .checked_add(wait)
-        .unwrap_or_else(Instant::now)
+fn deadline(clock: MonotonicClock, wait: Duration) -> Instant {
+    let now = clock.now();
+    now.checked_add(wait).unwrap_or(now)
 }
 
 fn is_dead(error: &io::Error) -> bool {
@@ -132,7 +132,12 @@ pub enum StopOutcome {
 }
 
 /// Ask the session `name` to quit as `:qa` would, or with `force` whatever it holds.
-pub fn stop(dir: &SessionDir, name: &str, force: bool) -> io::Result<StopOutcome> {
+pub fn stop(
+    dir: &SessionDir,
+    name: &str,
+    force: bool,
+    clock: MonotonicClock,
+) -> io::Result<StopOutcome> {
     let request = if force { "stop --force" } else { "stop" };
     let present = dir.socket(name)?.exists() || dir.control(name)?.exists();
     let Some(answer) = ask(dir, name, request)? else {
@@ -148,9 +153,9 @@ pub fn stop(dir: &SessionDir, name: &str, force: bool) -> io::Result<StopOutcome
     if answer != "ok" {
         return Err(io::Error::other(answer));
     }
-    let deadline = deadline(STOP_WAIT);
+    let deadline = deadline(clock, STOP_WAIT);
     while dir.control(name)?.exists() {
-        if Instant::now() >= deadline {
+        if clock.now() >= deadline {
             return Err(io::Error::new(
                 io::ErrorKind::TimedOut,
                 "the session did not stop in time",
@@ -168,6 +173,7 @@ pub fn connect_session(
     name: &str,
     start: impl FnOnce() -> io::Result<()>,
     report: impl FnOnce(&str),
+    clock: MonotonicClock,
 ) -> io::Result<UnixStream> {
     match probe(dir, name)? {
         Probe::Running { .. } => {}
@@ -178,7 +184,7 @@ pub fn connect_session(
             start()?;
         }
     }
-    connect_waiting(dir, name)
+    connect_waiting(dir, name, clock)
 }
 
 /// Connect to the bridge socket of `name`, starting its server with `start` when none runs,
@@ -189,21 +195,22 @@ pub fn attach(
     name: &str,
     start: impl FnOnce() -> io::Result<()>,
     report: impl FnOnce(&str),
+    clock: MonotonicClock,
     input: impl Read + Send + 'static,
     output: impl Write,
 ) -> io::Result<()> {
-    let stream = connect_session(dir, name, start, report)?;
+    let stream = connect_session(dir, name, start, report, clock)?;
     forward(stream, input, output)
 }
 
 /// The socket of a server that may still be starting.
-fn connect_waiting(dir: &SessionDir, name: &str) -> io::Result<UnixStream> {
+fn connect_waiting(dir: &SessionDir, name: &str, clock: MonotonicClock) -> io::Result<UnixStream> {
     let socket = dir.socket(name)?;
-    let deadline = deadline(START_WAIT);
+    let deadline = deadline(clock, START_WAIT);
     loop {
         match UnixStream::connect(&socket) {
             Ok(stream) => return Ok(stream),
-            Err(error) if is_dead(&error) && Instant::now() < deadline => thread::sleep(POLL),
+            Err(error) if is_dead(&error) && clock.now() < deadline => thread::sleep(POLL),
             Err(error) => return Err(error),
         }
     }

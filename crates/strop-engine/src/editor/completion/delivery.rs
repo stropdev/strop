@@ -1,5 +1,5 @@
 use super::mailbox::CompletionDrain;
-use super::model::{CompletionDelivery, CompletionPayload, DeliveryScope};
+use super::model::{CompletionDelivery, CompletionPayload, DeliveryScope, LanguageSuggestions};
 use super::session::{end_work, Acceptance, ProviderState, RetirementStage, WorkerLifecycle};
 use crate::editor::Editor;
 use std::sync::Arc;
@@ -74,129 +74,11 @@ impl Editor {
         };
         self.completion.metrics = usage;
         if let Some(outcome) = stopped {
-            if matches!(self.completion.worker, WorkerLifecycle::Running { .. }) {
-                self.completion_close(CancelReason::OwnerClosed);
-                self.completion.source = None;
-                let lifecycle =
-                    std::mem::replace(&mut self.completion.worker, WorkerLifecycle::Idle);
-                if let WorkerLifecycle::Running {
-                    native, mailbox, ..
-                } = lifecycle
-                {
-                    match self.completion_stop_ticket() {
-                        Ok(ticket) => {
-                            self.completion.worker = WorkerLifecycle::Stopping {
-                                native,
-                                mailbox,
-                                stage: RetirementStage::ThreadExit,
-                                ticket,
-                            };
-                        }
-                        Err(failure) => self.world.message = failure.message,
-                    }
-                }
-            } else if let WorkerLifecycle::Stopping { stage, .. } = &mut self.completion.worker {
-                *stage = RetirementStage::ThreadExit;
-            }
-            if let Outcome::Failed { failure, .. } = outcome {
-                self.world.message = failure.message;
-            }
+            worker_stopped(self, outcome);
         }
         for delivery in deliveries {
-            if !self.completion_owns_delivery(&delivery) {
-                continue;
-            }
-            match &delivery.payload {
-                CompletionPayload::Words { .. } if delivery.scope == DeliveryScope::Query => {
-                    if let Some(session) = &mut self.completion.session {
-                        session.words = ProviderState::Settled(delivery);
-                        session.providers_changed();
-                        end_work(
-                            &mut self.scheduler,
-                            session.words_ticket.take(),
-                            &Outcome::Success(()),
-                        );
-                    }
-                }
-                CompletionPayload::Language(outcome) if delivery.scope == DeliveryScope::Query => {
-                    if let Outcome::Success(suggestions) = outcome {
-                        let valid = self.completion.session.as_ref().is_some_and(|session| {
-                            let request = session.request == Some(suggestions.origin.stamp)
-                                || session.cached_language.as_ref().is_some_and(|cached|
-                                    matches!(&cached.payload, CompletionPayload::Language(Outcome::Success(previous))
-                                        if previous.origin == suggestions.origin && previous.owner == suggestions.owner && previous.reusable()));
-                            request && suggestions.owner.owns(self, &session.query.context, suggestions.origin.stamp)
-                        });
-                        if !valid {
-                            if let Some(session) = &mut self.completion.session {
-                                session.language =
-                                    ProviderState::Unavailable("language context changed");
-                                session.providers_changed();
-                            }
-                            continue;
-                        }
-                    }
-                    if let Some(session) = &mut self.completion.session {
-                        session.request = None;
-                        session.cached_language = None;
-                        session.language = ProviderState::Settled(delivery);
-                        session.providers_changed();
-                    }
-                }
-                CompletionPayload::Resolved { candidate, reply } => {
-                    let valid = self.completion.session.as_ref().is_some_and(|session| {
-                        session.resolve.request() == Some(reply.context.stamp)
-                            && session
-                                .focused()
-                                .is_some_and(|(_, selected)| selected.matches(candidate))
-                    });
-                    if !valid {
-                        continue;
-                    }
-                    let accepting = self.completion.session.as_ref().is_some_and(|session|
-                        matches!(&session.acceptance, Acceptance::Resolving { candidate: wanted } if wanted == candidate));
-                    if let Outcome::Failed { failure, .. } = &reply.outcome {
-                        if accepting {
-                            self.world.message = failure.message.clone();
-                        }
-                    }
-                    let resolved = matches!(
-                        reply.outcome,
-                        Outcome::Success(strop_lsp::completion::CompletionResult::Resolved(_))
-                    );
-                    if let Some(session) = &mut self.completion.session {
-                        session.resolve = super::session::ResolveState::Complete(delivery);
-                        if accepting {
-                            session.acceptance = Acceptance::Idle;
-                        }
-                    }
-                    if accepting && !resolved && self.completion.commit_character.is_some() {
-                        self.completion_close(CancelReason::Dismissed);
-                    }
-                    if accepting && resolved {
-                        self.completion_accept_selected();
-                    } else if resolved {
-                        self.completion_prepare_documentation();
-                    }
-                }
-                CompletionPayload::Documentation { candidate, .. } => {
-                    if let Some(session) = self.completion.session.as_mut().filter(|session| {
-                        session
-                            .focused()
-                            .is_some_and(|(_, selected)| selected.matches(candidate))
-                    }) {
-                        // The id stays (it is how later deliveries prove ownership); only the
-                        // ticket ends, a second end being a no-op.
-                        if let DeliveryScope::Preparation { work, .. } = delivery.scope {
-                            if session.preparation == Some(work) {
-                                end_work(&mut self.scheduler, Some(work), &Outcome::Success(()));
-                            }
-                        }
-                        session.documentation = Some(delivery);
-                    }
-                }
-                CompletionPayload::Acceptance { .. } => self.completion_apply_prepared(&delivery),
-                _ => {}
+            if self.completion_owns_delivery(&delivery) {
+                apply_delivery(self, delivery);
             }
         }
         // Apply both provider snapshots before choosing an awaited first row;
@@ -276,5 +158,159 @@ impl Editor {
                 self.completion_accept_selected();
             }
         }
+    }
+}
+
+/// The worker thread is gone: retire its lifecycle and surface a failure.
+fn worker_stopped(editor: &mut Editor, outcome: Outcome<()>) {
+    if matches!(editor.completion.worker, WorkerLifecycle::Running { .. }) {
+        editor.completion_close(CancelReason::OwnerClosed);
+        editor.completion.source = None;
+        let lifecycle = std::mem::replace(&mut editor.completion.worker, WorkerLifecycle::Idle);
+        if let WorkerLifecycle::Running {
+            native, mailbox, ..
+        } = lifecycle
+        {
+            match editor.completion_stop_ticket() {
+                Ok(ticket) => {
+                    editor.completion.worker = WorkerLifecycle::Stopping {
+                        native,
+                        mailbox,
+                        stage: RetirementStage::ThreadExit,
+                        ticket,
+                    };
+                }
+                Err(failure) => editor.world.message = failure.message,
+            }
+        }
+    } else if let WorkerLifecycle::Stopping { stage, .. } = &mut editor.completion.worker {
+        *stage = RetirementStage::ThreadExit;
+    }
+    if let Outcome::Failed { failure, .. } = outcome {
+        editor.world.message = failure.message;
+    }
+}
+
+/// One delivery the current session owns.
+fn apply_delivery(editor: &mut Editor, delivery: Arc<CompletionDelivery>) {
+    match &delivery.payload {
+        CompletionPayload::Words { .. } if delivery.scope == DeliveryScope::Query => {
+            words_settled(editor, delivery)
+        }
+        CompletionPayload::Language(_) if delivery.scope == DeliveryScope::Query => {
+            language_settled(editor, delivery)
+        }
+        CompletionPayload::Resolved { .. } => resolve_settled(editor, delivery),
+        CompletionPayload::Documentation { .. } => documentation_settled(editor, delivery),
+        CompletionPayload::Acceptance { .. } => editor.completion_apply_prepared(&delivery),
+        _ => {}
+    }
+}
+
+fn words_settled(editor: &mut Editor, delivery: Arc<CompletionDelivery>) {
+    if let Some(session) = &mut editor.completion.session {
+        session.words = ProviderState::Settled(delivery);
+        session.providers_changed();
+        end_work(
+            &mut editor.scheduler,
+            session.words_ticket.take(),
+            &Outcome::Success(()),
+        );
+    }
+}
+
+fn language_settled(editor: &mut Editor, delivery: Arc<CompletionDelivery>) {
+    if let CompletionPayload::Language(Outcome::Success(suggestions)) = &delivery.payload {
+        if !suggestions_current(editor, suggestions) {
+            if let Some(session) = &mut editor.completion.session {
+                session.language = ProviderState::Unavailable("language context changed");
+                session.providers_changed();
+            }
+            return;
+        }
+    }
+    if let Some(session) = &mut editor.completion.session {
+        session.request = None;
+        session.cached_language = None;
+        session.language = ProviderState::Settled(delivery);
+        session.providers_changed();
+    }
+}
+
+/// The suggestions answer this session's request, or repeat its reusable
+/// cached answer, and their language owner still holds.
+fn suggestions_current(editor: &Editor, suggestions: &LanguageSuggestions) -> bool {
+    let Some(session) = &editor.completion.session else {
+        return false;
+    };
+    let requested = session.request == Some(suggestions.origin.stamp)
+        || session.cached_language.as_ref().is_some_and(|cached| {
+            matches!(&cached.payload, CompletionPayload::Language(Outcome::Success(previous))
+                if previous.origin == suggestions.origin && previous.owner == suggestions.owner && previous.reusable())
+        });
+    requested
+        && suggestions
+            .owner
+            .owns(editor, &session.query.context, suggestions.origin.stamp)
+}
+
+fn resolve_settled(editor: &mut Editor, delivery: Arc<CompletionDelivery>) {
+    let CompletionPayload::Resolved { candidate, reply } = &delivery.payload else {
+        return;
+    };
+    let valid = editor.completion.session.as_ref().is_some_and(|session| {
+        session.resolve.request() == Some(reply.context.stamp)
+            && session
+                .focused()
+                .is_some_and(|(_, selected)| selected.matches(candidate))
+    });
+    if !valid {
+        return;
+    }
+    let accepting = editor.completion.session.as_ref().is_some_and(|session| {
+        matches!(&session.acceptance, Acceptance::Resolving { candidate: wanted } if wanted == candidate)
+    });
+    if let Outcome::Failed { failure, .. } = &reply.outcome {
+        if accepting {
+            editor.world.message = failure.message.clone();
+        }
+    }
+    let resolved = matches!(
+        reply.outcome,
+        Outcome::Success(strop_lsp::completion::CompletionResult::Resolved(_))
+    );
+    if let Some(session) = &mut editor.completion.session {
+        session.resolve = super::session::ResolveState::Complete(delivery);
+        if accepting {
+            session.acceptance = Acceptance::Idle;
+        }
+    }
+    if accepting && !resolved && editor.completion.commit_character.is_some() {
+        editor.completion_close(CancelReason::Dismissed);
+    }
+    if accepting && resolved {
+        editor.completion_accept_selected();
+    } else if resolved {
+        editor.completion_prepare_documentation();
+    }
+}
+
+fn documentation_settled(editor: &mut Editor, delivery: Arc<CompletionDelivery>) {
+    let CompletionPayload::Documentation { candidate, .. } = &delivery.payload else {
+        return;
+    };
+    if let Some(session) = editor.completion.session.as_mut().filter(|session| {
+        session
+            .focused()
+            .is_some_and(|(_, selected)| selected.matches(candidate))
+    }) {
+        // The id stays (it is how later deliveries prove ownership); only the
+        // ticket ends, a second end being a no-op.
+        if let DeliveryScope::Preparation { work, .. } = delivery.scope {
+            if session.preparation == Some(work) {
+                end_work(&mut editor.scheduler, Some(work), &Outcome::Success(()));
+            }
+        }
+        session.documentation = Some(delivery);
     }
 }

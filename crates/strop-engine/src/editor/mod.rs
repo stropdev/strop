@@ -332,7 +332,7 @@ impl Editor {
         crate::effect::Port::set_picker_io(
             &port,
             test_support::git::provided_picker_io()
-                .unwrap_or_else(|| std::sync::Arc::new(strop_host::picker::LocalPickerIo)),
+                .unwrap_or_else(|| strop_host::picker::port(&strop_host::cap::mint_host_caps())),
         );
         #[cfg(all(not(test), feature = "test-support"))]
         if let Some(io) = test_support::git::provided_picker_io() {
@@ -345,7 +345,7 @@ impl Editor {
             #[cfg(test)]
             {
                 std::rc::Rc::new(strop_core::trace::replay::Tape::with_sink(
-                    strop_host::trace::global_sink(),
+                    strop_host::trace::global_sink(&strop_host::cap::mint_host_caps()),
                 ))
             }
             #[cfg(not(test))]

@@ -1,6 +1,7 @@
 //! One recording around a CLI command. Full replay and metadata export
 //! consume existing recordings instead, outside this boundary.
 use std::{ffi::OsString, fmt::Display, io, path::Path};
+use strop_host::cap::HostCaps;
 use strop_host::trace::{record_with, EventKind, TraceError, TraceOptions};
 
 pub use strop_core::trace::{export::metadata, ContentPolicy};
@@ -10,6 +11,7 @@ pub fn run<E: Display + From<TraceError>>(
     trace_path: Option<&Path>,
     content: ContentPolicy,
     headless: bool,
+    caps: &HostCaps,
     execute: impl FnOnce() -> Result<(), E>,
 ) -> Result<(), E> {
     let trace_session = trace_path
@@ -26,6 +28,7 @@ pub fn run<E: Display + From<TraceError>>(
                     },
                     ..TraceOptions::default()
                 },
+                caps.clock,
             )
         })
         .transpose()?;
@@ -44,7 +47,7 @@ pub fn run<E: Display + From<TraceError>>(
             "argv":arguments.iter().map(|value|value.to_string_lossy()).collect::<Vec<_>>(),
             "cwd":std::env::current_dir().ok().map(|p|p.to_string_lossy().into_owned()),
             "platform":std::env::consts::OS,"architecture":std::env::consts::ARCH,
-            "term":std::env::var("TERM").ok(), "colorterm":std::env::var("COLORTERM").ok(),
+            "term":caps.env.term, "colorterm":caps.env.color_term,
             "full_content":strop_host::trace::capture_content(),
             "headless":headless,
         })

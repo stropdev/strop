@@ -17,7 +17,7 @@ pub(super) fn with_token<T>(
             strop_core::worker::Outcome::Success(())
         },
     );
-    let context = ExecutionContext::native();
+    let context = ExecutionContext::native(&crate::cap::mint_host_caps());
     let result = work(&context, receive.recv().unwrap());
     drop(release);
     drop(owner);

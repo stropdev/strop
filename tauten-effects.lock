@@ -16,7 +16,6 @@
       "fs.write",
       "clock",
       "env",
-      "process",
       "unsafe"
     ],
     "strop_editor": [
@@ -76,7 +75,6 @@
       "fs.write",
       "clock",
       "env",
-      "process",
       "unsafe"
     ],
     "strop_editor": [

@@ -34,7 +34,9 @@ impl Lane for TestLane {
 fn make_editor(root: &Path) -> (Editor, mpsc::Receiver<Completion>) {
     let mut editor = Editor::new_in(Buffer::from_text(""), root.to_path_buf());
     editor.set_worker_runtime(strop_host::worker::runtime());
-    editor.set_local_fs(strop_host::fs::local_fs_port());
+    editor.set_local_fs(strop_host::fs::local_fs_port(
+        &strop_host::cap::mint_host_caps(),
+    ));
     let (tx, rx) = mpsc::channel();
     editor.connect_events(Arc::new(TestLane(tx)));
     (editor, rx)

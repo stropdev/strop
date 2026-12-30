@@ -15,6 +15,10 @@ use strop_git::{GitExec, RemoteGitError, Section};
 
 use crate::git::LocalGit;
 
+fn git() -> LocalGit {
+    LocalGit::new(crate::cap::mint_host_caps())
+}
+
 fn git_here(root: &Path, args: &[&str]) -> String {
     let out = Command::new("git")
         .args(args)
@@ -48,7 +52,7 @@ fn repo() -> (tempfile::TempDir, String) {
 }
 
 fn open(root: &Path) -> Box<dyn Repository> {
-    LocalGit.discover(root).expect("a repository")
+    git().discover(root).expect("a repository")
 }
 
 fn status_of(repo: &dyn Repository, section: Section) -> Vec<String> {
@@ -67,7 +71,7 @@ fn discovery_finds_the_repository_around_a_path_and_nothing_elsewhere() {
     assert_eq!(context.head_sha.as_deref(), Some(sha.as_str()));
     assert_eq!(context.head_branch.as_deref(), Some("main"));
     let outside = tempfile::tempdir().unwrap();
-    assert!(LocalGit.discover(outside.path()).is_none());
+    assert!(git().discover(outside.path()).is_none());
 }
 
 #[test]
@@ -155,7 +159,7 @@ fn hunks_are_staged_unstaged_and_discarded_through_the_port() {
     let edited = "one\ntwo\nthree\nfour\n";
     std::fs::write(root.join("f.rs"), edited).unwrap();
     let rel = Path::new("f.rs");
-    let gutter = LocalGit
+    let gutter = git()
         .gutter(
             rel.into(),
             Some("one\ntwo\nthree\n"),
@@ -173,7 +177,7 @@ fn hunks_are_staged_unstaged_and_discarded_through_the_port() {
     let staged = repo.read_index().unwrap().blob(rel).unwrap();
     assert_eq!(repo.blob_text(staged, "index").unwrap(), edited);
 
-    let staged_hunk = LocalGit
+    let staged_hunk = git()
         .gutter(rel.into(), Some("one\ntwo\nthree\n"), Some(edited), edited)
         .unwrap()
         .staged
@@ -210,14 +214,14 @@ fn the_reads_run_git_and_answer_what_it_printed() {
     let exec = GitExec::Local { workdir: root };
     let rel = Path::new("f.rs");
 
-    let lines = LocalGit.blame_file(&exec, &cancel, rel).unwrap();
+    let lines = git().blame_file(&exec, &cancel, rel).unwrap();
     assert_eq!(lines.len(), 4);
     assert_eq!(lines[0].sha, sha);
     assert_ne!(lines[3].sha, sha);
-    let card = LocalGit.blame_line(&exec, &cancel, rel, 1).unwrap();
+    let card = git().blame_line(&exec, &cancel, rel, 1).unwrap();
     assert_eq!((card.sha.as_str(), card.line), (sha.as_str(), 1));
 
-    let detail = LocalGit.show_commit(&exec, &cancel, &sha).unwrap();
+    let detail = git().show_commit(&exec, &cancel, &sha).unwrap();
     assert_eq!(detail.summary.subject, "first");
     assert_eq!(detail.files.len(), 1);
 
@@ -229,7 +233,7 @@ fn the_reads_run_git_and_answer_what_it_printed() {
         range: None,
     };
     let mut rows = Vec::new();
-    LocalGit
+    git()
         .read_history(&read, &mut |batch| rows.extend(batch))
         .unwrap();
     let subjects: Vec<&str> = rows
@@ -239,7 +243,7 @@ fn the_reads_run_git_and_answer_what_it_printed() {
     assert_eq!(subjects, ["second", "first"]);
 
     let argv: [OsString; 2] = ["rev-parse".into(), "HEAD".into()];
-    let run = LocalGit
+    let run = git()
         .run_porcelain(&exec, &argv, Duration::from_secs(20), &cancel)
         .unwrap();
     assert!(run.success);
@@ -259,7 +263,7 @@ fn a_read_refuses_output_past_the_bound() {
     let sha = git_here(root, &["rev-parse", "HEAD"]);
     let cancel = CancelToken::fresh();
     let exec = GitExec::Local { workdir: root };
-    let error = LocalGit.show_commit(&exec, &cancel, &sha).err().unwrap();
+    let error = git().show_commit(&exec, &cancel, &sha).err().unwrap();
     assert!(
         matches!(error, strop_git::ReadError::Truncated { .. }),
         "{error:?}"
@@ -276,18 +280,16 @@ fn the_remote_queries_report_a_host_that_cannot_run_git() {
     let cancel = CancelToken::fresh();
     let path = Path::new("/srv/proj");
     let rel = Path::new("f.rs");
-    assert!(LocalGit
-        .remote_discover(&ssh, path, &host, &cancel)
-        .is_err());
-    assert!(LocalGit.remote_context(&ssh, path, &host, &cancel).is_err());
+    assert!(git().remote_discover(&ssh, path, &host, &cancel).is_err());
+    assert!(git().remote_context(&ssh, path, &host, &cancel).is_err());
     let repo = RemoteRepo {
         endpoint: &ssh,
         workdir: path,
     };
-    assert!(LocalGit
+    assert!(git()
         .remote_gutter(repo, None, rel, "x\n", &host, &cancel)
         .is_err());
     let error: Result<_, RemoteGitError> =
-        LocalGit.remote_commit_file_diff(&ssh, path, "abc", rel, &host, &cancel);
+        git().remote_commit_file_diff(&ssh, path, "abc", rel, &host, &cancel);
     assert!(error.is_err());
 }

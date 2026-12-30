@@ -5,7 +5,6 @@
 //! graphemes straight off the rope — no whole-line String, no layout
 //! vector, no span per glyph; only decorated rows (headings, help, lists)
 //! carry their own styled text.
-use super::content::{paint_content, At};
 use super::paint::{RowPainter, Scratch};
 use super::*;
 
@@ -16,10 +15,12 @@ mod guides;
 mod overlays;
 mod owner;
 mod review;
+mod straight;
 mod substitute;
 mod wrap;
 use collection::CollectionProjection;
-use owner::{Cells, Pane, Row};
+use owner::{Cells, Pane};
+use straight::Straight;
 
 /// Render one pane's rows: margins, gutter, syntax/decoration, overlays,
 /// guides.
@@ -84,13 +85,6 @@ pub(super) fn render_pane(
         blame.map_or(0, |_| strop_engine::view::geometry::BLAME_GUTTER_WIDTH) + number_width;
     let width = usize::from(area.width).saturating_sub(inset);
     let review = gutter_kind == strop_engine::view::geometry::Gutter::Review;
-    let extra_gutter = |line| match surface {
-        Some(strop_engine::view::surface::SurfaceView::Status { view }) => {
-            view.rail(line, width).width()
-        }
-        None if review => body.rows.review_rail(view.doc, line, width).width(),
-        _ => 0,
-    };
     let cells = Cells {
         gutter: number_width,
         text: width,
@@ -155,132 +149,37 @@ pub(super) fn render_pane(
         );
         return;
     }
-    {
-        for row in 0..rows {
-            let line_idx = view.view_top.saturating_add(row);
-            // `row < area.height`: the narrowing is exact
-            let mut out = RowPainter::new(cells_buf, area, row as u16);
-            if !shown.contains(&line_idx) {
-                margins.paint(&mut out, scratch, t, line_idx);
-                if directory.is_none() && !review {
-                    out.text("~", Style::default().fg(t.faint));
-                }
-                out.pad();
-                continue;
-            }
-            let start = buf.line_start(line_idx);
-            let text = buf.text().byte_slice(start..buf.line_end(line_idx));
-            let info = collection.rows.get(row).and_then(Option::as_ref);
-
-            style.syn_spans = syn_spans;
-            style.search_hits = search_hits;
-            // Collection body rows: source-projected syntax + query hits
-            if info.is_some() {
-                if let Some(spans) = collection.spans.get(row).and_then(Option::as_deref) {
-                    style.syn_spans = spans;
-                }
-                if let Some(hits) = collection.hits.get(row) {
-                    if !hits.is_empty() && search_hits.is_empty() {
-                        style.search_hits = hits;
-                    }
-                }
-            }
-            let cursor = view.overlays && line_idx == cur_line;
-            let owner = pane.owner(view, line_idx, info);
-            let painted = owner.paint(
-                t,
-                view,
-                &Row {
-                    line: line_idx,
-                    text,
-                    cursor,
-                    cursor_line: cur_line,
-                },
-                cells,
-            );
-            let width = width.saturating_sub(extra_gutter(line_idx));
-            if let Some(confirm) = view.over.confirm.as_ref().filter(|c| c.line == line_idx) {
-                let band = painted.row_bg.filter(|_| owner.band_covers_gutter(cursor));
-                out.band(band);
-                margins.paint(&mut out, scratch, t, line_idx);
-                out.band(band.or(painted.gutter_bg));
-                out.gutter(&painted.gutter, position.filter(|_| cursor));
-                out.band(painted.row_bg);
-                out.spans(&substitute::confirm_spans(
-                    t,
-                    confirm,
-                    view.hscroll.get(),
-                    width,
-                    margin_tab,
-                ));
-                out.pad();
-                continue;
-            }
-            if let Some(line) = view.over.substituted(line_idx) {
-                margins.paint(&mut out, scratch, t, line_idx);
-                out.band(painted.gutter_bg);
-                out.gutter(&painted.gutter, None);
-                out.band(None);
-                out.spans(&substitute::spans(
-                    t,
-                    line,
-                    view.hscroll.get(),
-                    width,
-                    margin_tab,
-                ));
-                out.pad();
-                continue;
-            }
-            // the band under a directory row or the cursor line covers
-            // the margins and the gutter too; conflict grounds stay in
-            // the text column so the gutter edge stays clean.
-            let band = painted.row_bg.filter(|_| {
-                owner.band_covers_gutter(cursor) && view.body.conflict_row(line_idx).is_none()
-            });
-            out.band(band);
-            margins.paint(&mut out, scratch, t, line_idx);
-            out.band(band.or(painted.gutter_bg));
-            out.gutter(&painted.gutter, position.filter(|_| cursor));
-            out.band(None);
-            style.decorations = painted.text;
-            style.row_bg = painted.row_bg;
-            style.row_fg = painted.row_fg;
-            (style.diff_line, style.emphasis) = match painted.line {
-                Some((line, emphasis)) => (Some(line), emphasis),
-                None => (None, None),
-            };
-            style.search_line = painted.search_line;
-            style.ellipsis = painted.cut;
-            style.note = painted.note;
-            style.diagnostic = cursor
-                .then(|| overlays::cursor_note(t, view, line_idx))
-                .flatten();
-            paint_content(
-                &mut out,
-                scratch,
-                t,
-                if painted.fixed { &fixed_view } else { view },
-                At {
-                    line: line_idx,
-                    start,
-                    cursor_line: cur_line,
-                },
-                text,
-                &style,
-                width,
-            );
-            out.pad();
-        }
+    let straight = Straight {
+        t,
+        view,
+        fixed_view,
+        pane: &pane,
+        cells,
+        margins: &margins,
+        collection: &collection,
+        syn_spans,
+        search_hits,
+        position,
+        cur_line,
+        width,
     };
-    if let Some(analysis) = analysis.filter(|_| {
-        width > 0
-            && !shown.is_empty()
-            && !review
-            && !matches!(
-                surface,
-                Some(strop_engine::view::surface::SurfaceView::Status { .. })
-            )
-    }) {
+    for row in 0..rows {
+        let line = view.view_top.saturating_add(row);
+        // `row < area.height`: the narrowing is exact
+        let mut out = RowPainter::new(cells_buf, area, row as u16);
+        if shown.contains(&line) {
+            straight.line(&mut out, scratch, row, line, &mut style);
+        } else {
+            straight.filler(&mut out, scratch, line);
+        }
+    }
+    let status = matches!(
+        surface,
+        Some(strop_engine::view::surface::SurfaceView::Status { .. })
+    );
+    if let Some(analysis) =
+        analysis.filter(|_| width > 0 && !shown.is_empty() && !review && !status)
+    {
         // The guides never enter a margin, a filler row or the scrollbar.
         let width = u16::try_from(width).unwrap_or(area.width);
         let text = Rect::new(

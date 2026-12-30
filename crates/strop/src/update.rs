@@ -10,6 +10,8 @@
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use strop_server::unix_seconds;
+use tauten::cap::WallClock;
 
 use sha2::{Digest, Sha256};
 
@@ -99,12 +101,8 @@ impl Receipt {
 
     /// Publish the receipt atomically beside the binary: staged temp
     /// file + rename in the same directory, like the binary itself.
-    fn write(&self, dir: &Path) -> Result<(), String> {
+    fn write(&self, dir: &Path, installed_at: u64) -> Result<(), String> {
         use std::io::Write;
-        let installed_at = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|duration| duration.as_secs())
-            .unwrap_or(0);
         let mut body = serde_json::json!({
             "schema": 1,
             "channel": self.channel.name(),
@@ -383,7 +381,7 @@ fn stage(label: &str) {
 }
 
 /// `strop update [--check]`.
-pub(super) fn update(check_only: bool) -> Result<(), String> {
+pub(super) fn update(check_only: bool, clock: WallClock) -> Result<(), String> {
     let current = env!("CARGO_PKG_VERSION");
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let receipt_path = exe
@@ -478,7 +476,7 @@ pub(super) fn update(check_only: bool) -> Result<(), String> {
         install_root: parent.to_path_buf(),
         previous_version: Some(receipt.version.clone()),
     };
-    if let Err(error) = refreshed.write(parent) {
+    if let Err(error) = refreshed.write(parent, unix_seconds(clock)) {
         eprintln!("warning: installed, but could not refresh the installation receipt: {error}");
     }
     stage(&format!("installed to {}", exe.display()));
@@ -528,7 +526,7 @@ fn receipt_roundtrip() {
         install_root: dir.path().to_path_buf(),
         previous_version: Some("0.32.0".into()),
     };
-    receipt.write(dir.path()).expect("receipt writes");
+    receipt.write(dir.path(), 0).expect("receipt writes");
     let read = Receipt::read(&dir.path().join("strop")).expect("receipt reads back");
     assert_eq!(read, receipt);
 }

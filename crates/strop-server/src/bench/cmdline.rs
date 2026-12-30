@@ -3,17 +3,18 @@
 //! and `:wri` with three Tabs, each key followed by a full frame.
 //! Measurement, like the other buffer scenarios.
 
+use super::Bench;
 use strop_core::frontend_input::Key;
 use strop_core::Buffer;
 
-use super::{gen_source, Op};
+use super::gen_source;
 
-pub(super) fn run() {
+pub(super) fn run(bench: &Bench) -> std::io::Result<()> {
     let text = gen_source(100_000).replace("value", "foo");
-    let mut substitute = Op::new("key+frame :%s");
-    let mut complete = Op::new("key+frame :wri tab");
+    let mut substitute = bench.op("key+frame :%s");
+    let mut complete = bench.op("key+frame :wri tab");
     for _ in 0..4 {
-        let mut e = crate::startup::editor_in_process_cwd(Buffer::from_text(&text));
+        let mut e = bench.editor(Buffer::from_text(&text));
         for key in ":%s/foo/bar/g".chars() {
             substitute.time(|| {
                 e.feed(Key::Char(key));
@@ -36,4 +37,5 @@ pub(super) fn run() {
     println!("cmdline (100k lines, 120x40)");
     substitute.report();
     complete.report();
+    Ok(())
 }

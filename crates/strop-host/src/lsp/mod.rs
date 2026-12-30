@@ -10,7 +10,5 @@ pub use client::{
     structure_tokens, Client, EventSink, Events, SpawnError, DECODE_BYTES_PER_TOKEN,
     MAX_DECODE_BYTES, MAX_DECODE_TOKENS,
 };
-pub use host::{
-    command_status, host_port, local_command, project_path, workspace_root, xdg_path, HostLsp,
-};
+pub use host::{command_status, host_port, local_command, project_path, workspace_root, HostLsp};
 pub use strop_lsp::port::LspHostPort;

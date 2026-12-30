@@ -232,23 +232,60 @@ pub(crate) fn render_picker(
     if results.is_empty() {
         return;
     }
-    if kind == Kind::RemoteAddress {
+    render_body(frame, t, glue, results);
+    render_thumb(frame, t, p, results);
+    if let (Some(detail), Some(strop_picker::Payload::ThemeChoice(id))) =
+        (prepared.theme_detail, p.current().map(|item| &item.payload))
+    {
+        render_theme_detail(frame, t, super::from_cells(detail), *id, glue.applied_theme);
+    }
+    if let Some(preview) = glue.preview.as_ref() {
+        let open = p
+            .current()
+            .and_then(|item| p.open_row(item).map(|row| (item.text.as_str(), row)));
+        preview::render_preview(preview, open, search_hit_index(p), t, frame, layout);
+    } else if kind == Kind::RemoteHosts {
+        render_hosts_note(frame, t, layout);
+    }
+    if let Some(notice) = &view.echo {
+        super::echo::render_picker(notice, t, frame, area);
+    }
+    // Suggestions open upwards from a short dock; neither orientation
+    // may overwrite the input or the key row.
+    if let Some(list) = &glue.suggestions {
+        let room = Room {
+            above: top.y.saturating_sub(area.y),
+            top,
+            below: results.y,
+            under: surface.bottom().saturating_sub(results.y),
+        };
+        render_suggestions(frame, t, list, room);
+    }
+}
+
+/// The list itself, or what stands in for it.
+fn render_body(
+    frame: &mut Frame,
+    t: &Tokens,
+    glue: &strop_engine::view::PickerView<'_>,
+    results: Rect,
+) {
+    let p = glue.picker;
+    let quiet = Style::default().fg(t.muted);
+    if p.kind == Kind::RemoteAddress {
         frame.render_widget(
             Paragraph::new(vec![
                 Line::from("host or user@host[:port]"),
                 Line::from("ssh://host/absolute/path  —  file or directory"),
                 Line::from("New hosts open /; no mount or recursive workspace scan."),
             ])
-            .style(Style::default().fg(t.muted)),
+            .style(quiet),
             results,
         );
     } else if glue.search_all_files {
         buffers_miss(frame, results, t, p.input.text());
     } else if glue.streaming && p.rows.is_empty() && !p.input.text().is_empty() {
-        frame.render_widget(
-            Paragraph::new(" preparing results…").style(Style::default().fg(t.muted)),
-            results,
-        );
+        frame.render_widget(Paragraph::new(" preparing results…").style(quiet), results);
     } else {
         // the scrollbar column is reserved BEFORE text budgets (0050 §8)
         let text_area = Rect {
@@ -270,143 +307,161 @@ pub(crate) fn render_picker(
             &|path| glue.tab_widths.of(path),
         );
     }
-    // thumb-only results scrollbar (rule 4): nothing when the list fits
-    let row_count = p.rows.len();
+}
+
+/// Thumb-only results scrollbar (rule 4): nothing when the list fits.
+fn render_thumb(frame: &mut Frame, t: &Tokens, p: &strop_picker::Picker, results: Rect) {
     let track_h = usize::from(results.height);
-    if results.width > 1
-        && strop_engine::view::results::display_height(p, track_h.saturating_add(1)) > track_h
+    if results.width <= 1
+        || strop_engine::view::results::display_height(p, track_h.saturating_add(1)) <= track_h
     {
-        let track_x = results.x.saturating_add(results.width).saturating_sub(1);
-        let thumb = p
-            .selected
-            .saturating_mul(track_h.saturating_sub(1))
-            .checked_div(row_count.saturating_sub(1))
-            .unwrap_or(0);
-        let thumb = u16::try_from(thumb).unwrap_or(u16::MAX);
-        let cell = &mut frame.buffer_mut()[(track_x, results.y.saturating_add(thumb))];
-        cell.set_symbol("▐").set_fg(t.scrollbar_thumb());
+        return;
     }
-    if let (Some(detail), Some(strop_picker::Payload::ThemeChoice(id))) =
-        (prepared.theme_detail, p.current().map(|item| &item.payload))
-    {
-        let area = super::from_cells(detail);
-        let id = *id;
-        let applied = id == glue.applied_theme;
-        let mut heading = vec![Span::styled(
-            id.name(),
-            Style::default().fg(t.text).add_modifier(Modifier::BOLD),
-        )];
-        if applied {
-            heading.push(Span::styled(" ● applied", Style::default().fg(t.text)));
-        }
+    let track_x = results.x.saturating_add(results.width).saturating_sub(1);
+    let thumb = p
+        .selected
+        .saturating_mul(track_h.saturating_sub(1))
+        .checked_div(p.rows.len().saturating_sub(1))
+        .unwrap_or(0);
+    let thumb = u16::try_from(thumb).unwrap_or(u16::MAX);
+    let cell = &mut frame.buffer_mut()[(track_x, results.y.saturating_add(thumb))];
+    cell.set_symbol("▐").set_fg(t.scrollbar_thumb());
+}
+
+/// The theme chooser's name and description of the theme under the cursor.
+fn render_theme_detail(
+    frame: &mut Frame,
+    t: &Tokens,
+    area: Rect,
+    id: strop_core::theme::ThemeId,
+    applied: strop_core::theme::ThemeId,
+) {
+    let mut heading = vec![Span::styled(
+        id.name(),
+        Style::default().fg(t.text).add_modifier(Modifier::BOLD),
+    )];
+    if id == applied {
+        heading.push(Span::styled(" ● applied", Style::default().fg(t.text)));
+    }
+    frame.render_widget(
+        Paragraph::new(vec![
+            Line::from(heading),
+            Line::from(Span::styled(
+                id.description(),
+                Style::default().fg(t.secondary),
+            )),
+        ])
+        .style(Style::default().bg(t.surface))
+        .wrap(Wrap { trim: true }),
+        area,
+    );
+}
+
+/// Where the remote hosts list has no preview, what connecting does.
+fn render_hosts_note(
+    frame: &mut Frame,
+    t: &Tokens,
+    layout: strop_engine::view::geometry::ListLayout,
+) {
+    if let Some(rule) = layout.preview_rule {
+        head::rule(frame, super::from_cells(rule), t);
+    }
+    let Some((preview, _)) = layout.preview else {
+        return;
+    };
+    let area = super::from_cells(preview);
+    let inset = Rect {
+        x: area.x.saturating_add(2).min(area.right()),
+        width: area.width.saturating_sub(2),
+        ..area
+    };
+    if !inset.is_empty() {
         frame.render_widget(
-            Paragraph::new(vec![
-                Line::from(heading),
-                Line::from(Span::styled(
-                    id.description(),
-                    Style::default().fg(t.secondary),
-                )),
-            ])
-            .style(Style::default().bg(t.surface))
+            Paragraph::new(
+                "Uses your SSH config and keys. A new host asks before its key is trusted.",
+            )
+            .style(Style::default().fg(t.muted).bg(t.surface))
             .wrap(Wrap { trim: true }),
-            area,
+            inset,
         );
     }
-    if let Some(preview) = glue.preview.as_ref() {
-        let open = p
-            .current()
-            .and_then(|item| p.open_row(item).map(|row| (item.text.as_str(), row)));
-        preview::render_preview(preview, open, search_hit_index(p), t, frame, layout);
-    } else if kind == Kind::RemoteHosts {
-        if let Some(rule) = layout.preview_rule {
-            head::rule(frame, super::from_cells(rule), t);
-        }
-        if let Some((preview, _)) = layout.preview {
-            let area = super::from_cells(preview);
-            let inset = Rect {
-                x: area.x.saturating_add(2).min(area.right()),
-                width: area.width.saturating_sub(2),
-                ..area
-            };
-            if !inset.is_empty() {
-                frame.render_widget(
-                    Paragraph::new(
-                        "Uses your SSH config and keys. A new host asks before its key is trusted.",
-                    )
-                    .style(Style::default().fg(t.muted).bg(t.surface))
-                    .wrap(Wrap { trim: true }),
-                    inset,
-                );
-            }
-        }
+}
+
+/// The space the suggestion card may open into.
+#[derive(Clone, Copy)]
+struct Room {
+    /// The picker's head, which the card sits against.
+    top: Rect,
+    /// The first row under the head, and the rows from there down.
+    below: u16,
+    under: u16,
+    /// The rows over the head.
+    above: u16,
+}
+
+fn render_suggestions(
+    frame: &mut Frame,
+    t: &Tokens,
+    list: &strop_engine::view::SuggestionsView<'_>,
+    room: Room,
+) {
+    let upwards = room.above > room.under;
+    let show = u16::try_from(list.items.len().min(6))
+        .unwrap_or(6)
+        .min(room.under.max(room.above).saturating_sub(2));
+    if show == 0 {
+        return;
     }
-    if let Some(notice) = &view.echo {
-        super::echo::render_picker(notice, t, frame, area);
-    }
-    // Suggestions open upwards from a short dock; neither orientation
-    // may overwrite the input or the key row.
-    if let Some(list) = &glue.suggestions {
-        let below = results.y;
-        let available = surface.bottom().saturating_sub(below);
-        let above = top.y.saturating_sub(area.y);
-        let upwards = above > available;
-        let show = u16::try_from(list.items.len().min(6))
-            .unwrap_or(6)
-            .min(available.max(above).saturating_sub(2));
-        if show == 0 {
-            return;
-        }
-        let height = show.saturating_add(2);
-        let area = Rect {
-            x: top.x,
-            y: if upwards {
-                top.y.saturating_sub(height)
-            } else {
-                below
-            },
-            width: top.width.min(40),
-            height,
+    let height = show.saturating_add(2);
+    let area = Rect {
+        x: room.top.x,
+        y: if upwards {
+            room.top.y.saturating_sub(height)
+        } else {
+            room.below
+        },
+        width: room.top.width.min(40),
+        height,
+    };
+    let mut lines: Vec<Line> = Vec::with_capacity(usize::from(show));
+    let first = list
+        .selected
+        .saturating_sub(usize::from(show.saturating_sub(1)));
+    for (i, suggestion) in list
+        .items
+        .iter()
+        .enumerate()
+        .skip(first)
+        .take(usize::from(show))
+    {
+        let active = i == list.selected;
+        let style = if active {
+            Style::default().fg(t.text)
+        } else {
+            Style::default().fg(t.secondary)
         };
-        let mut lines: Vec<Line> = Vec::with_capacity(usize::from(show));
-        let first = list
-            .selected
-            .saturating_sub(usize::from(show.saturating_sub(1)));
-        for (i, suggestion) in list
-            .items
-            .iter()
-            .enumerate()
-            .skip(first)
-            .take(usize::from(show))
-        {
-            let active = i == list.selected;
-            let style = if active {
-                Style::default().fg(t.text)
-            } else {
-                Style::default().fg(t.secondary)
-            };
-            let line = Line::from(vec![
-                super::card::row_marker(active, t),
-                Span::styled(suggestion.insert.clone(), style),
-                Span::styled(
-                    format!("  {}", suggestion.detail),
-                    Style::default().fg(t.muted),
-                ),
-            ]);
-            lines.push(super::card::band(
-                line,
-                area.width.saturating_sub(2),
-                active,
-                t,
-            ));
-        }
-        let inner = Card::new("suggest").render(frame, area, t);
-        frame.render_widget(
-            Paragraph::new(lines),
-            Rect {
-                x: inner.x.saturating_sub(1),
-                width: inner.width.saturating_add(2),
-                ..inner
-            },
-        );
+        let line = Line::from(vec![
+            super::card::row_marker(active, t),
+            Span::styled(suggestion.insert.clone(), style),
+            Span::styled(
+                format!("  {}", suggestion.detail),
+                Style::default().fg(t.muted),
+            ),
+        ]);
+        lines.push(super::card::band(
+            line,
+            area.width.saturating_sub(2),
+            active,
+            t,
+        ));
     }
+    let inner = Card::new("suggest").render(frame, area, t);
+    frame.render_widget(
+        Paragraph::new(lines),
+        Rect {
+            x: inner.x.saturating_sub(1),
+            width: inner.width.saturating_add(2),
+            ..inner
+        },
+    );
 }

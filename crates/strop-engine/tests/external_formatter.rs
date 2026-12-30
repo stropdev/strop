@@ -66,8 +66,12 @@ fn make_editor(
     std::fs::write(&full, content).unwrap();
     let mut editor = Editor::new_in(Buffer::from_text(""), project.to_path_buf());
     editor.set_worker_runtime(strop_host::worker::runtime());
-    editor.set_local_fs(strop_host::fs::local_fs_port());
-    editor.set_lsp_host(strop_host::lsp::host_port());
+    editor.set_local_fs(strop_host::fs::local_fs_port(
+        &strop_host::cap::mint_host_caps(),
+    ));
+    editor.set_lsp_host(strop_host::lsp::host_port(
+        &strop_host::cap::mint_host_caps(),
+    ));
     editor.set_process_port(process);
     editor.set_state_dir(Some(state_dir.to_path_buf()));
     let (tx, rx) = mpsc::channel();
@@ -127,7 +131,7 @@ fn fmt_1_untrusted_project_formatter_never_spawns_and_auto_format_still_writes()
     let calls = Arc::new(AtomicUsize::new(0));
     let spy = Arc::new(SpyProcess {
         calls: calls.clone(),
-        inner: strop_host::process::port(),
+        inner: strop_host::process::port(&strop_host::cap::mint_host_caps()),
     });
     let (mut editor, rx) = make_editor(&project, "app.py", "alpha\nbeta\n", &state, spy);
 
@@ -175,7 +179,7 @@ fn fmt_2_trusted_formatter_applies_minimal_diff_one_undo_step_and_noop_preserves
         "case \"$1\" in *app.py) ;; *) echo 'missing file arg' >&2; exit 2;; esac\nsed '2s/middle/MIDDLE/'",
     );
     write_project_formatter(&project, &script, &["{file}"]);
-    let fs = strop_host::fs::local_fs_port();
+    let fs = strop_host::fs::local_fs_port(&strop_host::cap::mint_host_caps());
     strop_engine::session::trust(&*fs, Some(&state), &project).unwrap();
 
     let (mut editor, rx) = make_editor(
@@ -183,7 +187,7 @@ fn fmt_2_trusted_formatter_applies_minimal_diff_one_undo_step_and_noop_preserves
         "app.py",
         "first\nmiddle\nlast\n",
         &state,
-        strop_host::process::port(),
+        strop_host::process::port(&strop_host::cap::mint_host_caps()),
     );
 
     // Place a mark on line 3 (outside the changed line) before formatting.
@@ -216,7 +220,7 @@ fn fmt_1_and_3_errors_timeout_and_stale_edits_never_corrupt_or_block_save() {
     let state = dir.path().join("state");
     std::fs::create_dir_all(&project).unwrap();
     std::fs::create_dir_all(&state).unwrap();
-    let fs = strop_host::fs::local_fs_port();
+    let fs = strop_host::fs::local_fs_port(&strop_host::cap::mint_host_caps());
     strop_engine::session::trust(&*fs, Some(&state), &project).unwrap();
 
     // 1. Failing formatter (non-zero exit with stderr): `:w` still writes with stderr warning.
@@ -231,7 +235,7 @@ fn fmt_1_and_3_errors_timeout_and_stale_edits_never_corrupt_or_block_save() {
         "app.py",
         "x = 1\n",
         &state,
-        strop_host::process::port(),
+        strop_host::process::port(&strop_host::cap::mint_host_caps()),
     );
     editor.feed_text("Ay = 2<esc>:w<cr>");
     pump_until(&mut editor, &rx, |e| !e.buf().is_dirty());
@@ -253,7 +257,7 @@ fn fmt_1_and_3_errors_timeout_and_stale_edits_never_corrupt_or_block_save() {
         "app.py",
         "x = 1\n",
         &state,
-        strop_host::process::port(),
+        strop_host::process::port(&strop_host::cap::mint_host_caps()),
     );
     editor.feed_text(":format<cr>");
     pump_until(&mut editor, &rx, |e| e.message().contains("UTF-8"));
@@ -267,7 +271,7 @@ fn fmt_1_and_3_errors_timeout_and_stale_edits_never_corrupt_or_block_save() {
         "app.py",
         "x = 1\n",
         &state,
-        strop_host::process::port(),
+        strop_host::process::port(&strop_host::cap::mint_host_caps()),
     );
     editor.set_format_deadline(Duration::from_millis(80));
     editor.feed_text("O# edited<esc>:w<cr>");

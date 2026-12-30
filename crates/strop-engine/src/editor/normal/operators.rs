@@ -72,12 +72,10 @@ fn recase(op: Op, text: &str) -> String {
 pub(crate) fn apply_operator(editor: &mut Editor, operation: Operation<'_>) {
     let Operation {
         op,
-        register,
         shift_levels,
         operands,
-        reg_one,
-        keys,
         column,
+        ..
     } = operation;
     let Some(first) = operands.first() else {
         return;
@@ -90,36 +88,13 @@ pub(crate) fn apply_operator(editor: &mut Editor, operation: Operation<'_>) {
         editor.clamp_cursor();
         return;
     }
-    let shapes = || operands.iter().map(|o| (o.range, o.range.is_linewise()));
     let primary_origin = operands
         .iter()
         .find(|o| o.cursor == editor.head())
         .unwrap_or(first)
         .origin;
     match op {
-        Op::Yank => {
-            // one register, parts joined with newlines (helix rule), and
-            // one piece per cursor (many-selections RFC §4)
-            let texts: Vec<String> = operands
-                .iter()
-                .map(|o| editor.buf().slice_string(o.range))
-                .collect();
-            let text = texts.join("\n");
-            let mut register_text = if linewise {
-                Register::linewise(text)
-            } else {
-                Register::characterwise(text)
-            }
-            .with_pieces(texts);
-            register_text.file_provenance = editor.capture_filename_register(shapes(), false, true);
-            editor.yank_register(register, register_text);
-            if operands.len() == 1 {
-                // vim: the cursor goes to the start of the yanked text
-                editor.set_head(primary_origin);
-                editor.clamp_cursor();
-            }
-            editor.flash(first.range);
-        }
+        Op::Yank => yank(editor, &operation, first, primary_origin),
         Op::Indent | Op::Dedent => {
             editor.step(editor.current(), |editor, _step| {
                 for operand in operands.iter().rev() {
@@ -130,20 +105,7 @@ pub(crate) fn apply_operator(editor: &mut Editor, operation: Operation<'_>) {
             editor.merge_cursors();
             editor.flash(Range::charwise(editor.head(), editor.head()));
         }
-        Op::Filter => {
-            // vim: `!{motion}` opens the `:` line with the lines as its
-            // range; the command typed there filters them
-            let lines = editor
-                .buf()
-                .line_of(first.range.end.get().saturating_sub(1))
-                - editor.buf().line_of(first.range.start);
-            editor.set_head(first.range.start.get());
-            editor.clamp_cursor();
-            editor.open_ex_line(&match lines {
-                0 => ".!".to_owned(),
-                more => format!(".,.+{more}!"),
-            });
-        }
+        Op::Filter => open_filter_line(editor, first.range),
         Op::Comment if operands.len() > 1 => {
             // each operand's lines (many-selections RFC §1); lines that
             // meet toggle once
@@ -175,139 +137,200 @@ pub(crate) fn apply_operator(editor: &mut Editor, operation: Operation<'_>) {
             );
         }
         Op::Upper | Op::Lower | Op::ToggleCase | Op::Rot13 => {
-            editor.step(editor.current(), |editor, _step| {
-                for operand in operands.iter().rev() {
-                    let text = editor.buf().slice_string(operand.range);
-                    let cased = recase(op, &text);
-                    if cased != text {
-                        editor.apply_placed(
-                            vec![Replacement::new(operand.range, cased)],
-                            EditIntent::Plain,
-                        );
-                    }
-                }
-            });
-            let mut origins: Vec<usize> = operands
-                .iter()
-                .map(|o| o.origin)
-                .filter(|origin| *origin != primary_origin)
-                .collect();
-            origins.sort_unstable();
-            editor.world.set_cursors(primary_origin, origins);
-            editor.clamp_cursor();
+            recase_operands(editor, op, operands, primary_origin);
             editor.flash(first.range);
         }
-        Op::Delete | Op::Change => {
-            if op == Op::Change && linewise {
-                // vim cc/S: clear content, keep the line — never
-                // merge with the next one
-                change_lines(editor, register, keys, operands);
-                return;
-            }
-            // yank text reads top-down before any delete lands
-            let texts: Vec<String> = operands
-                .iter()
-                .map(|o| editor.buf().slice_string(o.range))
-                .collect();
-            let empty = operands.iter().all(|o| o.range.is_empty());
-            let provenance = editor.capture_filename_register(shapes(), true, true);
-            let step = editor.open_step(editor.current());
-            // Emptying an unterminated last line: Neovim keeps the (now
-            // empty) line, and a buffer's text can only hold an empty last
-            // line if the line before it ends in a break and it ends in one
-            // too (#706). In a collection's view the last line of an
-            // excerpt is the unterminated one when the view added its
-            // terminator.
-            let emptied_last_line = op == Op::Delete
-                && operands.iter().any(|o| {
-                    let buf = editor.buf();
-                    let line = buf.line_of(o.range.start);
-                    !o.range.is_linewise()
-                        && o.range.start > 0
-                        && o.range.start == buf.line_start(line)
-                        && o.range.end == buf.line_end(line)
-                        && editor.line_is_unterminated_last(o.range.end.get())
-                });
-            editor.apply_placed(
-                operands
-                    .iter()
-                    .map(|operand| Replacement::new(operand.range, ""))
-                    .collect(),
-                EditIntent::Delete {
-                    linewise: operands.iter().all(|o| o.range.is_linewise()),
-                },
-            );
-            if emptied_last_line {
-                let end = editor.buf().len_bytes();
+        Op::Change if linewise => {
+            // vim cc/S: clear content, keep the line — never merge
+            // with the next one
+            change_lines(editor, operation.register, operation.keys, operands);
+        }
+        Op::Delete | Op::Change => remove(editor, &operation, linewise),
+    }
+}
+
+fn shapes(operands: &[Operand]) -> impl Iterator<Item = (Range, bool)> + '_ {
+    operands.iter().map(|o| (o.range, o.range.is_linewise()))
+}
+
+/// One register, parts joined with newlines (helix rule), and one piece
+/// per cursor (many-selections RFC §4).
+fn register_of(texts: Vec<String>, linewise: bool) -> Register {
+    let text = texts.join("\n");
+    if linewise {
+        Register::linewise(text)
+    } else {
+        Register::characterwise(text)
+    }
+    .with_pieces(texts)
+}
+
+fn yank(editor: &mut Editor, operation: &Operation<'_>, first: &Operand, primary_origin: usize) {
+    let operands = operation.operands;
+    let texts: Vec<String> = operands
+        .iter()
+        .map(|o| editor.buf().slice_string(o.range))
+        .collect();
+    let mut register_text = register_of(texts, first.range.is_linewise());
+    register_text.file_provenance = editor.capture_filename_register(shapes(operands), false, true);
+    editor.yank_register(operation.register, register_text);
+    if operands.len() == 1 {
+        // vim: the cursor goes to the start of the yanked text
+        editor.set_head(primary_origin);
+        editor.clamp_cursor();
+    }
+    editor.flash(first.range);
+}
+
+/// vim: `!{motion}` opens the `:` line with the lines as its range; the
+/// command typed there filters them.
+fn open_filter_line(editor: &mut Editor, range: Range) {
+    let lines =
+        editor.buf().line_of(range.end.get().saturating_sub(1)) - editor.buf().line_of(range.start);
+    editor.set_head(range.start.get());
+    editor.clamp_cursor();
+    editor.open_ex_line(&match lines {
+        0 => ".!".to_owned(),
+        more => format!(".,.+{more}!"),
+    });
+}
+
+fn recase_operands(editor: &mut Editor, op: Op, operands: &[Operand], primary_origin: usize) {
+    editor.step(editor.current(), |editor, _step| {
+        for operand in operands.iter().rev() {
+            let text = editor.buf().slice_string(operand.range);
+            let cased = recase(op, &text);
+            if cased != text {
                 editor.apply_placed(
-                    vec![Replacement::new(
-                        Range::charwise(end, end),
-                        editor.newline_str(),
-                    )],
+                    vec![Replacement::new(operand.range, cased)],
                     EditIntent::Plain,
                 );
             }
-            if !empty {
-                let text = texts.join("\n");
-                let mut register_text = if linewise {
-                    Register::linewise(text)
-                } else {
-                    Register::characterwise(text)
-                }
-                .with_pieces(texts);
-                register_text.file_provenance = provenance;
-                editor.delete_register(register, register_text, reg_one);
-            }
-            // landings: each range start minus what lower deletes
-            // already removed (deletes applied bottom-up above)
-            let mut shift = 0usize;
-            let mut landings: Vec<(bool, usize)> = Vec::with_capacity(operands.len());
-            for operand in operands {
-                landings.push((
-                    operand.cursor == editor.head(),
-                    operand.range.start.get() - shift,
-                ));
-                shift += operand.range.end - operand.range.start;
-            }
-            if linewise {
-                // deleting the final lines leaves no line at that
-                // index: vim lands on the new last line, never on
-                // the phantom row past the final break
-                let last = editor.buf().line_start(editor.buf().last_content_line());
-                for landing in &mut landings {
-                    landing.1 = landing.1.min(last);
-                }
-            }
-            let primary_land = landings
-                .iter()
-                .find(|(p, _)| *p)
-                .map(|(_, s)| *s)
-                .unwrap_or(landings[0].1);
-            // extras are the SECONDARY landings — the primary must
-            // never stack with itself (0015: dw leaves 1 cursor)
-            let mut starts: Vec<usize> = landings
-                .iter()
-                .filter(|(p, _)| !*p)
-                .map(|(_, s)| *s)
-                .collect();
-            starts.sort_unstable();
-            editor.world.set_cursors(primary_land, starts);
-            if op == Op::Change {
-                // the insert session closes the undo unit
-                editor.enter_insert_from(keys, Some(step));
-                // clamp AFTER the mode switch — insert mode allows
-                // the end-of-line cursor C just earned (0001 §5.5)
-                editor.clamp_cursor();
-            } else {
-                if linewise {
-                    land_in_line(editor, column);
-                }
-                editor.clamp_cursor();
-                editor.close_step(step);
-            }
-            editor.flash(Range::charwise(editor.head(), editor.head()));
+        }
+    });
+    let mut origins: Vec<usize> = operands
+        .iter()
+        .map(|o| o.origin)
+        .filter(|origin| *origin != primary_origin)
+        .collect();
+    origins.sort_unstable();
+    editor.world.set_cursors(primary_origin, origins);
+    editor.clamp_cursor();
+}
+
+/// A charwise delete of the whole text of an unterminated last line.
+fn empties_last_line(editor: &Editor, range: Range) -> bool {
+    let buf = editor.buf();
+    let line = buf.line_of(range.start);
+    !range.is_linewise()
+        && range.start > 0
+        && range.start == buf.line_start(line)
+        && range.end == buf.line_end(line)
+        && editor.line_is_unterminated_last(range.end.get())
+}
+
+/// Delete, or the deleting half of a characterwise change.
+fn remove(editor: &mut Editor, operation: &Operation<'_>, linewise: bool) {
+    let &Operation {
+        op,
+        register,
+        operands,
+        reg_one,
+        keys,
+        column,
+        ..
+    } = operation;
+    // yank text reads top-down before any delete lands
+    let texts: Vec<String> = operands
+        .iter()
+        .map(|o| editor.buf().slice_string(o.range))
+        .collect();
+    let empty = operands.iter().all(|o| o.range.is_empty());
+    let provenance = editor.capture_filename_register(shapes(operands), true, true);
+    let step = editor.open_step(editor.current());
+    // Emptying an unterminated last line: Neovim keeps the (now empty)
+    // line, and a buffer's text can only hold an empty last line if the
+    // line before it ends in a break and it ends in one too (#706). In a
+    // collection's view the last line of an excerpt is the unterminated
+    // one when the view added its terminator.
+    let emptied_last_line =
+        op == Op::Delete && operands.iter().any(|o| empties_last_line(editor, o.range));
+    editor.apply_placed(
+        operands
+            .iter()
+            .map(|operand| Replacement::new(operand.range, ""))
+            .collect(),
+        EditIntent::Delete {
+            linewise: operands.iter().all(|o| o.range.is_linewise()),
+        },
+    );
+    if emptied_last_line {
+        let end = editor.buf().len_bytes();
+        editor.apply_placed(
+            vec![Replacement::new(
+                Range::charwise(end, end),
+                editor.newline_str(),
+            )],
+            EditIntent::Plain,
+        );
+    }
+    if !empty {
+        let mut register_text = register_of(texts, linewise);
+        register_text.file_provenance = provenance;
+        editor.delete_register(register, register_text, reg_one);
+    }
+    land_after_delete(editor, operands, linewise);
+    if op == Op::Change {
+        // the insert session closes the undo unit
+        editor.enter_insert_from(keys, Some(step));
+        // clamp AFTER the mode switch — insert mode allows the
+        // end-of-line cursor C just earned (0001 §5.5)
+        editor.clamp_cursor();
+    } else {
+        if linewise {
+            land_in_line(editor, column);
+        }
+        editor.clamp_cursor();
+        editor.close_step(step);
+    }
+    editor.flash(Range::charwise(editor.head(), editor.head()));
+}
+
+/// Cursors land at each range start minus what lower deletes already
+/// removed (deletes apply bottom-up).
+fn land_after_delete(editor: &mut Editor, operands: &[Operand], linewise: bool) {
+    let mut shift = 0usize;
+    let mut landings: Vec<(bool, usize)> = Vec::with_capacity(operands.len());
+    for operand in operands {
+        landings.push((
+            operand.cursor == editor.head(),
+            operand.range.start.get() - shift,
+        ));
+        shift += operand.range.end - operand.range.start;
+    }
+    if linewise {
+        // deleting the final lines leaves no line at that index: vim
+        // lands on the new last line, never on the phantom row past the
+        // final break
+        let last = editor.buf().line_start(editor.buf().last_content_line());
+        for landing in &mut landings {
+            landing.1 = landing.1.min(last);
         }
     }
+    let primary_land = landings
+        .iter()
+        .find(|(p, _)| *p)
+        .map(|(_, s)| *s)
+        .unwrap_or(landings[0].1);
+    // extras are the SECONDARY landings — the primary must never stack
+    // with itself (0015: dw leaves 1 cursor)
+    let mut starts: Vec<usize> = landings
+        .iter()
+        .filter(|(p, _)| !*p)
+        .map(|(_, s)| *s)
+        .collect();
+    starts.sort_unstable();
+    editor.world.set_cursors(primary_land, starts);
 }
 
 /// Put the cursor in its line at `column`, or on the first non-blank.

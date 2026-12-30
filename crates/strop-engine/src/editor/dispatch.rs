@@ -150,30 +150,7 @@ impl Editor {
                     meta,
                     status,
                     focus,
-                } => {
-                    let buffer = *buffer;
-                    let doc_id = if focus {
-                        self.open_temporary_output(buffer)
-                    } else {
-                        match self.insert_document(super::Document::output(buffer)) {
-                            Ok(doc) => {
-                                self.world.mru.push(doc);
-                                Some(doc)
-                            }
-                            Err(_) => {
-                                self.world.message = "document identity space exhausted".into();
-                                None
-                            }
-                        }
-                    };
-                    if let Some(doc_id) = doc_id {
-                        self.shell.outputs.insert(doc_id, meta);
-                    }
-                    self.world.generation += 1;
-                    if focus {
-                        self.world.message = format!("sh: {status} — q closes");
-                    }
-                }
+                } => open_shell_output(self, *buffer, meta, &status, focus),
                 Intent::ApplyShellEdit {
                     document,
                     revision,
@@ -451,6 +428,37 @@ impl Editor {
             Some(reg) => self.macro_play(reg, count),
             None => self.world.message = "no macro replayed yet".into(),
         }
+    }
+}
+
+/// A command's output as its own document, focused or filed behind.
+fn open_shell_output(
+    editor: &mut Editor,
+    buffer: strop_core::Buffer,
+    meta: crate::reducers::shell::ShellOutputMeta,
+    status: &str,
+    focus: bool,
+) {
+    let doc_id = if focus {
+        editor.open_temporary_output(buffer)
+    } else {
+        match editor.insert_document(super::Document::output(buffer)) {
+            Ok(doc) => {
+                editor.world.mru.push(doc);
+                Some(doc)
+            }
+            Err(_) => {
+                editor.world.message = "document identity space exhausted".into();
+                None
+            }
+        }
+    };
+    if let Some(doc_id) = doc_id {
+        editor.shell.outputs.insert(doc_id, meta);
+    }
+    editor.world.generation += 1;
+    if focus {
+        editor.world.message = format!("sh: {status} — q closes");
     }
 }
 

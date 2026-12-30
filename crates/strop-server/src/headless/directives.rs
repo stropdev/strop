@@ -128,6 +128,22 @@ pub(super) fn duration(arguments: &str, default: Option<Duration>) -> io::Result
     Ok(Duration::from_millis(millis))
 }
 
+/// `resize COLUMNS ROWS`.
+pub(super) fn size(arguments: &str) -> io::Result<(u16, u16)> {
+    let dimensions = arguments
+        .split_whitespace()
+        .map(str::parse)
+        .collect::<Result<Vec<u16>, _>>()
+        .map_err(io::Error::other)?;
+    let [columns, rows] = dimensions.as_slice() else {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "resize requires columns and rows",
+        ));
+    };
+    Ok((*columns, *rows))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

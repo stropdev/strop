@@ -30,6 +30,155 @@ pub(crate) struct SourceWrite {
     recheck: bool,
 }
 
+/// The view's unplaced journal and what it asks of the sources.
+struct PendingWrite {
+    changes: Vec<strop_core::Change>,
+    action: ViewWrite,
+}
+enum ViewWrite {
+    /// Repeat the view's history move in the sources it touched.
+    Travel {
+        undo: bool,
+        sources: Vec<DocumentId>,
+    },
+    /// An edit left its excerpt.
+    Refused,
+    Batch {
+        writes: Vec<(DocumentId, Replacement)>,
+        recheck: bool,
+    },
+}
+
+fn plan_view_write(
+    editor: &Editor,
+    document: DocumentId,
+    journal: &[strop_core::Change],
+) -> Option<PendingWrite> {
+    let collection = editor.collect.collections.get(&document)?;
+    let buffer = &editor.doc(document).buf();
+    let first = journal.partition_point(|change| change.revision <= collection.mapped);
+    let pending = &journal[first..];
+    if pending.is_empty()
+        || pending
+            .iter()
+            .any(|change| change.origin == ChangeOrigin::System)
+    {
+        // A system publication is rendered from the sources already.
+        return None;
+    }
+    // The composed edits address the text before `pending`, which is
+    // the text the view's geometry still describes. A batch was
+    // admitted whole and a history move restores a body that ended
+    // in a newline, so an emptied tail is a whole-line removal.
+    let composed = super::journal::replacements(buffer, pending);
+    let action = match collection.history_move {
+        Some(undo) => travel(collection, undo, &composed),
+        None => place_batch(collection, composed),
+    };
+    Some(PendingWrite {
+        changes: pending.to_vec(),
+        action,
+    })
+}
+
+fn travel(collection: &Collection, undo: bool, composed: &[Replacement]) -> ViewWrite {
+    let mut sources: Vec<DocumentId> = composed
+        .iter()
+        .filter_map(|edit| collection.excerpt_at(edit.range.start.get()))
+        .map(|excerpt| excerpt.source)
+        .collect();
+    sources.sort_unstable_by_key(|source| source.index());
+    sources.dedup();
+    ViewWrite::Travel { undo, sources }
+}
+
+fn place_batch(collection: &Collection, composed: Vec<Replacement>) -> ViewWrite {
+    let mut writes: Vec<(DocumentId, Replacement)> = Vec::new();
+    let mut recheck = false;
+    let mut refused = false;
+    for edit in composed {
+        let (start, end) = (edit.range.start.get(), edit.range.end.get());
+        match collection.place(start, end, &edit.text, true) {
+            Some(write) => {
+                recheck |= write.recheck;
+                let text = if write.terminate {
+                    terminated(&edit.text)
+                } else {
+                    edit.text
+                };
+                writes.push((
+                    write.source,
+                    Replacement::new(Range::charwise(write.start, write.end), text),
+                ));
+            }
+            None => refused = true,
+        }
+    }
+    if refused {
+        ViewWrite::Refused
+    } else {
+        ViewWrite::Batch { writes, recheck }
+    }
+}
+
+fn repeat_history(editor: &mut Editor, document: DocumentId, undo: bool, sources: Vec<DocumentId>) {
+    for source in sources {
+        editor.collection_writing(document, true);
+        let base = editor.doc(source).buf().revision();
+        let travel = if undo { Travel::Undo } else { Travel::Redo };
+        let moved = editor.transact(source, base, Change::Travel(travel), Origin::History);
+        editor.collection_writing(document, false);
+        if !matches!(moved, Ok(Committed { moved: Some(_), .. })) {
+            editor.collection_write_failed(document, "a source's history had moved on");
+            return;
+        }
+    }
+    if !editor.collection_terminators_agree(document) {
+        if let Some(collection) = editor.collect.collections.get_mut(&document) {
+            collection.rerender = true;
+        }
+    }
+}
+
+/// Apply the placed writes per source; `false` when one failed.
+fn write_sources(
+    editor: &mut Editor,
+    document: DocumentId,
+    mut writes: Vec<(DocumentId, Replacement)>,
+) -> bool {
+    writes.sort_by_key(|(source, edit)| (source.index(), edit.range.start.get()));
+    let mut at = 0;
+    while at < writes.len() {
+        let source = writes[at].0;
+        let mut edits = Vec::new();
+        while at < writes.len() && writes[at].0 == source {
+            edits.push(writes[at].1.clone());
+            at += 1;
+        }
+        let Some(base) = editor
+            .world
+            .docs
+            .get(source)
+            .map(|doc| doc.buf().revision())
+        else {
+            editor.collection_write_failed(document, "a source was closed");
+            return false;
+        };
+        // While the view's group is open the source's stays open with
+        // it, and closes with it (`collection_commit_sources`): one `u`
+        // in the view is one `u` in the source.
+        let undo_open = editor.doc(document).buf().history().stepping();
+        editor.collection_writing(document, true);
+        let applied = editor.collection_place(document, source, base, edits, undo_open);
+        editor.collection_writing(document, false);
+        if let Err(error) = applied {
+            editor.collection_write_failed(document, &error.to_string());
+            return false;
+        }
+    }
+    true
+}
+
 impl Collection {
     /// The excerpt whose body holds view byte `at` (or ends there).
     fn excerpt_at(&self, at: usize) -> Option<&super::Excerpt> {
@@ -217,121 +366,31 @@ impl Editor {
         document: DocumentId,
         journal: &[strop_core::Change],
     ) {
-        let (changes, writes, moved) = {
-            let Some(collection) = self.collect.collections.get(&document) else {
-                return;
-            };
-            let buffer = &self.doc(document).buf();
-            let first = journal.partition_point(|change| change.revision <= collection.mapped);
-            let pending = &journal[first..];
-            if pending.is_empty()
-                || pending
-                    .iter()
-                    .any(|change| change.origin == ChangeOrigin::System)
-            {
-                // A system publication is rendered from the sources already.
-                return;
-            }
-            let mut writes: Vec<(DocumentId, Replacement)> = Vec::new();
-            let mut recheck = false;
-            let mut refused = false;
-            // The composed edits address the text before `pending`, which is
-            // the text the view's geometry still describes. A batch was
-            // admitted whole and a history move restores a body that ended
-            // in a newline, so an emptied tail is a whole-line removal.
-            let composed = super::journal::replacements(buffer, pending);
-            let moved = collection.history_move.map(|undo| {
-                let mut sources: Vec<DocumentId> = composed
-                    .iter()
-                    .filter_map(|edit| collection.excerpt_at(edit.range.start.get()))
-                    .map(|excerpt| excerpt.source)
-                    .collect();
-                sources.sort_unstable_by_key(|source| source.index());
-                sources.dedup();
-                (undo, sources)
-            });
-            for edit in composed {
-                if moved.is_some() {
-                    break;
-                }
-                let (start, end) = (edit.range.start.get(), edit.range.end.get());
-                match collection.place(start, end, &edit.text, true) {
-                    Some(write) => {
-                        recheck |= write.recheck;
-                        let text = if write.terminate {
-                            terminated(&edit.text)
-                        } else {
-                            edit.text
-                        };
-                        writes.push((
-                            write.source,
-                            Replacement::new(Range::charwise(write.start, write.end), text),
-                        ));
-                    }
-                    None => refused = true,
-                }
-            }
-            (
-                pending.to_vec(),
-                (!refused).then_some((writes, recheck)),
-                moved,
-            )
+        let Some(pending) = plan_view_write(self, document, journal) else {
+            return;
         };
         let Some(collection) = self.collect.collections.get_mut(&document) else {
             return;
         };
-        collection.map_view_changes(&changes);
-        if let Some(last) = changes.last() {
+        collection.map_view_changes(&pending.changes);
+        if let Some(last) = pending.changes.last() {
             collection.mapped = last.revision;
         }
-        if let Some((undo, sources)) = moved {
-            collection.recheck = true;
-            for source in sources {
-                self.collection_writing(document, true);
-                let base = self.doc(source).buf().revision();
-                let travel = if undo { Travel::Undo } else { Travel::Redo };
-                let moved = self.transact(source, base, Change::Travel(travel), Origin::History);
-                self.collection_writing(document, false);
-                if !matches!(moved, Ok(Committed { moved: Some(_), .. })) {
-                    self.collection_write_failed(document, "a source's history had moved on");
+        match pending.action {
+            ViewWrite::Travel { undo, sources } => {
+                collection.recheck = true;
+                repeat_history(self, document, undo, sources);
+                return;
+            }
+            ViewWrite::Refused => {
+                self.collection_write_failed(document, "an edit left its excerpt");
+                return;
+            }
+            ViewWrite::Batch { writes, recheck } => {
+                collection.recheck |= recheck;
+                if !write_sources(self, document, writes) {
                     return;
                 }
-            }
-            if !self.collection_terminators_agree(document) {
-                if let Some(collection) = self.collect.collections.get_mut(&document) {
-                    collection.rerender = true;
-                }
-            }
-            return;
-        }
-        let Some((mut writes, recheck)) = writes else {
-            self.collection_write_failed(document, "an edit left its excerpt");
-            return;
-        };
-        collection.recheck |= recheck;
-        writes.sort_by_key(|(source, edit)| (source.index(), edit.range.start.get()));
-        let mut at = 0;
-        while at < writes.len() {
-            let source = writes[at].0;
-            let mut edits = Vec::new();
-            while at < writes.len() && writes[at].0 == source {
-                edits.push(writes[at].1.clone());
-                at += 1;
-            }
-            let Some(base) = self.world.docs.get(source).map(|doc| doc.buf().revision()) else {
-                self.collection_write_failed(document, "a source was closed");
-                return;
-            };
-            // While the view's group is open the source's stays open with
-            // it, and closes with it (`collection_commit_sources`): one `u`
-            // in the view is one `u` in the source.
-            let undo_open = self.doc(document).buf().history().stepping();
-            self.collection_writing(document, true);
-            let applied = self.collection_place(document, source, base, edits, undo_open);
-            self.collection_writing(document, false);
-            if let Err(error) = applied {
-                self.collection_write_failed(document, &error.to_string());
-                return;
             }
         }
         // Inside a step (an Insert session, a command) the check waits for

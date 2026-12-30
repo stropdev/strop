@@ -56,91 +56,90 @@ fn cell_style(cell: &ratatui::buffer::Cell) -> StyleEntry {
     }
 }
 
+fn is_blank(cell: &ratatui::buffer::Cell) -> bool {
+    matches!(cell.symbol(), " " | "")
+}
+
 fn encode_row_spans(
     grid: &ratatui::buffer::Buffer,
     area: ratatui::layout::Rect,
     y: u16,
 ) -> Vec<CellSpan> {
-    let mut spans: Vec<CellSpan> = Vec::new();
-    let mut prev_mergeable = false;
+    let mut row = RowSpans::default();
     let mut x = area.x;
     while x < area.right() {
         let cell = &grid[(x, y)];
         let style = cell_style(cell);
-        let sym = cell.symbol();
-        if sym == " " || sym.is_empty() {
-            let mut end = x + 1;
-            while end < area.right() {
-                let next = &grid[(end, y)];
-                let next_sym = next.symbol();
-                if (next_sym == " " || next_sym.is_empty()) && cell_style(next) == style {
-                    end += 1;
-                } else {
-                    break;
-                }
-            }
-            let count = end - x;
-            let sandwiched_same_style = end < area.right() && {
+        if is_blank(cell) {
+            let same = |cell: &ratatui::buffer::Cell| cell_style(cell) == style;
+            let end = (x + 1..area.right())
+                .find(|&x| !is_blank(&grid[(x, y)]) || !same(&grid[(x, y)]))
+                .unwrap_or(area.right());
+            let resumes = end < area.right() && {
                 let after = &grid[(end, y)];
-                let after_sym = after.symbol();
-                cell_style(after) == style && after_sym.chars().count() == 1 && after_sym != " "
+                same(after) && after.symbol().chars().count() == 1 && after.symbol() != " "
             };
-            if prev_mergeable && count <= 12 && sandwiched_same_style {
-                if let Some(prev) = spans.last_mut() {
-                    if prev.style == style
-                        && prev.text.len().saturating_add(usize::from(count))
-                            <= usize::from(u16::MAX)
-                    {
-                        for _ in 0..count {
-                            prev.text.push(' ');
-                        }
-                        prev.cell_width = prev.cell_width.saturating_add(count);
-                        x = end;
-                        continue;
-                    }
-                }
-            }
-            spans.push(CellSpan {
-                style,
-                cell_width: count,
-                text: String::new(),
-            });
-            prev_mergeable = false;
+            row.blank(style, end - x, resumes);
             x = end;
-            continue;
+        } else {
+            let max_w = usize::from(area.right() - x);
+            let symbol = cell.symbol();
+            let width = ratatui::text::Span::raw(symbol).width().clamp(1, max_w) as u16;
+            row.glyph(style, width, symbol);
+            x += width;
         }
-        let max_w = usize::from(area.right() - x);
-        let w = ratatui::text::Span::raw(sym).width().clamp(1, max_w) as u16;
-        let single_scalar = sym.chars().count() == 1;
-        if single_scalar && prev_mergeable {
-            if let Some(prev) = spans.last_mut() {
-                if prev.style == style
-                    && prev.text.len().saturating_add(sym.len()) <= usize::from(u16::MAX)
-                {
-                    prev.text.push_str(sym);
-                    prev.cell_width = prev.cell_width.saturating_add(w);
-                    x += w;
-                    continue;
-                }
-            }
-        }
-        let mut text = sym.to_owned();
-        if text.len() > usize::from(u16::MAX) {
-            let mut end = usize::from(u16::MAX);
-            while end > 0 && !text.is_char_boundary(end) {
-                end -= 1;
-            }
-            text.truncate(end);
-        }
-        spans.push(CellSpan {
-            style,
-            cell_width: w,
-            text,
-        });
-        prev_mergeable = single_scalar;
-        x += w;
     }
-    spans
+    row.spans
+}
+
+#[derive(Default)]
+struct RowSpans {
+    spans: Vec<CellSpan>,
+    /// The last span is text that more of the same style may join.
+    mergeable: bool,
+}
+
+impl RowSpans {
+    /// A run of blanks; `resumes` when single glyphs of the same style follow it.
+    fn blank(&mut self, style: StyleEntry, count: u16, resumes: bool) {
+        if count <= 12 && resumes && self.join(style, count, &" ".repeat(usize::from(count))) {
+            return;
+        }
+        self.spans.push(CellSpan {
+            style,
+            cell_width: count,
+            text: String::new(),
+        });
+        self.mergeable = false;
+    }
+
+    fn glyph(&mut self, style: StyleEntry, width: u16, symbol: &str) {
+        let single_scalar = symbol.chars().count() == 1;
+        if single_scalar && self.join(style, width, symbol) {
+            return;
+        }
+        let end = symbol.floor_char_boundary(usize::from(u16::MAX));
+        self.spans.push(CellSpan {
+            style,
+            cell_width: width,
+            text: symbol[..end].to_owned(),
+        });
+        self.mergeable = single_scalar;
+    }
+
+    /// Extend the last span when it takes text of this style and has room.
+    fn join(&mut self, style: StyleEntry, width: u16, text: &str) -> bool {
+        let Some(last) = self.spans.last_mut().filter(|last| {
+            self.mergeable
+                && last.style == style
+                && last.text.len().saturating_add(text.len()) <= usize::from(u16::MAX)
+        }) else {
+            return false;
+        };
+        last.text.push_str(text);
+        last.cell_width = last.cell_width.saturating_add(width);
+        true
+    }
 }
 
 /// Row runs retain every cell property without repeating the blank viewport.

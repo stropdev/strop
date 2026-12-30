@@ -135,22 +135,8 @@ pub(super) fn search(
             };
             let verified = if admits_origin(surface, Origin::Disk) {
                 disk::search_file(scope, matcher, &mut searcher, path, eager, send)
-            } else if let Some(rope) = buffer {
-                emit_rope(
-                    rope,
-                    path,
-                    &strop_core::workspace::ResourceLocation::local(scope.cwd.join(path)),
-                    scope.content,
-                    RowEvidence::default(),
-                    scope.tx,
-                    scope.cancel,
-                )
-                .map_err(|error| error.finish(scope.tx))
             } else {
-                Err(Outcome::failed(
-                    FailureKind::Protocol,
-                    "search source owner is unavailable",
-                ))
+                search_buffer(scope, path, buffer.copied())
             };
             match verified {
                 Ok(hit) => {
@@ -191,6 +177,44 @@ pub(super) fn search(
         (_, Err(error)) => Err(InventoryError::from(error).outcome("search")),
         _ => deliver(group.into_inner().pending),
     };
+    if let Err(outcome) = certify(scope, &scan, result, exhausted, &all.into_inner()) {
+        return outcome;
+    }
+    if !scan.finish(cache) {
+        return Outcome::Cancelled(CancelReason::Superseded);
+    }
+    Outcome::Success(())
+}
+
+/// The rows of a file the editor holds, from its text and not from the disk.
+fn search_buffer(
+    scope: &disk::Scope<'_>,
+    path: &Path,
+    text: Option<&ropey::Rope>,
+) -> Result<bool, Outcome<()>> {
+    let text = text.ok_or_else(|| {
+        Outcome::failed(FailureKind::Protocol, "search source owner is unavailable")
+    })?;
+    emit_rope(
+        text,
+        path,
+        &strop_core::workspace::ResourceLocation::local(scope.cwd.join(path)),
+        scope.content,
+        RowEvidence::default(),
+        scope.tx,
+        scope.cancel,
+    )
+    .map_err(|error| error.finish(scope.tx))
+}
+
+/// Whether every eligible path was verified, so the answer (or its emptiness) is complete.
+fn certify(
+    scope: &disk::Scope<'_>,
+    scan: &SearchScan,
+    result: Result<(), Outcome<()>>,
+    exhausted: bool,
+    paths: &[PathWork],
+) -> Result<(), Outcome<()>> {
     let terminal = match &result {
         Ok(()) => Terminal::Success,
         // The established row-cap contract is warning + successful terminal,
@@ -206,19 +230,14 @@ pub(super) fn search(
     };
     // All children and loose files use this single native traversal. Text
     // search has no independent semantic-child obligations.
-    let settlement = coverage::settle(query, None, exhausted, terminal, &all.into_inner());
+    let settlement = coverage::settle(query, None, exhausted, terminal, paths);
     if !coverage::workspace_complete(&query, &settlement, &[]) {
-        if let Err(outcome) = result {
-            return outcome;
-        }
+        result?;
         scope.tx.mark_partial();
-        return Outcome::failed(
+        return Err(Outcome::failed(
             FailureKind::Unavailable,
             "search enumeration was interrupted",
-        );
+        ));
     }
-    if !scan.finish(cache) {
-        return Outcome::Cancelled(CancelReason::Superseded);
-    }
-    Outcome::Success(())
+    Ok(())
 }

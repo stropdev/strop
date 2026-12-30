@@ -17,146 +17,35 @@ use strop_git::{
     WorkingTree,
 };
 
-use crate::git::exec::Run;
+use crate::cap::HostCaps;
+use crate::git::exec::Runner;
 use crate::git::repo::gutter_from_contents;
 use crate::git::{log, memory, remote, Repo};
 
 /// The Git service of a process with a local file system: libgit2 for the working
 /// tree, the `git` program for reads libgit2 does not do, an SSH channel for a remote
 /// repository.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct LocalGit;
-
-/// Capability-backed Git service wired from `#[tauten::startup]` (#1187, TAU-S050).
 #[derive(Debug, Clone)]
-pub struct CappedGit {
-    wall_clock: tauten::cap::WallClock,
-    subprocess: tauten::cap::Subprocess,
-}
+pub struct LocalGit(HostCaps);
 
-impl CappedGit {
-    pub const fn new(
-        wall_clock: tauten::cap::WallClock,
-        subprocess: tauten::cap::Subprocess,
-    ) -> Self {
-        Self {
-            wall_clock,
-            subprocess,
+impl LocalGit {
+    pub fn new(caps: HostCaps) -> Self {
+        Self(caps)
+    }
+
+    fn runner<'a>(&self, exec: &'a GitExec<'a>) -> Runner<'a> {
+        Runner {
+            exec,
+            clock: self.0.clock,
         }
     }
 
-    pub const fn wall_clock(&self) -> tauten::cap::WallClock {
-        self.wall_clock
-    }
-
-    pub fn subprocess(&self) -> &tauten::cap::Subprocess {
-        &self.subprocess
-    }
-}
-
-impl Git for CappedGit {
-    fn discover(&self, from: &Path) -> Option<Box<dyn Repository>> {
-        LocalGit.discover(from)
-    }
-
-    fn gutter(
-        &self,
-        rel: PathBuf,
-        head: Option<&str>,
-        index: Option<&str>,
-        text: &str,
-    ) -> Result<Gutter, GitError> {
-        LocalGit.gutter(rel, head, index, text)
-    }
-
-    fn blame_line(
-        &self,
-        exec: &GitExec<'_>,
-        cancel: &CancelToken,
-        rel: &Path,
-        line: usize,
-    ) -> Result<BlameCard, ReadError> {
-        LocalGit.blame_line(exec, cancel, rel, line)
-    }
-
-    fn blame_file(
-        &self,
-        exec: &GitExec<'_>,
-        cancel: &CancelToken,
-        rel: &Path,
-    ) -> Result<Vec<BlameLine>, ReadError> {
-        LocalGit.blame_file(exec, cancel, rel)
-    }
-
-    fn show_commit(
-        &self,
-        exec: &GitExec<'_>,
-        cancel: &CancelToken,
-        sha: &str,
-    ) -> Result<CommitDetail, ReadError> {
-        LocalGit.show_commit(exec, cancel, sha)
-    }
-
-    fn read_history(
-        &self,
-        read: &HistoryRead<'_>,
-        sink: &mut dyn FnMut(Vec<LogRow>),
-    ) -> Result<(), ReadError> {
-        LocalGit.read_history(read, sink)
-    }
-
-    fn run_porcelain(
-        &self,
-        exec: &GitExec<'_>,
-        argv: &[OsString],
-        deadline: Duration,
-        cancel: &CancelToken,
-    ) -> Result<GitRun, GitExecError> {
-        LocalGit.run_porcelain(exec, argv, deadline, cancel)
-    }
-
-    fn remote_discover(
-        &self,
-        endpoint: &RemoteEndpoint,
-        from: &Path,
-        host: &ExecHost,
-        cancel: &CancelToken,
-    ) -> Result<Option<PathBuf>, RemoteGitError> {
-        LocalGit.remote_discover(endpoint, from, host, cancel)
-    }
-
-    fn remote_context(
-        &self,
-        endpoint: &RemoteEndpoint,
-        workdir: &Path,
-        host: &ExecHost,
-        cancel: &CancelToken,
-    ) -> Result<GitContext, RemoteGitError> {
-        LocalGit.remote_context(endpoint, workdir, host, cancel)
-    }
-
-    fn remote_gutter(
-        &self,
-        repo: RemoteRepo<'_>,
-        head_sha: Option<&str>,
-        rel: &Path,
-        text: &str,
-        host: &ExecHost,
-        cancel: &CancelToken,
-    ) -> Result<RemoteGutter, RemoteGitError> {
-        LocalGit.remote_gutter(repo, head_sha, rel, text, host, cancel)
-    }
-
-    fn remote_commit_file_diff(
-        &self,
-        endpoint: &RemoteEndpoint,
-        workdir: &Path,
-        sha: &str,
-        rel: &Path,
-        host: &ExecHost,
-        cancel: &CancelToken,
-    ) -> Result<FileDiff, RemoteGitError> {
-        LocalGit.remote_commit_file_diff(endpoint, workdir, sha, rel, host, cancel)
+    fn link<'a>(&self, host: &'a ExecHost, cancel: &'a CancelToken) -> remote::Link<'a> {
+        remote::Link {
+            host,
+            cancel,
+            clock: self.0.clock,
+        }
     }
 }
 
@@ -236,7 +125,7 @@ impl Repository for Repo {
 
 impl Git for LocalGit {
     fn discover(&self, from: &Path) -> Option<Box<dyn Repository>> {
-        Repo::discover(from).map(|repo| Box::new(repo) as Box<dyn Repository>)
+        Repo::discover(from, &self.0).map(|repo| Box::new(repo) as Box<dyn Repository>)
     }
 
     fn gutter(
@@ -262,7 +151,7 @@ impl Git for LocalGit {
         rel: &Path,
         line: usize,
     ) -> Result<BlameCard, ReadError> {
-        memory::blame_line(exec, cancel, rel, line)
+        memory::blame_line(self.runner(exec), self.0.wall_clock, cancel, rel, line)
     }
 
     fn blame_file(
@@ -271,7 +160,7 @@ impl Git for LocalGit {
         cancel: &CancelToken,
         rel: &Path,
     ) -> Result<Vec<BlameLine>, ReadError> {
-        memory::blame_file(exec, cancel, rel)
+        memory::blame_file(self.runner(exec), self.0.wall_clock, cancel, rel)
     }
 
     fn show_commit(
@@ -280,7 +169,7 @@ impl Git for LocalGit {
         cancel: &CancelToken,
         sha: &str,
     ) -> Result<CommitDetail, ReadError> {
-        memory::show_commit(exec, cancel, sha)
+        memory::show_commit(self.runner(exec), cancel, sha)
     }
 
     fn read_history(
@@ -288,7 +177,7 @@ impl Git for LocalGit {
         read: &HistoryRead<'_>,
         sink: &mut dyn FnMut(Vec<LogRow>),
     ) -> Result<(), ReadError> {
-        log::read_history(read, sink)
+        log::read_history(read, self.0.clock, sink)
     }
 
     fn run_porcelain(
@@ -298,7 +187,7 @@ impl Git for LocalGit {
         deadline: Duration,
         cancel: &CancelToken,
     ) -> Result<GitRun, GitExecError> {
-        Run::run_porcelain(exec, argv, deadline, cancel)
+        self.runner(exec).run_porcelain(argv, deadline, cancel)
     }
 
     fn remote_discover(
@@ -308,7 +197,7 @@ impl Git for LocalGit {
         host: &ExecHost,
         cancel: &CancelToken,
     ) -> Result<Option<PathBuf>, RemoteGitError> {
-        remote::discover(endpoint, from, host, cancel)
+        remote::discover(endpoint, from, self.link(host, cancel))
     }
 
     fn remote_context(
@@ -318,7 +207,7 @@ impl Git for LocalGit {
         host: &ExecHost,
         cancel: &CancelToken,
     ) -> Result<GitContext, RemoteGitError> {
-        remote::context(endpoint, workdir, host, cancel)
+        remote::context(endpoint, workdir, self.link(host, cancel))
     }
 
     fn remote_gutter(
@@ -336,8 +225,7 @@ impl Git for LocalGit {
             head_sha,
             rel,
             text,
-            host,
-            cancel,
+            self.link(host, cancel),
         )
     }
 
@@ -350,6 +238,6 @@ impl Git for LocalGit {
         host: &ExecHost,
         cancel: &CancelToken,
     ) -> Result<FileDiff, RemoteGitError> {
-        remote::commit_file_diff(endpoint, workdir, sha, rel, host, cancel)
+        remote::commit_file_diff(endpoint, workdir, sha, rel, self.link(host, cancel))
     }
 }

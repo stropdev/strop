@@ -75,6 +75,58 @@ pub(crate) fn run_files(
     Outcome::Success(())
 }
 
+/// One row per declaration, in path order and then declaration order in the file.
+fn emit_symbols(
+    index: &symbols::SymbolIndex,
+    root: &strop_core::workspace::ResourceLocation,
+    tx: &StreamSender,
+    cancel: &CancelToken,
+) -> Result<(), Outcome<()>> {
+    let mut batch = Vec::with_capacity(512);
+    let mut first = true;
+    let mut entries: Vec<_> = index.iter().collect();
+    entries.sort_by_key(|(path, _)| *path);
+    for (relative, declarations) in entries {
+        let shown = display_path(relative);
+        let shared: std::sync::Arc<str> = shown.as_ref().into();
+        for declaration in declarations {
+            if cancel.is_cancelled() || !tx.inventory_current() {
+                return Err(Outcome::Cancelled(CancelReason::OwnerClosed));
+            }
+            // An impl block declares nothing new: like rust-analyzer's
+            // workspace/symbol, the list is what it declares. It still
+            // answers `kind:impl` for a line inside it (0107).
+            if declaration.kind == strop_core::symbol_kind::SymbolKind::Impl {
+                continue;
+            }
+            let (row, column) = declaration.selection[0];
+            batch.push(Item::symbol(SymbolRow {
+                name: &declaration.name,
+                container: None,
+                detail: format_args!("{shown} · :{}", row as usize + 1),
+                kind: declaration.kind,
+                path: Some(shared.clone()),
+                payload: Payload::Symbol {
+                    location: strop_core::workspace::ResourceLocation {
+                        filesystem: root.filesystem.clone(),
+                        path: root.path.join(relative),
+                    },
+                    line: strop_core::id::LineIndex::new(row as usize),
+                    column: strop_picker::SymbolColumn::Byte(strop_core::id::ByteColumn::new(
+                        column as usize,
+                    )),
+                },
+            }));
+            if batch.len() >= if first { 32 } else { 512 } {
+                tx.batch(std::mem::take(&mut batch), cancel)
+                    .map_err(|error| error.finish(tx))?;
+                first = false;
+            }
+        }
+    }
+    tx.batch(batch, cancel).map_err(|error| error.finish(tx))
+}
+
 /// Every declaration in the opened scope (0063 §2), syntax-fallback
 /// tier: one walk through the shared selection authority, one bounded
 /// symbol index, one row per declaration. Coverage is honest — the
@@ -152,52 +204,8 @@ pub(crate) fn run_workspace_symbols(
     }
     let _ = tx.control(PickerMsg::ScopeProjects(warm));
     let root = strop_core::workspace::ResourceLocation::local(cwd);
-    let mut batch = Vec::with_capacity(512);
-    let mut first = true;
-    // Deterministic rows: path order, then declaration order in file.
-    let mut entries: Vec<_> = index.iter().collect();
-    entries.sort_by_key(|(path, _)| *path);
-    for (relative, declarations) in entries {
-        let shown = display_path(relative);
-        let shared: std::sync::Arc<str> = shown.as_ref().into();
-        for declaration in declarations {
-            if cancelled() {
-                return Outcome::Cancelled(CancelReason::OwnerClosed);
-            }
-            // An impl block declares nothing new: like rust-analyzer's
-            // workspace/symbol, the list is what it declares. It still
-            // answers `kind:impl` for a line inside it (0107).
-            if declaration.kind == strop_core::symbol_kind::SymbolKind::Impl {
-                continue;
-            }
-            let (row, column) = declaration.selection[0];
-            batch.push(Item::symbol(SymbolRow {
-                name: &declaration.name,
-                container: None,
-                detail: format_args!("{shown} · :{}", row as usize + 1),
-                kind: declaration.kind,
-                path: Some(shared.clone()),
-                payload: Payload::Symbol {
-                    location: strop_core::workspace::ResourceLocation {
-                        filesystem: root.filesystem.clone(),
-                        path: root.path.join(relative),
-                    },
-                    line: strop_core::id::LineIndex::new(row as usize),
-                    column: strop_picker::SymbolColumn::Byte(strop_core::id::ByteColumn::new(
-                        column as usize,
-                    )),
-                },
-            }));
-            if batch.len() >= if first { 32 } else { 512 } {
-                if let Err(error) = tx.batch(std::mem::take(&mut batch), &cancel) {
-                    return error.finish(&tx);
-                }
-                first = false;
-            }
-        }
-    }
-    if let Err(error) = tx.batch(batch, &cancel) {
-        return error.finish(&tx);
+    if let Err(outcome) = emit_symbols(&index, &root, &tx, &cancel) {
+        return outcome;
     }
     if index.coverage_gap() {
         tx.mark_partial();
@@ -219,7 +227,8 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("x.rs"), "").unwrap();
         let (tx, rx) = channel();
-        let worker = crate::picker::worker::SourceWorker::new().unwrap();
+        let worker =
+            crate::picker::worker::SourceWorker::new(crate::cap::mint_host_caps().clock).unwrap();
         let _request = worker.files(
             dir.clone(),
             std::sync::Arc::new(strop_picker::query::SearchQuery::default()),
@@ -275,7 +284,8 @@ mod tests {
         )
         .unwrap();
         let (tx, rx) = channel();
-        let worker = crate::picker::worker::SourceWorker::new().unwrap();
+        let worker =
+            crate::picker::worker::SourceWorker::new(crate::cap::mint_host_caps().clock).unwrap();
         let _request = worker.workspace_symbols(
             dir.path().to_path_buf(),
             std::sync::Arc::new(strop_picker::query::SearchQuery::default()),
@@ -345,7 +355,9 @@ mod tests {
         .unwrap();
         let run = |input: &str| -> Vec<strop_picker::Item> {
             let (tx, rx) = channel();
-            let worker = crate::picker::worker::SourceWorker::new().unwrap();
+            let worker =
+                crate::picker::worker::SourceWorker::new(crate::cap::mint_host_caps().clock)
+                    .unwrap();
             let _request = worker.workspace_symbols(
                 dir.path().to_path_buf(),
                 std::sync::Arc::new(crate::picker::testing::parse_search(input)),

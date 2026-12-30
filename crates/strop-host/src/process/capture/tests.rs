@@ -25,7 +25,12 @@ fn run_capture(
             strop_core::shutdown::send_or_shutdown(&tx, outcome);
         },
         move |token| {
-            strop_core::worker::Outcome::Success(capture_with(&mut sh(script), &token, &policy))
+            strop_core::worker::Outcome::Success(capture_with(
+                &mut sh(script),
+                &token,
+                &policy,
+                crate::cap::mint_host_caps().clock,
+            ))
         },
     );
     match rx
@@ -122,10 +127,16 @@ where
         move |token| {
             let mut seen = Vec::new();
             let mut consume = consume;
-            let result = stream_with(&mut sh(script), &token, &policy, |chunk| {
-                seen.extend_from_slice(chunk);
-                consume(chunk)
-            });
+            let result = stream_with(
+                &mut sh(script),
+                &token,
+                &policy,
+                crate::cap::mint_host_caps().clock,
+                |chunk| {
+                    seen.extend_from_slice(chunk);
+                    consume(chunk)
+                },
+            );
             strop_core::worker::Outcome::Success(result.map(|output| (output, seen)))
         },
     );
@@ -223,6 +234,7 @@ fn the_default_bounds_are_64_kib_and_30_seconds() {
     let output = capture(
         &mut sh("head -c 100000 /dev/zero; head -c 70000 /dev/zero >&2"),
         &token,
+        crate::cap::mint_host_caps().clock,
     )
     .map_err(|failure| failure.message)
     .unwrap();
@@ -327,6 +339,7 @@ fn a_missing_program_is_a_spawn_error_for_both_runners() {
         &mut Command::new("/nonexistent/strop-test-program"),
         &token,
         &CapturePolicy::default(),
+        crate::cap::mint_host_caps().clock,
     );
     assert!(matches!(result, Err(CaptureError::Spawn(_))));
     let result = stream_with(
@@ -338,6 +351,7 @@ fn a_missing_program_is_a_spawn_error_for_both_runners() {
             deadline: Duration::from_secs(5),
             hold_stdin: false,
         },
+        crate::cap::mint_host_caps().clock,
         |_| Ok::<(), ()>(()),
     );
     assert!(matches!(result, Err(StreamError::Spawn(_))));
@@ -383,6 +397,7 @@ fn a_streamed_child_that_closes_its_pipes_early_is_still_waited_for() {
             deadline: Duration::from_secs(10),
             hold_stdin: false,
         },
+        crate::cap::mint_host_caps().clock,
         |chunk| {
             seen.extend_from_slice(chunk);
             Ok::<(), ()>(())

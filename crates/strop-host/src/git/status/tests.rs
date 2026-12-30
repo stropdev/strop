@@ -24,7 +24,7 @@ fn fixture() -> (tempfile::TempDir, Repo) {
     std::fs::write(root.join("b.rs"), "one\ntwo\n").unwrap();
     git(root, &["add", "."]);
     git(root, &["commit", "-qm", "init"]);
-    let repo = Repo::discover(root).unwrap();
+    let repo = Repo::discover(root, &crate::cap::mint_host_caps()).unwrap();
     (dir, repo)
 }
 
@@ -89,7 +89,7 @@ fn unborn_head_names_the_branch_it_will_create() {
     let dir = tempfile::tempdir().unwrap();
     git(dir.path(), &["init", "-q", "-b", "trunk"]);
     std::fs::write(dir.path().join("f"), "x\n").unwrap();
-    let repo = Repo::discover(dir.path()).unwrap();
+    let repo = Repo::discover(dir.path(), &crate::cap::mint_host_caps()).unwrap();
     let tree = repo.status().unwrap();
     assert_eq!(tree.head.as_deref(), Some("trunk"));
     assert_eq!(rows(&tree), vec![(Section::Untracked, '?', "f".into())]);

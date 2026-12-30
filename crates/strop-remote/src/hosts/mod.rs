@@ -219,92 +219,101 @@ fn parse_config(walk: &mut Walk, path: &Path, depth: usize) {
 /// resolving the final configuration remains `ssh -G`'s job at open
 /// time, never enumeration's.
 fn parse_config_text(walk: &mut Walk, text: &str, source: &Path, depth: usize) {
-    let mut global_user: Option<String> = None;
-    let mut global_port: Option<NonZeroU16> = None;
-    let mut in_block = false;
-    let mut open_block: Vec<usize> = Vec::new();
-    let mut file_candidates: Vec<usize> = Vec::new();
-
+    let mut file = ConfigFile::default();
     for line in text.lines() {
         let tokens = tokenize(line);
         let Some(keyword) = tokens.first().map(|token| token.to_ascii_lowercase()) else {
             continue;
         };
-        match keyword.as_str() {
-            "host" => {
-                in_block = true;
-                open_block.clear();
-                for pattern in &tokens[1..] {
-                    // Patterns and negations are match rules, not names
-                    // a user can type; literal aliases only.
-                    if pattern.contains(['*', '?', '!']) {
-                        continue;
-                    }
-                    let candidate =
-                        HostCandidate::new(pattern.clone(), None, None, CandidateOrigin::Config);
-                    if let Some(index) = admit(walk, candidate, Some(source)) {
-                        open_block.push(index);
-                        file_candidates.push(index);
-                    }
-                }
+        match (keyword.as_str(), tokens.get(1)) {
+            ("host", _) => file.host(walk, &tokens[1..], source),
+            ("match", _) => {
+                file.in_block = true;
+                file.open_block.clear();
             }
-            "match" => {
-                in_block = true;
-                open_block.clear();
-            }
-            "user" => {
-                let Some(value) = tokens.get(1) else {
-                    continue;
-                };
-                if let Err(error) = RemoteEndpoint::parse(&format!("ssh://{value}@example")) {
-                    walk.reject(value, Some(source), error.to_string());
-                    continue;
-                }
-                if !in_block {
-                    global_user.get_or_insert_with(|| value.clone());
-                } else {
-                    for &index in &open_block {
-                        walk.candidates[index].set_user_if_unset(value);
-                    }
-                }
-            }
-            "port" => {
-                let Some(value) = tokens.get(1) else {
-                    continue;
-                };
-                let Some(port) = parse_port(value) else {
-                    walk.note(format!("port {value}: not a port; ignored"));
-                    continue;
-                };
-                if !in_block {
-                    global_port.get_or_insert(port);
-                } else {
-                    for &index in &open_block {
-                        walk.candidates[index].set_port_if_unset(port);
-                    }
-                }
-            }
-            "include" => {
+            ("user", Some(value)) => file.user(walk, value, source),
+            ("port", Some(value)) => file.port(walk, value),
+            ("include", _) => {
                 for argument in &tokens[1..] {
                     for path in expand_include(walk, argument) {
                         parse_config(walk, &path, depth + 1);
                     }
                 }
-                open_block.clear();
+                file.open_block.clear();
             }
             _ => {}
         }
     }
+    file.apply_defaults(walk);
+}
 
-    // File-level defaults qualify this file's candidates that lack a
-    // block-level value.
-    for index in file_candidates {
-        let candidate = &mut walk.candidates[index];
-        if let Some(user) = &global_user {
-            candidate.set_user_if_unset(user);
+/// One file's block context. Candidates are indices into the walk's list.
+#[derive(Default)]
+struct ConfigFile {
+    /// The defaults before the first `Host`/`Match`.
+    user: Option<String>,
+    port: Option<NonZeroU16>,
+    in_block: bool,
+    open_block: Vec<usize>,
+    candidates: Vec<usize>,
+}
+
+impl ConfigFile {
+    fn host(&mut self, walk: &mut Walk, patterns: &[String], source: &Path) {
+        self.in_block = true;
+        self.open_block.clear();
+        for pattern in patterns {
+            // Patterns and negations are match rules, not names
+            // a user can type; literal aliases only.
+            if pattern.contains(['*', '?', '!']) {
+                continue;
+            }
+            let candidate =
+                HostCandidate::new(pattern.clone(), None, None, CandidateOrigin::Config);
+            if let Some(index) = admit(walk, candidate, Some(source)) {
+                self.open_block.push(index);
+                self.candidates.push(index);
+            }
         }
-        if let Some(port) = global_port {
-            candidate.set_port_if_unset(port);
+    }
+
+    fn user(&mut self, walk: &mut Walk, value: &str, source: &Path) {
+        if let Err(error) = RemoteEndpoint::parse(&format!("ssh://{value}@example")) {
+            walk.reject(value, Some(source), error.to_string());
+            return;
+        }
+        if !self.in_block {
+            self.user.get_or_insert_with(|| value.to_owned());
+        }
+        for &index in &self.open_block {
+            walk.candidates[index].set_user_if_unset(value);
+        }
+    }
+
+    fn port(&mut self, walk: &mut Walk, value: &str) {
+        let Some(port) = parse_port(value) else {
+            walk.note(format!("port {value}: not a port; ignored"));
+            return;
+        };
+        if !self.in_block {
+            self.port.get_or_insert(port);
+        }
+        for &index in &self.open_block {
+            walk.candidates[index].set_port_if_unset(port);
+        }
+    }
+
+    /// File-level defaults qualify this file's candidates that lack a
+    /// block-level value.
+    fn apply_defaults(self, walk: &mut Walk) {
+        for index in self.candidates {
+            let candidate = &mut walk.candidates[index];
+            if let Some(user) = &self.user {
+                candidate.set_user_if_unset(user);
+            }
+            if let Some(port) = self.port {
+                candidate.set_port_if_unset(port);
+            }
         }
     }
 }

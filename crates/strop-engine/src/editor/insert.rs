@@ -10,6 +10,22 @@ use strop_core::frontend_input::Key;
 pub(crate) mod keys;
 pub(crate) mod replay;
 
+/// The structural indentation this key asks for, if any.
+fn structural_trigger(
+    editor: &Editor,
+    key: Key,
+) -> Option<crate::world::structural_indent::Trigger> {
+    use crate::world::structural_indent::Trigger;
+    match key {
+        Key::Enter => Some(Trigger::Enter),
+        Key::Char(character @ ('}' | ']' | ')')) if editor.closer_needs_alignment() => {
+            strop_syntax::DelimiterKind::closing(character).map(Trigger::Closer)
+        }
+        Key::Char(':') if editor.label_needs_alignment() => Some(Trigger::Label),
+        _ => None,
+    }
+}
+
 impl Editor {
     /// The buffer's line-ending for NEW lines: the first line's break
     /// decides (vim's fileformat rule on one buffer) — `\r\n` when
@@ -143,18 +159,7 @@ impl Editor {
         }
         // Structural changes are planned against one revision before any
         // cursor mutates. A deferred request retains the same ordered input.
-        let trigger = match key {
-            Key::Enter => Some(crate::world::structural_indent::Trigger::Enter),
-            Key::Char(character @ ('}' | ']' | ')')) if self.closer_needs_alignment() => {
-                strop_syntax::DelimiterKind::closing(character)
-                    .map(crate::world::structural_indent::Trigger::Closer)
-            }
-            Key::Char(':') if self.label_needs_alignment() => {
-                Some(crate::world::structural_indent::Trigger::Label)
-            }
-            _ => None,
-        };
-        if let Some(trigger) = trigger {
+        if let Some(trigger) = structural_trigger(self, key) {
             return self.insert_structural(key, trigger);
         }
         if matches!(
@@ -194,172 +199,15 @@ impl Editor {
             Key::Char(c) if self.editing.insert_session.insert_keys.replaced.is_some() => {
                 crate::editor::insert::keys::replace_typed(self, c)
             }
-            Key::Esc => {
-                let count = std::mem::replace(&mut self.editing.insert_session.insert_count, 1);
-                if count > 1 {
-                    let keys = self.editing.insert_session.insert_replay.clone().unwrap_or_default();
-                    let open = self.editing.insert_session.insert_open.is_some();
-                    for _ in 1..count {
-                        if open {
-                            self.replay_insert_key(Key::Enter);
-                        }
-                        for step in &keys {
-                            self.replay_insert_step(step.clone());
-                        }
-                    }
-                    self.replay_insert_key(Key::Esc);
-                    return;
-                }
-                self.editing.insert_session.last_insert_replay = self.editing.insert_session.insert_replay.take().unwrap_or_default();
-                self.world.mode = Mode::Normal;
-                self.editing.insert_session.insert_keys.replaced = None;
-                self.editing.insert_session.insert_keys.origin = None;
-                self.apply_pending_diagnostics();
-                self.set_head(self.head().saturating_sub(1));
-                let extras: Vec<strop_core::selection::Selection> = self
-                    .extra_selections()
-                    .iter()
-                    .map(|s| s.with_head(s.head.saturating_sub(1)))
-                    .collect();
-                self.sels_mut().set_extra_selections(extras);
-                if let Some(rec) = self.editing.insert_session.recording_insert.take() {
-                    if self.editing.insert_session.block_insert_state.is_some() {
-                        self.block_replicate(&rec);
-                    }
-                    self.editing.repeat.dot.insert = Some(rec);
-                } else {
-                    self.editing.insert_session.insert_open = None;
-                }
-                self.clamp_cursor();
-                self.merge_cursors();
-                // the insert session is one undo unit
-                if let Some(step) = self.editing.insert_session.insert_keys.step.take() {
-                    self.close_step(step);
-                }
+            Key::Esc => keys::leave_insert(self),
+            Key::Backspace => keys::delete_backward(self),
+            Key::Enter => {
+                self.insert_structural(key, crate::world::structural_indent::Trigger::Enter)
             }
-            Key::Backspace => {
-                // cascade: every cursor deletes one char back, bottom-up
-                // so positions never shift mid-batch (0013 §3)
-                let mut positions = self.all_cursors();
-                positions.sort_unstable();
-                positions.dedup();
-                positions.retain(|&p| p > 0); // cursors at 0 can't delete
-                let edits: Vec<_> = positions
-                    .iter()
-                    .map(|&pos| {
-                        let start = if self.buf().byte_at(pos - 1) == Some(b'\n')
-                            && pos > 1
-                            && self.buf().byte_at(pos - 2) == Some(b'\r')
-                        {
-                            pos - 2
-                        } else {
-                            self.buf().clamp_boundary(pos - 1)
-                        };
-                        crate::world::structural_indent::Edit {
-                            cursor: strop_core::id::ByteOffset::new(pos),
-                            start: strop_core::id::ByteOffset::new(start),
-                            end: strop_core::id::ByteOffset::new(pos),
-                            text: String::new(),
-                            landing: 0,
-                        }
-                    })
-                    .collect();
-                let removed_chars = edits
-                    .iter()
-                    .find(|edit| edit.cursor.get() == self.head())
-                    .map_or(0, |edit| {
-                        self.buf()
-                            .text()
-                            .byte_slice(edit.start.get()..edit.end.get())
-                            .len_chars()
-                    });
-                if !edits.is_empty() {
-                    self.apply_indentation(&edits);
-                    if let Some(rec) = &mut self.editing.insert_session.recording_insert {
-                        for _ in 0..removed_chars {
-                            rec.pop();
-                        }
-                    }
-                }
+            Key::Home | Key::End | Key::Left | Key::Right | Key::Up | Key::Down => {
+                keys::move_caret(self, key)
             }
-            Key::Enter => self.insert_structural(key, crate::world::structural_indent::Trigger::Enter),
-            // vim's <Home>/<End>: the line's start and end; like an
-            // arrow, the moved caret starts a new insert
-            Key::Home => {
-                self.editing.insert_session.insert_keys.origin = None;
-                let start = self.buf().line_start(self.buf().line_of(self.head()));
-                self.set_head(start);
-            }
-            Key::End => {
-                self.editing.insert_session.insert_keys.origin = None;
-                let end = self.buf().line_end(self.buf().line_of(self.head()));
-                self.set_head(end);
-            }
-            // vim's <Del>: the character under each cursor (at a line's
-            // end, the line break: the next line joins)
-            Key::Delete => {
-                let mut positions = self.all_cursors();
-                positions.sort_unstable();
-                positions.dedup();
-                let len = self.buf().len_bytes();
-                let edits: Vec<_> = positions
-                    .iter()
-                    .filter(|&&pos| pos < len)
-                    .map(|&pos| {
-                        let end = if self.buf().byte_at(pos) == Some(b'\r')
-                            && self.buf().byte_at(pos + 1) == Some(b'\n')
-                        {
-                            pos + 2
-                        } else {
-                            self.buf().ceil_boundary(pos + 1)
-                        };
-                        crate::world::structural_indent::Edit {
-                            cursor: strop_core::id::ByteOffset::new(pos),
-                            start: strop_core::id::ByteOffset::new(pos),
-                            end: strop_core::id::ByteOffset::new(end),
-                            text: String::new(),
-                            landing: 0,
-                        }
-                    })
-                    .collect();
-                if !edits.is_empty() {
-                    self.apply_indentation(&edits);
-                }
-            }
-            // arrows move in insert too (vim) — char-boundary honest. A
-            // moved caret starts a new insert where it lands (vim's
-            // start_arrow): the next key records a fresh origin.
-            Key::Left => {
-                self.editing.insert_session.insert_keys.origin = None;
-                let start = self.buf().line_start(self.buf().line_of(self.head()));
-                if self.head() > start {
-                    self.set_head(self.buf().clamp_boundary(self.head() - 1));
-                }
-            }
-            Key::Right => {
-                self.editing.insert_session.insert_keys.origin = None;
-                let end = self.buf().line_end(self.buf().line_of(self.head()));
-                if self.head() < end {
-                    self.set_head(self.buf().ceil_boundary(self.head() + 1));
-                }
-            }
-            Key::Up | Key::Down => {
-                self.editing.insert_session.insert_keys.origin = None;
-                let line = self.buf().line_of(self.head());
-                let target = if key == Key::Up {
-                    line.saturating_sub(1)
-                } else {
-                    (line + 1).min(self.buf().len_lines().saturating_sub(1))
-                };
-                let col = self
-                    .buf()
-                    .col_of(self.head())
-                    .min(self.buf().line_end(target) - self.buf().line_start(target));
-                self.set_head(
-                    self.buf()
-                        .clamp_boundary(self.buf().line_start(target) + col),
-                );
-            }
+            Key::Delete => keys::delete_forward(self),
             Key::CtrlR => self.editing.insert_session.insert_keys.register = true,
             Key::CtrlF
             | Key::CtrlB
@@ -376,30 +224,14 @@ impl Editor {
             | Key::Backtab
             // only a picker binds an Alt chord; none reaches a document
             | Key::Alt(_) => {}
+            // vim: Tab inserts the indent unit — a tab or the document's
+            // spaces (config indent_style; detection may have resolved
+            // this buffer's own).
             Key::Tab => {
-                // vim: Tab inserts the indent unit — a tab or the
-                // document's spaces (config indent_style; detection may
-                // have resolved this buffer's own).
                 let unit = self.cur_indent().units(1);
-                let mut positions = self.all_cursors();
-                positions.sort_unstable();
-                positions.dedup();
-                self.mirror_insert(&positions, &unit);
-                if let Some(rec) = &mut self.editing.insert_session.recording_insert {
-                    rec.push_str(&unit);
-                }
+                keys::type_text(self, &unit);
             }
-            Key::Char(c) => {
-                let mut tmp = [0u8; 4];
-                let encoded = c.encode_utf8(&mut tmp);
-                let mut positions = self.all_cursors();
-                positions.sort_unstable();
-                positions.dedup(); // stacked cursors edit once
-                self.mirror_insert(&positions, encoded);
-                if let Some(rec) = &mut self.editing.insert_session.recording_insert {
-                    rec.push(c);
-                }
-            }
+            Key::Char(c) => keys::type_text(self, c.encode_utf8(&mut [0u8; 4])),
         }
     }
 

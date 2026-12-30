@@ -349,55 +349,17 @@ impl Editor {
     }
 }
 
+type Groups = BTreeMap<PathBuf, Vec<ReplacementHit>>;
+
+fn superseded() -> Outcome<PreparedReview> {
+    Outcome::Cancelled(CancelReason::Superseded)
+}
+
 fn prepare(input: Input, cancel: &worker::CancelToken) -> Outcome<PreparedReview> {
-    let mut groups: BTreeMap<PathBuf, Vec<ReplacementHit>> = BTreeMap::new();
-    let mut excluded = 0;
-    for (index, item) in input.catalog.iter().enumerate() {
-        if index % 128 == 0 && cancel.is_cancelled() {
-            return Outcome::Cancelled(CancelReason::Superseded);
-        }
-        if input.workset.is_excluded(&item.payload) {
-            excluded += 1;
-            continue;
-        }
-        if let strop_picker::Payload::Grep {
-            location,
-            line,
-            col,
-            match_len,
-            line_text,
-        } = &item.payload
-        {
-            // 0063 §4: only spans matching the single target are
-            // replaceable — a prefilter span of any other atom (or a
-            // stale provider span) is foreign and never edited.
-            if let Some(target) = &input.target {
-                let (start, end) = strop_picker::replace_span(line_text, *col, *match_len);
-                if !target.is_match(&line_text[start..end]) {
-                    continue;
-                }
-            }
-            if location.filesystem != strop_core::workspace::Filesystem::Local
-                || input.scope.root.filesystem != strop_core::workspace::Filesystem::Local
-                || !location.path.is_absolute()
-                || !location.path.starts_with(&input.scope.root.path)
-            {
-                return Outcome::failed(
-                    worker::FailureKind::Unavailable,
-                    "replacement source is outside its local review scope",
-                );
-            }
-            groups
-                .entry(location.path.clone())
-                .or_default()
-                .push(ReplacementHit {
-                    line: *line,
-                    col: *col,
-                    match_len: *match_len,
-                    text: line_text.clone(),
-                });
-        }
-    }
+    let (groups, excluded) = match group_hits(&input, cancel) {
+        Ok(grouped) => grouped,
+        Err(outcome) => return outcome,
+    };
     let mut lookup = HashMap::new();
     for (index, snapshot) in input.snapshots.iter().enumerate() {
         lookup.insert(snapshot.path.clone(), index);
@@ -407,10 +369,10 @@ fn prepare(input: Input, cancel: &worker::CancelToken) -> Outcome<PreparedReview
     }
     // Canonical aliases name one edit target, never two sequential applications
     // against the same base. Exact duplicate hits are removed below.
-    let mut sources: BTreeMap<PathBuf, Vec<ReplacementHit>> = BTreeMap::new();
+    let mut sources = Groups::new();
     for (path, hits) in groups {
         if cancel.is_cancelled() {
-            return Outcome::Cancelled(CancelReason::Superseded);
+            return superseded();
         }
         let identity = lookup
             .get(&path)
@@ -427,72 +389,21 @@ fn prepare(input: Input, cancel: &worker::CancelToken) -> Outcome<PreparedReview
     };
     for (path, mut hits) in sources {
         if cancel.is_cancelled() {
-            return Outcome::Cancelled(CancelReason::Superseded);
+            return superseded();
         }
         let location = ResourceLocation::local(path.clone());
-        let snapshot = lookup.get(&path).copied().or_else(|| {
-            input
-                .local
-                .canonicalize(&path)
-                .ok()
-                .and_then(|path| lookup.get(&path).copied())
-        });
-        let (buffer, source) = if let Some(index) = snapshot {
-            let snapshot = &input.snapshots[index];
-            if snapshot.readonly {
-                result
-                    .refused
-                    .push((location, "buffer is read-only".into()));
+        let (buffer, source) = match load_source(&input, &lookup, &path) {
+            Ok(loaded) => loaded,
+            Err(refusal) => {
+                result.refused.push((location, refusal));
                 continue;
-            }
-            (
-                Buffer::from_snapshot(snapshot.text.clone()),
-                Source::Existing {
-                    document: snapshot.document,
-                    revision: snapshot.revision,
-                },
-            )
-        } else {
-            match crate::editor::io::open_scoped_file(
-                &input.local,
-                path.clone(),
-                input.scope.root.clone(),
-            ) {
-                Ok(buffer) => {
-                    let canonical = buffer
-                        .file_identity()
-                        .map_or_else(|| path.clone(), ToOwned::to_owned);
-                    let snapshot = Buffer::from_snapshot(buffer.text().clone());
-                    (
-                        snapshot,
-                        Source::Loaded(Box::new(Opened {
-                            document: Document::new(buffer),
-                            canonical: FileTarget::Local(canonical),
-                        })),
-                    )
-                }
-                Err(error) => {
-                    result.refused.push((location, error.to_string()));
-                    continue;
-                }
             }
         };
         hits.sort_unstable_by_key(|hit| (hit.line, hit.col, hit.match_len));
         hits.dedup();
-        let mut edits = Vec::new();
-        let mut stale = 0;
-        for (index, hit) in hits.iter().enumerate() {
-            if index % 128 == 0 && cancel.is_cancelled() {
-                return Outcome::Cancelled(CancelReason::Superseded);
-            }
-            let (start, end) = strop_picker::replace_span(&hit.text, hit.col, hit.match_len);
-            let placed =
-                checked_hit_range(buffer.text(), hit).zip(replacer.text(&hit.text[start..end]));
-            match placed {
-                Some((range, text)) => edits.push(Replacement::new(range, text)),
-                None => stale += 1,
-            }
-        }
+        let Some((edits, stale)) = hit_edits(&buffer, &replacer, &hits, cancel) else {
+            return superseded();
+        };
         if stale > 0 {
             result.refused.push((
                 location.clone(),
@@ -524,8 +435,137 @@ fn prepare(input: Input, cancel: &worker::CancelToken) -> Outcome<PreparedReview
         }
     }
     if cancel.is_cancelled() {
-        Outcome::Cancelled(CancelReason::Superseded)
+        superseded()
     } else {
         Outcome::Success(result)
     }
+}
+
+/// The included, replaceable hits of the dataset by path, and how many the
+/// user excluded. The error is the job's outcome.
+fn group_hits(
+    input: &Input,
+    cancel: &worker::CancelToken,
+) -> Result<(Groups, usize), Outcome<PreparedReview>> {
+    let mut groups = Groups::new();
+    let mut excluded = 0;
+    for (index, item) in input.catalog.iter().enumerate() {
+        if index % 128 == 0 && cancel.is_cancelled() {
+            return Err(superseded());
+        }
+        if input.workset.is_excluded(&item.payload) {
+            excluded += 1;
+            continue;
+        }
+        let strop_picker::Payload::Grep {
+            location,
+            line,
+            col,
+            match_len,
+            line_text,
+        } = &item.payload
+        else {
+            continue;
+        };
+        // 0063 §4: only spans matching the single target are
+        // replaceable — a prefilter span of any other atom (or a
+        // stale provider span) is foreign and never edited.
+        if let Some(target) = &input.target {
+            let (start, end) = strop_picker::replace_span(line_text, *col, *match_len);
+            if !target.is_match(&line_text[start..end]) {
+                continue;
+            }
+        }
+        if location.filesystem != strop_core::workspace::Filesystem::Local
+            || input.scope.root.filesystem != strop_core::workspace::Filesystem::Local
+            || !location.path.is_absolute()
+            || !location.path.starts_with(&input.scope.root.path)
+        {
+            return Err(Outcome::failed(
+                worker::FailureKind::Unavailable,
+                "replacement source is outside its local review scope",
+            ));
+        }
+        groups
+            .entry(location.path.clone())
+            .or_default()
+            .push(ReplacementHit {
+                line: *line,
+                col: *col,
+                match_len: *match_len,
+                text: line_text.clone(),
+            });
+    }
+    Ok((groups, excluded))
+}
+
+/// The text the edits plan against: the open buffer when there is one, else
+/// the file. The error is why the source is refused.
+fn load_source(
+    input: &Input,
+    lookup: &HashMap<PathBuf, usize>,
+    path: &std::path::Path,
+) -> Result<(Buffer, Source), String> {
+    let snapshot = lookup.get(path).copied().or_else(|| {
+        input
+            .local
+            .canonicalize(path)
+            .ok()
+            .and_then(|path| lookup.get(&path).copied())
+    });
+    if let Some(index) = snapshot {
+        let snapshot = &input.snapshots[index];
+        if snapshot.readonly {
+            return Err("buffer is read-only".into());
+        }
+        return Ok((
+            Buffer::from_snapshot(snapshot.text.clone()),
+            Source::Existing {
+                document: snapshot.document,
+                revision: snapshot.revision,
+            },
+        ));
+    }
+    let buffer = crate::editor::io::open_scoped_file(
+        &input.local,
+        path.to_path_buf(),
+        input.scope.root.clone(),
+    )
+    .map_err(|error| error.to_string())?;
+    let canonical = buffer
+        .file_identity()
+        .map_or_else(|| path.to_path_buf(), ToOwned::to_owned);
+    let snapshot = Buffer::from_snapshot(buffer.text().clone());
+    Ok((
+        snapshot,
+        Source::Loaded(Box::new(Opened {
+            document: Document::new(buffer),
+            canonical: FileTarget::Local(canonical),
+        })),
+    ))
+}
+
+/// The edits for the hits still in place and the count of those that moved;
+/// `None` once cancelled.
+fn hit_edits(
+    buffer: &Buffer,
+    replacer: &strop_picker::Replacer,
+    hits: &[ReplacementHit],
+    cancel: &worker::CancelToken,
+) -> Option<(Vec<Replacement>, usize)> {
+    let mut edits = Vec::new();
+    let mut stale = 0;
+    for (index, hit) in hits.iter().enumerate() {
+        if index % 128 == 0 && cancel.is_cancelled() {
+            return None;
+        }
+        let (start, end) = strop_picker::replace_span(&hit.text, hit.col, hit.match_len);
+        let placed =
+            checked_hit_range(buffer.text(), hit).zip(replacer.text(&hit.text[start..end]));
+        match placed {
+            Some((range, text)) => edits.push(Replacement::new(range, text)),
+            None => stale += 1,
+        }
+    }
+    Some((edits, stale))
 }

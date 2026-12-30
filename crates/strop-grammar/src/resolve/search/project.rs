@@ -7,6 +7,54 @@ use crate::resolve::check_cancel;
 use regex_cursor::regex_automata::{Match, Span};
 use strop_core::Buffer;
 
+/// One walk's line matches, made buffer positions for the visitor.
+struct Report<'a, V> {
+    buf: &'a Buffer,
+    query: &'a CompiledQuery,
+    from: usize,
+    /// The current line's start.
+    base: usize,
+    spans: Vec<Option<SearchMatch>>,
+    /// Where to resume, once the visitor has stopped the walk.
+    stopped_at: Option<usize>,
+    visitor: V,
+}
+
+impl<V: FnMut(SearchMatch, &[Option<SearchMatch>]) -> ControlFlow<()>> Report<'_, V> {
+    fn line_match(&mut self, m: Match, caps: Option<&Captures>) -> ControlFlow<()> {
+        if self.query.cancelled() {
+            return ControlFlow::Break(());
+        }
+        let base = self.base;
+        let absolute = |span: Span| {
+            hit(
+                base.saturating_add(span.start),
+                base.saturating_add(span.end),
+            )
+        };
+        // Scan from the line start to retain the picker's non-overlap
+        // and empty-match rules, even when `from` is inside a hit.
+        let found = absolute(m.span());
+        if found.start.get() < self.from {
+            return ControlFlow::Continue(());
+        }
+        if let Some(caps) = caps {
+            self.spans.clear();
+            self.spans
+                .extend(caps.iter().skip(1).map(|group| group.map(absolute)));
+        }
+        if (self.visitor)(found, &self.spans).is_continue() {
+            return ControlFlow::Continue(());
+        }
+        self.stopped_at = Some(if found.end.get() > found.start.get() {
+            found.end.get()
+        } else {
+            super::next_boundary(self.buf, found.start.get())
+        });
+        ControlFlow::Break(())
+    }
+}
+
 pub(super) fn walk(
     buf: &Buffer,
     query: &CompiledQuery,
@@ -23,7 +71,7 @@ pub(super) fn walk_until(
     from: usize,
     stop_at: usize,
     groups: bool,
-    mut visitor: impl FnMut(SearchMatch, &[Option<SearchMatch>]) -> ControlFlow<()>,
+    visitor: impl FnMut(SearchMatch, &[Option<SearchMatch>]) -> ControlFlow<()>,
 ) -> Result<usize, QueryError> {
     let total_len = buf.len_bytes();
     let stop_at = stop_at.min(total_len);
@@ -37,13 +85,19 @@ pub(super) fn walk_until(
         return Ok(from);
     }
     let prog = query.program();
-    let mut spans = Vec::new();
     let first = buf.line_of(from);
-    let mut base = buf.line_start(first);
-    let mut stopped_at: Option<usize> = None;
+    let mut report = Report {
+        buf,
+        query,
+        from,
+        base: buf.line_start(first),
+        spans: Vec::new(),
+        stopped_at: None,
+        visitor,
+    };
     for line in buf.text().lines_at(first) {
         let len = line.len_bytes();
-        if query.cancelled() || len == 0 || base >= end_bound {
+        if query.cancelled() || len == 0 || report.base >= end_bound {
             // A trailing LF does not create another physical search row.
             break;
         }
@@ -55,56 +109,28 @@ pub(super) fn walk_until(
             line
         };
         let input = Input::new(RopeCursor::line(text, query.cancel_flag()));
-        let absolute = |span: Span| {
-            hit(
-                base.saturating_add(span.start),
-                base.saturating_add(span.end),
-            )
-        };
-        let mut report = |m: Match, caps: Option<&Captures>| {
-            if query.cancelled() {
-                return ControlFlow::Break(());
-            }
-            // Scan from the line start to retain the picker's non-overlap
-            // and empty-match rules, even when `from` is inside a hit.
-            let found = absolute(m.span());
-            if found.start.get() < from {
-                return ControlFlow::Continue(());
-            }
-            if let Some(caps) = caps {
-                spans.clear();
-                spans.extend(caps.iter().skip(1).map(|group| group.map(absolute)));
-            }
-            if visitor(found, &spans).is_break() {
-                stopped_at = Some(if found.end.get() > found.start.get() {
-                    found.end.get()
-                } else {
-                    super::next_boundary(buf, found.start.get())
-                });
-                return ControlFlow::Break(());
-            }
-            ControlFlow::Continue(())
-        };
         let flow = if groups {
             prog.regex.captures_iter(input).try_for_each(|caps| {
                 let Some(m) = caps.get_match() else {
                     debug_assert!(false, "capture iterator yields only matches");
                     return ControlFlow::Continue(());
                 };
-                report(m, Some(&caps))
+                report.line_match(m, Some(&caps))
             })
         } else {
             prog.regex
                 .find_iter(input)
-                .try_for_each(|m| report(m, None))
+                .try_for_each(|m| report.line_match(m, None))
         };
         if flow.is_break() {
             break;
         }
-        base = base.saturating_add(len);
+        report.base = report.base.saturating_add(len);
     }
     check_cancel(query.cancel_flag())?;
-    Ok(stopped_at.unwrap_or_else(|| base.max(end_bound)))
+    Ok(report
+        .stopped_at
+        .unwrap_or_else(|| report.base.max(end_bound)))
 }
 
 #[cfg(test)]

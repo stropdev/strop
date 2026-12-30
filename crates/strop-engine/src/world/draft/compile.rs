@@ -22,13 +22,15 @@ impl Draft {
         if text.len_bytes() > TEXT_LIMIT || text.len_lines() != self.geometry.rows.len() {
             return Err("filename draft exceeds its projection bounds or lost row identity".into());
         }
-        let mut result = Compiled {
-            intents: Vec::new(),
-            sources: Vec::new(),
-            targets: Vec::new(),
+        let mut compilation = Compilation {
+            result: Compiled {
+                intents: Vec::new(),
+                sources: Vec::new(),
+                targets: Vec::new(),
+            },
+            represented: vec![0_u8; self.base.len()],
+            destinations: HashMap::new(),
         };
-        let mut represented = vec![0_u8; self.base.len()];
-        let mut destinations = HashMap::new();
         for (line, row) in self.geometry.rows.iter().enumerate() {
             if token.is_cancelled() {
                 return Err("filename compilation cancelled".into());
@@ -39,98 +41,99 @@ impl Draft {
                 .map(std::borrow::Cow::Borrowed)
                 .unwrap_or_else(|| std::borrow::Cow::Owned(slice.to_string()));
             let name = text.strip_suffix('\n').unwrap_or(&text);
-            if name.is_empty() {
-                if row.origin.is_some() {
-                    return Err(format!(
-                        "draft line {}: an existing entry needs a name; delete the whole line to stage removal",
-                        line + 1
-                    ));
-                }
-                continue;
-            }
-            let (destination, directory) = self
-                .destination(name)
-                .map_err(|error| format!("draft line {}: {error}", line + 1))?;
-            if let Some(previous) = destinations.insert(destination.clone(), line) {
+            self.compile_row(&mut compilation, line, row, name)?;
+        }
+        let Compilation {
+            mut result,
+            represented,
+            ..
+        } = compilation;
+        self.compile_removals(&mut result, &represented)?;
+        if result.intents.len() > ROW_LIMIT {
+            return Err("filename proposal exceeds the 512-operation bound".into());
+        }
+        Ok(result)
+    }
+
+    fn compile_row(
+        &self,
+        compilation: &mut Compilation,
+        line: usize,
+        row: &Row,
+        name: &str,
+    ) -> Result<(), String> {
+        if name.is_empty() {
+            if row.origin.is_some() {
                 return Err(format!(
-                    "draft lines {} and {} name one destination",
-                    previous + 1,
+                    "draft line {}: an existing entry needs a name; delete the whole line to stage removal",
                     line + 1
                 ));
             }
-            result.targets.push((row.id, destination.clone()));
-            match &row.origin {
-                None => result.intents.push(OperationIntent {
-                    kind: if directory {
-                        OperationKind::CreateDirectory
-                    } else {
-                        OperationKind::CreateFile
-                    },
-                    source: None,
-                    destination: Some(destination),
-                    copy_version: CopyVersion::Stored,
-                    expected_content: None,
-                    store: None,
-                }),
-                Some(Origin::Original(index)) => {
-                    let source = self
-                        .base
-                        .get(*index)
-                        .ok_or("filename source token is invalid")?;
-                    represented[*index] = represented[*index]
-                        .checked_add(1)
-                        .ok_or("filename source use count overflow")?;
-                    if represented[*index] != 1 {
-                        return Err(format!(
-                            "draft line {} duplicates an original entry identity",
-                            line + 1
-                        ));
-                    }
-                    if directory
-                        && source.observation.kind != strop_core::workspace::EntryKind::Directory
-                    {
-                        return Err(format!(
-                            "draft line {} cannot change an existing entry's type",
-                            line + 1
-                        ));
-                    }
-                    if matches!(self.row_change(line, name), RowChange::Renamed(_)) {
-                        supported(source, line)?;
-                        result.intents.push(OperationIntent {
-                            kind: OperationKind::Rename,
-                            source: Some(source.location.clone()),
-                            destination: Some(destination),
-                            copy_version: CopyVersion::Stored,
-                            expected_content: None,
-                            store: None,
-                        });
-                        condition(&mut result.sources, source);
-                    }
+            return Ok(());
+        }
+        let (destination, directory) = self
+            .destination(name)
+            .map_err(|error| format!("draft line {}: {error}", line + 1))?;
+        if let Some(previous) = compilation.destinations.insert(destination.clone(), line) {
+            return Err(format!(
+                "draft lines {} and {} name one destination",
+                previous + 1,
+                line + 1
+            ));
+        }
+        compilation
+            .result
+            .targets
+            .push((row.id, destination.clone()));
+        match &row.origin {
+            None => {
+                let kind = if directory {
+                    OperationKind::CreateDirectory
+                } else {
+                    OperationKind::CreateFile
+                };
+                compilation
+                    .result
+                    .intents
+                    .push(intent(kind, None, Some(destination)));
+            }
+            Some(Origin::Original(index)) => {
+                let source = self
+                    .base
+                    .get(*index)
+                    .ok_or("filename source token is invalid")?;
+                compilation.claim(*index, line)?;
+                if directory
+                    && source.observation.kind != strop_core::workspace::EntryKind::Directory
+                {
+                    return Err(format!(
+                        "draft line {} cannot change an existing entry's type",
+                        line + 1
+                    ));
                 }
-                Some(Origin::Copy(source)) => {
-                    if source.observation.kind != strop_core::workspace::EntryKind::File
-                        || directory
-                    {
-                        return Err(format!(
-                            "draft line {}: copying directories or changing source type is unsupported",
-                            line + 1
-                        ));
-                    }
-                    if source.location.filesystem != self.root.filesystem {
-                        return Err("cross-namespace draft copies are unsupported".into());
-                    }
-                    result.intents.push(OperationIntent {
-                        kind: OperationKind::Copy,
-                        source: Some(source.location.clone()),
-                        destination: Some(destination),
-                        copy_version: CopyVersion::Stored,
-                        expected_content: None,
-                        store: None,
-                    });
-                    condition(&mut result.sources, source);
+                if matches!(self.row_change(line, name), RowChange::Renamed(_)) {
+                    supported(source, line)?;
+                    compilation.apply_to(OperationKind::Rename, source, destination);
                 }
             }
+            Some(Origin::Copy(source)) => {
+                if source.observation.kind != strop_core::workspace::EntryKind::File || directory {
+                    return Err(format!(
+                        "draft line {}: copying directories or changing source type is unsupported",
+                        line + 1
+                    ));
+                }
+                if source.location.filesystem != self.root.filesystem {
+                    return Err("cross-namespace draft copies are unsupported".into());
+                }
+                compilation.apply_to(OperationKind::Copy, source, destination);
+            }
         }
+        Ok(())
+    }
+
+    /// Entries no row represents any more are removed.
+    fn compile_removals(&self, result: &mut Compiled, represented: &[u8]) -> Result<(), String> {
         for (index, source) in self.base.iter().enumerate() {
             if represented[index] != 0 {
                 continue;
@@ -143,22 +146,67 @@ impl Draft {
             } else {
                 OperationKind::Remove
             };
-            result.intents.push(OperationIntent {
-                kind,
-                source: Some(source.location.clone()),
-                destination: None,
-                copy_version: CopyVersion::Stored,
-                expected_content: None,
-                store: None,
-            });
+            result
+                .intents
+                .push(intent(kind, Some(source.location.clone()), None));
             condition(&mut result.sources, source);
         }
-        if result.intents.len() > ROW_LIMIT {
-            return Err("filename proposal exceeds the 512-operation bound".into());
-        }
-        Ok(result)
+        Ok(())
     }
 }
+
+/// The plan being built and what its rows have claimed so far.
+struct Compilation {
+    result: Compiled,
+    represented: Vec<u8>,
+    destinations: HashMap<ResourceLocation, usize>,
+}
+
+impl Compilation {
+    /// One row, and only one, may stand for an original entry.
+    fn claim(&mut self, index: usize, line: usize) -> Result<(), String> {
+        self.represented[index] = self.represented[index]
+            .checked_add(1)
+            .ok_or("filename source use count overflow")?;
+        if self.represented[index] != 1 {
+            return Err(format!(
+                "draft line {} duplicates an original entry identity",
+                line + 1
+            ));
+        }
+        Ok(())
+    }
+
+    fn apply_to(
+        &mut self,
+        kind: OperationKind,
+        source: &FileReference,
+        destination: ResourceLocation,
+    ) {
+        self.result.intents.push(intent(
+            kind,
+            Some(source.location.clone()),
+            Some(destination),
+        ));
+        condition(&mut self.result.sources, source);
+    }
+}
+
+fn intent(
+    kind: OperationKind,
+    source: Option<ResourceLocation>,
+    destination: Option<ResourceLocation>,
+) -> OperationIntent {
+    OperationIntent {
+        kind,
+        source,
+        destination,
+        copy_version: CopyVersion::Stored,
+        expected_content: None,
+        store: None,
+    }
+}
+
 fn condition(conditions: &mut Vec<LocatedObservation>, source: &FileReference) {
     if !conditions
         .iter()

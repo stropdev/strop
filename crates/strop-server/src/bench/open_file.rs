@@ -5,12 +5,12 @@
 //! settled size; past 1.3× is an error. Linux only, like the release
 //! artifact (it reads `/proc/self`).
 
+use super::Bench;
 use std::io;
-use std::time::Instant;
 
 use strop_core::Buffer;
 
-use super::{gen_source, Drive, Fixture, Op, SETTLE};
+use super::{gen_source, Drive, Fixture, SETTLE};
 use crate::editor::io::OpenIntent;
 use crate::editor::Editor;
 
@@ -27,11 +27,12 @@ fn status_mb(field: &str) -> io::Result<f64> {
     Ok(kilobytes / 1024.0)
 }
 
-pub(super) fn run() -> io::Result<()> {
+pub(super) fn run(bench: &Bench) -> io::Result<()> {
     let fixture = Fixture::new("open")?;
     let path = fixture.write("big.log", &gen_source(1_600_000))?;
     let size = std::fs::metadata(&path)?.len() as usize;
     let mut drive = Drive::new(
+        bench,
         Editor::new_in(Buffer::from_text(""), fixture.dir.clone()),
         120,
         40,
@@ -39,8 +40,8 @@ pub(super) fn run() -> io::Result<()> {
     let before = status_mb("VmRSS")?;
     // the peak counts from here (Linux: "5" resets VmHWM to VmRSS)
     std::fs::write("/proc/self/clear_refs", "5")?;
-    let mut open = Op::new("open");
-    let started = Instant::now();
+    let mut open = bench.op("open");
+    let started = bench.now();
     drive
         .editor_mut()
         .request_open(path, OpenIntent::Switch { readonly: false });

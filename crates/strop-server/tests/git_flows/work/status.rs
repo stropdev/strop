@@ -184,7 +184,7 @@ fn status_native_name_hunk_keys_target_the_original_path() {
     key(&mut e, "=");
     goto(&mut e, "+newline edit");
     key(&mut e, "s");
-    let repo = strop_host::git::Repo::discover(root).unwrap();
+    let repo = strop_host::git::Repo::discover(root, &strop_host::cap::mint_host_caps()).unwrap();
     assert_eq!(
         repo.index_bytes(Path::new("a\nb")).unwrap(),
         b"newline edit\n"

@@ -74,6 +74,7 @@ use strop_picker::{
     BatchProgress, Flow, InventoryRoot, PickerMsg, SearchHost, SelectionPolicy, SourceSink,
     SourceSnapshot, StreamSender,
 };
+use tauten::cap::MonotonicClock;
 
 const STALL_TIMEOUT: Duration = Duration::from_secs(20);
 const STALL_WARNING: &str = "source made no batch progress for 20s; cancelled the stalled request";
@@ -133,6 +134,7 @@ impl Default for Shared {
 
 pub struct SourceWorker {
     shared: Arc<Shared>,
+    clock: MonotonicClock,
     thread: Option<JoinHandle<()>>,
     _watchdog: Option<JoinHandle<()>>,
 }
@@ -163,7 +165,7 @@ fn complete_request(shared: &Weak<Shared>, request: u64) {
     shared.watchdog_wake.notify_all();
 }
 
-fn run_watchdog(shared: Arc<Shared>, timeout: Duration) {
+fn run_watchdog(shared: Arc<Shared>, timeout: Duration, clock: MonotonicClock) {
     let mut observed: Option<(u64, usize, Instant)> = None;
     let mut state = lock_state(&shared.state);
     loop {
@@ -180,7 +182,7 @@ fn run_watchdog(shared: Arc<Shared>, timeout: Duration) {
             state = wait_wake(&shared.watchdog_wake, state);
             continue;
         }
-        let now = Instant::now();
+        let now = clock.now();
         let progress = running.progress.get();
         if running.progress.delivery_waiting() {
             observed = Some((running.request, progress, now));
@@ -267,11 +269,11 @@ fn run_worker_loop(worker: Arc<Shared>) {
 }
 
 impl SourceWorker {
-    pub fn new() -> Result<Self, Failure> {
-        Self::with_stall_timeout(STALL_TIMEOUT)
+    pub fn new(clock: MonotonicClock) -> Result<Self, Failure> {
+        Self::with_stall_timeout(STALL_TIMEOUT, clock)
     }
 
-    fn with_stall_timeout(stall_timeout: Duration) -> Result<Self, Failure> {
+    fn with_stall_timeout(stall_timeout: Duration, clock: MonotonicClock) -> Result<Self, Failure> {
         let shared = Arc::new(Shared::default());
         let worker = shared.clone();
         let thread = std::thread::Builder::new()
@@ -281,7 +283,7 @@ impl SourceWorker {
         let watchdog_shared = shared.clone();
         let watchdog = match std::thread::Builder::new()
             .name("picker-source-watchdog".into())
-            .spawn(move || run_watchdog(watchdog_shared, stall_timeout))
+            .spawn(move || run_watchdog(watchdog_shared, stall_timeout, clock))
         {
             Ok(watchdog) => watchdog,
             Err(error) => {
@@ -301,6 +303,7 @@ impl SourceWorker {
         };
         Ok(Self {
             shared,
+            clock,
             thread: Some(thread),
             _watchdog: Some(watchdog),
         })
@@ -443,6 +446,7 @@ impl SourceWorker {
         sender: impl Into<SourceSink>,
     ) -> CancelHandle {
         let cache = Arc::clone(&self.shared.cache);
+        let clock = self.clock;
         self.submit(sender, move |tx, token| match &root.filesystem {
             Filesystem::Local => {
                 super::grep::run(query, policy, root.path, snapshots, cache, tx, token)
@@ -464,7 +468,8 @@ impl SourceWorker {
                         )
                     }
                 };
-                super::remote::run_search(query, policy, root, snapshots, &host, &tx, token)
+                let link = super::remote::Link { host: &host, clock };
+                super::remote::run_search(query, policy, root, snapshots, link, &tx, token)
             }
         })
     }
@@ -520,7 +525,7 @@ mod tests {
 
     #[test]
     fn only_the_latest_pending_request_runs_after_physical_work_drains() {
-        let mut worker = SourceWorker::new().unwrap();
+        let mut worker = SourceWorker::new(crate::cap::mint_host_caps().clock).unwrap();
         let (first_tx, first_rx) = channel();
         let (started, entered) = channel();
         let (release, released) = channel();
@@ -557,7 +562,11 @@ mod tests {
 
     #[test]
     fn a_stalled_source_recovers_after_physical_work_returns() {
-        let mut worker = SourceWorker::with_stall_timeout(Duration::from_millis(20)).unwrap();
+        let mut worker = SourceWorker::with_stall_timeout(
+            Duration::from_millis(20),
+            crate::cap::mint_host_caps().clock,
+        )
+        .unwrap();
         let (first_tx, first_rx) = channel();
         let (started, entered) = channel();
         let (release, released) = channel();
@@ -620,7 +629,11 @@ mod tests {
         // starting and the closure arming its remote-work guard; 20 ms lost
         // that race under a loaded test run. Holding for 5× the window
         // still proves the watchdog stays quiet.
-        let mut worker = SourceWorker::with_stall_timeout(Duration::from_millis(200)).unwrap();
+        let mut worker = SourceWorker::with_stall_timeout(
+            Duration::from_millis(200),
+            crate::cap::mint_host_caps().clock,
+        )
+        .unwrap();
         let (source_tx, source_rx) = channel();
         let (started, entered) = channel();
         let (release, released) = channel();
@@ -644,7 +657,7 @@ mod tests {
 
     #[test]
     fn shutdown_retires_pending_work_but_waits_for_the_running_owner() {
-        let mut worker = SourceWorker::new().unwrap();
+        let mut worker = SourceWorker::new(crate::cap::mint_host_caps().clock).unwrap();
         let (first_tx, first_rx) = channel();
         let (started, entered) = channel();
         let (release, released) = channel();
@@ -695,6 +708,7 @@ mod loom_tests {
             };
             let handle = SourceWorker {
                 shared: shared.clone(),
+                clock: crate::cap::mint_host_caps().clock,
                 thread: None,
                 _watchdog: None,
             };

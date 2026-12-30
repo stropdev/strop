@@ -8,11 +8,12 @@ use crate::editor::events::{Request, RequestSender};
 use std::{
     io::{self, BufRead, BufReader, Read, Write},
     sync::mpsc,
-    time::{Duration, Instant},
+    time::Duration,
 };
 use strop_bridge::{
     codec, wirelog::WireLog, Agreed, Bye, ByeKind, Capability, Client, Hello, Server,
 };
+use tauten::cap::MonotonicClock;
 
 pub(super) fn invalid(message: impl Into<String>) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, message.into())
@@ -268,18 +269,24 @@ pub(super) struct Writer {
     pending: Batch,
     done: mpsc::Receiver<io::Result<()>>,
     _thread: OwnedThread,
+    clock: MonotonicClock,
 }
 impl Writer {
-    pub(crate) fn start(log: WireLog) -> io::Result<Self> {
-        Self::spawn(log, || io::stdout().lock())
+    pub(crate) fn start(log: WireLog, clock: MonotonicClock) -> io::Result<Self> {
+        Self::spawn(log, clock, || io::stdout().lock())
     }
     /// A writer over a stream the caller opened, for a session server's connection.
-    pub(crate) fn over(log: WireLog, stream: impl Write + Send + 'static) -> io::Result<Self> {
-        Self::spawn(log, move || stream)
+    pub(crate) fn over(
+        log: WireLog,
+        clock: MonotonicClock,
+        stream: impl Write + Send + 'static,
+    ) -> io::Result<Self> {
+        Self::spawn(log, clock, move || stream)
     }
     /// The writer thread writes to the sink `open` makes on that thread.
     fn spawn<W: Write>(
         log: WireLog,
+        clock: MonotonicClock,
         open: impl FnOnce() -> W + Send + 'static,
     ) -> io::Result<Self> {
         let (tx, rx) = handoff::slot::<Batch>();
@@ -308,6 +315,7 @@ impl Writer {
             pending: Vec::new(),
             done,
             _thread: OwnedThread { _handle: thread },
+            clock,
         })
     }
     pub(crate) fn queue(&mut self, message: &Server) -> io::Result<usize> {
@@ -348,9 +356,9 @@ impl Writer {
     }
     fn finish_waiting(mut self, bye: Bye, wait: impl Fn(Duration)) -> io::Result<()> {
         self.queue(&Server::Bye(bye))?;
-        let deadline = Instant::now() + Duration::from_secs(2);
+        let deadline = self.clock.now() + Duration::from_secs(2);
         while !self.flush()? {
-            let left = deadline.saturating_duration_since(Instant::now());
+            let left = deadline.saturating_duration_since(self.clock.now());
             if left.is_zero() {
                 return Err(io::Error::new(
                     io::ErrorKind::TimedOut,
@@ -359,10 +367,9 @@ impl Writer {
             }
             wait(left);
         }
+        let left = deadline.saturating_duration_since(self.clock.now());
         drop(self.tx);
-        self.done
-            .recv_timeout(deadline.saturating_duration_since(Instant::now()))
-            .map_err(io::Error::other)?
+        self.done.recv_timeout(left).map_err(io::Error::other)?
     }
 }
 
@@ -449,7 +456,7 @@ mod loom_tests {
                 Cursor::new(wire),
                 WireLog::off(),
                 input_tx.into_requests(),
-                Clipboard::new(),
+                Clipboard::new(strop_host::cap::mint_host_caps().clock),
                 false,
             )
             .unwrap();
@@ -494,11 +501,12 @@ mod loom_tests {
     fn loom_writer_wakes_the_owner_and_writes_every_batch_once_in_order() {
         model(|| {
             let sink = Arc::new(seam::Mutex::new(Vec::new()));
-            let mut writer = Writer::spawn(WireLog::off(), {
-                let sink = sink.clone();
-                move || Sink(sink)
-            })
-            .unwrap();
+            let mut writer =
+                Writer::spawn(WireLog::off(), strop_host::cap::mint_host_caps().clock, {
+                    let sink = sink.clone();
+                    move || Sink(sink)
+                })
+                .unwrap();
             for byte in 1u8..=3 {
                 writer.pending.push(vec![byte]);
                 while !writer.flush().unwrap() {
@@ -537,7 +545,7 @@ mod read_loop_tests {
             Cursor::new(wire),
             &WireLog::off(),
             &tx.into_requests(),
-            &Clipboard::new(),
+            &Clipboard::new(strop_host::cap::mint_host_caps().clock),
             false,
             |seq| acks.borrow_mut().push(seq),
         );

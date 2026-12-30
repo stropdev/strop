@@ -1,19 +1,17 @@
 //! `strop session serve | attach | list | stop` (docs/specs/bridge.md, "Detach and reattach").
 //! The socket protocol, the loop and the other commands are `strop-server`'s; this is the part
-//! that reads the environment and starts processes.
+//! that starts processes.
 use crate::{cli::SessionCommand, terminal};
 use std::{
     error::Error,
     io::{self, IsTerminal, Write},
-    path::{Path, PathBuf},
+    path::Path,
     process::{Command, Stdio},
 };
-use strop_server::{config::ThemeId, Bound, Listed, Probe, SessionDir, Startup, StopOutcome};
-
-fn directory() -> io::Result<SessionDir> {
-    let runtime = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from);
-    SessionDir::for_current_user(runtime.as_deref())
-}
+use strop_server::{
+    config::ThemeId, Bound, HostCaps, Listed, Probe, SessionDir, Startup, StopOutcome,
+};
+use tauten::cap::MonotonicClock;
 
 /// Run one `session` command. `serve` is the editor in this process, behind a socket, until
 /// it quits; the others only talk to a server.
@@ -21,8 +19,9 @@ pub(crate) fn run(
     command: SessionCommand,
     theme_flag: Option<ThemeId>,
     bridge_log: Option<&Path>,
+    caps: &HostCaps,
 ) -> Result<(), Box<dyn Error>> {
-    let dir = directory()?;
+    let dir = SessionDir::for_current_user(caps.env.runtime_dir.as_deref())?;
     match command {
         SessionCommand::Serve {
             name,
@@ -44,29 +43,30 @@ pub(crate) fn run(
                 readonly,
                 stdin: false,
                 theme: theme_flag,
+                caps: caps.clone(),
             };
             strop_server::serve_session(startup, bound, bridge_log.map(Path::to_path_buf))?;
         }
         SessionCommand::Attach { name, path } => {
             let start = || spawn_server(&name, path.as_ref().and_then(|p| p.local_path()));
             if io::stdin().is_terminal() && io::stdout().is_terminal() {
-                let stream = strop_server::connect_session(&dir, &name, start, |note| {
-                    eprintln!("strop: {note}")
-                })?;
-                terminal::bridge_client::run_stream(stream.try_clone()?, stream)?;
+                let note = |note: &str| eprintln!("strop: {note}");
+                let stream = strop_server::connect_session(&dir, &name, start, note, caps.clock)?;
+                terminal::bridge_client::run_stream(stream.try_clone()?, stream, caps)?;
             } else {
                 strop_server::attach(
                     &dir,
                     &name,
                     start,
                     |note| eprintln!("strop: {note}"),
+                    caps.clock,
                     io::stdin(),
                     io::stdout(),
                 )?;
             }
         }
         SessionCommand::List => print_list(&dir, &mut io::stdout().lock())?,
-        SessionCommand::Stop { name, force } => stop(&dir, &name, force)?,
+        SessionCommand::Stop { name, force } => stop(&dir, &name, force, caps.clock)?,
     }
     Ok(())
 }
@@ -107,8 +107,13 @@ fn print_list(dir: &SessionDir, out: &mut impl Write) -> io::Result<()> {
     Ok(())
 }
 
-fn stop(dir: &SessionDir, name: &str, force: bool) -> Result<(), Box<dyn Error>> {
-    match strop_server::stop(dir, name, force)? {
+fn stop(
+    dir: &SessionDir,
+    name: &str,
+    force: bool,
+    clock: MonotonicClock,
+) -> Result<(), Box<dyn Error>> {
+    match strop_server::stop(dir, name, force, clock)? {
         StopOutcome::Stopped => Ok(()),
         StopOutcome::Refused(reason) => Err(format!(
             "session {name:?} was not stopped: {reason}; `strop session stop --force {name}` quits anyway"

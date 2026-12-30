@@ -175,30 +175,93 @@ enum Source {
     Place,
 }
 
-struct LiveDiffGutter {
-    line_no: usize,
-    gutter: usize,
+/// The preview's columns: the line-number gutter and the code after it.
+#[derive(Clone, Copy)]
+struct Gutter {
+    cells: usize,
+    /// The buffer's own gutter, and its number's digits.
     full: usize,
     full_digits: usize,
+    /// The narrow gutter that still numbers, and its number's digits.
     numbered: usize,
     digits: usize,
     code_width: usize,
     tab: usize,
 }
 
-fn live_diff_row(
-    t: &Tokens,
-    g: &LiveDiffGutter,
-    body: &str,
-    hl: std::ops::Range<usize>,
-    added: bool,
-) -> Line<'static> {
+impl Gutter {
+    fn new(rope: &ropey::Rope, width: usize, terminal: bool, tab: usize) -> Self {
+        // the full gutter is the buffer's (0105 §8.3): a preview row is the
+        // row the buffer draws after `Enter`
+        let full = number_gutter(preview_source_lines(rope));
+        let full_digits = full.saturating_sub(1 + NUMBER_GAP);
+        let digits = preview_source_lines(rope)
+            .checked_ilog10()
+            .and_then(|log| usize::try_from(log).ok())
+            .unwrap_or(0)
+            .saturating_add(1);
+        let numbered = digits.saturating_add(2);
+        let cells = if terminal {
+            width.saturating_sub(1).min(2)
+        } else if width > full {
+            full
+        } else if width > numbered {
+            numbered
+        } else {
+            usize::from(width > 1)
+        };
+        Self {
+            cells,
+            full,
+            full_digits,
+            numbered,
+            digits,
+            code_width: width.saturating_sub(cells),
+            tab,
+        }
+    }
+}
+
+/// Style runs, not a span per grapheme (A2): consecutive cells with one
+/// style share one span.
+#[derive(Default)]
+struct Runs {
+    spans: Vec<Span<'static>>,
+    run: String,
+    style: Option<Style>,
+}
+
+impl Runs {
+    fn after(spans: Vec<Span<'static>>) -> Self {
+        Self {
+            spans,
+            ..Self::default()
+        }
+    }
+
+    /// The text of the run in `style`, closing a run of another one.
+    fn styled(&mut self, style: Style) -> &mut String {
+        if self.style.is_some_and(|current| current != style) {
+            self.spans.push(Span::styled(
+                std::mem::take(&mut self.run),
+                self.style.take().unwrap_or_default(),
+            ));
+        }
+        self.style = Some(style);
+        &mut self.run
+    }
+
+    fn finish(mut self) -> Vec<Span<'static>> {
+        if let Some(style) = self.style {
+            self.spans.push(Span::styled(self.run, style));
+        }
+        self.spans
+    }
+}
+
+/// The gutter of one side of a live replacement: marker, number and sign.
+fn diff_gutter(t: &Tokens, g: &Gutter, line_no: usize, added: bool) -> Vec<Span<'static>> {
     let bg = if added { t.diff_add_bg } else { t.diff_del_bg };
-    let strong = if added {
-        t.diff_add_strong_bg
-    } else {
-        t.diff_del_strong_bg
-    };
     let sign_ink = if added {
         t.readable(t.diff_add, bg)
     } else {
@@ -214,7 +277,7 @@ fn live_diff_row(
         num_style
     };
     let mut out = Vec::new();
-    if g.gutter > 0 {
+    if g.cells > 0 {
         out.push(if added {
             super::super::card::row_marker(true, t)
         } else {
@@ -225,30 +288,45 @@ fn live_diff_row(
         .fg(sign_ink)
         .bg(bg)
         .add_modifier(Modifier::BOLD);
-    if g.gutter == g.full {
+    if g.cells == g.full {
         out.push(Span::styled(
-            format!("{:>width$}", g.line_no, width = g.full_digits),
+            format!("{:>width$}", line_no, width = g.full_digits),
             num_style,
         ));
         out.push(Span::styled(sign, sign_style));
         out.push(Span::styled(" ", Style::default().bg(bg)));
-    } else if g.gutter == g.numbered {
+    } else if g.cells == g.numbered {
         out.push(Span::styled(
-            format!("{:>width$}", g.line_no, width = g.digits),
+            format!("{:>width$}", line_no, width = g.digits),
             num_style,
         ));
         out.push(Span::styled(sign, sign_style));
     }
+    out
+}
+
+fn live_diff_row(
+    t: &Tokens,
+    g: &Gutter,
+    line_no: usize,
+    body: &str,
+    hl: std::ops::Range<usize>,
+    added: bool,
+) -> Line<'static> {
+    let bg = if added { t.diff_add_bg } else { t.diff_del_bg };
+    let strong = if added {
+        t.diff_add_strong_bg
+    } else {
+        t.diff_del_strong_bg
+    };
     let plain_style = Style::default().fg(t.text).bg(bg);
     let hl_style = Style::default()
         .fg(t.text)
         .bg(strong)
         .add_modifier(Modifier::BOLD);
     let mut col = 0usize;
-    let mut run = String::new();
-    let mut run_hl = false;
+    let mut runs = Runs::after(diff_gutter(t, g, line_no, added));
     for (byte, ch) in body.char_indices() {
-        let is_hl = hl.contains(&byte);
         let cells = if ch == '\t' {
             g.tab - col % g.tab
         } else {
@@ -257,13 +335,11 @@ fn live_diff_row(
         if col + cells > g.code_width {
             break;
         }
-        if is_hl != run_hl && !run.is_empty() {
-            out.push(Span::styled(
-                std::mem::take(&mut run),
-                if run_hl { hl_style } else { plain_style },
-            ));
-        }
-        run_hl = is_hl;
+        let run = runs.styled(if hl.contains(&byte) {
+            hl_style
+        } else {
+            plain_style
+        });
         if ch == '\t' {
             run.extend(std::iter::repeat_n(' ', cells));
         } else if ch.is_control() {
@@ -273,19 +349,14 @@ fn live_diff_row(
         }
         col += cells;
     }
-    if !run.is_empty() {
-        out.push(Span::styled(
-            run,
-            if run_hl { hl_style } else { plain_style },
-        ));
-    }
-    Line::from(out).style(Style::default().bg(bg))
+    Line::from(runs.finish()).style(Style::default().bg(bg))
 }
 
 /// Emit a live paired `-`/`+` replacement diff for the focused source line (#1191).
 fn live_diff_pair(
     t: &Tokens,
-    g: &LiveDiffGutter,
+    g: &Gutter,
+    line_no: usize,
     text: ropey::RopeSlice<'_>,
     line_start: usize,
     matched: strop_core::Range,
@@ -301,15 +372,132 @@ fn live_diff_pair(
     let (pre, rest) = raw.split_at(rel_start);
     let (old, suf) = rest.split_at(rel_end.saturating_sub(rel_start));
     let added_body = format!("{pre}{replacement}{suf}");
-    let del = live_diff_row(t, g, &raw, pre.len()..pre.len() + old.len(), false);
+    let del = live_diff_row(t, g, line_no, &raw, pre.len()..pre.len() + old.len(), false);
     let add = live_diff_row(
         t,
         g,
+        line_no,
         &added_body,
         pre.len()..pre.len() + replacement.len(),
         true,
     );
     (del, add)
+}
+
+/// What stands before a preview row's code: the marker and the number.
+fn row_gutter(
+    t: &Tokens,
+    g: &Gutter,
+    source: Source,
+    line_no: usize,
+    focused: bool,
+) -> Vec<Span<'static>> {
+    let number_style = Style::default().fg(if focused { t.text } else { t.muted });
+    let number_style = if focused {
+        number_style.add_modifier(Modifier::BOLD)
+    } else {
+        number_style
+    };
+    let mut out = Vec::new();
+    if g.cells > 0 {
+        // A remembered position is not a hit: the bar stays in the list.
+        if focused && source == Source::Open {
+            out.push(Span::raw(" "));
+        } else {
+            out.push(super::super::card::row_marker(focused, t));
+        }
+    }
+    if source == Source::Terminal {
+        if g.cells == 2 {
+            out.push(Span::raw(" "));
+        }
+    } else if g.cells == g.full {
+        let digits = g.full_digits;
+        out.push(Span::styled(
+            format!("{line_no:>digits$}{:NUMBER_GAP$}", ""),
+            number_style,
+        ));
+    } else if g.cells == g.numbered {
+        let digits = g.digits;
+        out.push(Span::styled(format!("{line_no:>digits$} "), number_style));
+    }
+    out
+}
+
+/// One source line of the window, without its break.
+struct SourceRow<'a> {
+    text: ropey::RopeSlice<'a>,
+    /// The line's first byte.
+    start: usize,
+    row_bg: ratatui::style::Color,
+}
+
+impl<'a> SourceRow<'a> {
+    fn of(rope: &'a ropey::Rope, line: usize, row_bg: ratatui::style::Color) -> Self {
+        let text = rope.line(line);
+        let mut end = text.len_bytes();
+        while end > 0 && matches!(text.byte(end.saturating_sub(1)), b'\r' | b'\n') {
+            end = end.saturating_sub(1);
+        }
+        Self {
+            text: text.byte_slice(..end),
+            start: rope.line_to_byte(line),
+            row_bg,
+        }
+    }
+
+    fn holds(&self, range: strop_core::Range) -> bool {
+        range.start.get() >= self.start
+            && range.end.get() <= self.start.saturating_add(self.text.len_bytes())
+    }
+
+    /// The row's code after `gutter`: syntax, then the hit in bold.
+    fn highlighted(
+        &self,
+        t: &Tokens,
+        g: &Gutter,
+        spans: &[strop_syntax::Span],
+        matched: Option<strop_core::Range>,
+        gutter: Vec<Span<'static>>,
+    ) -> Line<'static> {
+        use strop_core::layout::{clip, printable_grapheme, RopeGraphemes};
+        let first_span = spans.partition_point(|span| span.end <= self.start);
+        let mut runs = Runs::after(gutter);
+        for (placement, grapheme) in RopeGraphemes::new(self.text, g.tab) {
+            if placement.cell.get() >= g.code_width {
+                break;
+            }
+            let Some(visible) = clip(
+                placement,
+                strop_core::id::DisplayColumn::new(0),
+                g.code_width,
+            ) else {
+                continue;
+            };
+            let pos = self.start.saturating_add(placement.byte);
+            let mut style = Style::default().fg(t.text).bg(self.row_bg);
+            if let Some(span) = spans
+                .get(first_span..)
+                .unwrap_or_default()
+                .iter()
+                .take_while(|span| span.start <= pos)
+                .filter(|span| pos < span.end)
+                .min_by_key(|span| span.end.saturating_sub(span.start))
+            {
+                style = style.patch(t.syntax(span));
+            }
+            if matched.is_some_and(|range| range.start.get() <= pos && pos < range.end.get()) {
+                style = style.fg(t.text).add_modifier(Modifier::BOLD);
+            }
+            let run = runs.styled(style);
+            if !visible.complete || grapheme == "\t" {
+                run.extend(std::iter::repeat_n(' ', visible.width));
+            } else {
+                run.push_str(printable_grapheme(&grapheme));
+            }
+        }
+        Line::from(runs.finish()).style(Style::default().bg(self.row_bg))
+    }
 }
 
 #[expect(
@@ -328,132 +516,25 @@ fn highlight_lines_owned(
     matched: Option<strop_core::Range>,
     live_replace: Option<&str>,
 ) -> Vec<Line<'static>> {
-    use strop_core::layout::{clip, printable_grapheme, RopeGraphemes};
     let mut out = Vec::with_capacity(window.len().saturating_add(1));
-    // the full gutter is the buffer's (0105 §8.3): a preview row is the
-    // row the buffer draws after `Enter`
-    let full = number_gutter(preview_source_lines(rope));
-    let full_digits = full.saturating_sub(1 + NUMBER_GAP);
-    let digits = preview_source_lines(rope)
-        .checked_ilog10()
-        .and_then(|log| usize::try_from(log).ok())
-        .unwrap_or(0)
-        .saturating_add(1);
-    let numbered = digits.saturating_add(2);
     let terminal = source == Source::Terminal;
-    let gutter = if terminal {
-        width.saturating_sub(1).min(2)
-    } else if width > full {
-        full
-    } else if width > numbered {
-        numbered
-    } else {
-        usize::from(width > 1)
-    };
-    let code_width = width.saturating_sub(gutter);
+    let g = Gutter::new(rope, width, terminal, tab);
     for line in window {
-        let start = rope.line_to_byte(line);
-        let text = rope.line(line);
-        let mut end = text.len_bytes();
-        while end > 0 && matches!(text.byte(end.saturating_sub(1)), b'\r' | b'\n') {
-            end = end.saturating_sub(1);
-        }
-        let text = text.byte_slice(..end);
-        let first_span = spans.partition_point(|span| span.end <= start);
-        let focused = !terminal && focus_line == Some(line.saturating_add(1));
+        let line_no = line.saturating_add(1);
+        let focused = !terminal && focus_line == Some(line_no);
+        let row_bg = if focused { t.raised } else { t.surface };
+        let row = SourceRow::of(rope, line, row_bg);
         if let (true, Some(replacement), Some(range)) = (focused, live_replace, matched) {
-            if range.start.get() >= start && range.end.get() <= start.saturating_add(end) {
-                let g = LiveDiffGutter {
-                    line_no: line.saturating_add(1),
-                    gutter,
-                    full,
-                    full_digits,
-                    numbered,
-                    digits,
-                    code_width,
-                    tab,
-                };
-                let (del, add) = live_diff_pair(t, &g, text, start, range, replacement);
+            if row.holds(range) {
+                let (del, add) =
+                    live_diff_pair(t, &g, line_no, row.text, row.start, range, replacement);
                 out.push(del);
                 out.push(add);
                 continue;
             }
         }
-        let row_bg = if focused { t.raised } else { t.surface };
-        let mut spans_out = Vec::new();
-        let number_style = Style::default().fg(if focused { t.text } else { t.muted });
-        let number_style = if focused {
-            number_style.add_modifier(Modifier::BOLD)
-        } else {
-            number_style
-        };
-        if gutter > 0 {
-            // A remembered position is not a hit: the bar stays in the list.
-            if focused && source == Source::Open {
-                spans_out.push(Span::raw(" "));
-            } else {
-                spans_out.push(super::super::card::row_marker(focused, t));
-            }
-        }
-        if terminal {
-            if gutter == 2 {
-                spans_out.push(Span::raw(" "));
-            }
-        } else if gutter == full {
-            spans_out.push(Span::styled(
-                format!("{:>full_digits$}{:NUMBER_GAP$}", line.saturating_add(1), ""),
-                number_style,
-            ));
-        } else if gutter == numbered {
-            spans_out.push(Span::styled(
-                format!("{:>digits$} ", line.saturating_add(1)),
-                number_style,
-            ));
-        }
-        // style runs, not a span per grapheme (A2): consecutive cells with
-        // one style share one span
-        let mut run = String::new();
-        let mut run_style: Option<Style> = None;
-        for (placement, grapheme) in RopeGraphemes::new(text, tab) {
-            if placement.cell.get() >= code_width {
-                break;
-            }
-            let Some(visible) = clip(placement, strop_core::id::DisplayColumn::new(0), code_width)
-            else {
-                continue;
-            };
-            let pos = start.saturating_add(placement.byte);
-            let mut style = Style::default().fg(t.text).bg(row_bg);
-            if let Some(span) = spans
-                .get(first_span..)
-                .unwrap_or_default()
-                .iter()
-                .take_while(|span| span.start <= pos)
-                .filter(|span| pos < span.end)
-                .min_by_key(|span| span.end.saturating_sub(span.start))
-            {
-                style = style.patch(t.syntax(span));
-            }
-            if matched.is_some_and(|range| range.start.get() <= pos && pos < range.end.get()) {
-                style = style.fg(t.text).add_modifier(Modifier::BOLD);
-            }
-            if run_style.is_some_and(|current| current != style) {
-                spans_out.push(Span::styled(
-                    std::mem::take(&mut run),
-                    run_style.take().unwrap_or_default(),
-                ));
-            }
-            run_style = Some(style);
-            if !visible.complete || grapheme == "\t" {
-                run.extend(std::iter::repeat_n(' ', visible.width));
-            } else {
-                run.push_str(printable_grapheme(&grapheme));
-            }
-        }
-        if let Some(style) = run_style {
-            spans_out.push(Span::styled(run, style));
-        }
-        out.push(Line::from(spans_out).style(Style::default().bg(row_bg)));
+        let gutter = row_gutter(t, &g, source, line_no, focused);
+        out.push(row.highlighted(t, &g, spans, matched, gutter));
     }
     out
 }

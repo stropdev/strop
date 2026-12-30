@@ -667,33 +667,26 @@ fn strip_ansi(input: &str) -> String {
     let mut chars = input.chars().peekable();
     while let Some(c) = chars.next() {
         if c == '\x1b' {
-            match chars.peek().copied() {
-                Some('[') => {
-                    chars.next();
-                    for ch in chars.by_ref() {
-                        if ('@'..='~').contains(&ch) {
-                            break;
-                        }
-                    }
-                }
-                Some(']') => {
-                    chars.next();
-                    while let Some(ch) = chars.next() {
-                        if ch == '\x07' || (ch == '\x1b' && chars.peek() == Some(&'\\')) {
-                            if ch == '\x1b' {
-                                chars.next();
-                            }
-                            break;
-                        }
-                    }
-                }
-                _ => {}
-            }
+            skip_escape(&mut chars);
         } else {
             out.push(c);
         }
     }
     out
+}
+
+/// Skip a control sequence (`ESC [`, to its final byte) or an operating system command
+/// (`ESC ]`, to BEL or `ESC \`). Any other escape is dropped alone.
+fn skip_escape(chars: &mut std::iter::Peekable<std::str::Chars<'_>>) {
+    if chars.next_if_eq(&'[').is_some() {
+        chars.by_ref().find(|c| ('@'..='~').contains(c));
+    } else if chars.next_if_eq(&']').is_some() {
+        while let Some(c) = chars.next() {
+            if c == '\x07' || (c == '\x1b' && chars.next_if_eq(&'\\').is_some()) {
+                return;
+            }
+        }
+    }
 }
 
 #[cfg(test)]

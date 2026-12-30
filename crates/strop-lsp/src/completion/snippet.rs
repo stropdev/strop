@@ -38,107 +38,138 @@ pub enum SnippetError {
 /// Parse LSP snippet text. Returns the segments and the expanded text;
 /// a malformed snippet is a typed error, never a guessed expansion.
 pub fn parse(source: &str) -> Result<Snippet, SnippetError> {
-    let mut segments: Vec<Segment> = Vec::new();
-    let mut text = String::new();
-    let mut literal = String::new();
+    let mut expansion = Expansion::default();
     let bytes = source.as_bytes();
     let mut at = 0usize;
-    fn flush(segments: &mut Vec<Segment>, literal: &mut String) {
-        if !literal.is_empty() {
-            segments.push(Segment::Text(std::mem::take(literal)));
-        }
-    }
     while at < bytes.len() {
         match bytes[at] {
             b'\\' => {
-                at += 1;
-                let Some(&escaped) = bytes.get(at) else {
-                    return Err(SnippetError::Unterminated);
-                };
-                if matches!(escaped, b'$' | b'\\' | b'}') {
-                    literal.push(escaped as char);
-                    text.push(escaped as char);
-                } else {
-                    // a lone backslash is literal (spec: unknown escapes
-                    // pass through)
-                    literal.push('\\');
-                    literal.push(escaped as char);
-                    text.push('\\');
-                    text.push(escaped as char);
+                let escaped = source[at + 1..]
+                    .chars()
+                    .next()
+                    .ok_or(SnippetError::Unterminated)?;
+                // a lone backslash is literal (spec: unknown escapes
+                // pass through)
+                if !matches!(escaped, '$' | '\\' | '}') {
+                    expansion.literal('\\');
                 }
-                at += 1;
+                expansion.literal(escaped);
+                at += 1 + escaped.len_utf8();
             }
-            b'$' => {
-                at += 1;
-                let (index, default, choice, final_stop) = if bytes.get(at) == Some(&b'{') {
+            b'$' => match stop(source, at + 1)? {
+                Some((segment, end)) => {
+                    expansion.stop(segment);
+                    at = end;
+                }
+                None => {
+                    // `$` followed by nothing tabstop-shaped: literal $
+                    expansion.literal('$');
                     at += 1;
-                    let close = source[at..].find('}').ok_or(SnippetError::Unterminated)? + at;
-                    let body = &source[at..close];
-                    at = close + 1;
-                    let (index_part, rest) = body
-                        .split_once(':')
-                        .or_else(|| body.split_once('|'))
-                        .map_or((body, None), |(head, tail)| (head, Some(tail)));
-                    let index: u32 = index_part.parse().map_err(|_source| SnippetError::Index)?;
-                    if body.contains('|') {
-                        // `${i|a,b,c|}`: the trailing pipe closes the list
-                        let tail = rest.unwrap_or_default();
-                        let tail = tail.strip_suffix('|').unwrap_or(tail);
-                        if tail.is_empty() {
-                            return Err(SnippetError::EmptyChoice);
-                        }
-                        let options: Vec<String> = tail.split(',').map(str::to_string).collect();
-                        (index, String::new(), Some(options), false)
-                    } else {
-                        (
-                            index,
-                            rest.unwrap_or_default().to_string(),
-                            None,
-                            index == 0,
-                        )
-                    }
-                } else {
-                    let start = at;
-                    while bytes.get(at).is_some_and(|b| b.is_ascii_digit()) {
-                        at += 1;
-                    }
-                    if at == start {
-                        // `$` followed by nothing tabstop-shaped: literal $
-                        literal.push('$');
-                        text.push('$');
-                        continue;
-                    }
-                    let index: u32 = source[start..at]
-                        .parse()
-                        .map_err(|_source| SnippetError::Index)?;
-                    (index, String::new(), None, index == 0)
-                };
-                if final_stop {
-                    flush(&mut segments, &mut literal);
-                    segments.push(Segment::Final);
-                } else if let Some(options) = choice {
-                    flush(&mut segments, &mut literal);
-                    text.push_str(&options[0]);
-                    segments.push(Segment::Choice { index, options });
-                } else {
-                    flush(&mut segments, &mut literal);
-                    text.push_str(&default);
-                    segments.push(Segment::Tabstop { index, default });
                 }
-            }
+            },
             _ => {
                 let ch = source[at..]
                     .chars()
                     .next()
                     .ok_or(SnippetError::Unterminated)?;
-                literal.push(ch);
-                text.push(ch);
+                expansion.literal(ch);
                 at += ch.len_utf8();
             }
         }
     }
-    flush(&mut segments, &mut literal);
-    Ok(Snippet { segments, text })
+    Ok(expansion.finish())
+}
+
+/// The snippet as expanded so far.
+#[derive(Default)]
+struct Expansion {
+    segments: Vec<Segment>,
+    text: String,
+    /// Literal text not yet a segment.
+    pending: String,
+}
+
+impl Expansion {
+    fn literal(&mut self, ch: char) {
+        self.pending.push(ch);
+        self.text.push(ch);
+    }
+
+    fn flush(&mut self) {
+        if !self.pending.is_empty() {
+            self.segments
+                .push(Segment::Text(std::mem::take(&mut self.pending)));
+        }
+    }
+
+    fn stop(&mut self, segment: Segment) {
+        self.flush();
+        match &segment {
+            Segment::Choice { options, .. } => self.text.push_str(&options[0]),
+            Segment::Tabstop { default, .. } => self.text.push_str(default),
+            Segment::Text(_) | Segment::Final => {}
+        }
+        self.segments.push(segment);
+    }
+
+    fn finish(mut self) -> Snippet {
+        self.flush();
+        Snippet {
+            segments: self.segments,
+            text: self.text,
+        }
+    }
+}
+
+/// The tabstop, choice or final stop after a `$` at `at`, and its end.
+fn stop(source: &str, at: usize) -> Result<Option<(Segment, usize)>, SnippetError> {
+    let bytes = source.as_bytes();
+    if bytes.get(at) == Some(&b'{') {
+        let body = at + 1;
+        let close = source[body..].find('}').ok_or(SnippetError::Unterminated)? + body;
+        return Ok(Some((braced(&source[body..close])?, close + 1)));
+    }
+    let mut end = at;
+    while bytes.get(end).is_some_and(|b| b.is_ascii_digit()) {
+        end += 1;
+    }
+    if end == at {
+        return Ok(None);
+    }
+    let index = index_of(&source[at..end])?;
+    Ok(Some((tabstop(index, String::new()), end)))
+}
+
+fn index_of(digits: &str) -> Result<u32, SnippetError> {
+    digits.parse().map_err(|_source| SnippetError::Index)
+}
+
+fn tabstop(index: u32, default: String) -> Segment {
+    if index == 0 {
+        Segment::Final
+    } else {
+        Segment::Tabstop { index, default }
+    }
+}
+
+/// The inside of `${…}`.
+fn braced(body: &str) -> Result<Segment, SnippetError> {
+    let (index_part, rest) = body
+        .split_once(':')
+        .or_else(|| body.split_once('|'))
+        .map_or((body, None), |(head, tail)| (head, Some(tail)));
+    let index = index_of(index_part)?;
+    let rest = rest.unwrap_or_default();
+    if !body.contains('|') {
+        return Ok(tabstop(index, rest.to_string()));
+    }
+    // `${i|a,b,c|}`: the trailing pipe closes the list
+    let tail = rest.strip_suffix('|').unwrap_or(rest);
+    if tail.is_empty() {
+        return Err(SnippetError::EmptyChoice);
+    }
+    let options = tail.split(',').map(str::to_string).collect();
+    Ok(Segment::Choice { index, options })
 }
 
 #[cfg(test)]
@@ -150,6 +181,15 @@ mod tests {
         let parsed = parse("println!(\"{}\", value);").unwrap();
         assert_eq!(parsed.text, "println!(\"{}\", value);");
         assert_eq!(parsed.segments.len(), 1);
+    }
+
+    #[test]
+    fn a_backslash_before_any_other_character_is_literal() {
+        for source in ["\\é", "\\n", "a\\日b"] {
+            assert_eq!(parse(source).unwrap().text, source);
+        }
+        assert_eq!(parse("\\$1").unwrap().text, "$1");
+        assert_eq!(parse("a\\"), Err(SnippetError::Unterminated));
     }
 
     #[test]

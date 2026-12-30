@@ -18,6 +18,7 @@ use strop_core::remote::ExecHost;
 use strop_core::worker::CancelToken;
 
 use strop_git::{GitExec, GitExecError, GitRun, ReadError};
+use tauten::cap::MonotonicClock;
 
 /// Retained output for one Git run. A parser requiring complete records
 /// refuses a truncated head.
@@ -25,50 +26,41 @@ const OUTPUT_LIMIT: u64 = 16 * 1024 * 1024;
 const STDERR_LIMIT: u64 = 64 * 1024;
 pub(crate) const DEADLINE: Duration = Duration::from_secs(60);
 
-/// How a [`GitExec`] runs `git`: local here, remote as a channel on the host.
-pub(crate) trait Run {
-    fn run(&self, argv: &[OsString], cancel: &CancelToken) -> Result<GitRun, GitExecError>;
-    fn run_porcelain(
-        &self,
-        argv: &[OsString],
-        deadline: Duration,
-        cancel: &CancelToken,
-    ) -> Result<GitRun, GitExecError>;
-    fn run_records(
-        &self,
-        op: &'static str,
-        argv: &[OsString],
-        cancel: &CancelToken,
-    ) -> Result<Vec<u8>, ReadError>;
-    fn stream_records(
-        &self,
-        op: &'static str,
-        argv: &[OsString],
-        cancel: &CancelToken,
-        consume: impl FnMut(&[u8]),
-    ) -> Result<(), ReadError>;
+/// Runs `git` where a [`GitExec`] says, local here or as a channel on the host, with the
+/// clock its deadlines are measured on.
+#[derive(Clone, Copy)]
+pub struct Runner<'a> {
+    pub exec: &'a GitExec<'a>,
+    pub clock: MonotonicClock,
 }
 
 fn run_guarded(
-    exec: &GitExec<'_>,
+    runner: &Runner<'_>,
     argv: &[OsString],
     deadline: Duration,
     cancel: &CancelToken,
 ) -> Result<GitRun, GitExecError> {
-    match exec {
-        GitExec::Local { workdir } => capture(&mut local_git(workdir, argv), deadline, cancel),
+    let clock = runner.clock;
+    match runner.exec {
+        GitExec::Local { workdir } => {
+            capture(&mut local_git(workdir, argv), deadline, cancel, clock)
+        }
         GitExec::Remote { host, workdir } => {
-            run_program(host, "git", workdir, argv, deadline, cancel)
+            run_program(host, "git", workdir, argv, deadline, cancel, clock)
         }
     }
 }
 
-impl Run for GitExec<'_> {
+impl Runner<'_> {
     /// Run the read `git <argv>` in the selected repository, guarded
     /// against the repository's own config ([`guarded`]). No argument is
     /// executable shell text, even with control bytes: the remote line
     /// quotes every word.
-    fn run(&self, argv: &[OsString], cancel: &CancelToken) -> Result<GitRun, GitExecError> {
+    pub(crate) fn run(
+        &self,
+        argv: &[OsString],
+        cancel: &CancelToken,
+    ) -> Result<GitRun, GitExecError> {
         run_guarded(self, &guarded(argv, Hooks::Off), DEADLINE, cancel)
     }
 
@@ -76,7 +68,7 @@ impl Run for GitExec<'_> {
     /// deadline. It keeps the repository's hooks — a commit's pre-commit
     /// and commit-msg hooks are the user's own checks and may lint or
     /// test for minutes — and is otherwise guarded like a read.
-    fn run_porcelain(
+    pub(crate) fn run_porcelain(
         &self,
         argv: &[OsString],
         deadline: Duration,
@@ -89,7 +81,7 @@ impl Run for GitExec<'_> {
     /// complete stdout record stream, returning those bytes. Nonzero
     /// exits and truncated output are typed errors carrying git's own
     /// stderr — the shared shape every memory query wants.
-    fn run_records(
+    pub(crate) fn run_records(
         &self,
         op: &'static str,
         argv: &[OsString],
@@ -116,15 +108,15 @@ impl Run for GitExec<'_> {
     /// A `git` run whose stdout reaches `consume` as it is printed — a
     /// long history walk shows its first rows while git is still walking
     /// (0101 §2.2). A remote run is captured and handed over whole. Nonzero exits are typed errors with git's
-    /// stderr, as in [`Run::run_records`].
-    fn stream_records(
+    /// stderr, as in [`Runner::run_records`].
+    pub(crate) fn stream_records(
         &self,
         op: &'static str,
         argv: &[OsString],
         cancel: &CancelToken,
         mut consume: impl FnMut(&[u8]),
     ) -> Result<(), ReadError> {
-        let Self::Local { workdir } = self else {
+        let GitExec::Local { workdir } = self.exec else {
             let stdout = self.run_records(op, argv, cancel)?;
             consume(&stdout);
             return Ok(());
@@ -136,7 +128,7 @@ impl Run for GitExec<'_> {
             deadline: DEADLINE,
             hold_stdin: false,
         };
-        let output = stream_with(&mut command, cancel, &policy, |bytes| {
+        let output = stream_with(&mut command, cancel, &policy, self.clock, |bytes| {
             consume(bytes);
             Ok::<(), std::convert::Infallible>(())
         })
@@ -168,11 +160,12 @@ pub(crate) fn run_program(
     argv: &[OsString],
     deadline: Duration,
     cancel: &CancelToken,
+    clock: MonotonicClock,
 ) -> Result<GitRun, GitExecError> {
     let mut words: Vec<&OsStr> = vec![OsStr::new(program)];
     words.extend(argv.iter().map(OsString::as_os_str));
     let mut command = crate::process::ssh_command(host, &words, Some(workdir));
-    capture(&mut command, deadline, cancel)
+    capture(&mut command, deadline, cancel, clock)
 }
 
 /// Whether a git command runs the repository's hooks.
@@ -247,6 +240,7 @@ fn capture(
     command: &mut Command,
     deadline: Duration,
     cancel: &CancelToken,
+    clock: MonotonicClock,
 ) -> Result<GitRun, GitExecError> {
     let policy = CapturePolicy {
         stdout_limit: OUTPUT_LIMIT,
@@ -255,7 +249,7 @@ fn capture(
         deadline,
         stdin: StdinPolicy::Null,
     };
-    let output = capture_with(command, cancel, &policy).map_err(|error| match error {
+    let output = capture_with(command, cancel, &policy, clock).map_err(|error| match error {
         CaptureError::Spawn(message) => GitExecError::Spawn(format!("spawn git: {message}")),
         CaptureError::Cancelled => GitExecError::Cancelled,
         CaptureError::TimedOut(after) => GitExecError::TimedOut(after),
@@ -269,6 +263,15 @@ fn capture(
         stdout_dropped: output.stdout_dropped,
         stderr_dropped: output.stderr_dropped,
     })
+}
+
+/// `exec` run on this process's clock.
+#[cfg(test)]
+pub(crate) fn runner<'a>(exec: &'a GitExec<'a>) -> Runner<'a> {
+    Runner {
+        exec,
+        clock: crate::cap::mint_host_caps().clock,
+    }
 }
 
 /// Test seam: hand one closure a real worker-issued cancellation
@@ -313,7 +316,7 @@ mod tests {
             workdir: directory.path(),
         };
         let argv = ["ls-files".into(), "-z".into(), "--".into(), name.into()];
-        let run = with_token(|token| exec.run(&argv, &token)).expect("git runs");
+        let run = with_token(|token| runner(&exec).run(&argv, &token)).expect("git runs");
         assert!(run.success);
         assert_eq!(run.stdout, b"- odd \xff.txt\0");
     }
@@ -333,7 +336,7 @@ mod tests {
             "--quiet".into(),
             "no-such-ref".into(),
         ];
-        let run = with_token(|token| exec.run(&argv, &token)).expect("git runs");
+        let run = with_token(|token| runner(&exec).run(&argv, &token)).expect("git runs");
         assert!(!run.success);
         assert_eq!(run.code, Some(1));
     }
@@ -349,7 +352,7 @@ mod tests {
         };
         let argv: Vec<OsString> = vec!["log".into(), "--format=".into(), "no-such-sha".into()];
         assert!(
-            with_token(|token| exec.run_records("git log", &argv, &token)).is_err(),
+            with_token(|token| runner(&exec).run_records("git log", &argv, &token)).is_err(),
             "an invalid revision must not become an empty successful record set"
         );
     }

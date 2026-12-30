@@ -48,7 +48,10 @@ fn short(root: &Path, revision: &str) -> String {
 
 fn conflicted(root: &Path, args: &[&str]) -> WorkingTree {
     git(root, args, 1);
-    let tree = Repo::discover(root).unwrap().status().unwrap();
+    let tree = Repo::discover(root, &crate::cap::mint_host_caps())
+        .unwrap()
+        .status()
+        .unwrap();
     assert_eq!(tree.section(Section::Conflicts).count(), 1);
     assert_eq!(tree.require_resolved(), Err(GitError::Unmerged));
     let recorded = serde_json::to_vec(&tree).unwrap();
@@ -74,7 +77,7 @@ fn merge_survives_staging_but_not_the_merge_commit() {
         })
     );
     std::fs::write(root.join("file"), "main\n").unwrap();
-    let repo = Repo::discover(root).unwrap();
+    let repo = Repo::discover(root, &crate::cap::mint_host_caps()).unwrap();
     repo.stage_path(Path::new("file")).unwrap();
     let staged = repo.status().unwrap();
     assert!(staged.entries.is_empty());
@@ -92,7 +95,7 @@ fn ambiguous_or_deleted_merge_source_names_the_commit() {
     let tree = conflicted(root, &["merge", "--no-edit", "topic"]);
     assert_eq!(tree.in_progress.unwrap().theirs, id);
     git(root, &["branch", "-D", "topic", "alias"], 0);
-    let repo = Repo::discover(root).unwrap();
+    let repo = Repo::discover(root, &crate::cap::mint_host_caps()).unwrap();
     assert_eq!(repo.status().unwrap().in_progress.unwrap().theirs, id);
 }
 
@@ -129,7 +132,7 @@ fn detached_rebase_uses_the_original_commit_and_never_a_made_up_name() {
             theirs: short(root, "topic"),
         })
     );
-    let repo = Repo::discover(root).unwrap();
+    let repo = Repo::discover(root, &crate::cap::mint_host_caps()).unwrap();
     let state = repo.git_dir().join("rebase-merge");
     // A final newline is optional; a truncated ID is not a valid label.
     let onto = git(root, &["rev-parse", "main"], 0);

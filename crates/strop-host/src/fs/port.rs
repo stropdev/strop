@@ -20,29 +20,24 @@ use strop_core::workspace::{DirectorySnapshot, EntryKind, ResourceLocation};
 
 use super::notify::NotifyManager;
 use super::ExecutionContext;
+use crate::cap::HostCaps;
 
 /// Host local filesystem adapter bound to one native [`ExecutionContext`].
 pub struct HostLocalFs {
     context: Arc<ExecutionContext>,
 }
 
-impl Default for HostLocalFs {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 impl HostLocalFs {
-    pub fn new() -> Self {
+    pub fn new(caps: &HostCaps) -> Self {
         Self {
-            context: Arc::new(ExecutionContext::native()),
+            context: Arc::new(ExecutionContext::native(caps)),
         }
     }
 }
 
 /// Shared host local filesystem port installed by `strop-server` on the editor.
-pub fn local_fs_port() -> Arc<dyn LocalFsPort> {
-    Arc::new(HostLocalFs::new())
+pub fn local_fs_port(caps: &HostCaps) -> Arc<dyn LocalFsPort> {
+    Arc::new(HostLocalFs::new(caps))
 }
 
 struct HostWatcher {

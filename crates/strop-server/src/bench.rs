@@ -47,6 +47,8 @@ use std::time::{Duration, Instant};
 
 use drive::Drive;
 use strop_core::Buffer;
+use strop_host::cap::HostCaps;
+use tauten::cap::MonotonicClock;
 
 use crate::editor::events::Request;
 use crate::editor::io::OpenIntent;
@@ -100,13 +102,13 @@ const RATIO_FLOOR: f64 = 0.05;
 /// (the previous release's record from the same host) turns each into a
 /// budget of `RATIO` times its p95. The previous run is measured, so the
 /// budget moves with the host instead of being a fixed number of microseconds.
-fn record_and_compare() -> io::Result<()> {
+fn record_and_compare(bench: &Bench) -> io::Result<()> {
     let all = RECORD
         .lock()
         .map_err(|error| io::Error::other(format!("record poisoned: {error}")))?;
-    if let Some(path) = std::env::var_os("STROP_BENCH_RECORD") {
+    if let Some(path) = &bench.record {
         // One invocation per scenario: keep what the others recorded.
-        let mut ops: serde_json::Map<String, serde_json::Value> = std::fs::read_to_string(&path)
+        let mut ops: serde_json::Map<String, serde_json::Value> = std::fs::read_to_string(path)
             .ok()
             .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
             .and_then(|value| value["ops"].as_object().cloned())
@@ -120,12 +122,11 @@ fn record_and_compare() -> io::Result<()> {
             .map_err(io::Error::other)?;
         std::fs::write(path, body + "\n")?;
     }
-    let Some(path) = std::env::var_os("STROP_BENCH_PREVIOUS").filter(|path| !path.is_empty())
-    else {
+    let Some(path) = &bench.previous else {
         return Ok(());
     };
     let previous: serde_json::Value =
-        serde_json::from_str(&std::fs::read_to_string(&path)?).map_err(io::Error::other)?;
+        serde_json::from_str(&std::fs::read_to_string(path)?).map_err(io::Error::other)?;
     let mut over = Vec::new();
     for (name, _, p95) in all.iter() {
         let Some(before) = previous["ops"][name.as_str()]["p95"].as_f64() else {
@@ -145,28 +146,86 @@ fn record_and_compare() -> io::Result<()> {
     }
 }
 
+/// What a run is given: the capabilities and settings read once, at startup.
+pub struct Bench {
+    caps: HostCaps,
+    /// `STROP_BENCH_SMOKE` (tests/bench_smoke.rs) checks that a scenario runs, not that it
+    /// scales: fixtures shrink.
+    smoke: bool,
+    /// `STROP_BENCH_RECORD`: where this run's numbers go.
+    record: Option<PathBuf>,
+    /// `STROP_BENCH_PREVIOUS`: the previous release's numbers.
+    previous: Option<PathBuf>,
+    /// `STROP_BENCH_BINARY`: the shipped `strop` the bridge scenarios drive.
+    binary: Option<PathBuf>,
+    /// `FELT_DEBUG`: print the first rows of each frame.
+    show_frames: bool,
+}
+
+impl Bench {
+    /// Reads the clock and the `STROP_BENCH_*` settings; call it from `main`.
+    #[tauten::startup]
+    pub fn mint() -> Self {
+        let path = |name: &str| {
+            std::env::var_os(name)
+                .filter(|path| !path.is_empty())
+                .map(PathBuf::from)
+        };
+        Self {
+            caps: strop_host::cap::mint_host_caps(),
+            smoke: std::env::var_os("STROP_BENCH_SMOKE").is_some(),
+            record: path("STROP_BENCH_RECORD"),
+            previous: path("STROP_BENCH_PREVIOUS"),
+            binary: path("STROP_BENCH_BINARY"),
+            show_frames: std::env::var_os("FELT_DEBUG").is_some(),
+        }
+    }
+
+    pub fn smoke(&self) -> bool {
+        self.smoke
+    }
+
+    fn now(&self) -> Instant {
+        self.caps.clock.now()
+    }
+
+    fn op(&self, name: &'static str) -> Op {
+        Op {
+            name,
+            samples: vec![],
+            clock: self.caps.clock,
+        }
+    }
+
+    fn editor(&self, buffer: Buffer) -> Editor {
+        crate::startup::editor_in_process_cwd(buffer, &self.caps)
+    }
+
+    fn scaled(&self, full: usize, small: usize) -> usize {
+        if self.smoke {
+            small
+        } else {
+            full
+        }
+    }
+}
+
 /// One measured op: name + collected samples.
 struct Op {
     name: &'static str,
     samples: Vec<Duration>,
+    clock: MonotonicClock,
 }
 
 impl Op {
-    fn new(name: &'static str) -> Self {
-        Self {
-            name,
-            samples: vec![],
-        }
-    }
-
     fn time(&mut self, f: impl FnOnce()) {
-        let t0 = Instant::now();
+        let t0 = self.clock.now();
         f();
         self.samples.push(t0.elapsed());
     }
 
     fn try_time(&mut self, f: impl FnOnce() -> io::Result<()>) -> io::Result<()> {
-        let t0 = Instant::now();
+        let t0 = self.clock.now();
         f()?;
         self.samples.push(t0.elapsed());
         Ok(())
@@ -242,15 +301,15 @@ fn picker_settled_ok(drive: &Drive) -> io::Result<()> {
 
 /// One buffer-size scenario: open, a 100-keystroke insert session at the
 /// middle line, 10× dd, 10× u.
-fn bench_buffer(lines: usize, label: &str) {
+fn bench_buffer(bench: &Bench, lines: usize, label: &str) -> io::Result<()> {
     let text = gen_source(lines);
-    let mut open = Op::new("open");
-    let mut session = Op::new("insert_100");
-    let mut dd = Op::new("dd");
-    let mut undo = Op::new("u");
+    let mut open = bench.op("open");
+    let mut session = bench.op("insert_100");
+    let mut dd = bench.op("dd");
+    let mut undo = bench.op("u");
     for _ in 0..3 {
-        let t0 = Instant::now();
-        let mut e = crate::startup::editor_in_process_cwd(Buffer::from_text(&text));
+        let t0 = bench.now();
+        let mut e = bench.editor(Buffer::from_text(&text));
         open.samples.push(t0.elapsed());
         e.feed_text(&format!(":{}\r", lines / 2));
         session.time(|| {
@@ -270,6 +329,7 @@ fn bench_buffer(lines: usize, label: &str) {
     session.report();
     dd.report();
     undo.report();
+    Ok(())
 }
 
 /// The worst-case `/needle` (only on the last line, lower case so
@@ -278,14 +338,14 @@ const NAV_SEARCH: Duration = Duration::from_millis(20);
 
 /// 100k-line navigation: G, gg, 500j, and a worst-case search (needle
 /// only on the last line). The search carries a budget.
-fn bench_nav_100k() -> io::Result<()> {
+fn bench_nav_100k(bench: &Bench) -> io::Result<()> {
     let mut text = gen_source(100_000);
     text.push_str("needle_zzz\n");
-    let mut e = crate::startup::editor_in_process_cwd(Buffer::from_text(&text));
-    let mut g = Op::new("G");
-    let mut gg = Op::new("gg");
-    let mut j500 = Op::new("500j");
-    let mut search = Op::new("/needle");
+    let mut e = bench.editor(Buffer::from_text(&text));
+    let mut g = bench.op("G");
+    let mut gg = bench.op("gg");
+    let mut j500 = bench.op("500j");
+    let mut search = bench.op("/needle");
     for _ in 0..3 {
         g.time(|| e.feed_text("G"));
         gg.time(|| e.feed_text("gg"));
@@ -301,14 +361,14 @@ fn bench_nav_100k() -> io::Result<()> {
 }
 
 /// 1k cursors: `gb` takes the next `foo` 999 times, then one cascaded insert.
-fn bench_cursors_1k() {
+fn bench_cursors_1k(bench: &Bench) -> io::Result<()> {
     let lines: String = (0..1200).map(|i| format!("foo work_{i}\n")).collect();
-    let mut e = crate::startup::editor_in_process_cwd(Buffer::from_text(&lines));
-    let mut add = Op::new("add_cursor");
+    let mut e = bench.editor(Buffer::from_text(&lines));
+    let mut add = bench.op("add_cursor");
     for _ in 0..999 {
         add.time(|| e.feed_text("gb"));
     }
-    let mut edit = Op::new("cascade_iZ");
+    let mut edit = bench.op("cascade_iZ");
     edit.time(|| {
         e.feed_text("i");
         e.feed_text("Z");
@@ -317,18 +377,19 @@ fn bench_cursors_1k() {
     println!("cursors_1k (1200 lines)");
     add.report();
     edit.report();
+    Ok(())
 }
 
 /// Input-to-frame: 500 insert-mode keystrokes, each followed by a full
 /// 160×50 frame render. The user-perceived latency number, budgeted at
 /// the 95th percentile (D3, #519).
-fn bench_input_frame() -> io::Result<()> {
+fn bench_input_frame(bench: &Bench) -> io::Result<()> {
     let text = gen_source(10_000);
-    let mut e = crate::startup::editor_in_process_cwd(Buffer::from_text(&text));
+    let mut e = bench.editor(Buffer::from_text(&text));
     e.feed_text(":5000\r");
     e.feed_text("i");
     let frame = frame::best_round(|| {
-        let mut frame = Op::new("key+frame");
+        let mut frame = bench.op("key+frame");
         for i in 0..500 {
             let c = (b'a' + (i % 26) as u8) as char;
             frame.time(|| {
@@ -346,21 +407,11 @@ fn bench_input_frame() -> io::Result<()> {
 
 /// Exactly 1 MiB, one line, no newline: source-shaped words with a
 /// single MARKZ sentinel at ~90% for the worst-case find.
-/// `STROP_BENCH_SMOKE` (tests/bench_smoke.rs) checks that a scenario runs, not
-/// that it scales: fixtures shrink to `small`.
-fn scaled(full: usize, small: usize) -> usize {
-    if std::env::var_os("STROP_BENCH_SMOKE").is_some() {
-        small
-    } else {
-        full
-    }
-}
-
-fn gen_long_line() -> String {
+fn gen_long_line(bench: &Bench) -> String {
     const MIB: usize = 1_048_576;
     let mut text = String::with_capacity(MIB + 64);
     let mut i = 0;
-    while text.len() < scaled(900_000, 20_000) {
+    while text.len() < bench.scaled(900_000, 20_000) {
         text.push_str(&format!(
             "let value_{i:07} = compute(input_{:02}); ",
             i % 89
@@ -379,17 +430,17 @@ fn gen_long_line() -> String {
 /// A 1 MiB single-line buffer: end/home motions, a worst-case char
 /// find, word motion, and a frame rendered with the cursor at the far
 /// end of the line (the horizontal-trim stress).
-fn bench_line_1mb() {
-    let text = gen_long_line();
-    let mut open = Op::new("open");
-    let mut end = Op::new("$");
-    let mut frame = Op::new("frame_end");
-    let mut home = Op::new("0");
-    let mut find = Op::new("fZ");
-    let mut words = Op::new("500w");
+fn bench_line_1mb(bench: &Bench) -> io::Result<()> {
+    let text = gen_long_line(bench);
+    let mut open = bench.op("open");
+    let mut end = bench.op("$");
+    let mut frame = bench.op("frame_end");
+    let mut home = bench.op("0");
+    let mut find = bench.op("fZ");
+    let mut words = bench.op("500w");
     for _ in 0..3 {
-        let t0 = Instant::now();
-        let mut e = crate::startup::editor_in_process_cwd(Buffer::from_text(&text));
+        let t0 = bench.now();
+        let mut e = bench.editor(Buffer::from_text(&text));
         open.samples.push(t0.elapsed());
         end.time(|| e.feed_text("$"));
         frame.time(|| {
@@ -406,12 +457,13 @@ fn bench_line_1mb() {
     home.report();
     find.report();
     words.report();
+    Ok(())
 }
 
 /// 100k-result picker stream: one grep request over a generated tree,
 /// settled through the real event loop, then a frame with the full
 /// result list loaded.
-fn bench_picker_100k() -> io::Result<()> {
+fn bench_picker_100k(bench: &Bench) -> io::Result<()> {
     let fixture = Fixture::new("picker-100k")?;
     // 200 files x 500 hits = 100k streamed items.
     for f in 0..200 {
@@ -424,12 +476,13 @@ fn bench_picker_100k() -> io::Result<()> {
         fixture.write(&format!("src_{f:03}.txt"), &text)?;
     }
     let mut drive = Drive::new(
+        bench,
         Editor::new_in(Buffer::from_text(""), fixture.dir.clone()),
         120,
         40,
     )?;
-    let mut stream = Op::new("stream+settle");
-    let mut frame = Op::new("frame_full");
+    let mut stream = bench.op("stream+settle");
+    let mut frame = bench.op("frame_full");
     for _ in 0..3 {
         drive
             .editor_mut()
@@ -453,16 +506,16 @@ fn bench_picker_100k() -> io::Result<()> {
 /// Measure the actual Search -> Review -> Apply -> Save cutover separately.
 /// Repeated fresh editor instances include cold source loading; on-disk
 /// witnesses prevent reporting a fast refusal/no-op as successful replacement.
-fn bench_replace_project() -> io::Result<()> {
-    let files = scaled(300, 10);
+fn bench_replace_project(bench: &Bench) -> io::Result<()> {
+    let files = bench.scaled(300, 10);
     const HITS: usize = 50;
-    let runs = scaled(8, 1);
+    let runs = bench.scaled(8, 1);
     let fixture = Fixture::new("replace-project")?;
-    let mut search = Op::new("search+settle");
-    let mut review = Op::new("review+settle");
-    let mut apply = Op::new("apply+frame");
-    let mut save = Op::new("save+settle");
-    let mut retire = Op::new("retire");
+    let mut search = bench.op("search+settle");
+    let mut review = bench.op("review+settle");
+    let mut apply = bench.op("apply+frame");
+    let mut save = bench.op("save+settle");
+    let mut retire = bench.op("retire");
     for _ in 0..runs {
         for f in 0..files {
             let mut text = String::with_capacity(HITS * 64);
@@ -474,6 +527,7 @@ fn bench_replace_project() -> io::Result<()> {
             fixture.write(&format!("mod_{f:03}.txt"), &text)?;
         }
         let mut drive = Drive::new(
+            bench,
             Editor::new_in(Buffer::from_text(""), fixture.dir.clone()),
             120,
             40,
@@ -520,7 +574,7 @@ fn bench_replace_project() -> io::Result<()> {
 /// cancels the pending navigation and its late completion is dropped),
 /// then settle the replacement. A plain worker open per iteration is
 /// the reference.
-fn bench_reopen_cancel() -> io::Result<()> {
+fn bench_reopen_cancel(bench: &Bench) -> io::Result<()> {
     let fixture = Fixture::new("reopen-cancel")?;
     for i in 0..3 {
         for side in ["cancelled", "opened", "plain"] {
@@ -528,12 +582,13 @@ fn bench_reopen_cancel() -> io::Result<()> {
         }
     }
     let mut drive = Drive::new(
+        bench,
         Editor::new_in(Buffer::from_text(""), fixture.dir.clone()),
         120,
         40,
     )?;
-    let mut cancel = Op::new("cancel+open");
-    let mut open = Op::new("open");
+    let mut cancel = bench.op("cancel+open");
+    let mut open = bench.op("open");
     for i in 0..3 {
         drive.editor_mut().request_open(
             fixture.dir.join(format!("big_{i}_cancelled.txt")),
@@ -564,7 +619,7 @@ fn bench_reopen_cancel() -> io::Result<()> {
 /// 50k-item stream, then edit the query — every keystroke revokes the
 /// in-flight stream, its queued batches drain through ticket rejection
 /// (never the model), and the replacement stream delivers underneath.
-fn bench_drop_stale() -> io::Result<()> {
+fn bench_drop_stale(bench: &Bench) -> io::Result<()> {
     let fixture = Fixture::new("drop-stale")?;
     // 50k alpha + 50k beta hits interleaved across 200 files.
     for f in 0..200 {
@@ -578,12 +633,13 @@ fn bench_drop_stale() -> io::Result<()> {
         fixture.write(&format!("mix_{f:03}.txt"), &text)?;
     }
     let mut drive = Drive::new(
+        bench,
         Editor::new_in(Buffer::from_text(""), fixture.dir.clone()),
         120,
         40,
     )?;
-    let mut prime = Op::new("prime_10k");
-    let mut supersede = Op::new("supersede+settle");
+    let mut prime = bench.op("prime_10k");
+    let mut supersede = bench.op("supersede+settle");
     for _ in 0..3 {
         drive
             .editor_mut()
@@ -628,9 +684,9 @@ pub trait Presenter: Sized {
     fn present(&mut self, session: &mut crate::Session, repaint: bool) -> io::Result<()>;
 }
 
-pub fn run<P: Presenter>(which: &str) -> io::Result<()> {
-    let ran = run_scenarios::<P>(which);
-    let compared = record_and_compare();
+pub fn run<P: Presenter>(bench: &Bench, which: &str) -> io::Result<()> {
+    let ran = run_scenarios::<P>(bench, which);
+    let compared = record_and_compare(bench);
     match (ran, compared) {
         (Ok(()), compared) => compared,
         (Err(error), Ok(())) => Err(error),
@@ -638,102 +694,60 @@ pub fn run<P: Presenter>(which: &str) -> io::Result<()> {
     }
 }
 
-fn run_scenarios<P: Presenter>(which: &str) -> io::Result<()> {
-    let all = which == "all";
-    if all || which.starts_with("buffer_") {
-        for (lines, label) in [
-            (12_500, "buffer_1mb"),
-            (125_000, "buffer_10mb"),
-            (1_250_000, "buffer_100mb"),
-        ] {
-            if all || which == label {
-                bench_buffer(lines, label);
-            }
-        }
-    }
-    if all || which == "nav_100k" {
-        bench_nav_100k()?;
-    }
-    if all || which == "open_100mb" {
-        open_file::run()?;
-    }
-    if all || which == "search_500mb" {
-        search_500mb::run()?;
-    }
-    if all || which == "search_pathological" {
-        search_500mb::pathological()?;
-    }
-    if all || which == "cursors_1k" {
-        bench_cursors_1k();
-    }
-    if all || which == "input_frame" {
-        bench_input_frame()?;
-    }
-    if all || which == "frame" {
-        frame::run::<P>()?;
-    }
-    if all || which == "picker_100k" {
-        bench_picker_100k()?;
-    }
-    if all || which == "line_1mb" {
-        bench_line_1mb();
-    }
-    if all || which == "replace_project" {
-        bench_replace_project()?;
-    }
-    if all || which == "reopen_cancel" {
-        bench_reopen_cancel()?;
-    }
-    if all || which == "drop_stale" {
-        bench_drop_stale()?;
-    }
-    if all || which == "find" {
-        find::finder()?;
-    }
-    if all || which == "search" {
-        find::search()?;
-    }
-    if all || which == "symbols" {
-        symbols::run()?;
-    }
-    if all || which == "indent" {
-        indent::run()?;
-    }
-    if all || which == "status" {
-        status::run()?;
-    }
-    if all || which == "hunks" {
-        hunks::run()?;
-    }
-    // The shipped binary over --ui-stdio (#519). The first two fail on 0.81.0
-    // until #436 and #435 land; they are reported, not skipped.
-    let mut felt = Vec::new();
-    for (name, scenario) in [
-        ("bridge", felt::bridge as fn() -> io::Result<()>),
+type Scenario = (&'static str, fn(&Bench) -> io::Result<()>);
+
+fn run_scenarios<P: Presenter>(bench: &Bench, which: &str) -> io::Result<()> {
+    let before: [Scenario; 21] = [
+        ("buffer_1mb", |b| bench_buffer(b, 12_500, "buffer_1mb")),
+        ("buffer_10mb", |b| bench_buffer(b, 125_000, "buffer_10mb")),
+        ("buffer_100mb", |b| {
+            bench_buffer(b, 1_250_000, "buffer_100mb")
+        }),
+        ("nav_100k", bench_nav_100k),
+        ("open_100mb", open_file::run),
+        ("search_500mb", search_500mb::run),
+        ("search_pathological", search_500mb::pathological),
+        ("cursors_1k", bench_cursors_1k),
+        ("input_frame", bench_input_frame),
+        ("frame", frame::run::<P>),
+        ("picker_100k", bench_picker_100k),
+        ("line_1mb", bench_line_1mb),
+        ("replace_project", bench_replace_project),
+        ("reopen_cancel", bench_reopen_cancel),
+        ("drop_stale", bench_drop_stale),
+        ("find", find::finder),
+        ("search", find::search),
+        ("symbols", symbols::run),
+        ("indent", indent::run),
+        ("status", status::run),
+        ("hunks", hunks::run),
+    ];
+    // The shipped binary over --ui-stdio (#519). Each is measured whatever the
+    // others report.
+    let felt: [Scenario; 4] = [
+        ("bridge", felt::bridge),
         ("bridge_link", bridge_link::run),
         ("paste", felt::paste),
         ("cold_start", felt::cold_start),
-    ] {
-        if all || which == name {
-            if let Err(error) = scenario() {
-                felt.push(error);
-            }
-        }
+    ];
+    let after: [Scenario; 2] = [("completion", completion::run), ("cmdline", cmdline::run)];
+    let chosen = |(name, _): &&Scenario| which == "all" || which == *name;
+    for (_, scenario) in before.iter().filter(chosen) {
+        scenario(bench)?;
     }
-    if all || which == "completion" {
-        completion::run()?;
+    let failed: Vec<_> = felt
+        .iter()
+        .filter(chosen)
+        .filter_map(|(_, scenario)| scenario(bench).err())
+        .map(|error| error.to_string())
+        .collect();
+    for (_, scenario) in after.iter().filter(chosen) {
+        scenario(bench)?;
     }
-    if all || which == "cmdline" {
-        cmdline::run();
-    }
-    match felt.len() {
-        0 => Ok(()),
-        _ => Err(io::Error::other(
-            felt.iter()
-                .map(ToString::to_string)
-                .collect::<Vec<_>>()
-                .join("\n"),
-        )),
+    if failed.is_empty() {
+        Ok(())
+    } else {
+        Err(io::Error::other(failed.join("\n")))
     }
 }
 

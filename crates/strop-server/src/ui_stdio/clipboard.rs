@@ -18,6 +18,7 @@ use strop_bridge::{
     ClipboardError, Server,
 };
 use strop_core::worker::{FailureKind, Outcome};
+use tauten::cap::MonotonicClock;
 
 type Reply = Result<String, ClipboardError>;
 /// How long a read waits for its reply, and then for each next chunk of it.
@@ -64,13 +65,15 @@ pub(super) struct Clipboard {
     state: Arc<Mutex<State>>,
     answered: Arc<Condvar>,
     owner: Thread,
+    clock: MonotonicClock,
 }
 impl Clipboard {
-    pub(crate) fn new() -> Self {
+    pub(crate) fn new(clock: MonotonicClock) -> Self {
         Self {
             state: Default::default(),
             answered: Arc::new(Condvar::new()),
             owner: seam::current(),
+            clock,
         }
     }
     fn state(&self) -> io::Result<MutexGuard<'_, State>> {
@@ -117,7 +120,7 @@ impl Clipboard {
             Ok(assembly) => {
                 // A second Begin supersedes: what the first had is dropped.
                 read.incoming = Some(assembly);
-                read.touched = Instant::now();
+                read.touched = self.clock.now();
                 return Ok(());
             }
             Err(refusal) => refusal,
@@ -136,7 +139,7 @@ impl Clipboard {
             return Ok(()); // a chunk of nothing that began
         };
         match assembly.push(text) {
-            Ok(None) => read.touched = Instant::now(),
+            Ok(None) => read.touched = self.clock.now(),
             Ok(Some(whole)) => {
                 if state.ticket.accept_reply(id) {
                     state.read = None;
@@ -232,7 +235,7 @@ impl Clipboard {
                 id,
                 announce: true,
                 incoming: None,
-                touched: Instant::now(),
+                touched: self.clock.now(),
             });
             id
         };
@@ -256,8 +259,8 @@ impl Clipboard {
                 .read
                 .as_ref()
                 .filter(|r| r.id == id)
-                .map_or_else(Instant::now, |r| r.touched + PATIENCE);
-            let left = deadline.saturating_duration_since(Instant::now());
+                .map_or_else(|| self.clock.now(), |r| r.touched + PATIENCE);
+            let left = deadline.saturating_duration_since(self.clock.now());
             if left.is_zero() {
                 break Err(io::Error::new(
                     io::ErrorKind::TimedOut,
@@ -347,7 +350,7 @@ mod loom_tests {
     #[test]
     fn loom_clipboard_reply_for_another_id_is_dropped() {
         model(|| {
-            let clip = Clipboard::new();
+            let clip = Clipboard::new(strop_host::cap::mint_host_caps().clock);
             let worker = {
                 let clip = clip.clone();
                 loom::thread::spawn(move || clip.request())
@@ -362,7 +365,7 @@ mod loom_tests {
     #[test]
     fn loom_clipboard_late_duplicate_never_answers_the_next_ticket() {
         model(|| {
-            let clip = Clipboard::new();
+            let clip = Clipboard::new(strop_host::cap::mint_host_caps().clock);
             let worker = {
                 let clip = clip.clone();
                 loom::thread::spawn(move || (text(clip.request()), text(clip.request())))
@@ -380,7 +383,7 @@ mod loom_tests {
     #[test]
     fn loom_clipboard_close_wakes_the_waiter() {
         model(|| {
-            let clip = Clipboard::new();
+            let clip = Clipboard::new(strop_host::cap::mint_host_caps().clock);
             let worker = {
                 let clip = clip.clone();
                 loom::thread::spawn(move || clip.request())
@@ -425,7 +428,7 @@ mod tests {
 
     #[test]
     fn a_reply_for_the_ticket_is_the_read() {
-        let clip = Clipboard::new();
+        let clip = Clipboard::new(strop_host::cap::mint_host_caps().clock);
         let (handle, id) = pending(&clip);
         assert_eq!(id, 1);
         assert_eq!(clip.take_request().unwrap(), None, "announced once");
@@ -441,7 +444,7 @@ mod tests {
 
     #[test]
     fn an_answer_for_another_ticket_is_not_taken_for_this_one() {
-        let clip = Clipboard::new();
+        let clip = Clipboard::new(strop_host::cap::mint_host_caps().clock);
         let (handle, id) = pending(&clip);
         {
             let mut state = clip.state().unwrap();
@@ -463,7 +466,7 @@ mod tests {
             (ClipboardError::Failed("boom".into()), FailureKind::Io),
             (ClipboardError::TooLarge, FailureKind::InvalidInput),
         ] {
-            let clip = Clipboard::new();
+            let clip = Clipboard::new(strop_host::cap::mint_host_caps().clock);
             let (handle, id) = pending(&clip);
             clip.reply(id, Err(error)).unwrap();
             assert_eq!(kind_of(handle.join().unwrap()), kind);
@@ -472,7 +475,7 @@ mod tests {
 
     #[test]
     fn closing_ends_a_waiting_read_and_refuses_the_next() {
-        let clip = Clipboard::new();
+        let clip = Clipboard::new(strop_host::cap::mint_host_caps().clock);
         let (handle, _) = pending(&clip);
         clip.close().unwrap();
         assert_eq!(kind_of(handle.join().unwrap()), FailureKind::Disconnected);
@@ -483,7 +486,7 @@ mod tests {
 
     #[test]
     fn a_second_read_while_one_is_pending_is_refused() {
-        let clip = Clipboard::new();
+        let clip = Clipboard::new(strop_host::cap::mint_host_caps().clock);
         let (handle, id) = pending(&clip);
         assert_eq!(kind_of(clip.read()), FailureKind::Io);
         clip.reply(id, Ok("x".into())).unwrap();
@@ -492,7 +495,7 @@ mod tests {
 
     #[test]
     fn an_unanswered_read_times_out_and_frees_the_ticket() {
-        let clip = Clipboard::new();
+        let clip = Clipboard::new(strop_host::cap::mint_host_caps().clock);
         let started = Instant::now();
         assert_eq!(kind_of(clip.read()), FailureKind::Wait);
         assert!(started.elapsed() >= Duration::from_millis(1900));
@@ -503,7 +506,7 @@ mod tests {
     }
 
     fn chunked() -> Clipboard {
-        let clip = Clipboard::new();
+        let clip = Clipboard::new(strop_host::cap::mint_host_caps().clock);
         clip.reopen(true, true).unwrap();
         clip
     }
@@ -599,7 +602,7 @@ mod tests {
 
     #[test]
     fn a_chunk_message_without_the_capability_ends_the_connection() {
-        let clip = Clipboard::new();
+        let clip = Clipboard::new(strop_host::cap::mint_host_caps().clock);
         assert!(clip.reply_begin(1, 4).is_err());
         assert!(clip.reply_chunk(1, "a").is_err());
         assert!(clip.refuse_copy(1).is_err());

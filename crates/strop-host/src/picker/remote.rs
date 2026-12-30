@@ -11,6 +11,7 @@ use strop_core::worker::{CancelReason, CancelToken, FailureKind, Outcome};
 use strop_core::workspace::ResourceLocation;
 use strop_picker::query::{CaseMode, ContentPlan, Evidence, FileSelectionPlan, SearchQuery};
 use strop_picker::{PickerMsg, SelectionPolicy, SourceSnapshot, StreamSender};
+use tauten::cap::MonotonicClock;
 
 /// One `rg` run's wall-clock budget.
 const DEADLINE: Duration = Duration::from_secs(120);
@@ -23,28 +24,35 @@ fn case_flag(case: CaseMode) -> &'static str {
     }
 }
 
+/// The connection `rg` runs on, and the clock of its deadline.
+#[derive(Clone, Copy)]
+pub(super) struct Link<'a> {
+    pub(super) host: &'a ExecHost,
+    pub(super) clock: MonotonicClock,
+}
+
 pub(super) fn run_search(
     query: Arc<SearchQuery>,
     policy: SelectionPolicy,
     root: ResourceLocation,
     snapshots: Vec<SourceSnapshot>,
-    host: &ExecHost,
+    link: Link<'_>,
     tx: &StreamSender,
     token: CancelToken,
 ) -> Outcome<()> {
     let strop_core::workspace::Filesystem::Remote(endpoint) = &root.filesystem else {
         return Outcome::failed(FailureKind::Protocol, "remote search requires an SSH scope");
     };
-    if host.endpoint() != endpoint {
+    if link.host.endpoint() != endpoint {
         return Outcome::failed(
             FailureKind::Protocol,
             format!(
                 "search scope {endpoint} does not match the connection to {}",
-                host.endpoint()
+                link.host.endpoint()
             ),
         );
     }
-    let result = search(&query, policy, &root, snapshots, host, tx, &token);
+    let result = search(&query, policy, &root, snapshots, link, tx, &token);
     if token.is_cancelled() {
         return Outcome::Cancelled(CancelReason::Superseded);
     }
@@ -59,7 +67,7 @@ fn search(
     policy: SelectionPolicy,
     root: &ResourceLocation,
     snapshots: Vec<SourceSnapshot>,
-    host: &ExecHost,
+    link: Link<'_>,
     tx: &StreamSender,
     token: &CancelToken,
 ) -> Result<(), String> {
@@ -85,7 +93,7 @@ fn search(
     let mut records = Records::new(0);
     let mut paths = Vec::new();
     let mut bytes = 0usize;
-    run(&backend, host, root, arguments, token, tx, |chunk| {
+    run(&backend, link, root, arguments, token, tx, |chunk| {
         records.feed(chunk, |record| {
             let location = scoped_path(root, record.to_vec())?;
             let relative = location
@@ -157,7 +165,7 @@ fn search(
             }
         }
         let mut records = Records::new(b'\n');
-        run(&backend, host, root, args, token, tx, |chunk| {
+        run(&backend, link, root, args, token, tx, |chunk| {
             records.feed(chunk, |record| {
                 let items = parse_json_match_with(record, root, &content, &Evidence::default())?;
                 tx.batch(items, token)
@@ -171,7 +179,7 @@ fn search(
 
 fn run(
     backend: &str,
-    host: &ExecHost,
+    link: Link<'_>,
     root: &ResourceLocation,
     args: Vec<OsString>,
     token: &CancelToken,
@@ -180,15 +188,15 @@ fn run(
 ) -> Result<(), String> {
     let mut argv: Vec<&OsStr> = vec![OsStr::new("rg")];
     argv.extend(args.iter().map(OsString::as_os_str));
-    let mut command = crate::process::ssh_command(host, &argv, Some(&root.path));
+    let mut command = crate::process::ssh_command(link.host, &argv, Some(&root.path));
     let policy = StreamPolicy {
         stderr_limit: 64 * 1024,
         stderr_tail: 0,
         deadline: DEADLINE,
         hold_stdin: false,
     };
-    let output =
-        stream_with(&mut command, token, &policy, consume).map_err(|error| match error {
+    let output = stream_with(&mut command, token, &policy, link.clock, consume).map_err(
+        |error| match error {
             StreamError::Consumer(message) => message,
             StreamError::Spawn(message) => format!("search on {backend}: {message}"),
             StreamError::Cancelled => "remote search cancelled".into(),
@@ -196,7 +204,8 @@ fn run(
                 format!("rg on {backend} timed out after {} s", after.as_secs())
             }
             StreamError::Failure(failure) => format!("rg on {backend}: {}", failure.message),
-        })?;
+        },
+    )?;
     let mut stderr = String::from_utf8_lossy(&output.stderr);
     if output.stderr_dropped > 0 {
         stderr.to_mut().push_str(&format!(

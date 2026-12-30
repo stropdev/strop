@@ -181,81 +181,86 @@ fn conflict(detail: &str) -> FsFailure {
     FsFailure::new(FsFailureKind::Conflict, detail)
 }
 
-fn dependencies(steps: &mut Vec<PreparedOperation>) -> Result<(), FsFailure> {
-    for (index, step) in steps.iter().enumerate() {
-        for other in &steps[..index] {
-            if destination(step).is_some() && destination(step) == destination(other) {
-                return Err(conflict("multiple steps own one destination"));
-            }
-            if source(step).is_some()
-                && source(step) == source(other)
-                && (vacates(step) || vacates(other))
-            {
-                return Err(conflict("multiple conflicting operations own one source"));
-            }
-            for (parent, child) in [(step, other), (other, step)] {
-                if let Some(parent_source) = parent.source.as_ref().filter(|source| {
-                    source
-                        .value
-                        .as_ref()
-                        .is_some_and(|value| value.kind == EntryKind::Directory)
-                }) {
-                    if child
-                        .source
-                        .iter()
-                        .chain(child.destination.iter())
-                        .any(|child| {
-                            child.location.filesystem == parent_source.location.filesystem
-                                && child.location.path != parent_source.location.path
-                                && child
-                                    .location
-                                    .path
-                                    .starts_with(&parent_source.location.path)
-                        })
-                    {
-                        return Err(conflict(
-                            "parent/child operation overlap requires separate reviews",
-                        ));
-                    }
-                }
-            }
-        }
-    }
-    let mut edges = vec![Vec::new(); steps.len()];
-    for (index, step) in steps.iter().enumerate() {
-        for parent in step.parents.iter().filter(|parent| parent.value.is_none()) {
-            let dependency = steps
-                .iter()
-                .position(|other| {
-                    other.intent.kind == OperationKind::CreateDirectory
-                        && destination(other) == Some(&parent.location)
-                })
-                .ok_or_else(|| conflict("missing parent has no reviewed creation step"))?;
-            edges[index].push(dependency);
-        }
-        // A Store's occupied destination is governed by its own baseline
-        // contract at effect time, never by a vacating earlier step.
-        if step.intent.kind == OperationKind::Store {
-            continue;
-        }
-        if let Some(target) = step
-            .destination
+/// `child` reaches inside the directory `parent` operates on.
+fn overlaps_directory(parent: &PreparedOperation, child: &PreparedOperation) -> bool {
+    let Some(directory) = parent.source.as_ref().filter(|source| {
+        source
+            .value
             .as_ref()
-            .filter(|target| target.value.is_some())
-        {
-            let dependency = steps
-                .iter()
-                .position(|other| vacates(other) && source(other) == Some(&target.location))
-                .ok_or_else(|| {
-                    conflict("occupied destination is not vacated by this reviewed plan")
-                })?;
-            edges[index].push(dependency);
-        }
+            .is_some_and(|value| value.kind == EntryKind::Directory)
+    }) else {
+        return false;
+    };
+    child
+        .source
+        .iter()
+        .chain(child.destination.iter())
+        .any(|child| {
+            child.location.filesystem == directory.location.filesystem
+                && child.location.path != directory.location.path
+                && child.location.path.starts_with(&directory.location.path)
+        })
+}
+
+/// What no order of these two steps could make safe.
+fn pair_conflict(step: &PreparedOperation, other: &PreparedOperation) -> Result<(), FsFailure> {
+    if destination(step).is_some() && destination(step) == destination(other) {
+        return Err(conflict("multiple steps own one destination"));
     }
-    let mut order = Vec::with_capacity(steps.len());
-    let mut included = vec![false; steps.len()];
-    while order.len() < steps.len() {
-        let next = (0..steps.len()).find(|index| {
+    if source(step).is_some() && source(step) == source(other) && (vacates(step) || vacates(other))
+    {
+        return Err(conflict("multiple conflicting operations own one source"));
+    }
+    if overlaps_directory(step, other) || overlaps_directory(other, step) {
+        return Err(conflict(
+            "parent/child operation overlap requires separate reviews",
+        ));
+    }
+    Ok(())
+}
+
+/// The steps `step` must follow: the ones creating its missing parents and
+/// vacating its destination.
+fn prerequisites(
+    steps: &[PreparedOperation],
+    step: &PreparedOperation,
+) -> Result<Vec<usize>, FsFailure> {
+    let mut edges = Vec::new();
+    for parent in step.parents.iter().filter(|parent| parent.value.is_none()) {
+        let dependency = steps
+            .iter()
+            .position(|other| {
+                other.intent.kind == OperationKind::CreateDirectory
+                    && destination(other) == Some(&parent.location)
+            })
+            .ok_or_else(|| conflict("missing parent has no reviewed creation step"))?;
+        edges.push(dependency);
+    }
+    // A Store's occupied destination is governed by its own baseline
+    // contract at effect time, never by a vacating earlier step.
+    if step.intent.kind == OperationKind::Store {
+        return Ok(edges);
+    }
+    if let Some(target) = step
+        .destination
+        .as_ref()
+        .filter(|target| target.value.is_some())
+    {
+        let dependency = steps
+            .iter()
+            .position(|other| vacates(other) && source(other) == Some(&target.location))
+            .ok_or_else(|| conflict("occupied destination is not vacated by this reviewed plan"))?;
+        edges.push(dependency);
+    }
+    Ok(edges)
+}
+
+/// The steps' indexes with every prerequisite first.
+fn ordered(edges: &[Vec<usize>]) -> Result<Vec<usize>, FsFailure> {
+    let mut order = Vec::with_capacity(edges.len());
+    let mut included = vec![false; edges.len()];
+    while order.len() < edges.len() {
+        let next = (0..edges.len()).find(|index| {
             !included[*index] && edges[*index].iter().all(|dependency| included[*dependency])
         });
         let Some(next) = next else {
@@ -267,6 +272,20 @@ fn dependencies(steps: &mut Vec<PreparedOperation>) -> Result<(), FsFailure> {
         included[next] = true;
         order.push(next);
     }
+    Ok(order)
+}
+
+fn dependencies(steps: &mut Vec<PreparedOperation>) -> Result<(), FsFailure> {
+    for (index, step) in steps.iter().enumerate() {
+        for other in &steps[..index] {
+            pair_conflict(step, other)?;
+        }
+    }
+    let edges = steps
+        .iter()
+        .map(|step| prerequisites(steps, step))
+        .collect::<Result<Vec<_>, _>>()?;
+    let order = ordered(&edges)?;
     let mut new_index = vec![0; steps.len()];
     for (index, old) in order.iter().enumerate() {
         new_index[*old] = index;

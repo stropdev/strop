@@ -14,16 +14,17 @@
 //! numbers are the shipped program's. A failure is worded as an overrun
 //! ("is over its ... budget") so the package reports it and goes on.
 
+use super::Bench;
 use std::io::{self, BufReader};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc;
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use strop_bridge::{codec, input::Input, Client, Frame, Hello, Server, StyledSpan};
 
-use super::{Fixture, Op};
+use super::Fixture;
 
 const RESIZES: usize = 8;
 const FRAME_WAIT: Duration = Duration::from_secs(20);
@@ -33,9 +34,9 @@ const COLD_START_BUDGET: Duration = Duration::from_millis(1_500);
 const PASTES: usize = 32;
 const PASTE_BYTES: usize = 4 << 20;
 
-pub(super) fn binary() -> io::Result<PathBuf> {
-    if let Some(path) = std::env::var_os("STROP_BENCH_BINARY") {
-        return Ok(PathBuf::from(path));
+pub(super) fn binary(bench: &Bench) -> io::Result<PathBuf> {
+    if let Some(path) = &bench.binary {
+        return Ok(path.clone());
     }
     let own = std::env::current_exe()?;
     own.parent()
@@ -50,11 +51,12 @@ struct Peer {
     messages: mpsc::Receiver<io::Result<Option<Server>>>,
     reader: Option<thread::JoinHandle<()>>,
     last_bytes: usize,
+    show_frames: bool,
 }
 
 impl Peer {
-    fn spawn(dir: &std::path::Path, args: &[&str]) -> io::Result<Self> {
-        let mut child = Command::new(binary()?)
+    fn spawn(bench: &Bench, dir: &std::path::Path, args: &[&str]) -> io::Result<Self> {
+        let mut child = Command::new(binary(bench)?)
             .arg("--ui-stdio")
             .args(args)
             .current_dir(dir)
@@ -83,6 +85,7 @@ impl Peer {
             messages,
             reader: Some(reader),
             last_bytes: 0,
+            show_frames: bench.show_frames,
         })
     }
 
@@ -119,7 +122,7 @@ impl Peer {
     fn frame(&mut self, wait: Duration) -> Result<Frame, String> {
         loop {
             if let Server::Frame(frame) = self.recv(wait)? {
-                if std::env::var_os("FELT_DEBUG").is_some() {
+                if self.show_frames {
                     eprintln!("{:?}", frame.rows.iter().take(3).collect::<Vec<_>>());
                 }
                 self.last_bytes =
@@ -182,26 +185,26 @@ fn has_marked_text(rows: &[(u16, Vec<StyledSpan>)]) -> bool {
         .any(|(_, spans)| spans.iter().any(|span| span.text.starts_with("a\u{0301}")))
 }
 
-fn bridge_at(cols: u16, rows: u16, marks: usize) -> io::Result<()> {
+fn bridge_at(bench: &Bench, cols: u16, rows: u16, marks: usize) -> io::Result<()> {
     let what = format!("bridge {cols}x{rows} marks={marks}");
     let fixture = Fixture::new("felt_bridge")?;
     fixture.write(
         "marked.txt",
         &marked_text(usize::from(rows) + 8, usize::from(cols) + 8, marks),
     )?;
-    let mut peer = Peer::spawn(&fixture.dir, &["marked.txt"])?;
+    let mut peer = Peer::spawn(bench, &fixture.dir, &["marked.txt"])?;
     let fail = |why: String| over(&what, "frame delivery", why);
     peer.handshake().map_err(fail)?;
     peer.send(&Client::Resize { cols, rows })?;
     // The file arrives after the first frames: wait for a screen that
     // carries the marks, or the scenario measures a blank one.
-    let deadline = Instant::now() + FRAME_WAIT;
+    let deadline = bench.now() + FRAME_WAIT;
     loop {
         let frame = peer.frame(FRAME_WAIT).map_err(fail)?;
         if frame.size == (cols, rows) && has_marked_text(&frame.rows) {
             break;
         }
-        if Instant::now() > deadline {
+        if bench.now() > deadline {
             return Err(over(
                 &what,
                 "frame delivery",
@@ -209,12 +212,12 @@ fn bridge_at(cols: u16, rows: u16, marks: usize) -> io::Result<()> {
             ));
         }
     }
-    let mut op = Op::new("frame");
+    let mut op = bench.op("frame");
     let mut bytes = 0;
     // Every resize paints the whole screen: the first one is the cold one.
     for n in 0..RESIZES {
         let (cols, rows) = (cols - u16::from(n % 2 == 0), rows);
-        let started = Instant::now();
+        let started = bench.now();
         peer.send(&Client::Resize { cols, rows })?;
         loop {
             let frame = peer.frame(FRAME_WAIT).map_err(fail)?;
@@ -262,19 +265,19 @@ fn a_capped_grapheme_identifies_the_fixture_but_a_blank_or_plain_grid_does_not()
 }
 
 /// Both sizes always run; the first failure is the one reported.
-pub(super) fn bridge() -> io::Result<()> {
-    let small = bridge_at(160, 50, 24);
-    let large = bridge_at(400, 120, 180);
+pub(super) fn bridge(bench: &Bench) -> io::Result<()> {
+    let small = bridge_at(bench, 160, 50, 24);
+    let large = bridge_at(bench, 400, 120, 180);
     small.and(large)
 }
 
 /// The editor's peak resident growth while a producer writes `PASTES`
 /// pastes without waiting for it.
-fn paste_growth() -> io::Result<u64> {
+fn paste_growth(bench: &Bench) -> io::Result<u64> {
     let what = "paste memory";
     let fixture = Fixture::new("felt_paste")?;
     fixture.write("file.txt", "text\n")?;
-    let mut peer = Peer::spawn(&fixture.dir, &["file.txt"])?;
+    let mut peer = Peer::spawn(bench, &fixture.dir, &["file.txt"])?;
     let fail = |why: String| over(what, "resident-memory", why);
     peer.handshake().map_err(fail)?;
     peer.frame(FRAME_WAIT).map_err(fail)?;
@@ -303,7 +306,7 @@ fn paste_growth() -> io::Result<u64> {
             }
         }
     });
-    let started = Instant::now();
+    let started = bench.now();
     let mut peak = idle;
     while !producer.is_finished() && started.elapsed() < Duration::from_secs(120) {
         thread::sleep(Duration::from_millis(10));
@@ -319,10 +322,10 @@ fn paste_growth() -> io::Result<u64> {
 /// once in the editor and once more while it waits is the ceiling (#435).
 /// On 0.81.0 the queue admits them all, and applying a paste costs several
 /// times its size on top: the peak is about five times the bytes written.
-pub(super) fn paste() -> io::Result<()> {
+pub(super) fn paste(bench: &Bench) -> io::Result<()> {
     let written = (PASTES * PASTE_BYTES) as u64;
     let ceiling = 2 * written;
-    let grew = paste_growth()?;
+    let grew = paste_growth(bench)?;
     println!(
         "paste ({PASTES} x {} MiB written without waiting): resident +{} MiB (ceiling +{} MiB, twice the bytes written)",
         PASTE_BYTES >> 20,
@@ -339,13 +342,13 @@ pub(super) fn paste() -> io::Result<()> {
     Ok(())
 }
 
-pub(super) fn cold_start() -> io::Result<()> {
+pub(super) fn cold_start(bench: &Bench) -> io::Result<()> {
     let fixture = Fixture::new("felt_cold")?;
     fixture.write("file.txt", "text\n")?;
-    let mut op = Op::new("first_frame");
+    let mut op = bench.op("first_frame");
     for _ in 0..10 {
-        let started = Instant::now();
-        let mut peer = Peer::spawn(&fixture.dir, &["file.txt"])?;
+        let started = bench.now();
+        let mut peer = Peer::spawn(bench, &fixture.dir, &["file.txt"])?;
         let fail = |why: String| over("cold start", "first-frame", why);
         peer.handshake().map_err(fail)?;
         peer.frame(FRAME_WAIT).map_err(fail)?;

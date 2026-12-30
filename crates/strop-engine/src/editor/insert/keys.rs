@@ -300,3 +300,191 @@ pub(crate) fn replace_backspace(editor: &mut Editor) {
     }
     editor.set_head(start);
 }
+
+/// `Esc`: a counted insert first replays its remaining copies; then Normal
+/// mode resumes and the session's undo step closes.
+pub(crate) fn leave_insert(editor: &mut Editor) {
+    let count = std::mem::replace(&mut editor.editing.insert_session.insert_count, 1);
+    if count > 1 {
+        replay_count(editor, count);
+        return;
+    }
+    editor.editing.insert_session.last_insert_replay = editor
+        .editing
+        .insert_session
+        .insert_replay
+        .take()
+        .unwrap_or_default();
+    editor.world.mode = Mode::Normal;
+    editor.editing.insert_session.insert_keys.replaced = None;
+    editor.editing.insert_session.insert_keys.origin = None;
+    editor.apply_pending_diagnostics();
+    editor.set_head(editor.head().saturating_sub(1));
+    let extras: Vec<strop_core::selection::Selection> = editor
+        .extra_selections()
+        .iter()
+        .map(|s| s.with_head(s.head.saturating_sub(1)))
+        .collect();
+    editor.sels_mut().set_extra_selections(extras);
+    if let Some(rec) = editor.editing.insert_session.recording_insert.take() {
+        if editor.editing.insert_session.block_insert_state.is_some() {
+            editor.block_replicate(&rec);
+        }
+        editor.editing.repeat.dot.insert = Some(rec);
+    } else {
+        editor.editing.insert_session.insert_open = None;
+    }
+    editor.clamp_cursor();
+    editor.merge_cursors();
+    // the insert session is one undo unit
+    if let Some(step) = editor.editing.insert_session.insert_keys.step.take() {
+        editor.close_step(step);
+    }
+}
+
+fn replay_count(editor: &mut Editor, count: usize) {
+    let keys = editor
+        .editing
+        .insert_session
+        .insert_replay
+        .clone()
+        .unwrap_or_default();
+    let open = editor.editing.insert_session.insert_open.is_some();
+    for _ in 1..count {
+        if open {
+            editor.replay_insert_key(Key::Enter);
+        }
+        for step in &keys {
+            editor.replay_insert_step(step.clone());
+        }
+    }
+    editor.replay_insert_key(Key::Esc);
+}
+
+/// Every cursor once, in position order: stacked cursors edit once.
+fn distinct_cursors(editor: &Editor) -> Vec<usize> {
+    let mut positions = editor.all_cursors();
+    positions.sort_unstable();
+    positions.dedup();
+    positions
+}
+
+fn removal(cursor: usize, start: usize, end: usize) -> Edit {
+    Edit {
+        cursor: ByteOffset::new(cursor),
+        start: ByteOffset::new(start),
+        end: ByteOffset::new(end),
+        text: String::new(),
+        landing: 0,
+    }
+}
+
+/// Backspace: every cursor deletes one character back, bottom-up so
+/// positions never shift mid-batch (0013 §3).
+pub(crate) fn delete_backward(editor: &mut Editor) {
+    let mut positions = distinct_cursors(editor);
+    positions.retain(|&p| p > 0); // cursors at 0 can't delete
+    let edits: Vec<_> = positions
+        .iter()
+        .map(|&pos| {
+            let start = if editor.buf().byte_at(pos - 1) == Some(b'\n')
+                && pos > 1
+                && editor.buf().byte_at(pos - 2) == Some(b'\r')
+            {
+                pos - 2
+            } else {
+                editor.buf().clamp_boundary(pos - 1)
+            };
+            removal(pos, start, pos)
+        })
+        .collect();
+    let removed_chars = edits
+        .iter()
+        .find(|edit| edit.cursor.get() == editor.head())
+        .map_or(0, |edit| {
+            editor
+                .buf()
+                .text()
+                .byte_slice(edit.start.get()..edit.end.get())
+                .len_chars()
+        });
+    if edits.is_empty() {
+        return;
+    }
+    editor.apply_indentation(&edits);
+    if let Some(rec) = &mut editor.editing.insert_session.recording_insert {
+        for _ in 0..removed_chars {
+            rec.pop();
+        }
+    }
+}
+
+/// Vim's `<Del>`: the character under each cursor (at a line's end, the
+/// line break: the next line joins).
+pub(crate) fn delete_forward(editor: &mut Editor) {
+    let positions = distinct_cursors(editor);
+    let len = editor.buf().len_bytes();
+    let edits: Vec<_> = positions
+        .iter()
+        .filter(|&&pos| pos < len)
+        .map(|&pos| {
+            let end = if editor.buf().byte_at(pos) == Some(b'\r')
+                && editor.buf().byte_at(pos + 1) == Some(b'\n')
+            {
+                pos + 2
+            } else {
+                editor.buf().ceil_boundary(pos + 1)
+            };
+            removal(pos, pos, end)
+        })
+        .collect();
+    if !edits.is_empty() {
+        editor.apply_indentation(&edits);
+    }
+}
+
+/// Home, End and the arrows move in insert too (vim), char-boundary honest.
+/// A moved caret starts a new insert where it lands (vim's `start_arrow`):
+/// the next key records a fresh origin.
+pub(crate) fn move_caret(editor: &mut Editor, key: Key) {
+    editor.editing.insert_session.insert_keys.origin = None;
+    let line = editor.buf().line_of(editor.head());
+    let start = editor.buf().line_start(line);
+    let end = editor.buf().line_end(line);
+    match key {
+        Key::Home => editor.set_head(start),
+        Key::End => editor.set_head(end),
+        Key::Left if editor.head() > start => {
+            editor.set_head(editor.buf().clamp_boundary(editor.head() - 1));
+        }
+        Key::Right if editor.head() < end => {
+            editor.set_head(editor.buf().ceil_boundary(editor.head() + 1));
+        }
+        Key::Up | Key::Down => {
+            let target = if key == Key::Up {
+                line.saturating_sub(1)
+            } else {
+                (line + 1).min(editor.buf().len_lines().saturating_sub(1))
+            };
+            let col = editor
+                .buf()
+                .col_of(editor.head())
+                .min(editor.buf().line_end(target) - editor.buf().line_start(target));
+            editor.set_head(
+                editor
+                    .buf()
+                    .clamp_boundary(editor.buf().line_start(target) + col),
+            );
+        }
+        _ => {}
+    }
+}
+
+/// Typed text at every cursor, recorded for dot-repeat.
+pub(crate) fn type_text(editor: &mut Editor, text: &str) {
+    let positions = distinct_cursors(editor);
+    editor.mirror_insert(&positions, text);
+    if let Some(rec) = &mut editor.editing.insert_session.recording_insert {
+        rec.push_str(text);
+    }
+}

@@ -1,6 +1,7 @@
 //! The repository: libgit2 in-process (0001 §3 — no shell-outs on
 //! hot paths), hunk staging, content by revision.
 
+use crate::cap::HostCaps;
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 
@@ -15,14 +16,20 @@ fn native(error: git2::Error) -> GitError {
 pub struct Repo {
     pub(crate) inner: git2::Repository,
     pub(crate) workdir: PathBuf,
+    /// What writing a reverted hunk back needs.
+    pub(crate) caps: HostCaps,
 }
 
 impl Repo {
     /// Discover the repository containing `path` (buffer path or cwd).
-    pub fn discover(from: &Path) -> Option<Self> {
+    pub fn discover(from: &Path, caps: &HostCaps) -> Option<Self> {
         let inner = git2::Repository::discover(from).ok()?;
         let workdir = inner.workdir()?.to_path_buf();
-        Some(Self { inner, workdir })
+        Some(Self {
+            inner,
+            workdir,
+            caps: caps.clone(),
+        })
     }
 
     pub fn workdir(&self) -> &Path {
@@ -509,7 +516,7 @@ mod head_tests {
         std::fs::write(root.join("f.rs"), "fn a() {}\n").unwrap();
         git(&["add", "."]);
         git(&["commit", "-qm", "init"]);
-        let repo = Repo::discover(root).unwrap();
+        let repo = Repo::discover(root, &crate::cap::mint_host_caps()).unwrap();
         eprintln!("workdir: {:?}", repo.workdir());
         let abs = root.join("f.rs");
         eprintln!("abs: {:?} rel: {:?}", abs, repo.rel_path(&abs));

@@ -74,7 +74,7 @@ mod tests {
     #[test]
     fn output_that_is_not_utf8_fails_with_the_lossy_text_kept() {
         let outcome = run_shell(
-            &strop_host::process::HostProcess,
+            strop_host::process::port(&strop_host::cap::mint_host_caps()).as_ref(),
             "printf 'a\\377b'",
             std::path::Path::new("."),
             None,
@@ -97,7 +97,7 @@ mod tests {
     fn a_shell_runs_its_command_in_the_given_directory_with_input() {
         let directory = tempfile::tempdir().unwrap();
         let outcome = run_shell(
-            &strop_host::process::HostProcess,
+            strop_host::process::port(&strop_host::cap::mint_host_caps()).as_ref(),
             "cat; pwd",
             directory.path(),
             None,

@@ -1,6 +1,8 @@
 //! The benchmark's offscreen frontend and session driver.
+use super::Bench;
 use std::io;
-use std::time::{Duration, Instant};
+use std::time::Duration;
+use tauten::cap::MonotonicClock;
 
 use crate::{host, Delivery, Session, Step, Turn, WaitError};
 use ratatui::{backend::TestBackend, Terminal};
@@ -54,27 +56,23 @@ pub(super) struct Drive {
     terminal: Terminal<TestBackend>,
     pub(super) sender: EventSender,
     pub(super) host: BenchHost,
+    clock: MonotonicClock,
 }
 
 impl Drive {
-    pub(super) fn new(mut editor: Editor, cols: u16, rows: u16) -> io::Result<Self> {
+    pub(super) fn new(bench: &Bench, mut editor: Editor, cols: u16, rows: u16) -> io::Result<Self> {
         // Fixture editors are built with their own cwd, not through the
-        // CLI constructor. Install the same file picker without test-support.
-        editor.set_worker_runtime(strop_host::worker::runtime());
-        editor.set_process_port(strop_host::process::port());
-        editor.set_local_fs(strop_host::fs::local_fs_port());
-        editor.set_lsp_host(strop_host::lsp::host_port());
-        editor.set_trace_sink(strop_host::trace::global_events());
-        editor.set_tape_sink(strop_host::trace::global_sink());
-        editor.set_picker_io(std::sync::Arc::new(strop_host::picker::LocalPickerIo));
-        crate::git::install(&mut editor);
+        // CLI constructor. Install the same ports without test-support.
+        crate::ports::install_live(&mut editor, &bench.caps);
         editor.set_session_policy(crate::engine_session::SessionPolicy::Disabled);
-        let (session, sender) = Session::scripted_with_sender(editor, Delivery::ReducerOnly);
+        let (session, sender) =
+            Session::scripted_with_sender(editor, Delivery::ReducerOnly, &bench.caps);
         let mut drive = Self {
             session,
             terminal: Terminal::new(TestBackend::new(cols, rows))?,
             sender,
             host: BenchHost::default(),
+            clock: bench.caps.clock,
         };
         drive.draw()?;
         Ok(drive)
@@ -104,7 +102,7 @@ impl Drive {
     /// TURN_BUDGET, as the live loop and the headless drain apply them).
     pub(super) fn drain(&mut self) -> io::Result<()> {
         loop {
-            let Turn { step, host } = self.session.turn(Instant::now())?;
+            let Turn { step, host } = self.session.turn(self.clock.now())?;
             self.host.apply(host)?;
             if step != Step::Applied {
                 break;
@@ -150,7 +148,7 @@ impl Drive {
         budget: Duration,
         done: impl Fn(&Session) -> bool,
     ) -> io::Result<()> {
-        let deadline = Instant::now().checked_add(budget).ok_or_else(|| {
+        let deadline = self.clock.now().checked_add(budget).ok_or_else(|| {
             io::Error::new(
                 io::ErrorKind::InvalidInput,
                 "wait duration exceeds the clock range",
@@ -162,7 +160,7 @@ impl Drive {
             if done(&self.session) {
                 return Ok(());
             }
-            let remaining = deadline.saturating_duration_since(Instant::now());
+            let remaining = deadline.saturating_duration_since(self.clock.now());
             if remaining.is_zero() {
                 return Err(io::Error::new(
                     io::ErrorKind::TimedOut,

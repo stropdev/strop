@@ -9,328 +9,390 @@ use std::fmt::Write;
 use super::lsp::attach::AttachDecision;
 use super::Editor;
 
+fn explain_workspaces(editor: &Editor, text: &mut String) {
+    text.push_str("\n[workspaces]\n");
+    for (id, context) in editor.world.workspaces.iter() {
+        let _ = writeln!(
+            text,
+            "  {} #{}  {}  (incarnation {})",
+            context.filesystem.label(),
+            id.index(),
+            context.root.display(),
+            context.incarnation
+        );
+    }
+}
+
+fn explain_connections(editor: &Editor, text: &mut String) {
+    text.push_str("\n[connections]\n");
+    let mut connected = editor.remote_client().connections();
+    connected.sort_by_key(ToString::to_string);
+    if connected.is_empty() {
+        text.push_str("  none\n");
+    }
+    for endpoint in connected {
+        let _ = writeln!(text, "  {endpoint}  connected over ssh");
+    }
+    explain_remote_hosts(editor, text);
+}
+
+fn explain_current_document(editor: &Editor, text: &mut String) {
+    text.push_str("\n[current document]\n");
+    match editor.lsp_document_location(editor.current()) {
+        Some(resource) => {
+            let _ = writeln!(text, "  resource  {}", resource.label());
+        }
+        None => text.push_str("  resource  (scratch — no filesystem identity)\n"),
+    }
+    let _ = writeln!(
+        text,
+        "  state     {}, revision {}",
+        if editor.buf().is_dirty() {
+            "dirty"
+        } else {
+            "clean"
+        },
+        editor.buf().revision().get()
+    );
+    if editor.buf().readonly {
+        let _ = writeln!(text, "  readonly  yes — {}", editor.readonly_explanation());
+    }
+    if let Some(change) = editor.cur().external_change {
+        let detail = match change {
+            super::document::ExternalChange::Changed => {
+                "changed on disk; your edits are kept — :e! takes the disk, :w! keeps yours"
+            }
+            super::document::ExternalChange::Deleted => {
+                "deleted on disk; your buffer is kept — :w! writes it back, :bd! drops the buffer"
+            }
+        };
+        let _ = writeln!(text, "  disk      {detail}");
+    }
+    match editor.lsp_state.bindings.get(&editor.current()) {
+        Some(binding) => {
+            let _ = writeln!(
+                text,
+                "  lsp       bound to server {} (root {}, on {})",
+                binding.server.get(),
+                binding.root.display(),
+                binding.target.label()
+            );
+        }
+        None => text.push_str("  lsp       not bound\n"),
+    }
+}
+
+fn explain_language_servers(editor: &Editor, text: &mut String) {
+    text.push_str("\n[language servers]\n");
+    if editor.lsp_state.servers.is_empty()
+        && editor.lsp_state.attach.pending.is_empty()
+        && editor.lsp_state.attach.refused.is_empty()
+        && editor.lsp_state.failures.is_empty()
+    {
+        text.push_str("  none attached or attempted\n");
+    }
+    for server in &editor.lsp_state.servers {
+        let _ = writeln!(
+            text,
+            "  server {}  {}  {}",
+            server.id.get(),
+            server.name,
+            if server.ready { "ready" } else { "starting" }
+        );
+        let _ = writeln!(
+            text,
+            "    {}  workspace {}  on {}",
+            server.language,
+            server.root.display(),
+            server.target.label()
+        );
+    }
+    for (key, ticket) in &editor.lsp_state.attach.pending {
+        let _ = writeln!(
+            text,
+            "  {} on {}  attaching (request {})",
+            key.language,
+            key.target.label(),
+            ticket.get()
+        );
+    }
+    for (key, decision) in &editor.lsp_state.attach.refused {
+        let _ = writeln!(
+            text,
+            "  {} on {}  resource {}  refused: {}",
+            key.language,
+            key.target.label(),
+            key.path.display(),
+            explain_decision(decision)
+        );
+    }
+    for failure in &editor.lsp_state.failures {
+        let _ = writeln!(
+            text,
+            "  server {}  {}  failed: {}",
+            failure.server.get(),
+            failure.name,
+            failure.reason
+        );
+        let _ = writeln!(
+            text,
+            "    {}  workspace {}  on {}",
+            failure.language,
+            failure.root.display(),
+            failure.target.label()
+        );
+    }
+}
+
+fn explain_feedback(editor: &Editor, text: &mut String) {
+    text.push_str("\n[feedback]\n");
+    if editor.feedback().is_empty() {
+        text.push_str("  no retained failures or decisions\n");
+    }
+    if editor.feedback_saturated() {
+        text.push_str(
+            "  history saturated: all unresolved records retained; resolved history is bounded\n",
+        );
+    }
+    for record in editor.feedback() {
+        let _ = writeln!(
+            text,
+            "  #{} {} {}  {}  owner {}",
+            record.id().get(),
+            record.severity().label(),
+            record.lifecycle().label(),
+            Editor::feedback_kind_label(record.kind),
+            record.owner().label()
+        );
+        let _ = writeln!(
+            text,
+            "    summary: {} (occurrences {})",
+            record.summary(),
+            record.occurrences()
+        );
+        let _ = writeln!(text, "    detail: {}", record.detail());
+        if let Some(reference) = record.reference() {
+            let _ = writeln!(text, "    evidence: {}", reference.label());
+        }
+        for action in &record.actions {
+            let _ = writeln!(
+                text,
+                "    action: {}",
+                editor.explain_feedback_action(record, action)
+            );
+        }
+    }
+}
+
+fn explain_configuration(editor: &Editor, text: &mut String) {
+    text.push_str("\n[configuration]\n");
+    for knob in crate::config::KNOBS {
+        // 0051 R10: real values from the one typed access path —
+        // a knob that resolves to nothing is a test failure, never
+        // a "?" in front of the user.
+        let session_theme = if knob.key == "theme" {
+            let selected = editor.view.presentation.theme;
+            (selected != editor.world.config.theme).then_some(selected)
+        } else {
+            None
+        };
+        let Some(value) = session_theme
+            .map(|theme| theme.name().to_string())
+            .or_else(|| editor.world.config.knob_value(knob.key))
+        else {
+            continue;
+        };
+        // The value's origin: this session's `:theme`, or the config.
+        let origin = if session_theme.is_some() {
+            "session"
+        } else {
+            "config"
+        };
+        let _ = writeln!(
+            text,
+            "  {} = {}  [{}]  — {}",
+            knob.key, value, origin, knob.desc
+        );
+    }
+    text.push_str(
+        "  (config.toml over embedded defaults; project layering is languages.toml under :trust)\n",
+    );
+}
+
+fn explain_indentation(editor: &Editor, text: &mut String) {
+    // 0051 R08: the current document's effective indent with its
+    // per-side provenance, the override state, and what detection
+    // concluded (or why it stayed Unknown).
+    let doc = editor.cur();
+    let indent = doc.indent;
+    text.push_str("\n[indentation]\n");
+    let _ = writeln!(
+        text,
+        "  effective: {} (style {}, width {})",
+        indent.label(),
+        indent.style_source.label(),
+        indent.width_source.label(),
+    );
+    if indent.tab != indent.width {
+        let _ = writeln!(
+            text,
+            "  tab width: {} ({}) — a tab advances to the next multiple of {}",
+            indent.tab,
+            indent.tab_source.label(),
+            indent.tab
+        );
+    }
+    match (doc.indent_override.style, doc.indent_override.width) {
+        (None, None) => text.push_str("  override: none (:tab-size / :indent-style set one)\n"),
+        (style, width) => {
+            let mut parts = Vec::new();
+            if let Some(style) = style {
+                parts.push(format!("style {style:?}"));
+            }
+            if let Some(width) = width {
+                parts.push(format!("width {width}"));
+            }
+            let _ = writeln!(text, "  override: {}", parts.join(", "));
+        }
+    }
+    match doc.detection {
+        None => text.push_str("  detection: none (this buffer has no file lines to read)\n"),
+        Some(detection) => {
+            let _ = writeln!(text, "  detection: {}", detection.describe());
+        }
+    }
+}
+
+fn explain_recovery(editor: &Editor, text: &mut String) {
+    // 0056 AR04: recovery tells the truth — policy, the durable
+    // watermark, consent and failures; never a bare "enabled" flag.
+    let status = editor.recovery_status();
+    text.push_str("\n[recovery]\n");
+    if status.memory_only {
+        text.push_str("  policy      memory-only — drafts are NOT durable; nothing is persisted\n");
+    } else {
+        text.push_str("  policy      automatic — dirty local documents and scratch drafts checkpoint to private state storage\n");
+    }
+    match status.durable_cohort {
+        Some((_, ms)) => {
+            let summary = super::recovery::checkpoint(
+                editor.world.tape.now().unix_ms(),
+                ms,
+                status.durable_records,
+            );
+            let _ = writeln!(text, "  checkpoint  {summary}");
+        }
+        None => text.push_str("  checkpoint  none completed this session\n"),
+    }
+    if status.in_flight || status.queued {
+        text.push_str(
+            "  checkpoint  publication in progress — the guarantee is the last COMPLETED cohort\n",
+        );
+    }
+    let _ = writeln!(
+        text,
+        "  remote      {}",
+        if status.consent_remote {
+            "session consent granted — remote drafts persist"
+        } else {
+            "no consent — remote/sensitive drafts are not persisted (:recover consent remote)"
+        }
+    );
+    if !status.over_bound.is_empty() {
+        let _ = writeln!(
+            text,
+            "  over-limit  {} draft(s) exceed the 16 MiB capture limit — not durable",
+            status.over_bound.len()
+        );
+    }
+    if let Some(error) = &status.last_error {
+        let _ = writeln!(text, "  last error  {error}");
+    }
+}
+
+fn explain_effects(editor: &Editor, text: &mut String) {
+    // 0056 AR08: the effect/privacy classification actually in force
+    // for the current document's target — from the typed classifier,
+    // never a restated policy file.
+    let policy = editor.effect_policy();
+    let target = crate::world::privacy::target_of(&editor.cur().source);
+    text.push_str("\n[effects]\n");
+    let _ = writeln!(text, "  target        {}", target.label());
+    for family in crate::world::privacy::EffectFamily::ALL {
+        let class = crate::world::privacy::classify(&policy, family, target);
+        let capture = match class.capture {
+            strop_core::trace::ContentPolicy::Full => "full content",
+            strop_core::trace::ContentPolicy::Metadata => "metadata only",
+        };
+        let _ = writeln!(
+            text,
+            "  {:<13} {:<14} {}",
+            family.label(),
+            capture,
+            class.reason
+        );
+    }
+    let admitted = crate::world::privacy::persistence_admitted(&policy, target);
+    text.push_str(if admitted {
+        "  persistence   drafts admitted to private state storage\n"
+    } else {
+        "  persistence   remote drafts not persisted without :recover consent remote\n"
+    });
+    if !editor.scheduler.trace_sink.enabled() {
+        text.push_str("  (no trace active — capture policy applies when recording)\n");
+    }
+}
+
+fn explain_remote_hosts(editor: &Editor, text: &mut String) {
+    let discovery = editor.files.remote.discovery();
+    if discovery.rejected_count == 0 && discovery.notes.is_empty() {
+        return;
+    }
+    text.push_str("\n[remote hosts]\n");
+    if discovery.rejected_count > 0 {
+        let suffix = if discovery.rejected_count == 1 {
+            "y"
+        } else {
+            "ies"
+        };
+        text.push_str(&format!(
+            "  rejected  {} SSH config/known_hosts entr{suffix} skipped\n",
+            discovery.rejected_count,
+        ));
+        for entry in &discovery.rejected {
+            match &entry.source {
+                Some(source) => {
+                    text.push_str(&format!(
+                        "    {} ({}): {}\n",
+                        entry.entry, source, entry.reason
+                    ));
+                }
+                None => {
+                    text.push_str(&format!("    {}: {}\n", entry.entry, entry.reason));
+                }
+            }
+        }
+    }
+    for note in &discovery.notes {
+        text.push_str(&format!("  note      {note}\n"));
+    }
+}
+
 impl Editor {
     /// Open the explain buffer: workspace bindings, the current document's
     /// routing, language-server readiness, retained failures and refusals
     /// with their reasons, and effective configuration.
     pub(crate) fn open_explain(&mut self) {
         let mut text = String::from("strop explain — why things are the way they are\n");
-
-        text.push_str("\n[workspaces]\n");
-        for (id, context) in self.world.workspaces.iter() {
-            let _ = writeln!(
-                text,
-                "  {} #{}  {}  (incarnation {})",
-                context.filesystem.label(),
-                id.index(),
-                context.root.display(),
-                context.incarnation
-            );
-        }
-
-        text.push_str("\n[connections]\n");
-        let mut connected = self.remote_client().connections();
-        connected.sort_by_key(ToString::to_string);
-        if connected.is_empty() {
-            text.push_str("  none\n");
-        }
-        for endpoint in connected {
-            let _ = writeln!(text, "  {endpoint}  connected over ssh");
-        }
-        self.explain_remote_hosts(&mut text);
-
-        text.push_str("\n[current document]\n");
-        match self.lsp_document_location(self.current()) {
-            Some(resource) => {
-                let _ = writeln!(text, "  resource  {}", resource.label());
-            }
-            None => text.push_str("  resource  (scratch — no filesystem identity)\n"),
-        }
-        let _ = writeln!(
-            text,
-            "  state     {}, revision {}",
-            if self.buf().is_dirty() {
-                "dirty"
-            } else {
-                "clean"
-            },
-            self.buf().revision().get()
-        );
-        if self.buf().readonly {
-            let _ = writeln!(text, "  readonly  yes — {}", self.readonly_explanation());
-        }
-        if let Some(change) = self.cur().external_change {
-            let detail = match change {
-                super::document::ExternalChange::Changed => {
-                    "changed on disk; your edits are kept — :e! takes the disk, :w! keeps yours"
-                }
-                super::document::ExternalChange::Deleted => {
-                    "deleted on disk; your buffer is kept — :w! writes it back, :bd! drops the buffer"
-                }
-            };
-            let _ = writeln!(text, "  disk      {detail}");
-        }
-        match self.lsp_state.bindings.get(&self.current()) {
-            Some(binding) => {
-                let _ = writeln!(
-                    text,
-                    "  lsp       bound to server {} (root {}, on {})",
-                    binding.server.get(),
-                    binding.root.display(),
-                    binding.target.label()
-                );
-            }
-            None => text.push_str("  lsp       not bound\n"),
-        }
-
-        text.push_str("\n[language servers]\n");
-        if self.lsp_state.servers.is_empty()
-            && self.lsp_state.attach.pending.is_empty()
-            && self.lsp_state.attach.refused.is_empty()
-            && self.lsp_state.failures.is_empty()
-        {
-            text.push_str("  none attached or attempted\n");
-        }
-        for server in &self.lsp_state.servers {
-            let _ = writeln!(
-                text,
-                "  server {}  {}  {}",
-                server.id.get(),
-                server.name,
-                if server.ready { "ready" } else { "starting" }
-            );
-            let _ = writeln!(
-                text,
-                "    {}  workspace {}  on {}",
-                server.language,
-                server.root.display(),
-                server.target.label()
-            );
-        }
-        for (key, ticket) in &self.lsp_state.attach.pending {
-            let _ = writeln!(
-                text,
-                "  {} on {}  attaching (request {})",
-                key.language,
-                key.target.label(),
-                ticket.get()
-            );
-        }
-        for (key, decision) in &self.lsp_state.attach.refused {
-            let _ = writeln!(
-                text,
-                "  {} on {}  resource {}  refused: {}",
-                key.language,
-                key.target.label(),
-                key.path.display(),
-                explain_decision(decision)
-            );
-        }
-        for failure in &self.lsp_state.failures {
-            let _ = writeln!(
-                text,
-                "  server {}  {}  failed: {}",
-                failure.server.get(),
-                failure.name,
-                failure.reason
-            );
-            let _ = writeln!(
-                text,
-                "    {}  workspace {}  on {}",
-                failure.language,
-                failure.root.display(),
-                failure.target.label()
-            );
-        }
-
-        text.push_str("\n[feedback]\n");
-        if self.feedback().is_empty() {
-            text.push_str("  no retained failures or decisions\n");
-        }
-        if self.feedback_saturated() {
-            text.push_str(
-                "  history saturated: all unresolved records retained; resolved history is bounded\n",
-            );
-        }
-        for record in self.feedback() {
-            let _ = writeln!(
-                text,
-                "  #{} {} {}  {}  owner {}",
-                record.id().get(),
-                record.severity().label(),
-                record.lifecycle().label(),
-                Self::feedback_kind_label(record.kind),
-                record.owner().label()
-            );
-            let _ = writeln!(
-                text,
-                "    summary: {} (occurrences {})",
-                record.summary(),
-                record.occurrences()
-            );
-            let _ = writeln!(text, "    detail: {}", record.detail());
-            if let Some(reference) = record.reference() {
-                let _ = writeln!(text, "    evidence: {}", reference.label());
-            }
-            for action in &record.actions {
-                let _ = writeln!(
-                    text,
-                    "    action: {}",
-                    self.explain_feedback_action(record, action)
-                );
-            }
-        }
-
-        text.push_str("\n[configuration]\n");
-        for knob in crate::config::KNOBS {
-            // 0051 R10: real values from the one typed access path —
-            // a knob that resolves to nothing is a test failure, never
-            // a "?" in front of the user.
-            let session_theme = if knob.key == "theme" {
-                let selected = self.view.presentation.theme;
-                (selected != self.world.config.theme).then_some(selected)
-            } else {
-                None
-            };
-            let Some(value) = session_theme
-                .map(|theme| theme.name().to_string())
-                .or_else(|| self.world.config.knob_value(knob.key))
-            else {
-                continue;
-            };
-            // The value's origin: this session's `:theme`, or the config.
-            let origin = if session_theme.is_some() {
-                "session"
-            } else {
-                "config"
-            };
-            let _ = writeln!(
-                text,
-                "  {} = {}  [{}]  — {}",
-                knob.key, value, origin, knob.desc
-            );
-        }
-        text.push_str(
-            "  (config.toml over embedded defaults; project layering is languages.toml under :trust)\n",
-        );
-
-        // 0051 R08: the current document's effective indent with its
-        // per-side provenance, the override state, and what detection
-        // concluded (or why it stayed Unknown).
-        let doc = self.cur();
-        let indent = doc.indent;
-        text.push_str("\n[indentation]\n");
-        let _ = writeln!(
-            text,
-            "  effective: {} (style {}, width {})",
-            indent.label(),
-            indent.style_source.label(),
-            indent.width_source.label(),
-        );
-        if indent.tab != indent.width {
-            let _ = writeln!(
-                text,
-                "  tab width: {} ({}) — a tab advances to the next multiple of {}",
-                indent.tab,
-                indent.tab_source.label(),
-                indent.tab
-            );
-        }
-        match (doc.indent_override.style, doc.indent_override.width) {
-            (None, None) => text.push_str("  override: none (:tab-size / :indent-style set one)\n"),
-            (style, width) => {
-                let mut parts = Vec::new();
-                if let Some(style) = style {
-                    parts.push(format!("style {style:?}"));
-                }
-                if let Some(width) = width {
-                    parts.push(format!("width {width}"));
-                }
-                let _ = writeln!(text, "  override: {}", parts.join(", "));
-            }
-        }
-        match doc.detection {
-            None => text.push_str("  detection: none (this buffer has no file lines to read)\n"),
-            Some(detection) => {
-                let _ = writeln!(text, "  detection: {}", detection.describe());
-            }
-        }
-
-        // 0056 AR04: recovery tells the truth — policy, the durable
-        // watermark, consent and failures; never a bare "enabled" flag.
-        let status = self.recovery_status();
-        text.push_str("\n[recovery]\n");
-        if status.memory_only {
-            text.push_str(
-                "  policy      memory-only — drafts are NOT durable; nothing is persisted\n",
-            );
-        } else {
-            text.push_str("  policy      automatic — dirty local documents and scratch drafts checkpoint to private state storage\n");
-        }
-        match status.durable_cohort {
-            Some((_, ms)) => {
-                let summary = super::recovery::checkpoint(
-                    self.world.tape.now().unix_ms(),
-                    ms,
-                    status.durable_records,
-                );
-                let _ = writeln!(text, "  checkpoint  {summary}");
-            }
-            None => text.push_str("  checkpoint  none completed this session\n"),
-        }
-        if status.in_flight || status.queued {
-            text.push_str("  checkpoint  publication in progress — the guarantee is the last COMPLETED cohort\n");
-        }
-        let _ = writeln!(
-            text,
-            "  remote      {}",
-            if status.consent_remote {
-                "session consent granted — remote drafts persist"
-            } else {
-                "no consent — remote/sensitive drafts are not persisted (:recover consent remote)"
-            }
-        );
-        if !status.over_bound.is_empty() {
-            let _ = writeln!(
-                text,
-                "  over-limit  {} draft(s) exceed the 16 MiB capture limit — not durable",
-                status.over_bound.len()
-            );
-        }
-        if let Some(error) = &status.last_error {
-            let _ = writeln!(text, "  last error  {error}");
-        }
-
-        // 0056 AR08: the effect/privacy classification actually in force
-        // for the current document's target — from the typed classifier,
-        // never a restated policy file.
-        let policy = self.effect_policy();
-        let target = crate::world::privacy::target_of(&self.cur().source);
-        text.push_str("\n[effects]\n");
-        let _ = writeln!(text, "  target        {}", target.label());
-        for family in crate::world::privacy::EffectFamily::ALL {
-            let class = crate::world::privacy::classify(&policy, family, target);
-            let capture = match class.capture {
-                strop_core::trace::ContentPolicy::Full => "full content",
-                strop_core::trace::ContentPolicy::Metadata => "metadata only",
-            };
-            let _ = writeln!(
-                text,
-                "  {:<13} {:<14} {}",
-                family.label(),
-                capture,
-                class.reason
-            );
-        }
-        let admitted = crate::world::privacy::persistence_admitted(&policy, target);
-        text.push_str(if admitted {
-            "  persistence   drafts admitted to private state storage\n"
-        } else {
-            "  persistence   remote drafts not persisted without :recover consent remote\n"
-        });
-        if !self.scheduler.trace_sink.enabled() {
-            text.push_str("  (no trace active — capture policy applies when recording)\n");
-        }
+        explain_workspaces(self, &mut text);
+        explain_connections(self, &mut text);
+        explain_current_document(self, &mut text);
+        explain_language_servers(self, &mut text);
+        explain_feedback(self, &mut text);
+        explain_configuration(self, &mut text);
+        explain_indentation(self, &mut text);
+        explain_recovery(self, &mut text);
+        explain_effects(self, &mut text);
 
         let mut buffer = strop_core::Buffer::from_text(&text);
         buffer.name = Some("explain".into());
@@ -339,40 +401,6 @@ impl Editor {
         let _ = self.open_temporary_output(buffer);
     }
 
-    fn explain_remote_hosts(&self, text: &mut String) {
-        let discovery = self.files.remote.discovery();
-        if discovery.rejected_count == 0 && discovery.notes.is_empty() {
-            return;
-        }
-        text.push_str("\n[remote hosts]\n");
-        if discovery.rejected_count > 0 {
-            let suffix = if discovery.rejected_count == 1 {
-                "y"
-            } else {
-                "ies"
-            };
-            text.push_str(&format!(
-                "  rejected  {} SSH config/known_hosts entr{suffix} skipped\n",
-                discovery.rejected_count,
-            ));
-            for entry in &discovery.rejected {
-                match &entry.source {
-                    Some(source) => {
-                        text.push_str(&format!(
-                            "    {} ({}): {}\n",
-                            entry.entry, source, entry.reason
-                        ));
-                    }
-                    None => {
-                        text.push_str(&format!("    {}: {}\n", entry.entry, entry.reason));
-                    }
-                }
-            }
-        }
-        for note in &discovery.notes {
-            text.push_str(&format!("  note      {note}\n"));
-        }
-    }
     /// The true source of the current buffer's readonly policy (0056
     /// AR14): the typed terminal owner first, then the recorded reason
     /// — never a generic hint.

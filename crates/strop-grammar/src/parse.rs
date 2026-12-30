@@ -3,12 +3,6 @@
 
 use crate::types::*;
 
-/// Decode the char at byte `i` (dynamic args are chars, never bytes —
-/// f é must work). None past the end.
-fn char_at(s: &str, i: usize) -> Option<char> {
-    s.get(i..)?.chars().next()
-}
-
 /// Digits at `*i` as a count; 0 means none. A count never starts with
 /// `0` — that is the line-start motion.
 fn count_at(bytes: &[u8], i: &mut usize) -> usize {
@@ -24,10 +18,11 @@ fn count_at(bytes: &[u8], i: &mut usize) -> usize {
     count
 }
 
-/// What follows `m`, read so far.
-enum MatchForm {
+/// A target read so far.
+enum Form {
     Incomplete,
     Invalid,
+    Refused(crate::QueryError),
     Complete(Target),
 }
 
@@ -45,42 +40,42 @@ fn find_pair(key: char) -> bool {
 
 /// The keys after `m`: `d` + pair, `r` + pair + pair, `s` + motion + pair,
 /// `ss` + pair.
-fn match_form(tail: &str) -> MatchForm {
+fn match_form(tail: &str) -> Form {
     let mut chars = tail.chars();
     let Some(verb) = chars.next() else {
-        return MatchForm::Incomplete;
+        return Form::Incomplete;
     };
     let mut keys = chars.as_str().chars();
     let (first, second, third) = (keys.next(), keys.next(), keys.next());
     match verb {
         'd' => match (first, second) {
-            (None, _) => MatchForm::Incomplete,
-            (Some(key), None) if find_pair(key) => MatchForm::Complete(Target::SurroundDelete(key)),
-            _ => MatchForm::Invalid,
+            (None, _) => Form::Incomplete,
+            (Some(key), None) if find_pair(key) => Form::Complete(Target::SurroundDelete(key)),
+            _ => Form::Invalid,
         },
         'r' => match (first, second, third) {
-            (None, _, _) => MatchForm::Incomplete,
-            (Some(from), _, _) if !find_pair(from) => MatchForm::Invalid,
-            (Some(_), None, _) => MatchForm::Incomplete,
+            (None, _, _) => Form::Incomplete,
+            (Some(from), _, _) if !find_pair(from) => Form::Invalid,
+            (Some(_), None, _) => Form::Incomplete,
             (Some(from), Some(to), None) if wrap_pair(to) => {
-                MatchForm::Complete(Target::SurroundChange { from, to })
+                Form::Complete(Target::SurroundChange { from, to })
             }
-            _ => MatchForm::Invalid,
+            _ => Form::Invalid,
         },
         's' => surround_add(&tail[1..]),
-        _ => MatchForm::Invalid,
+        _ => Form::Invalid,
     }
 }
 
 /// `ms` then a motion and a pair, or `s` (the line) and a pair. A key
 /// that can never be a pair, after a complete motion, is refused at once.
-fn surround_add(tail: &str) -> MatchForm {
+fn surround_add(tail: &str) -> Form {
     let as_motion = |keys: &str| parse(&format!("y{keys}"));
     if tail.is_empty() || tail == "s" || matches!(as_motion(tail), Parse::Complete(_)) {
-        return MatchForm::Incomplete;
+        return Form::Incomplete;
     }
     let Some(ch) = tail.chars().next_back() else {
-        return MatchForm::Incomplete;
+        return Form::Incomplete;
     };
     let motion = &tail[..tail.len() - ch.len_utf8()];
     let inner = if motion == "s" {
@@ -91,14 +86,14 @@ fn surround_add(tail: &str) -> MatchForm {
         None
     };
     match inner {
-        Some(inner) if wrap_pair(ch) => MatchForm::Complete(Target::SurroundAdd {
+        Some(inner) if wrap_pair(ch) => Form::Complete(Target::SurroundAdd {
             ch,
             inner: Box::new(inner),
         }),
-        Some(_) => MatchForm::Invalid,
+        Some(_) => Form::Invalid,
         None => match as_motion(tail) {
-            Parse::Incomplete => MatchForm::Incomplete,
-            Parse::Invalid | Parse::QueryError(_) | Parse::Complete(_) => MatchForm::Invalid,
+            Parse::Incomplete => Form::Incomplete,
+            Parse::Invalid | Parse::QueryError(_) | Parse::Complete(_) => Form::Invalid,
         },
     }
 }
@@ -217,46 +212,35 @@ fn fixed_motion(keys: &[u8]) -> Option<Option<Motion>> {
     }))
 }
 
-/// Parse accumulated pending keys: `["x] [count] [operator] [count]
-/// [v|V|ctrl-v] target`.
-pub fn parse(keys: &str) -> Parse {
+/// The operator and counts in front of a target.
+struct Operator {
+    op: Option<Op>,
+    force: Option<Force>,
+    count: Option<usize>,
+}
+
+/// `[count] [operator] [count] [v|V|ctrl-v]` from `*i` on.
+fn operator_at(keys: &str, i: &mut usize) -> Operator {
     let bytes = keys.as_bytes();
-    let mut i = 0;
-
-    // Named register prefix: "a …
-    let mut register = None;
-    if bytes.first() == Some(&b'"') {
-        match bytes.get(1) {
-            None => return Parse::Incomplete,
-            // letters and digits, `+` `*` (the clipboard) and vim's
-            // special registers
-            Some(&r) if r.is_ascii_alphanumeric() || b"+*-_./:%#\"".contains(&r) => {
-                register = Some(r as char);
-                i = 2;
-            }
-            Some(_) => return Parse::Invalid,
-        }
-    }
-
-    let count1 = count_at(bytes, &mut i);
+    let count1 = count_at(bytes, i);
     // Two-key operators first: `gU` must not read as a `g` motion prefix.
     let op = [2usize, 1].iter().find_map(|&len| {
-        let op = Op::from_keys(keys.get(i..i + len)?)?;
-        i += len;
+        let op = Op::from_keys(keys.get(*i..*i + len)?)?;
+        *i += len;
         Some(op)
     });
-    let mut count2 = count_at(bytes, &mut i);
+    let mut count2 = count_at(bytes, i);
     let mut force = None;
     if op.is_some() {
-        force = match bytes.get(i) {
+        force = match bytes.get(*i) {
             Some(b'v') => Some(Force::Charwise),
             Some(b'V') => Some(Force::Linewise),
             Some(0x16) => Some(Force::Blockwise),
             _ => None,
         };
         if force.is_some() {
-            i += 1;
-            let count3 = count_at(bytes, &mut i);
+            *i += 1;
+            let count3 = count_at(bytes, i);
             if count3 > 0 {
                 count2 = count2.max(1).saturating_mul(count3);
             }
@@ -269,117 +253,138 @@ pub fn parse(keys: &str) -> Parse {
     } else {
         Some(count1.max(1).saturating_mul(count2.max(1)))
     };
-    let rest = &bytes[i..];
+    Operator { op, force, count }
+}
+
+/// A doubled operator, which takes whole lines: dd / yy / cc / >> /
+/// g?? / gUU / gUgU.
+fn doubles(op: Option<Op>, rest: &str) -> bool {
+    op.is_some_and(|op| {
+        let key = op.key();
+        rest == key || (key.len() == 2 && rest == &key[1..])
+    })
+}
+
+/// The one character a two-key target takes after its first key.
+fn argument(rest: &str) -> Result<char, Form> {
+    let mut chars = rest.chars().skip(1);
+    match (chars.next(), chars.next()) {
+        (None, _) => Err(Form::Incomplete),
+        (Some(ch), None) => Ok(ch),
+        (Some(_), Some(_)) => Err(Form::Invalid),
+    }
+}
+
+/// `i` / `a` + an object key.
+fn text_object(rest: &str) -> Form {
+    let mut chars = rest.chars();
+    let inner = chars.next() == Some('i');
+    let Some(key) = chars.next() else {
+        return Form::Incomplete;
+    };
+    let Some(obj) = crate::tables::object(key) else {
+        return Form::Invalid;
+    };
+    if chars.next().is_some() {
+        return Form::Invalid;
+    }
+    Form::Complete(Target::Object { inner, obj })
+}
+
+/// `/pat⏎` forward, `?pat⏎` backward; `tail` follows the slash.
+fn search(backward: bool, tail: &[u8]) -> Form {
+    let Some(end) = tail.iter().position(|&b| b == b'\r') else {
+        return Form::Incomplete;
+    };
+    if end != tail.len() - 1 {
+        return Form::Invalid;
+    }
+    let pat = String::from_utf8_lossy(&tail[..end]).into_owned();
+    if pat.is_empty() {
+        return Form::Invalid;
+    }
+    match crate::CompiledQuery::compile(&pat, false) {
+        Err(error) => Form::Refused(error),
+        Ok(query) => Form::Complete(Target::Motion(if backward {
+            Motion::SearchBackward(query)
+        } else {
+            Motion::Search(query)
+        })),
+    }
+}
+
+/// `f` `F` `t` `T` + a character, `'` `` ` `` + a mark.
+fn argument_motion(key: u8, rest: &str) -> Form {
+    let ch = match argument(rest) {
+        Ok(ch) => ch,
+        Err(form) => return form,
+    };
+    Form::Complete(Target::Motion(match key {
+        b'\'' | b'`' => Motion::Mark {
+            name: ch,
+            exact: key == b'`',
+            at: None,
+        },
+        key => Motion::FindChar {
+            ch,
+            till: matches!(key, b't' | b'T'),
+            backward: matches!(key, b'F' | b'T'),
+        },
+    }))
+}
+
+/// What the keys after the operator and counts name.
+fn target(rest: &str, op: Option<Op>, force: Option<Force>) -> Form {
+    match rest.as_bytes() {
+        [] => Form::Incomplete,
+        // The match prefix (pending-key cards RFC §1): md / mr / ms.
+        [b'm', ..] if op.is_none() && force.is_none() => match_form(&rest[1..]),
+        _ if doubles(op, rest) => Form::Complete(Target::Linewise),
+        [b'i' | b'a', ..] => text_object(rest),
+        [slash @ (b'/' | b'?'), tail @ ..] => search(*slash == b'?', tail),
+        [key @ (b'f' | b'F' | b't' | b'T' | b'\'' | b'`'), ..] => argument_motion(*key, rest),
+        keys @ (b"gn" | b"gN") => Form::Complete(Target::Match {
+            backward: keys == b"gN",
+            query: None,
+        }),
+        keys => match fixed_motion(keys) {
+            Some(Some(motion)) => Form::Complete(Target::Motion(motion)),
+            Some(None) => Form::Incomplete,
+            None => Form::Invalid,
+        },
+    }
+}
+
+/// Parse accumulated pending keys: `["x] [count] [operator] [count]
+/// [v|V|ctrl-v] target`.
+pub fn parse(keys: &str) -> Parse {
+    let bytes = keys.as_bytes();
+    // Named register prefix: "a …
+    let (register, mut i) = match (bytes.first(), bytes.get(1)) {
+        (Some(&b'"'), None) => return Parse::Incomplete,
+        // letters and digits, `+` `*` (the clipboard) and vim's special
+        // registers
+        (Some(&b'"'), Some(&r)) if r.is_ascii_alphanumeric() || b"+*-_./:%#\"".contains(&r) => {
+            (Some(r as char), 2)
+        }
+        (Some(&b'"'), Some(_)) => return Parse::Invalid,
+        _ => (None, 0),
+    };
+    let Operator { op, force, count } = operator_at(keys, &mut i);
     // dynamic args (delimiters, find-chars) decode from the string, not
     // the bytes — counts/ops above are pure ASCII so i is a boundary
-    let rest_str = &keys[i..];
-    let complete = |target: Target| {
-        Parse::Complete(Command {
+    match target(&keys[i..], op, force) {
+        Form::Incomplete => Parse::Incomplete,
+        Form::Invalid => Parse::Invalid,
+        Form::Refused(error) => Parse::QueryError(error),
+        Form::Complete(target) => Parse::Complete(Command {
             op,
             register,
             count,
             target,
             force,
             keys: keys.into(),
-        })
-    };
-
-    if rest.is_empty() {
-        return Parse::Incomplete;
-    }
-
-    // The match prefix (pending-key cards RFC §1): the surround forms
-    // md / mr / ms.
-    if let (None, None, [b'm', ..]) = (op, force, rest) {
-        return match match_form(&rest_str[1..]) {
-            MatchForm::Incomplete => Parse::Incomplete,
-            MatchForm::Invalid => Parse::Invalid,
-            MatchForm::Complete(target) => complete(target),
-        };
-    }
-
-    // Doubled operator: dd / yy / cc / >> / g?? / gUU / gUgU (linewise).
-    if let Some(o) = op {
-        let key = o.key();
-        if rest_str == key || (key.len() == 2 && rest_str == &key[1..]) {
-            return complete(Target::Linewise);
-        }
-    }
-
-    // Text objects: i/a + object char.
-    if rest[0] == b'i' || rest[0] == b'a' {
-        let inner = rest[0] == b'i';
-        let Some(objc) = char_at(rest_str, 1) else {
-            return Parse::Incomplete;
-        };
-        let Some(obj) = crate::tables::object(objc) else {
-            return Parse::Invalid;
-        };
-        if rest_str[1 + objc.len_utf8()..].chars().next().is_some() {
-            return Parse::Invalid;
-        }
-        return complete(Target::Object { inner, obj });
-    }
-
-    // Search motions: /pat⏎ forward, ?pat⏎ backward
-    if rest[0] == b'/' || rest[0] == b'?' {
-        let backward = rest[0] == b'?';
-        let tail = &rest[1..];
-        return match tail.iter().position(|&b| b == b'\r') {
-            None => Parse::Incomplete,
-            Some(end) if end == tail.len() - 1 => {
-                let pat = String::from_utf8_lossy(&tail[..end]).into_owned();
-                if pat.is_empty() {
-                    return Parse::Invalid;
-                }
-                match crate::CompiledQuery::compile(&pat, false) {
-                    Err(e) => Parse::QueryError(e),
-                    Ok(q) => complete(Target::Motion(if backward {
-                        Motion::SearchBackward(q)
-                    } else {
-                        Motion::Search(q)
-                    })),
-                }
-            }
-            _ => Parse::Invalid,
-        };
-    }
-
-    // One-argument motions: f/F/t/T + char, '/` + mark.
-    if matches!(rest[0], b'f' | b'F' | b't' | b'T' | b'\'' | b'`') {
-        let Some(ch) = char_at(rest_str, 1) else {
-            return Parse::Incomplete;
-        };
-        if rest_str[1 + ch.len_utf8()..].chars().next().is_some() {
-            return Parse::Invalid;
-        }
-        return complete(Target::Motion(match rest[0] {
-            b'\'' | b'`' => Motion::Mark {
-                name: ch,
-                exact: rest[0] == b'`',
-                at: None,
-            },
-            key => Motion::FindChar {
-                ch,
-                till: matches!(key, b't' | b'T'),
-                backward: matches!(key, b'F' | b'T'),
-            },
-        }));
-    }
-
-    match rest {
-        b"gn" | b"gN" => {
-            return complete(Target::Match {
-                backward: rest == b"gN",
-                query: None,
-            })
-        }
-        _ => {}
-    }
-    match fixed_motion(rest) {
-        Some(Some(motion)) => complete(Target::Motion(motion)),
-        Some(None) => Parse::Incomplete,
-        None => Parse::Invalid,
+        }),
     }
 }
 

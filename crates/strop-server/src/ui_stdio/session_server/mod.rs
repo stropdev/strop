@@ -27,16 +27,10 @@ pub use client::{attach, connect_session, list, probe, stop, Listed, Probe, Stop
 use conn::{spawn_reader, Control, Event, Gate, Leave, Negotiated, Notifier, ReaderParts};
 pub use paths::SessionDir;
 use ratatui::{backend::TestBackend, Terminal};
-use std::{
-    io,
-    net::Shutdown,
-    os::unix::net::UnixStream,
-    path::PathBuf,
-    sync::mpsc,
-    thread,
-    time::{Instant, SystemTime, UNIX_EPOCH},
-};
+use std::{io, net::Shutdown, os::unix::net::UnixStream, path::PathBuf, sync::mpsc, thread};
 use strop_bridge::{frames::Frames, Agreed, Bye, ByeKind};
+use strop_host::cap::{unix_seconds, HostCaps};
+use tauten::cap::MonotonicClock;
 
 /// The attached client, if any.
 struct Attached {
@@ -77,8 +71,9 @@ pub(crate) fn serve_session(
     mut editor: Editor,
     bound: Bound,
     log_base: Option<PathBuf>,
+    caps: &HostCaps,
 ) -> io::Result<()> {
-    let clipboard = Clipboard::new();
+    let clipboard = Clipboard::new(caps.clock);
     // No client yet: a clipboard read fails at once instead of waiting for an answer.
     clipboard.close()?;
     editor.set_clipboard_source(Box::new(clipboard.clone()));
@@ -93,7 +88,7 @@ pub(crate) fn serve_session(
     if let Some(ref ctl) = ctl {
         editor.set_ctl_socket(Some(ctl.socket_path().to_path_buf()));
     }
-    let (session, requests) = Session::live(editor);
+    let (session, requests) = Session::live(editor, caps);
     let (tx, events) = mpsc::channel();
     let stopping = Arc::new(AtomicBool::new(false));
     let notify = Notifier::new(tx);
@@ -108,10 +103,8 @@ pub(crate) fn serve_session(
         attached: None,
         waiting: None,
         retiring: Vec::new(),
-        host: GridHost::default(),
-        started: SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_or(0, |since| since.as_secs()),
+        host: GridHost::new(caps.clock),
+        started: unix_seconds(caps.wall_clock),
         ctl,
     };
     let result = server.run();
@@ -220,7 +213,7 @@ impl Loop {
         let elsewhere = || Bye::new(ByeKind::Quit, "attached elsewhere");
         self.displace(elsewhere());
         if let Some(before) = self.waiting.replace(next) {
-            farewell(before, elsewhere());
+            farewell(before, elsewhere(), self.host.clock);
         }
     }
 
@@ -246,7 +239,7 @@ impl Loop {
             number,
         } = next;
         let (input, log, agreed) = transport.into_parts();
-        let writer = Writer::over(log.clone(), stream.try_clone()?)?;
+        let writer = Writer::over(log.clone(), self.host.clock, stream.try_clone()?)?;
         let (gate, ack) = (Gate::new(), AckSlot::new());
         let chunks = agreed
             .capabilities
@@ -397,10 +390,10 @@ impl Loop {
         let Some(a) = self.attached.as_mut() else {
             return Ok(());
         };
-        if let Some(due) = self.session.frame_due(Instant::now()) {
+        if let Some(due) = self.session.frame_due(self.host.clock.now()) {
             let grid = paint(&mut self.session, &mut self.terminal, &self.host, &a.agreed)?;
             a.frames.offer(grid, std::mem::take(&mut self.host.repaint));
-            self.session.painted(due, Instant::now());
+            self.session.painted(due, self.host.clock.now());
         }
         Ok(())
     }
@@ -419,7 +412,7 @@ impl Loop {
     /// frame is due and nothing but that provider sets a deadline (`SESS-12`).
     fn idle(&mut self) -> io::Result<()> {
         let idle = if self.attached.is_some() {
-            self.session.idle(Instant::now())?
+            self.session.idle(self.host.clock.now())?
         } else {
             self.session.idle_detached()?
         };
@@ -438,7 +431,7 @@ impl Loop {
 }
 
 /// A client that was negotiated and never attached: told why, then closed.
-fn farewell(client: Negotiated, bye: Bye) {
+fn farewell(client: Negotiated, bye: Bye, clock: MonotonicClock) {
     let Negotiated {
         stream, transport, ..
     } = client;
@@ -447,7 +440,7 @@ fn farewell(client: Negotiated, bye: Bye) {
         seam::Builder::new()
             .name("strop-session-farewell".into())
             .spawn(move || {
-                if let Ok(writer) = stream.try_clone().and_then(|s| Writer::over(log, s)) {
+                if let Ok(writer) = stream.try_clone().and_then(|s| Writer::over(log, clock, s)) {
                     drop(writer.finish_polling(bye));
                 }
                 drop(stream.shutdown(Shutdown::Both));

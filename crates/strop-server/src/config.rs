@@ -3,11 +3,12 @@
 
 pub use strop_core::theme::{Rgb, ThemeId};
 use strop_engine::config::Config;
+use strop_host::cap::ProcessEnv;
 
 /// Load the user config; errors are returned as a message for the
 /// statusline — the editor always starts with defaults (0005 §2).
-pub fn load() -> (Config, Option<String>) {
-    let Some(path) = config_path() else {
+pub fn load(env: &ProcessEnv) -> (Config, Option<String>) {
+    let Some(path) = config_path(env) else {
         return (Config::default(), None);
     };
     load_from(&path)
@@ -139,18 +140,13 @@ fn validate_user_keys(mut config: Config, rejected: &mut Vec<(String, String)>) 
 /// each with the reason, and a notice for a migrated theme.
 type ParsedConfig = (Config, Vec<(String, String)>, Option<String>);
 
-fn config_path() -> Option<std::path::PathBuf> {
-    let base = std::env::var_os("XDG_CONFIG_HOME")
-        .map(std::path::PathBuf::from)
-        .or_else(|| {
-            std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".config"))
-        })?;
-    Some(base.join("strop").join("config.toml"))
+fn config_path(env: &ProcessEnv) -> Option<std::path::PathBuf> {
+    Some(env.config_dir()?.join("config.toml"))
 }
 
 /// The location shown by `strop config`, including when the file is absent.
-pub fn path_display() -> String {
-    config_path()
+pub fn path_display(env: &ProcessEnv) -> String {
+    config_path(env)
         .map(|path| path.display().to_string())
         .unwrap_or_else(|| "no config dir".into())
 }

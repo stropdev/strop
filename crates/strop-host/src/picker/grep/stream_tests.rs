@@ -100,7 +100,7 @@ fn warm_verified_hit_precedes_full_enumeration_and_cannot_hide_a_new_loose_file(
     let root = tmp.path();
     fs::create_dir_all(root.join("z/child")).unwrap();
     fs::write(root.join("z/child/code.rs"), "needle needle\n").unwrap();
-    let worker = SourceWorker::new().unwrap();
+    let worker = SourceWorker::new(crate::cap::mint_host_caps().clock).unwrap();
     let expected = [hit("z/child/code.rs", 1, 6), hit("z/child/code.rs", 8, 6)];
     assert_eq!(search(&worker, root, "needle", vec![]), expected);
     let (sink, rx, barrier) = held_first();
@@ -116,7 +116,12 @@ fn warm_verified_hit_precedes_full_enumeration_and_cannot_hide_a_new_loose_file(
     // identities, byte range and multiplicity after the insertion.
     assert_eq!(
         search(&worker, root, "needle", vec![]),
-        search(&SourceWorker::new().unwrap(), root, "needle", vec![])
+        search(
+            &SourceWorker::new(crate::cap::mint_host_caps().clock).unwrap(),
+            root,
+            "needle",
+            vec![]
+        )
     );
 }
 
@@ -124,7 +129,7 @@ fn warm_verified_hit_precedes_full_enumeration_and_cannot_hide_a_new_loose_file(
 fn hint_rechecks_ignore_path_policy_same_stamp_and_dirty_zero() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();
-    let worker = SourceWorker::new().unwrap();
+    let worker = SourceWorker::new(crate::cap::mint_host_caps().clock).unwrap();
     fs::create_dir(root.join("sub")).unwrap();
     let path = root.join("sub/hinted.txt");
     fs::write(&path, "needle\n").unwrap();
@@ -195,7 +200,7 @@ fn overflow_during_hint_publication_retires_the_physical_scan() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();
     fs::write(root.join("a"), "needle\n").unwrap();
-    let worker = SourceWorker::new().unwrap();
+    let worker = SourceWorker::new(crate::cap::mint_host_caps().clock).unwrap();
     worker.set_watching(root, true);
     assert_eq!(search(&worker, root, "needle", vec![]), [hit("a", 1, 6)]);
     let (sink, rx, barrier) = held_first();
@@ -219,7 +224,7 @@ fn gaining_watch_coverage_and_protocol_writes_do_not_cancel_an_authoritative_wal
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();
     fs::write(root.join("note"), "needle\nneedle\n").unwrap();
-    let worker = SourceWorker::new().unwrap();
+    let worker = SourceWorker::new(crate::cap::mint_host_caps().clock).unwrap();
     worker.set_watching(root, false);
     let (sink, rx, barrier) = held_first();
     let guard = sink.inventory_guard();
@@ -247,7 +252,7 @@ fn rapid_retype_while_a_warm_hit_is_in_flight_never_finishes_its_successor() {
     let root = tmp.path();
     fs::write(root.join("a"), "oldneedle\n").unwrap();
     fs::write(root.join("b"), "newneedle\n").unwrap();
-    let worker = SourceWorker::new().unwrap();
+    let worker = SourceWorker::new(crate::cap::mint_host_caps().clock).unwrap();
     assert_eq!(search(&worker, root, "oldneedle", vec![]), [hit("a", 1, 9)]);
     let (sink, old, barrier) = held_first();
     let _old_request = start(&worker, root, "oldneedle", vec![], sink);
@@ -275,7 +280,7 @@ fn priority_hint_and_dirty_mask_use_native_bytes_not_lossy_names() {
     let root = tmp.path();
     let raw = Path::new(std::ffi::OsStr::from_bytes(b"bad\xff.txt"));
     let other = Path::new("bad�.txt");
-    let worker = SourceWorker::new().unwrap();
+    let worker = SourceWorker::new(crate::cap::mint_host_caps().clock).unwrap();
     fs::write(root.join(raw), "needle\n").unwrap();
     assert_eq!(
         search(&worker, root, "needle", vec![]),
@@ -317,7 +322,7 @@ fn priority_stream_matches_gathered_exhaustive_native_spans() {
             text: ropey::Rope::from_str("edited Needle\n"),
         }]
     };
-    let worker = SourceWorker::new().unwrap();
+    let worker = SourceWorker::new(crate::cap::mint_host_caps().clock).unwrap();
     for query in [
         "needle",
         "Needle",

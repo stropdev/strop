@@ -3,6 +3,7 @@
 //! discovery, `PATH`/metadata executability probing, `openat2`-pinned project
 //! directories, and language server process spawning.
 
+use crate::cap::{HostCaps, ProcessEnv};
 use std::ffi::OsStr;
 use std::fs::File;
 use std::io::{self, Read as _};
@@ -133,14 +134,6 @@ pub fn local_command(spec: &ServerSpec<'_>, root: &Path) -> Command {
     let mut command = Command::new(spec.command);
     command.args(spec.args).current_dir(root);
     command
-}
-
-/// `$XDG_CONFIG_HOME/strop/languages.toml` (or `~/.config/strop/languages.toml`).
-pub fn xdg_path() -> Option<PathBuf> {
-    let base = std::env::var_os("XDG_CONFIG_HOME")
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))?;
-    Some(base.join("strop").join("languages.toml"))
 }
 
 /// Project layer (0012 §1): start in `directory` itself, then walk up.
@@ -363,17 +356,17 @@ impl PinnedProject for HostPinnedProject {
 }
 
 /// Host LSP adapter backed by the native filesystem, environment, and process edge.
-#[derive(Debug, Default, Clone, Copy)]
-pub struct HostLsp;
+#[derive(Debug, Clone)]
+pub struct HostLsp(Arc<ProcessEnv>);
 
 /// Shared host LSP port installed by `strop-server` on the editor.
-pub fn host_port() -> Arc<dyn LspHostPort> {
-    Arc::new(HostLsp)
+pub fn host_port(caps: &HostCaps) -> Arc<dyn LspHostPort> {
+    Arc::new(HostLsp(caps.env.clone()))
 }
 
 impl LspHostPort for HostLsp {
     fn xdg_path(&self) -> Option<PathBuf> {
-        xdg_path()
+        Some(self.0.config_dir()?.join("languages.toml"))
     }
 
     fn project_path(&self, directory: &Path) -> Option<PathBuf> {
@@ -541,9 +534,14 @@ mod tests {
 
     #[test]
     fn the_user_layer_lives_under_the_config_directory() {
-        let path = xdg_path().expect("HOME or XDG_CONFIG_HOME is set");
-        assert!(path.ends_with("strop/languages.toml"), "{path:?}");
-        assert!(path.is_absolute() || std::env::var_os("XDG_CONFIG_HOME").is_some());
+        let env = ProcessEnv {
+            home: Some("/home/me".into()),
+            ..ProcessEnv::default()
+        };
+        assert_eq!(
+            HostLsp(env.into()).xdg_path(),
+            Some("/home/me/.config/strop/languages.toml".into())
+        );
     }
 
     #[test]
