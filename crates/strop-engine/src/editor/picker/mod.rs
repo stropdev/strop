@@ -137,6 +137,11 @@ impl PickerGlue {
         }
     }
 
+    /// A ranking pass is out: the rows are about to change.
+    pub fn ranking_pending(&self) -> bool {
+        self.ranker.pending()
+    }
+
     pub(crate) fn replacing(&self) -> bool {
         self.picker.kind == Kind::Search
             && self.picker.replacement_visible
