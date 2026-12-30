@@ -82,6 +82,60 @@ impl Tabs {
     }
 }
 
+/// Every window there is: the current tab page's panes and focus, and
+/// `tabs` with its tree and the parked pages. The current page is leaving
+/// or arriving as one piece.
+#[derive(Debug)]
+pub(crate) struct Windows {
+    /// The current tab page's panes, in reading order.
+    pub panes: Vec<Pane>,
+    pub active_pane: usize,
+    pub tabs: Tabs,
+}
+
+impl Windows {
+    pub(crate) fn new(pane: Pane) -> Self {
+        Self {
+            panes: vec![pane],
+            active_pane: 0,
+            tabs: Tabs::default(),
+        }
+    }
+
+    pub(crate) fn focused(&self) -> &Pane {
+        &self.panes[self.active_pane]
+    }
+
+    pub(crate) fn focused_mut(&mut self) -> &mut Pane {
+        &mut self.panes[self.active_pane]
+    }
+
+    /// Every page's tree matches its panes and focuses one of them.
+    pub(crate) fn well_formed(&self) -> bool {
+        self.tabs.well_formed()
+            && self.tabs.layout.well_formed()
+            && self.tabs.layout.leaves() == self.panes.len()
+            && self.active_pane < self.panes.len()
+    }
+
+    /// The current tab page leaves the screen, stamped `left`.
+    pub(crate) fn park(&mut self, left: u64) -> TabPage {
+        TabPage {
+            layout: std::mem::take(&mut self.tabs.layout),
+            panes: std::mem::take(&mut self.panes),
+            active_pane: std::mem::take(&mut self.active_pane),
+            left,
+        }
+    }
+
+    /// A parked page becomes the current one.
+    pub(crate) fn show(&mut self, page: TabPage) {
+        self.tabs.layout = page.layout;
+        self.panes = page.panes;
+        self.active_pane = page.active_pane;
+    }
+}
+
 /// What the tab line says about one tab page.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct TabSummary {

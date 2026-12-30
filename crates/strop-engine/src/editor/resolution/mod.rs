@@ -208,7 +208,7 @@ impl Editor {
         !self.world.docs.is_empty()
             && key.document == self.current()
             && key.revision == self.buf().revision()
-            && key.pane == self.world.active_pane
+            && key.pane == self.world.windows.active_pane
             && key.tab == self.cur_indent().tab.max(1)
             && &key.operation == operation
             && key.cursors == cursors
@@ -267,7 +267,7 @@ impl Editor {
         ResolutionKey {
             document: self.current(),
             revision: self.buf().revision(),
-            pane: self.world.active_pane,
+            pane: self.world.windows.active_pane,
             operation: Operation::Substitute(spec.clone()),
             cursors: cursors.to_vec(),
             tab: self.cur_indent().tab.max(1),
@@ -354,7 +354,7 @@ impl Editor {
         let key = ResolutionKey {
             document: self.current(),
             revision: self.buf().revision(),
-            pane: self.world.active_pane,
+            pane: self.world.windows.active_pane,
             operation: Operation::Grammar(command.clone()),
             cursors,
             tab: self.cur_indent().tab.max(1),
@@ -450,7 +450,7 @@ impl Editor {
         let key = ResolutionKey {
             document: self.current(),
             revision: self.buf().revision(),
-            pane: self.world.active_pane,
+            pane: self.world.windows.active_pane,
             operation,
             cursors,
             tab: self.cur_indent().tab.max(1),
@@ -653,7 +653,7 @@ fn still_current(editor: &Editor, key: &ResolutionKey, purpose: ResolutionPurpos
     !editor.world.finishing
         && !editor.world.docs.is_empty()
         && editor.current() == key.document
-        && editor.world.active_pane == key.pane
+        && editor.world.windows.active_pane == key.pane
         && editor.buf().revision() == key.revision
         && (!purpose.blocks_input() || editor.all_cursors() == key.cursors)
         && match &key.operation {

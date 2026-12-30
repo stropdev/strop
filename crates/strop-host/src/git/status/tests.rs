@@ -1,5 +1,5 @@
 use super::*;
-use crate::git::tests::git;
+use crate::git::tests::{edges, git};
 use std::process::Command;
 
 mod operation;
@@ -394,7 +394,7 @@ fn hunk_stage_and_unstage_preserve_native_index_paths() {
         let rel = Path::new(OsStr::from_bytes(name));
         let path = root.join(rel);
         std::fs::write(&path, "new\n").unwrap();
-        let unstaged = repo.unstaged_hunks(&path, "new\n").unwrap();
+        let unstaged = edges(&repo, &path, "new\n").unwrap().0;
         repo.stage_hunk(rel, &unstaged[0]).unwrap();
         assert_eq!(
             index_paths(),
@@ -403,7 +403,7 @@ fn hunk_stage_and_unstage_preserve_native_index_paths() {
         );
         assert_eq!(repo.index_bytes(rel).unwrap(), b"new\n");
 
-        let staged = repo.staged_hunks(&path).unwrap();
+        let staged = edges(&repo, &path, "new\n").unwrap().1;
         repo.unstage_hunk(rel, &staged[0]).unwrap();
         assert_eq!(
             index_paths(),

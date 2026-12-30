@@ -61,7 +61,14 @@ fn ctrl_space_suggests_and_enter_completes() {
     assert_eq!(list.items[0].insert, "language:");
     e.feed(strop_core::frontend_input::Key::Enter);
     assert_eq!(
-        e.picker.active.as_ref().unwrap().picker.input.text(),
+        e.picker
+            .active
+            .as_ref()
+            .unwrap()
+            .picker
+            .inputs
+            .search
+            .text(),
         "language:",
         "the span replaced"
     );

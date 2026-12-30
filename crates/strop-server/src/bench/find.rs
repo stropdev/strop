@@ -84,9 +84,7 @@ pub(super) fn finder(bench: &Bench) -> io::Result<()> {
             drive.key(Key::Char(typed))?;
             // the list: this key's ranking installed and painted
             drive.wait_until(SETTLE, |editor| {
-                editor
-                    .picker()
-                    .is_some_and(|glue| glue.rank_pending.is_none())
+                editor.picker().is_some_and(|glue| !glue.ranking_pending())
             })?;
             key.samples.push(started.elapsed());
             // everything: the new top row's preview read and highlighted

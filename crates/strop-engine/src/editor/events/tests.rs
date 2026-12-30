@@ -494,7 +494,7 @@ fn open_switches_a_clean_buffer_and_refuses_a_modified_one() {
     clean.wait_io().unwrap();
     assert_eq!(clean.buf().text(), "dropped\n");
     assert_eq!(clean.buf().path.as_deref(), Some(file.as_path()));
-    assert_eq!(clean.world.panes.len(), 1, "no second window");
+    assert_eq!(clean.world.windows.panes.len(), 1, "no second window");
 
     let mut missing = Editor::new_in(
         strop_core::Buffer::from_text("origin\n"),

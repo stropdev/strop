@@ -60,7 +60,7 @@ fn search_count_note(picker: &strop_picker::Picker, tail: &str) -> String {
     let included = total.saturating_sub(excluded);
     let files = picker.included_file_count();
     let file_noun = if files == 1 { "file" } else { "files" };
-    if picker.replacement_visible && excluded > 0 {
+    if picker.inputs.replacement_visible && excluded > 0 {
         let hit_noun = if total == 1 { "hit" } else { "hits" };
         format!(
             "{} of {} {hit_noun} · {} {file_noun} · {} skipped{tail}",
@@ -82,7 +82,7 @@ fn search_count_note(picker: &strop_picker::Picker, tail: &str) -> String {
 fn place_count_note(picker: &strop_picker::Picker, tail: &str) -> String {
     let total = picker.items.len();
     let shown = picker.rows.len();
-    if !picker.input.text().is_empty() {
+    if !picker.inputs.search.text().is_empty() {
         return format!("{} of {}{tail}", grouped(shown), grouped(total));
     }
     if picker.kind == Kind::Buffers {
@@ -283,8 +283,8 @@ fn render_body(
             results,
         );
     } else if glue.search_all_files {
-        buffers_miss(frame, results, t, p.input.text());
-    } else if glue.streaming && p.rows.is_empty() && !p.input.text().is_empty() {
+        buffers_miss(frame, results, t, p.inputs.search.text());
+    } else if glue.streaming && p.rows.is_empty() && !p.inputs.search.text().is_empty() {
         frame.render_widget(Paragraph::new(" preparing results…").style(quiet), results);
     } else {
         // the scrollbar column is reserved BEFORE text budgets (0050 §8)

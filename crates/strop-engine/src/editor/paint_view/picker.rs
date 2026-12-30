@@ -15,11 +15,11 @@ pub(super) fn picker_view(editor: &Editor) -> Option<PickerView<'_>> {
             .as_ref()
             .and_then(|owner| owner.title.as_deref())
             .unwrap_or_else(|| glue.picker.kind.title().trim()),
-        streaming: glue.picker.streaming || glue.rank_pending.is_some(),
-        query_highlights: glue.query_highlights.as_slice(),
-        query_diagnosed: glue.query_diagnosed(),
+        streaming: glue.picker.streaming || glue.ranker.pending(),
+        query_highlights: glue.field_query.highlights(),
+        query_diagnosed: glue.field_query.diagnosed(),
         search_all_files: glue.search_all_files(),
-        status_row: glue.status_row.as_str(),
+        status_row: glue.field_query.status_row(),
         search_modes: (glue.picker.kind == strop_picker::Kind::Search)
             .then_some(editor.picker.ranking.modes),
         suggestions: glue.suggestions.as_ref().map(|list| SuggestionsView {
@@ -29,7 +29,7 @@ pub(super) fn picker_view(editor: &Editor) -> Option<PickerView<'_>> {
         prepared,
         replacer: glue.search_replacer(),
         review_deletion: glue.replacing()
-            && glue.picker.replace_input.text().is_empty()
+            && glue.picker.inputs.replace.text().is_empty()
             && glue.review_count().is_some(),
         cwd: editor.cwd(),
         tab_widths: editor.tab_widths(),

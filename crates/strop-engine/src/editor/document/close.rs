@@ -47,9 +47,10 @@ impl Editor {
         }
         for pane in self
             .world
+            .windows
             .panes
             .iter_mut()
-            .chain(self.world.tabs.panes_mut())
+            .chain(self.world.windows.tabs.panes_mut())
         {
             pane.forget(scratch);
             if pane.doc == scratch {
@@ -73,9 +74,10 @@ impl Editor {
     pub(crate) fn release_document(&mut self, closed: DocumentId) -> Released {
         for pane in self
             .world
+            .windows
             .panes
             .iter_mut()
-            .chain(self.world.tabs.panes_mut())
+            .chain(self.world.windows.tabs.panes_mut())
         {
             pane.forget(closed);
         }
@@ -156,9 +158,10 @@ impl Editor {
         if let Some(next) = next {
             for pane in self
                 .world
+                .windows
                 .panes
                 .iter_mut()
-                .chain(self.world.tabs.panes_mut())
+                .chain(self.world.windows.tabs.panes_mut())
             {
                 if pane.doc == closed {
                     pane.bind(next, self.world.docs.get(next));
@@ -178,9 +181,9 @@ impl Editor {
             }
         } else {
             self.collect.build = None;
-            self.world.panes.clear();
-            self.world.active_pane = 0;
-            self.world.tabs = Default::default();
+            self.world.windows.panes.clear();
+            self.world.windows.active_pane = 0;
+            self.world.windows.tabs = Default::default();
             self.world.should_quit = true;
         }
         self.lsp_retire_workspace_servers();
@@ -211,13 +214,13 @@ impl Editor {
         let refused = self.world.docs.get(target).is_some();
         let message = std::mem::take(&mut self.world.message);
         self.switch_to(pane.doc);
-        let active = self.world.active_pane;
+        let active = self.world.windows.active_pane;
         if !refused {
             pane.forget(target);
             // Teardown attached closed-file coordinates to the live history.
             pane.jumps = std::mem::take(&mut self.view_mut().jumps);
         }
-        if let Some(slot) = self.world.panes.get_mut(active) {
+        if let Some(slot) = self.world.windows.panes.get_mut(active) {
             *slot = pane;
         }
         if refused {

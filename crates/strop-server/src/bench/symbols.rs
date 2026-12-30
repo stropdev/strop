@@ -57,16 +57,12 @@ fn pump(drive: &mut Drive, done: impl Fn(&Editor) -> bool) -> io::Result<()> {
 }
 
 fn ranked(editor: &Editor) -> bool {
-    editor
-        .picker()
-        .is_some_and(|glue| glue.rank_pending.is_none())
+    editor.picker().is_some_and(|glue| !glue.ranking_pending())
 }
 
 fn symbols_listed(editor: &Editor) -> bool {
     editor.picker().is_some_and(|glue| {
-        glue.picker.kind == Kind::Symbols
-            && glue.rank_pending.is_none()
-            && !glue.picker.rows.is_empty()
+        glue.picker.kind == Kind::Symbols && !glue.ranking_pending() && !glue.picker.rows.is_empty()
     })
 }
 

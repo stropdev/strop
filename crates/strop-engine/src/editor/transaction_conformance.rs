@@ -682,11 +682,11 @@ fn editor_apply_refuses_dead_and_stale_without_side_effects() {
         .docs
         .try_insert(Document::new(Buffer::from_text("other\n")))
         .unwrap();
-    let focus = (e.current(), e.world.active_pane);
+    let focus = (e.current(), e.world.windows.active_pane);
     e.apply(other, e.doc(other).buf().revision(), cs("Z"), false)
         .expect("applies to a background doc");
     assert_eq!(
-        (e.current(), e.world.active_pane),
+        (e.current(), e.world.windows.active_pane),
         focus,
         "apply moved the focus"
     );

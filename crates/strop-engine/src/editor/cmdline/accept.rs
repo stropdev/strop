@@ -14,7 +14,7 @@ use crate::world::Mode;
 impl Editor {
     fn cmdline_origin(&self) -> Origin {
         Origin {
-            pane_index: self.world.active_pane,
+            pane_index: self.world.windows.active_pane,
             pane: self.view().clone(),
             revision: self.buf().revision(),
         }
@@ -91,9 +91,10 @@ impl Editor {
     /// same document incarnation, unchanged revision. Service results
     /// and edits invalidate it; delivery-time checks are the backstop.
     pub(crate) fn cmdline_origin_valid(&self, origin: &Origin) -> bool {
-        self.world.active_pane == origin.pane_index
+        self.world.windows.active_pane == origin.pane_index
             && self
                 .world
+                .windows
                 .panes
                 .get(origin.pane_index)
                 .is_some_and(|p| p.doc == origin.pane.doc)
@@ -110,7 +111,7 @@ impl Editor {
         }
         // Never clamp/normalize: those operations would change saved
         // anchors, duplicate cursors or a deliberately parked viewport.
-        self.world.panes[origin.pane_index] = origin.pane.clone();
+        self.world.windows.panes[origin.pane_index] = origin.pane.clone();
         true
     }
 

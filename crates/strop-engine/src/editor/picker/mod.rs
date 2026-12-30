@@ -14,6 +14,7 @@ use crate::reducers::files::io::OpenDestination;
 mod accept;
 mod close;
 mod drain;
+pub(crate) mod field_query;
 #[cfg(test)]
 mod find_tests;
 #[cfg(test)]
@@ -46,6 +47,7 @@ pub(crate) mod status;
 #[cfg(test)]
 mod tests;
 pub(crate) mod walk;
+pub(crate) mod workspace;
 
 pub(crate) use crate::effect::{PickerEvent, PickerId, PickerKey};
 
@@ -75,23 +77,14 @@ pub struct PickerGlue {
     pub(crate) inventory: strop_picker::InventoryGuard,
     pub(crate) partial_coverage: bool,
     pub(crate) lsp_context: Option<strop_lsp::ReplyContext>,
-    pub rank_pending: Option<Ticket<ranking::Key>>,
-    /// Coalesce catalog/query changes while one rank snapshot is in flight.
-    pub(crate) rank_dirty: bool,
-    pub(crate) ranked_query: Option<String>,
-    pub(crate) rank_alive: bool,
+    pub(crate) ranker: ranking::Ranker,
     /// What a key asked for before the list was ready; it runs when it is.
     pub(crate) deferred: Option<Deferred>,
     /// The manual query-suggestion list (0051 R02): ctrl-space opens
     /// it; it owns accept/cancel keys until dismissed.
     pub suggestions: Option<SuggestionList>,
-    pub query_highlights: Vec<strop_picker::query::HighlightSpan>,
-    /// The row under the field: what this search does differently from
-    /// the default, in words; empty when nothing (0088 rule 4).
-    pub status_row: String,
-    pub(crate) query: Option<std::sync::Arc<strop_picker::query::SearchQuery>>,
-    /// One polarity decision for With and for the search register.
-    content_plan: Option<std::sync::Arc<strop_picker::query::ContentPlan>>,
+    /// What the query field currently says.
+    pub(crate) field_query: field_query::FieldQuery,
     file_scope: Option<std::sync::Arc<strop_picker::query::SearchQuery>>,
     /// Exact namespace/root captured when a Files surface opens.
     pub(crate) file_root: Option<strop_core::workspace::ResourceLocation>,
@@ -101,28 +94,8 @@ pub struct PickerGlue {
     preview_witness: Option<preview::WitnessCheck>,
     /// How far the wheel scrolled the preview of one item, in lines.
     pub(crate) preview_scroll: preview::Scrolled,
-    /// Workspace-symbols ownership (0063 §2): bumped on every query
-    /// change; only the live generation's replies merge.
-    pub(crate) wsymbols_generation: u64,
-    /// Live admitted producers and their still-outstanding replies.
-    pub(crate) wsources:
-        std::collections::HashMap<strop_lsp::ServerId, (strop_lsp::PositionEncoding, bool)>,
-    pub(crate) ws_pending: Vec<(
-        strop_lsp::ServerId,
-        strop_lsp::PositionEncoding,
-        Vec<strop_lsp::ProtoSymbol>,
-    )>,
-    pub(crate) ws_pending_bytes: usize,
-    pub(crate) ws_syntax_len: Option<usize>,
-    pub(crate) ws_buffers: std::collections::HashMap<
-        PathBuf,
-        (strop_core::id::DocumentId, strop_core::id::BufferRevision),
-    >,
-    /// Per-project warm-attach outcomes (0063 §2), keyed by project
-    /// root: the source of truth behind the picker's pinned status rows.
-    /// Recorded at every warm-up decision point; lives and dies with
-    /// the workspace-symbols surface that owns it.
-    pub(crate) project_statuses: Vec<(PathBuf, ProjectStatus)>,
+    /// The workspace-symbols surface's replies and project statuses.
+    pub(crate) workspace: workspace::WorkspaceSymbols,
     /// `Space a`: the typed owners behind the rows.
     pub(crate) actions: Option<super::actions::ActionOwner>,
 }
@@ -148,55 +121,46 @@ impl PickerGlue {
             inventory: Default::default(),
             partial_coverage: false,
             lsp_context: None,
-            rank_pending: None,
-            rank_dirty: false,
-            ranked_query: None,
-            rank_alive: false,
+            ranker: Default::default(),
             deferred: None,
             suggestions: None,
-            query_highlights: Vec::new(),
-            status_row: String::new(),
-            project_statuses: Vec::new(),
+            field_query: Default::default(),
+            workspace: Default::default(),
             file_scope: None,
             file_root: None,
-            query: None,
-            content_plan: None,
             indent_target: None,
             document_symbols: None,
             search: None,
             preview_witness: None,
             preview_scroll: preview::Scrolled::default(),
-            wsymbols_generation: 0,
-            wsources: Default::default(),
-            ws_pending: Vec::new(),
-            ws_pending_bytes: 0,
-            ws_syntax_len: None,
-            ws_buffers: Default::default(),
             actions: None,
         }
     }
 
+    /// A ranking pass is out: the rows are about to change.
+    pub fn ranking_pending(&self) -> bool {
+        self.ranker.pending()
+    }
+
     pub(crate) fn replacing(&self) -> bool {
         self.picker.kind == Kind::Search
-            && self.picker.replacement_visible
-            && self.picker.field == strop_picker::Field::Replace
+            && self.picker.inputs.replacement_visible
+            && self.picker.inputs.focus == strop_picker::Field::Replace
     }
 
     pub(crate) fn search_all_files(&self) -> bool {
         self.picker.kind == Kind::Buffers
             && self.picker.current().is_none()
-            && !self.picker.input.text().is_empty()
+            && !self.picker.inputs.search.text().is_empty()
             && self.picker.error.is_none()
-            && !self.query_diagnosed()
-            && self.rank_pending.is_none()
+            && !self.field_query.diagnosed()
+            && !self.ranker.pending()
     }
 
     pub(crate) fn can_accept_row(&self) -> bool {
         self.picker.error.is_none()
-            && !self.query_diagnosed()
-            && (self.picker.current().is_some()
-                || self.picker.streaming
-                || self.rank_pending.is_some())
+            && !self.field_query.diagnosed()
+            && (self.picker.current().is_some() || self.picker.streaming || self.ranker.pending())
     }
 
     /// A pending ranking can still supply a place. A pinned project-status
@@ -229,12 +193,6 @@ impl PickerGlue {
             })
     }
 
-    pub(crate) fn has_replace_target(&self) -> bool {
-        self.content_plan
-            .as_ref()
-            .is_some_and(|plan| plan.single_target().is_some())
-    }
-
     /// A count for the settled Search workset, not a promise about a partial stream.
     pub(crate) fn review_count(&self) -> Option<usize> {
         let included = self
@@ -245,31 +203,26 @@ impl PickerGlue {
         (included > 0
             && self.search.as_ref()?.scope.root.local_path().is_some()
             && self.picker.error.is_none()
-            && !self.query_diagnosed()
+            && !self.field_query.diagnosed()
             && !self.partial_coverage
             && !self.picker.streaming
-            && self.rank_pending.is_none()
-            && self.has_replace_target())
+            && !self.ranker.pending()
+            && self.field_query.single_target().is_some())
         .then_some(included)
     }
 
     /// A missing target is not a literal replacement. An empty With keeps
     /// the evidence intact until Enter opens the deletion review.
     pub(crate) fn search_replacer(&self) -> Option<strop_picker::Replacer> {
-        let with = self.picker.replace_input.text();
-        if !self.picker.replacement_visible || with.is_empty() || self.query_diagnosed() {
+        let with = self.picker.inputs.replace.text();
+        if !self.picker.inputs.replacement_visible
+            || with.is_empty()
+            || self.field_query.diagnosed()
+        {
             return None;
         }
-        let target = self.content_plan.as_ref()?.single_target()?;
+        let target = self.field_query.single_target()?;
         Some(strop_picker::Replacer::new(Some(target), with))
-    }
-
-    /// The field holds a query that is not Ready: its first diagnostic
-    /// is on the card and the list stays as it was (0109 decision 3).
-    pub(crate) fn query_diagnosed(&self) -> bool {
-        self.query
-            .as_ref()
-            .is_some_and(|query| query.state != strop_picker::query::QueryState::Ready)
     }
 
     /// Revoke the active request without touching the model: cancel its
@@ -385,7 +338,7 @@ impl Editor {
         if glue.picker.kind == Kind::Search {
             self.scheduler.port().rank_drop(glue.id);
             self.retain_search(glue);
-        } else if glue.rank_alive {
+        } else if glue.ranker.alive() {
             self.retire_model(Some(glue.id), glue.picker);
         } else if let Err(error) = self.scheduler.port().rank_retire(glue.id, glue.picker) {
             self.world.message = format!("picker cleanup failed: {error}");
@@ -486,7 +439,7 @@ impl Editor {
         }
         let replacing = glue.replacing();
         let no_file = glue.picker.default_non_file();
-        if glue.rank_pending.is_some()
+        if glue.ranker.pending()
             || ((replacing || no_file || glue.picker.current().is_none()) && glue.picker.streaming)
         {
             glue.deferred = Some(Deferred::Open(destination));
@@ -506,10 +459,10 @@ impl Editor {
             return;
         }
         if glue.search_all_files() {
-            let query = glue.picker.input.text().to_owned();
+            let query = glue.picker.inputs.search.text().to_owned();
             self.open_picker(strop_picker::Listing::Files);
             if let Some(glue) = self.picker.active.as_mut() {
-                glue.picker.input.set_text(query);
+                glue.picker.inputs.search.set_text(query);
                 self.picker_input_changed();
             }
             return;
@@ -561,7 +514,7 @@ impl Editor {
         let Some(glue) = self.picker.active.as_mut() else {
             return;
         };
-        if glue.rank_pending.is_some() {
+        if glue.ranker.pending() {
             return;
         }
         match glue.deferred {
@@ -594,15 +547,13 @@ fn accept_symbol(
     let name = selected.facts().text.to_owned();
     let owner = glue.document_symbols;
     let (query, buffer) = if glue.picker.kind == Kind::WorkspaceSymbols {
-        let scope = glue.wsymbols_generation;
+        let scope = glue.workspace.generation();
         let admitted = match &column {
             strop_picker::SymbolColumn::Byte(_) => true,
             strop_picker::SymbolColumn::Server {
                 server, encoding, ..
             } => {
-                glue.wsources
-                    .get(server)
-                    .is_some_and(|(enc, _)| enc == encoding)
+                glue.workspace.encodes(*server, *encoding)
                     && editor
                         .lsp_state
                         .attach
@@ -611,11 +562,11 @@ fn accept_symbol(
                         .any(|a| a.server == *server)
             }
         };
-        if !admitted || glue.query_diagnosed() {
+        if !admitted || glue.field_query.diagnosed() {
             editor.world.message = "workspace symbols changed — reopen the list".into();
             return;
         }
-        let buffer = glue.ws_buffers.get(&location.path).copied();
+        let buffer = glue.workspace.buffer(&location.path);
         let live = editor.world.docs.iter().find_map(|(id, doc)| {
             (doc.file_target(&editor.world.cwd)?
                 .resource_location()?

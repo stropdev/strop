@@ -236,7 +236,14 @@ fn jumps_picker_speaks_the_query_language() {
     );
 
     // The Boolean grammar narrows through line evidence too.
-    e.picker.active.as_mut().unwrap().picker.input.set_text("");
+    e.picker
+        .active
+        .as_mut()
+        .unwrap()
+        .picker
+        .inputs
+        .search
+        .set_text("");
     e.paste_bracketed("language:rust AND helper");
     e.wait_picker();
     let narrowed = texts(&e);
@@ -246,7 +253,14 @@ fn jumps_picker_speaks_the_query_language() {
     );
 
     // The kept list is never rebuilt: plain text ranks it.
-    e.picker.active.as_mut().unwrap().picker.input.set_text("");
+    e.picker
+        .active
+        .as_mut()
+        .unwrap()
+        .picker
+        .inputs
+        .search
+        .set_text("");
     e.paste_bracketed("helper");
     e.wait_picker();
     let picker = &e.picker.active.as_ref().unwrap().picker;
@@ -257,7 +271,14 @@ fn jumps_picker_speaks_the_query_language() {
     assert!(texts(&e).iter().all(|row| row.contains("tests/widget.rs")));
 
     // kind: is not a filter the jumps carry (0109 decision 4).
-    e.picker.active.as_mut().unwrap().picker.input.set_text("");
+    e.picker
+        .active
+        .as_mut()
+        .unwrap()
+        .picker
+        .inputs
+        .search
+        .set_text("");
     e.paste_bracketed("kind:fn");
     e.wait_picker();
     let error = e.picker.active.as_ref().unwrap().picker.error.clone();
@@ -269,7 +290,14 @@ fn jumps_picker_speaks_the_query_language() {
     );
 
     // An incomplete query keeps the rows and explains itself.
-    e.picker.active.as_mut().unwrap().picker.input.set_text("");
+    e.picker
+        .active
+        .as_mut()
+        .unwrap()
+        .picker
+        .inputs
+        .search
+        .set_text("");
     e.paste_bracketed("language:");
     e.wait_picker();
     let glue = e.picker.active.as_ref().unwrap();

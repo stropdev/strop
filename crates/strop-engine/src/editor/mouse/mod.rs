@@ -130,7 +130,7 @@ fn point(editor: &mut Editor, column: u16, row: u16) -> Option<hit::Hit> {
     // resolve before anything moves: the frame on screen decides
     let past_end = editor.world.mode == Mode::Insert;
     let hit = hit::hit_in(editor, index, column, row, top, past_end)?;
-    if index != editor.world.active_pane {
+    if index != editor.world.windows.active_pane {
         editor.focus_pane(index);
     }
     editor.editing.walker.clear();
@@ -207,7 +207,7 @@ fn list_buffer(editor: &Editor) -> bool {
 /// that is there. On another pane it is a plain click; in Visual it does
 /// nothing.
 fn alt_press(editor: &mut Editor, column: u16, row: u16, clicks: u8) {
-    if hit::pane_at(editor, column, row) != Some(editor.world.active_pane) {
+    if hit::pane_at(editor, column, row) != Some(editor.world.windows.active_pane) {
         left_press(editor, column, row, clicks);
         return;
     }
@@ -218,14 +218,14 @@ fn alt_press(editor: &mut Editor, column: u16, row: u16, clicks: u8) {
         .view
         .prepared
         .panes
-        .get(editor.world.active_pane)
+        .get(editor.world.windows.active_pane)
         .map(|pane| pane.view_top)
     else {
         return;
     };
     let Some(hit) = hit::hit_in(
         editor,
-        editor.world.active_pane,
+        editor.world.windows.active_pane,
         column,
         row,
         top,
@@ -262,7 +262,7 @@ fn ctrl_press(editor: &mut Editor, column: u16, row: u16, clicks: u8) {
 /// caret to the pointer. Past the pane's top or bottom edge each report
 /// scrolls a line.
 fn left_drag(editor: &mut Editor, column: u16, row: u16) {
-    let index = editor.world.active_pane;
+    let index = editor.world.windows.active_pane;
     let Some(budget) = editor
         .view
         .prepared
@@ -302,7 +302,7 @@ fn extend_to(editor: &mut Editor, column: u16, row: u16) {
     let Some(index) = hit::pane_at(editor, column, row) else {
         return;
     };
-    if index != editor.world.active_pane || editor.world.mode == Mode::Insert {
+    if index != editor.world.windows.active_pane || editor.world.mode == Mode::Insert {
         return;
     }
     let top = editor.view.prepared.panes[index].view_top;

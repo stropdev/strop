@@ -95,7 +95,7 @@ fn repeated_presses_share_the_worker_prepared_listing() {
         std::sync::Arc::clone(list)
     };
     let first = prepared(&e);
-    assert!(e.picker.active.as_ref().unwrap().rank_pending.is_none());
+    assert!(e.picker.active.as_ref().unwrap().ranker.ticket().is_none());
     e.close_picker();
     open(&mut e);
     assert!(std::sync::Arc::ptr_eq(&first, &prepared(&e)));

@@ -10,10 +10,10 @@ impl Editor {
         let Some(glue) = self.picker.active.as_mut() else {
             return;
         };
-        if glue.wsources.remove(&server).is_none() {
+        if !glue.workspace.retire_source(server) {
             return;
         }
-        if let Some(len) = glue.ws_syntax_len {
+        if let Some(len) = glue.workspace.syntax_len {
             glue.picker.truncate_results(len);
         }
         self.query_workspace_symbols();
@@ -32,24 +32,26 @@ impl Editor {
             if glue.picker.kind != strop_picker::Kind::WorkspaceSymbols {
                 return;
             }
-            glue.wsources.clear();
-            glue.ws_pending.clear();
-            glue.ws_pending_bytes = 0;
+            glue.workspace.retire_replies();
             let Some(generation) = self.analysis.symbols.workspace_generation.checked_add(1) else {
                 glue.picker.error = Some("workspace-symbol request identities exhausted".into());
                 return;
             };
             self.analysis.symbols.workspace_generation = generation;
-            glue.wsymbols_generation = generation;
+            glue.workspace.begin(generation);
             // Only bare content text crosses the wire (0063 §4):
             // qualifiers and operators never reach `workspace/symbol`;
             // the reply is filtered locally against the full AST. A
             // not-Ready query asks nothing — the generation bump above
             // still retires in-flight replies.
-            let Some(probe) = glue.query.as_ref().and_then(|query| query.wsymbols_probe()) else {
+            let Some(probe) = glue
+                .field_query
+                .parsed()
+                .and_then(|query| query.wsymbols_probe())
+            else {
                 return;
             };
-            if let Some(len) = glue.ws_syntax_len {
+            if let Some(len) = glue.workspace.syntax_len {
                 if glue.picker.items.len() - glue.picker.pinned_tail > len {
                     glue.picker.truncate_results(len);
                 }
@@ -57,7 +59,7 @@ impl Editor {
             let Some(scope) = glue.file_root.clone() else {
                 return;
             };
-            (glue.wsymbols_generation, probe, scope)
+            (generation, probe, scope)
         };
         for attachment in self.lsp_state.attach.attached.clone() {
             if attachment.target != scope.filesystem
@@ -77,7 +79,7 @@ impl Editor {
             match admitted {
                 Some(Ok(encoding)) => {
                     if let Some(glue) = self.picker.active.as_mut() {
-                        glue.wsources.insert(attachment.server, (encoding, true));
+                        glue.workspace.admit(attachment.server, encoding);
                     }
                 }
                 Some(Err(refusal)) => {
@@ -170,11 +172,8 @@ impl Editor {
             .as_ref()
             .filter(|glue| glue.picker.kind == strop_picker::Kind::WorkspaceSymbols)
             .is_some_and(|glue| {
-                strop_core::searchguard::generation_is_live(generation, glue.wsymbols_generation)
-                    && glue
-                        .wsources
-                        .get(&server)
-                        .is_some_and(|(enc, _)| *enc == encoding)
+                strop_core::searchguard::generation_is_live(generation, glue.workspace.generation())
+                    && glue.workspace.encodes(server, encoding)
             });
         if !picker_live {
             trace::services::rejected(
@@ -200,27 +199,14 @@ impl Editor {
         // Defer an early reply until file eligibility and child ownership
         // arrive, and dedup in syntax-first order regardless of event order.
         if glue.active.is_some() {
-            let bytes = symbols.iter().fold(
-                symbols
-                    .capacity()
-                    .saturating_mul(size_of::<strop_lsp::ProtoSymbol>()),
-                |n, s| {
-                    n.saturating_add(s.name.capacity())
-                        .saturating_add(s.container.capacity())
-                        .saturating_add(s.location.doc.path.capacity())
-                },
-            );
-            if bytes > (16 * 1024 * 1024usize).saturating_sub(glue.ws_pending_bytes) {
+            if !glue.workspace.hold((server, encoding, symbols)) {
                 glue.partial_coverage = true;
                 glue.picker.warning =
                     Some("workspace semantic reply exceeds the delivery budget".into());
-            } else {
-                glue.ws_pending_bytes += bytes;
-                glue.ws_pending.push((server, encoding, symbols));
             }
             return;
         }
-        if glue.picker.error.is_some() || glue.ws_syntax_len.is_none() {
+        if glue.picker.error.is_some() || glue.workspace.syntax_len.is_none() {
             return;
         }
         let Some(scope) = glue.file_root.as_ref() else {
@@ -319,10 +305,9 @@ impl Editor {
         let Some(glue) = self.picker.active.as_mut() else {
             return;
         };
-        glue.ws_syntax_len = Some(glue.picker.items.len() - glue.picker.pinned_tail);
-        let generation = glue.wsymbols_generation;
-        glue.ws_pending_bytes = 0;
-        for (server, encoding, symbols) in std::mem::take(&mut glue.ws_pending) {
+        glue.workspace.syntax_len = Some(glue.picker.items.len() - glue.picker.pinned_tail);
+        let generation = glue.workspace.generation();
+        for (server, encoding, symbols) in glue.workspace.take_held() {
             self.merge_workspace_symbols(server, encoding, generation, symbols);
         }
     }
@@ -404,9 +389,7 @@ pub(super) fn reply(
         .picker
         .active
         .as_mut()
-        .filter(|g| g.wsymbols_generation == generation)
-        .and_then(|g| g.wsources.get_mut(&server))
-        .is_some_and(|(enc, pending)| *enc == encoding && std::mem::take(pending));
+        .is_some_and(|g| g.workspace.settle(generation, server, Some(encoding)));
     if owns {
         editor.merge_workspace_symbols(server, encoding, generation, symbols);
     }
@@ -422,9 +405,7 @@ pub(super) fn reply_failed(
         .picker
         .active
         .as_mut()
-        .filter(|g| g.wsymbols_generation == generation)
-        .and_then(|g| g.wsources.get_mut(&server))
-        .is_some_and(|(_, pending)| std::mem::take(pending));
+        .is_some_and(|g| g.workspace.settle(generation, server, None));
     if live {
         editor.world.message = format!("lsp: {reason}");
     } else {

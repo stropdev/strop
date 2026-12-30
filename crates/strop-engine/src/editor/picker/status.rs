@@ -132,21 +132,15 @@ impl Editor {
             if glue.picker.kind != Kind::WorkspaceSymbols {
                 return;
             }
-            match glue
-                .project_statuses
-                .iter_mut()
-                .find(|(path, previous)| *path == root && previous.language == status.language)
-            {
-                Some((_, existing)) => *existing = status,
-                None => glue.project_statuses.push((root, status)),
-            }
+            glue.workspace.record_status(root, status);
         }
         let rows = self
             .picker
             .active
             .as_ref()
             .map(|glue| {
-                glue.project_statuses
+                glue.workspace
+                    .project_statuses()
                     .iter()
                     .filter(|(_, status)| !status.kind.healthy())
                     .map(|(path, status)| project_status_row(path, status, &self.world.cwd))

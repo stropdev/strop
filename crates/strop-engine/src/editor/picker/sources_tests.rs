@@ -325,7 +325,7 @@ mod rank_tickets {
     fn settle_waits_for_a_pass_the_picker_stopped_looking_for() {
         let mut editor = editor();
         editor.request_picker_ranking();
-        editor.picker.active.as_mut().unwrap().rank_pending = None;
+        editor.picker.active.as_mut().unwrap().ranker.abandon();
         assert!(editor.scheduler.table.pending(), "the pass is out");
         assert!(editor.picker_settling(), "settle sees the open ticket");
         assert!(editor.async_pending());
@@ -340,7 +340,7 @@ mod rank_tickets {
     fn an_open_picker_holds_no_ticket_for_its_ranking_actor() {
         let editor = editor();
         let glue = editor.picker.active.as_ref().unwrap();
-        assert!(glue.rank_alive, "the actor is up");
+        assert!(glue.ranker.alive(), "the actor is up");
         assert!(
             !editor.scheduler.table.is_open(glue.id.0),
             "its start ended with it"
@@ -521,7 +521,7 @@ mod rank_tickets {
     fn shown(editor: &Editor) -> (Option<String>, Vec<usize>) {
         let glue = editor.picker.active.as_ref().unwrap();
         (
-            glue.ranked_query.clone(),
+            glue.ranker.ranked_query().map(str::to_owned),
             glue.picker.rows.iter().map(|row| row.item).collect(),
         )
     }
@@ -533,15 +533,24 @@ mod rank_tickets {
     fn a_late_completed_for_a_superseded_request_installs_nothing() {
         let mut editor = editor_of(strop_picker::Listing::Buffers);
         let before = shown(&editor);
-        editor.picker.active.as_mut().unwrap().picker.push_char('9');
+        editor
+            .picker
+            .active
+            .as_mut()
+            .unwrap()
+            .picker
+            .inputs
+            .search
+            .insert_char('9');
         editor.request_picker_ranking();
         let a = editor
             .picker
             .active
             .as_ref()
             .unwrap()
-            .rank_pending
-            .clone()
+            .ranker
+            .ticket()
+            .cloned()
             .unwrap();
         // A's result, held back (its pass finishes and posts before anything is handled)
         let late = loop {
@@ -568,16 +577,25 @@ mod rank_tickets {
             }
         };
         // the reducer moved on: B is what it waits for now
-        editor.picker.active.as_mut().unwrap().rank_pending = None;
-        editor.picker.active.as_mut().unwrap().picker.push_char('8');
+        editor.picker.active.as_mut().unwrap().ranker.abandon();
+        editor
+            .picker
+            .active
+            .as_mut()
+            .unwrap()
+            .picker
+            .inputs
+            .search
+            .insert_char('8');
         editor.request_picker_ranking();
         let b = editor
             .picker
             .active
             .as_ref()
             .unwrap()
-            .rank_pending
-            .clone()
+            .ranker
+            .ticket()
+            .cloned()
             .unwrap();
         assert_ne!(a.request, b.request);
         assert_eq!(b.key.query, "98");
@@ -590,7 +608,7 @@ mod rank_tickets {
             "A's late result installed nothing"
         );
         assert_eq!(
-            editor.picker.active.as_ref().unwrap().rank_pending.as_ref(),
+            editor.picker.active.as_ref().unwrap().ranker.ticket(),
             Some(&b),
             "B is still what the picker waits for"
         );

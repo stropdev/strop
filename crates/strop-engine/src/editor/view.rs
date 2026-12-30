@@ -106,7 +106,7 @@ impl Editor {
     /// The rows pane `index` shows: the active pane's are fed every frame;
     /// another pane's are its text area in the frame on screen.
     fn pane_rows(&self, index: usize) -> usize {
-        if index == self.world.active_pane {
+        if index == self.world.windows.active_pane {
             return self.view_rows();
         }
         self.view
@@ -119,12 +119,12 @@ impl Editor {
     /// Run `action` with pane `index` as the one the editor's helpers
     /// read; focus does not move.
     fn on_pane(&mut self, index: usize, action: impl FnOnce(&mut Editor)) {
-        if index >= self.world.panes.len() {
+        if index >= self.world.windows.panes.len() {
             return;
         }
-        let active = std::mem::replace(&mut self.world.active_pane, index);
+        let active = std::mem::replace(&mut self.world.windows.active_pane, index);
         action(self);
-        self.world.active_pane = active;
+        self.world.windows.active_pane = active;
     }
 
     pub(crate) fn scroll_by(&mut self, rows: usize, down: bool) {

@@ -105,11 +105,11 @@ fn a_click_on_a_pane_title_focuses_the_pane_and_keeps_the_cursor() {
     let mut editor = Editor::new(Buffer::from_text("left\nright\n"));
     editor.feed_text(":sp<cr>");
     editor.prepare_view(geometry(60));
-    let other = 1 - editor.world.active_pane;
+    let other = 1 - editor.world.windows.active_pane;
     let head = editor.head();
     let rect = editor.prepared_view().panes[other].rect;
     click(&mut editor, (rect.x + 2, rect.y - 1));
-    assert_eq!(editor.world.active_pane, other);
+    assert_eq!(editor.world.windows.active_pane, other);
     assert_eq!(
         editor.head(),
         head,
@@ -119,7 +119,7 @@ fn a_click_on_a_pane_title_focuses_the_pane_and_keeps_the_cursor() {
     editor.prepare_view(geometry(60));
     let first = editor.prepared_view().panes[1 - other].rect;
     click(&mut editor, (first.x + first.width - 1, first.y - 1));
-    assert_eq!(editor.world.active_pane, 1 - other);
+    assert_eq!(editor.world.windows.active_pane, 1 - other);
 }
 
 #[test]

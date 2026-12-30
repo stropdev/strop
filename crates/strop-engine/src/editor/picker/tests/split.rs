@@ -141,7 +141,7 @@ fn find_split_keeps_the_match_witness_and_retained_search() {
     e.open_search(false);
     e.wait_picker();
     assert_eq!(e.search_scope().unwrap().root.path, root.path());
-    assert_eq!(e.picker().unwrap().picker.input.text(), "needle");
+    assert_eq!(e.picker().unwrap().picker.inputs.search.text(), "needle");
     e.feed(Key::CtrlC);
     assert_eq!(e.head(), "one\nsecond ".len());
 }
@@ -257,7 +257,7 @@ fn ctrl_c_restores_search_origin_and_clears_the_queued_split_on_reopen() {
     assert!(!e.picker_open());
     e.open_search(false);
     e.wait_picker();
-    assert_eq!(e.picker().unwrap().picker.input.text(), "needle");
+    assert_eq!(e.picker().unwrap().picker.inputs.search.text(), "needle");
     assert_eq!(e.panes().len(), 1);
 }
 
@@ -284,7 +284,7 @@ fn invalid_queries_and_empty_results_do_not_split() {
         e.paste_bracketed(query);
         e.wait_picker();
         no_split_keys(&mut e);
-        assert_eq!(e.picker().unwrap().picker.input.text(), query);
+        assert_eq!(e.picker().unwrap().picker.inputs.search.text(), query);
     }
 }
 
@@ -301,7 +301,7 @@ fn ignored_split_chords_are_not_escape_then_a_letter() {
         let (_root, mut e) = fixture();
         e.set_picker(PickerGlue::diagnostics(Picker::new(kind, vec![], false)));
         no_split_keys(&mut e);
-        assert!(e.picker().unwrap().picker.input.text().is_empty());
+        assert!(e.picker().unwrap().picker.inputs.search.text().is_empty());
     }
     let (root, mut e) = fixture();
     e.open_picker(Listing::Files);

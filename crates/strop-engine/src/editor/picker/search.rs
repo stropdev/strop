@@ -191,9 +191,9 @@ impl Editor {
                 .is_some_and(|context| context.scope == scope)
         }) {
             if replacement {
-                glue.picker.replacement_visible = true;
-                if !glue.picker.input.text().is_empty() {
-                    glue.picker.field = strop_picker::Field::Replace;
+                glue.picker.inputs.replacement_visible = true;
+                if !glue.picker.inputs.search.text().is_empty() {
+                    glue.picker.inputs.focus = strop_picker::Field::Replace;
                 }
                 glue.suggestions = None;
                 glue.deferred = None;
@@ -232,8 +232,8 @@ impl Editor {
             }
         };
         if replacement {
-            glue.picker.replacement_visible = true;
-            glue.picker.field = if glue.picker.input.text().is_empty() {
+            glue.picker.inputs.replacement_visible = true;
+            glue.picker.inputs.focus = if glue.picker.inputs.search.text().is_empty() {
                 strop_picker::Field::Search
             } else {
                 strop_picker::Field::Replace
@@ -260,9 +260,7 @@ impl Editor {
                 });
             }
         }
-        glue.rank_pending = None;
-        glue.rank_dirty = false;
-        glue.rank_alive = false;
+        glue.ranker.stop();
         glue.deferred = None;
         glue.suggestions = None;
         if let Some(old) = self.picker.retained_search.replace(glue) {
@@ -395,7 +393,7 @@ impl Editor {
             glue.picker.kind == Kind::Search
                 && !glue.picker.streaming
                 && glue.active.is_none()
-                && glue.rank_pending.is_none()
+                && !glue.ranker.pending()
                 && glue.picker.error.is_none()
         }) else {
             return;

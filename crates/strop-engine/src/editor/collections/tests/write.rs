@@ -228,7 +228,7 @@ fn two_collections_of_one_source_stay_in_step() {
     let first = e.current();
     // a second collection, of another search, over one of the same lines
     e.open_picker(strop_picker::Listing::Search);
-    e.picker.active.as_mut().unwrap().picker.paste("two");
+    e.picker.active.as_mut().unwrap().picker.inputs.paste("two");
     e.picker_items_fixture(vec![Item {
         badge: None,
         text: "a.txt:2".into(),

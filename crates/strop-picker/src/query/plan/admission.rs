@@ -109,18 +109,18 @@ impl Admission {
         let names = |languages: &[&'static str]| languages.iter().map(|l| l.to_string()).collect();
         let values =
             |kinds: &[&'static KindSpec]| kinds.iter().map(|k| k.value.to_string()).collect();
-        family(names(&query.languages), false, Field::Language);
-        family(names(&query.exclude_languages), true, Field::Language);
-        family(query.paths.clone(), false, Field::Path);
-        family(query.exclude_paths.clone(), true, Field::Path);
-        family(query.fuzzy_paths.clone(), false, Field::FuzzyPath);
-        family(query.exclude_fuzzy_paths.clone(), true, Field::FuzzyPath);
-        family(query.globs.clone(), false, Field::Glob);
-        family(query.exclude_globs.clone(), true, Field::Glob);
-        family(values(&query.kinds), false, Field::Kind);
-        family(values(&query.exclude_kinds), true, Field::Kind);
-        family(query.repos.clone(), false, Field::Repo);
-        family(query.exclude_repos.clone(), true, Field::Repo);
+        family(names(&query.languages.kept), false, Field::Language);
+        family(names(&query.languages.excluded), true, Field::Language);
+        family(query.paths.kept.clone(), false, Field::Path);
+        family(query.paths.excluded.clone(), true, Field::Path);
+        family(query.fuzzy_paths.kept.clone(), false, Field::FuzzyPath);
+        family(query.fuzzy_paths.excluded.clone(), true, Field::FuzzyPath);
+        family(query.globs.kept.clone(), false, Field::Glob);
+        family(query.globs.excluded.clone(), true, Field::Glob);
+        family(values(&query.kinds.kept), false, Field::Kind);
+        family(values(&query.kinds.excluded), true, Field::Kind);
+        family(query.repos.kept.clone(), false, Field::Repo);
+        family(query.repos.excluded.clone(), true, Field::Repo);
         let expr = match conjuncts.len() {
             0 => return Ok(None),
             1 => conjuncts.remove(0),

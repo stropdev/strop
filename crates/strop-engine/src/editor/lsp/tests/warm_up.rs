@@ -140,19 +140,22 @@ fn ambiguous_marker_records_a_cold_status_row() {
     editor.lsp_warm_scope_projects(vec![ambiguous(web.clone())]);
     let glue = editor.picker.active.as_ref().unwrap();
     assert_eq!(
-        glue.project_statuses,
+        glue.workspace.project_statuses(),
         vec![(
             web.clone(),
             ProjectStatus {
                 kind: ProjectStatusKind::Ambiguous,
                 language: None,
-                reason: glue.project_statuses[0].1.reason.clone(),
+                reason: glue.workspace.project_statuses()[0].1.reason.clone(),
             }
         )],
         "the ambiguous project records exactly one cold status"
     );
     assert!(
-        glue.project_statuses[0].1.reason.contains("package.json"),
+        glue.workspace.project_statuses()[0]
+            .1
+            .reason
+            .contains("package.json"),
         "the reason names the ambiguous marker"
     );
     // The row is the pinned tail: chip + `name  path · reason`,
@@ -184,11 +187,17 @@ fn sticky_refusal_records_its_status_row() {
     );
     editor.lsp_warm_scope_projects(vec![candidate(root.clone(), "rust")]);
     let glue = editor.picker.active.as_ref().unwrap();
-    assert_eq!(glue.project_statuses.len(), 1);
-    assert_eq!(glue.project_statuses[0].0, root);
-    assert_eq!(glue.project_statuses[0].1.kind, ProjectStatusKind::NoServer);
+    assert_eq!(glue.workspace.project_statuses().len(), 1);
+    assert_eq!(glue.workspace.project_statuses()[0].0, root);
+    assert_eq!(
+        glue.workspace.project_statuses()[0].1.kind,
+        ProjectStatusKind::NoServer
+    );
     assert!(
-        glue.project_statuses[0].1.reason.contains("rust"),
+        glue.workspace.project_statuses()[0]
+            .1
+            .reason
+            .contains("rust"),
         "the refusal reason is actionable"
     );
     assert!(
@@ -208,7 +217,8 @@ fn surface_change_clears_project_statuses() {
             .active
             .as_ref()
             .unwrap()
-            .project_statuses
+            .workspace
+            .project_statuses()
             .len(),
         1
     );
@@ -228,7 +238,7 @@ fn surface_change_clears_project_statuses() {
     assert!(editor.lsp_state.attach.warm_queue.is_empty());
     assert!(editor.lsp_state.attach.warm_attempts.is_empty());
     let glue = editor.picker.active.as_ref().unwrap();
-    assert!(glue.project_statuses.is_empty());
+    assert!(glue.workspace.project_statuses().is_empty());
     assert!(glue
         .picker
         .items
@@ -268,9 +278,12 @@ fn warm_completion_records_no_server_status_row() {
         "no language server for nosuchlanguage"
     );
     let glue = editor.picker.active.as_ref().unwrap();
-    assert_eq!(glue.project_statuses.len(), 1);
-    assert_eq!(glue.project_statuses[0].0, root);
-    assert_eq!(glue.project_statuses[0].1.kind, ProjectStatusKind::NoServer);
+    assert_eq!(glue.workspace.project_statuses().len(), 1);
+    assert_eq!(glue.workspace.project_statuses()[0].0, root);
+    assert_eq!(
+        glue.workspace.project_statuses()[0].1.kind,
+        ProjectStatusKind::NoServer
+    );
     let row = glue.picker.items.iter().last().unwrap();
     assert_eq!(row.badge.as_deref(), Some("no srv"));
     assert!(row.text.contains("api  "), "{row:?}");
@@ -300,7 +313,8 @@ fn warm_completion_records_no_server_status_row() {
             .active
             .as_ref()
             .unwrap()
-            .project_statuses
+            .workspace
+            .project_statuses()
             .len(),
         1,
         "only warm-up completions record project statuses"

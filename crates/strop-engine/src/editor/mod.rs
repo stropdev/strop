@@ -480,7 +480,7 @@ impl Editor {
         self.picker
             .active
             .as_ref()
-            .is_some_and(|g| g.picker.input_normal())
+            .is_some_and(|g| g.picker.inputs.normal())
     }
 
     /// The open command line's sigil (`: / ? |`) — the ONE authority;

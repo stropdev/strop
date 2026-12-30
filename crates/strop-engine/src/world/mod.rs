@@ -48,9 +48,7 @@ pub enum SessionPolicy {
 /// `files`, `shell`, `editing`).
 pub struct World {
     pub(crate) docs: strop_core::id::Arena<strop_core::id::DocumentKind, document::Document>,
-    pub(crate) panes: Vec<panes::Pane>,
-    pub(crate) active_pane: usize,
-    pub(crate) tabs: tabs::Tabs,
+    pub(crate) windows: tabs::Windows,
     pub(crate) mru: Vec<strop_core::id::DocumentId>,
     pub(crate) cwd: std::path::PathBuf,
     pub(crate) workspaces: workspaces::WorkspaceRegistry,

@@ -30,26 +30,16 @@ impl Editor {
             Default::default()
         };
         let query = Arc::new(SearchQuery::parse(
-            glue.picker.input.text(),
+            glue.picker.inputs.search.text(),
             kind.schema(),
             modes,
         ));
-        glue.query = Some(query.clone());
-        glue.content_plan = (kind == Kind::Search)
-            .then(|| {
-                strop_picker::query::ContentPlan::compile(&query)
-                    .ok()
-                    .flatten()
-            })
-            .flatten()
-            .map(Arc::new);
-        glue.query_highlights = query.highlights.clone();
         let root = glue
             .search
             .as_ref()
             .map(|context| &context.scope.root)
             .or(glue.file_root.as_ref());
-        glue.status_row = modes::status_row(&modes::Scope {
+        let status_row = modes::status_row(&modes::Scope {
             kind,
             elsewhere: root.filter(|root| {
                 root.filesystem != strop_core::workspace::Filesystem::Local
@@ -58,6 +48,8 @@ impl Editor {
             modes: session,
             query: &query,
         });
+        glue.field_query
+            .set(query.clone(), kind == Kind::Search, status_row);
         match query.state {
             strop_picker::query::QueryState::Ready => {}
             strop_picker::query::QueryState::Incomplete
@@ -81,12 +73,12 @@ impl Editor {
             Some(strop_picker::query::ContentExpr::Regex(pattern)) => pattern.clone(),
             None => String::new(),
         };
-        glue.picker.rank_query = Some(needle);
+        glue.picker.rank.needle_override = Some(needle);
         let case = query.case_mode();
         // Search's hits are already exact; elsewhere quoted, text: and
         // regex: input matches exactly instead of fuzzily.
         let exact = query.exact_expression && kind != Kind::Search;
-        glue.picker.rank_mode = match (&query.content, exact) {
+        glue.picker.rank.mode = match (&query.content, exact) {
             (Some(expression), true) => {
                 strop_picker::rank::MatchMode::Exact(Arc::new(expression.clone()), case)
             }
@@ -95,7 +87,7 @@ impl Editor {
         // Where the row filters run (0109 §3.2d): Search's workers apply
         // them per hit. Files also has live rows that never went through
         // the inventory walk, so the ranker judges all kept lists.
-        glue.picker.filter = match kind {
+        glue.picker.rank.filter = match kind {
             Kind::Search => None,
             _ => Some(query.clone()),
         };
@@ -222,8 +214,8 @@ impl Editor {
             })
             .collect();
         if let Some(glue) = self.picker.active.as_mut() {
-            glue.ws_buffers = buffers;
-            glue.ws_syntax_len = None;
+            glue.workspace.buffers = buffers;
+            glue.workspace.syntax_len = None;
             if scope.filesystem != strop_core::workspace::Filesystem::Local {
                 glue.active = None;
                 glue.picker.streaming = false;
@@ -232,7 +224,7 @@ impl Editor {
                     "remote workspace symbols: semantic servers only; syntax coverage unavailable"
                         .into(),
                 );
-                glue.ws_syntax_len = Some(0);
+                glue.workspace.syntax_len = Some(0);
                 // nothing will run for this ticket: it ends here
                 self.scheduler.table.end(
                     request,
@@ -262,7 +254,7 @@ impl Editor {
             glue.suggestions = None;
             glue.deferred = None;
             glue.picker.set_close_index(None);
-            if kind == Kind::Search && glue.picker.field == strop_picker::Field::Replace {
+            if kind == Kind::Search && glue.picker.inputs.focus == strop_picker::Field::Replace {
                 self.search_intent_changed();
                 return;
             }
@@ -299,7 +291,7 @@ impl Editor {
             if let Some(glue) = self.picker.active.as_mut() {
                 glue.revoke(&mut self.scheduler, CancelReason::Superseded);
                 glue.picker.streaming = false;
-                glue.rank_pending = None;
+                glue.ranker.abandon();
                 glue.file_scope = None;
             }
             return;
@@ -317,8 +309,8 @@ impl Editor {
                 glue.revoke(&mut self.scheduler, CancelReason::Superseded);
                 glue.picker.clear_items();
                 glue.file_scope = Some(plans.clone());
-                glue.rank_pending = None;
-                glue.ranked_query = None;
+                glue.ranker.abandon();
+                glue.ranker.unranked();
             }
             self.refresh_open_files();
             self.launch_files_request(plans);
@@ -330,7 +322,7 @@ impl Editor {
             .picker
             .active
             .as_ref()
-            .and_then(|glue| glue.query.as_ref().cloned());
+            .and_then(|glue| glue.field_query.parsed().cloned());
         let Some(parsed) = self.picker_query_eval(Kind::WorkspaceSymbols) else {
             // The diagnostic is on the card (the shared parse path);
             // retire in-flight LSP replies — they answered a query the
@@ -346,8 +338,8 @@ impl Editor {
             if let Some(glue) = self.picker.active.as_mut() {
                 glue.revoke(&mut self.scheduler, CancelReason::Superseded);
                 glue.picker.clear_items();
-                glue.rank_pending = None;
-                glue.ranked_query = None;
+                glue.ranker.abandon();
+                glue.ranker.unranked();
             }
             self.launch_workspace_symbols_request(parsed);
         }
@@ -380,16 +372,15 @@ impl Editor {
             glue.deferred = None;
             glue.revoke(&mut self.scheduler, CancelReason::Superseded);
             self.scheduler.port().rank_cancel_pending(glue.id);
-            glue.rank_pending = None;
-            glue.rank_dirty = false;
-            glue.ranked_query = None;
+            glue.ranker.abandon();
+            glue.ranker.unranked();
             glue.picker.streaming = false;
             let Some(context) = glue.search.as_mut() else {
                 glue.picker.error = Some("Search has no captured workspace scope".into());
                 return;
             };
             let session = modes::policy(self.picker.ranking.modes);
-            let query = glue.query.as_deref();
+            let query = glue.field_query.parsed();
             let policy = (
                 query
                     .and_then(|query| query.hidden)
@@ -415,7 +406,7 @@ impl Editor {
             context.stamp.dataset = next;
             context.refreshing = true;
             (
-                glue.picker.input.text().to_string(),
+                glue.picker.inputs.search.text().to_string(),
                 glue.id,
                 context.scope.root.clone(),
                 context.stamp.session,
@@ -541,19 +532,19 @@ impl Editor {
             return;
         };
         let schema = glue.picker.kind.schema();
-        let query_role = !schema.is_plain() && glue.picker.field == strop_picker::Field::Search;
-        if !query_role || glue.picker.input_normal() {
+        let query_role =
+            !schema.is_plain() && glue.picker.inputs.focus == strop_picker::Field::Search;
+        if !query_role || glue.picker.inputs.normal() {
             return;
         }
-        let query = glue.query.get_or_insert_with(|| {
-            Arc::new(SearchQuery::parse(
-                glue.picker.input.text(),
-                schema,
-                Default::default(),
-            ))
+        let query = glue.field_query.parsed_or_insert_with(|| {
+            SearchQuery::parse(glue.picker.inputs.search.text(), schema, Default::default())
         });
-        let items =
-            strop_picker::query::suggest::suggest(query, glue.picker.input.cursor(), schema);
+        let items = strop_picker::query::suggest::suggest(
+            query,
+            glue.picker.inputs.search.cursor(),
+            schema,
+        );
         if !items.is_empty() {
             glue.suggestions = Some(SuggestionList { items, selected: 0 });
         }
@@ -571,7 +562,7 @@ impl Editor {
         let Some(suggestion) = list.items.get(list.selected) else {
             return;
         };
-        let input = &mut glue.picker.input;
+        let input = &mut glue.picker.inputs.search;
         let mut text = String::with_capacity(input.text().len() + suggestion.insert.len());
         text.push_str(&input.text()[..suggestion.range.start]);
         text.push_str(&suggestion.insert);

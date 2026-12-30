@@ -135,15 +135,15 @@ fn step_service(
             if let Some(editor) = editor.as_deref_mut() {
                 editor.split_document(true, id);
                 must!(
-                    editor.world.panes.len() == model.panes.len(),
+                    editor.world.windows.panes.len() == model.panes.len(),
                     "split did not add a pane"
                 );
                 must!(
-                    editor.world.active_pane == model.active,
+                    editor.world.windows.active_pane == model.active,
                     "split did not focus the new pane"
                 );
                 must!(
-                    editor.world.panes[model.active].doc == id,
+                    editor.world.windows.panes[model.active].doc == id,
                     "new pane shows the wrong doc"
                 );
             }
@@ -156,11 +156,11 @@ fn step_service(
                 if let Some(editor) = editor.as_deref_mut() {
                     editor.close_pane_or_buffer(true);
                     must!(
-                        editor.world.panes.len() == model.panes.len(),
+                        editor.world.windows.panes.len() == model.panes.len(),
                         "pane count diverged"
                     );
                     must!(
-                        editor.world.active_pane == model.active,
+                        editor.world.windows.active_pane == model.active,
                         "active pane diverged"
                     );
                 }
@@ -272,7 +272,7 @@ fn step_service(
                     .map_err(TransactError::Edit)
             };
             if let Some(editor) = editor.as_deref_mut() {
-                let focus_before = (editor.current(), editor.world.active_pane);
+                let focus_before = (editor.current(), editor.world.windows.active_pane);
                 let got = editor.apply(target_id, BufferRevision::new(base), edits, *undo_open);
                 match (&expected, got) {
                     (Ok(prediction), Ok(committed)) => {
@@ -319,7 +319,7 @@ fn step_service(
                 // apply preserves focus: it edits, it never navigates
                 must!(
                     editor.current() == focus_before.0
-                        && editor.world.active_pane == focus_before.1,
+                        && editor.world.windows.active_pane == focus_before.1,
                     "Editor::apply moved the focus"
                 );
             }
@@ -340,7 +340,7 @@ fn step_service(
 /// editor state.
 fn sweep(editor: &Editor, model: &ServiceState) -> Result<(), String> {
     // NoStalePane + the pane model
-    for (index, pane) in editor.world.panes.iter().enumerate() {
+    for (index, pane) in editor.world.windows.panes.iter().enumerate() {
         must!(
             editor.world.docs.get(pane.doc).is_some(),
             "pane {index} holds a stale doc id"
@@ -355,7 +355,7 @@ fn sweep(editor: &Editor, model: &ServiceState) -> Result<(), String> {
         );
     }
     must!(
-        editor.world.active_pane == model.active,
+        editor.world.windows.active_pane == model.active,
         "active pane diverged from the model"
     );
     // text/revision equality per live document

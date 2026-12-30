@@ -196,9 +196,9 @@ pub(super) struct CompletionScope {
 }
 impl CompletionScope {
     fn matches(&self, editor: &Editor) -> bool {
-        !editor.world.panes.is_empty()
+        !editor.world.windows.panes.is_empty()
             && self.view == editor.current()
-            && self.pane == editor.world.active_pane
+            && self.pane == editor.world.windows.active_pane
             && self.focus_epoch == editor.world.focus_epoch
             && self.cwd == editor.world.cwd
             && self.sources.iter().all(|source| source.matches(editor))
@@ -247,7 +247,7 @@ impl CompletionContext {
             || self.scope.sources.is_empty()
             || self.scope.sources.len() > MAX_COMPLETION_SELECTIONS
             || editor.world.finishing
-            || editor.world.panes.is_empty()
+            || editor.world.windows.panes.is_empty()
             || (!self.invocation.manual() && !editor.world.config.completion.auto_popup)
             || editor.world.mode != Mode::Insert
             || editor.input_owner() != InputOwner::Document
@@ -313,7 +313,7 @@ pub(super) fn capture(
         return Err(ContextRefusal::IdentityLimit);
     }
     if editor.world.finishing
-        || editor.world.panes.is_empty()
+        || editor.world.windows.panes.is_empty()
         || editor.world.mode != Mode::Insert
         || editor.input_owner() != InputOwner::Document
     {
@@ -415,7 +415,7 @@ pub(super) fn capture(
         }
         Arc::new(CompletionScope {
             view: editor.current(),
-            pane: editor.world.active_pane,
+            pane: editor.world.windows.active_pane,
             focus_epoch: editor.world.focus_epoch,
             cwd: editor.world.cwd.clone(),
             sources,
