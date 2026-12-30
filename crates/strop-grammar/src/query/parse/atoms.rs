@@ -281,16 +281,12 @@ impl Parser<'_> {
         Ok(Node::Literal(ch.to_string().into_bytes()))
     }
 
-    /// Everything after a backslash, both magic modes; `self.at` is on
-    /// the `\`.
-    pub(super) fn parse_escape(&mut self, at: usize) -> Result<Node, QueryError> {
-        let c = self.peek2().ok_or(QueryError::TrailingBackslash { at })?;
-        // Escaped metachars are literals — but WHICH chars are meta
-        // depends on the mode: in magic, `\( \) \| \{ \< \>` (and
-        // `\@` lookaround) are structural, so their escapes here must
-        // fall through to the structural arms below. In very magic,
-        // escaping always removes the magic.
-        let literal_escape = match self.mode {
+    /// Escaped metachars are literals — but WHICH chars are meta depends
+    /// on the mode: in magic, `\( \) \| \{ \< \>` (and `\@` lookaround)
+    /// are structural, so their escapes fall through to the structural
+    /// arms. In very magic, escaping always removes the magic.
+    fn literal_escape(&self, c: u8) -> bool {
+        match self.mode {
             Magic::Magic => matches!(
                 c,
                 b'.' | b'*' | b'[' | b']' | b'^' | b'$' | b'~' | b'\\' | b'/' | b'#' | b'"'
@@ -318,7 +314,97 @@ impl Parser<'_> {
                     | b'#'
                     | b'"'
             ),
+        }
+    }
+
+    /// Magic groups open with `\(` — very magic uses the bare `(` handled
+    /// in parse_atom_very, so an escaped `\(` here is magic's.
+    fn magic_group(&mut self, at: usize) -> Result<Node, QueryError> {
+        self.at += 2; // consume the \( before recursing
+        self.ngroups += 1;
+        let idx = self.ngroups;
+        self.branch_start = true;
+        let inner = self.parse_alt()?;
+        if !self.starts_with(b"\\)") {
+            return Err(QueryError::UnbalancedGroup { at });
+        }
+        self.at += 2;
+        Ok(Node::Group {
+            idx: Some(idx),
+            node: Box::new(inner),
+        })
+    }
+
+    /// The two-character atoms that need nothing after them.
+    fn special_atom(&mut self, c: u8) -> Option<Node> {
+        Some(match c {
+            b'<' => Node::WordStart,
+            b'>' => Node::WordEnd,
+            b'c' | b'C' => {
+                self.fold = Some(c == b'c');
+                Node::Seq(vec![])
+            }
+            // one whole line break (\r\n or \n) — CRLF counts as one
+            b'n' => Node::Break,
+            b'r' => Node::Literal(vec![b'\r']),
+            b't' => Node::Literal(vec![b'\t']),
+            b'e' => Node::Literal(vec![0x1b]),
+            b'b' => Node::Literal(vec![0x08]),
+            _ => return None,
+        })
+    }
+
+    /// `\zs` / `\ze`.
+    fn match_bound(&mut self, at: usize) -> Result<Node, QueryError> {
+        let node = match self.peek() {
+            Some(b's') => Node::SetStart,
+            Some(b'e') => Node::SetEnd,
+            _ => {
+                return Err(QueryError::Unsupported {
+                    construct: "\\z (only \\zs and \\ze exist)",
+                    at,
+                })
+            }
         };
+        self.at += 1;
+        Ok(node)
+    }
+
+    /// `\_x`: the atom `x`, matching across lines too.
+    fn newline_atom(&mut self, at: usize) -> Result<Node, QueryError> {
+        let node = match self.peek() {
+            Some(b'.') => Node::Any { nl: true },
+            Some(b'[') => {
+                let mut node = self.parse_class(self.at)?;
+                if let Node::Set(s) = &mut node {
+                    s.nl = true;
+                }
+                return Ok(node);
+            }
+            Some(b'^') => Node::LineStart,
+            Some(b'$') => Node::LineEnd,
+            Some(letter) => {
+                let Some(class) = letter_class(letter) else {
+                    return Err(QueryError::Unsupported {
+                        construct: "\\_ (newline-extended class)",
+                        at,
+                    });
+                };
+                let mut s = class();
+                s.nl = true;
+                Node::Set(s)
+            }
+            None => return Err(QueryError::TrailingBackslash { at }),
+        };
+        self.at += 1;
+        Ok(node)
+    }
+
+    /// Everything after a backslash, both magic modes; `self.at` is on
+    /// the `\`.
+    pub(super) fn parse_escape(&mut self, at: usize) -> Result<Node, QueryError> {
+        let c = self.peek2().ok_or(QueryError::TrailingBackslash { at })?;
+        let literal_escape = self.literal_escape(c);
         if literal_escape {
             self.at += 2;
             return Ok(Node::Literal(vec![c]));
@@ -335,22 +421,8 @@ impl Parser<'_> {
                 });
             }
         }
-        // magic groups open with \( — very magic uses the bare `(`
-        // handled in parse_atom_very, so an escaped \( here is magic's
         if c == b'(' {
-            self.at += 2; // consume the \( before recursing
-            self.ngroups += 1;
-            let idx = self.ngroups;
-            self.branch_start = true;
-            let inner = self.parse_alt()?;
-            if !self.starts_with(b"\\)") {
-                return Err(QueryError::UnbalancedGroup { at });
-            }
-            self.at += 2;
-            return Ok(Node::Group {
-                idx: Some(idx),
-                node: Box::new(inner),
-            });
+            return self.magic_group(at);
         }
         if c == b')' || c == b'|' {
             // a closer/separator reaching atom position is unbalanced
@@ -370,43 +442,12 @@ impl Parser<'_> {
         }
         // two-char specials
         self.at += 2;
-        match c {
-            b'<' => return Ok(Node::WordStart),
-            b'>' => return Ok(Node::WordEnd),
-            b'c' => {
-                self.fold = Some(true);
-                return Ok(Node::Seq(vec![]));
-            }
-            b'C' => {
-                self.fold = Some(false);
-                return Ok(Node::Seq(vec![]));
-            }
-            b'n' => {
-                // one whole line break (\r\n or \n) — CRLF counts as one
-                return Ok(Node::Break);
-            }
-            b'r' => return Ok(Node::Literal(vec![b'\r'])),
-            b't' => return Ok(Node::Literal(vec![b'\t'])),
-            b'e' => return Ok(Node::Literal(vec![0x1b])),
-            b'b' => return Ok(Node::Literal(vec![0x08])),
-            _ => {}
+        if let Some(node) = self.special_atom(c) {
+            return Ok(node);
         }
         // \zs / \ze: strict — anything else after \z is a refusal
         if c == b'z' {
-            return match self.peek() {
-                Some(b's') => {
-                    self.at += 1;
-                    Ok(Node::SetStart)
-                }
-                Some(b'e') => {
-                    self.at += 1;
-                    Ok(Node::SetEnd)
-                }
-                _ => Err(QueryError::Unsupported {
-                    construct: "\\z (only \\zs and \\ze exist)",
-                    at,
-                }),
-            };
+            return self.match_bound(at);
         }
         // back-references have no regex translation (#320); `\1` in a
         // `:s` replacement reads a capture group instead
@@ -418,41 +459,7 @@ impl Parser<'_> {
         }
         // \_x newline-extended atoms
         if c == b'_' {
-            return match self.peek() {
-                Some(b'.') => {
-                    self.at += 1;
-                    Ok(Node::Any { nl: true })
-                }
-                Some(b'[') => {
-                    let mut node = self.parse_class(self.at)?;
-                    if let Node::Set(s) = &mut node {
-                        s.nl = true;
-                    }
-                    Ok(node)
-                }
-                Some(b'^') => {
-                    self.at += 1;
-                    Ok(Node::LineStart)
-                }
-                Some(b'$') => {
-                    self.at += 1;
-                    Ok(Node::LineEnd)
-                }
-                Some(letter) => {
-                    if let Some(f) = letter_class(letter) {
-                        self.at += 1;
-                        let mut s = f();
-                        s.nl = true;
-                        Ok(Node::Set(s))
-                    } else {
-                        Err(QueryError::Unsupported {
-                            construct: "\\_ (newline-extended class)",
-                            at,
-                        })
-                    }
-                }
-                None => Err(QueryError::TrailingBackslash { at }),
-            };
+            return self.newline_atom(at);
         }
         // classes defined by options (identifier, keyword, filename, printable)
         if matches!(c, b'i' | b'I' | b'k' | b'K' | b'f' | b'F' | b'p' | b'P') {
