@@ -54,10 +54,12 @@ pub(crate) fn inventory(
             let mut bytes = 0;
             let mut exceeded = false;
             let exhausted = selection::walk_observing(
-                files,
-                root,
-                plan,
-                policy,
+                &selection::Selection {
+                    files,
+                    cwd: root,
+                    plan,
+                    policy,
+                },
                 &stopped,
                 |dir| observer.visit(dir),
                 |path| {
@@ -80,7 +82,16 @@ pub(crate) fn inventory(
             // Different directory universes: a project boundary must not
             // acquire authority in an ignored directory just because a query
             // shows it.
-            let paths = selection::collect(files, root, plan, policy, &stopped, threads)?;
+            let paths = selection::collect(
+                &selection::Selection {
+                    files,
+                    cwd: root,
+                    plan,
+                    policy,
+                },
+                &stopped,
+                threads,
+            )?;
             let (catalog, scanned) = ProjectCatalog::scan(files, root, &stopped);
             (paths, catalog, scanned)
         };

@@ -15,7 +15,6 @@ use std::time::Duration;
 use crate::process::{
     capture_with, stream_with, CaptureError, CapturePolicy, StdinPolicy, StreamError, StreamPolicy,
 };
-use strop_core::remote::ExecHost;
 use strop_core::worker::CancelToken;
 
 use strop_git::{GitExec, GitExecError, GitRun, ReadError};
@@ -55,16 +54,14 @@ fn run_guarded(
             cancel,
             clock,
         ),
-        GitExec::Remote { host, workdir } => run_program(
-            runner.programs,
-            host,
-            "git",
-            workdir,
-            argv,
-            deadline,
-            cancel,
-            clock,
-        ),
+        GitExec::Remote { host, workdir } => {
+            let mut words: Vec<&OsStr> = vec![OsStr::new("git")];
+            words.extend(argv.iter().map(OsString::as_os_str));
+            let mut command =
+                crate::process::ssh_command(runner.programs, host, &words, Some(workdir))
+                    .map_err(not_started)?;
+            capture(&mut command, deadline, cancel, clock)
+        }
     }
 }
 
@@ -173,24 +170,6 @@ impl Runner<'_> {
         }
         Ok(())
     }
-}
-
-/// `program argv…` on `host` in `workdir`.
-pub(crate) fn run_program(
-    programs: &Programs,
-    host: &ExecHost,
-    program: &str,
-    workdir: &Path,
-    argv: &[OsString],
-    deadline: Duration,
-    cancel: &CancelToken,
-    clock: MonotonicClock,
-) -> Result<GitRun, GitExecError> {
-    let mut words: Vec<&OsStr> = vec![OsStr::new(program)];
-    words.extend(argv.iter().map(OsString::as_os_str));
-    let mut command =
-        crate::process::ssh_command(programs, host, &words, Some(workdir)).map_err(not_started)?;
-    capture(&mut command, deadline, cancel, clock)
 }
 
 /// Whether a git command runs the repository's hooks.

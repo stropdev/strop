@@ -340,10 +340,12 @@ fn priority_stream_matches_gathered_exhaustive_native_spans() {
             .unwrap();
         let mut paths = Vec::new();
         selection::walk(
-            crate::cap::mint_host_caps().files,
-            root,
-            &plan,
-            POLICY,
+            &selection::Selection {
+                files: crate::cap::mint_host_caps().files,
+                cwd: root,
+                plan: &plan,
+                policy: POLICY,
+            },
             &|| false,
             |path| {
                 paths.push(path);

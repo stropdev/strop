@@ -161,15 +161,32 @@ pub(super) fn search(
         Hint::None
     };
     let priority = match coverage::schedule(Evidence::Unknown, hint) {
-        Schedule::ExamineFirst => scan
-            .hint
-            .as_deref()
-            .filter(|p| selection::admits_hint(files, scope.cwd, plan, policy, p, &stopped)),
+        Schedule::ExamineFirst => scan.hint.as_deref().filter(|p| {
+            selection::admits_hint(
+                &selection::Selection {
+                    files,
+                    cwd: scope.cwd,
+                    plan,
+                    policy,
+                },
+                p,
+                &stopped,
+            )
+        }),
         _ => None,
     };
     let checked = priority.filter(|path| lane()(path));
     let walk = selection::stream(
-        files, scope.cwd, plan, policy, &stopped, threads, checked, lane,
+        &selection::Selection {
+            files,
+            cwd: scope.cwd,
+            plan,
+            policy,
+        },
+        &stopped,
+        threads,
+        checked,
+        lane,
     );
     if scope.cancel.is_cancelled() || !scan.current(cache) {
         return Outcome::Cancelled(CancelReason::Superseded);

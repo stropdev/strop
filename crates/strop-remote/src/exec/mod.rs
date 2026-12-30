@@ -155,11 +155,11 @@ impl ExecHostExt for ExecHost {
 
     fn command(
         &self,
-        _programs: &Programs,
+        programs: &Programs,
         argv: &[&OsStr],
         cwd: Option<&Path>,
     ) -> io::Result<Command> {
-        Ok(strop_host::process::ssh_command(self, argv, cwd))
+        strop_host::process::ssh_command(programs, self, argv, cwd)
     }
 
     fn exec(

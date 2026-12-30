@@ -42,24 +42,33 @@ pub(crate) fn run_files(
     let mut batch = Vec::with_capacity(512);
     let mut delivery_error = None;
     let cancelled = || cancel.is_cancelled();
-    let result = selection::walk(files, &cwd, &plan, policy, &cancelled, |rel| {
-        batch.push(Item {
-            badge: None,
-            text: display_path(&rel).into_owned(),
-            payload: Payload::File(rel),
-            facts: Default::default(),
-        });
-        if batch.len() >= 512 {
-            return match tx.batch(std::mem::take(&mut batch), &cancel) {
-                Ok(()) => true,
-                Err(error) => {
-                    delivery_error = Some(error);
-                    false
-                }
-            };
-        }
-        true
-    });
+    let result = selection::walk(
+        &selection::Selection {
+            files,
+            cwd: &cwd,
+            plan: &plan,
+            policy,
+        },
+        &cancelled,
+        |rel| {
+            batch.push(Item {
+                badge: None,
+                text: display_path(&rel).into_owned(),
+                payload: Payload::File(rel),
+                facts: Default::default(),
+            });
+            if batch.len() >= 512 {
+                return match tx.batch(std::mem::take(&mut batch), &cancel) {
+                    Ok(()) => true,
+                    Err(error) => {
+                        delivery_error = Some(error);
+                        false
+                    }
+                };
+            }
+            true
+        },
+    );
     if let Some(error) = delivery_error {
         return error.finish(&tx);
     }

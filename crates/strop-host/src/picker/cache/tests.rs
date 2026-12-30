@@ -207,10 +207,12 @@ fn narrower_and_include_ignored_requests_never_borrow_default_membership() {
                 FileSelectionPlan::compile(&crate::picker::testing::parse_search(text)).unwrap();
             let mut reference = Vec::new();
             selection::walk(
-                crate::cap::mint_host_caps().files,
-                cwd,
-                &plan,
-                selection::DISCOVERY_POLICY,
+                &selection::Selection {
+                    files: crate::cap::mint_host_caps().files,
+                    cwd,
+                    plan: &plan,
+                    policy: selection::DISCOVERY_POLICY,
+                },
                 &|| false,
                 |p| {
                     reference.push(p);
