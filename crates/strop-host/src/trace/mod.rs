@@ -27,6 +27,9 @@ use std::sync::{Arc, LazyLock};
 use std::thread::JoinHandle;
 use std::time::Instant;
 
+use crate::cap::{unix_seconds, HostCaps};
+use tauten::cap::{MonotonicClock, WallClock};
+
 static ACTIVE: LazyLock<Mutex<Option<Arc<Recorder>>>> = LazyLock::new(|| Mutex::new(None));
 static ENABLED: AtomicBool = AtomicBool::new(false);
 static CONTENT: AtomicBool = AtomicBool::new(false);
@@ -158,7 +161,11 @@ struct Capture {
     worker: JoinHandle<()>,
 }
 
-fn open_capture(path: &Path, options: TraceOptions) -> Result<Capture, TraceError> {
+fn open_capture(
+    path: &Path,
+    options: TraceOptions,
+    clock: MonotonicClock,
+) -> Result<Capture, TraceError> {
     if !options.limits.valid() {
         return Err(TraceError::Incomplete("invalid capture limits".into()));
     }
@@ -185,7 +192,7 @@ fn open_capture(path: &Path, options: TraceOptions) -> Result<Capture, TraceErro
     let recorder = Arc::new(Recorder {
         admission: Mutex::new(Admission::new(sender, limits)),
         failure,
-        started: Instant::now(),
+        started: clock.now(),
         clock: options.clock,
         stamps: AtomicU64::new(0),
         content: options.content == ContentPolicy::Full,
@@ -195,7 +202,11 @@ fn open_capture(path: &Path, options: TraceOptions) -> Result<Capture, TraceErro
     Ok(Capture { recorder, worker })
 }
 
-pub fn start(path: &Path, options: TraceOptions) -> Result<TraceSession, TraceError> {
+pub fn start(
+    path: &Path,
+    options: TraceOptions,
+    clock: MonotonicClock,
+) -> Result<TraceSession, TraceError> {
     if !options.limits.valid() {
         return Err(TraceError::Incomplete("invalid capture limits".into()));
     }
@@ -203,7 +214,7 @@ pub fn start(path: &Path, options: TraceOptions) -> Result<TraceSession, TraceEr
     if active.is_some() {
         return Err(TraceError::AlreadyActive);
     }
-    let capture = open_capture(path, options)?;
+    let capture = open_capture(path, options, clock)?;
     *active = Some(Arc::clone(&capture.recorder));
     CONTENT.store(options.content == ContentPolicy::Full, Ordering::Release);
     LOGICAL_MS.store(0, Ordering::Release);
@@ -220,26 +231,8 @@ pub(crate) fn start_isolated(
     path: &Path,
     options: TraceOptions,
 ) -> Result<TraceSession, TraceError> {
-    open_capture(path, options).map(|capture| TraceSession(Some(capture)))
-}
-
-/// Unix timestamp in seconds sampled from a startup-minted [`tauten::cap::WallClock`].
-pub fn wall_timestamp_secs(clock: &tauten::cap::WallClock) -> u64 {
-    clock
-        .now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs())
-}
-
-/// Start a trace session using a startup-minted [`tauten::cap::MonotonicClock`]
-/// capability (#1187, TAU-S050).
-pub fn start_with_clock(
-    path: &Path,
-    options: TraceOptions,
-    clock: tauten::cap::MonotonicClock,
-) -> Result<TraceSession, TraceError> {
-    let _started = clock.now();
-    start(path, options)
+    open_capture(path, options, crate::cap::mint_host_caps().clock)
+        .map(|capture| TraceSession(Some(capture)))
 }
 
 #[inline]
@@ -436,14 +429,16 @@ pub fn elapsed_micros(since: Instant) -> u128 {
 }
 
 /// The recorder as a [`TapeSink`]: what a live `Tape` records into and reads the host clock from.
-pub fn global_sink() -> std::rc::Rc<dyn strop_core::trace::TapeSink> {
+pub fn global_sink(caps: &HostCaps) -> std::rc::Rc<dyn strop_core::trace::TapeSink> {
     std::rc::Rc::new(GlobalSink {
-        started: Instant::now(),
+        started: caps.clock.now(),
+        wall: caps.wall_clock,
     })
 }
 
 struct GlobalSink {
     started: Instant,
+    wall: WallClock,
 }
 
 impl strop_core::trace::TapeSink for GlobalSink {
@@ -466,11 +461,7 @@ impl strop_core::trace::TapeSink for GlobalSink {
         }
         strop_core::trace::replay::Tick {
             monotonic_ms: u64::try_from(self.started.elapsed().as_millis()).unwrap_or(u64::MAX),
-            unix_seconds: std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map_or(0, |duration| {
-                    i64::try_from(duration.as_secs()).unwrap_or(i64::MAX)
-                }),
+            unix_seconds: i64::try_from(unix_seconds(self.wall)).unwrap_or(i64::MAX),
         }
     }
 }

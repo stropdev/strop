@@ -16,7 +16,7 @@ mod local;
 mod local_tests;
 mod repo;
 
-pub use local::{CappedGit, LocalGit};
+pub use local::LocalGit;
 pub use repo::Repo;
 
 #[cfg(test)]
@@ -59,7 +59,7 @@ mod tests {
         std::fs::write(root.join("f.rs"), "fn a() {}\nfn b() {}\nfn c() {}\n").unwrap();
         git(root, &["add", "."]);
         git(root, &["commit", "-qm", "init"]);
-        let repo = Repo::discover(root).unwrap();
+        let repo = Repo::discover(root, &crate::cap::mint_host_caps()).unwrap();
         let file = root.join("f.rs");
         (dir, repo, file)
     }
@@ -325,7 +325,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
         git(root, &["init", "-q"]);
-        let repo = Repo::discover(root).unwrap();
+        let repo = Repo::discover(root, &crate::cap::mint_host_caps()).unwrap();
         std::fs::write(root.join("f.rs"), "fn a() {}\n").unwrap();
         git(root, &["add", "f.rs"]);
         let staged = repo.staged_hunks(&root.join("f.rs")).unwrap();
@@ -356,7 +356,7 @@ mod tests {
         // cached diffs built against it are stale
         std::fs::write(d.path().join("f.rs"), "fn a() {}\nfn z() {}\n").unwrap();
         git(d.path(), &["commit", "-qam", "z"]);
-        let repo2 = Repo::discover(d.path()).unwrap();
+        let repo2 = Repo::discover(d.path(), &crate::cap::mint_host_caps()).unwrap();
         assert_ne!(repo2.context(), ctx);
     }
 

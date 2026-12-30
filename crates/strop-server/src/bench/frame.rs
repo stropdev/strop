@@ -9,6 +9,7 @@
 //! file's unchanged frame, a typed character with its frame, and the
 //! commit log's unchanged frame.
 
+use super::Bench;
 use std::io;
 use std::path::Path;
 use std::time::Duration;
@@ -24,8 +25,8 @@ use crate::Delivery;
 
 const COLUMNS: u16 = 160;
 const ROWS: u16 = 50;
-fn frames() -> usize {
-    super::scaled(300, 10)
+fn frames(bench: &Bench) -> usize {
+    bench.scaled(300, 10)
 }
 
 const FILE: Duration = Duration::from_micros(600);
@@ -72,10 +73,10 @@ struct Live<P> {
 }
 
 impl<P: Presenter> Live<P> {
-    fn open(root: &Path, file: &str) -> io::Result<Self> {
+    fn open(bench: &Bench, root: &Path, file: &str) -> io::Result<Self> {
         let mut editor = Editor::new_in(Buffer::from_text(""), root.to_path_buf());
         editor.set_state_dir(None);
-        let mut drive = Drive::new(editor, COLUMNS, ROWS)?;
+        let mut drive = Drive::new(bench, editor, COLUMNS, ROWS)?;
         drive
             .editor_mut()
             .request_open(root.join(file), OpenIntent::Switch { readonly: false });
@@ -107,12 +108,12 @@ impl<P: Presenter> Live<P> {
     }
 
     /// The unchanged frame, after two to fill both of ratatui's buffers.
-    fn steady(&mut self, name: &'static str) -> io::Result<Op> {
+    fn steady(&mut self, bench: &Bench, name: &'static str) -> io::Result<Op> {
         self.frame()?;
         self.frame()?;
         best_round(|| {
-            let mut op = Op::new(name);
-            for _ in 0..frames() {
+            let mut op = bench.op(name);
+            for _ in 0..frames(bench) {
                 op.try_time(|| self.frame())?;
             }
             Ok(op)
@@ -215,19 +216,19 @@ fn shows<P>(live: &Live<P>, name: &str, shown: impl Fn(&Editor) -> bool) -> io::
     }
 }
 
-pub(super) fn run<P: Presenter>() -> io::Result<()> {
+pub(super) fn run<P: Presenter>(bench: &Bench) -> io::Result<()> {
     let fixture = Fixture::new("frame")?;
     repository(&fixture)?;
     let root = fixture.dir.clone();
     let mut ops = Vec::new();
 
-    let mut live = Live::<P>::open(&root, "src/main.rs")?;
+    let mut live = Live::<P>::open(bench, &root, "src/main.rs")?;
     live.keys(":5000\r")?;
-    ops.push(live.steady("file")?);
+    ops.push(live.steady(bench, "file")?);
     live.keys("O")?;
     let insert = best_round(|| {
-        let mut insert = Op::new("file_insert");
-        for i in 0..frames() {
+        let mut insert = bench.op("file_insert");
+        for i in 0..frames(bench) {
             let c = (b'a' + (i % 26) as u8) as char;
             insert.try_time(|| {
                 let outputs = Delivery::ReducerOnly
@@ -244,7 +245,7 @@ pub(super) fn run<P: Presenter>() -> io::Result<()> {
     // Ctrl-W v: the Space w menu went with #471, and this scenario was not run since.
     live.keys("u\u{17}v")?;
     shows(&live, "split", |editor| editor.panes().len() == 2)?;
-    ops.push(live.steady("split")?);
+    ops.push(live.steady(bench, "split")?);
     live.close()?;
 
     type View = (
@@ -286,10 +287,10 @@ pub(super) fn run<P: Presenter>() -> io::Result<()> {
         }),
     ];
     for (name, file, keys, shown) in views {
-        let mut live = Live::<P>::open(&root, file)?;
+        let mut live = Live::<P>::open(bench, &root, file)?;
         live.keys(keys)?;
         shows(&live, name, shown)?;
-        ops.push(live.steady(name)?);
+        ops.push(live.steady(bench, name)?);
         live.close()?;
     }
 

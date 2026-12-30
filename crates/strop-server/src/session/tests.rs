@@ -2,7 +2,10 @@ use super::*;
 use strop_core::{frontend_input::Key, Buffer};
 
 fn live(text: &str) -> (Session, RequestSender) {
-    Session::live(Editor::new(Buffer::from_text(text)))
+    Session::live(
+        Editor::new(Buffer::from_text(text)),
+        &strop_host::cap::mint_host_caps(),
+    )
 }
 
 #[test]
@@ -30,6 +33,7 @@ fn input_precedes_jobs_and_time_spent_between_polls_counts() {
         app_tx.clone(),
         Some(input_lane),
         Delivery::Recorded,
+        strop_host::cap::mint_host_caps().clock,
     );
     let input = input_tx.into_requests();
     app_tx.send(Request::key(Key::Char('b'))).unwrap();
@@ -56,7 +60,11 @@ fn input_precedes_jobs_and_time_spent_between_polls_counts() {
 fn animation_paints_at_sixteen_ms_and_once_after_expiry() {
     let mut editor = Editor::new(Buffer::from_text("text"));
     editor.feed_text("yw");
-    let mut session = Session::scripted(editor, Delivery::Recorded);
+    let mut session = Session::scripted(
+        editor,
+        Delivery::Recorded,
+        &strop_host::cap::mint_host_caps(),
+    );
     let now = Instant::now();
     let frame = session.frame_due(now).unwrap();
     session.painted(frame, now);
@@ -76,7 +84,11 @@ fn animation_paints_at_sixteen_ms_and_once_after_expiry() {
 
 #[test]
 fn shutdown_reports_an_expired_settle_deadline_without_waiting() {
-    let mut session = Session::scripted(Editor::new(Buffer::from_text("")), Delivery::Recorded);
+    let mut session = Session::scripted(
+        Editor::new(Buffer::from_text("")),
+        Delivery::Recorded,
+        &strop_host::cap::mint_host_caps(),
+    );
     let now = Instant::now();
     let error = session.settle_step(now, now).unwrap_err();
     assert_eq!(error.kind(), io::ErrorKind::TimedOut);
@@ -130,7 +142,11 @@ fn ordered_shutdown_with_both_stops_ready_delivers_the_wake_directly() {
 
 #[test]
 fn an_idle_editor_sleeps_until_woken_not_for_a_fixed_interval() {
-    let mut session = Session::scripted(Editor::new(Buffer::from_text("text")), Delivery::Recorded);
+    let mut session = Session::scripted(
+        Editor::new(Buffer::from_text("text")),
+        Delivery::Recorded,
+        &strop_host::cap::mint_host_caps(),
+    );
     let now = Instant::now();
     let due = session.frame_due(now).unwrap();
     session.painted(due, now);
@@ -186,7 +202,14 @@ fn dropping_the_last_sender_wakes_a_parked_owner() {
 fn a_wake_with_nothing_to_drain_never_reaches_the_tape() {
     let editor = Editor::new(Buffer::from_text("abc"));
     let (app_tx, app) = channel();
-    let mut session = Session::new(editor, app, app_tx.clone(), None, Delivery::Recorded);
+    let mut session = Session::new(
+        editor,
+        app,
+        app_tx.clone(),
+        None,
+        Delivery::Recorded,
+        strop_host::cap::mint_host_caps().clock,
+    );
     session.editor().tape().finish().unwrap();
     app_tx.send(Completion::Notify).unwrap();
     let now = Instant::now();

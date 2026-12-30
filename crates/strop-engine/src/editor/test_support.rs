@@ -568,7 +568,7 @@ pub mod git {
 
     /// Name the Git service every editor built from now on in this test binary uses (the
     /// first call wins). The engine names no I/O crate, so a test that needs real
-    /// repositories hands in the server's service (`strop_server::git::service`).
+    /// repositories hands in the host's service (`strop_host::git::LocalGit`).
     pub fn provide(service: Arc<dyn strop_git::port::Git>) {
         let _ = PROVIDED.set(service);
     }

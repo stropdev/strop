@@ -17,7 +17,7 @@ mod snapshots;
 mod symbols;
 mod worker;
 
-pub use local::LocalPickerIo;
+pub use local::port;
 pub use worker::SourceWorker;
 
 #[cfg(test)]

@@ -15,7 +15,7 @@ use std::{
     process::{Command, ExitStatus, Stdio},
     thread,
 };
-use strop_server::{config::ThemeId, location::RemoteTarget};
+use strop_server::{config::ThemeId, location::RemoteTarget, HostCaps};
 
 /// Bound captured SSH stderr so a noisy peer cannot exhaust local memory.
 const STDERR_CAP: usize = 64 * 1024;
@@ -27,10 +27,11 @@ pub(crate) fn run(
     target: &RemoteTarget,
     readonly: bool,
     theme: Option<ThemeId>,
+    caps: &HostCaps,
 ) -> Result<(), Box<dyn Error>> {
-    match launch_once(target, readonly, theme)? {
+    match launch_once(target, readonly, theme, caps)? {
         LaunchOutcome::Done => Ok(()),
-        LaunchOutcome::MissingStrop => offer_install_and_retry(target, readonly, theme),
+        LaunchOutcome::MissingStrop => offer_install_and_retry(target, readonly, theme, caps),
     }
 }
 
@@ -43,6 +44,7 @@ fn launch_once(
     target: &RemoteTarget,
     readonly: bool,
     theme: Option<ThemeId>,
+    caps: &HostCaps,
 ) -> Result<LaunchOutcome, Box<dyn Error>> {
     let mut cmd = Command::new("ssh");
     cmd.args(ssh_base_args(target))
@@ -70,7 +72,7 @@ fn launch_once(
         .name("strop-ssh-stderr".into())
         .spawn(move || drain_capped(child_stderr, STDERR_CAP))?;
 
-    let bridge_result = bridge_client::run_stream_checked(child_stdout, child_stdin);
+    let bridge_result = bridge_client::run_stream_checked(child_stdout, child_stdin, caps);
     let status = child.wait();
     let stderr_bytes = stderr_handle.join().unwrap_or_default();
     let stderr_text = String::from_utf8_lossy(&stderr_bytes).trim().to_owned();
@@ -101,6 +103,7 @@ fn offer_install_and_retry(
     target: &RemoteTarget,
     readonly: bool,
     theme: Option<ThemeId>,
+    caps: &HostCaps,
 ) -> Result<(), Box<dyn Error>> {
     let platform = probe_platform(target)?;
     if platform != SUPPORTED_PLATFORM {
@@ -138,7 +141,7 @@ fn offer_install_and_retry(
         return Err(format!("remote install on {} failed ({output})", target.host).into());
     }
 
-    match launch_once(target, readonly, theme)? {
+    match launch_once(target, readonly, theme, caps)? {
         LaunchOutcome::Done => Ok(()),
         LaunchOutcome::MissingStrop => Err(format!(
             "strop was installed on {}, but `~/.local/bin/strop` could not be started",

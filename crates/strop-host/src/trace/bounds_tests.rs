@@ -121,7 +121,12 @@ fn the_active_path_is_the_captures_own_file_while_it_runs() {
     assert_eq!(active_path(), None);
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("own.jsonl");
-    let session = start(&path, TraceOptions::default()).unwrap();
+    let session = start(
+        &path,
+        TraceOptions::default(),
+        crate::cap::mint_host_caps().clock,
+    )
+    .unwrap();
     assert_eq!(active_path(), Some(path.canonicalize().unwrap()));
     session.finish().unwrap();
     assert_eq!(active_path(), None);
@@ -140,6 +145,7 @@ fn marking_a_capture_incomplete_ends_it_visibly() {
             content: ContentPolicy::Full,
             ..TraceOptions::default()
         },
+        crate::cap::mint_host_caps().clock,
     )
     .unwrap();
     record_with(EventKind::Input, || serde_json::json!({"before": true}));
@@ -189,7 +195,7 @@ mod tape {
 
     #[test]
     fn the_clock_only_moves_forward() {
-        let tape = Tape::with_sink(crate::trace::global_sink());
+        let tape = Tape::with_sink(crate::trace::global_sink(&crate::cap::mint_host_caps()));
         assert_eq!(tape.now(), Tick::default());
         tape.set_tick(tick(5)).unwrap();
         assert_eq!(tape.now(), tick(5));
@@ -208,7 +214,7 @@ mod tape {
 
     #[test]
     fn a_live_tape_samples_the_host_clock_and_a_replay_tape_never_does() {
-        let live = Tape::with_sink(crate::trace::global_sink());
+        let live = Tape::with_sink(crate::trace::global_sink(&crate::cap::mint_host_caps()));
         live.set_tick(tick(1_000_000_000)).unwrap();
         let sampled = live.sample_tick();
         assert!(sampled.monotonic_ms >= 1_000_000_000);
@@ -221,8 +227,12 @@ mod tape {
     #[test]
     fn a_tape_observes_only_when_replaying_or_capturing_content() {
         let _session = super::super::SESSION.lock();
-        assert!(!Tape::with_sink(crate::trace::global_sink()).observes());
-        assert!(!Tape::with_sink(crate::trace::global_sink()).is_replay());
+        assert!(
+            !Tape::with_sink(crate::trace::global_sink(&crate::cap::mint_host_caps())).observes()
+        );
+        assert!(
+            !Tape::with_sink(crate::trace::global_sink(&crate::cap::mint_host_caps())).is_replay()
+        );
         assert!(Tape::replay(vec![]).observes());
         assert!(Tape::replay(vec![]).is_replay());
         let directory = tempfile::tempdir().unwrap();
@@ -232,9 +242,10 @@ mod tape {
                 content: ContentPolicy::Full,
                 ..TraceOptions::default()
             },
+            crate::cap::mint_host_caps().clock,
         )
         .unwrap();
-        let tape = Tape::with_sink(crate::trace::global_sink());
+        let tape = Tape::with_sink(crate::trace::global_sink(&crate::cap::mint_host_caps()));
         assert!(tape.observes());
         session.finish().unwrap();
     }

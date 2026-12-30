@@ -3,8 +3,9 @@
 //! is the key until the frame that shows the new line in Insert mode. Like
 //! the find scenarios this one fails: a sample past its budget is an error.
 
+use super::Bench;
 use std::io;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use strop_core::frontend_input::Key;
 use strop_core::Buffer;
@@ -17,10 +18,10 @@ use crate::editor::{Editor, Mode};
 const OPEN_LINE: Duration = Duration::from_millis(2);
 
 /// About 10 MB of nested Rust: an impl per unit, two methods each.
-fn source() -> String {
+fn source(bench: &Bench) -> String {
     let mut text = String::with_capacity(10_100_000);
     let mut index = 0;
-    while text.len() < super::scaled(10_000_000, 300_000) {
+    while text.len() < bench.scaled(10_000_000, 300_000) {
         text.push_str(&format!(
             "impl Thing{index} {{\n    pub fn total(&self, x: u32) -> u32 {{\n        \
              let mut sum = self.a;\n        for k in 0..x {{\n            \
@@ -43,9 +44,9 @@ fn key(drive: &mut Drive, keys: &str) -> io::Result<()> {
 }
 
 /// One sample: the key, then turns until the new line is on screen.
-fn open_line(drive: &mut Drive, trigger: Key, op: &mut Op) -> io::Result<()> {
+fn open_line(bench: &Bench, drive: &mut Drive, trigger: Key, op: &mut Op) -> io::Result<()> {
     let lines = drive.editor_mut().buf().len_lines();
-    let started = Instant::now();
+    let started = bench.now();
     drive.key(trigger)?;
     drive.wait_until(SETTLE, |editor| {
         editor.mode() == Mode::Insert && editor.buf().len_lines() == lines + 1
@@ -54,11 +55,12 @@ fn open_line(drive: &mut Drive, trigger: Key, op: &mut Op) -> io::Result<()> {
     Ok(())
 }
 
-pub(super) fn run() -> io::Result<()> {
+pub(super) fn run(bench: &Bench) -> io::Result<()> {
     let fixture = Fixture::new("indent")?;
-    let text = source();
+    let text = source(bench);
     let path = fixture.write("big.rs", &text)?;
     let mut drive = Drive::new(
+        bench,
         Editor::new_in(Buffer::from_text(""), fixture.dir.clone()),
         120,
         40,
@@ -72,14 +74,14 @@ pub(super) fn run() -> io::Result<()> {
     // line of a method body, nested three deep
     let targets = [10, (total / 2) / 10 * 10 + 7, (total - 12) / 10 * 10 + 7];
 
-    let mut first = Op::new("first_o");
-    let mut below = Op::new("o");
-    let mut enter = Op::new("enter");
+    let mut first = bench.op("first_o");
+    let mut below = bench.op("o");
+    let mut enter = bench.op("enter");
     let admitted = drive.editor_mut().admission_probe().resolutions;
     // the first `o` after the open, far from the top: no lexical shortcut
     key(&mut drive, &format!(":{}\r", targets[1]))?;
     drive.settle(SETTLE)?;
-    open_line(&mut drive, Key::Char('o'), &mut first)?;
+    open_line(bench, &mut drive, Key::Char('o'), &mut first)?;
     let deferred = drive.editor_mut().admission_probe().resolutions - admitted;
     key(&mut drive, "\x1bu")?;
     drive.settle(SETTLE)?;
@@ -87,11 +89,11 @@ pub(super) fn run() -> io::Result<()> {
         for line in targets {
             key(&mut drive, &format!(":{line}\r"))?;
             drive.settle(SETTLE)?;
-            open_line(&mut drive, Key::Char('o'), &mut below)?;
+            open_line(bench, &mut drive, Key::Char('o'), &mut below)?;
             key(&mut drive, "\x1bu")?;
             key(&mut drive, "A")?;
             drive.settle(SETTLE)?;
-            open_line(&mut drive, Key::Enter, &mut enter)?;
+            open_line(bench, &mut drive, Key::Enter, &mut enter)?;
             key(&mut drive, "\x1bu")?;
             drive.settle(SETTLE)?;
         }

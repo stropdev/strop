@@ -4,6 +4,7 @@
 //! Cancellation never waits for a process or joins a thread.
 
 use super::OwnedProcess;
+use crate::cap::HostCaps;
 use std::ffi::OsString;
 use std::io::{self, Read, Write};
 use std::path::PathBuf;
@@ -11,6 +12,7 @@ use std::process::{Command, ExitStatus, Stdio};
 use std::sync::mpsc::{channel, RecvTimeoutError};
 use std::time::Duration;
 use strop_core::worker::{self, CancelReason, CancelToken, Failure, FailureKind, Outcome};
+use tauten::cap::MonotonicClock;
 
 const POLL: Duration = Duration::from_millis(20);
 
@@ -53,8 +55,8 @@ impl ProcessRequest {
 pub use strop_core::process::RunOutput;
 
 /// Host implementation of [`strop_core::process::ProcessPort`] over bounded OS process groups.
-#[derive(Debug, Default, Clone, Copy)]
-pub struct HostProcess;
+#[derive(Debug, Clone, Copy)]
+pub struct HostProcess(MonotonicClock);
 
 impl strop_core::process::ProcessPort for HostProcess {
     fn run_bounded(
@@ -75,13 +77,14 @@ impl strop_core::process::ProcessPort for HostProcess {
             },
             limit,
             token,
+            self.0,
         )
     }
 }
 
 /// Shared host process port installed by `strop-server` on the engine.
-pub fn port() -> std::sync::Arc<dyn strop_core::process::ProcessPort> {
-    std::sync::Arc::new(HostProcess)
+pub fn port(caps: &HostCaps) -> std::sync::Arc<dyn strop_core::process::ProcessPort> {
+    std::sync::Arc::new(HostProcess(caps.clock))
 }
 
 enum IoDone {
@@ -196,10 +199,9 @@ pub fn run_bounded(
     mut request: ProcessRequest,
     limit: usize,
     token: &CancelToken,
+    clock: MonotonicClock,
 ) -> Outcome<RunOutput> {
-    let deadline = request
-        .timeout
-        .and_then(|d| std::time::Instant::now().checked_add(d));
+    let deadline = request.timeout.and_then(|d| clock.now().checked_add(d));
     let mut command = request.command();
     let input = request.input.take();
     command
@@ -289,7 +291,7 @@ pub fn run_bounded(
                 }
             }
         }
-        if deadline.is_some_and(|d| std::time::Instant::now() >= d) {
+        if deadline.is_some_and(|d| clock.now() >= d) {
             drain
                 .failure
                 .get_or_insert_with(|| Failure::new(FailureKind::Wait, "process timed out"));
@@ -378,6 +380,7 @@ mod tests {
                     shell(command, input.map(String::into_bytes)),
                     OUTPUT_LIMIT,
                     &token,
+                    crate::cap::mint_host_caps().clock,
                 )
             },
         );
@@ -443,7 +446,12 @@ mod tests {
                 tx.send(r).unwrap();
             },
             move |token| {
-                let result = run_bounded(shell(&command, None), OUTPUT_LIMIT, &token);
+                let result = run_bounded(
+                    shell(&command, None),
+                    OUTPUT_LIMIT,
+                    &token,
+                    crate::cap::mint_host_caps().clock,
+                );
                 done_tx.send(()).unwrap();
                 result
             },
@@ -468,7 +476,12 @@ mod tests {
         let mut req = shell("sleep 10", None);
         req.timeout = Some(Duration::from_millis(80));
         let start = std::time::Instant::now();
-        let outcome = run_bounded(req, OUTPUT_LIMIT, &CancelToken::fresh());
+        let outcome = run_bounded(
+            req,
+            OUTPUT_LIMIT,
+            &CancelToken::fresh(),
+            crate::cap::mint_host_caps().clock,
+        );
         assert!(
             start.elapsed() < Duration::from_secs(2),
             "timeout must kill child quickly"

@@ -67,6 +67,7 @@ fn initialize_carries_workspace_folders_and_config_answers_pulls() {
             limits: strop_core::trace::Limits::default(),
             clock: strop_core::trace::Clock::Wall,
         },
+        crate::cap::mint_host_caps().clock,
     )
     .unwrap();
     let config = serde_json::json!({"python": {"analysis": {"extraPaths": ["/opt/bb/lib"]}}});

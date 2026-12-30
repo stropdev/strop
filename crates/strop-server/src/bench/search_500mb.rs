@@ -12,6 +12,7 @@
 //! paste and Enter once and reuses the answer at Enter, so the regex's
 //! budget holds on paste and Enter as well as on `n` from the top.
 
+use super::Bench;
 use std::io;
 use std::time::Duration;
 
@@ -52,15 +53,15 @@ fn search(e: &mut Editor, op: &mut Op, pattern: &str, want: usize) -> io::Result
     Ok(())
 }
 
-pub(super) fn run() -> io::Result<()> {
+pub(super) fn run(bench: &Bench) -> io::Result<()> {
     let mut text = gen_source(LINES);
     text.push_str("needle_zzz BadValueError\n");
     let megabytes = text.len() as f64 / 1e6;
-    let mut e = crate::startup::editor_in_process_cwd(Buffer::from_text(&text));
+    let mut e = bench.editor(Buffer::from_text(&text));
     drop(text);
-    let mut literal = Op::new("/needle");
-    let mut regex = Op::new("/[A-Z]\\w\\+Error");
-    let mut next = Op::new("n [A-Z]\\w\\+Err");
+    let mut literal = bench.op("/needle");
+    let mut regex = bench.op("/[A-Z]\\w\\+Error");
+    let mut next = bench.op("n [A-Z]\\w\\+Err");
     for _ in 0..3 {
         search(&mut e, &mut literal, "needle_zzz", LINES)?;
         search(&mut e, &mut regex, "[A-Z]\\w\\+Error", LINES)?;
@@ -82,9 +83,9 @@ pub(super) fn run() -> io::Result<()> {
     within(&next, LAST_LINE)
 }
 
-pub(super) fn pathological() -> io::Result<()> {
-    let mut e = crate::startup::editor_in_process_cwd(Buffer::from_text(&"a".repeat(1 << 20)));
-    let mut op = Op::new("/\\(a*\\)*b");
+pub(super) fn pathological(bench: &Bench) -> io::Result<()> {
+    let mut e = bench.editor(Buffer::from_text(&"a".repeat(1 << 20)));
+    let mut op = bench.op("/\\(a*\\)*b");
     for _ in 0..5 {
         e.feed_text("gg/");
         op.try_time(|| paste_and_enter(&mut e, "\\(a*\\)*b"))?;

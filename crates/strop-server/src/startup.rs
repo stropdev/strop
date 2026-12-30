@@ -10,21 +10,27 @@ use std::io::{self, Read, Write};
 use std::path::PathBuf;
 use strop_core::{theme::ThemeId, Buffer};
 use strop_engine::files;
+use strop_host::cap::HostCaps;
 
 pub struct Startup {
     pub path: Option<FileLocation>,
     pub readonly: bool,
     pub stdin: bool,
     pub theme: Option<ThemeId>,
+    /// The clocks and environment `main` minted.
+    pub caps: HostCaps,
 }
 
 /// `Start` precedes raw mode, but the event lanes connect only once the
 /// physical terminal is ready. Keep the editor private between those steps.
-pub struct TerminalStartup(editor::Editor);
+pub struct TerminalStartup {
+    editor: editor::Editor,
+    caps: HostCaps,
+}
 
 impl TerminalStartup {
     pub fn connect(self) -> (Session, RequestSender) {
-        Session::live(self.0)
+        Session::live(self.editor, &self.caps)
     }
 }
 
@@ -37,7 +43,9 @@ enum Driver {
 
 impl Startup {
     pub fn terminal(self) -> io::Result<TerminalStartup> {
-        self.live(Driver::Terminal).map(TerminalStartup)
+        let caps = self.caps.clone();
+        let editor = self.live(Driver::Terminal)?;
+        Ok(TerminalStartup { editor, caps })
     }
 
     fn live(self, driver: Driver) -> io::Result<editor::Editor> {
@@ -68,13 +76,14 @@ impl Startup {
             self.path.as_ref(),
             self.readonly,
             driver == Driver::Headless && self.stdin,
+            &self.caps,
         )?;
         let editor = &mut initial.editor;
-        let (configuration, error) = config::load();
+        let (configuration, error) = config::load(&self.caps.env);
         editor.set_theme(self.theme.unwrap_or(configuration.theme));
         editor.set_config(configuration);
         editor.reresolve_indents();
-        editor.set_state_dir(state_root());
+        editor.set_state_dir(self.caps.env.state_root());
         initial.message = initial.message.or(error);
         if driver == Driver::Headless {
             if let Some(message) = initial.message.take() {
@@ -100,14 +109,16 @@ impl Startup {
 
 /// The bridge has negotiated its transport before the editor starts.
 pub fn serve(startup: Startup, transport: Transport) -> io::Result<()> {
-    ui_stdio::serve(startup.live(Driver::Bridge)?, transport)
+    let caps = startup.caps.clone();
+    ui_stdio::serve(startup.live(Driver::Bridge)?, transport, &caps)
 }
 
 /// The socket is bound before the editor starts, even for a stale session.
 pub fn serve_session(startup: Startup, bound: Bound, log_base: Option<PathBuf>) -> io::Result<()> {
+    let caps = startup.caps.clone();
     let mut editor = startup.live(Driver::Bridge)?;
     editor.set_in_session(true);
-    ui_stdio::serve_session(editor, bound, log_base)
+    ui_stdio::serve_session(editor, bound, log_base, &caps)
 }
 
 /// Headless owns the script's seed and `Start`, including an optional `buffer` directive.
@@ -119,15 +130,16 @@ pub fn run_script(
     out: &mut dyn Write,
     frames_out: Option<&mut dyn Write>,
 ) -> io::Result<()> {
+    let caps = startup.caps.clone();
     let initial = startup.prepare(Driver::Headless)?;
     headless::run_script(
         initial.editor,
         script,
-        cols,
-        rows,
+        (cols, rows),
         out,
         initial.open,
         frames_out,
+        &caps,
     )
 }
 
@@ -135,6 +147,7 @@ fn initial_editor(
     location: Option<&FileLocation>,
     readonly: bool,
     read_stdin: bool,
+    caps: &HostCaps,
 ) -> io::Result<Initial> {
     let local = location.and_then(FileLocation::local_path);
     let directory = local.filter(|path| path.is_dir());
@@ -152,7 +165,7 @@ fn initial_editor(
     // and the editor starts on an empty buffer.
     let (mut buffer, refusal) = match local.filter(|_| directory.is_none()) {
         Some(path) => match editor::io::open_startup_file(
-            strop_host::fs::local_fs_port(),
+            strop_host::fs::local_fs_port(caps),
             std::env::current_dir()?.join(path),
         ) {
             Ok(buffer) => (buffer, None),
@@ -171,7 +184,7 @@ fn initial_editor(
     if readonly {
         buffer.set_readonly(strop_core::ReadonlyReason::Command);
     }
-    let mut editor = editor_in_process_cwd(buffer);
+    let mut editor = editor_in_process_cwd(buffer, caps);
     editor.set_clipboard_source(Box::new(system_clipboard::SystemClipboard));
     let open = startup_open(location, readonly, directory.map(|_| editor.cwd()));
     Ok(Initial {
@@ -181,46 +194,22 @@ fn initial_editor(
     })
 }
 
-/// Where session state lives, resolved once at live startup. Replay receives
-/// this value in the seed; trust access does not imply automatic session
-/// restoration or persistence.
-fn state_root() -> Option<std::path::PathBuf> {
-    std::env::var_os("XDG_STATE_HOME")
-        .map(std::path::PathBuf::from)
-        .or_else(|| {
-            std::env::var_os("HOME").map(|home| std::path::PathBuf::from(home).join(".local/state"))
-        })
-}
-
 /// An editor rooted at the process directory (project-wide: pickers walk
 /// it, LSP and git resolve against it). The engine does not read the
-/// environment, so the server does.
-pub(crate) fn editor_in_process_cwd(buffer: Buffer) -> editor::Editor {
-    let cwd = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
-    let state_dir = state_root();
-    let caps = strop_host::cap::mint_host_caps(state_dir.as_deref(), Some(&cwd));
-    let _fs_caps =
-        strop_host::fs::cap::FsCaps::new(caps.state_dir.clone(), caps.workspace_dir.clone());
+/// environment, so the server passes on what `main` read.
+pub(crate) fn editor_in_process_cwd(buffer: Buffer, caps: &HostCaps) -> editor::Editor {
+    let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
     let mut editor = editor::Editor::new_in(buffer, cwd);
-    editor.set_worker_runtime(strop_host::worker::runtime());
-    editor.set_process_port(strop_host::process::port());
-    editor.set_local_fs(strop_host::fs::local_fs_port());
-    editor.set_lsp_host(strop_host::lsp::host_port());
-    editor.set_trace_sink(strop_host::trace::global_events());
-    editor.set_tape_sink(strop_host::trace::global_sink());
-    editor.set_picker_io(std::sync::Arc::new(strop_host::picker::LocalPickerIo));
-    editor.set_clock(std::sync::Arc::new(strop_host::cap::SystemClock::new(
-        caps.monotonic_clock,
-    )));
+    crate::ports::install_live(&mut editor, caps);
     editor.set_host_env(strop_engine::effect::HostEnv {
-        home: std::env::var_os("HOME").map(std::path::PathBuf::from),
-        path: std::env::var_os("PATH"),
-        data_home: std::env::var_os("XDG_DATA_HOME").map(PathBuf::from),
+        home: caps.env.home.clone(),
+        path: caps.env.path.clone(),
+        data_home: caps.env.data_home.clone(),
     });
-    // Git's libgit2 and `git` process live in the I/O crate; the engine only knows the port.
-    crate::git::install_with_caps(&mut editor, caps.wall_clock, caps.git_subprocess);
     // Remote OpenSSH/SFTP transport lives in `strop-remote` behind `RemotePort` (#1177).
-    editor.set_remote_port(strop_remote::RemoteClient::new().into_port());
+    editor.set_remote_port(
+        strop_remote::RemoteClient::new(caps.env.runtime_dir.as_deref()).into_port(),
+    );
     editor
 }
 

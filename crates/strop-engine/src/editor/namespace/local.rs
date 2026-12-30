@@ -27,8 +27,9 @@ impl Default for LocalFs {
         let port: Arc<dyn LocalFsPort> = {
             #[cfg(test)]
             {
-                crate::editor::test_support::git::provided_local_fs()
-                    .unwrap_or_else(strop_host::fs::local_fs_port)
+                crate::editor::test_support::git::provided_local_fs().unwrap_or_else(|| {
+                    strop_host::fs::local_fs_port(&strop_host::cap::mint_host_caps())
+                })
             }
             #[cfg(all(not(test), feature = "test-support"))]
             {

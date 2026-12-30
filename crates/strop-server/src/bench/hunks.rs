@@ -5,38 +5,39 @@
 //!
 //! Needs `git`; the repository is the status scenario's.
 
+use super::Bench;
 use std::io;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use strop_core::frontend_input::Key;
 
 use super::status::{files, open, repository};
-use super::{Drive, Fixture, Op, SETTLE};
+use super::{Drive, Fixture, SETTLE};
 
 const EDITS: usize = 40;
 
 const REFRESH: Duration = Duration::from_millis(5);
 
 /// One key and the refresh it starts.
-fn press(drive: &mut Drive, key: Key) -> io::Result<Duration> {
-    let started = Instant::now();
+fn press(bench: &Bench, drive: &mut Drive, key: Key) -> io::Result<Duration> {
+    let started = bench.now();
     drive.key(key)?;
     // the current buffer's signs are of its current text
     drive.settle(SETTLE)?;
     Ok(started.elapsed())
 }
 
-pub(super) fn run() -> io::Result<()> {
+pub(super) fn run(bench: &Bench) -> io::Result<()> {
     let fixture = Fixture::new("hunks")?;
-    let (repo, generated) = repository(&fixture)?;
-    let mut drive = open(&repo)?;
+    let (repo, generated) = repository(bench, &fixture)?;
+    let mut drive = open(bench, &repo)?;
 
     // opening the file ran the first refresh, which read the index; `O`
     // opens a line above the first
-    press(&mut drive, Key::Char('O'))?;
-    let mut edit = Op::new("edit");
+    press(bench, &mut drive, Key::Char('O'))?;
+    let mut edit = bench.op("edit");
     for _ in 0..EDITS {
-        edit.samples.push(press(&mut drive, Key::Char('x'))?);
+        edit.samples.push(press(bench, &mut drive, Key::Char('x'))?);
     }
     if drive.editor_mut().sign_at(1).is_none() {
         return Err(io::Error::other("the typed line has no gutter sign"));
@@ -44,7 +45,7 @@ pub(super) fn run() -> io::Result<()> {
 
     println!(
         "hunks ({} index entries, generated in {:.1} s)",
-        files(),
+        files(bench),
         generated.as_secs_f64()
     );
     edit.report();

@@ -35,10 +35,12 @@ impl host::Frontend for Drive {
 
 /// Open a file on disk through the host local filesystem port for behaviour tests.
 pub fn open_buffer(path: impl AsRef<std::path::Path>) -> Result<Buffer, String> {
-    strop_engine::editor::test_support::git::provide_runtime(strop_server::git::worker_runtime());
-    strop_engine::editor::test_support::git::provide_local_fs(strop_server::git::local_fs());
-    strop_engine::editor::test_support::git::provide_lsp_host(strop_server::git::lsp_host());
-    strop_engine::editor::test_support::git::provide_picker_io(strop_server::git::picker_io());
+    use strop_engine::editor::test_support::git as provided;
+    let caps = strop_host::cap::mint_host_caps();
+    provided::provide_runtime(strop_host::worker::runtime());
+    provided::provide_local_fs(strop_host::fs::local_fs_port(&caps));
+    provided::provide_lsp_host(strop_host::lsp::host_port(&caps));
+    provided::provide_picker_io(strop_host::picker::port(&caps));
     strop_engine::editor::test_support::open_buffer(path)
 }
 
@@ -50,7 +52,11 @@ impl Drive {
     /// A drive over an editor the test prepared before the session took it.
     pub fn of(editor: Editor) -> Self {
         Self {
-            session: Session::scripted(editor, Delivery::Recorded),
+            session: Session::scripted(
+                editor,
+                Delivery::Recorded,
+                &strop_host::cap::mint_host_caps(),
+            ),
             terminal: Terminal::new(TestBackend::new(80, 23)).expect("a test terminal"),
             quit: false,
             clipboard: None,

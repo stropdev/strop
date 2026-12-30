@@ -14,6 +14,10 @@ use std::sync::Arc;
 #[cfg(not(strop_loom))]
 use std::time::Duration;
 
+/// How long a disconnect waits for its actor to acknowledge.
+#[cfg(not(strop_loom))]
+const TEARDOWN: Duration = Duration::from_secs(5);
+
 #[cfg(strop_loom)]
 fn lock_outcome(
     mutex: &Mutex<Option<Result<(), RemoteError>>>,
@@ -64,22 +68,16 @@ impl StopSignal {
     }
     #[cfg(not(strop_loom))]
     pub(crate) fn wait(&self) -> Result<(), RemoteError> {
-        let deadline = std::time::Instant::now() + Duration::from_secs(5);
         let mut outcome = lock_outcome(&self.outcome);
-        loop {
-            if let Some(result) = outcome.as_ref() {
-                return result.clone();
-            }
-            let remaining = deadline.saturating_duration_since(std::time::Instant::now());
-            if remaining.is_zero() {
-                return Err(RemoteError::bare(
-                    RemoteStage::Teardown,
-                    RemoteFailureKind::Deadline,
-                    "session teardown was not acknowledged",
-                ));
-            }
-            self.finished.wait_for(&mut outcome, remaining);
-        }
+        self.finished
+            .wait_while_for(&mut outcome, |done| done.is_none(), TEARDOWN);
+        outcome.clone().unwrap_or_else(|| {
+            Err(RemoteError::bare(
+                RemoteStage::Teardown,
+                RemoteFailureKind::Deadline,
+                "session teardown was not acknowledged",
+            ))
+        })
     }
     /// Under Loom, waits without a deadline so any lost wake-up shows up as a
     /// deadlock rather than being masked by a timeout (#1029).

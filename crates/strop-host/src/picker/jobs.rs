@@ -219,7 +219,8 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("x.rs"), "").unwrap();
         let (tx, rx) = channel();
-        let worker = crate::picker::worker::SourceWorker::new().unwrap();
+        let worker =
+            crate::picker::worker::SourceWorker::new(crate::cap::mint_host_caps().clock).unwrap();
         let _request = worker.files(
             dir.clone(),
             std::sync::Arc::new(strop_picker::query::SearchQuery::default()),
@@ -275,7 +276,8 @@ mod tests {
         )
         .unwrap();
         let (tx, rx) = channel();
-        let worker = crate::picker::worker::SourceWorker::new().unwrap();
+        let worker =
+            crate::picker::worker::SourceWorker::new(crate::cap::mint_host_caps().clock).unwrap();
         let _request = worker.workspace_symbols(
             dir.path().to_path_buf(),
             std::sync::Arc::new(strop_picker::query::SearchQuery::default()),
@@ -345,7 +347,9 @@ mod tests {
         .unwrap();
         let run = |input: &str| -> Vec<strop_picker::Item> {
             let (tx, rx) = channel();
-            let worker = crate::picker::worker::SourceWorker::new().unwrap();
+            let worker =
+                crate::picker::worker::SourceWorker::new(crate::cap::mint_host_caps().clock)
+                    .unwrap();
             let _request = worker.workspace_symbols(
                 dir.path().to_path_buf(),
                 std::sync::Arc::new(crate::picker::testing::parse_search(input)),

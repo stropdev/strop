@@ -398,7 +398,7 @@ mod tests {
             transport: Arc::new(Mutex::new(HashMap::new())),
             git: Arc::new(strop_git::port::Unavailable),
             local: crate::editor::namespace::LocalFs::default(),
-            host: strop_host::lsp::host_port(),
+            host: strop_host::lsp::host_port(&strop_host::cap::mint_host_caps()),
         }
     }
 

@@ -380,7 +380,7 @@ fn recovered_store_can_be_observed_but_old_write_authority_stays_revoked() {
             &token,
         );
         assert!(receipt.outcome.is_committed(), "{receipt:?}");
-        let recovered = ExecutionContext::native();
+        let recovered = ExecutionContext::native(&crate::cap::mint_host_caps());
         assert!(local::verify(&receipt, &recovered, &token).is_err());
         let observed = batch::verify_recovered(&recovered, &receipt, &token).unwrap();
         assert!(matches!(observed, VerifiedOutcome::Committed(_)));
@@ -658,7 +658,9 @@ fn rewrite_keeps_the_original_when_the_write_fails_after_staging() {
     let file = root.path().join("note.txt");
     std::fs::write(&file, "before\n").unwrap();
     let result = local::test_support::with_fault(local::test_support::Fault::BeforeRename, || {
-        crate::fs::rewrite::<FsFailure>(&file, |_| Ok(b"after\n".to_vec()))
+        crate::fs::rewrite::<FsFailure>(&file, &crate::cap::mint_host_caps(), |_| {
+            Ok(b"after\n".to_vec())
+        })
     });
     assert!(result.is_err(), "an unconfirmed write is an error");
     assert_eq!(std::fs::read(&file).unwrap(), b"before\n");
@@ -671,13 +673,16 @@ fn rewrite_keeps_the_mode_and_refuses_a_file_that_changed_meanwhile() {
     let file = root.path().join("run.sh");
     std::fs::write(&file, "one\n").unwrap();
     std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).unwrap();
-    crate::fs::rewrite::<FsFailure>(&file, |bytes| Ok([bytes, b"two\n"].concat())).unwrap();
+    crate::fs::rewrite::<FsFailure>(&file, &crate::cap::mint_host_caps(), |bytes| {
+        Ok([bytes, b"two\n"].concat())
+    })
+    .unwrap();
     assert_eq!(std::fs::read(&file).unwrap(), b"one\ntwo\n");
     assert_eq!(
         std::fs::metadata(&file).unwrap().permissions().mode() & 0o777,
         0o755
     );
-    let refused = crate::fs::rewrite::<FsFailure>(&file, |_| {
+    let refused = crate::fs::rewrite::<FsFailure>(&file, &crate::cap::mint_host_caps(), |_| {
         // another writer lands between our read and our write
         std::fs::write(&file, "theirs\n").unwrap();
         std::fs::File::options()

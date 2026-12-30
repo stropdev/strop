@@ -1,4 +1,4 @@
-//! Blame and a commit with its changed files, read through [`GitExec`].
+//! Blame and a commit with its changed files, read through [`Runner`].
 
 use std::ffi::OsString;
 use std::path::Path;
@@ -8,23 +8,21 @@ use strop_git::memory::{
     age_at, is_uncommitted_sha, parse_summary, BlameCard, BlameLine, CommitDetail,
 };
 
-use strop_git::{GitExec, ReadError};
+use strop_git::ReadError;
+use tauten::cap::WallClock;
 
-use crate::git::exec::Run;
+use crate::cap::unix_seconds;
+use crate::git::exec::Runner;
 
-/// Relative age of `ts` now, from the system clock.
-fn rel_age(ts: i64) -> String {
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |since| {
-            i64::try_from(since.as_secs()).unwrap_or(i64::MAX)
-        });
-    age_at(now, ts)
+/// Relative age of `ts` now.
+fn rel_age(wall: WallClock, ts: i64) -> String {
+    age_at(i64::try_from(unix_seconds(wall)).unwrap_or(i64::MAX), ts)
 }
 
 /// Blame one line of a file (1-based). Porcelain format.
 pub fn blame_line(
-    exec: &GitExec,
+    exec: Runner<'_>,
+    wall: WallClock,
     cancel: &CancelToken,
     rel: &Path,
     line: usize,
@@ -64,7 +62,7 @@ pub fn blame_line(
         short_sha: sha.chars().take(8).collect(),
         sha,
         author,
-        age: rel_age(ts),
+        age: rel_age(wall, ts),
         summary,
         line,
     })
@@ -73,7 +71,8 @@ pub fn blame_line(
 /// Blame every line of a file (`--line-porcelain`; the gutter's data,
 /// 0011 §3). One bounded run on a job thread — never the input path.
 pub fn blame_file(
-    exec: &GitExec,
+    exec: Runner<'_>,
+    wall: WallClock,
     cancel: &CancelToken,
     rel: &Path,
 ) -> Result<Vec<BlameLine>, ReadError> {
@@ -100,7 +99,7 @@ pub fn blame_file(
                     age: if uncommitted {
                         "now".into()
                     } else {
-                        rel_age(ts)
+                        rel_age(wall, ts)
                     },
                     author: if uncommitted {
                         "you".into()
@@ -136,7 +135,7 @@ pub fn blame_file(
 /// expects. Two bounded runs: the message, then the raw and numstat
 /// records.
 pub fn show_commit(
-    exec: &GitExec,
+    exec: Runner<'_>,
     cancel: &CancelToken,
     sha: &str,
 ) -> Result<CommitDetail, ReadError> {
@@ -166,9 +165,10 @@ pub fn show_commit(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::git::exec::with_token;
+    use crate::git::exec::{runner, with_token};
     use crate::git::Repo;
     use strop_git::memory::{ChangedFile, CommitSummary, FileStatus};
+    use strop_git::GitExec;
 
     /// The local backend for a repo root — what every local memory
     /// call site constructs.
@@ -198,8 +198,15 @@ mod tests {
         std::fs::write(root.join("f.rs"), "one\ntwo\n").unwrap();
         git(&["commit", "-qam", "second"]);
 
-        let clean =
-            with_token(|token| blame_file(&local(root), &token, Path::new("f.rs"))).unwrap();
+        let clean = with_token(|token| {
+            blame_file(
+                runner(&local(root)),
+                crate::cap::mint_host_caps().wall_clock,
+                &token,
+                Path::new("f.rs"),
+            )
+        })
+        .unwrap();
         assert_eq!(clean.len(), 2, "one BlameLine per file line");
         assert_eq!(clean[0].author, "t");
         assert_eq!(clean[1].author, "t");
@@ -209,8 +216,15 @@ mod tests {
 
         // dirty worktree: the new line belongs to nobody
         std::fs::write(root.join("f.rs"), "one\ntwo\nthree\n").unwrap();
-        let dirty =
-            with_token(|token| blame_file(&local(root), &token, Path::new("f.rs"))).unwrap();
+        let dirty = with_token(|token| {
+            blame_file(
+                runner(&local(root)),
+                crate::cap::mint_host_caps().wall_clock,
+                &token,
+                Path::new("f.rs"),
+            )
+        })
+        .unwrap();
         assert_eq!(dirty.len(), 3);
         assert!(dirty[2].is_uncommitted(), "last line is uncommitted");
         assert_eq!(dirty[2].age, "now");
@@ -221,10 +235,13 @@ mod tests {
     #[test]
     fn blame_file_rejects_missing_file() {
         let dir = tempfile::tempdir().unwrap();
-        assert!(
-            with_token(|token| blame_file(&local(dir.path()), &token, Path::new("nope.rs")))
-                .is_err()
-        );
+        assert!(with_token(|token| blame_file(
+            runner(&local(dir.path())),
+            crate::cap::mint_host_caps().wall_clock,
+            &token,
+            Path::new("nope.rs")
+        ))
+        .is_err());
     }
 
     /// Hermetic git: no reads of the real HOME or system/global config,
@@ -261,7 +278,7 @@ mod tests {
     }
 
     fn files_of(root: &Path, sha: &str) -> Vec<ChangedFile> {
-        with_token(|token| show_commit(&local(root), &token, sha))
+        with_token(|token| show_commit(runner(&local(root)), &token, sha))
             .unwrap()
             .files
     }
@@ -345,7 +362,7 @@ mod tests {
         let time: i64 = git_here(root, &["log", "-1", "--format=%at"])
             .parse()
             .unwrap();
-        let detail = with_token(|token| show_commit(&local(root), &token, &sha)).unwrap();
+        let detail = with_token(|token| show_commit(runner(&local(root)), &token, &sha)).unwrap();
         assert_eq!(
             detail.summary,
             CommitSummary {
@@ -385,7 +402,8 @@ mod tests {
             sha.clone().into(),
         ];
         let numstat =
-            with_token(|token| local(root).run_records("git show", &argv, &token)).unwrap();
+            with_token(|token| runner(&local(root)).run_records("git show", &argv, &token))
+                .unwrap();
         let today = strop_git::numstat::parse_numstat(&numstat).unwrap();
         let files = files_of(root, &sha);
         let paths = |rows: &[ChangedFile]| rows.iter().map(|f| f.path.clone()).collect::<Vec<_>>();
@@ -414,7 +432,7 @@ mod tests {
             .iter()
             .find(|f| f.path == Path::new("src/日本語.rs"))
             .expect("native unicode path is a row");
-        let repo = Repo::discover(root).unwrap();
+        let repo = Repo::discover(root, &crate::cap::mint_host_caps()).unwrap();
         let diff = repo.commit_file_diff(&sha, &uni.path).unwrap();
         assert_eq!(diff.added, 2);
         assert_eq!(diff.deleted, 0);

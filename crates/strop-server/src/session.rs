@@ -12,6 +12,7 @@ use std::io;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use crate::ports;
 use strop_engine::editor::{
     events::{
         channel, Completion, Event, EventReceiver, EventSender, RecvTimeoutError, Request,
@@ -21,7 +22,9 @@ use strop_engine::editor::{
     trace::drive::Action,
     Editor,
 };
+use strop_host::cap::{HostCaps, SystemClock};
 use strop_view::Painter;
+use tauten::cap::MonotonicClock;
 
 use crate::lane::AppLane;
 
@@ -101,18 +104,10 @@ struct Window {
     open: bool,
 }
 
-struct SessionClock(Instant);
-
-impl strop_core::clock::Clock for SessionClock {
-    fn monotonic(&self) -> Duration {
-        self.0.elapsed()
-    }
-}
-
 pub struct Session {
     editor: Editor,
     app: EventReceiver,
-    clock: SessionClock,
+    clock: MonotonicClock,
     /// The lane the editor was connected to; the stdin reader delivers through a clone.
     app_tx: EventSender,
     /// Requests from the presentation; `None` for a scripted driver, which
@@ -133,40 +128,43 @@ impl Session {
     /// A session a presentation drives: it sends requests through the
     /// returned sender, and `turn` reports `InputClosed` once every clone is
     /// dropped. The calling thread becomes the session's owner.
-    pub fn live(mut editor: Editor) -> (Self, RequestSender) {
-        editor.set_worker_runtime(strop_host::worker::runtime());
-        editor.set_process_port(strop_host::process::port());
-        editor.set_local_fs(strop_host::fs::local_fs_port());
-        editor.set_lsp_host(strop_host::lsp::host_port());
-        editor.set_trace_sink(strop_host::trace::global_events());
+    pub fn live(mut editor: Editor, caps: &HostCaps) -> (Self, RequestSender) {
+        ports::install(&mut editor, caps);
         if !editor.tape().is_replay() {
-            editor.set_tape_sink(strop_host::trace::global_sink());
+            editor.set_tape_sink(strop_host::trace::global_sink(caps));
         }
         let (app_tx, app) = channel();
         let (input_tx, input) = channel();
         editor.connect_events(Arc::new(AppLane::new(app_tx.clone())));
-        let session = Self::new(editor, app, app_tx, Some(input), Delivery::Recorded);
+        let session = Self::new(
+            editor,
+            app,
+            app_tx,
+            Some(input),
+            Delivery::Recorded,
+            caps.clock,
+        );
         (session, input_tx.into_requests())
     }
 
     /// A session a script or a benchmark drives: it applies requests
     /// itself, with [`Session::apply`].
-    pub fn scripted(editor: Editor, delivery: Delivery) -> Self {
-        Self::scripted_with_sender(editor, delivery).0
+    pub fn scripted(editor: Editor, delivery: Delivery, caps: &HostCaps) -> Self {
+        Self::scripted_with_sender(editor, delivery, caps).0
     }
 
     /// [`Session::scripted`], and the sender workers deliver completions
     /// with, for a benchmark that queues an event itself.
-    pub fn scripted_with_sender(mut editor: Editor, delivery: Delivery) -> (Self, EventSender) {
-        editor.set_worker_runtime(strop_host::worker::runtime());
-        editor.set_process_port(strop_host::process::port());
-        editor.set_local_fs(strop_host::fs::local_fs_port());
-        editor.set_lsp_host(strop_host::lsp::host_port());
-        editor.set_trace_sink(strop_host::trace::global_events());
+    pub fn scripted_with_sender(
+        mut editor: Editor,
+        delivery: Delivery,
+        caps: &HostCaps,
+    ) -> (Self, EventSender) {
+        ports::install(&mut editor, caps);
         let (app_tx, app) = channel();
         editor.connect_events(Arc::new(AppLane::new(app_tx.clone())));
         (
-            Self::new(editor, app, app_tx.clone(), None, delivery),
+            Self::new(editor, app, app_tx.clone(), None, delivery, caps.clock),
             app_tx,
         )
     }
@@ -177,18 +175,19 @@ impl Session {
         app_tx: EventSender,
         input: Option<EventReceiver>,
         d: Delivery,
+        clock: MonotonicClock,
     ) -> Self {
         Self {
             editor,
             app,
-            clock: SessionClock(Instant::now()),
+            clock,
             app_tx,
             input,
             delivery: d,
             painter: Painter::new(),
             facts: Default::default(),
             window: Window {
-                start: Instant::now(),
+                start: clock.now(),
                 processed: 0,
                 open: false,
             },
@@ -321,7 +320,7 @@ impl Session {
     /// Wait up to `wait` for one event from a worker, without applying it.
     pub fn recv(&mut self, wait: Duration) -> Result<Event, WaitError> {
         self.app
-            .recv_timeout_with(wait, &self.clock)
+            .recv_timeout_with(wait, &SystemClock::new(self.clock))
             .map_err(WaitError::from)
     }
 
@@ -455,11 +454,11 @@ impl Session {
 
     fn shutdown_with(mut self, limit: Duration, ordered: bool) -> io::Result<()> {
         self.editor.begin_shutdown()?;
-        let deadline = Instant::now() + limit;
+        let deadline = self.clock.now() + limit;
         let mut held = None;
         while self.editor.async_pending() || held.is_some() {
             if ordered {
-                let remaining = deadline.saturating_duration_since(Instant::now());
+                let remaining = deadline.saturating_duration_since(self.clock.now());
                 if remaining.is_zero() {
                     return Err(io::Error::new(
                         io::ErrorKind::TimedOut,
@@ -471,8 +470,10 @@ impl Session {
                     self.editor.analysis_stopping(),
                     self.editor.completion_exit_pending(),
                     || {
-                        self.app
-                            .recv_timeout_with(remaining.min(QUIESCENCE_POLL), &self.clock)
+                        self.app.recv_timeout_with(
+                            remaining.min(QUIESCENCE_POLL),
+                            &SystemClock::new(self.clock),
+                        )
                     },
                 ) {
                     Ok(Some(event)) => {
@@ -486,7 +487,7 @@ impl Session {
                 }
                 continue;
             }
-            self.settle_step(deadline, Instant::now())?;
+            self.settle_step(deadline, self.clock.now())?;
         }
         self.editor.tape().finish()?;
         if let Some(error) = self.editor.take_shutdown_error() {
@@ -503,10 +504,10 @@ impl Session {
                 "editor jobs did not settle",
             ));
         }
-        match self
-            .app
-            .recv_timeout_with(remaining.min(QUIESCENCE_POLL), &self.clock)
-        {
+        match self.app.recv_timeout_with(
+            remaining.min(QUIESCENCE_POLL),
+            &SystemClock::new(self.clock),
+        ) {
             Ok(event) => Delivery::Recorded.apply(&mut self.editor, event).map(drop),
             Err(RecvTimeoutError::Timeout) => self.completion_wake().map(drop),
             Err(error) => Err(io::Error::other(error)),

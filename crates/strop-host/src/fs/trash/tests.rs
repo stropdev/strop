@@ -15,20 +15,25 @@ fn committed_rename_with_io_error_retains_trash_metadata_and_verifiable_recovery
             &token,
         )
         .unwrap();
-        let result = execute_with(&operation, &token, |from, name, to, destination| {
-            rustix::fs::renameat_with(
-                from,
-                name,
-                to,
-                destination,
-                rustix::fs::RenameFlags::NOREPLACE,
-            )
-            .map_err(crate::fs::local::rename_error)?;
-            Err(failure(
-                FsFailureKind::Io,
-                "injected lost rename acknowledgment",
-            ))
-        });
+        let result = execute_with(
+            &operation,
+            crate::cap::mint_host_caps().wall_clock,
+            &token,
+            |from, name, to, destination| {
+                rustix::fs::renameat_with(
+                    from,
+                    name,
+                    to,
+                    destination,
+                    rustix::fs::RenameFlags::NOREPLACE,
+                )
+                .map_err(crate::fs::local::rename_error)?;
+                Err(failure(
+                    FsFailureKind::Io,
+                    "injected lost rename acknowledgment",
+                ))
+            },
+        );
         assert!(!source.exists(), "the native move actually happened");
         let outcome = result.unwrap();
         let StepOutcome::Unconfirmed {
@@ -71,7 +76,7 @@ fn committed_rename_with_io_error_retains_trash_metadata_and_verifiable_recovery
 
 #[test]
 fn the_deletion_date_is_a_local_iso_timestamp_that_is_now() {
-    let date = deletion_date().unwrap();
+    let date = deletion_date(crate::cap::mint_host_caps().wall_clock).unwrap();
     let bytes = date.as_bytes();
     assert_eq!(bytes.len(), 19, "{date}");
     for (index, byte) in bytes.iter().enumerate() {

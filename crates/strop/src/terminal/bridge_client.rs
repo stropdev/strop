@@ -23,7 +23,11 @@ use strop_bridge::{
     cell, codec, frames::Mirror, Bye, ByeKind, Capability, Client, ClipboardError, ColorDepth,
     CursorShape, CursorStyle, Hello, Server, StyleEntry,
 };
-use strop_server::input::{to_wire, Input};
+use strop_server::{
+    input::{to_wire, Input},
+    HostCaps, ProcessEnv,
+};
+use tauten::cap::MonotonicClock;
 
 const READ_BYTES: usize = 4096;
 
@@ -32,11 +36,11 @@ enum Outbound {
     Stop,
 }
 
-fn detect_color_depth() -> ColorDepth {
-    if std::env::var_os("NO_COLOR").is_some() {
+fn color_depth(env: &ProcessEnv) -> ColorDepth {
+    if env.no_color {
         return ColorDepth::Ansi16;
     }
-    match std::env::var("TERM").ok().as_deref() {
+    match env.term.as_deref() {
         Some("dumb" | "ansi" | "vt100") => ColorDepth::Ansi16,
         _ => ColorDepth::TrueColor,
     }
@@ -194,15 +198,19 @@ impl From<BridgeError> for io::Error {
 ///
 /// Handshake completes before entering raw mode or the alternate screen, so protocol
 /// mismatches print cleanly and exit non-zero without touching terminal state.
-pub(crate) fn run_stream<R, W>(read: R, write: W) -> io::Result<()>
+pub(crate) fn run_stream<R, W>(read: R, write: W, caps: &HostCaps) -> io::Result<()>
 where
     R: Read,
     W: Write + Send + 'static,
 {
-    run_stream_checked(read, write).map_err(Into::into)
+    run_stream_checked(read, write, caps).map_err(Into::into)
 }
 
-pub(crate) fn run_stream_checked<R, W>(read: R, mut write: W) -> Result<(), BridgeError>
+pub(crate) fn run_stream_checked<R, W>(
+    read: R,
+    mut write: W,
+    caps: &HostCaps,
+) -> Result<(), BridgeError>
 where
     R: Read,
     W: Write + Send + 'static,
@@ -214,7 +222,7 @@ where
         Capability::Detach,
         Capability::Osc52Clipboard,
     ])
-    .with_color_depth(detect_color_depth());
+    .with_color_depth(color_depth(&caps.env));
     if let Err(err) = codec::send(&mut write, &Client::Hello(local.clone())) {
         return Err(if err.kind() == io::ErrorKind::BrokenPipe {
             BridgeError::ClosedBeforeHello
@@ -282,7 +290,7 @@ where
         let _ = tx.send(Outbound::Msg(Client::Resize { cols, rows }));
     }
     let _ = tx.send(Outbound::Msg(Client::Focus(true)));
-    let outcome = match spawn_input_threads(tx.clone(), detach_agreed) {
+    let outcome = match spawn_input_threads(tx.clone(), detach_agreed, caps.clock) {
         Ok(()) => read_bridge_loop(&mut input, &tx, &mut terminal),
         Err(err) => Err(err),
     };
@@ -401,7 +409,11 @@ fn read_bridge_loop<R: Read, W: Write>(
     }
 }
 
-fn spawn_input_threads(tx: mpsc::Sender<Outbound>, detach_agreed: bool) -> io::Result<()> {
+fn spawn_input_threads(
+    tx: mpsc::Sender<Outbound>,
+    detach_agreed: bool,
+    clock: MonotonicClock,
+) -> io::Result<()> {
     let tty = open_tty()?;
     use signal_hook::consts::{SIGHUP, SIGTERM, SIGWINCH};
     let mut signals = signal_hook::iterator::Signals::new([SIGWINCH, SIGTERM, SIGHUP])?;
@@ -434,7 +446,7 @@ fn spawn_input_threads(tx: mpsc::Sender<Outbound>, detach_agreed: bool) -> io::R
 
     let keys_thread = thread::Builder::new()
         .name("strop-tui-bridge-in".into())
-        .spawn(move || read_tty_to_bridge(tty, tx, detach_agreed))?;
+        .spawn(move || read_tty_to_bridge(tty, tx, detach_agreed, clock))?;
     supervise_terminal_thread(keys_thread);
     Ok(())
 }
@@ -443,6 +455,7 @@ fn read_tty_to_bridge(
     mut tty: Box<dyn Read + Send>,
     tx: mpsc::Sender<Outbound>,
     detach_agreed: bool,
+    clock: MonotonicClock,
 ) {
     let mut decoder = super::decode::Decoder::default();
     let mut clicks = super::mouse::Clicks::default();
@@ -467,7 +480,7 @@ fn read_tty_to_bridge(
                 super::decode::Decoded::Paste(text) => Client::Input(to_wire(Input::Paste(text))),
                 super::decode::Decoded::Focus(focused) => Client::Focus(focused),
                 super::decode::Decoded::Mouse(mut mouse) => {
-                    clicks.count(&mut mouse, std::time::Instant::now());
+                    clicks.count(&mut mouse, clock.now());
                     Client::Input(to_wire(Input::Mouse(mouse)))
                 }
             };

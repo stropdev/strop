@@ -315,7 +315,12 @@ mod tests {
 
     fn run(path: &Path, limits: Limits) -> Result<Option<Read>, FsFailure> {
         let (token, _handle) = CancelToken::standalone();
-        read(&ExecutionContext::native(), &local(path), limits, &token)
+        read(
+            &ExecutionContext::native(&crate::cap::mint_host_caps()),
+            &local(path),
+            limits,
+            &token,
+        )
     }
 
     fn kind(result: Result<Option<Read>, FsFailure>) -> FsFailureKind {
@@ -442,7 +447,7 @@ mod tests {
             .unwrap();
         let (token, handle) = CancelToken::standalone();
         let result = read_with(
-            &ExecutionContext::native(),
+            &ExecutionContext::native(&crate::cap::mint_host_caps()),
             &local(&path),
             Limits::DOCUMENT,
             &token,
@@ -510,7 +515,7 @@ mod tests {
         let (token, handle) = CancelToken::standalone();
         handle.cancel(strop_core::worker::CancelReason::OwnerClosed);
         let result = read(
-            &ExecutionContext::native(),
+            &ExecutionContext::native(&crate::cap::mint_host_caps()),
             &local(&file),
             Limits::DOCUMENT,
             &token,
@@ -558,7 +563,7 @@ mod tests {
         let original = std::fs::metadata(&file).unwrap();
         let (token, _handle) = CancelToken::standalone();
         let read = read_with(
-            &ExecutionContext::native(),
+            &ExecutionContext::native(&crate::cap::mint_host_caps()),
             &local(&file),
             Limits::DOCUMENT,
             &token,
@@ -587,7 +592,7 @@ mod tests {
         std::fs::write(&file, "text\n").unwrap();
         let (token, _handle) = CancelToken::standalone();
         let result = read_with(
-            &ExecutionContext::native(),
+            &ExecutionContext::native(&crate::cap::mint_host_caps()),
             &local(&file),
             Limits::DOCUMENT,
             &token,

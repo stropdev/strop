@@ -1,6 +1,8 @@
 //! The real file system behind `PickerIo`.
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+
+use crate::cap::HostCaps;
 use strop_core::worker::{CancelHandle, Failure};
 use strop_core::workspace::ResourceLocation;
 use strop_picker::io::{PickerIo, SourceBackend};
@@ -8,13 +10,19 @@ use strop_picker::query::SearchQuery;
 use strop_picker::{
     DiskShard, InventoryRoot, Project, SearchHost, SelectionPolicy, SourceSink, SourceSnapshot,
 };
+use tauten::cap::MonotonicClock;
 
 /// The real file system.
-pub struct LocalPickerIo;
+struct LocalPickerIo(MonotonicClock);
+
+/// The picker's file access, installed on the editor.
+pub fn port(caps: &HostCaps) -> Arc<dyn PickerIo> {
+    Arc::new(LocalPickerIo(caps.clock))
+}
 
 impl PickerIo for LocalPickerIo {
     fn source(&self) -> Result<Box<dyn SourceBackend>, Failure> {
-        Ok(Box::new(crate::picker::worker::SourceWorker::new()?))
+        Ok(Box::new(crate::picker::worker::SourceWorker::new(self.0)?))
     }
     fn observe_target(
         &self,

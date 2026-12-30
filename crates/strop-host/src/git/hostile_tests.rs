@@ -1,7 +1,7 @@
 //! A repository's own config must not run programs when strop reads it
 //! (plan 0108 H9): fsmonitor, textconv, external diff and signature
 //! checks are overridden on every git command strop starts.
-use crate::git::exec::{with_token, Run};
+use crate::git::exec::{runner, with_token};
 use crate::git::log::read_history;
 use crate::git::memory::{blame_file, blame_line, show_commit};
 use std::ffi::OsString;
@@ -78,9 +78,22 @@ fn reads_never_run_the_repository_configured_programs() {
     let exec = GitExec::Local { workdir: &workdir };
     let file = Path::new("f.txt");
     with_token(|token| {
-        blame_line(&exec, &token, file, 1).unwrap();
-        blame_file(&exec, &token, file).unwrap();
-        show_commit(&exec, &token, &head).unwrap();
+        blame_line(
+            runner(&exec),
+            crate::cap::mint_host_caps().wall_clock,
+            &token,
+            file,
+            1,
+        )
+        .unwrap();
+        blame_file(
+            runner(&exec),
+            crate::cap::mint_host_caps().wall_clock,
+            &token,
+            file,
+        )
+        .unwrap();
+        show_commit(runner(&exec), &token, &head).unwrap();
         for (file, range) in [(None, None), (Some(file), None), (Some(file), Some((1, 2)))] {
             let read = HistoryRead {
                 exec: &exec,
@@ -89,10 +102,10 @@ fn reads_never_run_the_repository_configured_programs() {
                 file,
                 range,
             };
-            read_history(&read, |_| {}).unwrap();
+            read_history(&read, crate::cap::mint_host_caps().clock, |_| {}).unwrap();
         }
         let status: Vec<OsString> = vec!["status".into(), "--porcelain".into()];
-        assert!(exec.run(&status, &token).unwrap().success);
+        assert!(runner(&exec).run(&status, &token).unwrap().success);
     });
     assert!(
         !marker.exists(),

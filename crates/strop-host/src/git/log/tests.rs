@@ -51,13 +51,16 @@ pub(crate) fn repository(root: &Path) {
 fn read(root: &Path, file: Option<&Path>, range: Option<(usize, usize)>) -> Vec<LogRow> {
     let exec = GitExec::Local { workdir: root };
     with_token(|token| {
-        history(&HistoryRead {
-            exec: &exec,
-            cancel: &token,
-            max: 200,
-            file,
-            range,
-        })
+        history(
+            &HistoryRead {
+                exec: &exec,
+                cancel: &token,
+                max: 200,
+                file,
+                range,
+            },
+            crate::cap::mint_host_caps().clock,
+        )
     })
     .unwrap()
 }
@@ -150,13 +153,16 @@ fn a_line_range_lists_only_its_commits() {
     let exec = GitExec::Local { workdir: root };
     let ask = |file: Option<&Path>, range| {
         with_token(|token| {
-            history(&HistoryRead {
-                exec: &exec,
-                cancel: &token,
-                max: 10,
-                file,
-                range,
-            })
+            history(
+                &HistoryRead {
+                    exec: &exec,
+                    cancel: &token,
+                    max: 10,
+                    file,
+                    range,
+                },
+                crate::cap::mint_host_caps().clock,
+            )
         })
     };
     assert!(ask(None, Some((1, 1))).is_err());
@@ -219,6 +225,7 @@ fn streamed_pages_concatenate_to_the_history() {
                 file: None,
                 range: None,
             },
+            crate::cap::mint_host_caps().clock,
             |page| pages.push(page),
         )
     })

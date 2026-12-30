@@ -422,7 +422,7 @@ fn execute_checked(
                 return Ok(publication_error(operation, failure, None));
             }
         }
-        OperationKind::Trash => return crate::fs::trash::execute(operation, token),
+        OperationKind::Trash => return crate::fs::trash::execute(operation, context.wall(), token),
         OperationKind::Store => {
             let destination = destination
                 .ok_or_else(|| failure(FsFailureKind::Protocol, "missing store destination"))?;

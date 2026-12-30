@@ -12,6 +12,7 @@ use strop_server::{
     input::{is_interrupt, Input, Interrupt, Request, RequestSender, StdinSink},
     recording,
 };
+use tauten::cap::MonotonicClock;
 
 /// Large enough that one read holds any burst a terminal writes at once;
 /// a read that fills it says more bytes are already waiting.
@@ -26,7 +27,11 @@ pub(super) fn open_tty() -> io::Result<Box<dyn Read + Send>> {
     }
 }
 
-pub(super) fn spawn(sender: RequestSender, interrupt: Interrupt) -> io::Result<()> {
+pub(super) fn spawn(
+    sender: RequestSender,
+    interrupt: Interrupt,
+    clock: MonotonicClock,
+) -> io::Result<()> {
     let tty = open_tty()?;
     use signal_hook::consts::{SIGHUP, SIGTERM, SIGWINCH};
     let mut signals = signal_hook::iterator::Signals::new([SIGWINCH, SIGTERM, SIGHUP])?;
@@ -57,7 +62,7 @@ pub(super) fn spawn(sender: RequestSender, interrupt: Interrupt) -> io::Result<(
         }
     });
     supervise_terminal_thread(signals_thread);
-    let keys_thread = std::thread::spawn(move || read_keys(tty, sender, interrupt));
+    let keys_thread = std::thread::spawn(move || read_keys(tty, sender, interrupt, clock));
     supervise_terminal_thread(keys_thread);
     Ok(())
 }
@@ -141,7 +146,12 @@ fn take_text(pending: &mut Vec<u8>, end: bool) -> String {
     text
 }
 
-fn read_keys(mut tty: Box<dyn Read + Send>, sender: RequestSender, interrupt: Interrupt) {
+fn read_keys(
+    mut tty: Box<dyn Read + Send>,
+    sender: RequestSender,
+    interrupt: Interrupt,
+    clock: MonotonicClock,
+) {
     let mut decoder = Decoder::default();
     let mut clicks = super::mouse::Clicks::default();
     let mut bytes = [0u8; READ_BYTES];
@@ -163,7 +173,7 @@ fn read_keys(mut tty: Box<dyn Read + Send>, sender: RequestSender, interrupt: In
                 Decoded::Paste(text) => Request::Input(Input::Paste(text)),
                 Decoded::Focus(focused) => Request::Focus(focused),
                 Decoded::Mouse(mut mouse) => {
-                    clicks.count(&mut mouse, std::time::Instant::now());
+                    clicks.count(&mut mouse, clock.now());
                     Request::Input(Input::Mouse(mouse))
                 }
             };

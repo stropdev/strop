@@ -101,13 +101,10 @@ pub(super) struct Options {
     pub(super) theme: Option<ThemeId>,
 }
 
-pub(super) fn parse(args: Vec<OsString>) -> Result<Options, String> {
-    parse_with_log(args, std::env::var_os("STROP_LOG"))
-}
-
-fn parse_with_log(args: Vec<OsString>, log: Option<OsString>) -> Result<Options, String> {
+/// `log` is `STROP_LOG`: `--log` without the flag.
+pub(super) fn parse(args: Vec<OsString>, log: Option<PathBuf>) -> Result<Options, String> {
     let mut args = args.into_iter().peekable();
-    let mut trace_path = log.filter(|p| !p.is_empty()).map(PathBuf::from);
+    let mut trace_path = log.filter(|path| !path.as_os_str().is_empty());
     let mut content = ContentPolicy::Metadata;
     let mut readonly = false;
     let mut initial_line = None;

@@ -10,11 +10,29 @@ use strop_core::remote::ExecHost;
 use strop_core::worker::CancelToken;
 use strop_core::workspace::RemoteEndpoint;
 
-use crate::git::exec::Run;
+use crate::git::exec::Runner;
 use crate::git::repo::{gutter_from_contents, hunks_from_buffers};
 use strop_git::RepoTarget;
 use strop_git::{FileDiff, GitExec, GitRun, RemoteGitError};
 use strop_git::{GitContext, Hunk};
+use tauten::cap::MonotonicClock;
+
+/// How a remote read runs: the connection, its cancellation and the clock of its deadlines.
+#[derive(Clone, Copy)]
+pub struct Link<'a> {
+    pub host: &'a ExecHost,
+    pub cancel: &'a CancelToken,
+    pub clock: MonotonicClock,
+}
+
+impl Link<'_> {
+    fn runner<'a>(&self, exec: &'a GitExec<'a>) -> Runner<'a> {
+        Runner {
+            exec,
+            clock: self.clock,
+        }
+    }
+}
 
 /// The endpoint's host is the only SSH Git execution route. The
 /// endpoint check prevents a workspace alias from retargeting the cwd.
@@ -44,7 +62,7 @@ use parsers::{
 /// The typed result of one bounded run that must exit zero with
 /// complete stdout: bytes, or the honest failure.
 fn records(
-    exec: &GitExec,
+    exec: Runner<'_>,
     op: &'static str,
     argv: &[OsString],
     cancel: &CancelToken,
@@ -83,18 +101,17 @@ fn exit_or_bytes(op: &'static str, run: &GitRun) -> Result<Vec<u8>, RemoteGitErr
 pub fn discover(
     endpoint: &RemoteEndpoint,
     from: &Path,
-    host: &ExecHost,
-    cancel: &CancelToken,
+    link: Link<'_>,
 ) -> Result<Option<PathBuf>, RemoteGitError> {
-    let exec = backend(endpoint, from, host)?;
-    discover_with(&exec, cancel)
+    let exec = backend(endpoint, from, link.host)?;
+    discover_with(link.runner(&exec), link.cancel)
 }
 
 /// The exec-generic discovery core: one bounded
 /// `rev-parse --show-toplevel` through any backend, mapped the same
 /// way for every non-local worktree.
 pub(crate) fn discover_with(
-    exec: &GitExec,
+    exec: Runner<'_>,
     cancel: &CancelToken,
 ) -> Result<Option<PathBuf>, RemoteGitError> {
     let run = exec.run(&["rev-parse".into(), "--show-toplevel".into()], cancel)?;
@@ -128,22 +145,21 @@ pub(crate) fn discover_from_run(run: &GitRun) -> Result<Option<PathBuf>, RemoteG
 pub fn context(
     endpoint: &RemoteEndpoint,
     workdir: &Path,
-    host: &ExecHost,
-    cancel: &CancelToken,
+    link: Link<'_>,
 ) -> Result<GitContext, RemoteGitError> {
-    let exec = backend(endpoint, workdir, host)?;
+    let exec = backend(endpoint, workdir, link.host)?;
     let repo = RepoTarget::Remote {
         endpoint: endpoint.clone(),
         workdir: workdir.to_path_buf(),
     };
-    context_with(&exec, repo, cancel)
+    context_with(link.runner(&exec), repo, link.cancel)
 }
 
 /// The exec-generic context core: the same two bounded runs on any
 /// backend, assembled into the same [`GitContext`] shape — only the
 /// [`RepoTarget`] the caller hands in differs.
 pub(crate) fn context_with(
-    exec: &GitExec,
+    exec: Runner<'_>,
     repo: RepoTarget,
     cancel: &CancelToken,
 ) -> Result<GitContext, RemoteGitError> {
@@ -230,10 +246,9 @@ pub fn gutter(
     head_sha: Option<&str>,
     rel: &Path,
     text: &str,
-    host: &ExecHost,
-    cancel: &CancelToken,
+    link: Link<'_>,
 ) -> Result<(Vec<Hunk>, Vec<Hunk>, bool), RemoteGitError> {
-    let contents = file_contents(endpoint, workdir, head_sha, rel, host, cancel)?;
+    let contents = file_contents(endpoint, workdir, head_sha, rel, link)?;
     let head = contents
         .head
         .as_deref()
@@ -261,14 +276,14 @@ pub(crate) fn file_contents(
     workdir: &Path,
     head_sha: Option<&str>,
     rel: &Path,
-    host: &ExecHost,
-    cancel: &CancelToken,
+    link: Link<'_>,
 ) -> Result<FileContents, RemoteGitError> {
-    let exec = backend(endpoint, workdir, host)?;
+    let exec = backend(endpoint, workdir, link.host)?;
+    let (exec, cancel) = (link.runner(&exec), link.cancel);
     let head = match head_sha {
         Some(sha) => {
             let stdout = records(
-                &exec,
+                exec,
                 "ls-tree HEAD",
                 &[
                     "ls-tree".into(),
@@ -281,7 +296,7 @@ pub(crate) fn file_contents(
             )?;
             match parse_tree_entry(&stdout)? {
                 Some((oid, path)) if path == rel => {
-                    Some(blob_bytes(&exec, &oid, "HEAD blob", cancel)?)
+                    Some(blob_bytes(exec, &oid, "HEAD blob", cancel)?)
                 }
                 // an empty record set is the honest absence; a record
                 // for a different path cannot come from a literal
@@ -293,7 +308,7 @@ pub(crate) fn file_contents(
         None => None,
     };
     let stdout = records(
-        &exec,
+        exec,
         "ls-files --stage",
         &[
             "ls-files".into(),
@@ -305,7 +320,7 @@ pub(crate) fn file_contents(
         cancel,
     )?;
     let index = match parse_index_entry(&stdout)? {
-        Some((oid, path)) if path == rel => Some(blob_bytes(&exec, &oid, "index blob", cancel)?),
+        Some((oid, path)) if path == rel => Some(blob_bytes(exec, &oid, "index blob", cancel)?),
         Some((_, _)) => return Err(RemoteGitError::Parse("ls-files --stage")),
         None => None,
     };
@@ -313,7 +328,7 @@ pub(crate) fn file_contents(
 }
 
 fn blob_bytes(
-    exec: &GitExec,
+    exec: Runner<'_>,
     oid: &str,
     what: &'static str,
     cancel: &CancelToken,
@@ -334,12 +349,12 @@ pub fn commit_file_diff(
     workdir: &Path,
     sha: &str,
     rel: &Path,
-    host: &ExecHost,
-    cancel: &CancelToken,
+    link: Link<'_>,
 ) -> Result<FileDiff, RemoteGitError> {
-    let exec = backend(endpoint, workdir, host)?;
+    let exec = backend(endpoint, workdir, link.host)?;
+    let (exec, cancel) = (link.runner(&exec), link.cancel);
     let stdout = records(
-        &exec,
+        exec,
         "rev-list --parents",
         &[
             "rev-list".into(),
@@ -357,7 +372,7 @@ pub fn commit_file_diff(
     let parent_blob = match parent.as_deref() {
         Some(parent) => {
             let stdout = records(
-                &exec,
+                exec,
                 "ls-tree parent",
                 &[
                     "ls-tree".into(),
@@ -370,7 +385,7 @@ pub fn commit_file_diff(
             )?;
             match parse_tree_entry(&stdout)? {
                 Some((oid, path)) if path == rel => {
-                    Some(blob_bytes(&exec, &oid, "parent blob", cancel)?)
+                    Some(blob_bytes(exec, &oid, "parent blob", cancel)?)
                 }
                 Some((_, _)) => return Err(RemoteGitError::Parse("ls-tree parent")),
                 None => None,
@@ -379,7 +394,7 @@ pub fn commit_file_diff(
         None => None,
     };
     let stdout = records(
-        &exec,
+        exec,
         "ls-tree commit",
         &[
             "ls-tree".into(),
@@ -391,7 +406,7 @@ pub fn commit_file_diff(
         cancel,
     )?;
     let commit_blob = match parse_tree_entry(&stdout)? {
-        Some((oid, path)) if path == rel => blob_bytes(&exec, &oid, "commit blob", cancel)?,
+        Some((oid, path)) if path == rel => blob_bytes(exec, &oid, "commit blob", cancel)?,
         Some((_, _)) => return Err(RemoteGitError::Parse("ls-tree commit")),
         None => return Err(RemoteGitError::Exec("no diff for path".into())),
     };

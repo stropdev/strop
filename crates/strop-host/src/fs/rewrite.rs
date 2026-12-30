@@ -2,6 +2,7 @@
 //! the file's mtime, the write is the same Store step as `:w` (staged
 //! beside the target, synced, renamed over it, mode and attributes kept)
 //! conditional on that mtime. A crash or a full disk leaves the original.
+use crate::cap::HostCaps;
 use crate::fs::ExecutionContext;
 use std::io::Read;
 use std::path::Path;
@@ -16,6 +17,7 @@ use strop_core::workspace::ResourceLocation;
 /// between the read and the write is refused, never overwritten.
 pub fn rewrite<E: From<FsFailure>>(
     path: &Path,
+    caps: &HostCaps,
     edit: impl FnOnce(&[u8]) -> Result<Vec<u8>, E>,
 ) -> Result<(), E> {
     let descriptor = rustix::fs::open(
@@ -38,13 +40,14 @@ pub fn rewrite<E: From<FsFailure>>(
             format!("the result is not valid UTF-8 (the store writes text only): {error}"),
         )
     })?;
-    store(path, observed.modified, text).map_err(E::from)
+    store(path, observed.modified, text, caps).map_err(E::from)
 }
 
 fn store(
     path: &Path,
     baseline: Option<strop_core::workspace::FileTime>,
     text: String,
+    caps: &HostCaps,
 ) -> Result<(), FsFailure> {
     use sha2::Digest;
     let intent = OperationIntent {
@@ -64,14 +67,9 @@ fn store(
         }),
     };
     let text = ropey::Rope::from_str(&text);
-    let context = ExecutionContext::native();
+    let context = ExecutionContext::native(caps);
     let (token, _owner) = CancelToken::standalone();
-    let mut plan = crate::fs::batch::prepare(
-        &context,
-        &[intent],
-        &crate::fs::environment::capture_environment(),
-        &token,
-    )?;
+    let mut plan = crate::fs::batch::prepare(&context, &[intent], &caps.env.trash(), &token)?;
     if let Some(refusal) = plan.refused.pop() {
         return Err(refusal.failure);
     }

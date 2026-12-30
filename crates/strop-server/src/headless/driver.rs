@@ -8,7 +8,9 @@ use crate::editor::{
 use crate::{host, Delivery, Session, Step, WaitError};
 use ratatui::{backend::TestBackend, Terminal};
 use std::io::{self, Write};
-use std::time::{Duration, Instant};
+use std::time::Duration;
+use strop_host::cap::HostCaps;
+use tauten::cap::MonotonicClock;
 
 /// Hang canary for the jobs barrier: the bound exists only to fail deadlocks,
 /// never to budget legitimate work. Real sshd handshakes inside the parallel
@@ -16,11 +18,9 @@ use std::time::{Duration, Instant};
 /// generous and the gate raises it further via `STROP_JOBS_BUDGET_MS` (the
 /// same environment-seam precedent as `STROP_REQUIRE_SSH_TESTS`); the happy
 /// path returns the moment jobs clear.
-fn jobs_budget() -> Duration {
+fn jobs_budget(caps: &HostCaps) -> Duration {
     const DEFAULT: Duration = Duration::from_secs(120);
-    std::env::var_os("STROP_JOBS_BUDGET_MS")
-        .and_then(|raw| raw.to_str()?.parse::<u64>().ok())
-        .map_or(DEFAULT, Duration::from_millis)
+    caps.env.jobs_budget.unwrap_or(DEFAULT)
 }
 
 /// What the engine has asked of the host and the script has not yet seen.
@@ -62,6 +62,8 @@ struct Driver {
     session: Session,
     terminal: Terminal<TestBackend>,
     seen: Seen,
+    clock: MonotonicClock,
+    jobs_budget: Duration,
 }
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum WaitTarget {
@@ -93,7 +95,7 @@ impl Driver {
     }
     fn drain(&mut self) -> io::Result<()> {
         loop {
-            let turn = self.session.turn(Instant::now())?;
+            let turn = self.session.turn(self.clock.now())?;
             self.seen.absorb(self.session.editor_mut(), turn.host)?;
             if turn.step != Step::Applied {
                 break;
@@ -133,7 +135,7 @@ impl Driver {
     /// counters that follow then do not depend on worker timing (#846, #863).
     fn quiesce(&mut self) -> io::Result<()> {
         loop {
-            self.wait(jobs_budget(), WaitTarget::Jobs, false)?;
+            self.wait(self.jobs_budget, WaitTarget::Jobs, false)?;
             self.await_completion_worker()?;
             self.drain()?;
             let _ = self.draw()?;
@@ -148,9 +150,9 @@ impl Driver {
     /// Wait for the completion worker to finish what it was woken for, applying nothing: every
     /// event it sends is then in the queue, and the drain after this takes them together.
     fn await_completion_worker(&mut self) -> io::Result<()> {
-        let deadline = Instant::now() + jobs_budget();
+        let deadline = self.clock.now() + self.jobs_budget;
         while self.session.editor().completion_worker_busy() {
-            if Instant::now() >= deadline {
+            if self.clock.now() >= deadline {
                 return Err(io::Error::new(
                     io::ErrorKind::TimedOut,
                     "the completion worker did not settle",
@@ -167,7 +169,7 @@ impl Driver {
                 u64::try_from(duration.as_millis()).unwrap_or(u64::MAX),
             );
         }
-        let deadline = Instant::now().checked_add(duration).ok_or_else(|| {
+        let deadline = self.clock.now().checked_add(duration).ok_or_else(|| {
             io::Error::new(
                 io::ErrorKind::InvalidInput,
                 "wait duration exceeds the clock range",
@@ -181,7 +183,7 @@ impl Driver {
             if target != WaitTarget::Delay && !target.pending(self.session.editor()) {
                 return Ok(());
             }
-            let remaining = deadline.saturating_duration_since(Instant::now());
+            let remaining = deadline.saturating_duration_since(self.clock.now());
             if remaining.is_zero() {
                 return if target != WaitTarget::Delay {
                     Err(io::Error::new(
@@ -221,11 +223,11 @@ impl Driver {
 pub(crate) fn run_script(
     mut editor: Editor,
     script: &str,
-    cols: u16,
-    rows: u16,
+    (cols, rows): (u16, u16),
     out: &mut dyn Write,
     open: Option<crate::editor::trace::drive::StartupOpen>,
     mut frames_out: Option<&mut dyn Write>,
+    caps: &HostCaps,
 ) -> io::Result<()> {
     let mut steps = script
         .lines()
@@ -245,9 +247,11 @@ pub(crate) fn run_script(
         editor.tape().seed(&Seed::capture(&editor)?)?;
     }
     let mut driver = Driver {
-        session: Session::scripted(editor, Delivery::Recorded),
+        session: Session::scripted(editor, Delivery::Recorded, caps),
         terminal: Terminal::new(TestBackend::new(cols, rows))?,
         seen: Seen::default(),
+        clock: caps.clock,
+        jobs_budget: jobs_budget(caps),
     };
     driver.apply(Action::Start { open, watch: false })?;
     // Start issues the git context and the first draw the analysis; settling both, in
@@ -325,7 +329,7 @@ pub(crate) fn run_script(
             }
             DirectiveKind::Settle => {
                 driver.wait(
-                    directives::duration(arguments, Some(jobs_budget()))?,
+                    directives::duration(arguments, Some(driver.jobs_budget))?,
                     WaitTarget::Jobs,
                     true,
                 )?;
@@ -340,9 +344,9 @@ pub(crate) fn run_script(
             DirectiveKind::Frame => {
                 // The analysis worker answers after the first paint in a live session; the
                 // picture is the settled one (#621).
-                driver.wait(jobs_budget(), WaitTarget::Analysis, true)?;
+                driver.wait(driver.jobs_budget, WaitTarget::Analysis, true)?;
                 // A frame is what a person would see: the picker has ranked what it was given.
-                driver.wait(jobs_budget(), WaitTarget::Picker, true)?;
+                driver.wait(driver.jobs_budget, WaitTarget::Picker, true)?;
                 driver.drain()?;
                 let cursor = driver.draw()?;
                 let buffer = driver.terminal.backend().buffer();
@@ -387,7 +391,8 @@ pub(crate) fn run_script(
             )?,
         }
     }
-    driver.session.shutdown_in_order(jobs_budget())
+    let limit = driver.jobs_budget;
+    driver.session.shutdown_in_order(limit)
 }
 
 /// A fresh editor on `text` that keeps what the frontend set up around the

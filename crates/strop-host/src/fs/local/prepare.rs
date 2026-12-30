@@ -385,7 +385,7 @@ mod tests {
 
     #[test]
     fn edit_admission_needs_two_known_equal_principals_even_as_root() {
-        let caller = crate::fs::ExecutionContext::native()
+        let caller = crate::fs::ExecutionContext::native(&crate::cap::mint_host_caps())
             .capability()
             .unwrap()
             .principal;

@@ -78,7 +78,7 @@ impl<X: Send + 'static> Scheduler<X> {
         let process_port: Arc<dyn strop_core::process::ProcessPort> = {
             #[cfg(test)]
             {
-                strop_host::process::port()
+                strop_host::process::port(&strop_host::cap::mint_host_caps())
             }
             #[cfg(not(test))]
             {
@@ -98,8 +98,9 @@ impl<X: Send + 'static> Scheduler<X> {
         let lsp_host: Arc<dyn strop_lsp::port::LspHostPort> = {
             #[cfg(test)]
             {
-                crate::editor::test_support::git::provided_lsp_host()
-                    .unwrap_or_else(strop_host::lsp::host_port)
+                crate::editor::test_support::git::provided_lsp_host().unwrap_or_else(|| {
+                    strop_host::lsp::host_port(&strop_host::cap::mint_host_caps())
+                })
             }
             #[cfg(all(not(test), feature = "test-support"))]
             {

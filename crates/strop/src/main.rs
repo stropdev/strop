@@ -10,5 +10,8 @@ static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 #[tauten::startup]
 fn main() -> std::process::ExitCode {
-    strop_editor::run()
+    strop_editor::run(
+        std::env::args_os().skip(1).collect(),
+        &strop_editor::mint_host_caps(),
+    )
 }

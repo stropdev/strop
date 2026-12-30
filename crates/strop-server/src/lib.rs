@@ -9,10 +9,10 @@ pub mod config;
 pub mod ctl;
 mod frame_capture;
 mod frames;
-pub mod git;
 mod headless;
 pub mod host;
 mod lane;
+pub mod ports;
 pub mod recording;
 mod replay;
 mod session;
@@ -25,6 +25,7 @@ pub use replay::{run_full, write_script};
 pub use session::{Delivery, FrameDue, Idle, Session, Step, Turn, WaitError};
 pub use startup::{location, run_script, serve, serve_session, Startup, TerminalStartup};
 pub use strop_engine::keymap::compat_report;
+pub use strop_host::cap::{mint_host_caps, unix_seconds, HostCaps, ProcessEnv};
 pub use ui_stdio::{
     attach, connect_session, list, negotiate, probe, stop, AlreadyRunning, Bound, Listed, Probe,
     SessionDir, StopOutcome, Transport,

@@ -5,7 +5,7 @@ mod screen;
 mod theme_roles;
 
 use std::process::ExitCode;
-use strop_server::bench;
+use strop_server::bench::{self, Bench};
 
 /// The same allocator as `strop`: timings measured over another one would
 /// not describe the shipped binary (RFC 2026-11-28 D1).
@@ -16,6 +16,7 @@ const USAGE: &str = "usage: strop-dev bench [SCENARIO|all] | theme-roles NAME";
 
 #[tauten::startup]
 fn main() -> ExitCode {
+    let bench = Bench::mint();
     let mut arguments = std::env::args().skip(1);
     let result = match (
         arguments.next().as_deref(),
@@ -23,7 +24,7 @@ fn main() -> ExitCode {
         arguments.next(),
     ) {
         (Some("bench"), scenario, None) => {
-            bench::run::<screen::Screen>(scenario.as_deref().unwrap_or("all"))
+            bench::run::<screen::Screen>(&bench, scenario.as_deref().unwrap_or("all"))
                 .map_err(|error| error.to_string())
         }
         (Some("theme-roles"), Some(name), None) => theme_roles::print(&name),
@@ -33,9 +34,7 @@ fn main() -> ExitCode {
         Ok(()) => ExitCode::SUCCESS,
         // Smoke mode (`STROP_BENCH_SMOKE`, tests/bench_smoke.rs): the scenario ran and measured;
         // a budget is for the release qualification on a quiet machine, not for a shared runner.
-        Err(error)
-            if std::env::var_os("STROP_BENCH_SMOKE").is_some() && error.contains(" budget") =>
-        {
+        Err(error) if bench.smoke() && error.contains(" budget") => {
             eprintln!("strop-dev: {error} (ignored in smoke mode)");
             ExitCode::SUCCESS
         }

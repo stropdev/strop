@@ -42,21 +42,15 @@ impl ConnectionLeasePort for ConnectionLease {
 pub struct RemoteClient {
     registry: Arc<Registry>,
 }
-impl Default for RemoteClient {
-    fn default() -> Self {
-        Self::new()
-    }
-}
 impl RemoteClient {
     /// Control sockets live in `$XDG_RUNTIME_DIR/strop-ssh` when a socket
     /// path there fits `sun_path`, else in a per-user directory under the
     /// system temporary directory (`/tmp` when that is long too); the
     /// directory is created private and refused when it is not.
-    pub fn new() -> Self {
+    pub fn new(runtime_dir: Option<&std::path::Path>) -> Self {
         let user = format!("strop-ssh-{}", rustix::process::geteuid().as_raw());
-        let control = std::env::var_os("XDG_RUNTIME_DIR")
-            .filter(|dir| !dir.is_empty())
-            .map(|dir| std::path::PathBuf::from(dir).join("strop-ssh"))
+        let control = runtime_dir
+            .map(|dir| dir.join("strop-ssh"))
             .into_iter()
             .chain([
                 std::env::temp_dir().join(&user),

@@ -137,11 +137,11 @@ mod script_tests {
         let error = crate::headless::run_script(
             e,
             "keys :q!<cr>\nframe\nstate\n",
-            60,
-            10,
+            (60, 10),
             &mut out,
             None,
             None,
+            &strop_host::cap::mint_host_caps(),
         )
         .unwrap_err();
         assert!(error
@@ -154,8 +154,16 @@ mod script_tests {
         let e =
             crate::editor::Editor::new_in(strop_core::Buffer::from_text("x\n"), "/recorded".into());
         let mut out = Vec::new();
-        crate::headless::run_script(e, "keys :q!<cr>\nsettle\n", 60, 10, &mut out, None, None)
-            .unwrap();
+        crate::headless::run_script(
+            e,
+            "keys :q!<cr>\nsettle\n",
+            (60, 10),
+            &mut out,
+            None,
+            None,
+            &strop_host::cap::mint_host_caps(),
+        )
+        .unwrap();
     }
 
     #[test]
@@ -166,18 +174,15 @@ mod script_tests {
         std::fs::create_dir_all(&files).unwrap();
         let mut editor =
             crate::editor::Editor::new_in(strop_core::Buffer::from_text(""), cwd.clone());
-        editor.set_worker_runtime(strop_host::worker::runtime());
-        editor.set_process_port(strop_host::process::port());
-        editor.set_local_fs(strop_host::fs::local_fs_port());
-        editor.set_lsp_host(strop_host::lsp::host_port());
-        editor.set_trace_sink(strop_host::trace::global_events());
-        editor.set_tape_sink(strop_host::trace::global_sink());
+        let caps = strop_host::cap::mint_host_caps();
+        crate::ports::install(&mut editor, &caps);
+        editor.set_tape_sink(strop_host::trace::global_sink(&caps));
         editor.set_host_env(strop_engine::effect::HostEnv {
             home: Some(cwd.join("home")),
             data_home: Some(cwd.join("data")),
             ..Default::default()
         });
-        editor.set_remote_port(strop_remote::RemoteClient::new().into_port());
+        editor.set_remote_port(strop_remote::RemoteClient::new(None).into_port());
         let mut editor = super::driver::replace_buffer(editor, "replacement\n").unwrap();
         editor.feed_text(":cd ~<cr>");
         assert_eq!(editor.message(), "no home directory");

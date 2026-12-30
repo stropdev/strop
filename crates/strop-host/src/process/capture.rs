@@ -26,8 +26,9 @@ use super::OwnedProcess;
 use std::io::{self, Read, Write};
 use std::process::{ChildStdin, Command, ExitStatus, Stdio};
 use std::sync::mpsc::{channel, RecvTimeoutError};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use strop_core::worker::{CancelToken, Failure, FailureKind};
+use tauten::cap::MonotonicClock;
 
 const LIMIT: u64 = 64 * 1024;
 const DEADLINE: Duration = Duration::from_secs(30);
@@ -155,8 +156,12 @@ fn read_pipe(mut pipe: impl Read, head: u64, tail: u64) -> io::Result<Retained> 
 
 /// At most 64 KiB per pipe, 30 seconds, stdin from `/dev/null`. No
 /// terminal input/output is inherited.
-pub fn capture(command: &mut Command, token: &CancelToken) -> Result<CommandOutput, Failure> {
-    capture_with(command, token, &CapturePolicy::default()).map_err(|error| match error {
+pub fn capture(
+    command: &mut Command,
+    token: &CancelToken,
+    clock: MonotonicClock,
+) -> Result<CommandOutput, Failure> {
+    capture_with(command, token, &CapturePolicy::default(), clock).map_err(|error| match error {
         CaptureError::Spawn(message) => Failure::new(FailureKind::Spawn, message),
         CaptureError::Cancelled => {
             Failure::new(FailureKind::Unavailable, "configuration command cancelled")
@@ -180,6 +185,7 @@ pub fn capture_with(
     command: &mut Command,
     token: &CancelToken,
     policy: &CapturePolicy,
+    clock: MonotonicClock,
 ) -> Result<CommandOutput, CaptureError> {
     let failure =
         |kind: FailureKind, message: String| CaptureError::Failure(Failure::new(kind, message));
@@ -252,14 +258,14 @@ pub fn capture_with(
                 );
             })
             .map_err(|error| failure(FailureKind::ThreadStart, error.to_string()))?;
-        let deadline = Instant::now() + policy.deadline;
+        let deadline = clock.now() + policy.deadline;
         let mut stdout: Option<Retained> = None;
         let mut stderr: Option<Retained> = None;
         loop {
             if token.is_cancelled() {
                 return Err(CaptureError::Cancelled);
             }
-            if Instant::now() >= deadline {
+            if clock.now() >= deadline {
                 return Err(CaptureError::TimedOut(policy.deadline));
             }
             let exited = process.has_exited().map_err(CaptureError::Failure)?;
@@ -388,6 +394,7 @@ pub fn stream_with<E>(
     command: &mut Command,
     token: &CancelToken,
     policy: &StreamPolicy,
+    clock: MonotonicClock,
     mut consume: impl FnMut(&[u8]) -> Result<(), E>,
 ) -> Result<StreamOutput, StreamError<E>> {
     let failure =
@@ -442,14 +449,14 @@ pub fn stream_with<E>(
                 );
             })
             .map_err(|error| failure(FailureKind::ThreadStart, error.to_string()))?;
-        let deadline = Instant::now() + policy.deadline;
+        let deadline = clock.now() + policy.deadline;
         let mut stdout_done = false;
         let mut stderr: Option<Retained> = None;
         loop {
             if token.is_cancelled() {
                 return Err(StreamError::Cancelled);
             }
-            if Instant::now() >= deadline {
+            if clock.now() >= deadline {
                 return Err(StreamError::TimedOut(policy.deadline));
             }
             let exited = process.has_exited().map_err(StreamError::Failure)?;

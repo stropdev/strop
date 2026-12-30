@@ -13,11 +13,12 @@ pub(crate) use engine::{
 };
 
 pub(crate) fn install_host_ports() {
-    engine::provide(Arc::new(strop_host::git::LocalGit));
+    let caps = strop_host::cap::mint_host_caps();
+    engine::provide(Arc::new(strop_host::git::LocalGit::new(caps.clone())));
     engine::provide_runtime(strop_host::worker::runtime());
-    engine::provide_local_fs(strop_host::fs::local_fs_port());
-    engine::provide_lsp_host(strop_host::lsp::host_port());
-    engine::provide_picker_io(Arc::new(strop_host::picker::LocalPickerIo));
+    engine::provide_local_fs(strop_host::fs::local_fs_port(&caps));
+    engine::provide_lsp_host(strop_host::lsp::host_port(&caps));
+    engine::provide_picker_io(strop_host::picker::port(&caps));
 }
 
 /// See `test_support::git::fixture`.

@@ -23,20 +23,22 @@ pub use session_server::{
     attach, connect_session, list, probe, stop, AlreadyRunning, Bound, Listed, Probe, SessionDir,
     StopOutcome,
 };
-use std::{io, thread, time::Instant};
+use std::{io, thread};
 use strop_bridge::{
     frames::{Frames, Grid},
     Capability, CursorShape, CursorStyle, Focus, Server,
 };
+use strop_host::cap::HostCaps;
+use tauten::cap::MonotonicClock;
 pub use transport::{negotiate, Transport};
 use transport::{Reader, Writer};
 
 /// Serve one attached painted-grid client over `transport` until the editor
 /// quits or the pipe fails; then shut the session down either way.
-pub(crate) fn serve(mut editor: Editor, transport: Transport) -> io::Result<()> {
-    let clipboard = Clipboard::new();
+pub(crate) fn serve(mut editor: Editor, transport: Transport, caps: &HostCaps) -> io::Result<()> {
+    let clipboard = Clipboard::new(caps.clock);
     editor.set_clipboard_source(Box::new(clipboard.clone()));
-    let (mut session, requests) = Session::live(editor);
+    let (mut session, requests) = Session::live(editor, caps);
     let mut terminal = Terminal::new(TestBackend::new(80, 24))?;
     let agreed = transport.agreed().clone();
     let chunks = agreed.capabilities.contains(&Capability::ClipboardChunks);
@@ -44,10 +46,10 @@ pub(crate) fn serve(mut editor: Editor, transport: Transport) -> io::Result<()> 
         || agreed.capabilities.contains(&Capability::ClipboardRead);
     clipboard.reopen(chunks, can_read_clipboard)?;
     let mut copier = Copier::new(chunks);
-    let mut writer = Writer::start(transport.log())?;
+    let mut writer = Writer::start(transport.log(), caps.clock)?;
     let reader = Reader::start(transport, requests, clipboard.clone())?;
     let mut frames = Frames::default();
-    let mut host = GridHost::default();
+    let mut host = GridHost::new(caps.clock);
     let result = (|| -> io::Result<()> {
         host.update(session.host_outputs())?;
         while !host.quit {
@@ -70,17 +72,17 @@ pub(crate) fn serve(mut editor: Editor, transport: Transport) -> io::Result<()> 
                 terminal.backend_mut().resize(cols, rows);
                 host.repaint = true;
             }
-            if let Some(due) = session.frame_due(Instant::now()) {
+            if let Some(due) = session.frame_due(caps.clock.now()) {
                 let grid = paint(&mut session, &mut terminal, &host, &agreed)?;
                 frames.offer(grid, std::mem::take(&mut host.repaint));
-                session.painted(due, Instant::now());
+                session.painted(due, caps.clock.now());
             }
             frames.send_next(|frame| publish_frame(&mut writer, frame))?;
             copier.pump(&mut writer)?;
             writer.flush()?;
             // A copy still going out is one chunk per turn: no sleeping through it.
             if end == Step::Idle && !copier.busy() {
-                let idle = session.idle(Instant::now())?;
+                let idle = session.idle(caps.clock.now())?;
                 if let Some(woken) = idle.woken {
                     host.update(woken)?;
                     if host.quit {
@@ -113,8 +115,8 @@ fn final_bye(result: &io::Result<()>) -> strop_bridge::Bye {
 
 /// The two bridge loops share a frontend. Cursor and mouse state go into
 /// the next grid; a full repaint stays owed until that grid is offered.
-#[derive(Default)]
 struct GridHost {
+    clock: MonotonicClock,
     cursor: Option<CursorStyle>,
     mouse: bool,
     repaint: bool,
@@ -158,6 +160,18 @@ impl host::Frontend for GridHost {
 }
 
 impl GridHost {
+    fn new(clock: MonotonicClock) -> Self {
+        Self {
+            clock,
+            cursor: None,
+            mouse: false,
+            repaint: false,
+            detach: false,
+            quit: false,
+            copy: None,
+        }
+    }
+
     fn step(&mut self, outputs: host::HostOutputs) -> io::Result<Option<String>> {
         self.quit = host::apply(outputs, self)?;
         Ok(self.copy.take())
@@ -176,7 +190,7 @@ impl GridHost {
         mut link: Option<(&mut Writer, &mut Copier)>,
     ) -> io::Result<Step> {
         loop {
-            let Turn { step, host } = session.turn(Instant::now())?;
+            let Turn { step, host } = session.turn(self.clock.now())?;
             // Detached: consume the copy without saving it for a later client.
             if let (Some(text), Some((writer, copier))) = (self.step(host)?, link.as_mut()) {
                 if copier.publish(writer, text)? == Copy::TooLarge {

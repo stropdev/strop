@@ -8,7 +8,7 @@ use strop_engine::editor::{events::Request, Editor};
 #[test]
 fn a_single_turn_flushes_release_yank_and_capture_in_order() {
     let editor = Editor::new(Buffer::from_text("abc\n"));
-    let (mut session, input) = Session::live(editor);
+    let (mut session, input) = Session::live(editor, &strop_server::mint_host_caps());
     for key in notation::parse(":set mouse=<cr>\"+yy:set mouse=a<cr>") {
         input.send(Request::Input(Input::Key(key))).unwrap();
     }
@@ -16,7 +16,7 @@ fn a_single_turn_flushes_release_yank_and_capture_in_order() {
         captured: true,
         ..Default::default()
     };
-    let now = Instant::now();
+    let now = std::time::Instant::now();
     let mut out = present::output(Vec::new());
     let end = run_turn(&mut session, &mut out, &mut captured, || now).unwrap();
     assert_eq!(end, Step::Finished);
@@ -47,7 +47,7 @@ impl Write for Sink {
 fn a_tape_failure_ends_the_loop_with_that_error() {
     let editor = strop_engine::editor::test_support::remote::io_editor("abc\n");
     editor.tape().finish().unwrap();
-    let (mut session, _input) = Session::live(editor);
+    let (mut session, _input) = Session::live(editor, &strop_server::mint_host_caps());
     // a fixed viewport: the test has no terminal to ask for a size
     let sink = Sink::default();
     let mut terminal = ratatui::Terminal::with_options(
@@ -61,7 +61,14 @@ fn a_tape_failure_ends_the_loop_with_that_error() {
     effects
         .apply(terminal.backend_mut(), session.host_outputs())
         .unwrap();
-    let error = drive(&mut session, &mut terminal, &mut effects, None).unwrap_err();
+    let error = drive(
+        &mut session,
+        &mut terminal,
+        &mut effects,
+        None,
+        strop_server::mint_host_caps().clock,
+    )
+    .unwrap_err();
     assert_eq!(error.to_string(), "recording finished");
 }
 
@@ -71,7 +78,7 @@ fn a_tape_failure_ends_the_loop_with_that_error() {
 fn a_tape_failure_in_the_frame_step_is_the_error_of_the_paint() {
     let editor = strop_engine::editor::test_support::remote::io_editor("abc\n");
     editor.tape().finish().unwrap();
-    let (mut session, _input) = Session::live(editor);
+    let (mut session, _input) = Session::live(editor, &strop_server::mint_host_caps());
     let sink = Sink::default();
     let mut terminal = ratatui::Terminal::with_options(
         ratatui::backend::CrosstermBackend::new(sink.clone()),

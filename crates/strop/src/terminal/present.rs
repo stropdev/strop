@@ -174,8 +174,11 @@ mod tests {
     fn ctrl_l_clears_then_repaints_unchanged_text() {
         let writes = Writes::default();
         let mut terminal = terminal(&writes);
-        let mut session =
-            Session::scripted(Editor::new(Buffer::from_text("needle")), Delivery::Recorded);
+        let mut session = Session::scripted(
+            Editor::new(Buffer::from_text("needle")),
+            Delivery::Recorded,
+            &strop_server::mint_host_caps(),
+        );
         let mut effects = TerminalEffects::default();
         effects
             .apply(terminal.backend_mut(), session.host_outputs())
@@ -202,8 +205,11 @@ mod tests {
     fn a_changed_cursor_shape_is_sent_inside_the_update() {
         let writes = Writes::default();
         let mut terminal = terminal(&writes);
-        let mut session =
-            Session::scripted(Editor::new(Buffer::from_text("abc")), Delivery::Recorded);
+        let mut session = Session::scripted(
+            Editor::new(Buffer::from_text("abc")),
+            Delivery::Recorded,
+            &strop_server::mint_host_caps(),
+        );
         let mut effects = TerminalEffects::default();
         effects
             .apply(terminal.backend_mut(), session.host_outputs())

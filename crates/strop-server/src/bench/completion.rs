@@ -1,5 +1,6 @@
 //! Stage-separated observations over the real bounded event channel, engine
 //! reducer and TUI renderer. No external terminal/stdio transport is included.
+use super::Bench;
 use super::*;
 use crate::editor::events::Event;
 use serde_json::{json, Value};
@@ -11,8 +12,8 @@ struct Sample {
     frame_ms: f64,
 }
 
-fn key_sample(drive: &mut Drive, key: Key) -> io::Result<Sample> {
-    let queued = Instant::now();
+fn key_sample(bench: &Bench, drive: &mut Drive, key: Key) -> io::Result<Sample> {
+    let queued = bench.now();
     drive.sender.send(Request::key(key)).map_err(|error| {
         io::Error::other(format!("benchmark input queue refused its event: {error}"))
     })?;
@@ -21,15 +22,15 @@ fn key_sample(drive: &mut Drive, key: Key) -> io::Result<Sample> {
             io::Error::other(format!("benchmark input did not arrive: {error:?}"))
         })?;
         let input = matches!(event, Event::Request(Request::Input(_)));
-        let consumed = Instant::now();
+        let consumed = bench.now();
         let outputs = drive.session.apply_event(event)?;
-        let dispatched = Instant::now();
+        let dispatched = bench.now();
         drive.host.apply(outputs)?;
         if input {
             drive.drain()?;
-            let frame_started = Instant::now();
+            let frame_started = bench.now();
             drive.draw()?;
-            let painted = Instant::now();
+            let painted = bench.now();
             return Ok(Sample {
                 enqueue_to_consume_ms: (consumed - queued).as_secs_f64() * 1000.0,
                 consume_to_frame_ms: (painted - consumed).as_secs_f64() * 1000.0,
@@ -56,7 +57,13 @@ fn words_ready(editor: &Editor) -> bool {
     })
 }
 
-fn scenario(label: &str, text: String, automatic: bool, cold: bool) -> io::Result<Value> {
+fn scenario(
+    bench: &Bench,
+    label: &str,
+    text: String,
+    automatic: bool,
+    cold: bool,
+) -> io::Result<Value> {
     let bytes = text.len();
     let mut editor = Editor::new_in(
         Buffer::from_text(&text),
@@ -66,11 +73,11 @@ fn scenario(label: &str, text: String, automatic: bool, cold: bool) -> io::Resul
     let mut config = editor.config().clone();
     config.completion.auto_popup = automatic;
     editor.set_config(config);
-    let mut drive = Drive::new(editor, 120, 40)?;
+    let mut drive = Drive::new(bench, editor, 120, 40)?;
     drive.key(Key::Char('G'))?;
     drive.key(Key::Char('A'))?;
-    let first = Instant::now();
-    let _ = key_sample(&mut drive, Key::Char('e'))?;
+    let first = bench.now();
+    let _ = key_sample(bench, &mut drive, Key::Char('e'))?;
     if !automatic {
         drive.key(Key::CtrlSpace)?;
     }
@@ -82,10 +89,10 @@ fn scenario(label: &str, text: String, automatic: bool, cold: bool) -> io::Resul
     };
     let mut samples = Vec::with_capacity(128);
     for _ in 0..64 {
-        samples.push(key_sample(&mut drive, Key::Char('s'))?);
-        samples.push(key_sample(&mut drive, Key::Backspace)?);
+        samples.push(key_sample(bench, &mut drive, Key::Char('s'))?);
+        samples.push(key_sample(bench, &mut drive, Key::Backspace)?);
     }
-    let latest = Instant::now();
+    let latest = bench.now();
     drive.wait_until(SETTLE, words_ready)?;
     let latest_ready = latest.elapsed().as_secs_f64() * 1000.0;
     if !drive.editor_mut().completion_menu().is_some_and(|menu| {
@@ -97,11 +104,11 @@ fn scenario(label: &str, text: String, automatic: bool, cold: bool) -> io::Resul
     }
     let observed: Value = serde_json::from_str(&strop_engine::editor::state_json(drive.editor()))
         .map_err(io::Error::other)?;
-    let cancellation = key_sample(&mut drive, Key::CtrlE)?;
+    let cancellation = key_sample(bench, &mut drive, Key::CtrlE)?;
     if drive.editor_mut().completion_menu().is_some() {
         return Err(io::Error::other("dismissal retained completion authority"));
     }
-    let stopped = Instant::now();
+    let stopped = bench.now();
     let outputs = drive
         .session
         .apply(crate::editor::trace::drive::Action::Finish)?;
@@ -131,18 +138,20 @@ fn scenario(label: &str, text: String, automatic: bool, cold: bool) -> io::Resul
     }))
 }
 
-pub(super) fn run() -> io::Result<()> {
+pub(super) fn run(bench: &Bench) -> io::Result<()> {
     let small = "response result reusable return_value\nr\n";
     let cases = vec![
-        scenario("manual", small.into(), false, false)?,
-        scenario("automatic", small.into(), true, false)?,
+        scenario(bench, "manual", small.into(), false, false)?,
+        scenario(bench, "automatic", small.into(), true, false)?,
         scenario(
+            bench,
             "cold_16mib",
             format!("{}r\n", "response result padding\n".repeat(700_000)),
             true,
             true,
         )?,
         scenario(
+            bench,
             "line_1mib",
             format!("response result\n{}r\n", "padding ".repeat(131_072)),
             true,

@@ -5,16 +5,14 @@
 #[cfg(not(target_os = "linux"))]
 compile_error!("strop-fs supports Linux only; the release target is x86_64-unknown-linux-musl");
 pub mod batch;
-pub mod cap;
 mod context;
-mod environment;
 mod listing;
 mod observation;
 mod port;
 mod read;
 pub use context::{ExecutionContext, NamespaceView};
-pub use environment::Environment;
 pub use port::{local_fs_port, publish_state_with, HostLocalFs};
+pub use strop_core::fs::Environment;
 #[cfg(test)]
 mod adversarial;
 mod attributes;
