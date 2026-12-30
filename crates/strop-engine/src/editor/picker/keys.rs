@@ -2,7 +2,9 @@
 //! resolves against the live field state (insert, or the normal-mode
 //! field machine), never against the document behind the card.
 
-use super::{modes::Toggle, Editor, Kind, OpenDestination};
+use super::super::field::FieldReply;
+use super::{modes::Toggle, Editor, Kind, OpenDestination, PickerGlue};
+use crate::editor::registers::PasteDestination;
 use strop_core::frontend_input::{Key, KeyCode, KeyEvent};
 
 fn split_chord(letter: char) -> Option<OpenDestination> {
@@ -60,32 +62,14 @@ impl Editor {
         if !matches!(key, Key::Enter | Key::CtrlO) {
             glue.deferred = None;
         }
+        if suggestion_key(self, key) {
+            return;
+        }
+        let Some(glue) = &mut self.picker.active else {
+            return;
+        };
         let search = glue.picker.kind == Kind::Search;
         let replace = search && glue.picker.replacement_visible;
-        // the suggestion list owns accept/cancel while open (0051 R02)
-        if let Some(list) = glue.suggestions.as_mut() {
-            match key {
-                Key::Up => {
-                    list.selected = list.selected.saturating_sub(1);
-                    return;
-                }
-                Key::Down | Key::Tab => {
-                    list.selected = (list.selected + 1).min(list.items.len().saturating_sub(1));
-                    return;
-                }
-                Key::Enter => {
-                    self.accept_suggestion();
-                    return;
-                }
-                Key::Esc => {
-                    glue.suggestions = None;
-                    return;
-                }
-                _ => {
-                    glue.suggestions = None;
-                }
-            }
-        }
         match key {
             Key::CtrlSpace => {
                 self.open_suggestions();
@@ -96,84 +80,33 @@ impl Editor {
                 glue.field_keys.clear();
                 glue.picker.enter_normal();
             }
-            Key::CtrlC | Key::Esc => {
-                glue.field_keys.clear();
-                let origin = glue.search.as_ref().map(|context| context.origin.clone());
-                self.close_picker();
-                if let Some(origin) =
-                    origin.filter(|origin| self.world.docs.get(origin.document).is_some())
-                {
-                    self.jump_to(origin);
-                }
-            }
+            Key::CtrlC | Key::Esc => dismiss(self),
             Key::Enter => self.accept_current_picker(OpenDestination::Current),
             Key::Tab | Key::Backtab if matches!(glue.picker.kind, Kind::Files | Kind::Buffers) => {
                 self.toggle_files_buffers_scope();
             }
-            Key::Tab | Key::Backtab if replace => {
-                if glue.search.as_ref().is_some_and(|context| {
-                    context.scope.root.filesystem != strop_core::workspace::Filesystem::Local
-                }) {
-                    self.world.message =
-                        "SSH Search is read-only; With and Review are unavailable".into();
-                } else {
-                    glue.field_keys.clear();
-                    glue.picker.toggle_field();
-                }
-            }
+            Key::Tab | Key::Backtab if replace => switch_replace_field(self),
             // ctrl-o: the included hits become a collection (0097).
             Key::CtrlO => self.open_collection_from_picker(),
             Key::CtrlD if search => {
-                if glue.picker.toggle_file_excluded() {
-                    self.search_intent_changed();
-                } else {
-                    self.world.message = "no source match selected".into();
-                }
+                let toggled = glue.picker.toggle_file_excluded();
+                exclusion_toggled(self, toggled);
             }
             Key::CtrlX if search => {
-                if glue.picker.toggle_excluded() {
-                    self.search_intent_changed();
-                } else {
-                    self.world.message = "no source match selected".into();
-                }
+                let toggled = glue.picker.toggle_excluded();
+                exclusion_toggled(self, toggled);
             }
             Key::CtrlX if matches!(glue.picker.kind, Kind::Files | Kind::Buffers) => {
                 super::close::selected(self);
             }
             Key::CtrlD | Key::CtrlX | Key::CtrlZ => {}
-            Key::Backspace => {
-                if glue.picker.input_normal() {
-                    // vim: BS in normal mode is h — a pure motion, so
-                    // it never notifies the ranking seams
-                    let _ = glue
-                        .field_keys
-                        .feed(glue.picker.active_field(), Key::Char('h'));
-                } else if replace && glue.picker.field == strop_picker::Field::Replace {
-                    glue.picker.pop_replace_char();
-                    self.search_intent_changed();
-                } else {
-                    glue.picker.pop_char();
-                    self.picker_input_changed();
-                }
-            }
+            Key::Backspace => erase_before_caret(self, replace),
             Key::CtrlL => self.world.needs_repaint = true,
             Key::CtrlT if search => self.toggle_search_replacement(),
             Key::Alt(letter) => self.toggle_search_mode(letter),
             // readline's unix-line-discard: in a query field the field's
             // key wins over the pager's (0091 B12)
-            Key::CtrlU => {
-                let replace_field = replace && glue.picker.field == strop_picker::Field::Replace;
-                let field = glue.picker.active_field();
-                let caret = field.cursor();
-                if caret > 0 {
-                    field.delete_range(0, caret);
-                    if replace_field {
-                        self.search_intent_changed();
-                    } else {
-                        self.picker_input_changed();
-                    }
-                }
-            }
+            Key::CtrlU => erase_to_start(self, replace),
             Key::CtrlW | Key::CtrlT | Key::CtrlA => {}
             Key::CtrlF | Key::CtrlB | Key::CtrlV | Key::CtrlCaret | Key::CtrlQ | Key::CtrlS => {}
             Key::PageUp | Key::PageDown => {}
@@ -186,20 +119,7 @@ impl Editor {
             Key::Right => glue.picker.caret_right(),
             Key::Home => glue.picker.active_field().set_cursor(0),
             Key::End => glue.picker.active_field().set_cursor(usize::MAX),
-            Key::Delete => {
-                let replace_field = replace && glue.picker.field == strop_picker::Field::Replace;
-                let field = glue.picker.active_field();
-                let caret = field.cursor();
-                let Some(next) = field.text()[caret..].chars().next() else {
-                    return;
-                };
-                field.delete_range(caret, caret + next.len_utf8());
-                if replace_field {
-                    self.search_intent_changed();
-                } else {
-                    self.picker_input_changed();
-                }
-            }
+            Key::Delete => erase_at_caret(self, replace),
             // bare j/k walk the result list (a picker, not a buffer);
             // mid-composition they are grammar (dj, 3j as motions)
             Key::Char('j') if glue.picker.input_normal() && glue.field_keys.is_ground() => {
@@ -210,49 +130,9 @@ impl Editor {
             }
             Key::Char(_) | Key::CtrlR => {
                 if glue.picker.input_normal() || (key == Key::CtrlR || glue.field_keys.register) {
-                    // the field speaks the real vim grammar (0003 §2);
-                    // a completed edit notifies exactly once — the
-                    // revision diff replaces the old x/X whitelist, so
-                    // dw ranks like x and pure motions never rerank
-                    let replace_field =
-                        replace && glue.picker.field == strop_picker::Field::Replace;
-                    let before = glue.picker.active_field().revision();
-                    let reply = glue.field_keys.feed(glue.picker.active_field(), key);
-                    let write = glue.field_keys.take_write();
-                    if let Some(write) = write {
-                        self.store_field_write(write);
-                    }
-                    let Some(glue) = self.picker.active.as_mut() else {
-                        return;
-                    };
-                    match reply {
-                        super::super::field::FieldReply::Consumed => {
-                            if glue.picker.active_field().revision() != before {
-                                if replace_field {
-                                    self.search_intent_changed();
-                                } else {
-                                    self.picker_input_changed();
-                                }
-                            }
-                        }
-                        super::super::field::FieldReply::ReadRegister(name) => {
-                            self.paste_from(
-                                name,
-                                crate::editor::registers::PasteDestination::Picker,
-                            );
-                        }
-                        super::super::field::FieldReply::Refused(message) => {
-                            self.world.message = message
-                        }
-                    }
+                    field_grammar_key(self, key, replace);
                 } else if let Key::Char(c) = key {
-                    if replace && glue.picker.field == strop_picker::Field::Replace {
-                        glue.picker.push_replace_char(c);
-                        self.search_intent_changed();
-                    } else {
-                        glue.picker.push_char(c);
-                        self.picker_input_changed();
-                    }
+                    type_char(self, c, replace);
                 }
             }
         }
@@ -280,4 +160,166 @@ impl Editor {
             self.search_intent_changed();
         }
     }
+}
+
+/// The suggestion list owns accept/cancel while open (0051 R02). True when
+/// it took the key; any other key dismisses it and acts as usual.
+fn suggestion_key(editor: &mut Editor, key: Key) -> bool {
+    let Some(glue) = editor.picker.active.as_mut() else {
+        return false;
+    };
+    let Some(list) = glue.suggestions.as_mut() else {
+        return false;
+    };
+    match key {
+        Key::Up => list.selected = list.selected.saturating_sub(1),
+        Key::Down | Key::Tab => {
+            list.selected = (list.selected + 1).min(list.items.len().saturating_sub(1));
+        }
+        Key::Enter => editor.accept_suggestion(),
+        Key::Esc => glue.suggestions = None,
+        _ => {
+            glue.suggestions = None;
+            return false;
+        }
+    }
+    true
+}
+
+/// Close the picker; a search returns to where it started.
+fn dismiss(editor: &mut Editor) {
+    let Some(glue) = editor.picker.active.as_mut() else {
+        return;
+    };
+    glue.field_keys.clear();
+    let origin = glue.search.as_ref().map(|context| context.origin.clone());
+    editor.close_picker();
+    if let Some(origin) = origin.filter(|origin| editor.world.docs.get(origin.document).is_some()) {
+        editor.jump_to(origin);
+    }
+}
+
+fn switch_replace_field(editor: &mut Editor) {
+    let Some(glue) = editor.picker.active.as_mut() else {
+        return;
+    };
+    if glue.search.as_ref().is_some_and(|context| {
+        context.scope.root.filesystem != strop_core::workspace::Filesystem::Local
+    }) {
+        editor.world.message = "SSH Search is read-only; With and Review are unavailable".into();
+    } else {
+        glue.field_keys.clear();
+        glue.picker.toggle_field();
+    }
+}
+
+fn exclusion_toggled(editor: &mut Editor, toggled: bool) {
+    if toggled {
+        editor.search_intent_changed();
+    } else {
+        editor.world.message = "no source match selected".into();
+    }
+}
+
+fn in_replace_field(glue: &PickerGlue, replace: bool) -> bool {
+    replace && glue.picker.field == strop_picker::Field::Replace
+}
+
+/// A replacement edit changes the search intent; a query edit re-asks.
+fn field_edited(editor: &mut Editor, replace_field: bool) {
+    if replace_field {
+        editor.search_intent_changed();
+    } else {
+        editor.picker_input_changed();
+    }
+}
+
+fn erase_before_caret(editor: &mut Editor, replace: bool) {
+    let Some(glue) = editor.picker.active.as_mut() else {
+        return;
+    };
+    if glue.picker.input_normal() {
+        // vim: BS in normal mode is h — a pure motion, so it never
+        // notifies the ranking seams
+        let _ = glue
+            .field_keys
+            .feed(glue.picker.active_field(), Key::Char('h'));
+        return;
+    }
+    let replace_field = in_replace_field(glue, replace);
+    if replace_field {
+        glue.picker.pop_replace_char();
+    } else {
+        glue.picker.pop_char();
+    }
+    field_edited(editor, replace_field);
+}
+
+fn erase_to_start(editor: &mut Editor, replace: bool) {
+    let Some(glue) = editor.picker.active.as_mut() else {
+        return;
+    };
+    let replace_field = in_replace_field(glue, replace);
+    let field = glue.picker.active_field();
+    let caret = field.cursor();
+    if caret > 0 {
+        field.delete_range(0, caret);
+        field_edited(editor, replace_field);
+    }
+}
+
+fn erase_at_caret(editor: &mut Editor, replace: bool) {
+    let Some(glue) = editor.picker.active.as_mut() else {
+        return;
+    };
+    let replace_field = in_replace_field(glue, replace);
+    let field = glue.picker.active_field();
+    let caret = field.cursor();
+    let Some(next) = field.text()[caret..].chars().next() else {
+        return;
+    };
+    field.delete_range(caret, caret + next.len_utf8());
+    field_edited(editor, replace_field);
+}
+
+/// The field speaks the real vim grammar (0003 §2); a completed edit
+/// notifies exactly once — the revision diff replaces the old x/X
+/// whitelist, so dw ranks like x and pure motions never rerank.
+fn field_grammar_key(editor: &mut Editor, key: Key, replace: bool) {
+    let Some(glue) = editor.picker.active.as_mut() else {
+        return;
+    };
+    let replace_field = in_replace_field(glue, replace);
+    let before = glue.picker.active_field().revision();
+    let reply = glue.field_keys.feed(glue.picker.active_field(), key);
+    if let Some(write) = glue.field_keys.take_write() {
+        editor.store_field_write(write);
+    }
+    let Some(glue) = editor.picker.active.as_mut() else {
+        return;
+    };
+    match reply {
+        FieldReply::Consumed => {
+            if glue.picker.active_field().revision() != before {
+                field_edited(editor, replace_field);
+            }
+        }
+        FieldReply::ReadRegister(name) => {
+            editor.paste_from(name, PasteDestination::Picker);
+        }
+        FieldReply::Refused(message) => editor.world.message = message,
+    }
+}
+
+fn type_char(editor: &mut Editor, c: char, replace: bool) {
+    let Some(glue) = editor.picker.active.as_mut() else {
+        return;
+    };
+    let replace_field = in_replace_field(glue, replace);
+    if replace_field {
+        glue.picker.push_replace_char(c);
+    } else {
+        glue.picker.push_char(c);
+    }
+    field_edited(editor, replace_field);
 }
