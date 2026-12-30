@@ -121,7 +121,8 @@ fn query(e: &mut Editor, input: &str) -> Vec<String> {
         .as_mut()
         .unwrap()
         .picker
-        .input
+        .inputs
+        .search
         .set_text(input);
     e.picker_input_changed();
     e.wait_picker();
@@ -221,7 +222,8 @@ fn a_key_a_list_does_not_take_is_an_error_and_the_list_stays() {
             .as_mut()
             .unwrap()
             .picker
-            .input
+            .inputs
+            .search
             .set_text(&input);
         e.picker_input_changed();
         e.wait_picker();

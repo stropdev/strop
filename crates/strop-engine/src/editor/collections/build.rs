@@ -211,7 +211,7 @@ impl Editor {
             };
             return;
         }
-        let title = label(kind, glue.picker.input.text());
+        let title = label(kind, glue.picker.inputs.search.text());
         let owner = glue.id.0;
         self.close_picker();
         self.start_collection_build(title, hits, owner, picked);

@@ -74,6 +74,26 @@ impl<'de> serde::Deserialize<'de> for Ranking {
     }
 }
 
+/// What the ranking pass is asked to do beyond the typed text. A query
+/// evaluation replaces all of it.
+#[derive(Debug, Clone, Default)]
+pub struct RankSpec {
+    /// The ranking needle when it differs from the raw input (0051:
+    /// qualifiers never fuzzy-match paths — only the free text ranks).
+    pub needle_override: Option<String>,
+    pub mode: MatchMode,
+    /// The query whose filters the ranking pass applies to each row
+    /// (0109 §3.2d); None when the source already applied them.
+    pub filter: Option<Arc<crate::query::SearchQuery>>,
+}
+
+impl RankSpec {
+    /// The text that ranks when the field reads `typed`.
+    pub fn needle<'a>(&'a self, typed: &'a str) -> &'a str {
+        self.needle_override.as_deref().unwrap_or(typed)
+    }
+}
+
 #[derive(Debug, Clone)]
 pub enum MatchMode {
     Fuzzy(crate::query::CaseMode),

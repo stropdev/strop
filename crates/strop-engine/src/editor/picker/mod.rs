@@ -144,14 +144,14 @@ impl PickerGlue {
 
     pub(crate) fn replacing(&self) -> bool {
         self.picker.kind == Kind::Search
-            && self.picker.replacement_visible
-            && self.picker.field == strop_picker::Field::Replace
+            && self.picker.inputs.replacement_visible
+            && self.picker.inputs.focus == strop_picker::Field::Replace
     }
 
     pub(crate) fn search_all_files(&self) -> bool {
         self.picker.kind == Kind::Buffers
             && self.picker.current().is_none()
-            && !self.picker.input.text().is_empty()
+            && !self.picker.inputs.search.text().is_empty()
             && self.picker.error.is_none()
             && !self.field_query.diagnosed()
             && !self.ranker.pending()
@@ -214,8 +214,11 @@ impl PickerGlue {
     /// A missing target is not a literal replacement. An empty With keeps
     /// the evidence intact until Enter opens the deletion review.
     pub(crate) fn search_replacer(&self) -> Option<strop_picker::Replacer> {
-        let with = self.picker.replace_input.text();
-        if !self.picker.replacement_visible || with.is_empty() || self.field_query.diagnosed() {
+        let with = self.picker.inputs.replace.text();
+        if !self.picker.inputs.replacement_visible
+            || with.is_empty()
+            || self.field_query.diagnosed()
+        {
             return None;
         }
         let target = self.field_query.single_target()?;
@@ -456,10 +459,10 @@ impl Editor {
             return;
         }
         if glue.search_all_files() {
-            let query = glue.picker.input.text().to_owned();
+            let query = glue.picker.inputs.search.text().to_owned();
             self.open_picker(strop_picker::Listing::Files);
             if let Some(glue) = self.picker.active.as_mut() {
-                glue.picker.input.set_text(query);
+                glue.picker.inputs.search.set_text(query);
                 self.picker_input_changed();
             }
             return;

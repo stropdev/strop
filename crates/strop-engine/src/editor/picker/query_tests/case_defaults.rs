@@ -20,7 +20,8 @@ fn file_queries_are_smart_case_by_default_with_overrides() {
             .as_mut()
             .unwrap()
             .picker
-            .input
+            .inputs
+            .search
             .set_text(needle);
         editor.picker_input_changed();
         editor.wait_picker();
@@ -33,7 +34,8 @@ fn file_queries_are_smart_case_by_default_with_overrides() {
         .as_mut()
         .unwrap()
         .picker
-        .input
+        .inputs
+        .search
         .set_text("case:sensitive MIXEDCASE");
     editor.picker_input_changed();
     editor.wait_picker();

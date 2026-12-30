@@ -102,7 +102,7 @@ impl Editor {
                 "cursor":cursor,"documents":documents,"panes":self.world.windows.panes,"layout":self.world.windows.tabs.layout,"active_pane":self.world.windows.active_pane,"tabs":self.world.windows.tabs,
                 "view_rows":self.world.view_rows,"message":Some(self.world.message.as_str()),"should_quit":self.world.should_quit,
                 "picker":self.picker.active.as_ref().map(|glue|json!({"id":glue.id.0.get(),
-                    "request":glue.active.as_ref().map(|ticket|ticket.request.get()),"query":Some(glue.picker.input.text()),
+                    "request":glue.active.as_ref().map(|ticket|ticket.request.get()),"query":Some(glue.picker.inputs.search.text()),
                     "items":glue.picker.items.len(),"streaming":glue.picker.streaming})),
                 "config":self.world.config,
                 "completion":self.completion_snapshot(capture_content),

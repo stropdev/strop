@@ -415,7 +415,8 @@ fn workspace_symbols_wire_probe_never_carries_qualifiers() {
         .as_mut()
         .unwrap()
         .picker
-        .input
+        .inputs
+        .search
         .set_text("kind:function");
     editor.picker_input_changed();
     assert_eq!(probes(), vec!["wrap", ""], "{:?}", probes());
@@ -479,7 +480,15 @@ fn workspace_symbols_field_edits_notify_exactly_once_per_completed_command() {
     editor.feed_text("dd");
     assert_eq!(probes().len(), 4, "dd notifies once");
     assert_eq!(
-        editor.picker.active.as_ref().unwrap().picker.input.text(),
+        editor
+            .picker
+            .active
+            .as_ref()
+            .unwrap()
+            .picker
+            .inputs
+            .search
+            .text(),
         ""
     );
 }

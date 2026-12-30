@@ -174,9 +174,9 @@ impl Editor {
         // edits must not clear results while the needle is unchanged)
         let effective = glue
             .picker
-            .rank_query
-            .clone()
-            .unwrap_or_else(|| glue.picker.input.text().to_string());
+            .rank
+            .needle(glue.picker.inputs.search.text())
+            .to_string();
         if glue.ranker.ranked_query() != Some(effective.as_str()) {
             glue.picker.clear_results();
         }
@@ -264,9 +264,9 @@ impl Editor {
                         // may differ from the raw input)
                         let effective = glue
                             .picker
-                            .rank_query
-                            .clone()
-                            .unwrap_or_else(|| glue.picker.input.text().to_string());
+                            .rank
+                            .needle(glue.picker.inputs.search.text())
+                            .to_string();
                         if completion.ticket.key.query != effective
                             || !glue.picker.install_ranking(ranking)
                         {

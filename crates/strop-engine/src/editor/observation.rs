@@ -49,7 +49,7 @@ pub(super) fn build(editor: &Editor, with_text: bool) -> Observation {
             .picker
             .active
             .as_ref()
-            .map(|glue| glue.picker.input.text().to_string()),
+            .map(|glue| glue.picker.inputs.search.text().to_string()),
         picker_items: editor
             .picker
             .active

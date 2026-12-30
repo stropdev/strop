@@ -384,7 +384,15 @@ mod tests {
         picker.open_picker(strop_picker::Listing::Files);
         send_shifted(&mut picker, 'g');
         assert_eq!(
-            picker.picker.active.as_ref().unwrap().picker.input.text(),
+            picker
+                .picker
+                .active
+                .as_ref()
+                .unwrap()
+                .picker
+                .inputs
+                .search
+                .text(),
             "G"
         );
 

@@ -104,7 +104,7 @@ pub fn chip(editor: &Editor) -> Chip {
     let (label, tone) = if let Some(glue) = editor.picker() {
         (
             picker_label(glue.picker.kind),
-            typing(glue.picker.input_normal()),
+            typing(glue.picker.inputs.normal()),
         )
     } else if let Some(sigil) = editor.cmdline_sigil() {
         if sigil == ':' && editor.cmdline_is_filter() {

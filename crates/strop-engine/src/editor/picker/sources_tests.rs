@@ -533,7 +533,15 @@ mod rank_tickets {
     fn a_late_completed_for_a_superseded_request_installs_nothing() {
         let mut editor = editor_of(strop_picker::Listing::Buffers);
         let before = shown(&editor);
-        editor.picker.active.as_mut().unwrap().picker.push_char('9');
+        editor
+            .picker
+            .active
+            .as_mut()
+            .unwrap()
+            .picker
+            .inputs
+            .search
+            .insert_char('9');
         editor.request_picker_ranking();
         let a = editor
             .picker
@@ -570,7 +578,15 @@ mod rank_tickets {
         };
         // the reducer moved on: B is what it waits for now
         editor.picker.active.as_mut().unwrap().ranker.abandon();
-        editor.picker.active.as_mut().unwrap().picker.push_char('8');
+        editor
+            .picker
+            .active
+            .as_mut()
+            .unwrap()
+            .picker
+            .inputs
+            .search
+            .insert_char('8');
         editor.request_picker_ranking();
         let b = editor
             .picker

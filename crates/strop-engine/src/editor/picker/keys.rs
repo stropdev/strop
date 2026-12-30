@@ -69,16 +69,16 @@ impl Editor {
             return;
         };
         let search = glue.picker.kind == Kind::Search;
-        let replace = search && glue.picker.replacement_visible;
+        let replace = search && glue.picker.inputs.replacement_visible;
         match key {
             Key::CtrlSpace => {
                 self.open_suggestions();
             }
             // V2-02 (#1190): Alt-N enters modal normal-mode query editing,
             // while single Esc closes the picker immediately.
-            Key::Alt('n') if !glue.picker.input_normal() => {
+            Key::Alt('n') if !glue.picker.inputs.normal() => {
                 glue.field_keys.clear();
-                glue.picker.enter_normal();
+                glue.picker.inputs.enter_normal();
             }
             Key::CtrlC | Key::Esc => dismiss(self),
             Key::Enter => self.accept_current_picker(OpenDestination::Current),
@@ -115,21 +115,21 @@ impl Editor {
             Key::Down | Key::CtrlN => glue.picker.move_by(1),
             Key::Tab => glue.picker.move_by(1),
             Key::Backtab => glue.picker.move_by(-1),
-            Key::Left => glue.picker.caret_left(),
-            Key::Right => glue.picker.caret_right(),
-            Key::Home => glue.picker.active_field().set_cursor(0),
-            Key::End => glue.picker.active_field().set_cursor(usize::MAX),
+            Key::Left => glue.picker.inputs.focused_mut().move_left(),
+            Key::Right => glue.picker.inputs.focused_mut().move_right(),
+            Key::Home => glue.picker.inputs.focused_mut().set_cursor(0),
+            Key::End => glue.picker.inputs.focused_mut().set_cursor(usize::MAX),
             Key::Delete => erase_at_caret(self, replace),
             // bare j/k walk the result list (a picker, not a buffer);
             // mid-composition they are grammar (dj, 3j as motions)
-            Key::Char('j') if glue.picker.input_normal() && glue.field_keys.is_ground() => {
+            Key::Char('j') if glue.picker.inputs.normal() && glue.field_keys.is_ground() => {
                 glue.picker.move_by(1)
             }
-            Key::Char('k') if glue.picker.input_normal() && glue.field_keys.is_ground() => {
+            Key::Char('k') if glue.picker.inputs.normal() && glue.field_keys.is_ground() => {
                 glue.picker.move_by(-1)
             }
             Key::Char(_) | Key::CtrlR => {
-                if glue.picker.input_normal() || (key == Key::CtrlR || glue.field_keys.register) {
+                if glue.picker.inputs.normal() || (key == Key::CtrlR || glue.field_keys.register) {
                     field_grammar_key(self, key, replace);
                 } else if let Key::Char(c) = key {
                     type_char(self, c, replace);
@@ -154,7 +154,7 @@ impl Editor {
             self.world.message = "picker input cannot contain a newline".into();
             return;
         }
-        if glue.picker.paste(text) {
+        if glue.picker.inputs.paste(text) {
             self.picker_input_changed();
         } else {
             self.search_intent_changed();
@@ -209,7 +209,7 @@ fn switch_replace_field(editor: &mut Editor) {
         editor.world.message = "SSH Search is read-only; With and Review are unavailable".into();
     } else {
         glue.field_keys.clear();
-        glue.picker.toggle_field();
+        glue.picker.inputs.toggle_focus();
     }
 }
 
@@ -222,7 +222,7 @@ fn exclusion_toggled(editor: &mut Editor, toggled: bool) {
 }
 
 fn in_replace_field(glue: &PickerGlue, replace: bool) -> bool {
-    replace && glue.picker.field == strop_picker::Field::Replace
+    replace && glue.picker.inputs.focus == strop_picker::Field::Replace
 }
 
 /// A replacement edit changes the search intent; a query edit re-asks.
@@ -238,19 +238,19 @@ fn erase_before_caret(editor: &mut Editor, replace: bool) {
     let Some(glue) = editor.picker.active.as_mut() else {
         return;
     };
-    if glue.picker.input_normal() {
+    if glue.picker.inputs.normal() {
         // vim: BS in normal mode is h — a pure motion, so it never
         // notifies the ranking seams
         let _ = glue
             .field_keys
-            .feed(glue.picker.active_field(), Key::Char('h'));
+            .feed(glue.picker.inputs.focused_mut(), Key::Char('h'));
         return;
     }
     let replace_field = in_replace_field(glue, replace);
     if replace_field {
-        glue.picker.pop_replace_char();
+        glue.picker.inputs.replace.backspace();
     } else {
-        glue.picker.pop_char();
+        glue.picker.inputs.search.backspace();
     }
     field_edited(editor, replace_field);
 }
@@ -260,7 +260,7 @@ fn erase_to_start(editor: &mut Editor, replace: bool) {
         return;
     };
     let replace_field = in_replace_field(glue, replace);
-    let field = glue.picker.active_field();
+    let field = glue.picker.inputs.focused_mut();
     let caret = field.cursor();
     if caret > 0 {
         field.delete_range(0, caret);
@@ -273,7 +273,7 @@ fn erase_at_caret(editor: &mut Editor, replace: bool) {
         return;
     };
     let replace_field = in_replace_field(glue, replace);
-    let field = glue.picker.active_field();
+    let field = glue.picker.inputs.focused_mut();
     let caret = field.cursor();
     let Some(next) = field.text()[caret..].chars().next() else {
         return;
@@ -290,8 +290,8 @@ fn field_grammar_key(editor: &mut Editor, key: Key, replace: bool) {
         return;
     };
     let replace_field = in_replace_field(glue, replace);
-    let before = glue.picker.active_field().revision();
-    let reply = glue.field_keys.feed(glue.picker.active_field(), key);
+    let before = glue.picker.inputs.focused_mut().revision();
+    let reply = glue.field_keys.feed(glue.picker.inputs.focused_mut(), key);
     if let Some(write) = glue.field_keys.take_write() {
         editor.store_field_write(write);
     }
@@ -300,7 +300,7 @@ fn field_grammar_key(editor: &mut Editor, key: Key, replace: bool) {
     };
     match reply {
         FieldReply::Consumed => {
-            if glue.picker.active_field().revision() != before {
+            if glue.picker.inputs.focused_mut().revision() != before {
                 field_edited(editor, replace_field);
             }
         }
@@ -317,9 +317,9 @@ fn type_char(editor: &mut Editor, c: char, replace: bool) {
     };
     let replace_field = in_replace_field(glue, replace);
     if replace_field {
-        glue.picker.push_replace_char(c);
+        glue.picker.inputs.replace.insert_char(c);
     } else {
-        glue.picker.push_char(c);
+        glue.picker.inputs.search.insert_char(c);
     }
     field_edited(editor, replace_field);
 }

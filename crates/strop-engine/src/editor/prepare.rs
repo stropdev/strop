@@ -454,8 +454,8 @@ impl Editor {
                 (
                     glue.id,
                     glue.picker.kind.title(),
-                    glue.picker.replacement_visible,
-                    glue.picker.input.text().is_empty(),
+                    glue.picker.inputs.replacement_visible,
+                    glue.picker.inputs.search.text().is_empty(),
                     glue.picker.selected,
                     glue.picker.items.len(),
                     glue.picker.items.revision(),

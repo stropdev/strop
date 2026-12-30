@@ -312,7 +312,15 @@ fn ctrl_u_clears_the_query_back_to_the_start() {
     editor.feed(Key::CtrlU);
     editor.wait_picker();
     assert_eq!(
-        editor.picker.active.as_ref().unwrap().picker.input.text(),
+        editor
+            .picker
+            .active
+            .as_ref()
+            .unwrap()
+            .picker
+            .inputs
+            .search
+            .text(),
         ""
     );
     assert_eq!(
@@ -326,7 +334,15 @@ fn ctrl_u_clears_the_query_back_to_the_start() {
     editor.feed(Key::Left);
     editor.feed(Key::CtrlU);
     assert_eq!(
-        editor.picker.active.as_ref().unwrap().picker.input.text(),
+        editor
+            .picker
+            .active
+            .as_ref()
+            .unwrap()
+            .picker
+            .inputs
+            .search
+            .text(),
         "ha"
     );
 }
@@ -501,7 +517,15 @@ fn search_toggles_change_what_matches_and_name_themselves() {
     );
     // the query text is the user's: no toggle rewrites the field
     assert_eq!(
-        editor.picker.active.as_ref().unwrap().picker.input.text(),
+        editor
+            .picker
+            .active
+            .as_ref()
+            .unwrap()
+            .picker
+            .inputs
+            .search
+            .text(),
         "fo+"
     );
     editor.handle_frontend_input(alt('r'));
@@ -585,11 +609,11 @@ fn tab_toggles_between_files_and_buffers_preserving_query() {
     editor.wait_picker();
     let glue = editor.picker.active.as_ref().unwrap();
     assert_eq!(glue.picker.kind, strop_picker::Kind::Buffers);
-    assert_eq!(glue.picker.input.text(), "main");
+    assert_eq!(glue.picker.inputs.search.text(), "main");
     assert_eq!(rows(&editor), ["src/main.rs"]);
     editor.feed(Key::Backtab);
     editor.wait_picker();
     let glue = editor.picker.active.as_ref().unwrap();
     assert_eq!(glue.picker.kind, strop_picker::Kind::Files);
-    assert_eq!(glue.picker.input.text(), "main");
+    assert_eq!(glue.picker.inputs.search.text(), "main");
 }

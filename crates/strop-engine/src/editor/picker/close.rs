@@ -100,7 +100,7 @@ pub(super) fn selected(editor: &mut Editor) {
         return;
     };
     let mut fresh = Picker::new(kind, Vec::new(), false);
-    fresh.input = std::mem::take(&mut glue.picker.input);
+    fresh.inputs.search = std::mem::take(&mut glue.picker.inputs.search);
     if kind == Kind::Buffers {
         editor.populate_open(&mut fresh, &editor.current_workspace_root());
     }

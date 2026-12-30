@@ -200,13 +200,22 @@ fn recorded_picker_field_dw_replays() {
         .as_ref()
         .unwrap()
         .picker
-        .input
+        .inputs
+        .search
         .text()
         .to_string();
     assert_eq!(live, "two");
     let replayed = replay_fixture(&editor);
     assert_eq!(
-        replayed.picker.active.as_ref().unwrap().picker.input.text(),
+        replayed
+            .picker
+            .active
+            .as_ref()
+            .unwrap()
+            .picker
+            .inputs
+            .search
+            .text(),
         live,
         "the recorded field dw round-trips through replay"
     );

@@ -29,7 +29,7 @@ pub(super) fn picker_view(editor: &Editor) -> Option<PickerView<'_>> {
         prepared,
         replacer: glue.search_replacer(),
         review_deletion: glue.replacing()
-            && glue.picker.replace_input.text().is_empty()
+            && glue.picker.inputs.replace.text().is_empty()
             && glue.review_count().is_some(),
         cwd: editor.cwd(),
         tab_widths: editor.tab_widths(),

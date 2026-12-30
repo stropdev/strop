@@ -140,7 +140,7 @@ impl Editor {
         let scope = context.scope.clone();
         let catalog = glue.picker.items.clone();
         let workset = glue.picker.workset_snapshot();
-        let replacement: Arc<str> = glue.picker.replace_input.text().into();
+        let replacement: Arc<str> = glue.picker.inputs.replace.text().into();
         let snapshots: Vec<_> = self
             .world
             .docs

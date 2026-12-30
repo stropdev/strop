@@ -340,7 +340,7 @@ fn replace_row(editor: &Editor, glue: &PickerGlue) -> KeyRow {
     let p = &glue.picker;
     let needs_term = glue.field_query.single_target().is_none()
         && !glue.field_query.diagnosed()
-        && !p.input.text().is_empty();
+        && !p.inputs.search.text().is_empty();
     let mut hints = Vec::new();
     if let Some(count) = glue.review_count() {
         hints.push(KeyHint {
@@ -375,7 +375,7 @@ fn enter_hint(glue: &PickerGlue) -> Option<KeyHint> {
     let (enter, accepts) = match p.kind {
         Kind::RemoteAddress => (
             "connect",
-            p.error.is_none() && !p.input.text().trim().is_empty(),
+            p.error.is_none() && !p.inputs.search.text().trim().is_empty(),
         ),
         Kind::RemoteHosts => {
             let connects = p.current().is_some_and(|item| {
@@ -403,10 +403,10 @@ fn enter_hint(glue: &PickerGlue) -> Option<KeyHint> {
 
 fn search_hints(editor: &Editor, p: &Picker, hints: &mut Vec<KeyHint>) {
     if !read_only_search(editor) {
-        if p.replacement_visible {
+        if p.inputs.replacement_visible {
             hints.push(hint("tab", "field", 1));
         }
-        let toggle = if p.replacement_visible {
+        let toggle = if p.inputs.replacement_visible {
             "hide replace"
         } else {
             "replace"
@@ -423,7 +423,7 @@ fn search_hints(editor: &Editor, p: &Picker, hints: &mut Vec<KeyHint>) {
 
 /// A one-line query field in insert mode can take the yank register.
 fn offers_paste_yank(editor: &Editor, glue: &PickerGlue) -> bool {
-    !glue.picker.input_normal()
+    !glue.picker.inputs.normal()
         && !glue.field_keys.register
         && matches!(
             glue.picker.kind,
@@ -441,12 +441,18 @@ fn offers_paste_yank(editor: &Editor, glue: &PickerGlue) -> bool {
 fn offers_filters(glue: &PickerGlue) -> bool {
     let p = &glue.picker;
     let schema = p.kind.schema();
-    !p.input_normal()
+    !p.inputs.normal()
         && !schema.is_plain()
-        && p.field == Field::Search
+        && p.inputs.focus == Field::Search
         && glue.field_query.parsed().map_or_else(
-            || p.input.text().is_empty(),
-            |query| strop_picker::query::suggest::has_suggestions(query, p.input.cursor(), schema),
+            || p.inputs.search.text().is_empty(),
+            |query| {
+                strop_picker::query::suggest::has_suggestions(
+                    query,
+                    p.inputs.search.cursor(),
+                    schema,
+                )
+            },
         )
 }
 
@@ -630,7 +636,7 @@ mod tests {
         e.feed(Key::CtrlR);
         e.feed(Key::Char('"'));
         e.wait_picker();
-        assert_eq!(e.picker().unwrap().picker.input.text(), "one");
+        assert_eq!(e.picker().unwrap().picker.inputs.search.text(), "one");
         assert!(!hints(&e, "FILES").contains(&("ctrl-space", "filters".into())));
         e.feed(Key::Home);
         assert!(hints(&e, "FILES").contains(&("ctrl-space", "filters".into())));
@@ -643,9 +649,16 @@ mod tests {
         e.open_picker(strop_picker::Listing::Files);
         e.feed(Key::CtrlSpace);
         e.feed(Key::Enter);
-        assert!(e.picker().unwrap().picker.input.text().ends_with(':'));
+        assert!(e
+            .picker()
+            .unwrap()
+            .picker
+            .inputs
+            .search
+            .text()
+            .ends_with(':'));
         e.feed(Key::Alt('n'));
-        assert!(e.picker().unwrap().picker.input_normal());
+        assert!(e.picker().unwrap().picker.inputs.normal());
         assert_eq!(hints(&e, "FILES").last(), Some(&("esc", "close".into())));
         e.feed(Key::Esc);
         assert!(!e.picker_open());

@@ -191,9 +191,9 @@ impl Editor {
                 .is_some_and(|context| context.scope == scope)
         }) {
             if replacement {
-                glue.picker.replacement_visible = true;
-                if !glue.picker.input.text().is_empty() {
-                    glue.picker.field = strop_picker::Field::Replace;
+                glue.picker.inputs.replacement_visible = true;
+                if !glue.picker.inputs.search.text().is_empty() {
+                    glue.picker.inputs.focus = strop_picker::Field::Replace;
                 }
                 glue.suggestions = None;
                 glue.deferred = None;
@@ -232,8 +232,8 @@ impl Editor {
             }
         };
         if replacement {
-            glue.picker.replacement_visible = true;
-            glue.picker.field = if glue.picker.input.text().is_empty() {
+            glue.picker.inputs.replacement_visible = true;
+            glue.picker.inputs.focus = if glue.picker.inputs.search.text().is_empty() {
                 strop_picker::Field::Search
             } else {
                 strop_picker::Field::Replace

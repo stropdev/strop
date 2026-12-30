@@ -12,6 +12,8 @@ pub use rank::{FilterRequest, Ranking, RankingEvent, RankingWorker, Row};
 mod evidence;
 pub mod io;
 pub use evidence::{ProjectFacts, SymbolEvidence};
+mod inputs;
+pub use inputs::Inputs;
 mod jumps;
 pub use jumps::JumpRow;
 mod line_edit;
@@ -265,11 +267,7 @@ impl std::ops::Deref for Rows {
 /// installs a checked ranking and renders only its visible rows.
 pub struct Picker {
     pub kind: Kind,
-    pub input: LineEdit,
-    /// Replacement is a presentation/edit-intent facet, not another dataset.
-    pub replace_input: LineEdit,
-    pub replacement_visible: bool,
-    pub field: Field,
+    pub inputs: Inputs,
     workset: workset::Workset,
     pub items: Catalog,
     pub rows: Rows,
@@ -305,13 +303,7 @@ pub struct Picker {
     /// append re-seats them at the catalog end so late source rows never
     /// bury them, and clearing results preserves them.
     pinned: Vec<Item>,
-    /// The ranking needle when it differs from the raw input (0051:
-    /// qualifiers never fuzzy-match paths — only the free text ranks).
-    pub rank_query: Option<String>,
-    pub rank_mode: rank::MatchMode,
-    /// The query whose filters the ranking pass applies to each row
-    /// (0109 §3.2d); None when the source already applied them.
-    pub filter: Option<std::sync::Arc<query::SearchQuery>>,
+    pub rank: rank::RankSpec,
     /// What the user reached for lately, best first (0093 §3.4): open
     /// buffers, then frecent files. It orders the empty query and nudges
     /// equal matches; it never admits a row the query rejects.
@@ -324,10 +316,7 @@ impl Picker {
     pub fn new(kind: Kind, items: Vec<Item>, streaming: bool) -> Self {
         let mut p = Self {
             kind,
-            input: LineEdit::default(),
-            replace_input: LineEdit::default(),
-            replacement_visible: false,
-            field: Field::Search,
+            inputs: Inputs::default(),
             workset: workset::Workset::default(),
             items: Catalog::default(),
             rows: Rows::Ranked(Vec::new()),
@@ -342,9 +331,7 @@ impl Picker {
             pinned_head: 0,
             pinned_tail: 0,
             pinned: Vec::new(),
-            rank_query: None,
-            rank_mode: rank::MatchMode::default(),
-            filter: None,
+            rank: rank::RankSpec::default(),
             priors: rank::Priors::default(),
             open: open::Open::default(),
             jumps: Vec::new(),
@@ -355,15 +342,16 @@ impl Picker {
 
     pub fn search(items: Vec<Item>, streaming: bool, replacement_visible: bool) -> Self {
         let mut picker = Self::new(Kind::Search, items, streaming);
-        picker.replacement_visible = replacement_visible;
+        picker.inputs.replacement_visible = replacement_visible;
         picker
     }
 
     /// Presentation-only: both parked editors retain text, caret and modal state.
     pub fn toggle_replacement(&mut self) {
         debug_assert_eq!(self.kind, Kind::Search);
-        self.replacement_visible = !self.replacement_visible;
-        self.field = if self.replacement_visible {
+        let inputs = &mut self.inputs;
+        inputs.replacement_visible = !inputs.replacement_visible;
+        inputs.focus = if inputs.replacement_visible {
             Field::Replace
         } else {
             Field::Search
@@ -377,73 +365,6 @@ impl Picker {
             visible,
             self.rows.len(),
         );
-    }
-
-    pub fn push_char(&mut self, c: char) {
-        self.input.insert_char(c);
-    }
-
-    pub fn pop_char(&mut self) {
-        self.input.backspace();
-    }
-
-    /// Replace-mode second field input.
-    pub fn push_replace_char(&mut self, c: char) {
-        self.replace_input.insert_char(c);
-    }
-
-    /// Bracketed paste into the focused field at its caret — one text
-    /// payload, never keystrokes, and valid in either field mode (the
-    /// ex line's pending reducer pastes the same way). Returns true
-    /// when the search field changed, so the glue refreshes results.
-    pub fn paste(&mut self, text: &str) -> bool {
-        let search = self.field == Field::Search;
-        self.active_field().insert_str(text);
-        search
-    }
-
-    pub fn pop_replace_char(&mut self) {
-        self.replace_input.backspace();
-    }
-
-    /// The focused field's edit state — the engine's field machine
-    /// drives normal-mode grammar through this handle.
-    pub fn active_field(&mut self) -> &mut LineEdit {
-        match self.field {
-            Field::Search => &mut self.input,
-            Field::Replace => &mut self.replace_input,
-        }
-    }
-
-    /// Esc in a picker field enters normal mode (rootle's input boxes);
-    /// Esc again closes — the editor calls picker_normal() to decide.
-    pub fn enter_normal(&mut self) {
-        self.active_field().normal = true;
-    }
-
-    pub fn input_normal(&self) -> bool {
-        match self.field {
-            Field::Search => &self.input,
-            Field::Replace => &self.replace_input,
-        }
-        .normal
-    }
-
-    /// Arrow-key caret moves work in both modes, on the focused field.
-    pub fn caret_left(&mut self) {
-        self.active_field().move_left();
-    }
-
-    pub fn caret_right(&mut self) {
-        self.active_field().move_right();
-    }
-
-    /// Field movement never moves either editor's parked caret.
-    pub fn toggle_field(&mut self) {
-        self.field = match self.field {
-            Field::Search => Field::Replace,
-            Field::Replace => Field::Search,
-        };
     }
 
     /// Exclude/include the selected row from the apply set (0007 §2).
@@ -476,15 +397,12 @@ impl Picker {
     pub fn filter_request(&self) -> FilterRequest {
         FilterRequest {
             catalog: self.items.clone(),
-            query: self
-                .rank_query
-                .clone()
-                .unwrap_or_else(|| self.input.text().to_string()),
+            query: self.rank.needle(self.inputs.search.text()).to_string(),
             upstream_filtered: self.kind == Kind::Search,
             pinned_head: self.pinned_head,
             pinned_tail: self.pinned_tail,
-            mode: self.rank_mode.clone(),
-            filter: self.filter.clone(),
+            mode: self.rank.mode.clone(),
+            filter: self.rank.filter.clone(),
             paths: self.kind.schema().bare == query::Bare::FuzzyPath,
             priors: self.priors.clone(),
         }
@@ -513,7 +431,7 @@ impl Picker {
         } else {
             self.selected = if let Some(index) = self.open.after_close {
                 index.min(last)
-            } else if self.input.text().is_empty() {
+            } else if self.inputs.search.text().is_empty() {
                 self.resting_row.min(last)
             } else {
                 0
