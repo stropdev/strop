@@ -10,6 +10,8 @@ use std::path::{Path, PathBuf};
 const EXCEPTIONS: &[(&str, &str)] = &[
     // Git: worktree and object reads
     ("strop-host/src/git/status.rs", "git"),
+    // Search: the declarations of the files a search selected
+    ("strop-host/src/picker/symbols.rs", "symbol scan"),
     // Language server: context lines and its language settings
     ("strop-host/src/lsp/client/wire.rs", "lsp context lines"),
     ("strop-host/src/lsp/host.rs", "private state"),

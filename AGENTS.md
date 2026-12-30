@@ -91,10 +91,12 @@ line in the [decision log](docs/specs/decisions.md). An RFC says why; a spec say
   new finding at the source rather than widening a budget. When a persisted type
   intentionally changes (with a semantic/protocol version bump), refresh the lock
   with `cargo-tauten persisted --record` in `tauten-cli:v2.3.0`.
-- **Ratchets only shrink (#1198).** `tauten-startup-ratchet.toml` lists the I/O
-  calls that predate `strict_ambient`, `tauten-structure-ratchet.toml` the
-  functions, types and panics over budget. New code never adds an entry; a change
-  that improves one runs `cargo-tauten {startup,structure} --write-ratchet`. A type
+- **No ambient I/O; ratchets only shrink (#1198).** A clock, file, program or
+  variable is reached through `strop_host::cap::HostCaps`, passed down from
+  `main`: `caps.files.read(..)`, never `std::fs::read(..)`. An ambient call is a
+  build error outside `strop_host::cap::files`. `tauten-structure-ratchet.toml`
+  lists the types and panics over budget. New code never adds an entry; a change
+  that improves one runs `cargo-tauten structure --write-ratchet`. A type
   that crosses serde carries `#[tauten::persisted]`, or has an audited line in
   `tauten.toml` `exempt_types`.
 - **Reach for the `tauten` primitive, not the plain std pattern** (from
@@ -102,7 +104,7 @@ line in the [decision log](docs/specs/decisions.md). An RFC says why; a spec say
 
   | When you are writing... | Reach for | Enforced by |
   |---|---|---|
-  | Filesystem, HTTP, clock or subprocess I/O | `tauten::cap::{ReadDir, WriteDir, HttpEndpoint, WallClock, MonotonicClock, Subprocess}` minted once in `#[tauten::startup]` | `TAU-E001`, `TAU-S050`, `TAU-S051` |
+  | File, clock or subprocess I/O | `HostCaps::{files, clock, wall_clock, programs, env}`, minted once in `mint_host_caps` | `TAU-E001`, `TAU-S050`, `TAU-S051` |
   | Atomic crash-safe file writes | `tauten::durable::publish_atomic` | `TAU-S050`, `TAU-S051` |
   | Persisted or serialized config, ledger or wire root | `#[tauten::persisted]` + `cargo-tauten persisted --record` | `TAU-P001`, `TAU-P002` |
   | Bounded number or string at a boundary | `#[tauten::refined(expr, serde)]` | compile time |

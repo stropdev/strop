@@ -203,7 +203,7 @@ effects = ["fs.read", "fs.write", "clock", "env", "process", "unsafe"]
 
 [components.strop_dev]
 match = ["strop_dev"]
-effects = ["fs.read", "fs.write", "clock", "env", "unsafe"]
+effects = ["fs.read", "fs.write", "clock", "env", "process", "unsafe"]
 
 [protocol]
 deny_join_handle_drop = true
@@ -212,10 +212,9 @@ deny_extern_c_unwind = true
 
 [startup]
 enabled = true
-# New I/O outside `#[tauten::startup]` takes a `tauten::cap::*` handle; the
-# ambient sites that predate this may only shrink (#1198).
+# Clocks, files, processes and the environment come from `HostCaps`, minted in
+# `#[tauten::startup]`. No ambient site is left, so there is no ratchet (#1198).
 strict_ambient = true
-ratchet_file = "tauten-startup-ratchet.toml"
 deny_test_mocks_in_prod = true
 # Startup entry points are discovered directly from source `#[tauten::startup]` (tauten#236).
 
