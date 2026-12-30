@@ -7,7 +7,7 @@ use strop_core::layout::LineLayout;
 use super::{Register, RegisterShape};
 use crate::editor::Editor;
 use crate::world::transact::EditIntent;
-use strop_core::{Range, Replacement};
+use strop_core::{Buffer, Range, Replacement};
 
 /// The shapes that paste as text; a block pastes as its rectangle.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -242,65 +242,88 @@ impl Editor {
             let cluster = layout.spans().iter().rev().find(|s| s.byte <= col);
             layout.cell_at_byte(col) + cluster.map_or(0, |s| s.width)
         };
-        let rows: Vec<&str> = register.text.split('\n').collect();
-        let sep = self.newline_str();
-        let len = self.buf().len_bytes();
-        let ends_break = len > 0 && self.buf().byte(len - 1) == b'\n';
+        let rectangle = Rectangle {
+            line,
+            column,
+            width,
+            count,
+            tab,
+        };
+        let (edits, row0_land) =
+            rectangle.edits(self.buf(), &register.text, self.newline_str(), cursor);
+        self.step(self.current(), |editor, _step| {
+            editor.apply_placed(join_same_offset(edits), EditIntent::Plain);
+            editor.set_head(row0_land);
+            editor.clamp_cursor();
+        });
+    }
+}
+
+/// One insertion per offset: rows that land at the same byte join.
+fn join_same_offset(mut edits: Vec<(usize, String)>) -> Vec<Replacement> {
+    let mut batch: Vec<Replacement> = Vec::new();
+    edits.sort_by_key(|(at, _)| *at);
+    for (at, text) in &edits {
+        match batch.last_mut() {
+            Some(last) if last.range.start.get() == *at => last.text.push_str(text),
+            _ => batch.push(Replacement::new(Range::charwise(*at, *at), text.clone())),
+        }
+    }
+    batch
+}
+
+/// Where a block put lands: its first row, display column and repetition.
+struct Rectangle {
+    line: usize,
+    column: DisplayColumn,
+    width: DisplayColumn,
+    count: usize,
+    tab: usize,
+}
+
+impl Rectangle {
+    /// The insertions that place `text`'s rows, and where the cursor
+    /// lands (`cursor` if there is no first row).
+    fn edits(
+        &self,
+        buf: &Buffer,
+        text: &str,
+        sep: &str,
+        cursor: usize,
+    ) -> (Vec<(usize, String)>, usize) {
+        let rows: Vec<&str> = text.split('\n').collect();
+        let len = buf.len_bytes();
+        let ends_break = len > 0 && buf.byte(len - 1) == b'\n';
         // rows at or past the buffer's phantom final row merge into ONE
         // tail edit at the end: a terminated buffer's phantom row keeps
         // the break that already precedes it, later rows grow their own
         let tail_from = if ends_break {
-            self.buf().len_lines().saturating_sub(1)
+            buf.len_lines().saturating_sub(1)
         } else {
-            self.buf().len_lines()
+            buf.len_lines()
         };
         let mut edits: Vec<(usize, String)> = Vec::with_capacity(rows.len() + 1);
         let mut tail = String::new();
         let mut row0_land = cursor;
         for (i, row) in rows.iter().enumerate() {
-            let target = line + i;
+            let target = self.line + i;
             if target < tail_from {
-                let start = self.buf().line_start(target);
-                let end = self.buf().line_end(target);
-                let text = self.buf().line_text(target);
-                let row_layout = LineLayout::build(&text, tab);
-                // mid-row inserts right-pad the row to the rectangle so
-                // following text cannot creep into the block (vim keeps
-                // the block rectangular); at the row's end nothing
-                // follows and no pad grows
-                let mid_row = row_layout.width.get() > column.get();
-                let content = block_row(row, width, count, mid_row, tab);
-                let (at, content) = if row_layout.width.get() < column.get() {
-                    // short row: spaces grow the row out to the column
-                    let pad = " ".repeat(column.get() - row_layout.width.get());
-                    (end, format!("{pad}{content}"))
-                } else {
-                    // a cell inside a wide cluster or a tab lands the row
-                    // at that cluster's start — clusters never split
-                    (start + row_layout.byte_at_cell(column), content)
-                };
+                let (at, content) = self.within(buf, target, row);
                 if i == 0 {
                     row0_land = at;
                 }
                 edits.push((at, content));
-            } else {
-                if !(tail.is_empty() && ends_break && target == tail_from) {
-                    // the phantom row keeps its existing break; every
-                    // created row grows one
-                    tail.push_str(sep);
-                }
-                if column.get() > 0 {
-                    tail.push_str(&" ".repeat(column.get()));
-                }
-                tail.push_str(&block_row(row, width, count, false, tab));
-                if i == 0 {
-                    row0_land = len
-                        + if ends_break && target == tail_from {
-                            0
-                        } else {
-                            sep.len()
-                        };
-                }
+                continue;
+            }
+            // the phantom row keeps its existing break; every created row
+            // grows one
+            let phantom = ends_break && target == tail_from;
+            if !(tail.is_empty() && phantom) {
+                tail.push_str(sep);
+            }
+            self.grow(&mut tail, row);
+            if i == 0 {
+                row0_land = len + if phantom { 0 } else { sep.len() };
             }
         }
         if !tail.is_empty() {
@@ -309,20 +332,37 @@ impl Editor {
             tail.push_str(sep);
             edits.push((len, tail));
         }
-        self.step(self.current(), |editor, _step| {
-            // one insertion per offset: rows that land at the same byte join
-            let mut batch: Vec<Replacement> = Vec::new();
-            edits.sort_by_key(|(at, _)| *at);
-            for (at, text) in &edits {
-                match batch.last_mut() {
-                    Some(last) if last.range.start.get() == *at => last.text.push_str(text),
-                    _ => batch.push(Replacement::new(Range::charwise(*at, *at), text.clone())),
-                }
-            }
-            editor.apply_placed(batch, EditIntent::Plain);
-            editor.set_head(row0_land);
-            editor.clamp_cursor();
-        });
+        (edits, row0_land)
+    }
+
+    /// The insertion for `row` on the existing line `target`.
+    fn within(&self, buf: &Buffer, target: usize, row: &str) -> (usize, String) {
+        let start = buf.line_start(target);
+        let end = buf.line_end(target);
+        let text = buf.line_text(target);
+        let layout = LineLayout::build(&text, self.tab);
+        // mid-row inserts right-pad the row to the rectangle so following
+        // text cannot creep into the block (vim keeps the block
+        // rectangular); at the row's end nothing follows and no pad grows
+        let mid_row = layout.width.get() > self.column.get();
+        let content = block_row(row, self.width, self.count, mid_row, self.tab);
+        if layout.width.get() < self.column.get() {
+            // short row: spaces grow the row out to the column
+            let pad = " ".repeat(self.column.get() - layout.width.get());
+            (end, format!("{pad}{content}"))
+        } else {
+            // a cell inside a wide cluster or a tab lands the row at that
+            // cluster's start — clusters never split
+            (start + layout.byte_at_cell(self.column), content)
+        }
+    }
+
+    /// Append a row past the buffer's end to the tail.
+    fn grow(&self, tail: &mut String, row: &str) {
+        if self.column.get() > 0 {
+            tail.push_str(&" ".repeat(self.column.get()));
+        }
+        tail.push_str(&block_row(row, self.width, self.count, false, self.tab));
     }
 }
 

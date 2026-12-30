@@ -24,11 +24,13 @@ pub(crate) mod state;
 mod status;
 #[cfg(test)]
 mod tests;
+mod unavailable;
+mod workspace_symbols;
 
 #[cfg(test)]
 pub(crate) use crate::reducers::lsp::LspPhase;
 pub(crate) use crate::reducers::lsp::LspServer;
-pub(crate) use routing::document_symbol_items;
+pub(crate) use workspace_symbols::document_symbol_items;
 
 impl Editor {
     pub(crate) fn open_hover_document(&mut self) {

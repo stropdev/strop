@@ -1,8 +1,8 @@
 //! Picker acceptance: open the selected file and preserve coordinate domains.
 use super::super::Editor;
 use crate::reducers::files::io::{OpenDestination, OpenIntent};
-use strop_core::workspace::ResourceLocation;
-use strop_picker::Payload;
+use strop_core::workspace::{RemoteLocation, ResourceLocation};
+use strop_picker::{Kind, Payload};
 
 impl Editor {
     pub(crate) fn accept_picker(
@@ -78,6 +78,91 @@ impl Editor {
             }
         }
     }
+}
+
+/// A parsed typed destination connects directly; the pinned "Add a host…"
+/// row opens the address box with any unmatched filter text as its draft.
+pub(super) fn remote_host(editor: &mut Editor, target: Option<RemoteLocation>) {
+    if let Some(location) = target {
+        editor.close_picker();
+        editor.request_target(
+            crate::files::FileTarget::Remote(location),
+            super::super::io::OpenIntent::RemoteDestination,
+        );
+        return;
+    }
+    let Some(glue) = editor.picker.active.as_ref() else {
+        return;
+    };
+    let text = glue.picker.input.text().trim();
+    let aimed_at_row = glue
+        .picker
+        .current()
+        .is_some_and(|item| strop_picker::fuzzy_score(text, &item.text).is_some());
+    let draft = (!aimed_at_row).then(|| text.to_string());
+    editor.close_picker();
+    editor.open_remote_address();
+    if let Some(draft) = draft.filter(|draft| !draft.is_empty()) {
+        if let Some(glue) = editor.picker.active.as_mut() {
+            glue.picker.paste(&draft);
+        }
+    }
+}
+
+/// The selectors whose rows are choices rather than places. The typed
+/// filter text rides along where a pinned custom row validates it: a width
+/// for TabSize (the RemoteHosts draft pattern, 0.21.0), a new name for
+/// Branches.
+pub(super) fn choice(editor: &mut Editor, payload: Option<Payload>) {
+    let Some(glue) = editor.picker.active.as_ref() else {
+        return;
+    };
+    match (glue.picker.kind, payload) {
+        (Kind::Theme, Some(Payload::ThemeChoice(id))) => {
+            editor.close_picker();
+            editor.apply_theme(id);
+        }
+        (Kind::TabSize, Some(Payload::IndentChoice(choice))) => {
+            let draft = glue.picker.input.text().trim().to_string();
+            let Some(document) = glue.indent_target else {
+                editor.world.message =
+                    "indentation selector lost its source — reopen :tab-size".into();
+                return;
+            };
+            editor.close_picker();
+            editor.accept_indent_choice(document, choice, &draft);
+        }
+        (Kind::Branches, Some(Payload::Branch(choice))) => {
+            let typed = glue.picker.input.text().trim().to_string();
+            editor.close_picker();
+            editor.accept_branch(choice, &typed);
+        }
+        (Kind::Actions, Some(Payload::Action(index))) => editor.accept_action(index),
+        (Kind::Branches, _) => editor.world.message = "no matching branch".into(),
+        (Kind::Actions, _) => editor.world.message = "no matching action".into(),
+        _ => editor.world.message = "no matching entries".into(),
+    }
+}
+
+/// A Files row opens inside the project scope captured with the list.
+pub(super) fn file(editor: &mut Editor, payload: Payload, destination: OpenDestination) {
+    let Payload::File(path) = payload else {
+        editor.world.message = "no matching files".into();
+        return;
+    };
+    let target = match editor.picker_file_target(&path) {
+        Ok(target) => target,
+        Err(error) => {
+            editor.world.message = error;
+            return;
+        }
+    };
+    editor.close_picker();
+    editor.request_target_in(
+        target,
+        super::super::io::OpenIntent::Switch { readonly: false },
+        destination,
+    );
 }
 
 /// A location list carries the server's column units until landing. The

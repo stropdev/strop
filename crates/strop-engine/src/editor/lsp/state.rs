@@ -467,85 +467,7 @@ impl Editor {
         let Some((server, _)) =
             self.lsp_server_for(self.current(), &doc.path, &language, &doc.filesystem)
         else {
-            // A terminal server failure removes the placement, but it does
-            // not make an installed server disappear. Retry the exact
-            // language/target workspace containing this document — or,
-            // for a library file outside the pinned project, the
-            // project's own failed server (0092 §2.3). Other failed
-            // roots stay isolated.
-            let outside = doc.filesystem == strop_core::workspace::Filesystem::Local
-                && !doc.path.starts_with(&self.world.cwd);
-            let failed = self
-                .lsp_state
-                .failures
-                .iter()
-                .filter(|failure| {
-                    failure.language == language
-                        && failure.target == doc.filesystem
-                        && (doc.path.starts_with(&failure.root)
-                            || (outside
-                                && (failure.root.starts_with(&self.world.cwd)
-                                    || self.world.cwd.starts_with(&failure.root))))
-                })
-                .max_by_key(|failure| failure.root.as_os_str().len())
-                .map(|failure| (failure.name.clone(), failure.root.clone()));
-            if let Some((name, root)) = failed {
-                // Discovery must find the failed workspace again, so a
-                // document inside it leads; this one opens on the
-                // replacement when it is placed.
-                let inside = if doc.path.starts_with(&root) {
-                    Some(self.current())
-                } else {
-                    self.world.docs.iter().map(|(id, _)| id).find(|id| {
-                        self.lsp_document_location(*id).is_some_and(|other| {
-                            other.filesystem == doc.filesystem
-                                && other.path.starts_with(&root)
-                                && super::lsp_language(&other.path) == Some(language.as_str())
-                        })
-                    })
-                };
-                self.world.message = match inside {
-                    Some(_) if self.lsp_state.attach.enabled => format!(
-                        "lsp: {name} failed — reattaching; repeat {} after ready — :explain for details",
-                        kind.label()
-                    ),
-                    Some(_) => format!("lsp: {name} failed — :explain for details"),
-                    None => format!(
-                        "lsp: {name} failed — open a project file to restart it — :explain for details"
-                    ),
-                };
-                if let Some(representative) = inside.filter(|_| self.lsp_state.attach.enabled) {
-                    // The ordinary pending/refusal/transport admission path
-                    // bounds this to one discovery attempt per explicit
-                    // request. The request itself is not replayed at Ready.
-                    self.lsp_refill_restarts(&language, &doc.filesystem);
-                    self.lsp_attach_document(representative);
-                }
-                return None;
-            }
-            self.world.message = match doc.filesystem {
-                strop_core::workspace::Filesystem::Local => {
-                    // 0049 §4.6: a server that simply doesn't cover this
-                    // path is a different story from one that isn't
-                    // installed — name the way in, honestly.
-                    let covered_language = self
-                        .lsp_state
-                        .attach
-                        .attached
-                        .iter()
-                        .any(|a| a.language == language);
-                    if covered_language {
-                        format!("{label}: no language context for this file — reach it via gd from a served file, or add its root to languages.toml")
-                    } else {
-                        format!("{label}: no language server attached — install it or fix languages.toml")
-                    }
-                }
-                strop_core::workspace::Filesystem::Remote(endpoint) => {
-                    format!(
-                        "{label}: no language server on {endpoint} — install it there or fix languages.toml"
-                    )
-                }
-            };
+            super::unavailable::decline(self, kind, &doc, &language);
             return None;
         };
         self.lsp_did_open_document(self.current());
@@ -577,29 +499,7 @@ impl Editor {
         match prepared {
             Ok(Ok(prepared)) => Some((server, prepared)),
             Ok(Err(refusal)) => {
-                self.world.message = match refusal {
-                    RequestRefusal::NotOpen => {
-                        "lsp: the document is not open on this server".into()
-                    }
-                    RequestRefusal::StaleRevision => format!(
-                        "lsp: buffer changed while syncing — repeat {}",
-                        kind.label()
-                    ),
-                    RequestRefusal::Unsupported => {
-                        format!("lsp: {} is not supported by this server", kind.label())
-                    }
-                    RequestRefusal::IdentityExhausted => "lsp: request identities exhausted".into(),
-                    RequestRefusal::NotReady => "lsp: the server is still initializing".into(),
-                    RequestRefusal::Overloaded => {
-                        "lsp: the server is not draining its queue — try again".into()
-                    }
-                    RequestRefusal::InvalidInput => {
-                        "lsp: invalid request payload or position".into()
-                    }
-                    RequestRefusal::Oversized => {
-                        "lsp: request exceeds its retained data bound".into()
-                    }
-                };
+                self.world.message = super::unavailable::refusal_message(refusal, kind);
                 None
             }
             Err(error) => {

@@ -515,81 +515,16 @@ impl Editor {
             return;
         }
         let payload = glue.picker.current().map(|item| item.payload.clone());
-        // RemoteHosts: a parsed typed destination connects directly; the
-        // pinned "Add a host…" row opens the address box with any unmatched
-        // filter text as its draft.
-        if let (Kind::RemoteHosts, Some(Payload::RemoteConnect(target))) =
-            (glue.picker.kind, &payload)
-        {
-            if let Some(location) = target.clone() {
-                self.close_picker();
-                self.request_target(
-                    crate::files::FileTarget::Remote(location),
-                    super::io::OpenIntent::RemoteDestination,
-                );
+        match (glue.picker.kind, &payload) {
+            (Kind::RemoteHosts, Some(Payload::RemoteConnect(target))) => {
+                accept::remote_host(self, target.clone());
                 return;
             }
-            let draft = {
-                let text = glue.picker.input.text().trim();
-                let aimed_at_row = glue
-                    .picker
-                    .current()
-                    .is_some_and(|item| strop_picker::fuzzy_score(text, &item.text).is_some());
-                (!aimed_at_row).then(|| text.to_string())
-            };
-            self.close_picker();
-            self.open_remote_address();
-            if let Some(draft) = draft.filter(|draft| !draft.is_empty()) {
-                if let Some(glue) = self.picker.active.as_mut() {
-                    glue.picker.paste(&draft);
-                }
+            (Kind::Theme | Kind::TabSize | Kind::Branches | Kind::Actions, _) => {
+                accept::choice(self, payload);
+                return;
             }
-            return;
-        }
-        // TabSize: every row is an IndentChoice; the typed filter text
-        // rides along so the pinned custom row can validate it as a
-        // width (the RemoteHosts draft pattern, 0.21.0).
-        if glue.picker.kind == Kind::Theme {
-            let Some(strop_picker::Payload::ThemeChoice(id)) = payload else {
-                self.world.message = "no matching entries".into();
-                return;
-            };
-            self.close_picker();
-            self.apply_theme(id);
-            return;
-        }
-        if glue.picker.kind == Kind::TabSize {
-            let draft = glue.picker.input.text().trim().to_string();
-            let Some(Payload::IndentChoice(choice)) = payload else {
-                self.world.message = "no matching entries".into();
-                return;
-            };
-            let Some(document) = glue.indent_target else {
-                self.world.message =
-                    "indentation selector lost its source — reopen :tab-size".into();
-                return;
-            };
-            self.close_picker();
-            self.accept_indent_choice(document, choice, &draft);
-            return;
-        }
-        if glue.picker.kind == Kind::Branches {
-            let typed = glue.picker.input.text().trim().to_string();
-            let Some(Payload::Branch(choice)) = payload else {
-                self.world.message = "no matching branch".into();
-                return;
-            };
-            self.close_picker();
-            self.accept_branch(choice, &typed);
-            return;
-        }
-        if glue.picker.kind == Kind::Actions {
-            let Some(Payload::Action(index)) = payload else {
-                self.world.message = "no matching action".into();
-                return;
-            };
-            self.accept_action(index);
-            return;
+            _ => {}
         }
         let Some(payload) = payload else {
             self.world.message = "no matching entries".into();
@@ -604,23 +539,7 @@ impl Editor {
             }
         }
         if glue.picker.kind == Kind::Files && !matches!(payload, Payload::Buffer(_)) {
-            let Payload::File(path) = payload else {
-                self.world.message = "no matching files".into();
-                return;
-            };
-            let target = match self.picker_file_target(&path) {
-                Ok(target) => target,
-                Err(error) => {
-                    self.world.message = error;
-                    return;
-                }
-            };
-            self.close_picker();
-            self.request_target_in(
-                target,
-                super::io::OpenIntent::Switch { readonly: false },
-                destination,
-            );
+            accept::file(self, payload, destination);
             return;
         }
         let context = glue.lsp_context;

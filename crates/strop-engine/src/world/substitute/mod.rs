@@ -152,7 +152,6 @@ pub(crate) fn plan(buf: &Buffer, spec: &SubstituteSpec) -> Result<SubstitutionPl
     let end = buf.line_end(last);
     let template = replace::Template::parse(&spec.replacement);
     let mut edits = Vec::new();
-    let mut changed_lines = Vec::new();
     let mut previous_line = None;
     strop_grammar::search_visit_captures(buf, &spec.query, start, |hit: SearchMatch, groups| {
         let hit_start = hit.start.get();
@@ -187,7 +186,23 @@ pub(crate) fn plan(buf: &Buffer, spec: &SubstituteSpec) -> Result<SubstitutionPl
         std::ops::ControlFlow::Continue(())
     })
     .map_err(|error| error.to_string())?;
-    for edit in &edits {
+    let changed_lines = changed_lines(buf, spec, &edits)?;
+    Ok(SubstitutionPlan {
+        lines: preview_lines(buf, &edits),
+        edits,
+        changed_lines,
+        scope: spec.range,
+    })
+}
+
+/// Every line the replacements reach, in order.
+fn changed_lines(
+    buf: &Buffer,
+    spec: &SubstituteSpec,
+    edits: &[Replacement],
+) -> Result<Vec<usize>, String> {
+    let mut changed_lines = Vec::new();
+    for edit in edits {
         let first = buf.line_of(edit.range.start);
         if spec.query.is_project() && edit.range.end.get() > buf.line_end(first) {
             return Err("project match splits a CRLF line ending; type a Vim pattern".into());
@@ -204,12 +219,7 @@ pub(crate) fn plan(buf: &Buffer, spec: &SubstituteSpec) -> Result<SubstitutionPl
             }
         }
     }
-    Ok(SubstitutionPlan {
-        lines: preview_lines(buf, &edits),
-        edits,
-        changed_lines,
-        scope: spec.range,
-    })
+    Ok(changed_lines)
 }
 
 /// Each line a replacement starts on, as it will read.
