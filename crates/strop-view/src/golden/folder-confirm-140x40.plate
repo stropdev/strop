@@ -1,0 +1,81 @@
+   1  docs/ — 4 changes                                                                                                                     
+   2                                                                                                                                        
+   3    copy    notes.txt → notes-copy.txt                                                                                                  
+   4    rename  remote.md → remote-notes.md                                                                                                 
+   5    create  new/                                                                                                                        
+   6    trash   .draft.md                                                                                                                   
+   7                                                                                                                                        
+   8  y apply   q cancel                                                                                                                    
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+ › 4 changes — y applies, q cancels                                                                                                         
+  REVIEW    enter apply   q cancel                                                                                                          
+
+  0: 6:accent/cursorline 133:text/cursorline 1:-/default
+  1: 139:muted/base 1:-/default
+  2: 6:muted/base 133:diff_add/diff_add_bg 1:-/default
+  3: 6:muted/base 133:diff_add/diff_add_bg 1:-/default
+  4: 6:muted/base 133:diff_add/diff_add_bg 1:-/default
+  5: 6:muted/base 133:diff_del/diff_del_bg 1:-/default
+  6: 139:muted/base 1:-/default
+  7: 6:muted/base 133:text/base 1:-/default
+  8: 139:faint/base 1:-/default
+  9: 139:faint/base 1:-/default
+ 10: 139:faint/base 1:-/default
+ 11: 139:faint/base 1:-/default
+ 12: 139:faint/base 1:-/default
+ 13: 139:faint/base 1:-/default
+ 14: 139:faint/base 1:-/default
+ 15: 139:faint/base 1:-/default
+ 16: 139:faint/base 1:-/default
+ 17: 139:faint/base 1:-/default
+ 18: 139:faint/base 1:-/default
+ 19: 139:faint/base 1:-/default
+ 20: 139:faint/base 1:-/default
+ 21: 139:faint/base 1:-/default
+ 22: 139:faint/base 1:-/default
+ 23: 139:faint/base 1:-/default
+ 24: 139:faint/base 1:-/default
+ 25: 139:faint/base 1:-/default
+ 26: 139:faint/base 1:-/default
+ 27: 139:faint/base 1:-/default
+ 28: 139:faint/base 1:-/default
+ 29: 139:faint/base 1:-/default
+ 30: 139:faint/base 1:-/default
+ 31: 139:faint/base 1:-/default
+ 32: 139:faint/base 1:-/default
+ 33: 139:faint/base 1:-/default
+ 34: 139:faint/base 1:-/default
+ 35: 139:faint/base 1:-/default
+ 36: 139:faint/base 1:-/default
+ 37: 139:faint/base 1:-/default
+ 38: 3:text/surface+b 137:text/surface
+ 39: 12:secondary/surface+b 6:text/surface+b 8:muted/surface 2:text/surface+b 112:muted/surface

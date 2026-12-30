@@ -601,10 +601,10 @@ fn diagnostic_row(
         | strop_picker::Payload::Branch(_) => return generic_row(t, item, &[], width, active),
     };
     let (glyph, color) = match item.badge.as_deref() {
-        Some("E") => ("●", t.error),
-        Some("W") => ("▲", t.warning),
-        Some("I") => ("ℹ", t.info),
-        _ => ("·", t.hint),
+        Some("E") => ("●", t.diag.error),
+        Some("W") => ("▲", t.diag.warning),
+        Some("I") => ("ℹ", t.diag.info),
+        _ => ("·", t.diag.hint),
     };
     let mut spans = vec![
         row_marker(active, t),

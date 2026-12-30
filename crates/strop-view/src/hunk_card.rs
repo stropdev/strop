@@ -220,11 +220,11 @@ pub(super) fn render(
 
 fn stats_spans(added: usize, deleted: usize, t: &Tokens) -> Vec<Span<'static>> {
     let add_style = Style::default()
-        .fg(t.readable(t.diff_add, t.surface))
+        .fg(t.readable(t.diff.add, t.surface))
         .bg(t.surface)
         .add_modifier(Modifier::BOLD);
     let del_style = Style::default()
-        .fg(t.readable(t.diff_del, t.surface))
+        .fg(t.readable(t.diff.del, t.surface))
         .bg(t.surface)
         .add_modifier(Modifier::BOLD);
     match (added > 0, deleted > 0) {
@@ -313,24 +313,24 @@ fn render_diff_row(
             None,
         ),
         LineOrigin::Addition => (
-            t.diff_add_bg,
+            t.diff.add_bg,
             "+",
             Style::default()
-                .fg(t.readable(t.diff_add, t.diff_add_bg))
-                .bg(t.diff_add_bg)
+                .fg(t.readable(t.diff.add, t.diff.add_bg))
+                .bg(t.diff.add_bg)
                 .add_modifier(Modifier::BOLD),
             t.text,
-            Some(t.diff_add_strong_bg),
+            Some(t.diff.add_strong_bg),
         ),
         LineOrigin::Deletion => (
-            t.diff_del_bg,
+            t.diff.del_bg,
             "-",
             Style::default()
-                .fg(t.readable(t.diff_del, t.diff_del_bg))
-                .bg(t.diff_del_bg)
+                .fg(t.readable(t.diff.del, t.diff.del_bg))
+                .bg(t.diff.del_bg)
                 .add_modifier(Modifier::BOLD),
             t.text,
-            Some(t.diff_del_strong_bg),
+            Some(t.diff.del_strong_bg),
         ),
     };
     frame.buffer_mut().set_style(row, Style::default().bg(bg));

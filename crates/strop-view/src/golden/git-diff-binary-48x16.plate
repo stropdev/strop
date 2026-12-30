@@ -1,0 +1,33 @@
+───────── logo.bin ───────────────────── binary 
+~                                               
+~                                               
+~                                               
+~                                               
+~                                               
+~                                               
+~                                               
+~                                               
+~                                               
+~                                               
+~                                               
+~                                               
+~                                               
+~                                               
+  NORMAL   logo.bin [RO]                   1:1  
+
+  0: 10:muted/cursorline 9:text/cursorline+b 28:muted/cursorline 1:-/default
+  1: 47:faint/base 1:-/default
+  2: 47:faint/base 1:-/default
+  3: 47:faint/base 1:-/default
+  4: 47:faint/base 1:-/default
+  5: 47:faint/base 1:-/default
+  6: 47:faint/base 1:-/default
+  7: 47:faint/base 1:-/default
+  8: 47:faint/base 1:-/default
+  9: 47:faint/base 1:-/default
+ 10: 47:faint/base 1:-/default
+ 11: 47:faint/base 1:-/default
+ 12: 47:faint/base 1:-/default
+ 13: 47:faint/base 1:-/default
+ 14: 47:faint/base 1:-/default
+ 15: 11:secondary/surface+b 9:text/surface+b 23:mode_pending/surface 5:accent/surface+b

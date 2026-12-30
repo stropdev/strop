@@ -1,0 +1,81 @@
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                     strop <version>                                                                           
+                                                     Vim's keys. Nothing to configure.                                                      
+                                                                                                                                            
+                                                                                                                                            
+                                                     space f     find a file                                                                
+                                                     space /     search the project                                                         
+                                                     space e     browse this folder                                                         
+                                                     space g g   git status                                                                 
+                                                     space ?     every key                                                                  
+                                                                                                                                            
+                                                     :w          save                                                                       
+                                                     :q          quit                                                                       
+                                                     ctrl-z      suspend to shell                                                           
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+  NORMAL   [scratch]                                                                                                                   1:1  
+
+  0: 140:-/base
+  1: 140:-/base
+  2: 140:-/base
+  3: 140:-/base
+  4: 140:-/base
+  5: 140:-/base
+  6: 140:-/base
+  7: 140:-/base
+  8: 140:-/base
+  9: 140:-/base
+ 10: 140:-/base
+ 11: 140:-/base
+ 12: 140:-/base
+ 13: 59:text/base+b 81:muted/base
+ 14: 140:secondary/base
+ 15: 140:-/base
+ 16: 140:-/base
+ 17: 65:text/base+b 75:secondary/base
+ 18: 65:text/base+b 75:secondary/base
+ 19: 65:text/base+b 75:secondary/base
+ 20: 65:text/base+b 75:secondary/base
+ 21: 65:text/base+b 75:secondary/base
+ 22: 140:-/base
+ 23: 65:text/base+b 75:secondary/base
+ 24: 65:text/base+b 75:secondary/base
+ 25: 65:text/base+b 75:secondary/base
+ 26: 140:-/base
+ 27: 140:-/base
+ 28: 140:-/base
+ 29: 140:-/base
+ 30: 140:-/base
+ 31: 140:-/base
+ 32: 140:-/base
+ 33: 140:-/base
+ 34: 140:-/base
+ 35: 140:-/base
+ 36: 140:-/base
+ 37: 140:-/base
+ 38: 140:-/base
+ 39: 11:secondary/surface+b 124:text/surface+b 5:accent/surface+b

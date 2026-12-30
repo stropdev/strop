@@ -1,0 +1,13 @@
+   1  scratch                       
+~                                   
+~                                   
+~                                   
+ ● Remote connection restored       
+  NORMAL   [scratch]           1:1  
+
+  0: 1:-/cursorline 4:on_accent/accent+b 30:text/cursorline 1:-/default
+  1: 35:faint/base 1:-/default
+  2: 35:faint/base 1:-/default
+  3: 35:faint/base 1:-/default
+  4: 3:info/surface+b 33:info/surface
+  5: 11:secondary/surface+b 20:text/surface+b 5:accent/surface+b

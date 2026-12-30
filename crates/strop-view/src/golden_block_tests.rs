@@ -1,14 +1,13 @@
 //! Golden frames for the surfaces of 0100 — the commit files, the diff
-//! and hunk views, the log and the collection's blocks — in `copper` and
-//! `copper-light` at 48×16, 80×24, 120×40 and 200×50. The repository is built
+//! and hunk views, the log and the collection's blocks — in every
+//! palette at 48×16, 80×24, 120×40 and 200×50. The repository is built
 //! with fixed names and dates, so every sha in a frame is the same on
 //! every run; ages come from injected log rows.
 use std::path::Path;
 
 use crate::git_fixtures::{editor_in, log_rows_fixture, pump, pump_hunks, settle_dives};
 
-use super::golden::assert_golden;
-use super::golden_tests::{frame, settle_analysis, Settle, THEMES};
+use super::golden_tests::{plate, settle_analysis, Settle};
 use crate::editor::Editor;
 
 pub(super) const SIZES: [(u16, u16); 4] = [(48, 16), (80, 24), (120, 40), (200, 50)];
@@ -123,17 +122,10 @@ fn each_in(
     fixture: fn() -> (tempfile::TempDir, Editor),
     scene: impl Fn(&Path, &mut Editor) -> Settle,
 ) {
-    for theme in THEMES {
-        for size in SIZES {
-            let (root, mut editor) = fixture();
-            editor.set_theme(theme);
-            let mut settle = scene(root.path(), &mut editor);
-            let grid = frame(&mut editor, &mut settle, size);
-            assert_golden(
-                &format!("{name}-{}-{}x{}", theme.name(), size.0, size.1),
-                &grid,
-            );
-        }
+    for size in SIZES {
+        let (root, mut editor) = fixture();
+        let mut settle = scene(root.path(), &mut editor);
+        plate(name, &mut editor, &mut settle, size);
     }
 }
 

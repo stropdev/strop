@@ -19,6 +19,8 @@ use strop_engine::view::View;
 
 use buffer::paint::Scratch;
 
+#[cfg(test)]
+mod audit;
 mod blame_card;
 mod block;
 #[cfg(test)]

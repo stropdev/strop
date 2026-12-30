@@ -94,8 +94,8 @@ fn replace_rows_show_one_inline_edit_and_tint_only_the_two_sides() {
             .map(|span| span.content.as_ref())
             .collect::<String>()
     };
-    assert_eq!(tinted(t.diff_del_bg), "retry_request");
-    assert_eq!(tinted(t.diff_add_strong_bg), "dispatch_request");
+    assert_eq!(tinted(t.diff.del_bg), "retry_request");
+    assert_eq!(tinted(t.diff.add_strong_bg), "dispatch_request");
 }
 
 /// U7: a file header once per group — relative path left, the hit
@@ -196,8 +196,8 @@ fn excluded_hits_keep_the_source_and_a_right_aligned_label_instead_of_an_edit() 
             assert!(text.contains("assert!(retry_request(1));"));
         }
         for span in &hit.spans {
-            assert_ne!(span.style.fg, Some(t.diff_del));
-            assert_ne!(span.style.fg, Some(t.diff_add));
+            assert_ne!(span.style.fg, Some(t.diff.del));
+            assert_ne!(span.style.fg, Some(t.diff.add));
         }
         assert!(hit
             .spans
@@ -391,7 +391,7 @@ fn diagnostic_rows_show_severity_message_and_location() {
     assert!(text.ends_with("src folder/edit map.rs:2"), "{text:?}");
     assert!(!text.contains("/w/"), "{text:?}");
     let glyph = line.spans.iter().find(|s| s.content.contains('●')).unwrap();
-    assert_eq!(glyph.style.fg, Some(t.error));
+    assert_eq!(glyph.style.fg, Some(t.diag.error));
     assert_eq!(line.width(), 80);
     let narrow = line_text(&diagnostic_row(&t, item, Path::new("/w"), 36, true));
     assert!(narrow.starts_with("▌ ● cannot find fun…"), "{narrow}");

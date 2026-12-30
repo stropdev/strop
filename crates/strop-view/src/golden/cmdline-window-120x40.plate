@@ -1,0 +1,81 @@
+─ 1 src/render/statusline.rs ● ─────────────────────────────────────────────────────────────────────────────────────────
+   1  //! The modeline: one quiet row at the bottom edge.                                                               
+   2                                                                                                                    
+   3  /// Gather the row.                                                                                               
+   4  pub struct Modeline {                                                                                             
+   5  │   chip: String,                                                                                                 
+   6  │   dirty: bool,                                                                                                  
+   7  │   line: usize,                                                                                                  
+   8  }                                                                                                                 
+   9                                                                                                                    
+  10  impl Modeline {                                                                                                   
+  11  │   fn gather(path: &Path, line: usize) -> Self {                                                                 
+  12  │   │   let chip = format!(" {} ", "NORMAL");                                                                     
+  13  │   │   Self { chip, dirty: path.exists(), line }                                                                 
+  14  │   }                                                                                                             
+  15                                                                                                                    
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+▌ 2 command line ───────────────────────────────────────────────────────────────────────────────────────────────────────
+   1  e src/main.rs                                                                                                     
+   2  e src/remote.rs                                                                                                   
+   3  e src/render/statusline.rs                                                                                        
+   4  2                                                                                                                 
+   5  %s/Modeline/Statusline/g                                                                                          
+   6  4,6d                                                                                                              
+   7                                                                                                                    
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+  NORMAL   command line                                                                                            7:1  
+
+  0: 2:faint/base 13:muted/base 14:muted/base+b 2:mode_pending/base 89:faint/base
+  1: 6:muted/base 113:syn_comment/base+i 1:-/default
+  2: 119:muted/base 1:-/default
+  3: 6:muted/base 113:syn_comment/base+i 1:-/default
+  4: 6:accent/base 11:syn_keyword/base 9:text/base+b 93:syn_punctuation/base 1:-/default
+  5: 6:muted/base 4:guide/base 4:text/base 2:syn_punctuation/base 6:syn_type/base 97:syn_punctuation/base 1:-/default
+  6: 6:muted/base 4:guide/base 5:text/base 2:syn_punctuation/base 4:syn_type/base 98:syn_punctuation/base 1:-/default
+  7: 6:muted/base 4:guide/base 4:text/base 2:syn_punctuation/base 5:syn_type/base 98:syn_punctuation/base 1:-/default
+  8: 6:muted/base 113:syn_punctuation/base 1:-/default
+  9: 119:muted/base 1:-/default
+ 10: 6:muted/base 5:syn_keyword/base 9:syn_type/base 99:syn_punctuation/base 1:-/default
+ 11: 6:muted/base 4:guide/base 3:syn_keyword/base 6:text/base+b 1:syn_punctuation/base 4:text/base 2:syn_punctuation/base 1:syn_operator/base 4:syn_type/base 2:syn_punctuation/base 4:text/base 2:syn_punctuation/base 5:syn_type/base 2:syn_punctuation/base 3:syn_operator/base 5:syn_type/base 65:syn_punctuation/base 1:-/default
+ 12: 6:muted/base 8:guide/base 4:syn_keyword/base 5:text/base 2:syn_operator/base 6:text/base 2:syn_punctuation/base 6:syn_string/base 2:syn_punctuation/base 8:syn_string/base 70:syn_punctuation/base 1:-/default
+ 13: 6:muted/base 8:guide/base 5:text/base 2:syn_punctuation/base 4:text/base 2:syn_punctuation/base 5:text/base 2:syn_punctuation/base 4:text/base 1:syn_punctuation/base 6:text/base 4:syn_punctuation/base 5:text/base 65:syn_punctuation/base 1:-/default
+ 14: 6:muted/base 4:guide/base 109:syn_punctuation/base 1:-/default
+ 15: 119:muted/base 1:-/default
+ 16: 119:faint/base 1:-/default
+ 17: 119:faint/base 1:-/default
+ 18: 119:faint/base 1:-/default
+ 19: 2:accent/base 2:text/base 13:text/base+b 103:muted/base
+ 20: 6:muted/base 113:text/base 1:-/default
+ 21: 6:muted/base 113:text/base 1:-/default
+ 22: 6:muted/base 113:text/base 1:-/default
+ 23: 6:muted/base 113:text/base 1:-/default
+ 24: 6:muted/base 3:text/base 8:text/pair 102:text/base 1:-/default
+ 25: 6:muted/base 113:text/base 1:-/default
+ 26: 1:-/cursorline 4:on_accent/accent+b 114:-/cursorline 1:-/default
+ 27: 119:faint/base 1:-/default
+ 28: 119:faint/base 1:-/default
+ 29: 119:faint/base 1:-/default
+ 30: 119:faint/base 1:-/default
+ 31: 119:faint/base 1:-/default
+ 32: 119:faint/base 1:-/default
+ 33: 119:faint/base 1:-/default
+ 34: 119:faint/base 1:-/default
+ 35: 119:faint/base 1:-/default
+ 36: 119:faint/base 1:-/default
+ 37: 119:faint/base 1:-/default
+ 38: 119:faint/base 1:-/default
+ 39: 11:secondary/surface+b 104:text/surface+b 5:accent/surface+b

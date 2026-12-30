@@ -1,0 +1,49 @@
+  Head: main                                                                   ▐
+                                                                               ▐
+─ Staged ──────────────────────────────────────────────────────────────────── 1▐
+  A docs/git.md                                                           +1 -0▐
+                                                                               ▐
+─ Unstaged ────────────────────────────────────────────────────────────────── 3▐
+  M logo.bin                                                             binary▐
+│   binary file                                                                ▐
+  M notes.md                                                              +2 -0▐
+  M src/lib.rs                                                            +2 -2▐
+│ @@ -1,5 +1,5 @@                                                              ▐
+│   1   1  line 1                                                              ▐
+│   2     -line 2                                                              ▐
+│       2 +line two                                                            ▐
+│   3   3  line 3                                                              ▐
+│   4   4  line 4                                                              ▐
+│   5   5  line 5                                                              ▐
+▌ @@ -16,5 +16,5 @@                                                            ▐
+│  16  16  line 16                                                              
+│  17  17  line 17                                                              
+│  18  18  line 18                                                              
+│  19     -line 19                                                              
+│      19 +line nineteen                                                        
+  NORMAL   git status [RO]                                          main  18:1  
+
+  0: 8:muted/base 71:text/base+b 1:scrollbar/base
+  1: 80:scrollbar/base
+  2: 2:faint/base 7:secondary/base+b 69:faint/base 1:secondary/base 1:scrollbar/base
+  3: 4:diff_add/base 5:secondary/base 65:text/base 3:diff_add/base 2:diff_del/base 1:scrollbar/base
+  4: 80:scrollbar/base
+  5: 2:muted/base 9:text/base+b 67:muted/base 1:secondary/base 1:scrollbar/base
+  6: 4:diff_change/base 69:text/base 6:muted/base 1:scrollbar/base
+  7: 4:faint/base 75:muted/base+i 1:scrollbar/base
+  8: 4:diff_change/base 70:text/base 3:diff_add/base 2:diff_del/base 1:scrollbar/base
+  9: 4:lift(diff_change)/preview 4:secondary/preview 66:text/preview+b 3:lift(diff_add)/preview 2:lift(diff_del)/preview 1:scrollbar/base
+ 10: 2:faint/surface 3:muted/surface 5:diff_del/surface 5:diff_add/surface 64:muted/surface 1:scrollbar/base
+ 11: 1:faint/base 10:muted/surface 68:secondary/base 1:scrollbar/base
+ 12: 1:faint/base 9:lift(diff_del)/diff_del_bg 1:lift(diff_del)/diff_del_bg+b 5:text/base 63:text/base+b 1:scrollbar/base
+ 13: 1:faint/base 9:lift(diff_add)/diff_add_bg 1:lift(diff_add)/diff_add_bg+b 5:text/base 63:text/base+b 1:scrollbar/base
+ 14: 1:faint/base 10:muted/surface 68:secondary/base 1:scrollbar/base
+ 15: 1:faint/base 10:muted/surface 68:secondary/base 1:scrollbar/base
+ 16: 1:faint/base 10:muted/surface 68:secondary/base 1:scrollbar/base
+ 17: 2:accent/cursorline 3:muted/cursorline 6:diff_del/cursorline 6:diff_add/cursorline 62:muted/cursorline 1:scrollbar/base
+ 18: 1:faint/base 10:muted/surface 68:secondary/base 1:-/default
+ 19: 1:faint/base 10:muted/surface 68:secondary/base 1:-/default
+ 20: 1:faint/base 10:muted/surface 68:secondary/base 1:-/default
+ 21: 1:faint/base 9:lift(diff_del)/diff_del_bg 1:lift(diff_del)/diff_del_bg+b 5:text/base 63:text/base+b 1:-/default
+ 22: 1:faint/base 9:lift(diff_add)/diff_add_bg 1:lift(diff_add)/diff_add_bg+b 5:text/base 63:text/base+b 1:-/default
+ 23: 11:secondary/surface+b 11:text/surface+b 46:mode_pending/surface 6:muted/surface 6:accent/surface+b

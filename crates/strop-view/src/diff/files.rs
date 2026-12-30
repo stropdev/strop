@@ -170,14 +170,14 @@ fn file_fact(t: &Tokens, file: &ChangedFile) -> Vec<Span<'static>> {
 /// The status letter's ink, as the status buffer inks its letters.
 fn letter_ink(t: &Tokens, status: FileStatus) -> Color {
     match status {
-        FileStatus::Added => t.diff_add,
-        FileStatus::Deleted => t.diff_del,
-        FileStatus::Unmerged => t.warning,
+        FileStatus::Added => t.diff.add,
+        FileStatus::Deleted => t.diff.del,
+        FileStatus::Unmerged => t.diag.warning,
         FileStatus::Other => t.muted,
         FileStatus::Modified
         | FileStatus::Renamed
         | FileStatus::Copied
-        | FileStatus::TypeChanged => t.diff_change,
+        | FileStatus::TypeChanged => t.diff.change,
     }
 }
 
@@ -247,7 +247,7 @@ mod tests {
         assert!(text.ends_with("+12 -3"));
         assert_eq!(clip::width(&text), 40);
         let ink = |needle: &str| spans.iter().find(|s| s.content == needle).unwrap().style.fg;
-        assert_eq!(ink("M "), Some(t.diff_change));
+        assert_eq!(ink("M "), Some(t.diff.change));
         assert_eq!(ink("src/render/"), Some(t.secondary));
         assert_eq!(ink("diff.rs"), Some(t.text));
     }

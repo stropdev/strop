@@ -1,0 +1,25 @@
+   1  //! The modeline: one quiet row at the bo▐
+   2                                           ▐
+   3  /// Gather the row.                      ▐
+   4  pub struct Statusline {                  ▐
+   5  │   chip: String,                        ▐
+   6  │   dirty: bool,                         ▐
+   7  │   line: usize,                         ▐
+   8  }                                         
+   9                                            
+  10  impl Statusline {                         
+  11  │   fn gather(path: &Path, line: usize) - 
+ COMMAND    :%s/Modeline/Statusline/g▏          
+
+  0: 6:accent/cursorline 41:syn_comment/cursorline+i 1:scrollbar/base
+  1: 47:text/base+b 1:scrollbar/base
+  2: 6:text/base+b 41:syn_comment/base+i 1:scrollbar/base
+  3: 6:text/base+b 11:text/base 11:diff_add/base 19:text/base 1:scrollbar/base
+  4: 6:text/base+b 4:guide/base 4:text/base 2:syn_punctuation/base 6:syn_type/base 25:syn_punctuation/base 1:scrollbar/base
+  5: 6:text/base+b 4:guide/base 5:text/base 2:syn_punctuation/base 4:syn_type/base 26:syn_punctuation/base 1:scrollbar/base
+  6: 6:text/base+b 4:guide/base 4:text/base 2:syn_punctuation/base 5:syn_type/base 26:syn_punctuation/base 1:scrollbar/base
+  7: 6:text/base+b 41:syn_punctuation/base 1:-/default
+  8: 47:text/base+b 1:-/default
+  9: 6:text/base+b 5:text/base 11:diff_add/base 25:text/base 1:-/default
+ 10: 6:text/base+b 4:guide/base 3:syn_keyword/base 6:text/base+b 1:syn_punctuation/base 4:text/base 2:syn_punctuation/base 1:syn_operator/base 4:syn_type/base 2:syn_punctuation/base 4:text/base 2:syn_punctuation/base 5:syn_type/base 2:syn_punctuation/base 1:syn_operator/base 1:-/default
+ 11: 10:on_accent/mode_insert+b 27:text/surface 11:accent/surface

@@ -1,0 +1,61 @@
+ files  open                                                                      4 files · 3 open  
+ ❯ ▏                                                            language:rs  path:src/  -path:test  
+▌ remote.md      docs/                                            :3                 open · last ●  
+  statusline.rs  src/render/                                     :14                          open  
+  mod.rs         src/render/                                                                        
+  README.md                                                       :1                          open  
+                                                                                                    
+─ docs/remote.md:3 ─────────────────────────────────────────────────────────── Markdown · 5 lines ──
+   1  # Remote                                                                                      
+   2                                                                                                
+   3  The modeline identifies the endpoint.!                                                        
+   4                                                                                                
+   5  The modeline names the fixed root.                                                            
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+  FILES     enter open   tab open   alt-v right   alt-s below   ^x close   ^c cancel   esc close    
+
+  0: 8:text/surface+b+u 92:muted/surface
+  1: 3:accent/raised+b 61:accent/raised 36:muted/raised
+  2: 2:accent/raised 15:text/raised+b 80:secondary/raised 2:mode_pending/raised+b 1:-/surface
+  3: 17:text/surface 83:muted/surface
+  4: 17:text/surface 83:muted/surface
+  5: 66:text/surface 34:muted/surface
+  6: 100:-/surface
+  7: 2:guide/surface 5:secondary/surface 9:text/surface+b 3:secondary/surface 60:guide/surface 19:muted/surface 2:guide/surface
+  8: 6:muted/surface 94:syn_heading/surface+b
+  9: 100:muted/surface
+ 10: 6:text/raised+b 38:text/raised 56:-/surface
+ 11: 100:muted/surface
+ 12: 6:muted/surface 94:text/surface
+ 13: 100:-/surface
+ 14: 100:-/surface
+ 15: 100:-/surface
+ 16: 100:-/surface
+ 17: 100:-/surface
+ 18: 100:-/surface
+ 19: 100:-/surface
+ 20: 100:-/surface
+ 21: 100:-/surface
+ 22: 100:-/surface
+ 23: 100:-/surface
+ 24: 100:-/surface
+ 25: 100:-/surface
+ 26: 100:-/surface
+ 27: 100:-/surface
+ 28: 100:-/surface
+ 29: 10:on_accent/mode_insert+b 8:text/surface+b 7:muted/surface 4:text/surface+b 7:muted/surface 6:text/surface+b 8:muted/surface 6:text/surface+b 8:muted/surface 3:text/surface+b 8:muted/surface 3:text/surface+b 9:muted/surface 4:text/surface+b 9:muted/surface

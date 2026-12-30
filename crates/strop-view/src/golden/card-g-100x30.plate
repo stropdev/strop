@@ -1,0 +1,61 @@
+   1  //! The modeline: one quiet row at the bottom edge.                                           
+   2  //!                                                                                           
+   3  //! Every width is a display cell, never a character.                                         
+   4                                                                                                
+   5  use std::path::Path;                                                                          
+   6                                                                                                
+   7  /// Gather the row.                                                                           
+   8  pub struct Modeline {                                                                         
+   9  │   chip: String,                                                                             
+  10  │   dirty: bool,                                                                              
+  11  │   line: usize,                                                                              
+  12  }                                                                                             
+  13                                                                                                
+  14  impl Modeline {                                                                               
+  15  │   fn gather(path: &Path, line: usize) -> Self {                                             
+  16  │   │   let chip = format!(" {} ", "NORMAL");                                                 
+  17  │   │   // the filename must survive truncation                                               
+─ g ────────────────────────────────────────────────────────────────────────────────────────────────
+  Go to                Move                 Change             Select              More             
+  d   definition       e  word end back     c  comment         v  last visual      ra    actions    
+  D   declaration      E  WORD end back     J  join as is      n  next match       rn    rename     
+  y   type             _  last non-blank    u  lowercase       N  previous match   m<a>  set mark   
+  I   implementers     0  line start        U  uppercase       b  add next match   *     word, loose
+  ri  implementations  ^  first non-blank   ~  toggle case     B  add all matches  #     back, loose
+  rr  references       $  line end          ?  rot13           i  insert again     t     next tab   
+  s   source/header    j  screen line down  p  put, go after                       T     prior tab  
+  g   top of file      k  screen line up    P  before, same                        tab   last tab   
+  ;   older change                          &  repeat last :s                                       
+  ,   newer change                          q  reflow                                               
+ PENDING   src/render/statusline.rs                                                 g          1:1  
+
+  0: 1:-/cursorline 4:on_accent/accent+b 94:syn_comment/cursorline+i 1:-/default
+  1: 6:muted/base 3:text/flash+i 90:-/base 1:-/default
+  2: 6:muted/base 93:syn_comment/base+i 1:-/default
+  3: 99:muted/base 1:-/default
+  4: 6:muted/base 4:syn_keyword/base 3:syn_type/base 2:syn_punctuation/base 4:text/base 2:syn_punctuation/base 4:syn_type/base 74:syn_punctuation/base 1:-/default
+  5: 99:muted/base 1:-/default
+  6: 6:muted/base 93:syn_comment/base+i 1:-/default
+  7: 6:muted/base 11:syn_keyword/base 9:text/base+b 73:syn_punctuation/base 1:-/default
+  8: 6:muted/base 4:guide/base 4:text/base 2:syn_punctuation/base 6:syn_type/base 77:syn_punctuation/base 1:-/default
+  9: 6:muted/base 4:guide/base 5:text/base 2:syn_punctuation/base 4:syn_type/base 78:syn_punctuation/base 1:-/default
+ 10: 6:muted/base 4:guide/base 4:text/base 2:syn_punctuation/base 5:syn_type/base 78:syn_punctuation/base 1:-/default
+ 11: 6:muted/base 93:syn_punctuation/base 1:-/default
+ 12: 99:muted/base 1:-/default
+ 13: 6:muted/base 5:syn_keyword/base 9:syn_type/base 79:syn_punctuation/base 1:-/default
+ 14: 6:muted/base 4:guide/base 3:syn_keyword/base 6:text/base+b 1:syn_punctuation/base 4:text/base 2:syn_punctuation/base 1:syn_operator/base 4:syn_type/base 2:syn_punctuation/base 4:text/base 2:syn_punctuation/base 5:syn_type/base 2:syn_punctuation/base 3:syn_operator/base 5:syn_type/base 45:syn_punctuation/base 1:-/default
+ 15: 6:muted/base 8:guide/base 4:syn_keyword/base 5:text/base 2:syn_operator/base 6:text/base 2:syn_punctuation/base 6:syn_string/base 2:syn_punctuation/base 8:syn_string/base 50:syn_punctuation/base 1:-/default
+ 16: 6:muted/base 8:guide/base 85:syn_comment/base+i 1:-/default
+ 17: 2:guide/surface 2:text/surface+b 96:guide/surface
+ 18: 100:muted/surface
+ 19: 6:text/surface+b 17:secondary/surface 3:text/surface+b 18:secondary/surface 3:text/surface+b 16:secondary/surface 3:text/surface+b 17:secondary/surface 6:text/surface+b 11:secondary/surface
+ 20: 6:text/surface+b 17:secondary/surface 3:text/surface+b 18:secondary/surface 3:text/surface+b 16:secondary/surface 3:text/surface+b 17:secondary/surface 6:text/surface+b 11:secondary/surface
+ 21: 6:text/surface+b 17:secondary/surface 3:text/surface+b 18:secondary/surface 3:text/surface+b 16:secondary/surface 3:text/surface+b 17:secondary/surface 6:text/surface+b 11:secondary/surface
+ 22: 6:text/surface+b 17:secondary/surface 3:text/surface+b 18:secondary/surface 3:text/surface+b 16:secondary/surface 3:text/surface+b 17:secondary/surface 6:text/surface+b 11:secondary/surface
+ 23: 6:text/surface+b 17:secondary/surface 3:text/surface+b 18:secondary/surface 3:text/surface+b 16:secondary/surface 3:text/surface+b 17:secondary/surface 6:text/surface+b 11:secondary/surface
+ 24: 6:text/surface+b 17:secondary/surface 3:text/surface+b 18:secondary/surface 3:text/surface+b 16:secondary/surface 3:text/surface+b 17:secondary/surface 6:text/surface+b 11:secondary/surface
+ 25: 6:text/surface+b 17:secondary/surface 3:text/surface+b 18:secondary/surface 3:text/surface+b 36:secondary/surface 6:text/surface+b 11:secondary/surface
+ 26: 6:text/surface+b 17:secondary/surface 3:text/surface+b 18:secondary/surface 3:text/surface+b 36:secondary/surface 6:text/surface+b 11:secondary/surface
+ 27: 6:text/surface+b 38:secondary/surface 3:text/surface+b 53:secondary/surface
+ 28: 6:text/surface+b 38:secondary/surface 3:text/surface+b 53:secondary/surface
+ 29: 10:on_accent/mode_pending+b 12:muted/surface 73:text/surface+b 5:accent/surface+b

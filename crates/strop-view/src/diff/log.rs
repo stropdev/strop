@@ -158,7 +158,7 @@ fn graph_spans(t: &Tokens, graph: &str) -> Vec<Span<'static>> {
         t.syn.function,
         t.syn.keyword,
         t.syn.r#type,
-        t.warning,
+        t.diag.warning,
         t.syn.number,
     ];
     graph

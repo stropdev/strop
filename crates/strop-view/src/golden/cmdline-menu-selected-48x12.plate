@@ -1,0 +1,25 @@
+   5  │    commands                   2/9       
+   6  │      copy       co                      
+   7  │    ▌ close      clo                     
+   8  }      cd         cd                     ▐
+   9         copen      cope                   ▐
+  10  impl   cnext      cn                     ▐
+  11  │      cprevious  cp                ze) -▐
+  12  │      cc         cc                NORMA▐
+  13  │      cdo        cdo               sts()▐
+  14  │      cfdo       cfd                    ▐
+  15        tab  next                           
+ COMMAND    :close▏                             
+
+  0: 6:muted/base 4:guide/base 28:text/surface+b 4:muted/surface 5:-/base 1:-/default
+  1: 6:muted/base 4:guide/base 4:text/surface+b 10:text/surface 18:muted/surface 5:-/base 1:-/default
+  2: 6:muted/base 4:guide/base 1:-/surface 2:accent/raised 1:text/raised+b 10:text/raised 17:muted/raised 1:-/surface 5:-/base 1:-/default
+  3: 6:muted/base 4:syn_punctuation/base 4:text/surface+b 10:text/surface 18:muted/surface 6:scrollbar/base
+  4: 10:muted/base 4:text/surface+b 10:text/surface 18:muted/surface 6:scrollbar/base
+  5: 6:muted/base 4:syn_keyword/base 4:text/surface+b 10:text/surface 18:muted/surface 6:scrollbar/base
+  6: 6:muted/base 4:guide/base 4:text/surface+b 10:text/surface 18:muted/surface 2:syn_type/base 2:syn_punctuation/base 1:syn_operator/base 1:scrollbar/base
+  7: 6:muted/base 4:guide/base 4:text/surface+b 10:text/surface 18:muted/surface 5:syn_string/base 1:scrollbar/base
+  8: 6:muted/base 4:guide/base 4:text/surface+b 10:text/surface 18:muted/surface 3:text/base 2:syn_punctuation/base 1:scrollbar/base
+  9: 6:muted/base 4:guide/base 4:text/surface+b 10:text/surface 18:muted/surface 6:scrollbar/base
+ 10: 10:accent/cursorline 1:-/surface 5:text/raised+b 26:muted/surface 5:-/cursorline 1:-/default
+ 11: 10:on_accent/mode_insert+b 8:text/surface 30:accent/surface

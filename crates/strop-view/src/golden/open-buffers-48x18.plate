@@ -1,0 +1,37 @@
+ files  open               3 open · 1 modified  
+ ❯ ▏                             tab all files  
+▌ remote.md      docs/            :3    last ●  
+  statusline.rs  src/render/     :14            
+  README.md                       :1      here  
+                                                
+─ docs/remote.md:3 ─────── Markdown · 5 lines ──
+   1  # Remote                                  
+   2                                            
+   3  The modeline identifies the endpoint.!    
+   4                                            
+   5  The modeline names the fixed root.        
+                                                
+                                                
+                                                
+                                                
+                                                
+ BUFFERS    enter open   ^x close   esc close   
+
+  0: 8:muted/surface 19:text/surface+b+u 21:muted/surface
+  1: 3:accent/raised+b 30:accent/raised 15:muted/raised
+  2: 2:accent/raised 15:text/raised+b 28:secondary/raised 2:mode_pending/raised+b 1:-/surface
+  3: 17:text/surface 31:muted/surface
+  4: 34:text/surface 14:muted/surface
+  5: 48:-/surface
+  6: 2:guide/surface 5:secondary/surface 9:text/surface+b 3:secondary/surface 8:guide/surface 19:muted/surface 2:guide/surface
+  7: 6:muted/surface 42:syn_heading/surface+b
+  8: 48:muted/surface
+  9: 6:text/raised+b 38:text/raised 4:-/surface
+ 10: 48:muted/surface
+ 11: 6:muted/surface 42:text/surface
+ 12: 48:-/surface
+ 13: 48:-/surface
+ 14: 48:-/surface
+ 15: 48:-/surface
+ 16: 48:-/surface
+ 17: 10:on_accent/mode_insert+b 8:text/surface+b 7:muted/surface 3:text/surface+b 8:muted/surface 4:text/surface+b 8:muted/surface

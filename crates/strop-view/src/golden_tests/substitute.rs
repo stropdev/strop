@@ -1,4 +1,4 @@
-use super::{assert_golden, frame, settle_analysis, workspace, ThemeId};
+use super::{plate, settle_analysis, workspace};
 use strop_core::Buffer;
 
 const LEDGER: &str = "\
@@ -53,11 +53,10 @@ fn substitute_confirm_shows_question_progress_and_five_keys_at_design_widths() {
         let ledger = root.path().join("src/ledger.rs");
         std::fs::write(&ledger, LEDGER).unwrap();
         let mut e = crate::test_editor_in(Buffer::from_text(""), root.path().to_path_buf());
-        e.set_theme(ThemeId::Copper);
         e.open_fixture(&ledger).unwrap();
         e.wait_analysis();
         e.feed_text(":%s/entries/rows/gc<cr>yn");
-        let grid = frame(&mut e, &mut settle_analysis(), (w, h));
+        let grid = plate("substitute-1", &mut e, &mut settle_analysis(), (w, h));
         let question = (0..h)
             .map(|y| crate::row_symbols(&grid, y).collect::<String>())
             .find(|row| row.contains("replace entries with rows?"))
@@ -75,6 +74,5 @@ fn substitute_confirm_shows_question_progress_and_five_keys_at_design_widths() {
             assert!(!bottom.contains("all the rest"), "{w}x{h}: {bottom:?}");
             assert!(!bottom.contains("this and stop"), "{w}x{h}: {bottom:?}");
         }
-        assert_golden(&format!("substitute-1-copper-{w}x{h}"), &grid);
     }
 }

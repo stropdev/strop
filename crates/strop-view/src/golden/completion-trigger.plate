@@ -1,0 +1,33 @@
+                                                                        
+    ────────────────────────────────────────────────────────────────    
+    ▌ push(value: T)                                         method     
+      pop() -> Option<T>                                     method     
+      partition_point(pred: P) -> usize                      method     
+      ptr_range() -> Range<*const T>                         method     
+      push_within_capacity(value: T)                         method     
+    ──────────────────────────────────────────────────── 1 more row     
+      fn push(&mut self, value: T)                                      
+                                                                        
+                                                                        
+                                                                        
+                                                                        
+                                                                        
+                                                                        
+                                                                        
+
+  0: 72:-/default
+  1: 4:-/default 64:guide/surface 4:-/default
+  2: 4:-/default 2:faint/surface 4:text/surface 58:muted/surface 4:-/default
+  3: 4:-/default 5:secondary/surface 59:muted/surface 4:-/default
+  4: 4:-/default 17:secondary/surface 47:muted/surface 4:-/default
+  5: 4:-/default 11:secondary/surface 53:muted/surface 4:-/default
+  6: 4:-/default 22:secondary/surface 42:muted/surface 4:-/default
+  7: 4:-/default 53:guide/surface 11:muted/surface 4:-/default
+  8: 4:-/default 5:syn_keyword/surface 59:secondary/surface 4:-/default
+  9: 72:-/default
+ 10: 72:-/default
+ 11: 72:-/default
+ 12: 72:-/default
+ 13: 72:-/default
+ 14: 72:-/default
+ 15: 72:-/default

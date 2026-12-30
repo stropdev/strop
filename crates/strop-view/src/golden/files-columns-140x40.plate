@@ -1,0 +1,81 @@
+ files  open                                                                                                                       9 files  
+ ❯ ▏                                                                                                    language:rs  path:src/  -path:test  
+  Makefile                                                                   │ src/render/mod.rs                           Rust · 6 lines   
+  main.rs               src/                                                 │   1  //! Rendering root.                                     
+▌ mod.rs                src/render/                                          │   2  pub mod statusline;                                     
+  statusline.rs         src/render/                                          │   3                                                          
+  render.rs             crates/strop-engine/src/editor/changes/review/       │   4  pub fn render() {                                       
+  remote.md             docs/                                                │   5      statusline::render();                               
+  0081-product-coherence-and-workspace-experience-handoff.md  plans/         │   6  }                                                       
+  collection-blocks-vellum-200x50.golden  crates/strop-view/src/golden/      │                                                              
+  a-file-name-that-is-longer-than-the-whole-row-of-the-list-and-is-cut.md    │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+  FILES     enter open   tab open   alt-v split right   alt-s split below   ↑↓ move   ctrl-space filters   ctrl-c close   esc close         
+
+  0: 8:text/surface+b+u 132:muted/surface
+  1: 3:accent/raised+b 101:accent/raised 36:muted/raised
+  2: 77:text/surface 2:guide/surface 11:secondary/surface 33:text/surface+b 17:muted/surface
+  3: 24:text/surface 53:muted/surface 4:guide/surface 3:muted/surface 56:syn_comment/surface+i
+  4: 2:accent/raised 22:text/raised+b 52:secondary/raised 5:guide/surface 3:muted/surface 8:syn_keyword/surface 10:syn_type/surface 38:syn_punctuation/surface
+  5: 24:text/surface 53:muted/surface 4:guide/surface 59:muted/surface
+  6: 24:text/surface 53:muted/surface 4:guide/surface 3:muted/surface 7:syn_keyword/surface 6:text/surface+b 43:syn_punctuation/surface
+  7: 24:text/surface 53:muted/surface 4:guide/surface 7:muted/surface 10:syn_type/surface 2:syn_punctuation/surface 6:text/surface 34:syn_punctuation/surface
+  8: 62:text/surface 15:muted/surface 4:guide/surface 3:muted/surface 56:syn_punctuation/surface
+  9: 42:text/surface 35:muted/surface 63:guide/surface
+ 10: 77:text/surface 63:guide/surface
+ 11: 140:guide/surface
+ 12: 140:guide/surface
+ 13: 140:guide/surface
+ 14: 140:guide/surface
+ 15: 140:guide/surface
+ 16: 140:guide/surface
+ 17: 140:guide/surface
+ 18: 140:guide/surface
+ 19: 140:guide/surface
+ 20: 140:guide/surface
+ 21: 140:guide/surface
+ 22: 140:guide/surface
+ 23: 140:guide/surface
+ 24: 140:guide/surface
+ 25: 140:guide/surface
+ 26: 140:guide/surface
+ 27: 140:guide/surface
+ 28: 140:guide/surface
+ 29: 140:guide/surface
+ 30: 140:guide/surface
+ 31: 140:guide/surface
+ 32: 140:guide/surface
+ 33: 140:guide/surface
+ 34: 140:guide/surface
+ 35: 140:guide/surface
+ 36: 140:guide/surface
+ 37: 140:guide/surface
+ 38: 140:guide/surface
+ 39: 10:on_accent/mode_insert+b 8:text/surface+b 7:muted/surface 4:text/surface+b 7:muted/surface 6:text/surface+b 14:muted/surface 6:text/surface+b 14:muted/surface 3:text/surface+b 7:muted/surface 11:text/surface+b 10:muted/surface 7:text/surface+b 8:muted/surface 4:text/surface+b 14:muted/surface

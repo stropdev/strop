@@ -25,7 +25,6 @@ for lane in "$@"; do
             python3 .github/scripts/edit-gate.py
             python3 .github/scripts/gate-levels.py
             python3 .github/scripts/engine-ratchets.py
-            python3 .github/scripts/test_mock_compare.py
             cargo clippy --locked --workspace --all-targets -- -D warnings
             ;;
         unit)
@@ -41,9 +40,6 @@ for lane in "$@"; do
             test_env cargo test --locked --workspace --no-run
             test_env cargo test --locked --workspace -- --skip differential_vs_nvim
             test_env cargo test --locked -p strop-editor --test differential
-            STROP_BIN="${CARGO_TARGET_DIR:-target}/debug/strop" \
-                STROP_DEV="${CARGO_TARGET_DIR:-target}/debug/strop-dev" \
-                python3 .github/scripts/mock-compare.py gate
             ;;
         loom)
             export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-target}/loom" RUSTFLAGS="${RUSTFLAGS:+${RUSTFLAGS} }--cfg strop_loom"

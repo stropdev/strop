@@ -1,0 +1,37 @@
+   1  int                                                                       
+   2  main (int argc, char **argv)                                              
+   3  {                                                                         
+   4  │ if (argc > 1)                                                           
+   5  │ │ {                                                                     
+   6  │ │ │ puts (argv[1]);                                                     
+   7  │ │ │ if (argc > 2)                                                       
+   8  │ │ │ │ {                                                                 
+   9  │ │ │ │ │ puts (argv[2]);                                                 
+  10  │ │ │ │ │ if (argc > 3)                                                   
+  11  │ │ │ │ │ │ puts (argv[3]);                                               
+  12  │ │ │ │ }                                                                 
+  13  │ │ }                                                                     
+  14  │ return 0;                                                               
+  15  }                                                                         
+~                                                                               
+~                                                                               
+  NORMAL   main.c                                               Spaces:2   1:1  
+
+  0: 1:-/cursorline 4:on_accent/accent+b 74:syn_type/cursorline 1:-/default
+  1: 6:muted/base 5:text/base+b 1:syn_punctuation/base 4:syn_type/base 4:text/base 2:syn_punctuation/base 7:syn_type/base 4:text/base 46:syn_punctuation/base 1:-/default
+  2: 6:muted/base 73:syn_punctuation/base 1:-/default
+  3: 6:muted/base 2:guide/base 3:syn_keyword/base 1:syn_punctuation/base 5:text/base 2:syn_operator/base 1:syn_constant/base 59:syn_punctuation/base 1:-/default
+  4: 6:muted/base 4:guide/base 69:syn_punctuation/base 1:-/default
+  5: 6:muted/base 6:guide/base 5:text/base 1:syn_punctuation/base 4:text/base 1:syn_punctuation/base 1:syn_constant/base 55:syn_punctuation/base 1:-/default
+  6: 6:muted/base 6:guide/base 3:syn_keyword/base 1:syn_punctuation/base 5:text/base 2:syn_operator/base 1:syn_constant/base 55:syn_punctuation/base 1:-/default
+  7: 6:muted/base 8:guide/base 65:syn_punctuation/base 1:-/default
+  8: 6:muted/base 10:guide/base 5:text/base 1:syn_punctuation/base 4:text/base 1:syn_punctuation/base 1:syn_constant/base 51:syn_punctuation/base 1:-/default
+  9: 6:muted/base 10:guide/base 3:syn_keyword/base 1:syn_punctuation/base 5:text/base 2:syn_operator/base 1:syn_constant/base 51:syn_punctuation/base 1:-/default
+ 10: 6:muted/base 12:guide/base 5:text/base 1:syn_punctuation/base 4:text/base 1:syn_punctuation/base 1:syn_constant/base 49:syn_punctuation/base 1:-/default
+ 11: 6:muted/base 8:guide/base 65:syn_punctuation/base 1:-/default
+ 12: 6:muted/base 4:guide/base 69:syn_punctuation/base 1:-/default
+ 13: 6:muted/base 2:guide/base 7:syn_keyword/base 1:syn_constant/base 63:syn_punctuation/base 1:-/default
+ 14: 6:muted/base 73:syn_punctuation/base 1:-/default
+ 15: 79:faint/base 1:-/default
+ 16: 79:faint/base 1:-/default
+ 17: 11:secondary/surface+b 53:text/surface+b 11:muted/surface 5:accent/surface+b

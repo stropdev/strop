@@ -1,0 +1,49 @@
+   1  line 1                                                                    
+   2  line 2                                                                    
+   3  line 3                                                                    
+   4  line 4                                                                    
+   5  line 5                                                                    
+   6  line 6                                                                    
+   7  line 7                                                                    
+   8  line 8                                                                    
+   9  line 9                                                                    
+  10  line 10                                                                   
+  11  line 11                                                                   
+  12  line 12                                                                   
+  13  line 13                                                                   
+  14  line 14                                                                   
+  15  line 15                                                                   
+  16  line 16                                                                   
+─ branches  ❯ ▏ ──────────────────────────────────────────────────────────── 6  
+▌ main — current                                                                
+  feature/status-buffer                                                         
+  fix/blame-gutter                                                              
+  origin/fix/blame-gutter                                                       
+  origin/main                                                                   
+  new branch from the typed name                                                
+ BRANCHES   enter switch   ↑↓ move   ctrl-c close   esc close                   
+
+  0: 6:dim(accent)/dim(cursorline) 5:dim(text)/dim(cursorline) 68:dim(syn_number)/dim(cursorline) 1:-/default
+  1: 6:dim(muted)/base 5:dim(text)/base 68:dim(syn_number)/base 1:-/default
+  2: 6:dim(muted)/base 5:dim(text)/base 68:dim(syn_number)/base 1:-/default
+  3: 6:dim(muted)/base 5:dim(text)/base 68:dim(syn_number)/base 1:-/default
+  4: 6:dim(muted)/base 5:dim(text)/base 68:dim(syn_number)/base 1:-/default
+  5: 6:dim(muted)/base 5:dim(text)/base 68:dim(syn_number)/base 1:-/default
+  6: 6:dim(muted)/base 5:dim(text)/base 68:dim(syn_number)/base 1:-/default
+  7: 6:dim(muted)/base 5:dim(text)/base 68:dim(syn_number)/base 1:-/default
+  8: 6:dim(muted)/base 5:dim(text)/base 68:dim(syn_number)/base 1:-/default
+  9: 6:dim(muted)/base 5:dim(text)/base 68:dim(syn_number)/base 1:-/default
+ 10: 6:dim(muted)/base 5:dim(text)/base 68:dim(syn_number)/base 1:-/default
+ 11: 6:dim(muted)/base 5:dim(text)/base 68:dim(syn_number)/base 1:-/default
+ 12: 6:dim(muted)/base 5:dim(text)/base 68:dim(syn_number)/base 1:-/default
+ 13: 6:dim(muted)/base 5:dim(text)/base 68:dim(syn_number)/base 1:-/default
+ 14: 6:dim(muted)/base 5:dim(text)/base 68:dim(syn_number)/base 1:-/default
+ 15: 6:dim(muted)/base 5:dim(text)/base 68:dim(syn_number)/base 1:-/default
+ 16: 2:guide/surface 10:text/surface+b 2:text/surface 2:accent/surface 61:guide/surface 3:muted/surface
+ 17: 2:accent/raised 77:text/raised 1:-/surface
+ 18: 80:secondary/surface
+ 19: 80:secondary/surface
+ 20: 80:secondary/surface
+ 21: 80:secondary/surface
+ 22: 80:secondary/surface
+ 23: 10:on_accent/mode_insert+b 8:text/surface+b 9:muted/surface 3:text/surface+b 7:muted/surface 7:text/surface+b 8:muted/surface 4:text/surface+b 24:muted/surface

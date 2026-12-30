@@ -1,0 +1,81 @@
+  ━ Commands ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 
+                                                                                                                                            
+  ─ Command line ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 
+    :                          the command line (from Visual it opens with                                                                  
+                               '<,'>)                                                                                                       
+    :N :N,M :. :$ :% :'a :'<,'> :/pat/ :?pat? :.+N :N;+M                                                                                    
+                               ranges: lines, marks, searches and offsets; :N                                                               
+                               alone goes to the line                                                                                       
+    enter ctrl-j ctrl-m        run the line (a failed line says so in error                                                                 
+                               ink)                                                                                                         
+    esc ctrl-[ ctrl-c          cancel; the view returns to where it was                                                                     
+    backspace ctrl-h           delete before the cursor; on an empty line,                                                                  
+                               cancel                                                                                                       
+    delete                     delete under the cursor (at the end: before it)                                                              
+    ctrl-w                     delete the word before the cursor                                                                            
+    ctrl-u                     delete everything before the cursor                                                                          
+    left                       one character left                                                                                           
+    right                      one character right                                                                                          
+    ctrl-b home                start of the line                                                                                            
+    ctrl-e end                 end of the line; with a completion selected:                                                                 
+                               put back what was typed                                                                                      
+    ctrl-r                     insert a register (" a-z 0 : / +); ctrl-r                                                                    
+                               ctrl-w / ctrl-a: the word / WORD under the                                                                   
+                               cursor                                                                                                       
+    tab                        next completion, written into the line (after                                                                
+                               the last: what was typed)                                                                                   ▐
+    s-tab                      previous completion                                                                                         ▐
+    ctrl-p                     older history line; previous completion while                                                                
+                               the menu is open                                                                                             
+    ctrl-n                     newer history line; next completion while the                                                                
+                               menu is open                                                                                                 
+    up                         older history line that starts with what is                                                                  
+                               typed; the row above once one is selected                                                                    
+    down                       newer history line that starts with what is                                                                  
+                               typed; the row below once one is selected                                                                    
+    ctrl-y                     keep the selected completion, close the menu                                                                 
+    ctrl-d                     list the completions                                                                                         
+    ctrl-f                     edit this line in the command-line window                                                                    
+    ctrl-l                     repaint the screen                                                                                           
+  NORMAL   help [RO]  Commands                                                                                                       457:1  
+
+  0: 4:faint/base 9:text/base+b 126:faint/base 1:-/default
+  1: 139:-/base 1:-/default
+  2: 4:faint/base 13:text/base+b 122:faint/base 1:-/default
+  3: 31:text/base+b 108:text/base 1:-/default
+  4: 139:text/base 1:-/default
+  5: 33:text/base+b 1:muted/base 3:syn_string/base 2:muted/base 100:text/base+b 1:-/default
+  6: 139:text/base 1:-/default
+  7: 139:text/base 1:-/default
+  8: 10:info/base+b 21:syn_type/base+b 108:text/base 1:-/default
+  9: 139:text/base 1:-/default
+ 10: 8:info/base+b 23:syn_type/base+b 108:text/base 1:-/default
+ 11: 14:info/base+b 17:syn_type/base+b 108:text/base 1:-/default
+ 12: 139:text/base 1:-/default
+ 13: 31:info/base+b 108:text/base 1:-/default
+ 14: 31:syn_type/base+b 108:text/base 1:-/default
+ 15: 31:syn_type/base+b 108:text/base 1:-/default
+ 16: 31:info/base+b 108:text/base 1:-/default
+ 17: 31:info/base+b 108:text/base 1:-/default
+ 18: 11:syn_type/base+b 20:info/base+b 108:text/base 1:-/default
+ 19: 11:syn_type/base+b 20:info/base+b 108:text/base 1:-/default
+ 20: 139:text/base 1:-/default
+ 21: 31:syn_type/base+b 108:text/base 1:-/default
+ 22: 139:text/base 1:-/default
+ 23: 139:text/base 1:-/default
+ 24: 31:info/base+b 108:text/base 1:-/default
+ 25: 139:text/base 1:scrollbar/base
+ 26: 31:syn_type/base+b 108:text/base 1:scrollbar/base
+ 27: 31:syn_type/base+b 108:text/base 1:-/default
+ 28: 139:text/base 1:-/default
+ 29: 31:syn_type/base+b 108:text/base 1:-/default
+ 30: 139:text/base 1:-/default
+ 31: 31:info/base+b 108:text/base 1:-/default
+ 32: 139:text/base 1:-/default
+ 33: 31:info/base+b 108:text/base 1:-/default
+ 34: 139:text/base 1:-/default
+ 35: 31:syn_type/base+b 108:text/base 1:-/default
+ 36: 31:syn_type/base+b 108:text/base 1:-/default
+ 37: 31:syn_type/base+b 108:text/base 1:-/default
+ 38: 31:syn_type/base+b 108:text/base 1:-/default
+ 39: 11:secondary/surface+b 5:text/surface+b 6:mode_pending/surface 111:secondary/surface 7:accent/surface+b

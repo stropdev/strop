@@ -1,0 +1,61 @@
+   1  # Remote                                                                                      
+   2                                                                                                
+   3  The modeline identifies the endpoint.                                                         
+   4                                                                                                
+   5  The modeline names the fixed root.                                                            
+~                                                                                                   
+~                                                                                                   
+~                                                                                                   
+~                                                                                                   
+~                                                                                                   
+~                                                                                                   
+~                                                                                                   
+~                                                                                                   
+~                                                                                                   
+~                                                                                                   
+~                                                                                                   
+~                                                                                                   
+~                                                                                                   
+~                                                                                                   
+~                                                                                                   
+~                                                                                                   
+~                                                                                                   
+~                                                                                                   
+~                                                                                                   
+~                                                                                                   
+~                                                                                                   
+~                                                                                                   
+~                                                                                                   
+ ‹ 2 back · remote.md:1 · 3 older                                     ctrl-i forward   space j list 
+  NORMAL   docs/remote.md                                                            Spaces:2  1:1  
+
+  0: 1:-/cursorline 4:on_accent/accent+b 94:syn_heading/cursorline+b 1:-/default
+  1: 99:muted/base 1:-/default
+  2: 6:muted/base 93:text/base 1:-/default
+  3: 99:muted/base 1:-/default
+  4: 6:muted/base 93:text/base 1:-/default
+  5: 99:faint/base 1:-/default
+  6: 99:faint/base 1:-/default
+  7: 99:faint/base 1:-/default
+  8: 99:faint/base 1:-/default
+  9: 99:faint/base 1:-/default
+ 10: 99:faint/base 1:-/default
+ 11: 99:faint/base 1:-/default
+ 12: 99:faint/base 1:-/default
+ 13: 99:faint/base 1:-/default
+ 14: 99:faint/base 1:-/default
+ 15: 99:faint/base 1:-/default
+ 16: 99:faint/base 1:-/default
+ 17: 99:faint/base 1:-/default
+ 18: 99:faint/base 1:-/default
+ 19: 99:faint/base 1:-/default
+ 20: 99:faint/base 1:-/default
+ 21: 99:faint/base 1:-/default
+ 22: 99:faint/base 1:-/default
+ 23: 99:faint/base 1:-/default
+ 24: 99:faint/base 1:-/default
+ 25: 99:faint/base 1:-/default
+ 26: 99:faint/base 1:-/default
+ 27: 99:faint/base 1:-/default
+ 28: 3:text/surface+b 67:text/surface 7:text/surface+b 10:muted/surface 8:text/surface+b 5:muted/surface
+ 29: 11:secondary/surface+b 5:muted/surface 69:text/surface+b 10:muted/surface 5:accent/surface+b

@@ -1,0 +1,33 @@
+   1  use ledger::Entry;                        
+   2                                            
+   3  fn record() {                             
+   4  │   ledger.push(value);                   
+   5  }                                         
+   6 ── hover ───────────────────────────────── 
+   7   pub fn push(&mut self, value: T)         
+   8 ────────────────────────────────────────── 
+   9   Examples                                 
+  10                                            
+  11   • Use push to append an entry.           
+  12   enter  open as a page       5 more rows  
+  13  │   ledger.push(value);                   
+  14                                            
+~                                               
+  NORMAL   ledger.rs                      13:12 
+
+  0: 6:muted/base 4:syn_keyword/base 6:syn_type/base 2:syn_punctuation/base 5:syn_type/base 24:syn_punctuation/base 1:-/default
+  1: 47:muted/base 1:-/default
+  2: 6:muted/base 3:syn_keyword/base 6:text/base+b 32:syn_punctuation/base 1:-/default
+  3: 6:muted/base 4:guide/base 6:text/base 1:syn_punctuation/base 4:text/base 1:syn_punctuation/base 5:text/base 20:syn_punctuation/base 1:-/default
+  4: 6:muted/base 41:syn_punctuation/base 1:-/default
+  5: 5:muted/base 3:guide/surface 6:muted/surface 33:guide/surface 1:-/default
+  6: 5:muted/base 9:syn_keyword/surface 4:text/surface+b 1:syn_punctuation/surface 1:syn_operator/surface 4:syn_keyword/surface 4:text/surface 2:syn_punctuation/surface 5:text/surface 2:syn_punctuation/surface 1:syn_type/surface 9:syn_punctuation/surface 1:-/default
+  7: 5:muted/base 42:guide/surface 1:-/default
+  8: 5:muted/base 42:syn_heading/surface+b 1:-/default
+  9: 5:muted/base 42:-/surface 1:-/default
+ 10: 5:muted/base 4:syn_heading/surface 4:secondary/surface 5:syn_string/surface 29:secondary/surface 1:-/default
+ 11: 5:muted/base 1:-/surface 7:text/raised+b 34:muted/surface 1:-/default
+ 12: 1:-/cursorline 4:on_accent/accent+b 5:guide/cursorline 6:text/cursorline 1:syn_punctuation/cursorline 4:text/cursorline 1:syn_punctuation/cursorline 5:text/cursorline 20:syn_punctuation/cursorline 1:-/default
+ 13: 47:muted/base 1:-/default
+ 14: 47:faint/base 1:-/default
+ 15: 11:secondary/surface+b 31:text/surface+b 6:accent/surface+b

@@ -1,0 +1,49 @@
+      search modeline — 5 hits in 2 files                                      ▐
+                                                                               ▐
+━━━━━ docs/remote.md ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2 hits▐
+   1  # Remote                                                                 ▐
+   2                                                                           ▐
+   3  The modeline identifies the endpoint.                                    ▐
+   4                                                                           ▐
+   5  The modeline names the fixed root.                                       ▐
+                                                                               ▐
+━━━━━ src/render/statusline.rs ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 3 hits▐
+   1  //! The modeline: one quiet row at the bottom edge.                      ▐
+   2  //!                                                                      ▐
+   3  //! Every width is a display cell, never a character.                    ▐
+   ⋮  2 lines not shown                                                        ▐
+   6                                                                           ▐
+   7  /// Gather the row.                                                      ▐
+   8  pub struct Modeline {                                                    ▐
+   9      chip: String,                                                        ▐
+  10      dirty: bool,                                                         ▐
+   ⋮  1 line not shown                                                         ▐
+  12  }                                                                         
+  13                                                                            
+ › 5 hits in 2 files — ]q next, Enter opens the file, :w writes                 
+  NORMAL   collection: search modeline                          Spaces:2   8:5  
+
+  0: 22:text/base+b 57:secondary/base 1:scrollbar/base
+  1: 80:scrollbar/base
+  2: 6:muted/base 5:secondary/base 10:text/base+b 52:muted/base 6:secondary/base 1:scrollbar/base
+  3: 6:muted/base 73:syn_heading/base+b 1:scrollbar/base
+  4: 79:muted/base 1:scrollbar/base
+  5: 6:muted/base 4:text/base 8:text/pair 61:text/base 1:scrollbar/base
+  6: 79:muted/base 1:scrollbar/base
+  7: 6:accent/cursorline 4:text/cursorline 8:on_accent/mode_pending+b 61:text/cursorline 1:scrollbar/base
+  8: 80:scrollbar/base
+  9: 6:muted/base 11:secondary/base 14:secondary/base+b 42:muted/base 6:secondary/base 1:scrollbar/base
+ 10: 6:muted/base 8:syn_comment/base+i 8:text/pair+i 57:syn_comment/base+i 1:scrollbar/base
+ 11: 6:muted/base 73:syn_comment/base+i 1:scrollbar/base
+ 12: 6:muted/base 73:syn_comment/base+i 1:scrollbar/base
+ 13: 6:faint/surface 73:muted/surface 1:scrollbar/base
+ 14: 79:muted/base 1:scrollbar/base
+ 15: 6:muted/base 73:syn_comment/base+i 1:scrollbar/base
+ 16: 6:muted/base 11:syn_keyword/base 8:text/pair 54:syn_punctuation/base 1:scrollbar/base
+ 17: 10:muted/base 4:text/base 2:syn_punctuation/base 6:syn_type/base 57:syn_punctuation/base 1:scrollbar/base
+ 18: 10:muted/base 5:text/base 2:syn_punctuation/base 4:syn_type/base 58:syn_punctuation/base 1:scrollbar/base
+ 19: 6:faint/surface 73:muted/surface 1:scrollbar/base
+ 20: 6:muted/base 73:syn_punctuation/base 1:-/default
+ 21: 79:muted/base 1:-/default
+ 22: 3:text/surface+b 77:text/surface
+ 23: 11:secondary/surface+b 53:text/surface+b 11:muted/surface 5:accent/surface+b

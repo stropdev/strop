@@ -1,0 +1,33 @@
+  24      let value_24 = compute(24);           
+   ⋮  13 lines not shown                        
+  38      let value_38 = compute(38);           
+  39      let value_39 = compute(39);           
+  40      let token_40 = parse_token(input, 40) 
+  41      let value_41 = compute(41);          ▐
+  42      let value_42 = compute(42);          ▐
+   ⋮  13 lines not shown                       ▐
+  56      let value_56 = compute(56);          ▐
+  57      let value_57 = compute(57);          ▐
+  58      let token_58 = parse_token(input, 58) 
+  59      let value_59 = compute(59);           
+  60      let token_60 = parse_token(input, 60) 
+                                                
+━━━━━ src/b.rs ━━━━━━━━━━━━━━━━━━━━━━━━━ 2 hits 
+  NORMAL   collection: search token       30:1  
+
+  0: 10:muted/base 4:syn_keyword/base 9:text/base 2:syn_operator/base 7:text/base 1:syn_punctuation/base 2:syn_number/base 12:syn_punctuation/base 1:-/default
+  1: 6:faint/surface 41:muted/surface 1:-/default
+  2: 10:muted/base 4:syn_keyword/base 9:text/base 2:syn_operator/base 7:text/base 1:syn_punctuation/base 2:syn_number/base 12:syn_punctuation/base 1:-/default
+  3: 10:muted/base 4:syn_keyword/base 9:text/base 2:syn_operator/base 7:text/base 1:syn_punctuation/base 2:syn_number/base 12:syn_punctuation/base 1:-/default
+  4: 10:muted/base 4:syn_keyword/base 5:text/pair 4:text/base 2:syn_operator/base 6:text/base 5:text/pair 1:syn_punctuation/base 5:text/base 2:syn_punctuation/base 2:syn_number/base 1:syn_punctuation/base 1:-/default
+  5: 10:muted/base 4:syn_keyword/base 9:text/base 2:syn_operator/base 7:text/base 1:syn_punctuation/base 2:syn_number/base 12:syn_punctuation/base 1:scrollbar/base
+  6: 10:muted/base 4:syn_keyword/base 9:text/base 2:syn_operator/base 7:text/base 1:syn_punctuation/base 2:syn_number/base 12:syn_punctuation/base 1:scrollbar/base
+  7: 6:faint/surface 41:muted/surface 1:scrollbar/base
+  8: 10:muted/base 4:syn_keyword/base 9:text/base 2:syn_operator/base 7:text/base 1:syn_punctuation/base 2:syn_number/base 12:syn_punctuation/base 1:scrollbar/base
+  9: 10:muted/base 4:syn_keyword/base 9:text/base 2:syn_operator/base 7:text/base 1:syn_punctuation/base 2:syn_number/base 12:syn_punctuation/base 1:scrollbar/base
+ 10: 10:muted/base 4:syn_keyword/base 5:text/pair 4:text/base 2:syn_operator/base 6:text/base 5:text/pair 1:syn_punctuation/base 5:text/base 2:syn_punctuation/base 2:syn_number/base 1:syn_punctuation/base 1:-/default
+ 11: 10:muted/base 4:syn_keyword/base 9:text/base 2:syn_operator/base 7:text/base 1:syn_punctuation/base 2:syn_number/base 12:syn_punctuation/base 1:-/default
+ 12: 10:muted/base 4:syn_keyword/base 5:text/pair 4:text/base 2:syn_operator/base 6:text/base 5:text/pair 1:syn_punctuation/base 5:text/base 2:syn_punctuation/base 2:syn_number/base 1:syn_punctuation/base 1:-/default
+ 13: 47:-/base 1:-/default
+ 14: 6:muted/cursorline 4:secondary/cursorline 5:text/cursorline+b 26:muted/cursorline 6:secondary/cursorline 1:-/default
+ 15: 11:secondary/surface+b 31:text/surface+b 6:accent/surface+b

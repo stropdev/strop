@@ -107,7 +107,7 @@ pub(super) fn render(
         spans.push(Span::raw(" ".repeat(pad)));
         spans.push(Span::styled(
             note.to_owned(),
-            Style::default().fg(if error { t.error } else { t.muted }),
+            Style::default().fg(if error { t.diag.error } else { t.muted }),
         ));
     }
     frame.render_widget(

@@ -121,7 +121,7 @@ pub(super) fn render_title_rule(
         }
         run(scratch, format_args!("{dir}"), dir_ink);
         run(scratch, format_args!("{leaf}"), leaf_ink);
-        let warning = Style::default().fg(t.warning);
+        let warning = Style::default().fg(t.diag.warning);
         if dirty {
             run(scratch, format_args!("{DIRTY}"), warning);
         }
@@ -273,7 +273,11 @@ fn render_shell_bar(
     let cmd_ink = Style::default().fg(if active { t.secondary } else { t.muted });
     let badge = exit_badge(head);
     let badge_ink = Style::default()
-        .fg(if head.failed { t.error } else { t.diff_add })
+        .fg(if head.failed {
+            t.diag.error
+        } else {
+            t.diff.add
+        })
         .add_modifier(Modifier::BOLD);
     let badge_w = cells(&badge);
     scratch.clear();
@@ -480,7 +484,7 @@ mod value_tests {
                     elapsed_ms: 140,
                 },
                 "exit 0 · 0.14s",
-                t.diff_add,
+                t.diff.add,
             ),
             (
                 ShellHead {
@@ -490,7 +494,7 @@ mod value_tests {
                     elapsed_ms: 420,
                 },
                 "exit 101 · 0.42s",
-                t.error,
+                t.diag.error,
             ),
         ] {
             let mut terminal = Terminal::new(TestBackend::new(80, 3)).unwrap();

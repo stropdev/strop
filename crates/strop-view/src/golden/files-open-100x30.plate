@@ -1,0 +1,61 @@
+ files  open                                                                      4 files · 3 open  
+ ❯ ▏                                                            language:rs  path:src/  -path:test  
+▌ mod.rs         src/render/                                      :1                   open · last  
+  statusline.rs  src/render/                                      :1                        open ●  
+  remote.md      docs/                                                                              
+  README.md                                                       :1                          open  
+                                                                                                    
+─ src/render/mod.rs:1 ──────────────────────────────────────────────────────────── Rust · 6 lines ──
+   1  //! Rendering root.                                                                           
+   2  pub mod statusline;                                                                           
+   3                                                                                                
+   4  pub fn render() {                                                                             
+   5      statusline::render();                                                                     
+   6  }                                                                                             
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+  FILES     enter open   tab open   alt-v right   alt-s below   ^x close   ^c cancel   esc close    
+
+  0: 8:text/surface+b+u 92:muted/surface
+  1: 3:accent/raised+b 61:accent/raised 36:muted/raised
+  2: 2:accent/raised 15:text/raised+b 82:secondary/raised 1:-/surface
+  3: 17:text/surface 80:muted/surface 3:mode_pending/surface+b
+  4: 17:text/surface 83:muted/surface
+  5: 66:text/surface 34:muted/surface
+  6: 100:-/surface
+  7: 2:guide/surface 11:secondary/surface 6:text/surface+b 3:secondary/surface 61:guide/surface 15:muted/surface 2:guide/surface
+  8: 6:text/raised+b 19:syn_comment/raised+i 75:-/surface
+  9: 6:muted/surface 8:syn_keyword/surface 10:syn_type/surface 76:syn_punctuation/surface
+ 10: 100:muted/surface
+ 11: 6:muted/surface 7:syn_keyword/surface 6:text/surface+b 81:syn_punctuation/surface
+ 12: 10:muted/surface 10:syn_type/surface 2:syn_punctuation/surface 6:text/surface 72:syn_punctuation/surface
+ 13: 6:muted/surface 94:syn_punctuation/surface
+ 14: 100:-/surface
+ 15: 100:-/surface
+ 16: 100:-/surface
+ 17: 100:-/surface
+ 18: 100:-/surface
+ 19: 100:-/surface
+ 20: 100:-/surface
+ 21: 100:-/surface
+ 22: 100:-/surface
+ 23: 100:-/surface
+ 24: 100:-/surface
+ 25: 100:-/surface
+ 26: 100:-/surface
+ 27: 100:-/surface
+ 28: 100:-/surface
+ 29: 10:on_accent/mode_insert+b 8:text/surface+b 7:muted/surface 4:text/surface+b 7:muted/surface 6:text/surface+b 8:muted/surface 6:text/surface+b 8:muted/surface 3:text/surface+b 8:muted/surface 3:text/surface+b 9:muted/surface 4:text/surface+b 9:muted/surface

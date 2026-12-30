@@ -92,7 +92,7 @@ fn collection_bodies_project_syntax_and_paint_hits() {
     let hit = &grid[(hit_at as u16, 3)];
     assert_eq!(
         hit.bg,
-        crate::tokens().warning,
+        crate::tokens().diag.warning,
         "the current query match is filled in the excerpt"
     );
 }

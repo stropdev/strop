@@ -1,0 +1,101 @@
+───────── logo.bin ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── binary 
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+  NORMAL   logo.bin [RO]                                                                                                                                                                @c1b9c8ba  1:1  
+
+  0: 10:muted/cursorline 9:text/cursorline+b 180:muted/cursorline 1:-/default
+  1: 199:faint/base 1:-/default
+  2: 199:faint/base 1:-/default
+  3: 199:faint/base 1:-/default
+  4: 199:faint/base 1:-/default
+  5: 199:faint/base 1:-/default
+  6: 199:faint/base 1:-/default
+  7: 199:faint/base 1:-/default
+  8: 199:faint/base 1:-/default
+  9: 199:faint/base 1:-/default
+ 10: 199:faint/base 1:-/default
+ 11: 199:faint/base 1:-/default
+ 12: 199:faint/base 1:-/default
+ 13: 199:faint/base 1:-/default
+ 14: 199:faint/base 1:-/default
+ 15: 199:faint/base 1:-/default
+ 16: 199:faint/base 1:-/default
+ 17: 199:faint/base 1:-/default
+ 18: 199:faint/base 1:-/default
+ 19: 199:faint/base 1:-/default
+ 20: 199:faint/base 1:-/default
+ 21: 199:faint/base 1:-/default
+ 22: 199:faint/base 1:-/default
+ 23: 199:faint/base 1:-/default
+ 24: 199:faint/base 1:-/default
+ 25: 199:faint/base 1:-/default
+ 26: 199:faint/base 1:-/default
+ 27: 199:faint/base 1:-/default
+ 28: 199:faint/base 1:-/default
+ 29: 199:faint/base 1:-/default
+ 30: 199:faint/base 1:-/default
+ 31: 199:faint/base 1:-/default
+ 32: 199:faint/base 1:-/default
+ 33: 199:faint/base 1:-/default
+ 34: 199:faint/base 1:-/default
+ 35: 199:faint/base 1:-/default
+ 36: 199:faint/base 1:-/default
+ 37: 199:faint/base 1:-/default
+ 38: 199:faint/base 1:-/default
+ 39: 199:faint/base 1:-/default
+ 40: 199:faint/base 1:-/default
+ 41: 199:faint/base 1:-/default
+ 42: 199:faint/base 1:-/default
+ 43: 199:faint/base 1:-/default
+ 44: 199:faint/base 1:-/default
+ 45: 199:faint/base 1:-/default
+ 46: 199:faint/base 1:-/default
+ 47: 199:faint/base 1:-/default
+ 48: 199:faint/base 1:-/default
+ 49: 11:secondary/surface+b 9:text/surface+b 164:mode_pending/surface 11:muted/surface 5:accent/surface+b

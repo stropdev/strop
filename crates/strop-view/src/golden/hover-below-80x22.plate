@@ -1,0 +1,45 @@
+   1  use ledger::Entry;                                                        
+   2                                                                            
+   3  fn record() {                                                             
+   4  │   ledger.push(value);                                                   
+   5  }        ── hover ─────────────────────────────────────────────────────── 
+   6  │          pub fn push(&mut self, value: T)                               
+   7  │        ──────────────────────────────────────────────────────────────── 
+   8  │          Examples                                                       
+   9  │                                                                         
+  10  │          • Use push to append an entry.                                 
+  11  │                                                                         
+  12  │          ledger.push(value);                                            
+  13  │   ledge                                                                 
+  14             enter  open as a page   any key  close             1 more row  
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+  NORMAL   ledger.rs                                                       4:12 
+
+  0: 6:muted/base 4:syn_keyword/base 6:syn_type/base 2:syn_punctuation/base 5:syn_type/base 56:syn_punctuation/base 1:-/default
+  1: 79:muted/base 1:-/default
+  2: 6:muted/base 3:syn_keyword/base 6:text/base+b 64:syn_punctuation/base 1:-/default
+  3: 1:-/cursorline 4:on_accent/accent+b 5:guide/cursorline 6:text/cursorline 1:syn_punctuation/cursorline 4:text/cursorline 1:syn_punctuation/cursorline 5:text/cursorline 52:syn_punctuation/cursorline 1:-/default
+  4: 6:muted/base 9:syn_punctuation/base 3:guide/surface 6:muted/surface 55:guide/surface 1:-/default
+  5: 6:muted/base 9:guide/base 9:syn_keyword/surface 4:text/surface+b 1:syn_punctuation/surface 1:syn_operator/surface 4:syn_keyword/surface 4:text/surface 2:syn_punctuation/surface 5:text/surface 2:syn_punctuation/surface 1:syn_type/surface 31:syn_punctuation/surface 1:-/default
+  6: 6:muted/base 9:guide/base 64:guide/surface 1:-/default
+  7: 6:muted/base 9:guide/base 64:syn_heading/surface+b 1:-/default
+  8: 6:muted/base 9:guide/base 64:-/surface 1:-/default
+  9: 6:muted/base 9:guide/base 4:syn_heading/surface 4:secondary/surface 5:syn_string/surface 51:secondary/surface 1:-/default
+ 10: 6:muted/base 9:guide/base 64:-/surface 1:-/default
+ 11: 6:muted/base 9:guide/base 8:text/surface 1:syn_punctuation/surface 4:text/surface 1:syn_punctuation/surface 5:text/surface 45:syn_punctuation/surface 1:-/default
+ 12: 6:muted/base 4:guide/base 5:text/base 64:-/surface 1:-/default
+ 13: 15:muted/base 1:-/surface 7:text/raised+b 17:muted/surface 9:text/raised+b 30:muted/surface 1:-/default
+ 14: 79:faint/base 1:-/default
+ 15: 79:faint/base 1:-/default
+ 16: 79:faint/base 1:-/default
+ 17: 79:faint/base 1:-/default
+ 18: 79:faint/base 1:-/default
+ 19: 79:faint/base 1:-/default
+ 20: 79:faint/base 1:-/default
+ 21: 11:secondary/surface+b 64:text/surface+b 5:accent/surface+b

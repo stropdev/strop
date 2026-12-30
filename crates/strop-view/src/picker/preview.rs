@@ -261,11 +261,11 @@ impl Runs {
 
 /// The gutter of one side of a live replacement: marker, number and sign.
 fn diff_gutter(t: &Tokens, g: &Gutter, line_no: usize, added: bool) -> Vec<Span<'static>> {
-    let bg = if added { t.diff_add_bg } else { t.diff_del_bg };
+    let bg = if added { t.diff.add_bg } else { t.diff.del_bg };
     let sign_ink = if added {
-        t.readable(t.diff_add, bg)
+        t.readable(t.diff.add, bg)
     } else {
-        t.readable(t.diff_del, bg)
+        t.readable(t.diff.del, bg)
     };
     let sign = if added { "+" } else { "-" };
     let num_style = Style::default()
@@ -313,11 +313,11 @@ fn live_diff_row(
     hl: std::ops::Range<usize>,
     added: bool,
 ) -> Line<'static> {
-    let bg = if added { t.diff_add_bg } else { t.diff_del_bg };
+    let bg = if added { t.diff.add_bg } else { t.diff.del_bg };
     let strong = if added {
-        t.diff_add_strong_bg
+        t.diff.add_strong_bg
     } else {
-        t.diff_del_strong_bg
+        t.diff.del_strong_bg
     };
     let plain_style = Style::default().fg(t.text).bg(bg);
     let hl_style = Style::default()
@@ -774,7 +774,7 @@ mod tests {
         assert!(text(&lines[1]).contains('-') && text(&lines[1]).contains("total_cents"));
         assert!(text(&lines[2]).contains('+') && text(&lines[2]).contains("sum_cents"));
         assert!(text(&lines[3]).contains("fn b()"));
-        assert_eq!(lines[1].style.bg, Some(tokens().diff_del_bg));
-        assert_eq!(lines[2].style.bg, Some(tokens().diff_add_bg));
+        assert_eq!(lines[1].style.bg, Some(tokens().diff.del_bg));
+        assert_eq!(lines[2].style.bg, Some(tokens().diff.add_bg));
     }
 }

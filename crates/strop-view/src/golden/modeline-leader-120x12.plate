@@ -1,0 +1,25 @@
+   1  let value_0 = alpha + beta * 0;                                                                                  ▐
+   2  let value_1 = alpha + beta * 1;                                                                                  ▐
+   3  let value_2 = alpha + beta * 2;                                                                                   
+   4  let value_3 = alpha + beta * 3;                                                                                   
+   5  let value_4 = alpha + beta * 4;                                                                                   
+─ space g ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  g  status                                                   B  toggle blame                                           
+  c  commit                                                   s  stage hunk                                             
+  b  branches                                                 u  unstage hunk                                           
+  l  log                                                      X  discard hunk                                           
+  h  file history                                             p  preview hunk                                           
+ PENDING   crates/strop/src/render/statusline/layout.rs                 space g   ●1 ▲2  feature/modeline-design   1:1  
+
+  0: 1:-/cursorline 4:on_accent/accent+b 5:syn_keyword/cursorline 8:text/cursorline 2:syn_operator/cursorline 6:text/cursorline 2:syn_operator/cursorline 5:text/cursorline 2:syn_operator/cursorline 1:syn_number/cursorline 83:syn_punctuation/cursorline 1:scrollbar/base
+  1: 6:muted/base 4:syn_keyword/base 8:text/base 2:syn_operator/base 6:text/base 2:syn_operator/base 5:text/base 2:syn_operator/base 1:syn_number/base 83:syn_punctuation/base 1:scrollbar/base
+  2: 6:muted/base 4:syn_keyword/base 8:text/base 2:syn_operator/base 6:text/base 2:syn_operator/base 5:text/base 2:syn_operator/base 1:syn_number/base 83:syn_punctuation/base 1:-/default
+  3: 6:muted/base 4:syn_keyword/base 8:text/base 2:syn_operator/base 6:text/base 2:syn_operator/base 5:text/base 2:syn_operator/base 1:syn_number/base 83:syn_punctuation/base 1:-/default
+  4: 6:muted/base 4:syn_keyword/base 8:text/base 2:syn_operator/base 6:text/base 2:syn_operator/base 5:text/base 2:syn_operator/base 1:syn_number/base 83:syn_punctuation/base 1:-/default
+  5: 2:guide/surface 8:text/surface+b 110:guide/surface
+  6: 5:text/surface+b 57:secondary/surface 3:text/surface+b 55:secondary/surface
+  7: 5:text/surface+b 57:secondary/surface 3:text/surface+b 55:secondary/surface
+  8: 5:text/surface+b 57:secondary/surface 3:text/surface+b 55:secondary/surface
+  9: 5:text/surface+b 57:secondary/surface 3:text/surface+b 55:secondary/surface
+ 10: 5:text/surface+b 57:secondary/surface 3:text/surface+b 55:secondary/surface
+ 11: 10:on_accent/mode_pending+b 36:muted/surface 36:text/surface+b 3:error/surface 4:mode_pending/surface 26:muted/surface 5:accent/surface+b

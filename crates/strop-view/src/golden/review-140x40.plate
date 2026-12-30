@@ -1,0 +1,81 @@
+  Replace modeline with status row                                                                                            5 in 2 files  
+                                                                                                                                            
+▌ docs/remote.md                                                                                                                     +2 -2  
+    2   2                                                                                                                                   
+    3     -The modeline identifies the endpoint.                                                                                            
+        3 +The status row identifies the endpoint.                                                                                          
+    4   4                                                                                                                                   
+    5     -The modeline names the fixed root.                                                                                               
+        5 +The status row names the fixed root.                                                                                             
+                                                                                                                                            
+  src/render/statusline.rs                                                                                                           +3 -3  
+    1     -//! The modeline: one quiet row at the bottom edge.                                                                              
+        1 +//! The status row: one quiet row at the bottom edge.                                                                            
+    2   2  //!                                                                                                                              
+    7   7  /// Gather the row.                                                                                                              
+    8     -pub struct Modeline {                                                                                                            
+        8 +pub struct status row {                                                                                                          
+    9   9      chip: String,                                                                                                                
+   13  13                                                                                                                                   
+   14     -impl Modeline {                                                                                                                  
+       14 +impl status row {                                                                                                                
+   15  15      fn gather(path: &Path, line: usize) -> Self {                                                                                
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+  REVIEW    enter write 2 files   ]c [c hunks   q back to search                                                                            
+
+  0: 10:muted/base 9:diff_del/base 5:muted/base 102:diff_add/base+b 13:muted/base 1:-/default
+  1: 139:-/base 1:-/default
+  2: 2:accent/cursorline 5:secondary/cursorline 126:text/cursorline+b 3:diff_add/cursorline 3:diff_del/cursorline 1:-/default
+  3: 1:-/base 10:muted/surface 128:-/base 1:-/default
+  4: 1:-/base 9:lift(diff_del)/diff_del_bg 1:lift(diff_del)/diff_del_bg+b 4:text/base 8:diff_del/diff_del_strong_bg 116:text/base 1:-/default
+  5: 1:-/base 9:lift(diff_add)/diff_add_bg 1:lift(diff_add)/diff_add_bg+b 4:text/base 10:diff_add/diff_add_strong_bg+b 114:text/base 1:-/default
+  6: 1:-/base 10:muted/surface 128:-/base 1:-/default
+  7: 1:-/base 9:lift(diff_del)/diff_del_bg 1:lift(diff_del)/diff_del_bg+b 4:text/base 8:diff_del/diff_del_strong_bg 116:text/base 1:-/default
+  8: 1:-/base 9:lift(diff_add)/diff_add_bg 1:lift(diff_add)/diff_add_bg+b 4:text/base 10:diff_add/diff_add_strong_bg+b 114:text/base 1:-/default
+  9: 139:-/base 1:-/default
+ 10: 13:secondary/base 120:text/base+b 3:diff_add/base 3:diff_del/base 1:-/default
+ 11: 1:-/base 9:lift(diff_del)/diff_del_bg 1:lift(diff_del)/diff_del_bg+b 8:text/base 8:diff_del/diff_del_strong_bg 112:text/base 1:-/default
+ 12: 1:-/base 9:lift(diff_add)/diff_add_bg 1:lift(diff_add)/diff_add_bg+b 8:text/base 10:diff_add/diff_add_strong_bg+b 110:text/base 1:-/default
+ 13: 1:-/base 10:muted/surface 128:secondary/base 1:-/default
+ 14: 1:-/base 10:muted/surface 128:secondary/base 1:-/default
+ 15: 1:-/base 9:lift(diff_del)/diff_del_bg 1:lift(diff_del)/diff_del_bg+b 11:text/base 8:diff_del/diff_del_strong_bg 109:text/base 1:-/default
+ 16: 1:-/base 9:lift(diff_add)/diff_add_bg 1:lift(diff_add)/diff_add_bg+b 11:text/base 10:diff_add/diff_add_strong_bg+b 107:text/base 1:-/default
+ 17: 1:-/base 10:muted/surface 128:secondary/base 1:-/default
+ 18: 1:-/base 10:muted/surface 128:-/base 1:-/default
+ 19: 1:-/base 9:lift(diff_del)/diff_del_bg 1:lift(diff_del)/diff_del_bg+b 5:text/base 8:diff_del/diff_del_strong_bg 115:text/base 1:-/default
+ 20: 1:-/base 9:lift(diff_add)/diff_add_bg 1:lift(diff_add)/diff_add_bg+b 5:text/base 10:diff_add/diff_add_strong_bg+b 113:text/base 1:-/default
+ 21: 1:-/base 10:muted/surface 128:secondary/base 1:-/default
+ 22: 139:-/base 1:-/default
+ 23: 139:-/base 1:-/default
+ 24: 139:-/base 1:-/default
+ 25: 139:-/base 1:-/default
+ 26: 139:-/base 1:-/default
+ 27: 139:-/base 1:-/default
+ 28: 139:-/base 1:-/default
+ 29: 139:-/base 1:-/default
+ 30: 139:-/base 1:-/default
+ 31: 139:-/base 1:-/default
+ 32: 139:-/base 1:-/default
+ 33: 139:-/base 1:-/default
+ 34: 139:-/base 1:-/default
+ 35: 139:-/base 1:-/default
+ 36: 139:-/base 1:-/default
+ 37: 139:-/base 1:-/default
+ 38: 139:-/base 1:-/default
+ 39: 12:secondary/surface+b 6:text/surface+b 16:muted/surface 6:text/surface+b 8:muted/surface 2:text/surface+b 90:muted/surface

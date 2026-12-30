@@ -6,7 +6,6 @@
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer as Grid;
 use ratatui::Terminal;
-use strop_core::theme::ThemeId;
 use strop_picker::{Kind, Listing};
 
 use crate::editor::Editor;
@@ -44,7 +43,7 @@ fn frame(editor: &mut Editor, kind: Kind) -> Grid {
 /// showing the other, edited document and a second tab.
 fn scene(busy: bool) -> (tempfile::TempDir, Editor) {
     let root = workspace();
-    let mut editor = editor(&root, ThemeId::Copper);
+    let mut editor = editor(&root);
     if busy {
         editor.feed_text(":tab split<cr>:vs README.md<cr>");
     } else {

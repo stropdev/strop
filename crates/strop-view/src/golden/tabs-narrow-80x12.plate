@@ -1,0 +1,25 @@
+ 1 layout.… +2  2 statusl… ●  3 golden_… +1  4 README.…  5 Cargo.t…  6 breadcr… 
+─ 1 golden_modeline_tests.rs ──────────┬▌ 2 golden_modeline_tests.rs ───────────
+   1  x                                │   1  x                                 
+~                                      │~                                       
+~                                      │~                                       
+~                                      │~                                       
+~                                      │~                                       
+~                                      │~                                       
+~                                      │~                                       
+~                                      │~                                       
+~                                      │~                                       
+  NORMAL   golden_modeline_tests.rs                                   1/1  1:1  
+
+  0: 3:muted/surface 9:muted/surface+b 6:muted/surface 9:muted/surface+b 2:mode_pending/surface 3:text/base 9:accent/base+b 3:text/base 3:muted/surface 10:muted/surface+b 2:muted/surface 10:muted/surface+b 2:muted/surface 9:muted/surface+b
+  1: 2:faint/base 2:muted/base 25:muted/base+b 11:faint/base 2:accent/base 2:text/base 25:text/base+b 11:muted/base
+  2: 6:accent/base 32:text/base 1:-/default 1:faint/base 1:-/cursorline 4:on_accent/accent+b 1:-/cursorline 1:text/flash 32:-/cursorline 1:-/default
+  3: 38:faint/base 1:-/default 40:faint/base 1:-/default
+  4: 38:faint/base 1:-/default 40:faint/base 1:-/default
+  5: 38:faint/base 1:-/default 40:faint/base 1:-/default
+  6: 38:faint/base 1:-/default 40:faint/base 1:-/default
+  7: 38:faint/base 1:-/default 40:faint/base 1:-/default
+  8: 38:faint/base 1:-/default 40:faint/base 1:-/default
+  9: 38:faint/base 1:-/default 40:faint/base 1:-/default
+ 10: 38:faint/base 1:-/default 40:faint/base 1:-/default
+ 11: 11:secondary/surface+b 59:text/surface+b 5:secondary/surface 5:accent/surface+b

@@ -56,9 +56,9 @@ fn only_the_inline_edit_is_tinted_and_the_preview_is_still_source() {
             for col in 0..layout.list.width - 1 {
                 let cell = &grid[(col, y)];
                 let (fg, bg, bold) = if (x..x + 3).contains(&col) {
-                    (t.diff_del, t.diff_del_bg, false)
+                    (t.diff.del, t.diff.del_bg, false)
                 } else if (x + 4..x + 8).contains(&col) {
-                    (t.diff_add, t.diff_add_strong_bg, true)
+                    (t.diff.add, t.diff.add_strong_bg, true)
                 } else {
                     assert_eq!(cell.bg, plane, "{id:?} {col},{y}");
                     continue;
@@ -96,13 +96,13 @@ fn wide_and_combining_edits_keep_whole_cells_and_the_query_keeps_its_roles() {
     let y = editor.prepared_view().picker.unwrap().layout.list.y + 1;
     assert_eq!(grid[(11, y)].symbol(), "界");
     assert_eq!(grid[(13, y)].symbol(), "e\u{301}");
-    assert_eq!(grid[(11, y)].bg, t.diff_del_bg);
-    assert_eq!(grid[(13, y)].bg, t.diff_del_bg);
+    assert_eq!(grid[(11, y)].bg, t.diff.del_bg);
+    assert_eq!(grid[(13, y)].bg, t.diff.del_bg);
     assert_eq!(grid[(14, y)].symbol(), "→");
     assert_eq!(grid[(15, y)].symbol(), "a\u{301}");
     assert_eq!(grid[(16, y)].symbol(), "本");
-    assert_eq!(grid[(15, y)].bg, t.diff_add_strong_bg);
-    assert_eq!(grid[(16, y)].bg, t.diff_add_strong_bg);
+    assert_eq!(grid[(15, y)].bg, t.diff.add_strong_bg);
+    assert_eq!(grid[(16, y)].bg, t.diff.add_strong_bg);
     assert_eq!(grid[(18, y)].symbol(), "!");
     assert_eq!(grid[(18, y)].bg, t.raised);
     assert_eq!(grid[(13, 1)].fg, t.syn.keyword, "qualifier key");

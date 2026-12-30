@@ -1,0 +1,25 @@
+   1  //! The modeline: one quiet row at the bo▐
+   2                                           ▐
+   3  /// Gather the row.                      ▐
+   4  pub struct Modeline {                    ▐
+   5  │   chip: String,                        ▐
+   6  │   dirty commands                     4 ▐
+   7  │   line:   delete    d                  ▐
+   8  }           delmarks  delm                
+   9              display   di                  
+  10  impl Mode   detach    det                 
+  11  │   fn ga  tab  next                      
+ COMMAND    :'<,'>d▏              4–6 · 3 lines 
+
+  0: 6:muted/base 41:syn_comment/base+i 1:scrollbar/base
+  1: 47:muted/base 1:scrollbar/base
+  2: 6:muted/base 41:syn_comment/base+i 1:scrollbar/base
+  3: 6:accent/cursorline 11:syn_keyword/cursorline 9:text/cursorline+b 21:syn_punctuation/cursorline 1:scrollbar/base
+  4: 6:text/base+b 4:guide/base 4:text/base 2:syn_punctuation/base 6:syn_type/base 25:syn_punctuation/base 1:scrollbar/base
+  5: 6:text/base+b 4:guide/base 5:text/base 30:text/surface+b 2:muted/surface 1:scrollbar/base
+  6: 6:muted/base 4:guide/base 4:text/base 1:syn_punctuation/base 4:text/surface+b 9:text/surface 19:muted/surface 1:scrollbar/base
+  7: 6:muted/base 9:syn_punctuation/base 4:text/surface+b 9:text/surface 19:muted/surface 1:-/default
+  8: 15:muted/base 4:text/surface+b 9:text/surface 19:muted/surface 1:-/default
+  9: 6:muted/base 5:syn_keyword/base 4:syn_type/base 4:text/surface+b 9:text/surface 19:muted/surface 1:-/default
+ 10: 6:muted/base 4:guide/base 3:syn_keyword/base 2:text/base+b 1:-/surface 5:text/raised+b 26:muted/surface 1:-/default
+ 11: 10:on_accent/mode_insert+b 9:text/surface 15:accent/surface 14:muted/surface

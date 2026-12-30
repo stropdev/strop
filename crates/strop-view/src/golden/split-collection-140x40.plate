@@ -1,0 +1,81 @@
+─ 1 src/render/statusline.rs ────────────────────────────────────────┬▌ 2 collection: search modeline ──────────────────────────────────────
+   1  //! The modeline: one quiet row at the bottom edge.            │      search modeline — 5 hits in 2 files                             
+   2  //!                                                            │                                                                      
+   3  //! Every width is a display cell, never a character.          │━━━━━ docs/remote.md ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2 hits 
+   4                                                                 │   1  # Remote                                                        
+   5  use std::path::Path;                                           │   2                                                                  
+   6                                                                 │   3  The modeline identifies the endpoint.                           
+   7  /// Gather the row.                                            │   4                                                                  
+   8  pub struct Modeline {                                          │   5  The modeline names the fixed root.                              
+   9  │   chip: String,                                              │                                                                      
+  10  │   dirty: bool,                                               │━━━━━ src/render/statusline.rs ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 3 hits 
+  11  │   line: usize,                                               │   1  //! The modeline: one quiet row at the bottom edge.             
+  12  }                                                              │   2  //!                                                             
+  13                                                                 │   3  //! Every width is a display cell, never a character.           
+  14  impl Modeline {                                                │   ⋮  2 lines not shown                                               
+  15  │   fn gather(path: &Path, line: usize) -> Self {              │   6                                                                  
+  16  │   │   let chip = format!(" {} ", "NORMAL");                  │   7  /// Gather the row.                                             
+  17  │   │   // the filename must survive truncation                │   8  pub struct Modeline {                                           
+  18  │   │   Self { chip, dirty: path.exists(), line }              │   9      chip: String,                                               
+  19  │   }                                                          │  10      dirty: bool,                                                
+  20  }                                                              │   ⋮  1 line not shown                                                
+~                                                                    │  12  }                                                               
+~                                                                    │  13                                                                  
+~                                                                    │  14  impl Modeline {                                                 
+~                                                                    │  15      fn gather(path: &Path, line: usize) -> Self {               
+~                                                                    │  16          let chip = format!(" {} ", "NORMAL");                   
+~                                                                    │~                                                                     
+~                                                                    │~                                                                     
+~                                                                    │~                                                                     
+~                                                                    │~                                                                     
+~                                                                    │~                                                                     
+~                                                                    │~                                                                     
+~                                                                    │~                                                                     
+~                                                                    │~                                                                     
+~                                                                    │~                                                                     
+~                                                                    │~                                                                     
+~                                                                    │~                                                                     
+~                                                                    │~                                                                     
+ › 5 hits in 2 files — ]q next, Enter opens the file, :w writes                                                                             
+  NORMAL   collection: search modeline                                                                                      Spaces:2   6:5  
+
+  0: 2:faint/base 13:muted/base 14:muted/base+b 41:faint/base 2:accent/base 2:text/base 28:text/base+b 38:muted/base
+  1: 6:accent/base 62:syn_comment/base+i 1:-/default 7:faint/base 16:text/base+b 47:secondary/base 1:-/default
+  2: 6:muted/base 62:syn_comment/base+i 1:-/default 70:faint/base 1:-/default
+  3: 6:muted/base 62:syn_comment/base+i 1:-/default 1:faint/base 6:muted/base 5:secondary/base 10:text/base+b 42:muted/base 6:secondary/base 1:-/default
+  4: 68:muted/base 1:-/default 4:faint/base 3:muted/base 63:syn_heading/base+b 1:-/default
+  5: 6:muted/base 4:syn_keyword/base 3:syn_type/base 2:syn_punctuation/base 4:text/base 2:syn_punctuation/base 4:syn_type/base 43:syn_punctuation/base 1:-/default 4:faint/base 66:muted/base 1:-/default
+  6: 68:muted/base 1:-/default 1:faint/base 6:accent/cursorline 4:text/cursorline 8:on_accent/mode_pending+b 51:text/cursorline 1:-/default
+  7: 6:muted/base 62:syn_comment/base+i 1:-/default 4:faint/base 66:muted/base 1:-/default
+  8: 6:muted/base 11:syn_keyword/base 9:text/base+b 42:syn_punctuation/base 1:-/default 4:faint/base 3:muted/base 4:text/base 8:text/pair 51:text/base 1:-/default
+  9: 6:muted/base 4:guide/base 4:text/base 2:syn_punctuation/base 6:syn_type/base 46:syn_punctuation/base 1:-/default 70:faint/base 1:-/default
+ 10: 6:muted/base 4:guide/base 5:text/base 2:syn_punctuation/base 4:syn_type/base 47:syn_punctuation/base 1:-/default 1:faint/base 6:muted/base 11:secondary/base 14:secondary/base+b 32:muted/base 6:secondary/base 1:-/default
+ 11: 6:muted/base 4:guide/base 4:text/base 2:syn_punctuation/base 5:syn_type/base 47:syn_punctuation/base 1:-/default 4:faint/base 3:muted/base 8:syn_comment/base+i 8:text/pair+i 47:syn_comment/base+i 1:-/default
+ 12: 6:muted/base 62:syn_punctuation/base 1:-/default 4:faint/base 3:muted/base 63:syn_comment/base+i 1:-/default
+ 13: 68:muted/base 1:-/default 4:faint/base 3:muted/base 63:syn_comment/base+i 1:-/default
+ 14: 6:muted/base 5:syn_keyword/base 9:syn_type/base 48:syn_punctuation/base 1:-/default 1:faint/base 6:faint/surface 63:muted/surface 1:-/default
+ 15: 6:muted/base 4:guide/base 3:syn_keyword/base 6:text/base+b 1:syn_punctuation/base 4:text/base 2:syn_punctuation/base 1:syn_operator/base 4:syn_type/base 2:syn_punctuation/base 4:text/base 2:syn_punctuation/base 5:syn_type/base 2:syn_punctuation/base 3:syn_operator/base 5:syn_type/base 14:syn_punctuation/base 1:-/default 4:faint/base 66:muted/base 1:-/default
+ 16: 6:muted/base 8:guide/base 4:syn_keyword/base 5:text/base 2:syn_operator/base 6:text/base 2:syn_punctuation/base 6:syn_string/base 2:syn_punctuation/base 8:syn_string/base 19:syn_punctuation/base 1:-/default 4:faint/base 3:muted/base 63:syn_comment/base+i 1:-/default
+ 17: 6:muted/base 8:guide/base 54:syn_comment/base+i 1:-/default 4:faint/base 3:muted/base 11:syn_keyword/base 8:text/pair 44:syn_punctuation/base 1:-/default
+ 18: 6:muted/base 8:guide/base 5:text/base 2:syn_punctuation/base 4:text/base 2:syn_punctuation/base 5:text/base 2:syn_punctuation/base 4:text/base 1:syn_punctuation/base 6:text/base 4:syn_punctuation/base 5:text/base 14:syn_punctuation/base 1:-/default 4:faint/base 7:muted/base 4:text/base 2:syn_punctuation/base 6:syn_type/base 47:syn_punctuation/base 1:-/default
+ 19: 6:muted/base 4:guide/base 58:syn_punctuation/base 1:-/default 3:faint/base 8:muted/base 5:text/base 2:syn_punctuation/base 4:syn_type/base 48:syn_punctuation/base 1:-/default
+ 20: 6:muted/base 62:syn_punctuation/base 1:-/default 1:faint/base 6:faint/surface 63:muted/surface 1:-/default
+ 21: 68:faint/base 1:-/default 3:faint/base 4:muted/base 63:syn_punctuation/base 1:-/default
+ 22: 68:faint/base 1:-/default 3:faint/base 67:muted/base 1:-/default
+ 23: 68:faint/base 1:-/default 3:faint/base 4:muted/base 5:syn_keyword/base 8:text/pair 50:syn_punctuation/base 1:-/default
+ 24: 68:faint/base 1:-/default 3:faint/base 8:muted/base 3:syn_keyword/base 6:text/base+b 1:syn_punctuation/base 4:text/base 2:syn_punctuation/base 1:syn_operator/base 4:syn_type/base 2:syn_punctuation/base 4:text/base 2:syn_punctuation/base 5:syn_type/base 2:syn_punctuation/base 3:syn_operator/base 5:syn_type/base 15:syn_punctuation/base 1:-/default
+ 25: 68:faint/base 1:-/default 3:faint/base 12:muted/base 4:syn_keyword/base 5:text/base 2:syn_operator/base 6:text/base 2:syn_punctuation/base 6:syn_string/base 2:syn_punctuation/base 8:syn_string/base 20:syn_punctuation/base 1:-/default
+ 26: 68:faint/base 1:-/default 70:faint/base 1:-/default
+ 27: 68:faint/base 1:-/default 70:faint/base 1:-/default
+ 28: 68:faint/base 1:-/default 70:faint/base 1:-/default
+ 29: 68:faint/base 1:-/default 70:faint/base 1:-/default
+ 30: 68:faint/base 1:-/default 70:faint/base 1:-/default
+ 31: 68:faint/base 1:-/default 70:faint/base 1:-/default
+ 32: 68:faint/base 1:-/default 70:faint/base 1:-/default
+ 33: 68:faint/base 1:-/default 70:faint/base 1:-/default
+ 34: 68:faint/base 1:-/default 70:faint/base 1:-/default
+ 35: 68:faint/base 1:-/default 70:faint/base 1:-/default
+ 36: 68:faint/base 1:-/default 70:faint/base 1:-/default
+ 37: 68:faint/base 1:-/default 70:faint/base 1:-/default
+ 38: 3:text/surface+b 137:text/surface
+ 39: 11:secondary/surface+b 113:text/surface+b 11:muted/surface 5:accent/surface+b

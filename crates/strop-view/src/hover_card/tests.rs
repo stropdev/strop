@@ -1,17 +1,21 @@
 use super::*;
-use crate::golden_tests::{frame, settle_analysis};
-use strop_core::{theme::ThemeId, Buffer};
+use crate::golden_tests::{plate, settle_analysis};
+use strop_core::Buffer;
 
 #[test]
 fn golden_hover_moves_above_and_keeps_the_line_it_explains() {
     let source = "use ledger::Entry;\n\nfn record() {\n    ledger.push(value);\n}\n\n\n\n\n\n\n\n    ledger.push(value);\n\n";
     let mut editor = crate::test_editor(Buffer::from_text(source));
     editor.fixture_path(Some("ledger.rs".into()));
-    editor.set_theme(ThemeId::Copper);
     for (line, place, columns, height) in [(4, "below", 80, 22), (13, "above", 48, 16)] {
         editor.feed_text(&format!("{line}G^fp"));
         editor.fixture_set_hover_card(Some("```rust\npub fn push(&mut self, value: T)\n```\n\n# Examples\n\n- Use `push` to append an entry.\n\n```rust\nledger.push(value);\n```\n\nConversions preserve the original entry and its timestamp.".into())).unwrap();
-        let grid = frame(&mut editor, &mut settle_analysis(), (columns, height));
+        let grid = plate(
+            &format!("hover-{place}"),
+            &mut editor,
+            &mut settle_analysis(),
+            (columns, height),
+        );
         let text = crate::grid_text(&grid, height);
         let lines: Vec<_> = text.lines().collect();
         let head = lines
@@ -32,7 +36,6 @@ fn golden_hover_moves_above_and_keeps_the_line_it_explains() {
             !text.contains('`') && !text.contains("# Examples"),
             "{text}"
         );
-        crate::golden::assert_golden(&format!("hover-{place}-copper-{columns}x{height}"), &grid);
         editor.feed_text("x");
     }
 }

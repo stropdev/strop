@@ -1,0 +1,17 @@
+●  1  let count: i32 = current.total_cents();   
+~                                               
+~                                               
+~                                               
+~                                               
+~                                               
+ › mismatched types                             
+  NORMAL   ledger.rs                       1:5  
+
+  0: 1:error/cursorline+b 4:on_accent/accent+b 5:syn_keyword/cursorline 5:text/cursorline 2:syn_punctuation/cursorline 4:syn_type/cursorline 2:syn_operator/cursorline 7:text/cursorline 1:syn_punctuation/cursorline 11:text/cursorline 5:syn_punctuation/cursorline 1:-/default
+  1: 47:faint/base 1:-/default
+  2: 47:faint/base 1:-/default
+  3: 47:faint/base 1:-/default
+  4: 47:faint/base 1:-/default
+  5: 47:faint/base 1:-/default
+  6: 3:text/surface+b 45:text/surface
+  7: 11:secondary/surface+b 32:text/surface+b 5:accent/surface+b

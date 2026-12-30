@@ -1,4 +1,4 @@
-use super::{assert_golden, editor, frame, settle_picker, workspace, ThemeId};
+use super::{editor, plate, settle_picker, workspace};
 
 #[test]
 fn remote_hosts_connects_to_typed_target_without_rejected_title() {
@@ -19,7 +19,7 @@ fn remote_hosts_connects_to_typed_target_without_rejected_title() {
         ),
     )
     .unwrap();
-    let mut e = editor(&root, ThemeId::Copper);
+    let mut e = editor(&root);
     e.set_host_env(strop_engine::effect::HostEnv {
         home: Some(home),
         ..Default::default()
@@ -29,7 +29,7 @@ fn remote_hosts_connects_to_typed_target_without_rejected_title() {
     e.wait_picker();
     e.feed_text("build.example");
     e.wait_picker();
-    let grid = frame(&mut e, &mut settle_picker(), (100, 30));
+    let grid = plate("remote-1", &mut e, &mut settle_picker(), (100, 30));
     let row = |y| crate::row_symbols(&grid, y).collect::<String>();
     let title = row(0);
     assert!(
@@ -57,5 +57,4 @@ fn remote_hosts_connects_to_typed_target_without_rejected_title() {
             && bottom.contains("esc close"),
         "{bottom}"
     );
-    assert_golden("remote-1-copper-100x30", &grid);
 }

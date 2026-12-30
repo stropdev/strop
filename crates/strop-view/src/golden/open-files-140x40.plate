@@ -1,0 +1,81 @@
+ files  open                                                                                                              4 files · 3 open  
+ ❯ ▏                                                                                                    language:rs  path:src/  -path:test  
+▌ remote.md      docs/                                  :3    open · last ●  │ docs/remote.md:3                        Markdown · 5 lines   
+  statusline.rs  src/render/                           :14             open  │   1  # Remote                                                
+  mod.rs         src/render/                                                 │   2                                                          
+  README.md                                             :1             open  │   3  The modeline identifies the endpoint.!                  
+                                                                             │   4                                                          
+                                                                             │   5  The modeline names the fixed root.                      
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+  FILES     enter open   tab open   alt-v split right   alt-s split below   ctrl-x close   ctrl-space filters   ctrl-c cancel   esc close   
+
+  0: 8:text/surface+b+u 132:muted/surface
+  1: 3:accent/raised+b 101:accent/raised 36:muted/raised
+  2: 2:accent/raised 15:text/raised+b 57:secondary/raised 2:mode_pending/raised+b 3:guide/surface 5:secondary/surface 9:text/surface+b 26:secondary/surface 21:muted/surface
+  3: 17:text/surface 60:muted/surface 4:guide/surface 3:muted/surface 56:syn_heading/surface+b
+  4: 17:text/surface 60:muted/surface 4:guide/surface 59:muted/surface
+  5: 56:text/surface 21:muted/surface 1:guide/surface 6:text/raised+b 38:text/raised 18:-/surface
+  6: 81:guide/surface 59:muted/surface
+  7: 81:guide/surface 3:muted/surface 56:text/surface
+  8: 140:guide/surface
+  9: 140:guide/surface
+ 10: 140:guide/surface
+ 11: 140:guide/surface
+ 12: 140:guide/surface
+ 13: 140:guide/surface
+ 14: 140:guide/surface
+ 15: 140:guide/surface
+ 16: 140:guide/surface
+ 17: 140:guide/surface
+ 18: 140:guide/surface
+ 19: 140:guide/surface
+ 20: 140:guide/surface
+ 21: 140:guide/surface
+ 22: 140:guide/surface
+ 23: 140:guide/surface
+ 24: 140:guide/surface
+ 25: 140:guide/surface
+ 26: 140:guide/surface
+ 27: 140:guide/surface
+ 28: 140:guide/surface
+ 29: 140:guide/surface
+ 30: 140:guide/surface
+ 31: 140:guide/surface
+ 32: 140:guide/surface
+ 33: 140:guide/surface
+ 34: 140:guide/surface
+ 35: 140:guide/surface
+ 36: 140:guide/surface
+ 37: 140:guide/surface
+ 38: 140:guide/surface
+ 39: 10:on_accent/mode_insert+b 8:text/surface+b 7:muted/surface 4:text/surface+b 7:muted/surface 6:text/surface+b 14:muted/surface 6:text/surface+b 14:muted/surface 7:text/surface+b 8:muted/surface 11:text/surface+b 10:muted/surface 7:text/surface+b 9:muted/surface 4:text/surface+b 8:muted/surface

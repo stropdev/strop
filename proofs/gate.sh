@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
-# End-to-end proof gate for strop-kernel (tauten 2.0, #1186):
+# End-to-end proof gate for strop-kernel (tauten 2.0, #1186) and the drawing
+# models (#1200):
 #   1. Verify [package.metadata.charon] start_from covers every `pub mod` in strop-kernel.
 #   2. Re-extract strop-kernel via Charon + Aeneas and refuse drift against proofs/Extracted/
 #      (or update proofs/Extracted/ when invoked with `--update`).
-#   3. Run `lake build` on Extracted, Kernel, and Audit
+#   3. Run `lake build` on Extracted, Kernel, Audit, Draw and DrawAudit
 #      (axiom audit, totality & coverage check, and single-session Tauten.Calibrate).
+#   4. Regenerate the drawing models' vectors and refuse drift against the file
+#      `cargo test` replays (or update it with `--update`).
 #
 # Run inside `ghcr.io/tauten-dev/tauten-lean:v2.3.0` (directly or via `cargo tauten proofs`):
 #   proofs/gate.sh [--update]
@@ -55,7 +58,7 @@ else
     fi
 fi
 
-stamp "lake build (Extracted, Kernel, Audit + single-session Tauten.Calibrate)"
+stamp "lake build (Extracted, Kernel, Audit, Draw, DrawAudit + single-session Tauten.Calibrate)"
 cp -a "$SCRIPT_DIR" "$TMP_DIR/proofs"
 rm -rf "$TMP_DIR/proofs/.lake"
 mkdir -p "$TMP_DIR/proofs/.lake"
@@ -69,11 +72,23 @@ fi
 (
     cd "$TMP_DIR/proofs"
     lake build
+    stamp "drawing vectors"
+    lake env lean --run Draw/Vectors.lean > "$TMP_DIR/draw-vectors.txt"
 )
 if [[ -n "${TAUTEN_LAKE_CACHE:-}" && -w "$TAUTEN_LAKE_CACHE" ]]; then
     rm -rf "$TAUTEN_LAKE_CACHE/build.tmp"
     cp -a "$TMP_DIR/proofs/.lake/build" "$TAUTEN_LAKE_CACHE/build.tmp"
     rm -rf "$TAUTEN_LAKE_CACHE/build"
     mv "$TAUTEN_LAKE_CACHE/build.tmp" "$TAUTEN_LAKE_CACHE/build"
+fi
+VECTORS=crates/strop-engine/tests/draw-vectors.txt
+if [[ "$UPDATE" == "--update" ]]; then
+    cp "$TMP_DIR/draw-vectors.txt" "$VECTORS"
+    stamp "updated $VECTORS"
+elif ! diff -u "$VECTORS" "$TMP_DIR/draw-vectors.txt" > "$TMP_DIR/draw.diff"; then
+    head -n 20 "$TMP_DIR/draw.diff" >&2
+    echo "FAIL: $VECTORS differs from what the models in proofs/Draw answer;" >&2
+    echo "      run 'sh proofs/refresh.sh' and commit it" >&2
+    exit 1
 fi
 stamp "proofs/gate.sh: PASSED"

@@ -1,0 +1,21 @@
+   1  /! Rendering root.                        
+   2  pub mod statusline;                       
+   3                                            
+   4  pub fn render() {                         
+   5  │   statusline::render();                 
+   6  }                                         
+ ▲ README.md, src/render/statusline.rs,         
+   docs/remote.md and 1 more have unsaved       
+   changes.   :wqa save and quit   :qa! discard 
+  NORMAL   mod.rs ●                        1:1  
+
+  0: 1:-/cursorline 4:on_accent/accent+b 4:syn_operator/cursorline 10:syn_type/cursorline 4:text/cursorline 24:syn_punctuation/cursorline 1:-/default
+  1: 6:muted/base 4:text/base 4:syn_keyword/base 10:syn_type/base 23:syn_punctuation/base 1:-/default
+  2: 47:muted/base 1:-/default
+  3: 6:muted/base 7:syn_keyword/base 6:text/base+b 28:syn_punctuation/base 1:-/default
+  4: 6:muted/base 4:guide/base 10:syn_type/base 2:syn_punctuation/base 6:text/base 19:syn_punctuation/base 1:-/default
+  5: 6:muted/base 41:syn_punctuation/base 1:-/default
+  6: 3:mode_pending/surface+b 45:mode_pending/surface
+  7: 48:mode_pending/surface
+  8: 14:mode_pending/surface 5:text/surface+b 16:muted/surface 5:text/surface+b 8:muted/surface
+  9: 11:secondary/surface+b 7:text/surface+b 25:mode_pending/surface 5:accent/surface+b

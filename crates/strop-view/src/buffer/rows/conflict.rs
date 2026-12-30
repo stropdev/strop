@@ -44,10 +44,10 @@ pub(super) fn apply(
             painted.text = marker_spans(t, row.text, bg);
         }
         ConflictRow::Theirs => {
-            painted.row_bg = Some(t.diff_add_bg);
+            painted.row_bg = Some(t.diff.add_bg);
         }
         ConflictRow::End(theirs_label) => {
-            let bg = t.diff_add_bg;
+            let bg = t.diff.add_bg;
             painted.row_bg = Some(bg);
             painted.text = marker_spans(t, row.text, bg);
             let note = side_note("theirs", marker_suffix(row.text, ">>>>>>>"), theirs_label);
@@ -64,7 +64,7 @@ fn marker_spans(
     vec![Span::styled(
         text.to_string(),
         Style::default()
-            .fg(t.readable(t.warning, bg))
+            .fg(t.readable(t.diag.warning, bg))
             .add_modifier(Modifier::BOLD),
     )]
 }

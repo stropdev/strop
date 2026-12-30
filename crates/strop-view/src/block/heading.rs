@@ -461,7 +461,7 @@ impl Heading<'_> {
 pub(crate) fn marks(t: &Tokens, modified: bool, readonly: bool) -> Vec<Span<'static>> {
     let mut marks = Vec::new();
     if modified {
-        marks.push(Span::styled(" ●", Style::default().fg(t.warning)));
+        marks.push(Span::styled(" ●", Style::default().fg(t.diag.warning)));
     }
     if readonly {
         marks.push(Span::styled(" [RO]", Style::default().fg(t.muted)));
@@ -472,9 +472,9 @@ pub(crate) fn marks(t: &Tokens, modified: bool, readonly: bool) -> Vec<Span<'sta
 /// `+N -M` in the diff inks.
 pub(crate) fn stats(t: &Tokens, added: usize, deleted: usize) -> Vec<Span<'static>> {
     vec![
-        Span::styled(format!("+{added}"), Style::default().fg(t.diff_add)),
+        Span::styled(format!("+{added}"), Style::default().fg(t.diff.add)),
         Span::raw(" "),
-        Span::styled(format!("-{deleted}"), Style::default().fg(t.diff_del)),
+        Span::styled(format!("-{deleted}"), Style::default().fg(t.diff.del)),
     ]
 }
 

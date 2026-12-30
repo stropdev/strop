@@ -14,8 +14,8 @@ use strop_git::{DiffLine, Hunk, LineOrigin};
 
 pub(crate) fn origin_fg(t: &Tokens, origin: LineOrigin) -> Color {
     match origin {
-        LineOrigin::Addition => t.diff_add,
-        LineOrigin::Deletion => t.diff_del,
+        LineOrigin::Addition => t.diff.add,
+        LineOrigin::Deletion => t.diff.del,
         LineOrigin::Context => t.text,
     }
 }
@@ -24,8 +24,8 @@ pub(crate) fn origin_fg(t: &Tokens, origin: LineOrigin) -> Color {
 /// not shout; context rows stay on the base plane.
 pub(crate) fn origin_bg(t: &Tokens, origin: LineOrigin) -> Option<Color> {
     match origin {
-        LineOrigin::Addition => Some(t.diff_add_bg),
-        LineOrigin::Deletion => Some(t.diff_del_bg),
+        LineOrigin::Addition => Some(t.diff.add_bg),
+        LineOrigin::Deletion => Some(t.diff.del_bg),
         LineOrigin::Context => None,
     }
 }
@@ -38,12 +38,12 @@ pub(crate) fn hunk_header(t: &Tokens, hunk: &Hunk) -> Vec<Span<'static>> {
         Span::styled("@@ ", Style::default().fg(t.muted)),
         Span::styled(
             format!("-{},{}", hunk.old_start, hunk.old_count),
-            Style::default().fg(t.diff_del),
+            Style::default().fg(t.diff.del),
         ),
         Span::styled(" ", Style::default().fg(t.muted)),
         Span::styled(
             format!("+{},{}", hunk.new_start, hunk.new_count),
-            Style::default().fg(t.diff_add),
+            Style::default().fg(t.diff.add),
         ),
         Span::styled(" @@", Style::default().fg(t.muted)),
     ]
@@ -135,10 +135,10 @@ pub(crate) fn review_style(
     }
     match line.origin() {
         LineOrigin::Addition => Style::default()
-            .fg(t.diff_add)
-            .bg(t.diff_add_strong_bg)
+            .fg(t.diff.add)
+            .bg(t.diff.add_strong_bg)
             .add_modifier(Modifier::BOLD),
-        LineOrigin::Deletion => Style::default().fg(t.diff_del).bg(t.diff_del_strong_bg),
+        LineOrigin::Deletion => Style::default().fg(t.diff.del).bg(t.diff.del_strong_bg),
         LineOrigin::Context => Style::default(),
     }
 }
@@ -178,8 +178,8 @@ mod tests {
         // caret, search and yank aligned with what is on screen
         assert_eq!(joined, hunk.header());
         let ink = |text: &str| spans.iter().find(|s| s.content == text).unwrap().style.fg;
-        assert_eq!(ink("-40,6"), Some(t.diff_del));
-        assert_eq!(ink("+41,7"), Some(t.diff_add));
+        assert_eq!(ink("-40,6"), Some(t.diff.del));
+        assert_eq!(ink("+41,7"), Some(t.diff.add));
     }
 
     #[test]
@@ -194,7 +194,7 @@ mod tests {
         };
         let spans = prefixed(&t, &line);
         assert_eq!(spans[0].content, "-");
-        assert_eq!(spans[0].style.bg, Some(t.diff_del_bg));
+        assert_eq!(spans[0].style.bg, Some(t.diff.del_bg));
         assert_eq!(spans[1].content, "line 2");
         assert_eq!(spans[1].style.fg, Some(t.text));
     }

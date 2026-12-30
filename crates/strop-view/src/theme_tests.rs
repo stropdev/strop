@@ -69,7 +69,7 @@ fn all_themes_reach_source_picker_diff_help_and_statusline() {
         );
         assert_eq!(
             t.severity(strop_engine::view::rows::diagnostics::DiagnosticSeverity::Warning),
-            t.warning
+            t.diag.warning
         );
 
         editor.feed_text("v");
@@ -101,14 +101,14 @@ fn all_themes_reach_source_picker_diff_help_and_statusline() {
         editor.feed(Key::Enter);
         editor.wait_io().unwrap();
         let grid = draw(&mut editor);
-        assert!(contains_fg(&grid, t.diff_del), "{} removed text", id.name());
-        assert!(contains_fg(&grid, t.diff_add), "{} added text", id.name());
+        assert!(contains_fg(&grid, t.diff.del), "{} removed text", id.name());
+        assert!(contains_fg(&grid, t.diff.add), "{} added text", id.name());
         assert!(
-            contains_bg(&grid, t.diff_del_bg),
+            contains_bg(&grid, t.diff.del_bg),
             "{} removed row",
             id.name()
         );
-        assert!(contains_bg(&grid, t.diff_add_bg), "{} added row", id.name());
+        assert!(contains_bg(&grid, t.diff.add_bg), "{} added row", id.name());
 
         editor.feed_text(":help\r");
         assert_eq!(editor.buf().name.as_deref(), Some("help"));
@@ -338,7 +338,8 @@ fn accent_roles_are_closed() {
 fn only_here_is_accented() {
     for id in ThemeId::ALL {
         let root = crate::golden_tests::workspace();
-        let mut editor = crate::golden_tests::editor(&root, id);
+        let mut editor = crate::golden_tests::editor(&root);
+        editor.set_theme(id);
         editor.feed_text(":tab split<cr>:vsplit<cr>/line<cr>");
         editor.wait_analysis();
         let accent = crate::style::color(id.palette().accent);
@@ -417,7 +418,7 @@ fn search_moves_the_fill_not_an_underline() {
             assert_eq!(hits.len(), 3);
             for (index, cell) in hits.iter().enumerate() {
                 let active = index == current;
-                assert_eq!(cell.bg, if active { t.warning } else { t.pair });
+                assert_eq!(cell.bg, if active { t.diag.warning } else { t.pair });
                 assert_eq!(cell.modifier.contains(Modifier::BOLD), active);
                 assert!(!cell.modifier.contains(Modifier::UNDERLINED));
                 assert!(contrast(cell.fg, cell.bg) >= 4.5, "{id:?}: {cell:?}");

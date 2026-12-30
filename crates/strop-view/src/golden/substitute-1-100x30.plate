@@ -1,0 +1,61 @@
+   1  use std::collections::BTreeMap;                                                              ▐
+   2                                                                                               ▐
+   3  /// One dated line of the ledger. Amounts are whole cents.                                   ▐
+   4  #[derive(Debug, Clone, PartialEq, Eq)]                                                       ▐
+   5  pub struct Entry {                                                                           ▐
+   6  │   pub date: String,                                                                        ▐
+   7  │   pub account: String,                                                                     ▐
+   8  │   pub cents: i64,                                                                          ▐
+   9  }                                                                                            ▐
+  10                                                                                               ▐
+  11  #[derive(Debug, Default)]                                                                    ▐
+  12  pub struct Ledger {                                                                          ▐
+  13  │   rows: Vec<Entry>,                                                                        ▐
+  14  }                                                                                            ▐
+  15                                                                                               ▐
+  16  impl Ledger {                                                                                ▐
+  17  │   pub fn push(&mut self, entry: Entry) {                                                   ▐
+  18  │   │   self.entries.push(entry);                                                            ▐
+  19  │   }                                                                                        ▐
+  20  │                                                                                             
+  21  │   pub fn entries→rows(&self) -> &[Entry] {                                                  
+  22  │   │   &self.entries                                                                         
+  23  │   }                                                                                         
+  24  │                                                                                             
+  25  │   pub fn is_empty(&self) -> bool {                                                          
+  26  │   │   self.entries.is_empty()                                                               
+  27  │   }                                                                                         
+  28  │                                                                                             
+ › replace entries with rows?                                                                3 of 7 
+ CONFIRM    y yes   n no   a all the rest   l this and stop   q stop                                
+
+  0: 6:muted/base 4:syn_keyword/base 3:syn_type/base 2:syn_punctuation/base 11:text/base 2:syn_punctuation/base 8:syn_type/base 63:syn_punctuation/base 1:scrollbar/base
+  1: 99:muted/base 1:scrollbar/base
+  2: 6:muted/base 93:syn_comment/base+i 1:scrollbar/base
+  3: 6:muted/base 2:syn_punctuation/base 6:text/base 1:syn_punctuation/base 5:syn_type/base 2:syn_punctuation/base 5:syn_type/base 2:syn_punctuation/base 9:syn_type/base 2:syn_punctuation/base 2:syn_type/base 57:syn_punctuation/base 1:scrollbar/base
+  4: 6:muted/base 11:syn_keyword/base 6:text/base+b 76:syn_punctuation/base 1:scrollbar/base
+  5: 6:muted/base 4:guide/base 4:syn_keyword/base 4:text/base 2:syn_punctuation/base 6:syn_type/base 73:syn_punctuation/base 1:scrollbar/base
+  6: 6:muted/base 4:guide/base 4:syn_keyword/base 7:text/base 2:syn_punctuation/base 6:syn_type/base 70:syn_punctuation/base 1:scrollbar/base
+  7: 6:muted/base 4:guide/base 4:syn_keyword/base 5:text/base 2:syn_punctuation/base 3:syn_type/base 75:syn_punctuation/base 1:scrollbar/base
+  8: 6:muted/base 93:syn_punctuation/base 1:scrollbar/base
+  9: 99:muted/base 1:scrollbar/base
+ 10: 6:muted/base 2:syn_punctuation/base 6:text/base 1:syn_punctuation/base 5:syn_type/base 2:syn_punctuation/base 7:syn_type/base 70:syn_punctuation/base 1:scrollbar/base
+ 11: 6:muted/base 11:syn_keyword/base 7:text/base+b 75:syn_punctuation/base 1:scrollbar/base
+ 12: 6:muted/base 4:guide/base 4:text/base 2:syn_punctuation/base 3:syn_type/base 1:syn_punctuation/base 5:syn_type/base 74:syn_punctuation/base 1:scrollbar/base
+ 13: 6:muted/base 93:syn_punctuation/base 1:scrollbar/base
+ 14: 99:muted/base 1:scrollbar/base
+ 15: 6:muted/base 5:syn_keyword/base 7:syn_type/base 81:syn_punctuation/base 1:scrollbar/base
+ 16: 6:muted/base 4:guide/base 7:syn_keyword/base 4:text/base+b 1:syn_punctuation/base 1:syn_operator/base 4:syn_keyword/base 4:text/base 2:syn_punctuation/base 5:text/base 2:syn_punctuation/base 5:syn_type/base 54:syn_punctuation/base 1:scrollbar/base
+ 17: 6:muted/base 8:guide/base 4:text/base 1:syn_punctuation/base 7:text/pair 1:syn_punctuation/base 4:text/base 1:syn_punctuation/base 5:text/base 62:syn_punctuation/base 1:scrollbar/base
+ 18: 6:muted/base 4:guide/base 89:syn_punctuation/base 1:scrollbar/base
+ 19: 6:muted/base 93:guide/base 1:-/default
+ 20: 1:-/cursorline 4:on_accent/accent+b 5:guide/cursorline 7:text/cursorline 7:diff_del/cursorline+s 1:muted/cursorline 4:diff_add/cursorline+b 21:text/cursorline 49:-/base 1:-/default
+ 21: 6:muted/base 8:guide/base 1:syn_operator/base 4:text/base 1:syn_punctuation/base 7:text/pair 72:-/base 1:-/default
+ 22: 6:muted/base 4:guide/base 89:syn_punctuation/base 1:-/default
+ 23: 6:muted/base 93:guide/base 1:-/default
+ 24: 6:muted/base 4:guide/base 7:syn_keyword/base 8:text/base+b 1:syn_punctuation/base 1:syn_operator/base 4:text/base 2:syn_punctuation/base 3:syn_operator/base 5:syn_type/base 58:syn_punctuation/base 1:-/default
+ 25: 6:muted/base 8:guide/base 4:text/base 1:syn_punctuation/base 7:text/pair 1:syn_punctuation/base 8:text/base 64:syn_punctuation/base 1:-/default
+ 26: 6:muted/base 4:guide/base 89:syn_punctuation/base 1:-/default
+ 27: 6:muted/base 93:guide/base 1:-/default
+ 28: 3:muted/surface 90:text/surface 7:muted/surface
+ 29: 12:secondary/surface+b 2:text/surface+b 6:muted/surface 2:text/surface+b 5:muted/surface 2:text/surface+b 15:muted/surface 2:text/surface+b 16:muted/surface 2:text/surface+b 36:muted/surface

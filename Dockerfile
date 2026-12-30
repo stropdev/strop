@@ -51,7 +51,6 @@ ARG CACHE_NS=default
 COPY .github/scripts/gate.sh /usr/local/bin/strop-gate
 COPY .github/scripts/session-gate.py .github/scripts/edit-gate.py \
      .github/scripts/gate-levels.py .github/scripts/engine-ratchets.py \
-     .github/scripts/mock-compare.py .github/scripts/test_mock_compare.py \
      .github/scripts/
 COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates

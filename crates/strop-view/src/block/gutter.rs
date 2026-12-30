@@ -149,8 +149,8 @@ pub(crate) fn pair(t: &Tokens, line: &DiffLine, cursor: bool, width: usize) -> V
     // the sign column keeps one vocabulary (0088 rule 5): `▎` in the
     // origin colour
     let (marker, color) = match line.origin {
-        LineOrigin::Addition => ("▎", t.diff_add),
-        LineOrigin::Deletion => ("▎", t.diff_del),
+        LineOrigin::Addition => ("▎", t.diff.add),
+        LineOrigin::Deletion => ("▎", t.diff.del),
         LineOrigin::Context => (" ", t.muted),
     };
     let number_ink = if cursor {

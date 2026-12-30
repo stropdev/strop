@@ -105,9 +105,9 @@ fn title(frame: &mut Frame, t: &Tokens, glue: &PickerView<'_>, area: Rect, docke
             .saturating_add(3);
         right = right.saturating_sub(cells);
         let ink = if p.error.is_some() {
-            t.error
+            t.diag.error
         } else if p.warning.is_some() {
-            t.warning
+            t.diag.warning
         } else {
             t.muted
         };

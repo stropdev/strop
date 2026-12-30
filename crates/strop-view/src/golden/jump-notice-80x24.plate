@@ -1,0 +1,49 @@
+   1  # Remote                                                                  
+   2                                                                            
+   3  The modeline identifies the endpoint.                                     
+   4                                                                            
+   5  The modeline names the fixed root.                                        
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+ ‹ 2 back · remote.md:1 · 3 older                 ctrl-i forward   space j list 
+  NORMAL   docs/remote.md                                        Spaces:2  1:1  
+
+  0: 1:-/cursorline 4:on_accent/accent+b 74:syn_heading/cursorline+b 1:-/default
+  1: 79:muted/base 1:-/default
+  2: 6:muted/base 73:text/base 1:-/default
+  3: 79:muted/base 1:-/default
+  4: 6:muted/base 73:text/base 1:-/default
+  5: 79:faint/base 1:-/default
+  6: 79:faint/base 1:-/default
+  7: 79:faint/base 1:-/default
+  8: 79:faint/base 1:-/default
+  9: 79:faint/base 1:-/default
+ 10: 79:faint/base 1:-/default
+ 11: 79:faint/base 1:-/default
+ 12: 79:faint/base 1:-/default
+ 13: 79:faint/base 1:-/default
+ 14: 79:faint/base 1:-/default
+ 15: 79:faint/base 1:-/default
+ 16: 79:faint/base 1:-/default
+ 17: 79:faint/base 1:-/default
+ 18: 79:faint/base 1:-/default
+ 19: 79:faint/base 1:-/default
+ 20: 79:faint/base 1:-/default
+ 21: 79:faint/base 1:-/default
+ 22: 3:text/surface+b 47:text/surface 7:text/surface+b 10:muted/surface 8:text/surface+b 5:muted/surface
+ 23: 11:secondary/surface+b 5:muted/surface 49:text/surface+b 10:muted/surface 5:accent/surface+b

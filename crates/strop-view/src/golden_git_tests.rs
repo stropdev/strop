@@ -1,13 +1,12 @@
 //! Golden frames for the working-tree surfaces (0096): the status
-//! buffer, the commit message buffer and the branch picker, in `copper`
-//! and `copper-light` at 140×40 and 80×24. Each scene is a real repository
+//! buffer, the commit message buffer and the branch picker, in every
+//! palette at 140×40 and 80×24. Each scene is a real repository
 //! driven through the keys a user presses.
 use std::path::Path;
 
 use crate::git_fixtures::{pump_hunks, settle_work, work_fixture};
 
-use super::golden::assert_golden;
-use super::golden_tests::{frame, settle_analysis, Settle, SIZES, THEMES};
+use super::golden_tests::{frame, plate, settle_analysis, Settle, SIZES};
 use crate::editor::Editor;
 
 fn git(root: &Path, args: &[&str]) {
@@ -46,17 +45,10 @@ pub(super) fn keys(editor: &mut Editor, text: &str) {
 }
 
 fn each(name: &str, scene: impl Fn(&Path, &mut Editor) -> Settle) {
-    for theme in THEMES {
-        for size in SIZES {
-            let (root, mut editor) = work_fixture();
-            editor.set_theme(theme);
-            let mut settle = scene(root.path(), &mut editor);
-            let grid = frame(&mut editor, &mut settle, size);
-            assert_golden(
-                &format!("{name}-{}-{}x{}", theme.name(), size.0, size.1),
-                &grid,
-            );
-        }
+    for size in SIZES {
+        let (root, mut editor) = work_fixture();
+        let mut settle = scene(root.path(), &mut editor);
+        plate(name, &mut editor, &mut settle, size);
     }
 }
 
@@ -191,9 +183,9 @@ fn status_rail_aligns_both_sides_and_keeps_the_tint_off_code() {
         assert_eq!(cells(&grid, 4, 4), "│ @@");
         for (y, patch, tint, ink) in [
             (5, "│   1   1  line 1", t.surface, t.secondary),
-            (6, "│   2     -line 2", t.diff_del_bg, t.text),
-            (7, "│       2 +line revised", t.diff_add_bg, t.text),
-            (8, "│       3 +extra", t.diff_add_bg, t.text),
+            (6, "│   2     -line 2", t.diff.del_bg, t.text),
+            (7, "│       2 +line revised", t.diff.add_bg, t.text),
+            (8, "│       3 +extra", t.diff.add_bg, t.text),
             (9, "│   3   4  line 3", t.surface, t.secondary),
         ] {
             assert_eq!(cells(&grid, y, 99).trim_end(), patch);
@@ -261,7 +253,7 @@ fn status_rail_drops_numbers_before_signs_and_round_trips_pointer_and_caret() {
             );
             let t = crate::style::Tokens::new(editor.theme());
             assert_eq!(grid[(0, 7)].symbol(), "▌");
-            assert_eq!(grid[(sign, 7)].bg, t.diff_add_bg);
+            assert_eq!(grid[(sign, 7)].bg, t.diff.add_bg);
             assert_eq!(
                 grid[(0, 3)].bg,
                 t.preview,
@@ -357,12 +349,12 @@ fn conflict_buffer_and_actions() {
     );
     assert_eq!(
         grid[(text_x, start_y + 3)].bg,
-        t.diff_add_bg,
+        t.diff.add_bg,
         "theirs body wears theirs ground"
     );
     assert_eq!(
         grid[(text_x, start_y + 4)].bg,
-        t.diff_add_bg,
+        t.diff.add_bg,
         "theirs marker wears theirs ground"
     );
     assert!(cells(&grid, start_y, 60).contains("ours: main"));
@@ -370,8 +362,12 @@ fn conflict_buffer_and_actions() {
 
     editor.feed_text(&format!("{}G a", start_y + 1));
     editor.wait_picker();
-    let actions = frame(&mut editor, &mut settle_analysis(), (100, 30));
-    assert_golden("conflict-actions-copper-100x30", &actions);
+    plate(
+        "conflict-actions",
+        &mut editor,
+        &mut settle_analysis(),
+        (100, 30),
+    );
 }
 
 /// #1057: `Space g p` opens an A5 under-line card matching `hunk-1` (100×30),
@@ -440,7 +436,7 @@ fn hunk_card_under_line() {
     editor.feed_text("14Gzt18G0 gp");
     assert!(editor.hunk_card().is_some());
 
-    let grid = frame(&mut editor, &mut settle_analysis(), (100, 30));
+    let grid = plate("hunk-card", &mut editor, &mut settle_analysis(), (100, 30));
     assert!(cells(&grid, 4, 60).contains("debug_assert!(entry.cents != 0);"));
     assert!(cells(&grid, 5, 99).contains("unstaged · hunk 1 of 3"));
     assert!(cells(&grid, 5, 99).trim_end().ends_with("+1 ──"));
@@ -448,13 +444,12 @@ fn hunk_card_under_line() {
     assert!(cells(&grid, 9, 99).contains("────"));
     assert!(cells(&grid, 10, 99).contains("s stage   X discard   ]c/[c next/prev   esc close"));
     assert!(cells(&grid, 29, 20).contains("NORMAL"));
-    assert_golden("hunk-card-copper-100x30", &grid);
 
     for id in ThemeId::ALL {
         editor.set_theme(id);
         let t = Tokens::new(id);
         let grid = frame(&mut editor, &mut settle_analysis(), (100, 30));
-        assert_eq!(grid[(6, 7)].bg, t.diff_add_bg);
+        assert_eq!(grid[(6, 7)].bg, t.diff.add_bg);
         for y in 5..=9 {
             for x in 6..99 {
                 let cell = &grid[(x, y)];
@@ -481,12 +476,16 @@ fn hunk_card_long_truncates_with_full_view_hint() {
     editor.feed_text("2G gp");
     assert!(editor.hunk_card().is_some());
 
-    let grid = frame(&mut editor, &mut settle_analysis(), (100, 30));
+    let grid = plate(
+        "hunk-card-long",
+        &mut editor,
+        &mut settle_analysis(),
+        (100, 30),
+    );
     let text = crate::grid_text(&grid, 30);
     assert!(text.contains("unstaged · hunk 1 of 1"), "{text}");
     assert!(text.contains("+20 -1 ──"), "{text}");
     assert!(text.contains("enter full view"), "{text}");
     assert!(text.contains("more rows"), "{text}");
     assert!(cells(&grid, 1, 40).contains("added line 1"));
-    assert_golden("hunk-card-long-copper-100x30", &grid);
 }

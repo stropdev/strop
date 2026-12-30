@@ -517,8 +517,8 @@ fn same_line_replacements_share_one_exact_styled_review() {
             assert_eq!(grid[(8, added)].symbol(), "1");
         }
         for (y, sign, tint, emphasis) in [
-            (removed, "-", t.diff_del_bg, t.diff_del_strong_bg),
-            (added, "+", t.diff_add_bg, t.diff_add_strong_bg),
+            (removed, "-", t.diff.del_bg, t.diff.del_strong_bg),
+            (added, "+", t.diff.add_bg, t.diff.add_strong_bg),
         ] {
             assert_eq!(grid[(prefix, y)].symbol(), sign);
             assert_eq!(grid[(prefix, y)].bg, tint);

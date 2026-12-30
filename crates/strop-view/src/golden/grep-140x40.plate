@@ -1,0 +1,81 @@
+ search                                                                                                                   5 hits · 2 files  
+ ❯ Find modeline▏                                                                                                               Aa  .*  \b  
+ docs/remote.md ───────────────────────────────────────────────────────── 2  │ docs/remote.md:3                                hit 1 of 5   
+▌    3  The modeline identifies the endpoint.                                │   1  # Remote                                                
+     5  The modeline names the fixed root.                                   │   2                                                          
+ src/render/statusline.rs ─────────────────────────────────────────────── 3  │▌  3  The modeline identifies the endpoint.                   
+     1  //! The modeline: one quiet row at the bottom edge.                  │   4                                                          
+     8  pub struct Modeline {                                                │   5  The modeline names the fixed root.                      
+    14  impl Modeline {                                                      │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+  SEARCH    enter open   alt-v right   alt-s below   ^t replace   ^x toggle hit   ^d toggle file   ^o collect   ^c close   esc close        
+
+  0: 122:text/surface+b 18:muted/surface
+  1: 3:accent/raised+b 13:text/raised 112:accent/raised 12:muted/raised
+  2: 6:secondary/surface 10:text/surface+b 58:faint/surface 3:secondary/surface 2:guide/surface 5:secondary/surface 9:text/surface+b 34:secondary/surface 13:muted/surface
+  3: 5:accent/raised 3:secondary/raised 4:text/raised 9:text/raised+b 55:text/raised 5:guide/surface 3:muted/surface 56:syn_heading/surface+b
+  4: 8:secondary/surface 4:text/surface 9:text/surface+b 56:text/surface 4:guide/surface 59:muted/surface
+  5: 12:secondary/surface 14:text/surface+b 48:faint/surface 3:secondary/surface 1:guide/surface 3:accent/raised 3:text/raised+b 4:text/raised 9:text/raised+b 24:text/raised 19:-/surface
+  6: 8:secondary/surface 8:text/surface 8:text/surface+b 53:text/surface 4:guide/surface 59:muted/surface
+  7: 8:secondary/surface 11:text/surface 9:text/surface+b 49:text/surface 4:guide/surface 3:muted/surface 56:text/surface
+  8: 8:secondary/surface 5:text/surface 9:text/surface+b 55:text/surface 63:guide/surface
+  9: 140:guide/surface
+ 10: 140:guide/surface
+ 11: 140:guide/surface
+ 12: 140:guide/surface
+ 13: 140:guide/surface
+ 14: 140:guide/surface
+ 15: 140:guide/surface
+ 16: 140:guide/surface
+ 17: 140:guide/surface
+ 18: 140:guide/surface
+ 19: 140:guide/surface
+ 20: 140:guide/surface
+ 21: 140:guide/surface
+ 22: 140:guide/surface
+ 23: 140:guide/surface
+ 24: 140:guide/surface
+ 25: 140:guide/surface
+ 26: 140:guide/surface
+ 27: 140:guide/surface
+ 28: 140:guide/surface
+ 29: 140:guide/surface
+ 30: 140:guide/surface
+ 31: 140:guide/surface
+ 32: 140:guide/surface
+ 33: 140:guide/surface
+ 34: 140:guide/surface
+ 35: 140:guide/surface
+ 36: 140:guide/surface
+ 37: 140:guide/surface
+ 38: 140:guide/surface
+ 39: 10:on_accent/mode_insert+b 8:text/surface+b 7:muted/surface 6:text/surface+b 8:muted/surface 6:text/surface+b 8:muted/surface 3:text/surface+b 10:muted/surface 3:text/surface+b 13:muted/surface 3:text/surface+b 14:muted/surface 3:text/surface+b 10:muted/surface 3:text/surface+b 8:muted/surface 4:text/surface+b 13:muted/surface

@@ -78,7 +78,7 @@ pub(super) fn key_spans<'a>(pieces: Vec<Piece<'a>>, t: &Tokens) -> Vec<Span<'a>>
             Piece::Position(pos) => {
                 Span::styled(pos, t.here(crate::style::AccentRole::PositionText))
             }
-            Piece::Recording => Span::styled("REC", Style::default().fg(t.error)),
+            Piece::Recording => Span::styled("REC", Style::default().fg(t.diag.error)),
         })
         .collect()
 }
@@ -140,7 +140,7 @@ impl<'s> Modeline<'s> {
             return;
         };
         let muted = Style::default().fg(t.muted);
-        let warning = Style::default().fg(t.warning);
+        let warning = Style::default().fg(t.diag.warning);
         row.pad(1);
         if let Some(cells) = grants.get(Part::Namespace) {
             row.push(
@@ -196,7 +196,7 @@ impl<'s> Modeline<'s> {
 
     /// What is selected, matched and wrong.
     fn counts<'a>(&'a self, row: &mut Row<'a>, t: &Tokens, grants: &Grants) {
-        let warning = Style::default().fg(t.warning);
+        let warning = Style::default().fg(t.diag.warning);
         let secondary = Style::default().fg(t.secondary);
         if let Some(lines) = self
             .visual_lines
@@ -216,7 +216,10 @@ impl<'s> Modeline<'s> {
         if grants.get(Part::Diag).is_some() {
             row.group();
             if self.errors > 0 {
-                row.push(format!("●{}", self.errors), Style::default().fg(t.error));
+                row.push(
+                    format!("●{}", self.errors),
+                    Style::default().fg(t.diag.error),
+                );
             }
             if self.warnings > 0 {
                 if self.errors > 0 {
@@ -227,7 +230,9 @@ impl<'s> Modeline<'s> {
         }
         if self.failed_servers > 0 {
             row.group();
-            let style = Style::default().fg(t.error).add_modifier(Modifier::BOLD);
+            let style = Style::default()
+                .fg(t.diag.error)
+                .add_modifier(Modifier::BOLD);
             row.push("LSP!", style);
             if self.failed_servers > 1 {
                 row.push(self.failed_servers.to_string(), style);
@@ -244,7 +249,7 @@ impl<'s> Modeline<'s> {
         }
         if grants.get(Part::Rec).is_some() {
             row.pad(grants.identity_gap);
-            row.push(self.rec.as_str(), Style::default().fg(t.error));
+            row.push(self.rec.as_str(), Style::default().fg(t.diag.error));
         }
         if let Some(cells) = grants.get(Part::Git) {
             let marks = self.git.mark_cells();

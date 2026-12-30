@@ -126,9 +126,17 @@ fn row_text(grid: &Grid, row: u16) -> String {
 }
 
 fn draw(menu: &CompletionView, size: (u16, u16), caret: (u16, u16)) -> Grid {
+    draw_in(&t(), menu, size, caret)
+}
+
+fn plate(name: &str, menu: &CompletionView, size: (u16, u16), caret: (u16, u16)) {
+    crate::golden::assert_plate(name, |id| draw_in(&Tokens::new(id), menu, size, caret));
+}
+
+fn draw_in(t: &Tokens, menu: &CompletionView, size: (u16, u16), caret: (u16, u16)) -> Grid {
     let mut terminal = ratatui::Terminal::new(TestBackend::new(size.0, size.1)).unwrap();
     terminal
-        .draw(|frame| render(Some(menu), &t(), frame, frame.area(), Some(caret)))
+        .draw(|frame| render(Some(menu), t, frame, frame.area(), Some(caret)))
         .unwrap();
     terminal.backend().buffer().clone()
 }
@@ -187,15 +195,15 @@ fn golden_language_completion() {
         );
     }
     menu.len = menu.rows.len();
-    crate::golden::assert_golden("completion-trigger", &draw(&menu, (72, 16), (6, 0)));
+    plate("completion-trigger", &menu, (72, 16), (6, 0));
     menu.rows.drain(1..4);
     menu.len = menu.rows.len();
     menu.prefix = "pu".into();
     menu.prefix_cells = 2;
-    crate::golden::assert_golden("completion-offer", &draw(&menu, (72, 12), (8, 0)));
+    plate("completion-offer", &menu, (72, 12), (8, 0));
     menu.selected = Some(1);
     menu.documentation.as_mut().unwrap().text = "fn push_within_capacity(&mut self, value: T) -> Result<(), T>\nAppends if there is spare capacity, or returns it.".into();
-    crate::golden::assert_golden("completion-choice-above", &draw(&menu, (48, 12), (8, 11)));
+    plate("completion-choice-above", &menu, (48, 12), (8, 11));
 }
 
 #[test]

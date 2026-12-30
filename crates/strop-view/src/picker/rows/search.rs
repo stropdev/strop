@@ -126,7 +126,7 @@ pub(super) fn search_row(
     if excluded && !numbers.is_empty() {
         // V2-03 (#1191): column-1 skip mark × with aligned muted line number.
         spans.push(plain("×", quiet.add_modifier(Modifier::BOLD)));
-        spans.push(plain(format!("{line:>4}  "), Style::default().fg(t.faint)));
+        spans.push(plain(format!("{line:>4}  "), quiet));
     } else {
         spans.push(plain(
             numbers,
@@ -150,11 +150,11 @@ pub(super) fn search_row(
     if let Some(delta) = delta {
         let edit = inline_window(line_text, start, end, &delta, budget, tab);
         let old = Style::default()
-            .fg(t.readable(t.diff_del, t.diff_del_bg))
-            .bg(t.diff_del_bg);
+            .fg(t.readable(t.diff.del, t.diff.del_bg))
+            .bg(t.diff.del_bg);
         let new = Style::default()
-            .fg(t.readable(t.diff_add, t.diff_add_strong_bg))
-            .bg(t.diff_add_strong_bg)
+            .fg(t.readable(t.diff.add, t.diff.add_strong_bg))
+            .bg(t.diff.add_strong_bg)
             .add_modifier(Modifier::BOLD);
         spans.extend([
             plain(edit.prefix, context),

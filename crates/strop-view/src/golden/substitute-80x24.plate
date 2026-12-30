@@ -1,0 +1,49 @@
+   1  const LABELS: &[&str] = &["alpha", "beta", "gamma", "delta", "epsilon", " 
+   2  //! The statusline: one quiet row at the bottom edge.                     
+   3  //!                                                                       
+   4  //! Every width is a display cell, never a character.                     
+   5                                                                            
+   6  use std::path::Path;                                                      
+   7                                                                            
+   8  /// Gather the row.                                                       
+   9  pub struct statusline {                                                   
+  10  │   chip: String,                                                         
+  11  │   dirty: bool,                                                          
+  12  │   line: usize,                                                          
+  13  }                                                                         
+  14                                                                            
+  15  impl statusline {                                                         
+  16  │   fn gather(path: &Path, line: usize) -> Self {                         
+  17  │   │   let chip = format!(" {} ", "NORMAL");                             
+  18  │   │   // the filename must survive truncation                           
+  19  │   │   Self { chip, dirty: path.exists(), line }                         
+  20  │   }                                                                     
+  21  }                                                                         
+~                                                                               
+~                                                                               
+ COMMAND    :%s/modeline/statusline/g▏                                4 changes 
+
+  0: 6:accent/base 73:text/base 1:-/default
+  1: 6:text/base+b 8:text/base 10:diff_add/base 55:text/base 1:-/default
+  2: 6:text/base+b 73:syn_comment/base+i 1:-/default
+  3: 6:text/base+b 73:syn_comment/base+i 1:-/default
+  4: 79:text/base+b 1:-/default
+  5: 6:text/base+b 4:syn_keyword/base 3:syn_type/base 2:syn_punctuation/base 4:text/base 2:syn_punctuation/base 4:syn_type/base 54:syn_punctuation/base 1:-/default
+  6: 79:text/base+b 1:-/default
+  7: 6:text/base+b 73:syn_comment/base+i 1:-/default
+  8: 6:text/base+b 11:text/base 11:diff_add/base 51:text/base 1:-/default
+  9: 6:text/base+b 4:guide/base 4:text/base 2:syn_punctuation/base 6:syn_type/base 57:syn_punctuation/base 1:-/default
+ 10: 6:text/base+b 4:guide/base 5:text/base 2:syn_punctuation/base 4:syn_type/base 58:syn_punctuation/base 1:-/default
+ 11: 6:text/base+b 4:guide/base 4:text/base 2:syn_punctuation/base 5:syn_type/base 58:syn_punctuation/base 1:-/default
+ 12: 6:text/base+b 73:syn_punctuation/base 1:-/default
+ 13: 79:text/base+b 1:-/default
+ 14: 6:text/base+b 5:text/base 11:diff_add/base 57:text/base 1:-/default
+ 15: 6:text/base+b 4:guide/base 3:syn_keyword/base 6:text/base+b 1:syn_punctuation/base 4:text/base 2:syn_punctuation/base 1:syn_operator/base 4:syn_type/base 2:syn_punctuation/base 4:text/base 2:syn_punctuation/base 5:syn_type/base 2:syn_punctuation/base 3:syn_operator/base 5:syn_type/base 25:syn_punctuation/base 1:-/default
+ 16: 6:text/base+b 8:guide/base 4:syn_keyword/base 5:text/base 2:syn_operator/base 6:text/base 2:syn_punctuation/base 6:syn_string/base 2:syn_punctuation/base 8:syn_string/base 30:syn_punctuation/base 1:-/default
+ 17: 6:text/base+b 8:guide/base 65:syn_comment/base+i 1:-/default
+ 18: 6:text/base+b 8:guide/base 5:text/base 2:syn_punctuation/base 4:text/base 2:syn_punctuation/base 5:text/base 2:syn_punctuation/base 4:text/base 1:syn_punctuation/base 6:text/base 4:syn_punctuation/base 5:text/base 25:syn_punctuation/base 1:-/default
+ 19: 6:text/base+b 4:guide/base 69:syn_punctuation/base 1:-/default
+ 20: 6:text/base+b 73:syn_punctuation/base 1:-/default
+ 21: 79:faint/base 1:-/default
+ 22: 79:faint/base 1:-/default
+ 23: 10:on_accent/mode_insert+b 27:text/surface 33:accent/surface 10:muted/surface

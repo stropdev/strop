@@ -1,0 +1,49 @@
+ replace                                                      5 hits · 2 files  
+   Find  modeline                                                   Aa  .*  \b  
+ ❯ With  ▏  type replacement — Enter on empty reviews deletion                  
+ docs/remote.md                                                              2  
+▌    3  The modeline identifies the endpoint.                                   
+     5  The modeline names the fixed root.                                      
+ src/render/statusline.rs                                                    3  
+     1  //! The modeline: one quiet row at the bottom edge.                     
+     8  pub struct Modeline {                                                   
+    14  impl Modeline {                                                         
+                                                                                
+─ docs/remote.md:3 ─────────────────────────────────────────────── hit 1 of 5 ──
+   1  # Remote                                                                  
+   2                                                                            
+▌  3  The modeline identifies the endpoint.                                     
+   4                                                                            
+   5  The modeline names the fixed root.                                        
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+  SEARCH    enter review 5   tab field   ^x skip hit   ^d skip file   esc close 
+
+  0: 62:text/surface+b 18:muted/surface
+  1: 9:muted/raised 59:text/raised 12:muted/raised
+  2: 3:accent/raised+b 6:text/raised 3:accent/raised 68:muted/raised+i
+  3: 6:muted/surface 71:text/surface+b 3:muted/surface
+  4: 5:accent/raised 3:muted/raised 4:text/raised 8:text/pair+b 59:text/raised 1:-/surface
+  5: 8:muted/surface 4:text/surface 8:text/pair+b 60:text/surface
+  6: 12:muted/surface 65:text/surface+b 3:muted/surface
+  7: 8:muted/surface 8:text/surface 8:text/pair+b 56:text/surface
+  8: 8:muted/surface 11:text/surface 8:text/pair+b 53:text/surface
+  9: 8:muted/surface 5:text/surface 8:text/pair+b 59:text/surface
+ 10: 80:-/surface
+ 11: 2:guide/surface 5:secondary/surface 9:text/surface+b 3:secondary/surface 48:guide/surface 11:muted/surface 2:guide/surface
+ 12: 6:muted/surface 74:syn_heading/surface+b
+ 13: 80:muted/surface
+ 14: 3:accent/raised 3:text/raised+b 4:text/raised 9:text/raised+b 24:text/raised 37:-/surface
+ 15: 80:muted/surface
+ 16: 6:muted/surface 74:text/surface
+ 17: 80:-/surface
+ 18: 80:-/surface
+ 19: 80:-/surface
+ 20: 80:-/surface
+ 21: 80:-/surface
+ 22: 80:-/surface
+ 23: 10:on_accent/mode_insert+b 8:text/surface+b 11:muted/surface 4:text/surface+b 8:muted/surface 3:text/surface+b 11:muted/surface 3:text/surface+b 12:muted/surface 4:text/surface+b 6:muted/surface

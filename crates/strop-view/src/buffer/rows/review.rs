@@ -42,7 +42,7 @@ pub(super) fn painted<'a>(
                 }
             }
             SearchTitle::Report { warning } => {
-                painted.row_fg = Some(if *warning { t.warning } else { t.text });
+                painted.row_fg = Some(if *warning { t.diag.warning } else { t.text });
             }
         },
         ReviewRow::SearchFile { added, deleted } => {
@@ -72,14 +72,14 @@ pub(super) fn painted<'a>(
             painted.row_bg = Some(t.surface);
         }
         ReviewRow::Removed => {
-            painted.row_fg = Some(t.diff_del);
+            painted.row_fg = Some(t.diff.del);
             painted.row_bg = diff_line::origin_bg(t, LineOrigin::Deletion);
         }
         ReviewRow::Added => {
-            painted.row_fg = Some(t.diff_add);
+            painted.row_fg = Some(t.diff.add);
             painted.row_bg = diff_line::origin_bg(t, LineOrigin::Addition);
         }
-        ReviewRow::Warning => painted.row_fg = Some(t.warning),
+        ReviewRow::Warning => painted.row_fg = Some(t.diag.warning),
         ReviewRow::Context => {}
     }
     if row.cursor && painted.search_line.is_none() {
@@ -111,14 +111,14 @@ fn title_spans(
         block::muted(t, text.get(..find.start)?),
         Span::styled(
             text.get(find.clone())?.to_owned(),
-            Style::default().fg(t.diff_del),
+            Style::default().fg(t.diff.del),
         ),
     ];
     if let Some(with) = with {
         lead.push(block::muted(t, text.get(find.end..with.start)?));
         lead.push(Span::styled(
             text.get(with.clone())?.to_owned(),
-            Style::default().fg(t.diff_add).add_modifier(Modifier::BOLD),
+            Style::default().fg(t.diff.add).add_modifier(Modifier::BOLD),
         ));
     }
     Some(lead)

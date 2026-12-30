@@ -41,10 +41,10 @@ fn golden_diagnostic_after_a_jump_moves_between_the_line_and_echo_on_resize() {
         "mismatched types",
     );
     e.fixture_path(Some("ledger.rs".into()));
-    e.set_theme(strop_core::theme::ThemeId::Copper);
     e.feed_text("]d");
     for (columns, place) in [(80, "inline"), (48, "echo")] {
-        let grid = crate::golden_tests::frame(
+        let grid = crate::golden_tests::plate(
+            &format!("diagnostic-{place}"),
             &mut e,
             &mut crate::golden_tests::settle_analysis(),
             (columns, 8),
@@ -61,7 +61,6 @@ fn golden_diagnostic_after_a_jump_moves_between_the_line_and_echo_on_resize() {
             place == "echo",
             "{text}"
         );
-        crate::golden::assert_golden(&format!("diagnostic-{place}-copper-{columns}x8"), &grid);
     }
 }
 

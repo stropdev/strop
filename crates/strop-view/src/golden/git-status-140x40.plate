@@ -1,0 +1,81 @@
+  Head: main                                                                                                                                
+                                                                                                                                            
+─ Staged ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 1 
+  A docs/git.md                                                                                                                       +1 -0 
+                                                                                                                                            
+─ Unstaged ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 3 
+  M logo.bin                                                                                                                         binary 
+│   binary file                                                                                                                             
+  M notes.md                                                                                                                          +2 -0 
+  M src/lib.rs                                                                                                                        +2 -2 
+│ @@ -1,5 +1,5 @@                                                                                                                           
+│   1   1  line 1                                                                                                                           
+│   2     -line 2                                                                                                                           
+│       2 +line two                                                                                                                         
+│   3   3  line 3                                                                                                                           
+│   4   4  line 4                                                                                                                           
+│   5   5  line 5                                                                                                                           
+▌ @@ -16,5 +16,5 @@                                                                                                                         
+│  16  16  line 16                                                                                                                          
+│  17  17  line 17                                                                                                                          
+│  18  18  line 18                                                                                                                          
+│  19     -line 19                                                                                                                          
+│      19 +line nineteen                                                                                                                    
+│  20  20  line 20                                                                                                                          
+                                                                                                                                            
+─ Untracked ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 1 
+  ? scratch.txt                                                                                                                       +1 -0 
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+  NORMAL   git status [RO]                                                                                                      main  18:1  
+
+  0: 8:muted/base 131:text/base+b 1:-/default
+  1: 139:-/base 1:-/default
+  2: 2:faint/base 7:secondary/base+b 129:faint/base 1:secondary/base 1:-/default
+  3: 4:diff_add/base 5:secondary/base 125:text/base 3:diff_add/base 2:diff_del/base 1:-/default
+  4: 139:-/base 1:-/default
+  5: 2:muted/base 9:text/base+b 127:muted/base 1:secondary/base 1:-/default
+  6: 4:diff_change/base 129:text/base 6:muted/base 1:-/default
+  7: 4:faint/base 135:muted/base+i 1:-/default
+  8: 4:diff_change/base 130:text/base 3:diff_add/base 2:diff_del/base 1:-/default
+  9: 4:lift(diff_change)/preview 4:secondary/preview 126:text/preview+b 3:lift(diff_add)/preview 2:lift(diff_del)/preview 1:-/default
+ 10: 2:faint/surface 3:muted/surface 5:diff_del/surface 5:diff_add/surface 124:muted/surface 1:-/default
+ 11: 1:faint/base 10:muted/surface 128:secondary/base 1:-/default
+ 12: 1:faint/base 9:lift(diff_del)/diff_del_bg 1:lift(diff_del)/diff_del_bg+b 5:text/base 123:text/base+b 1:-/default
+ 13: 1:faint/base 9:lift(diff_add)/diff_add_bg 1:lift(diff_add)/diff_add_bg+b 5:text/base 123:text/base+b 1:-/default
+ 14: 1:faint/base 10:muted/surface 128:secondary/base 1:-/default
+ 15: 1:faint/base 10:muted/surface 128:secondary/base 1:-/default
+ 16: 1:faint/base 10:muted/surface 128:secondary/base 1:-/default
+ 17: 2:accent/cursorline 3:muted/cursorline 6:diff_del/cursorline 6:diff_add/cursorline 122:muted/cursorline 1:-/default
+ 18: 1:faint/base 10:muted/surface 128:secondary/base 1:-/default
+ 19: 1:faint/base 10:muted/surface 128:secondary/base 1:-/default
+ 20: 1:faint/base 10:muted/surface 128:secondary/base 1:-/default
+ 21: 1:faint/base 9:lift(diff_del)/diff_del_bg 1:lift(diff_del)/diff_del_bg+b 5:text/base 123:text/base+b 1:-/default
+ 22: 1:faint/base 9:lift(diff_add)/diff_add_bg 1:lift(diff_add)/diff_add_bg+b 5:text/base 123:text/base+b 1:-/default
+ 23: 1:faint/base 10:muted/surface 128:secondary/base 1:-/default
+ 24: 139:-/base 1:-/default
+ 25: 2:faint/base 10:secondary/base+b 126:faint/base 1:secondary/base 1:-/default
+ 26: 4:muted/base 130:text/base 3:diff_add/base 2:diff_del/base 1:-/default
+ 27: 139:faint/base 1:-/default
+ 28: 139:faint/base 1:-/default
+ 29: 139:faint/base 1:-/default
+ 30: 139:faint/base 1:-/default
+ 31: 139:faint/base 1:-/default
+ 32: 139:faint/base 1:-/default
+ 33: 139:faint/base 1:-/default
+ 34: 139:faint/base 1:-/default
+ 35: 139:faint/base 1:-/default
+ 36: 139:faint/base 1:-/default
+ 37: 139:faint/base 1:-/default
+ 38: 139:faint/base 1:-/default
+ 39: 11:secondary/surface+b 11:text/surface+b 106:mode_pending/surface 6:muted/surface 6:accent/surface+b

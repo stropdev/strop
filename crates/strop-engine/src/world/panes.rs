@@ -293,7 +293,7 @@ impl Layout {
     }
 
     /// Place every window in `area` (its last row is the modeline).
-    pub(crate) fn place(&self, area: CellRect) -> Placement {
+    pub fn place(&self, area: CellRect) -> Placement {
         let canvas = CellRect::new(area.x, area.y, area.width, area.height.saturating_sub(1));
         let mut placement = Placement::default();
         if let Layout::Leaf = self {

@@ -188,7 +188,7 @@ fn the_current_label_sits_on_the_text_background() {
             "cell {x}"
         );
         if cell.symbol() == "●" {
-            assert_eq!(cell.fg, t.warning, "cell {x}");
+            assert_eq!(cell.fg, t.diag.warning, "cell {x}");
         }
     }
 }

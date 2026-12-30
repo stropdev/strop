@@ -1,0 +1,25 @@
+   5  │   chip: String,                         
+   6  │   dirty: bool,                          
+   7  │   line: usize,                          
+   8  }                                        ▐
+   9                                           ▐
+  10  impl commands                     4      ▐
+  11  │      write  w                     ze) -▐
+  12  │      wall   wa                    NORMA▐
+  13  │      wq     wq                    sts()▐
+  14  │      wqall  wqa                        ▐
+  15        tab  next                           
+ COMMAND    :w▏                    :w[!] [file] 
+
+  0: 6:muted/base 4:guide/base 4:text/base 2:syn_punctuation/base 6:syn_type/base 25:syn_punctuation/base 1:-/default
+  1: 6:muted/base 4:guide/base 5:text/base 2:syn_punctuation/base 4:syn_type/base 26:syn_punctuation/base 1:-/default
+  2: 6:muted/base 4:guide/base 4:text/base 2:syn_punctuation/base 5:syn_type/base 26:syn_punctuation/base 1:-/default
+  3: 6:muted/base 41:syn_punctuation/base 1:scrollbar/base
+  4: 47:muted/base 1:scrollbar/base
+  5: 6:muted/base 4:syn_keyword/base 30:text/surface+b 2:muted/surface 6:scrollbar/base
+  6: 6:muted/base 4:guide/base 4:text/surface+b 6:text/surface 22:muted/surface 2:syn_type/base 2:syn_punctuation/base 1:syn_operator/base 1:scrollbar/base
+  7: 6:muted/base 4:guide/base 4:text/surface+b 6:text/surface 22:muted/surface 5:syn_string/base 1:scrollbar/base
+  8: 6:muted/base 4:guide/base 4:text/surface+b 6:text/surface 22:muted/surface 3:text/base 2:syn_punctuation/base 1:scrollbar/base
+  9: 6:muted/base 4:guide/base 4:text/surface+b 6:text/surface 22:muted/surface 6:scrollbar/base
+ 10: 10:accent/cursorline 1:-/surface 5:text/raised+b 26:muted/surface 5:-/cursorline 1:-/default
+ 11: 10:on_accent/mode_insert+b 4:text/surface 21:accent/surface 13:muted/surface

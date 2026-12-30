@@ -1,8 +1,0 @@
-settle
-keys <space>t
-wait 500
-settle
-keys cargo --version<cr>
-wait 500
-settle
-frame

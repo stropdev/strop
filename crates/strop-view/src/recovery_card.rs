@@ -114,7 +114,7 @@ pub(super) fn render(offer: Option<&RecoveryOffer>, t: &Tokens, frame: &mut Fram
             .unwrap_or("▲ changed on disk");
         lines.push(Line::from(Span::styled(
             clip_end(warning, cells),
-            Style::default().fg(t.warning),
+            Style::default().fg(t.diag.warning),
         )));
     }
     if usize::from(inner.height) > body {

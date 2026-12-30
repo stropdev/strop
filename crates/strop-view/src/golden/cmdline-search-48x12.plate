@@ -1,0 +1,25 @@
+   1  //! The modeline: one quiet row at the bo▐
+   2                                           ▐
+   3  /// Gather the row.                      ▐
+   4  pub struct Modeline {                    ▐
+   5  │   chip: String,                        ▐
+   6  │   dirty: bool,                         ▐
+   7  │   line: usize,                         ▐
+   8  }                                         
+   9                                            
+  10  impl Modeline {                           
+  11  │   fn gather(path: &Path, line: usize) - 
+  SEARCH    /chip▏                    3 matches 
+
+  0: 6:muted/base 41:syn_comment/base+i 1:scrollbar/base
+  1: 47:muted/base 1:scrollbar/base
+  2: 6:muted/base 41:syn_comment/base+i 1:scrollbar/base
+  3: 6:muted/base 11:syn_keyword/base 9:text/base+b 21:syn_punctuation/base 1:scrollbar/base
+  4: 6:accent/cursorline 4:guide/cursorline 4:on_accent/mode_pending+b 2:syn_punctuation/cursorline 6:syn_type/cursorline 25:syn_punctuation/cursorline 1:scrollbar/base
+  5: 6:muted/base 4:guide/base 5:text/base 2:syn_punctuation/base 4:syn_type/base 26:syn_punctuation/base 1:scrollbar/base
+  6: 6:muted/base 4:guide/base 4:text/base 2:syn_punctuation/base 5:syn_type/base 26:syn_punctuation/base 1:scrollbar/base
+  7: 6:muted/base 41:syn_punctuation/base 1:-/default
+  8: 47:muted/base 1:-/default
+  9: 6:muted/base 5:syn_keyword/base 9:syn_type/base 27:syn_punctuation/base 1:-/default
+ 10: 6:muted/base 4:guide/base 3:syn_keyword/base 6:text/base+b 1:syn_punctuation/base 4:text/base 2:syn_punctuation/base 1:syn_operator/base 4:syn_type/base 2:syn_punctuation/base 4:text/base 2:syn_punctuation/base 5:syn_type/base 2:syn_punctuation/base 1:syn_operator/base 1:-/default
+ 11: 10:on_accent/mode_insert+b 7:text/surface 21:accent/surface 10:muted/surface

@@ -82,9 +82,9 @@ impl<'a, 's> Layers<'a, 's> {
             return cell;
         }
         let bg = match line.origin {
-            strop_git::LineOrigin::Addition => self.t.diff_add_strong_bg,
+            strop_git::LineOrigin::Addition => self.t.diff.add_strong_bg,
             strop_git::LineOrigin::Deletion | strop_git::LineOrigin::Context => {
-                self.t.diff_del_strong_bg
+                self.t.diff.del_strong_bg
             }
         };
         // The status rail leaves code on the base plane: keep the
@@ -150,7 +150,7 @@ impl<'a, 's> Layers<'a, 's> {
             cell.fg(t.text).add_modifier(Modifier::BOLD)
         } else if hit.start.get() <= self.cursor && self.cursor < hit.end.get() {
             cell.fg(t.on_accent)
-                .bg(t.warning)
+                .bg(t.diag.warning)
                 .add_modifier(Modifier::BOLD)
         } else {
             cell.fg(t.text).bg(t.pair).remove_modifier(Modifier::BOLD)

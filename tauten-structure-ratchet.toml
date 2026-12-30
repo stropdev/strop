@@ -16,9 +16,6 @@ variants = 43
 [adts."strop_kernel::grammar::OperatedFacts"]
 fields = 23
 
-[adts."strop_view::style::Tokens"]
-fields = 34
-
 [panics]
 "strop_engine::editor::document::snapshot::last_position" = 1
 "strop_engine::editor::transact::<impl editor::Editor>::open_step" = 1

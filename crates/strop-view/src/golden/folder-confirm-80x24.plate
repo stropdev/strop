@@ -1,0 +1,49 @@
+   1  docs/ — 4 changes                                                         
+   2                                                                            
+   3    copy    notes.txt → notes-copy.txt                                      
+   4    rename  remote.md → remote-notes.md                                     
+   5    create  new/                                                            
+   6    trash   .draft.md                                                       
+   7                                                                            
+   8  y apply   q cancel                                                        
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+ › 4 changes — y applies, q cancels                                             
+  REVIEW    enter apply   q cancel                                              
+
+  0: 6:accent/cursorline 73:text/cursorline 1:-/default
+  1: 79:muted/base 1:-/default
+  2: 6:muted/base 73:diff_add/diff_add_bg 1:-/default
+  3: 6:muted/base 73:diff_add/diff_add_bg 1:-/default
+  4: 6:muted/base 73:diff_add/diff_add_bg 1:-/default
+  5: 6:muted/base 73:diff_del/diff_del_bg 1:-/default
+  6: 79:muted/base 1:-/default
+  7: 6:muted/base 73:text/base 1:-/default
+  8: 79:faint/base 1:-/default
+  9: 79:faint/base 1:-/default
+ 10: 79:faint/base 1:-/default
+ 11: 79:faint/base 1:-/default
+ 12: 79:faint/base 1:-/default
+ 13: 79:faint/base 1:-/default
+ 14: 79:faint/base 1:-/default
+ 15: 79:faint/base 1:-/default
+ 16: 79:faint/base 1:-/default
+ 17: 79:faint/base 1:-/default
+ 18: 79:faint/base 1:-/default
+ 19: 79:faint/base 1:-/default
+ 20: 79:faint/base 1:-/default
+ 21: 79:faint/base 1:-/default
+ 22: 3:text/surface+b 77:text/surface
+ 23: 12:secondary/surface+b 6:text/surface+b 8:muted/surface 2:text/surface+b 52:muted/surface

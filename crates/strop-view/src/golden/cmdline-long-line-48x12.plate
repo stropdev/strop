@@ -1,0 +1,25 @@
+   5  │   chip: String,                         
+   6  │   dirty: bool,                          
+   7  │   line: usize,                          
+   8  }                                        ▐
+   9                                           ▐
+  10  impl Modeline {                          ▐
+  11  │   fn gather(path: &Path, line: usize) -▐
+  12  │   │   let chip = format!(" {} ", "NORMA▐
+  13  │   │   Self { chip, dirty: path.exists()▐
+  14  │   }                                    ▐
+  15                                            
+ COMMAND    :st the row/and a replacement too/g▏
+
+  0: 6:muted/base 4:guide/base 4:text/base 2:syn_punctuation/base 6:syn_type/base 25:syn_punctuation/base 1:-/default
+  1: 6:muted/base 4:guide/base 5:text/base 2:syn_punctuation/base 4:syn_type/base 26:syn_punctuation/base 1:-/default
+  2: 6:muted/base 4:guide/base 4:text/base 2:syn_punctuation/base 5:syn_type/base 26:syn_punctuation/base 1:-/default
+  3: 6:muted/base 41:syn_punctuation/base 1:scrollbar/base
+  4: 47:muted/base 1:scrollbar/base
+  5: 6:muted/base 5:syn_keyword/base 9:syn_type/base 27:syn_punctuation/base 1:scrollbar/base
+  6: 6:muted/base 4:guide/base 3:syn_keyword/base 6:text/base+b 1:syn_punctuation/base 4:text/base 2:syn_punctuation/base 1:syn_operator/base 4:syn_type/base 2:syn_punctuation/base 4:text/base 2:syn_punctuation/base 5:syn_type/base 2:syn_punctuation/base 1:syn_operator/base 1:scrollbar/base
+  7: 6:muted/base 8:guide/base 4:syn_keyword/base 5:text/base 2:syn_operator/base 6:text/base 2:syn_punctuation/base 6:syn_string/base 2:syn_punctuation/base 6:syn_string/base 1:scrollbar/base
+  8: 6:muted/base 8:guide/base 5:text/base 2:syn_punctuation/base 4:text/base 2:syn_punctuation/base 5:text/base 2:syn_punctuation/base 4:text/base 1:syn_punctuation/base 6:text/base 2:syn_punctuation/base 1:scrollbar/base
+  9: 6:muted/base 4:guide/base 37:syn_punctuation/base 1:scrollbar/base
+ 10: 47:accent/cursorline 1:-/default
+ 11: 10:on_accent/mode_insert+b 37:text/surface 1:accent/surface

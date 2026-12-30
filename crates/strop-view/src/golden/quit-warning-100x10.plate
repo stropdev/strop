@@ -1,0 +1,21 @@
+   1  /! The modeline: one quiet row at the bottom edge.                                           ▐
+   2  //!                                                                                          ▐
+   3  //! Every width is a display cell, never a character.                                        ▐
+   4                                                                                                
+   5  use std::path::Path;                                                                          
+   6                                                                                                
+   7  /// Gather the row.                                                                           
+   8  pub struct Modeline {                                                                         
+ ▲ src/render/statusline.rs has unsaved changes.                    :wq save and quit   :q! discard 
+  NORMAL   src/render/statusline.rs ●                                                          1:1  
+
+  0: 1:-/cursorline 4:on_accent/accent+b 4:syn_operator/cursorline 4:syn_type/cursorline 8:text/cursorline 2:syn_punctuation/cursorline 32:text/cursorline 44:syn_punctuation/cursorline 1:scrollbar/base
+  1: 6:muted/base 93:syn_comment/base+i 1:scrollbar/base
+  2: 6:muted/base 93:syn_comment/base+i 1:scrollbar/base
+  3: 99:muted/base 1:-/default
+  4: 6:muted/base 4:text/base 3:syn_type/base 2:syn_punctuation/base 4:text/base 2:syn_punctuation/base 4:syn_type/base 74:syn_punctuation/base 1:-/default
+  5: 99:muted/base 1:-/default
+  6: 6:muted/base 93:syn_comment/base+i 1:-/default
+  7: 6:muted/base 11:syn_keyword/base 9:text/base+b 73:syn_punctuation/base 1:-/default
+  8: 3:mode_pending/surface+b 65:mode_pending/surface 4:text/surface+b 16:muted/surface 4:text/surface+b 8:muted/surface
+  9: 11:secondary/surface+b 11:muted/surface 14:text/surface+b 59:mode_pending/surface 5:accent/surface+b

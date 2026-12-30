@@ -1,7 +1,0 @@
-settle
-keys Omine<esc>
-keys :!echo theirs >> src/ledger.rs<cr>
-settle
-keys q:w<cr>
-settle
-frame

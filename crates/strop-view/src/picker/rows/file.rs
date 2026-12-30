@@ -12,9 +12,9 @@ use strop_engine::view::{clip, rows::place::PlaceRow};
 
 fn git_mark_style(t: &Tokens, ch: char) -> Style {
     let fg = match ch {
-        'A' | '?' => t.diff_add,
-        'D' => t.diff_del,
-        'U' => t.error,
+        'A' | '?' => t.diff.add,
+        'D' => t.diff.del,
+        'U' => t.diag.error,
         _ => t.syn.keyword,
     };
     Style::default().fg(fg).add_modifier(Modifier::BOLD)
@@ -135,7 +135,9 @@ pub(super) fn file_row(
         spans.push(plain(" ".repeat(gap), Style::default()));
         spans.push(plain(
             "●",
-            Style::default().fg(t.warning).add_modifier(Modifier::BOLD),
+            Style::default()
+                .fg(t.diag.warning)
+                .add_modifier(Modifier::BOLD),
         ));
     }
     finish(t, spans, width, active)

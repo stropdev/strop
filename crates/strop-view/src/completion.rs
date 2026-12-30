@@ -196,7 +196,7 @@ fn render_row(t: &Tokens, menu: &CompletionView, index: usize, frame: &mut Frame
         Span::styled(
             clip_end(detail, cells),
             if reason.is_some() {
-                base.fg(t.warning)
+                base.fg(t.diag.warning)
             } else {
                 quiet
             },

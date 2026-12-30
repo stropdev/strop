@@ -24,8 +24,12 @@ fn golden_retained_action_beside_the_message() {
     let mut editor = crate::test_editor(Buffer::from_text("scratch\n"));
     editor.fixture_feedback_info("Remote connection restored");
     for columns in [36, 80] {
-        let grid = grid(&mut editor, columns, 6);
-        crate::golden::assert_golden(&format!("echo-action-copper-{columns}x6"), &grid);
+        crate::golden_tests::plate(
+            "echo-action",
+            &mut editor,
+            &mut crate::golden_tests::settle_analysis(),
+            (columns, 6),
+        );
     }
 }
 
@@ -73,7 +77,7 @@ fn failures_wear_the_error_glyph_and_an_empty_row_is_not_painted() {
     assert!(echo.contains("✗ local save failed"), "{echo:?}");
     assert!(echo.ends_with(" space a actions "), "{echo:?}");
     let glyph = (0..80).find(|&x| frame[(x, 4)].symbol() == "✗").unwrap();
-    assert_eq!(frame[(glyph, 4)].fg, tokens().error);
+    assert_eq!(frame[(glyph, 4)].fg, tokens().diag.error);
     assert_eq!(frame[(glyph, 4)].bg, tokens().surface);
 }
 
@@ -248,7 +252,7 @@ fn a_warning_can_own_its_second_line_without_a_feedback_hint() {
     let grid = terminal.backend().buffer();
     assert_eq!(row(grid, 3).trim(), format!("▲ {}", view.text));
     assert_eq!(row(grid, 4).trim(), "› s again stages it as it is");
-    assert_eq!(grid[(1, 3)].fg, tokens().warning);
+    assert_eq!(grid[(1, 3)].fg, tokens().diag.warning);
     assert_eq!(grid[(1, 4)].fg, tokens().muted);
     for y in [3, 4] {
         assert_eq!(grid[(3, y)].fg, tokens().text);

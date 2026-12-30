@@ -1,5 +1,5 @@
 # strop build/test/release services (plans/0002 §4, plans/0086 §8, #1196).
-#   docker compose run --build --rm test            # fmt + static/ratchet/mock gates + clippy + unit/differential + Loom
+#   docker compose run --build --rm test            # fmt + static/ratchet gates + clippy + unit/differential + Loom
 #   docker compose run --build --rm ssh-pythonfree  # editing over real sshd, no Python on the host (reuses test bins)
 #   docker compose run --build --rm model           # TLC Bridge/Detach/Tickets protocol + mutant configs
 #   docker compose run --rm tauten                  # tauten 2.0 MIR effect budgets + persisted lock

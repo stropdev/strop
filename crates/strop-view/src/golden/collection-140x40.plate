@@ -1,0 +1,81 @@
+      search modeline — 5 hits in 2 files                                                                                                   
+                                                                                                                                            
+━━━━━ docs/remote.md ● ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2 hits 
+   1  # Remote                                                                                                                              
+   2                                                                                                                                        
+   3  The modeline dentifies the endpoint.                                                                                                  
+   4                                                                                                                                        
+   5  The modeline names the fixed root.                                                                                                    
+                                                                                                                                            
+━━━━━ src/render/statusline.rs ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 3 hits 
+   1  //! The modeline: one quiet row at the bottom edge.                                                                                   
+   2  //!                                                                                                                                   
+   3  //! Every width is a display cell, never a character.                                                                                 
+   ⋮  2 lines not shown                                                                                                                     
+   6                                                                                                                                        
+   7  /// Gather the row.                                                                                                                   
+   8  pub struct Modeline {                                                                                                                 
+   9      chip: String,                                                                                                                     
+  10      dirty: bool,                                                                                                                      
+   ⋮  1 line not shown                                                                                                                      
+  12  }                                                                                                                                     
+  13                                                                                                                                        
+  14  impl Modeline {                                                                                                                       
+  15      fn gather(path: &Path, line: usize) -> Self {                                                                                     
+  16          let chip = format!(" {} ", "NORMAL");                                                                                         
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+  NORMAL   collection: search modeline ●                                                                                    Spaces:2   6:14 
+
+  0: 22:text/base+b 117:secondary/base 1:-/default
+  1: 139:-/base 1:-/default
+  2: 6:muted/base 5:secondary/base 10:text/base+b 2:mode_pending/base 110:muted/base 6:secondary/base 1:-/default
+  3: 6:muted/base 133:syn_heading/base+b 1:-/default
+  4: 139:muted/base 1:-/default
+  5: 6:accent/cursorline 4:text/cursorline 8:text/pair 121:text/cursorline 1:-/default
+  6: 139:muted/base 1:-/default
+  7: 6:muted/base 4:text/base 8:text/pair 121:text/base 1:-/default
+  8: 139:-/base 1:-/default
+  9: 6:muted/base 11:secondary/base 14:secondary/base+b 102:muted/base 6:secondary/base 1:-/default
+ 10: 6:muted/base 8:syn_comment/base+i 8:text/pair+i 117:syn_comment/base+i 1:-/default
+ 11: 6:muted/base 133:syn_comment/base+i 1:-/default
+ 12: 6:muted/base 133:syn_comment/base+i 1:-/default
+ 13: 6:faint/surface 133:muted/surface 1:-/default
+ 14: 139:muted/base 1:-/default
+ 15: 6:muted/base 133:syn_comment/base+i 1:-/default
+ 16: 6:muted/base 11:syn_keyword/base 8:text/pair 114:syn_punctuation/base 1:-/default
+ 17: 10:muted/base 4:text/base 2:syn_punctuation/base 6:syn_type/base 117:syn_punctuation/base 1:-/default
+ 18: 10:muted/base 5:text/base 2:syn_punctuation/base 4:syn_type/base 118:syn_punctuation/base 1:-/default
+ 19: 6:faint/surface 133:muted/surface 1:-/default
+ 20: 6:muted/base 133:syn_punctuation/base 1:-/default
+ 21: 139:muted/base 1:-/default
+ 22: 6:muted/base 5:syn_keyword/base 8:text/pair 120:syn_punctuation/base 1:-/default
+ 23: 10:muted/base 3:syn_keyword/base 6:text/base+b 1:syn_punctuation/base 4:text/base 2:syn_punctuation/base 1:syn_operator/base 4:syn_type/base 2:syn_punctuation/base 4:text/base 2:syn_punctuation/base 5:syn_type/base 2:syn_punctuation/base 3:syn_operator/base 5:syn_type/base 85:syn_punctuation/base 1:-/default
+ 24: 14:muted/base 4:syn_keyword/base 5:text/base 2:syn_operator/base 6:text/base 2:syn_punctuation/base 6:syn_string/base 2:syn_punctuation/base 8:syn_string/base 90:syn_punctuation/base 1:-/default
+ 25: 139:faint/base 1:-/default
+ 26: 139:faint/base 1:-/default
+ 27: 139:faint/base 1:-/default
+ 28: 139:faint/base 1:-/default
+ 29: 139:faint/base 1:-/default
+ 30: 139:faint/base 1:-/default
+ 31: 139:faint/base 1:-/default
+ 32: 139:faint/base 1:-/default
+ 33: 139:faint/base 1:-/default
+ 34: 139:faint/base 1:-/default
+ 35: 139:faint/base 1:-/default
+ 36: 139:faint/base 1:-/default
+ 37: 139:faint/base 1:-/default
+ 38: 139:faint/base 1:-/default
+ 39: 11:secondary/surface+b 28:text/surface+b 85:mode_pending/surface 11:muted/surface 5:accent/surface+b

@@ -93,7 +93,7 @@ fn file_fact(t: &Tokens, view: &StatusView, index: usize) -> Vec<Span<'static>> 
         Some(stat) => heading::stats(t, stat.added, stat.deleted),
         None => view.conflict_fact(index).map_or_else(Vec::new, |fact| {
             vec![
-                Span::styled(fact, Style::default().fg(t.warning)),
+                Span::styled(fact, Style::default().fg(t.diag.warning)),
                 Span::raw(" "),
             ]
         }),
@@ -111,10 +111,10 @@ fn file_row(
 ) -> Option<Vec<Span<'static>>> {
     let entry = view.entry(index)?;
     let letter = match entry.change {
-        Change::Added => t.diff_add,
-        Change::Deleted => t.diff_del,
-        Change::Modified | Change::TypeChanged => t.diff_change,
-        Change::Conflicted => t.warning,
+        Change::Added => t.diff.add,
+        Change::Deleted => t.diff.del,
+        Change::Modified | Change::TypeChanged => t.diff.change,
+        Change::Conflicted => t.diag.warning,
         Change::Untracked => t.muted,
     };
     let mut spans = vec![Span::styled(

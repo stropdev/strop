@@ -183,9 +183,9 @@ fn diagnostic_line(t: &Tokens, column: u16, width: u16, message: &str) -> Line<'
         Span::raw(" ".repeat(usize::from(column))),
         Span::styled(
             "^".repeat(usize::from(width.max(1))),
-            Style::default().fg(t.error),
+            Style::default().fg(t.diag.error),
         ),
-        Span::styled(format!(" {message}"), Style::default().fg(t.error)),
+        Span::styled(format!(" {message}"), Style::default().fg(t.diag.error)),
     ])
 }
 

@@ -1,0 +1,25 @@
+ 1 +2  2 ●  3 golden_modeline_test… +1  4  5  6 
+─ 1 n_modeline_tests.rs┬▌ 2 en_modeline_tests.rs
+   1  x                │   1  x                 
+~                      │~                       
+~                      │~                       
+~                      │~                       
+~                      │~                       
+~                      │~                       
+~                      │~                       
+~                      │~                       
+~                      │~                       
+  NORMAL   golden_modeline_tests.rs        1:1  
+
+  0: 9:muted/surface 2:mode_pending/surface 3:text/base 22:accent/base+b 3:text/base 9:muted/surface
+  1: 2:faint/base 2:muted/base 19:muted/base+b 1:faint/base 2:accent/base 2:text/base 20:text/base+b
+  2: 6:accent/base 16:text/base 1:-/default 1:faint/base 1:-/cursorline 4:on_accent/accent+b 1:-/cursorline 1:text/flash 16:-/cursorline 1:-/default
+  3: 22:faint/base 1:-/default 24:faint/base 1:-/default
+  4: 22:faint/base 1:-/default 24:faint/base 1:-/default
+  5: 22:faint/base 1:-/default 24:faint/base 1:-/default
+  6: 22:faint/base 1:-/default 24:faint/base 1:-/default
+  7: 22:faint/base 1:-/default 24:faint/base 1:-/default
+  8: 22:faint/base 1:-/default 24:faint/base 1:-/default
+  9: 22:faint/base 1:-/default 24:faint/base 1:-/default
+ 10: 22:faint/base 1:-/default 24:faint/base 1:-/default
+ 11: 11:secondary/surface+b 32:text/surface+b 5:accent/surface+b

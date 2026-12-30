@@ -1,0 +1,49 @@
+─ 1 src/render/statusline.rs ──────────┬─ 2 src/render/statusline.rs ───────────
+   1  //! The modeline: one quiet row  │   1  //! The modeline: one quiet row a▐
+   2  //!                              │   2  //!                              ▐
+   3  //! Every width is a display cel │   3  //! Every width is a display cell▐
+   4                                   │   4                                   ▐
+   5  use std::path::Path;             │   5  use std::path::Path;              
+   6                                   │   6                                    
+   7  /// Gather the row.              │   7  /// Gather the row.               
+   8  pub struct Modeline {            │   8  pub struct Modeline {             
+   9  │   chip: String,                │   9  │   chip: String,                 
+  10  │   dirty: bool,                 │  10  │   dirty: bool,                  
+  11  │   line: usize,                 ├▌ 3 src/render/statusline.rs ───────────
+  12  }                                │   1  //! The modeline: one quiet row a▐
+  13                                   │   2  //!                              ▐
+  14  impl Modeline {                  │   3  //! Every width is a display cell▐
+  15  │   fn gather(path: &Path, line: │   4                                   ▐
+  16  │   │   let chip = format!(" {}  │   5  use std::path::Path;             ▐
+  17  │   │   // the filename must sur │   6                                    
+  18  │   │   Self { chip, dirty: path │   7  /// Gather the row.               
+  19  │   }                            │   8  pub struct Modeline {             
+  20  }                                │   9  │   chip: String,                 
+~                                      │  10  │   dirty: bool,                  
+~                                      │  11  │   line: usize,                  
+  NORMAL   src/render/statusline.rs                                        1:1  
+
+  0: 2:faint/base 13:muted/base 14:muted/base+b 13:faint/base 13:muted/base 14:muted/base+b 11:faint/base
+  1: 6:accent/base 32:syn_comment/base+i 1:-/default 4:faint/base 3:accent/base 33:syn_comment/base+i 1:scrollbar/base
+  2: 6:muted/base 32:syn_comment/base+i 1:-/default 4:faint/base 3:muted/base 33:syn_comment/base+i 1:scrollbar/base
+  3: 6:muted/base 32:syn_comment/base+i 1:-/default 4:faint/base 3:muted/base 33:syn_comment/base+i 1:scrollbar/base
+  4: 38:muted/base 1:-/default 4:faint/base 36:muted/base 1:scrollbar/base
+  5: 6:muted/base 4:syn_keyword/base 3:syn_type/base 2:syn_punctuation/base 4:text/base 2:syn_punctuation/base 4:syn_type/base 13:syn_punctuation/base 1:-/default 4:faint/base 3:muted/base 4:syn_keyword/base 3:syn_type/base 2:syn_punctuation/base 4:text/base 2:syn_punctuation/base 4:syn_type/base 14:syn_punctuation/base 1:-/default
+  6: 38:muted/base 1:-/default 4:faint/base 36:muted/base 1:-/default
+  7: 6:muted/base 32:syn_comment/base+i 1:-/default 4:faint/base 3:muted/base 33:syn_comment/base+i 1:-/default
+  8: 6:muted/base 11:syn_keyword/base 9:text/base+b 12:syn_punctuation/base 1:-/default 4:faint/base 3:muted/base 11:syn_keyword/base 9:text/base+b 13:syn_punctuation/base 1:-/default
+  9: 6:muted/base 4:guide/base 4:text/base 2:syn_punctuation/base 6:syn_type/base 16:syn_punctuation/base 1:-/default 4:faint/base 3:muted/base 4:guide/base 4:text/base 2:syn_punctuation/base 6:syn_type/base 17:syn_punctuation/base 1:-/default
+ 10: 6:muted/base 4:guide/base 5:text/base 2:syn_punctuation/base 4:syn_type/base 17:syn_punctuation/base 1:-/default 3:faint/base 4:muted/base 4:guide/base 5:text/base 2:syn_punctuation/base 4:syn_type/base 18:syn_punctuation/base 1:-/default
+ 11: 6:muted/base 4:guide/base 4:text/base 2:syn_punctuation/base 5:syn_type/base 17:syn_punctuation/base 1:-/default 1:faint/base 2:accent/base 2:text/base 11:secondary/base 14:text/base+b 11:muted/base
+ 12: 6:muted/base 32:syn_punctuation/base 1:-/default 1:faint/base 1:-/cursorline 4:on_accent/accent+b 34:syn_comment/cursorline+i 1:scrollbar/base
+ 13: 38:muted/base 1:-/default 4:faint/base 3:muted/base 33:syn_comment/base+i 1:scrollbar/base
+ 14: 6:muted/base 5:syn_keyword/base 9:syn_type/base 18:syn_punctuation/base 1:-/default 4:faint/base 3:muted/base 33:syn_comment/base+i 1:scrollbar/base
+ 15: 6:muted/base 4:guide/base 3:syn_keyword/base 6:text/base+b 1:syn_punctuation/base 4:text/base 2:syn_punctuation/base 1:syn_operator/base 4:syn_type/base 2:syn_punctuation/base 4:text/base 1:syn_punctuation/base 1:-/default 4:faint/base 36:muted/base 1:scrollbar/base
+ 16: 6:muted/base 8:guide/base 4:syn_keyword/base 5:text/base 2:syn_operator/base 6:text/base 2:syn_punctuation/base 5:syn_string/base 1:-/default 4:faint/base 3:muted/base 4:syn_keyword/base 3:syn_type/base 2:syn_punctuation/base 4:text/base 2:syn_punctuation/base 4:syn_type/base 14:syn_punctuation/base 1:scrollbar/base
+ 17: 6:muted/base 8:guide/base 24:syn_comment/base+i 1:-/default 4:faint/base 36:muted/base 1:-/default
+ 18: 6:muted/base 8:guide/base 5:text/base 2:syn_punctuation/base 4:text/base 2:syn_punctuation/base 5:text/base 2:syn_punctuation/base 4:text/base 1:-/default 4:faint/base 3:muted/base 33:syn_comment/base+i 1:-/default
+ 19: 6:muted/base 4:guide/base 28:syn_punctuation/base 1:-/default 4:faint/base 3:muted/base 11:syn_keyword/base 9:text/base+b 13:syn_punctuation/base 1:-/default
+ 20: 6:muted/base 32:syn_punctuation/base 1:-/default 4:faint/base 3:muted/base 4:guide/base 4:text/base 2:syn_punctuation/base 6:syn_type/base 17:syn_punctuation/base 1:-/default
+ 21: 38:faint/base 1:-/default 3:faint/base 4:muted/base 4:guide/base 5:text/base 2:syn_punctuation/base 4:syn_type/base 18:syn_punctuation/base 1:-/default
+ 22: 38:faint/base 1:-/default 3:faint/base 4:muted/base 4:guide/base 4:text/base 2:syn_punctuation/base 5:syn_type/base 18:syn_punctuation/base 1:-/default
+ 23: 11:secondary/surface+b 11:muted/surface 53:text/surface+b 5:accent/surface+b

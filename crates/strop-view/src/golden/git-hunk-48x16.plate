@@ -1,0 +1,33 @@
+───────── src/lib.rs ──────────────────── +1 -1 
+   ⋮   ⋮  @@ -27,7 +27,7 @@                     
+  27  27      let value_27 = compute(27);       
+  28  28      let value_28 = compute(28);       
+  29  29      let value_29 = compute(29);       
+▎ 30          let value_30 = compute(30);       
+▎     30      let thirty = compute(30);         
+  31  31      let value_31 = compute(31);       
+  32  32      let value_32 = compute(32);       
+  33  33      let value_33 = compute(33);       
+~                                               
+~                                               
+~                                               
+~                                               
+~                                               
+  NORMAL   git hunk [RO]                   1:1  
+
+  0: 10:muted/cursorline 4:secondary/cursorline 7:text/cursorline+b 21:muted/cursorline 3:diff_add/cursorline 2:diff_del/cursorline 1:-/default
+  1: 10:faint/surface 3:muted/surface 6:diff_del/surface 6:diff_add/surface 22:muted/surface 1:-/default
+  2: 14:muted/base 4:syn_keyword/base 9:text/base 2:syn_operator/base 7:text/base 1:syn_punctuation/base 2:syn_number/base 8:syn_punctuation/base 1:-/default
+  3: 14:muted/base 4:syn_keyword/base 9:text/base 2:syn_operator/base 7:text/base 1:syn_punctuation/base 2:syn_number/base 8:syn_punctuation/base 1:-/default
+  4: 14:muted/base 4:syn_keyword/base 9:text/base 2:syn_operator/base 7:text/base 1:syn_punctuation/base 2:syn_number/base 8:syn_punctuation/base 1:-/default
+  5: 2:diff_del/base+b 8:muted/base 8:syn_keyword/diff_del_bg 8:text/diff_del_strong_bg+b 3:syn_operator/diff_del_bg 7:text/diff_del_bg 1:syn_punctuation/diff_del_bg 2:syn_number/diff_del_bg 8:syn_punctuation/diff_del_bg 1:-/default
+  6: 6:diff_add/base+b 4:muted/base 8:syn_keyword/diff_add_bg 6:text/diff_add_strong_bg+b 3:syn_operator/diff_add_bg 7:text/diff_add_bg 1:syn_punctuation/diff_add_bg 2:syn_number/diff_add_bg 10:syn_punctuation/diff_add_bg 1:-/default
+  7: 14:muted/base 4:syn_keyword/base 9:text/base 2:syn_operator/base 7:text/base 1:syn_punctuation/base 2:syn_number/base 8:syn_punctuation/base 1:-/default
+  8: 14:muted/base 4:syn_keyword/base 9:text/base 2:syn_operator/base 7:text/base 1:syn_punctuation/base 2:syn_number/base 8:syn_punctuation/base 1:-/default
+  9: 14:muted/base 4:syn_keyword/base 9:text/base 2:syn_operator/base 7:text/base 1:syn_punctuation/base 2:syn_number/base 8:syn_punctuation/base 1:-/default
+ 10: 47:faint/base 1:-/default
+ 11: 47:faint/base 1:-/default
+ 12: 47:faint/base 1:-/default
+ 13: 47:faint/base 1:-/default
+ 14: 47:faint/base 1:-/default
+ 15: 11:secondary/surface+b 9:text/surface+b 23:mode_pending/surface 5:accent/surface+b

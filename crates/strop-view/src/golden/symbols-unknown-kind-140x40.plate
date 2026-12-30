@@ -1,0 +1,81 @@
+ symbols                                                                                         unknown kind: fnc — did you mean kind:fn?  
+ ❯ kind:fnc gather▏                                                                                                                         
+   ^^^^^^^^ unknown kind: fnc — did you mean kind:fn?                                                                                       
+▌ struct  Modeline                                                       :8  │ src/render/statusline.rs:8                 Rust · 20 lines   
+  impl    impl Modeline                                                 :14  │   1  //! The modeline: one quiet row at the bottom edge.     
+  meth    gather                                                        :15  │   2  //!                                                     
+                                                                             │   3  //! Every width is a display cell, never a character.   
+                                                                             │   4                                                          
+                                                                             │   5  use std::path::Path;                                    
+                                                                             │   6                                                          
+                                                                             │   7  /// Gather the row.                                     
+                                                                             │▌  8  pub struct Modeline {                                   
+                                                                             │   9      chip: String,                                       
+                                                                             │  10      dirty: bool,                                        
+                                                                             │  11      line: usize,                                        
+                                                                             │  12  }                                                       
+                                                                             │  13                                                          
+                                                                             │  14  impl Modeline {                                         
+                                                                             │  15      fn gather(path: &Path, line: usize) -> Self {       
+                                                                             │  16          let chip = format!(" {} ", "NORMAL");           
+                                                                             │  17          // the filename must survive truncation         
+                                                                             │  18          Self { chip, dirty: path.exists(), line }       
+                                                                             │  19      }                                                   
+                                                                             │  20  }                                                       
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+                                                                             │                                                              
+ SYMBOLS    ↑↓ move   ctrl-c close   esc close                                                                                              
+
+  0: 97:text/surface+b 43:error/surface
+  1: 3:text/surface 9:error/surface+u 6:text/surface 122:accent/surface
+  2: 140:error/surface
+  3: 2:accent/raised 8:syn_type/raised 63:text/raised 3:secondary/raised 3:guide/surface 11:secondary/surface 13:text/surface+b 19:secondary/surface 18:muted/surface
+  4: 10:syn_type/surface 62:text/surface 5:secondary/surface 4:guide/surface 3:muted/surface 56:syn_comment/surface+i
+  5: 10:syn_function/surface 62:text/surface 5:secondary/surface 4:guide/surface 3:muted/surface 56:syn_comment/surface+i
+  6: 81:guide/surface 3:muted/surface 56:syn_comment/surface+i
+  7: 81:guide/surface 59:muted/surface
+  8: 81:guide/surface 3:muted/surface 4:syn_keyword/surface 3:syn_type/surface 2:syn_punctuation/surface 4:text/surface 2:syn_punctuation/surface 4:syn_type/surface 37:syn_punctuation/surface
+  9: 81:guide/surface 59:muted/surface
+ 10: 81:guide/surface 3:muted/surface 56:syn_comment/surface+i
+ 11: 78:guide/surface 3:accent/raised 3:text/raised+b 11:syn_keyword/raised 9:text/raised+b 1:syn_punctuation/raised 35:-/surface
+ 12: 81:guide/surface 7:muted/surface 4:text/surface 2:syn_punctuation/surface 6:syn_type/surface 40:syn_punctuation/surface
+ 13: 80:guide/surface 8:muted/surface 5:text/surface 2:syn_punctuation/surface 4:syn_type/surface 41:syn_punctuation/surface
+ 14: 80:guide/surface 8:muted/surface 4:text/surface 2:syn_punctuation/surface 5:syn_type/surface 41:syn_punctuation/surface
+ 15: 80:guide/surface 4:muted/surface 56:syn_punctuation/surface
+ 16: 80:guide/surface 60:muted/surface
+ 17: 80:guide/surface 4:muted/surface 5:syn_keyword/surface 9:syn_type/surface 42:syn_punctuation/surface
+ 18: 80:guide/surface 8:muted/surface 3:syn_keyword/surface 6:text/surface+b 1:syn_punctuation/surface 4:text/surface 2:syn_punctuation/surface 1:syn_operator/surface 4:syn_type/surface 2:syn_punctuation/surface 4:text/surface 2:syn_punctuation/surface 5:syn_type/surface 2:syn_punctuation/surface 3:syn_operator/surface 5:syn_type/surface 8:syn_punctuation/surface
+ 19: 80:guide/surface 12:muted/surface 4:syn_keyword/surface 5:text/surface 2:syn_operator/surface 6:text/surface 2:syn_punctuation/surface 6:syn_string/surface 2:syn_punctuation/surface 8:syn_string/surface 13:syn_punctuation/surface
+ 20: 80:guide/surface 12:muted/surface 48:syn_comment/surface+i
+ 21: 80:guide/surface 12:muted/surface 5:text/surface 2:syn_punctuation/surface 4:text/surface 2:syn_punctuation/surface 5:text/surface 2:syn_punctuation/surface 4:text/surface 1:syn_punctuation/surface 6:text/surface 4:syn_punctuation/surface 5:text/surface 8:syn_punctuation/surface
+ 22: 80:guide/surface 8:muted/surface 52:syn_punctuation/surface
+ 23: 80:guide/surface 4:muted/surface 56:syn_punctuation/surface
+ 24: 140:guide/surface
+ 25: 140:guide/surface
+ 26: 140:guide/surface
+ 27: 140:guide/surface
+ 28: 140:guide/surface
+ 29: 140:guide/surface
+ 30: 140:guide/surface
+ 31: 140:guide/surface
+ 32: 140:guide/surface
+ 33: 140:guide/surface
+ 34: 140:guide/surface
+ 35: 140:guide/surface
+ 36: 140:guide/surface
+ 37: 140:guide/surface
+ 38: 140:guide/surface
+ 39: 10:on_accent/mode_insert+b 5:text/surface+b 7:muted/surface 7:text/surface+b 8:muted/surface 4:text/surface+b 99:muted/surface

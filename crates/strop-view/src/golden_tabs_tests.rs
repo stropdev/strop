@@ -1,10 +1,9 @@
-//! Golden frames for the tab line (plans/0113 §5.2, §8.4), in `copper` and
-//! `copper-light`: `tabs-split` (a) and `tabs-two` (b) at the usual sizes,
+//! Golden frames for the tab line (plans/0113 §5.2, §8.4), in every
+//! palette: `tabs-split` (a) and `tabs-two` (b) at the usual sizes,
 //! `tabs-narrow` (c) at four widths, `tabs-many` (d) with twenty tab pages.
 //! With one tab page nothing changes: every other golden is that check.
 
-use super::golden::assert_golden;
-use super::golden_tests::{editor, frame, settle_analysis, workspace, SIZES, THEMES};
+use super::golden_tests::{editor, plate, settle_analysis, workspace, SIZES};
 use crate::editor::Editor;
 
 /// Open `name` in a new tab page and let it land.
@@ -22,18 +21,11 @@ fn three(editor: &mut Editor) {
 }
 
 fn frames(name: &str, sizes: &[(u16, u16)], scene: impl Fn(&mut Editor)) {
-    for theme in THEMES {
-        for &size in sizes {
-            let root = workspace();
-            let mut editor = editor(&root, theme);
-            scene(&mut editor);
-            let mut settle = settle_analysis();
-            let grid = frame(&mut editor, &mut settle, size);
-            assert_golden(
-                &format!("{name}-{}-{}x{}", theme.name(), size.0, size.1),
-                &grid,
-            );
-        }
+    for &size in sizes {
+        let root = workspace();
+        let mut editor = editor(&root);
+        scene(&mut editor);
+        plate(name, &mut editor, &mut settle_analysis(), size);
     }
 }
 

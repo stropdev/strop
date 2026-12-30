@@ -31,12 +31,12 @@ struct Echo {
 fn gather(view: &EchoView, t: &Tokens) -> Echo {
     let (glyph, color) = match view.kind {
         // a failed command says so in error ink (0110 §3.2)
-        EchoKind::Failed => ("✗", t.error),
+        EchoKind::Failed => ("✗", t.diag.error),
         EchoKind::Message => ("›", t.text),
         EchoKind::Trail => ("‹", t.text),
         EchoKind::Question => ("›", t.muted),
-        EchoKind::Warning => ("▲", t.warning),
-        EchoKind::Info => ("●", t.info),
+        EchoKind::Warning => ("▲", t.diag.warning),
+        EchoKind::Info => ("●", t.diag.info),
         EchoKind::Io => ("…", t.muted),
     };
     let plain = view.second.is_some() || view.kind == EchoKind::Question;

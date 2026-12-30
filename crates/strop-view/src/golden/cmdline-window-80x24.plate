@@ -1,0 +1,49 @@
+─ 1 src/render/statusline.rs ● ─────────────────────────────────────────────────
+   1  //! The modeline: one quiet row at the bottom edge.                      ▐
+   2                                                                           ▐
+   3  /// Gather the row.                                                      ▐
+   4  pub struct Modeline {                                                    ▐
+   5  │   chip: String,                                                        ▐
+   6  │   dirty: bool,                                                         ▐
+   7  │   line: usize,                                                          
+   8  }                                                                         
+   9                                                                            
+  10  impl Modeline {                                                           
+▌ 2 command line ───────────────────────────────────────────────────────────────
+   1  e src/main.rs                                                             
+   2  e src/remote.rs                                                           
+   3  e src/render/statusline.rs                                                
+   4  2                                                                         
+   5  %s/Modeline/Statusline/g                                                  
+   6  4,6d                                                                      
+   7                                                                            
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+  NORMAL   command line                                                    7:1  
+
+  0: 2:faint/base 13:muted/base 14:muted/base+b 2:mode_pending/base 49:faint/base
+  1: 6:muted/base 73:syn_comment/base+i 1:scrollbar/base
+  2: 79:muted/base 1:scrollbar/base
+  3: 6:muted/base 73:syn_comment/base+i 1:scrollbar/base
+  4: 6:accent/base 11:syn_keyword/base 9:text/base+b 53:syn_punctuation/base 1:scrollbar/base
+  5: 6:muted/base 4:guide/base 4:text/base 2:syn_punctuation/base 6:syn_type/base 57:syn_punctuation/base 1:scrollbar/base
+  6: 6:muted/base 4:guide/base 5:text/base 2:syn_punctuation/base 4:syn_type/base 58:syn_punctuation/base 1:scrollbar/base
+  7: 6:muted/base 4:guide/base 4:text/base 2:syn_punctuation/base 5:syn_type/base 58:syn_punctuation/base 1:-/default
+  8: 6:muted/base 73:syn_punctuation/base 1:-/default
+  9: 79:muted/base 1:-/default
+ 10: 6:muted/base 5:syn_keyword/base 9:syn_type/base 59:syn_punctuation/base 1:-/default
+ 11: 2:accent/base 2:text/base 13:text/base+b 63:muted/base
+ 12: 6:muted/base 73:text/base 1:-/default
+ 13: 6:muted/base 73:text/base 1:-/default
+ 14: 6:muted/base 73:text/base 1:-/default
+ 15: 6:muted/base 73:text/base 1:-/default
+ 16: 6:muted/base 3:text/base 8:text/pair 62:text/base 1:-/default
+ 17: 6:muted/base 73:text/base 1:-/default
+ 18: 1:-/cursorline 4:on_accent/accent+b 74:-/cursorline 1:-/default
+ 19: 79:faint/base 1:-/default
+ 20: 79:faint/base 1:-/default
+ 21: 79:faint/base 1:-/default
+ 22: 79:faint/base 1:-/default
+ 23: 11:secondary/surface+b 64:text/surface+b 5:accent/surface+b

@@ -1,15 +1,13 @@
 //! Golden frames for the modeline and the cards beside it (0098 §5):
-//! six states at four widths, twelve rows each, in `copper`. Every scene
+//! six states at four widths, twelve rows each, in every palette. Every scene
 //! carries a long branch, a long path and three diagnostics, so each
 //! width shows what gives way. The `modeline-scope-*` family (0107
 //! §10.4) adds the breadcrumb: a small Rust file through the real
 //! outline.
-use ratatui::backend::TestBackend;
-use ratatui::Terminal;
 use strop_core::Buffer;
 use strop_git::GitContext;
 
-use super::golden::assert_golden;
+use super::golden_tests::{plate, Settle};
 use crate::editor::Editor;
 
 const WIDTHS: [u16; 4] = [48, 80, 120, 200];
@@ -61,7 +59,6 @@ fn editor_with(text: &str, diagnostics: [usize; 3]) -> Editor {
     let mut buffer = Buffer::from_text(text);
     buffer.path = Some("/w/crates/strop/src/render/statusline/layout.rs".into());
     let mut editor = crate::test_editor_in(buffer, "/w".into());
-    editor.set_theme(strop_core::theme::ThemeId::Copper);
     editor.fixture_set_git(Some(GitContext {
         repo: strop_git::RepoTarget::Local {
             workdir: "/w".into(),
@@ -92,6 +89,11 @@ fn editor_with(text: &str, diagnostics: [usize; 3]) -> Editor {
     editor
 }
 
+/// Nothing to wait for: the first frame is the recorded one.
+fn settled() -> Settle {
+    Box::new(|_| {})
+}
+
 fn each(name: &str, scene: impl Fn(&mut Editor)) {
     each_in(name, editor, scene);
 }
@@ -111,13 +113,11 @@ fn each_in(name: &str, make: impl Fn() -> Editor, scene: impl Fn(&mut Editor)) {
     for columns in WIDTHS {
         let mut editor = make();
         scene(&mut editor);
-        let mut terminal = Terminal::new(TestBackend::new(columns, ROWS)).unwrap();
-        terminal
-            .draw(|frame| crate::paint_editor(&mut editor, frame))
-            .unwrap();
-        assert_golden(
-            &format!("modeline-{name}-copper-{columns}x{ROWS}"),
-            terminal.backend().buffer(),
+        plate(
+            &format!("modeline-{name}"),
+            &mut editor,
+            &mut settled(),
+            (columns, ROWS),
         );
     }
 }

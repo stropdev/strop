@@ -1,5 +1,4 @@
-//! Golden frames for every surface in 0088 §5, in `copper` and `copper-light`
-//! at 140×40 and 80×24. Scenes drive the engine through its public
+//! Plates for every surface in 0088 §5, in every palette at 140×40 and 80×24. Scenes drive the engine through its public
 //! surface and paint through the same `paint` the other render tests
 //! use; the goldens live beside this file under `golden/`.
 use ratatui::backend::TestBackend;
@@ -7,11 +6,10 @@ use ratatui::Terminal;
 use strop_core::theme::ThemeId;
 use strop_core::Buffer;
 
-use super::golden::assert_golden;
+use super::golden::assert_plate;
 use crate::editor::Editor;
 
 pub(super) const SIZES: [(u16, u16); 2] = [(140, 40), (80, 24)];
-pub(super) const THEMES: [ThemeId; 2] = [ThemeId::Copper, ThemeId::CopperLight];
 
 const SOURCE: &[&str] = &[
     "//! The modeline: one quiet row at the bottom edge.",
@@ -61,9 +59,8 @@ pub(super) fn workspace() -> tempfile::TempDir {
     root
 }
 
-pub(super) fn editor(root: &tempfile::TempDir, theme: ThemeId) -> Editor {
+pub(super) fn editor(root: &tempfile::TempDir) -> Editor {
     let mut editor = crate::test_editor_in(Buffer::from_text(""), root.path().to_path_buf());
-    editor.set_theme(theme);
     editor
         .open_fixture(&root.path().join("src/render/statusline.rs"))
         .unwrap();
@@ -94,28 +91,51 @@ pub(super) fn frame(
     (columns, rows): (u16, u16),
 ) -> ratatui::buffer::Buffer {
     let mut terminal = Terminal::new(TestBackend::new(columns, rows)).unwrap();
-    terminal
-        .draw(|frame| crate::paint_editor(editor, frame))
-        .unwrap();
-    settle(editor);
+    // A paint asks for a preview, and the paint that has it asks for its
+    // colours: two rounds before the frame that is kept.
+    for _ in 0..2 {
+        terminal
+            .draw(|frame| crate::paint_editor(editor, frame))
+            .unwrap();
+        settle(editor);
+    }
     terminal
         .draw(|frame| crate::paint_editor(editor, frame))
         .unwrap();
     terminal.backend().buffer().clone()
 }
 
-fn each(name: &str, scene: impl Fn(&mut Editor) -> Settle) {
-    for theme in THEMES {
-        for size in SIZES {
-            let root = workspace();
-            let mut editor = editor(&root, theme);
-            let mut settle = scene(&mut editor);
-            let grid = frame(&mut editor, &mut settle, size);
-            assert_golden(
-                &format!("{name}-{}-{}x{}", theme.name(), size.0, size.1),
-                &grid,
-            );
+/// Check a scene's plate, then audit it at the other design widths. The
+/// editor is left as the plate shows it, in the default palette.
+pub(crate) fn plate(
+    name: &str,
+    editor: &mut Editor,
+    settle: &mut Settle,
+    size: (u16, u16),
+) -> ratatui::buffer::Buffer {
+    let name = format!("{name}-{}x{}", size.0, size.1);
+    let mut paint = |editor: &mut Editor, theme, size| {
+        editor.set_theme(theme);
+        frame(editor, settle, size)
+    };
+    let grid = assert_plate(&name, |theme| paint(editor, theme, size));
+    for columns in crate::audit::WIDTHS {
+        for theme in ThemeId::ALL {
+            let grid = paint(editor, theme, (columns, size.1));
+            let name = format!("{name} at {columns} columns");
+            crate::audit::assert_editor(&name, &crate::style::Tokens::new(theme), &grid, editor);
         }
+    }
+    paint(editor, ThemeId::default(), size);
+    grid
+}
+
+fn each(name: &str, scene: impl Fn(&mut Editor) -> Settle) {
+    for size in SIZES {
+        let root = workspace();
+        let mut editor = editor(&root);
+        let mut settle = scene(&mut editor);
+        plate(name, &mut editor, &mut settle, size);
     }
 }
 
@@ -123,30 +143,19 @@ fn each(name: &str, scene: impl Fn(&mut Editor) -> Settle) {
 /// it must be true of the binary.
 #[test]
 fn welcome_card() {
-    for theme in THEMES {
-        for size in SIZES {
-            let root = workspace();
-            let mut editor =
-                crate::test_editor_in(Buffer::from_text(""), root.path().to_path_buf());
-            editor.set_theme(theme);
-            let grid = frame(&mut editor, &mut settle_analysis(), size);
-            assert_golden(
-                &format!("welcome-{}-{}x{}", theme.name(), size.0, size.1),
-                &grid,
-            );
-        }
+    for size in SIZES {
+        let root = workspace();
+        let mut editor = crate::test_editor_in(Buffer::from_text(""), root.path().to_path_buf());
+        plate("welcome", &mut editor, &mut settle_analysis(), size);
     }
 }
 
 #[test]
-fn copper_palettes_on_source_and_selection() {
-    for theme in [ThemeId::Copper, ThemeId::CopperLight] {
-        let root = workspace();
-        let mut editor = editor(&root, theme);
-        editor.feed_text("9jVj");
-        let grid = frame(&mut editor, &mut settle_analysis(), (80, 24));
-        assert_golden(&format!("visual-{}-80x24", theme.name()), &grid);
-    }
+fn source_and_selection() {
+    let root = workspace();
+    let mut editor = editor(&root);
+    editor.feed_text("9jVj");
+    plate("visual", &mut editor, &mut settle_analysis(), (80, 24));
 }
 
 #[test]
@@ -318,7 +327,7 @@ fn files_picker() {
 fn files_picker_orders_and_labels_open_files_at_every_design_width() {
     for (columns, rows) in [(140, 40), (100, 30), (80, 24), (48, 18)] {
         let root = workspace();
-        let mut editor = editor(&root, ThemeId::Copper);
+        let mut editor = editor(&root);
         editor.feed_text("A!<esc>");
         assert!(editor.buf().is_dirty());
         for name in ["src/render/mod.rs", "README.md"] {
@@ -326,7 +335,12 @@ fn files_picker_orders_and_labels_open_files_at_every_design_width() {
         }
         editor.open_picker(strop_picker::Listing::Files);
         editor.wait_picker();
-        let grid = frame(&mut editor, &mut settle_picker(), (columns, rows));
+        let grid = plate(
+            "files-open",
+            &mut editor,
+            &mut settle_picker(),
+            (columns, rows),
+        );
         let first: String = crate::row_symbols(&grid, 2).collect();
         assert!(
             first.contains("mod.rs") && first.contains("open · last"),
@@ -337,7 +351,6 @@ fn files_picker_orders_and_labels_open_files_at_every_design_width() {
             second.contains("statusline.rs") && second.contains("open ●"),
             "{second}"
         );
-        assert_golden(&format!("files-open-copper-{columns}x{rows}"), &grid);
     }
 }
 
@@ -576,12 +589,16 @@ fn replace_fields() {
 fn replace_ambiguous() {
     let root = workspace();
     std::fs::write(root.path().join("retry.txt"), "retry request\n").unwrap();
-    let mut editor = editor(&root, ThemeId::Copper);
+    let mut editor = editor(&root);
     editor.feed_text(" Rretry AND request");
     editor.wait_picker();
     editor.feed_text("<tab>attempt");
-    let grid = frame(&mut editor, &mut settle_picker(), (48, 12));
-    assert_golden("replace-ambiguous-copper-48x12", &grid);
+    plate(
+        "replace-ambiguous",
+        &mut editor,
+        &mut settle_picker(),
+        (48, 12),
+    );
 }
 
 fn replace_review(editor: &mut Editor) {
