@@ -4,8 +4,8 @@ use super::*;
 fn full_canonical_query() {
     let q = crate::query::parse_search("language:rust path:src/ retry_request");
     assert_eq!(q.state, QueryState::Ready);
-    assert_eq!(q.languages, ["rust"]);
-    assert_eq!(q.paths, ["src/"]);
+    assert_eq!(q.languages.kept, ["rust"]);
+    assert_eq!(q.paths.kept, ["src/"]);
     assert_eq!(
         q.content,
         Some(ContentExpr::Literal("retry_request".into()))
@@ -26,14 +26,14 @@ fn quoted_glob_with_spaces() {
     let q = crate::query::parse_search(
         "language:rust glob:\"src/my files/**/*.rs\" text:\"request-id\"",
     );
-    assert_eq!(q.globs, ["src/my files/**/*.rs"]);
+    assert_eq!(q.globs.kept, ["src/my files/**/*.rs"]);
     assert_eq!(q.content, Some(ContentExpr::Literal("request-id".into())));
 }
 
 #[test]
 fn negations() {
     let q = crate::query::parse_search("language:rust -glob:\"**/*-test.rs\" text:x");
-    assert_eq!(q.exclude_globs, ["**/*-test.rs"]);
+    assert_eq!(q.globs.excluded, ["**/*-test.rs"]);
 }
 
 #[test]
@@ -116,7 +116,7 @@ fn unclosed_quote_is_incomplete_not_invalid() {
 fn alias_rs_resolves_to_rust() {
     let q = crate::query::parse_search("language:rs x");
     assert_eq!(q.state, QueryState::Ready);
-    assert_eq!(q.languages, ["rust"]);
+    assert_eq!(q.languages.kept, ["rust"]);
 }
 
 #[test]
@@ -139,8 +139,8 @@ fn quoted_reserved_filename_is_literal() {
 fn whitespace_runs_preserve_the_next_token_and_quoted_content() {
     let query = crate::query::parse_search("  language:rust \t path:src/  text:\"a  b\"");
     assert_eq!(query.state, QueryState::Ready);
-    assert_eq!(query.languages, ["rust"]);
-    assert_eq!(query.paths, ["src/"]);
+    assert_eq!(query.languages.kept, ["rust"]);
+    assert_eq!(query.paths.kept, ["src/"]);
     assert_eq!(query.content, Some(ContentExpr::Literal("a  b".into())));
 }
 #[test]
