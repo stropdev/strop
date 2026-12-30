@@ -431,6 +431,37 @@ impl Editor {
     }
 }
 
+/// A command's output as its own document, focused or filed behind.
+fn open_shell_output(
+    editor: &mut Editor,
+    buffer: strop_core::Buffer,
+    meta: crate::reducers::shell::ShellOutputMeta,
+    status: &str,
+    focus: bool,
+) {
+    let doc_id = if focus {
+        editor.open_temporary_output(buffer)
+    } else {
+        match editor.insert_document(super::Document::output(buffer)) {
+            Ok(doc) => {
+                editor.world.mru.push(doc);
+                Some(doc)
+            }
+            Err(_) => {
+                editor.world.message = "document identity space exhausted".into();
+                None
+            }
+        }
+    };
+    if let Some(doc_id) = doc_id {
+        editor.shell.outputs.insert(doc_id, meta);
+    }
+    editor.world.generation += 1;
+    if focus {
+        editor.world.message = format!("sh: {status} — q closes");
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -464,36 +495,5 @@ mod tests {
             e.lsp_state.hover_card.is_none(),
             "normal mode: the key dismisses"
         );
-    }
-}
-
-/// A command's output as its own document, focused or filed behind.
-fn open_shell_output(
-    editor: &mut Editor,
-    buffer: strop_core::Buffer,
-    meta: crate::reducers::shell::ShellOutputMeta,
-    status: &str,
-    focus: bool,
-) {
-    let doc_id = if focus {
-        editor.open_temporary_output(buffer)
-    } else {
-        match editor.insert_document(super::Document::output(buffer)) {
-            Ok(doc) => {
-                editor.world.mru.push(doc);
-                Some(doc)
-            }
-            Err(_) => {
-                editor.world.message = "document identity space exhausted".into();
-                None
-            }
-        }
-    };
-    if let Some(doc_id) = doc_id {
-        editor.shell.outputs.insert(doc_id, meta);
-    }
-    editor.world.generation += 1;
-    if focus {
-        editor.world.message = format!("sh: {status} — q closes");
     }
 }
