@@ -4,7 +4,8 @@ use ratatui::text::Span;
 use strop_engine::view::rows::review::{ReviewRow, SearchTitle};
 use strop_git::LineOrigin;
 
-use super::{PaneView, Row, Tokens};
+use super::owner::Row;
+use super::{PaneView, Tokens};
 use crate::block::gutter::{self, Sign};
 use crate::block::{self, diff_line, heading, Painted};
 use crate::file_name;

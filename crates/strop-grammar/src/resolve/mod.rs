@@ -28,7 +28,7 @@ pub use pairs::{delimiter_pair, matching_delimiter_at, MatchCancelled};
 pub use search::literal_from;
 pub use words::{is_keyword, word_run};
 
-use crate::query::{search_backward, search_forward, QueryError};
+use crate::query::{search_backward, search_forward, CompiledQuery, QueryError, SearchMatch};
 use objects::surround_pair;
 use walk::Walk;
 
@@ -168,80 +168,14 @@ fn resolve_controlled(
     check_cancel(cancel)?;
     let count = cmd.count.unwrap_or(1);
     let mut motion_target = None;
-    let (span, mut spec) = match &cmd.target {
-        Target::Linewise => {
-            let last = buf.last_content_line();
-            let line = buf.line_of(cursor).min(last);
-            if count > 1 && line == last {
-                // Vim: `2dd` on the last line cannot move down, and fails
-                return Ok(None);
-            }
-            let end_line = line.saturating_add(count - 1).min(last);
-            (
-                Span {
-                    start: motion::line_landing(buf, cursor, line, cmd.op),
-                    end: buf.line_start(end_line),
-                    kind: Kind::Linewise,
-                    object: false,
-                },
-                format!("{count} line{}", if count > 1 { "s" } else { "" }),
-            )
-        }
+    let (span, spec) = match &cmd.target {
+        Target::Linewise => none!(line_span(buf, cursor, count, cmd.op)),
         Target::Object { inner, obj } => {
-            let extent = none!(objects::extent(
-                buf, cursor, None, *obj, *inner, count, oracle
-            ));
-            (
-                Span {
-                    start: extent.start,
-                    end: extent.end,
-                    kind: extent.kind,
-                    object: matches!(
-                        obj,
-                        Object::Tag
-                            | Object::Function
-                            | Object::Class
-                            | Object::Argument
-                            | Object::Comment
-                    ),
-                },
-                format!(
-                    "{} {}",
-                    if *inner { "inner" } else { "around" },
-                    object_name(*obj)
-                ),
-            )
+            none!(object_span(buf, cursor, *obj, *inner, count, oracle))
         }
         Target::Match { backward, query } => {
             let query = none!(query.as_ref());
-            let mut hit = None;
-            let mut from = cursor;
-            for step in 0..count {
-                check_cancel(cancel)?;
-                hit = if *backward {
-                    match search_backward(
-                        buf,
-                        buf.ceil_boundary(from + usize::from(step == 0)),
-                        query,
-                    )? {
-                        Some(hit) => Some(hit),
-                        None => search_backward(buf, buf.len_bytes(), query)?,
-                    }
-                } else {
-                    // a match under the cursor is the one selected
-                    let under = search_backward(buf, buf.ceil_boundary(from + 1), query)?
-                        .filter(|hit| step == 0 && hit.end.get() > from);
-                    match under {
-                        Some(hit) => Some(hit),
-                        None => match search_forward(buf, buf.ceil_boundary(from + 1), query)? {
-                            Some(hit) => Some(hit),
-                            None => search_forward(buf, 0, query)?,
-                        },
-                    }
-                };
-                from = none!(hit).start.get();
-            }
-            let hit = none!(hit);
+            let hit = none!(counted_match(buf, cursor, query, *backward, count, cancel)?);
             (
                 Span {
                     start: hit.start.get(),
@@ -253,32 +187,10 @@ fn resolve_controlled(
             )
         }
         Target::SurroundDelete(ch) | Target::SurroundChange { from: ch, .. } => {
-            let (o, c) = none!(surround_pair(buf, cursor, *ch, count));
-            let delimiter = |at: usize| Range::charwise(at, buf.ceil_boundary(at + 1));
-            return Ok(Some(Resolved {
-                range: Range::charwise(o, buf.ceil_boundary(c + 1)),
-                motion_target: None,
-                origin: o,
-                end_adjusted: false,
-                spec: format!("surround {}", *ch),
-                pair: Some((delimiter(o), delimiter(c))),
-            }));
+            return Ok(surrounding(buf, cursor, *ch, count));
         }
         Target::SurroundAdd { ch, inner } if **inner == Target::Linewise => {
-            // `mss`: the line's text, without its indent or its break
-            let line = buf.line_of(cursor);
-            let (start, end) = (buf.line_start(line), buf.line_end(line));
-            let first = (start..end)
-                .find(|&at| !matches!(buf.byte(at), b' ' | b'\t'))
-                .unwrap_or(end);
-            return Ok(Some(Resolved {
-                range: Range::charwise(first, end),
-                motion_target: None,
-                origin: first,
-                end_adjusted: false,
-                spec: format!("surround the line with {}", *ch),
-                pair: Some((Range::charwise(first, first), Range::charwise(end, end))),
-            }));
+            return Ok(Some(surround_line(buf, cursor, *ch)));
         }
         Target::SurroundAdd { ch, inner } => {
             // resolve the inner motion as if yanked, then wrap its range
@@ -317,48 +229,178 @@ fn resolve_controlled(
         }
     };
     check_cancel(cancel)?;
-    let Some(op) = cmd.op else {
-        // No operator: the span as it stands (a motion's travel, or the
-        // object Visual mode selects).
-        let (range, origin, end_adjusted) = operated(buf, span, None, None);
-        let inclusive = span.kind == Kind::Inclusive;
-        spec = format!(
-            "{spec} · {}",
-            if inclusive { "inclusive" } else { "exclusive" }
-        );
-        return Ok(Some(Resolved {
-            range,
-            motion_target,
-            origin,
-            end_adjusted,
-            spec,
-            pair: None,
-        }));
-    };
-    if cmd.force == Some(Force::Blockwise) {
-        // a forced block needs a column model the resolver does not have
-        return Ok(None);
+    Ok(ranged(buf, span, spec, motion_target, cmd))
+}
+
+/// `dd` and its like: `count` whole lines from the cursor's.
+fn line_span(buf: &Buffer, cursor: usize, count: usize, op: Option<Op>) -> Option<(Span, String)> {
+    let last = buf.last_content_line();
+    let line = buf.line_of(cursor).min(last);
+    if count > 1 && line == last {
+        // Vim: `2dd` on the last line cannot move down, and fails
+        return None;
     }
-    let (range, origin, end_adjusted) = operated(buf, span, Some(op), cmd.force);
-    spec = format!(
-        "{}, {}, {} bytes · {}",
-        op.name(),
-        spec,
-        range.len(),
-        if range.inclusive() || range.is_linewise() {
+    let end_line = line.saturating_add(count - 1).min(last);
+    Some((
+        Span {
+            start: motion::line_landing(buf, cursor, line, op),
+            end: buf.line_start(end_line),
+            kind: Kind::Linewise,
+            object: false,
+        },
+        format!("{count} line{}", if count > 1 { "s" } else { "" }),
+    ))
+}
+
+fn object_span(
+    buf: &Buffer,
+    cursor: usize,
+    obj: Object,
+    inner: bool,
+    count: usize,
+    oracle: Option<&dyn StructuralOracle>,
+) -> Option<(Span, String)> {
+    let extent = objects::extent(buf, cursor, None, obj, inner, count, oracle)?;
+    let object = matches!(
+        obj,
+        Object::Tag | Object::Function | Object::Class | Object::Argument | Object::Comment
+    );
+    Some((
+        Span {
+            start: extent.start,
+            end: extent.end,
+            kind: extent.kind,
+            object,
+        },
+        format!(
+            "{} {}",
+            if inner { "inner" } else { "around" },
+            object_name(obj)
+        ),
+    ))
+}
+
+/// `gn` / `gN`: the `count`-th match from the cursor.
+fn counted_match(
+    buf: &Buffer,
+    cursor: usize,
+    query: &CompiledQuery,
+    backward: bool,
+    count: usize,
+    cancel: Option<&AtomicBool>,
+) -> Result<Option<SearchMatch>, QueryError> {
+    let mut hit = None;
+    let mut from = cursor;
+    for step in 0..count {
+        check_cancel(cancel)?;
+        let first = step == 0;
+        hit = if backward {
+            match search_backward(buf, buf.ceil_boundary(from + usize::from(first)), query)? {
+                Some(hit) => Some(hit),
+                None => search_backward(buf, buf.len_bytes(), query)?,
+            }
+        } else {
+            match_ahead(buf, from, query, first)?
+        };
+        let Some(found) = hit else {
+            return Ok(None);
+        };
+        from = found.start.get();
+    }
+    Ok(hit)
+}
+
+/// The next match forward, wrapping; on the first step one under the
+/// cursor is the one selected.
+fn match_ahead(
+    buf: &Buffer,
+    from: usize,
+    query: &CompiledQuery,
+    first: bool,
+) -> Result<Option<SearchMatch>, QueryError> {
+    let next = buf.ceil_boundary(from + 1);
+    let under = search_backward(buf, next, query)?.filter(|hit| first && hit.end.get() > from);
+    if under.is_some() {
+        return Ok(under);
+    }
+    match search_forward(buf, next, query)? {
+        Some(hit) => Ok(Some(hit)),
+        None => search_forward(buf, 0, query),
+    }
+}
+
+/// `md` / `mr`: the pair around the cursor, and its two delimiters.
+fn surrounding(buf: &Buffer, cursor: usize, ch: char, count: usize) -> Option<Resolved> {
+    let (o, c) = surround_pair(buf, cursor, ch, count)?;
+    let delimiter = |at: usize| Range::charwise(at, buf.ceil_boundary(at + 1));
+    Some(Resolved {
+        range: Range::charwise(o, buf.ceil_boundary(c + 1)),
+        motion_target: None,
+        origin: o,
+        end_adjusted: false,
+        spec: format!("surround {ch}"),
+        pair: Some((delimiter(o), delimiter(c))),
+    })
+}
+
+/// `mss`: the line's text, without its indent or its break.
+fn surround_line(buf: &Buffer, cursor: usize, ch: char) -> Resolved {
+    let line = buf.line_of(cursor);
+    let (start, end) = (buf.line_start(line), buf.line_end(line));
+    let first = (start..end)
+        .find(|&at| !matches!(buf.byte(at), b' ' | b'\t'))
+        .unwrap_or(end);
+    Resolved {
+        range: Range::charwise(first, end),
+        motion_target: None,
+        origin: first,
+        end_adjusted: false,
+        spec: format!("surround the line with {ch}"),
+        pair: Some((Range::charwise(first, first), Range::charwise(end, end))),
+    }
+}
+
+/// The range rules applied to a target's span, under its operator if any.
+fn ranged(
+    buf: &Buffer,
+    span: Span,
+    spec: String,
+    motion_target: Option<usize>,
+    cmd: &Command,
+) -> Option<Resolved> {
+    if cmd.op.is_some() && cmd.force == Some(Force::Blockwise) {
+        // a forced block needs a column model the resolver does not have
+        return None;
+    }
+    let force = cmd.op.and(cmd.force);
+    let (range, origin, end_adjusted) = operated(buf, span, cmd.op, force);
+    let inclusiveness = |inclusive: bool| {
+        if inclusive {
             "inclusive"
         } else {
             "exclusive"
         }
-    );
-    Ok(Some(Resolved {
+    };
+    // No operator: the span as it stands (a motion's travel, or the
+    // object Visual mode selects).
+    let spec = match cmd.op {
+        None => format!("{spec} · {}", inclusiveness(span.kind == Kind::Inclusive)),
+        Some(op) => format!(
+            "{}, {}, {} bytes · {}",
+            op.name(),
+            spec,
+            range.len(),
+            inclusiveness(range.inclusive() || range.is_linewise())
+        ),
+    };
+    Some(Resolved {
         range,
         motion_target,
         origin,
         end_adjusted,
         spec,
         pair: None,
-    }))
+    })
 }
 
 /// Vim's range rules (`do_pending_operator`), in its order: forcing

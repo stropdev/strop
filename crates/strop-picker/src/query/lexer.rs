@@ -92,62 +92,71 @@ fn lex_inner(input: &str, groups: bool) -> Vec<Token> {
             at += 1;
             continue;
         }
-        let start = at;
-        let mut text = String::new();
-        // a word STARTING with a quote is never a qualifier; a quoted
-        // value inside an unquoted word keeps the word's meaning
-        // (`glob:"my files/**/*.rs"` IS a glob qualifier).
-        let mut starts_quoted = false;
-        let mut unclosed = false;
-        // Balanced-paren scoping: `(` opens a literal span (values and
-        // words keep their parens, `glob:**/(1)/*.rs` and `foo(1).txt`
-        // stay whole); `)` only delimits when it closes a group.
-        let mut paren_depth = 0usize;
-        while let Some(c) = input[at..].chars().next() {
-            if c.is_whitespace() {
-                break;
-            }
-            if groups && c == ')' && paren_depth == 0 {
-                break;
-            }
-            if groups && c == '(' {
-                paren_depth += 1;
-            } else if groups && c == ')' {
-                paren_depth -= 1;
-            }
-            if c == '"' || c == '\'' {
-                starts_quoted = starts_quoted || text.is_empty();
-                at += c.len_utf8();
-                match take_quoted(input, at, c) {
-                    Quoted::Closed { value, end } => {
-                        text.push_str(&value);
-                        at = end;
-                    }
-                    Quoted::Unclosed { value } => {
-                        text.push_str(&value);
-                        at = input.len();
-                        unclosed = true;
-                    }
-                }
-            } else {
-                text.push(c);
-                at += c.len_utf8();
-            }
-        }
-        let range = start..at;
-        if unclosed {
-            tokens.push(Token {
-                kind: TokenKind::UnclosedQuote,
-                range,
-            });
-            continue;
-        }
-        tokens.push(Token {
-            kind: classify(&text, range.clone(), starts_quoted),
-            range,
-        });
+        let word = lex_word(input, at, groups);
+        let range = at..word.end;
+        at = word.end;
+        let kind = if word.unclosed {
+            TokenKind::UnclosedQuote
+        } else {
+            classify(&word.text, range.clone(), word.starts_quoted)
+        };
+        tokens.push(Token { kind, range });
     }
     tokens
+}
+
+/// One word as scanned: its text with quotes resolved, and where it ends.
+struct Scanned {
+    text: String,
+    /// A word STARTING with a quote is never a qualifier; a quoted value
+    /// inside an unquoted word keeps the word's meaning
+    /// (`glob:"my files/**/*.rs"` IS a glob qualifier).
+    starts_quoted: bool,
+    unclosed: bool,
+    end: usize,
+}
+
+fn lex_word(input: &str, mut at: usize, groups: bool) -> Scanned {
+    let mut text = String::new();
+    let mut starts_quoted = false;
+    let mut unclosed = false;
+    // Balanced-paren scoping: `(` opens a literal span (values and words
+    // keep their parens, `glob:**/(1)/*.rs` and `foo(1).txt` stay whole);
+    // `)` only delimits when it closes a group.
+    let mut paren_depth = 0usize;
+    while let Some(c) = input[at..].chars().next() {
+        if c.is_whitespace() || (groups && c == ')' && paren_depth == 0) {
+            break;
+        }
+        if groups && c == '(' {
+            paren_depth += 1;
+        } else if groups && c == ')' {
+            paren_depth -= 1;
+        }
+        if c != '"' && c != '\'' {
+            text.push(c);
+            at += c.len_utf8();
+            continue;
+        }
+        starts_quoted = starts_quoted || text.is_empty();
+        match take_quoted(input, at + c.len_utf8(), c) {
+            Quoted::Closed { value, end } => {
+                text.push_str(&value);
+                at = end;
+            }
+            Quoted::Unclosed { value } => {
+                text.push_str(&value);
+                at = input.len();
+                unclosed = true;
+            }
+        }
+    }
+    Scanned {
+        text,
+        starts_quoted,
+        unclosed,
+        end: at,
+    }
 }
 
 enum Quoted {

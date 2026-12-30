@@ -113,46 +113,71 @@ impl<'s> Modeline<'s> {
     /// The finished row: the left half, the flexible gap, the right
     /// half. Each part is cut to the cells the plan gave it.
     fn spans<'a>(&'a self, t: &Tokens, grants: &Grants) -> Vec<Span<'a>> {
-        let muted = Style::default().fg(t.muted);
-        let warning = Style::default().fg(t.warning);
         let mut row = Row {
             spans: vec![Span::styled(self.chip.as_str(), self.chip_style)],
         };
-        if let Some(cells) = grants.get(Part::Name) {
-            row.pad(1);
-            if let Some(cells) = grants.get(Part::Namespace) {
-                row.push(
-                    clip_end(&self.namespace, cells.saturating_sub(grants.identity_gap)),
-                    muted,
-                );
-                row.pad(grants.identity_gap);
-            }
-            if let Some(cells) = grants.get(Part::Dir) {
-                row.push(clip_start(&self.dir, cells), muted);
-            }
+        self.identity(&mut row, t, grants);
+        self.slot(&mut row, t, grants);
+        self.counts(&mut row, t, grants);
+        self.context(&mut row, t, grants);
+        row.pad(layout::SEP);
+        row.push(
+            format!(
+                "{:>line$}:{:<col$}",
+                self.line,
+                self.col,
+                line = self.line_cells(),
+                col = self.col_cells()
+            ),
+            self.position_style(t),
+        );
+        row.spans
+    }
+
+    /// The buffer's name, where it lives and its marks.
+    fn identity<'a>(&'a self, row: &mut Row<'a>, t: &Tokens, grants: &Grants) {
+        let Some(cells) = grants.get(Part::Name) else {
+            return;
+        };
+        let muted = Style::default().fg(t.muted);
+        let warning = Style::default().fg(t.warning);
+        row.pad(1);
+        if let Some(cells) = grants.get(Part::Namespace) {
             row.push(
-                clip_end(&self.name, self.name_cells(cells)),
-                file_name::name_style(file_name::Role::Heading, t),
+                clip_end(&self.namespace, cells.saturating_sub(grants.identity_gap)),
+                muted,
             );
-            if self.dirty {
-                row.push(" ●", warning);
-            }
-            if self.readonly {
-                row.push(" [RO]", warning);
-            }
-            if let Some(mark) = &self.multicursor {
-                row.pad(1);
-                row.push(
-                    mark.as_str(),
-                    Style::default()
-                        .fg(t.secondary)
-                        .add_modifier(Modifier::BOLD),
-                );
-            }
+            row.pad(grants.identity_gap);
         }
+        if let Some(cells) = grants.get(Part::Dir) {
+            row.push(clip_start(&self.dir, cells), muted);
+        }
+        row.push(
+            clip_end(&self.name, self.name_cells(cells)),
+            file_name::name_style(file_name::Role::Heading, t),
+        );
+        if self.dirty {
+            row.push(" ●", warning);
+        }
+        if self.readonly {
+            row.push(" [RO]", warning);
+        }
+        if let Some(mark) = &self.multicursor {
+            row.pad(1);
+            row.push(
+                mark.as_str(),
+                Style::default()
+                    .fg(t.secondary)
+                    .add_modifier(Modifier::BOLD),
+            );
+        }
+    }
+
+    /// The scope chain, then the speculative spec in the flexible gap.
+    fn slot<'a>(&'a self, row: &mut Row<'a>, t: &Tokens, grants: &Grants) {
         if let (Some(cells), Some((names, _))) = (grants.get(Part::Scope), &self.scope) {
             row.group();
-            scope::draw(&mut row, names, cells, t);
+            scope::draw(row, names, cells, t);
         }
         if let Some(cells) = grants.get(Part::Spec) {
             // Only spare cells go to the slot, never another fact's grant.
@@ -167,6 +192,11 @@ impl<'s> Modeline<'s> {
         } else {
             row.pad(grants.spare());
         }
+    }
+
+    /// What is selected, matched and wrong.
+    fn counts<'a>(&'a self, row: &mut Row<'a>, t: &Tokens, grants: &Grants) {
+        let warning = Style::default().fg(t.warning);
         let secondary = Style::default().fg(t.secondary);
         if let Some(lines) = self
             .visual_lines
@@ -203,6 +233,11 @@ impl<'s> Modeline<'s> {
                 row.push(self.failed_servers.to_string(), style);
             }
         }
+    }
+
+    /// The indent, the recording register and Git.
+    fn context<'a>(&'a self, row: &mut Row<'a>, t: &Tokens, grants: &Grants) {
+        let muted = Style::default().fg(t.muted);
         if grants.get(Part::Indent).is_some() {
             row.group();
             row.push(self.indent.as_str(), muted);
@@ -226,18 +261,6 @@ impl<'s> Modeline<'s> {
                 row.push("+", muted);
             }
         }
-        row.pad(layout::SEP);
-        row.push(
-            format!(
-                "{:>line$}:{:<col$}",
-                self.line,
-                self.col,
-                line = self.line_cells(),
-                col = self.col_cells()
-            ),
-            self.position_style(t),
-        );
-        row.spans
     }
 
     fn position_style(&self, t: &Tokens) -> Style {

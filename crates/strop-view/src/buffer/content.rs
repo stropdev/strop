@@ -2,6 +2,9 @@
 use super::paint::{is_tab, RowPainter, Scratch};
 use super::*;
 
+mod cell;
+use cell::{Glyph, Layers};
+
 /// Where a row's text is: its line, the line's first byte, and the line
 /// the pane's cursor is on.
 #[derive(Clone, Copy)]
@@ -9,6 +12,72 @@ pub(super) struct At {
     pub line: usize,
     pub start: usize,
     pub cursor_line: usize,
+}
+
+/// The pane's text column on one row: its first cell, its cells, and how
+/// the line is scrolled and tabbed into them.
+#[derive(Clone, Copy)]
+struct Column {
+    x0: usize,
+    width: usize,
+    hscroll: DisplayColumn,
+    tab: usize,
+}
+
+impl Column {
+    /// The first line cell past the column.
+    fn right(self) -> usize {
+        self.hscroll.get().saturating_add(self.width)
+    }
+}
+
+/// What a row's text left behind.
+struct Painted {
+    /// The last glyph painted: its cell, its cells and its style.
+    last: Option<(usize, usize, Style)>,
+    /// Cells of the column written.
+    used: usize,
+    /// The line cell after the last grapheme looked at.
+    end_cell: DisplayColumn,
+    /// The line's end was inside the column.
+    reached_end: bool,
+}
+
+/// One glyph at cell `x`: a tab, or one the column cuts, is styled blanks.
+fn put_glyph(
+    out: &mut RowPainter<'_>,
+    x: usize,
+    cells: usize,
+    grapheme: &str,
+    style: Style,
+    whole: bool,
+) {
+    if !whole || is_tab(grapheme) {
+        // the layout owns tab width: glyph and caret can't disagree
+        out.blanks(x, cells, style);
+    } else {
+        out.put(
+            x,
+            cells,
+            strop_core::layout::printable_grapheme(grapheme),
+            style,
+        );
+    }
+}
+
+/// Full-row backgrounds for add/del/band rows run past the text
+/// (0010 §4), measured in CELLS, not graphemes.
+fn fill_row(out: &mut RowPainter<'_>, column: Column, used: usize, bg: Option<Color>) {
+    let Some(bg) = bg else {
+        return;
+    };
+    if used < column.width {
+        out.blanks(
+            column.x0 + used,
+            column.width - used,
+            Style::default().fg(bg).bg(bg),
+        );
+    }
 }
 
 /// Paint one row's text into the pane's visible cell window, from the
@@ -34,13 +103,7 @@ pub(super) fn paint_content(
     if width == 0 {
         return;
     }
-    let At {
-        line: row,
-        start,
-        cursor_line: cur_line,
-    } = at;
-    let tab = view.body.analysis.tab_at(view.doc, start).max(1);
-    let buf = view.body.buffer;
+    let tab = view.body.analysis.tab_at(view.doc, at.start).max(1);
     scratch.clear();
     let source = if style.decorations.is_empty() {
         text
@@ -48,245 +111,191 @@ pub(super) fn paint_content(
         scratch.push_spans(&style.decorations);
         ropey::RopeSlice::from(scratch.text.as_str())
     };
-    let right = view.hscroll.get().saturating_add(width);
-    let Some(checkpoint) =
-        buf.layout_checkpoint(strop_core::id::LineIndex::new(row), view.hscroll, tab)
-    else {
+    let Some(checkpoint) = view.body.buffer.layout_checkpoint(
+        strop_core::id::LineIndex::new(at.line),
+        view.hscroll,
+        tab,
+    ) else {
         out.text("layout pending", Style::default().fg(t.muted));
         return;
     };
     if checkpoint.byte.get() > source.len_bytes() {
         return;
     }
-    // the text column's first cell in the row
-    let x0 = out.at();
-    let mut syn_idx = style
-        .syn_spans
-        .partition_point(|span| span.end <= start + checkpoint.byte.get());
-    let mut decoration_index = 0usize;
-    let mut decoration_end = style.decorations.first().map_or(0, |s| s.content.len());
-    // the last glyph painted: its cell, its cells and its style
-    let mut last: Option<(usize, usize, Style)> = None;
-    let mut used = 0usize;
-    let mut end_cell = checkpoint.cell;
-    let mut reached_end = true;
-    for (glyph, grapheme) in RopeGraphemes::from_checkpoint(source, tab, checkpoint) {
-        end_cell = glyph.cell + glyph.width;
-        if glyph.cell.get() >= right {
-            reached_end = false;
+    let column = Column {
+        x0: out.at(),
+        width,
+        hscroll: view.hscroll,
+        tab,
+    };
+    let mut layers = Layers::new(t, view.cursor, at, style, at.start + checkpoint.byte.get());
+    let glyphs = RopeGraphemes::from_checkpoint(source, tab, checkpoint);
+    let mut painted = Painted {
+        last: None,
+        used: 0,
+        end_cell: checkpoint.cell,
+        reached_end: true,
+    };
+    let mut decorations = Decorations::over(&style.decorations);
+    for (glyph, grapheme) in glyphs {
+        painted.end_cell = glyph.cell + glyph.width;
+        if glyph.cell.get() >= column.right() {
+            painted.reached_end = false;
             break;
         }
-        let Some(visible) = clip(glyph, view.hscroll, width) else {
+        let Some(visible) = clip(glyph, column.hscroll, width) else {
             continue;
         };
-        let i = glyph.byte;
-        let pos = start + i;
-        let is_source = i < text.len_bytes();
-        let mut cell = Style::default().fg(style.row_fg.unwrap_or(t.text));
-        if let Some(bg) = style.row_bg {
-            cell = cell.bg(bg);
-        }
-        while syn_idx < style.syn_spans.len() && style.syn_spans[syn_idx].end <= pos {
-            syn_idx += 1;
-        }
-        if let Some(line) = style.diff_line {
-            cell = cell.fg(crate::block::diff_line::origin_fg(t, line.origin));
-        }
-        if is_source && syn_idx < style.syn_spans.len() && style.syn_spans[syn_idx].start <= pos {
-            cell = cell.patch(t.syntax(&style.syn_spans[syn_idx]));
-        }
-        while decoration_index < style.decorations.len() && i >= decoration_end {
-            decoration_index += 1;
-            decoration_end += style
-                .decorations
-                .get(decoration_index)
-                .map_or(0, |s| s.content.len());
-        }
-        if let Some(decoration) = style.decorations.get(decoration_index) {
+        let byte = glyph.byte;
+        let pos = at.start + byte;
+        let is_source = byte < text.len_bytes();
+        let mut cell = layers.base(pos, is_source);
+        if let Some(decoration) = decorations.at(byte) {
             cell = cell.patch(decoration.style);
         }
-        if let Some(line) = style.search_line {
-            cell = cell.patch(crate::block::diff_line::review_style(
-                t,
-                line,
-                i,
-                grapheme.len(),
-            ));
-        }
-        // intra-line emphasis overrides the row tint (delta two-tier)
-        if let (Some(line), Some((a, b))) = (style.diff_line, style.emphasis) {
-            if a < i + grapheme.len() && i < b {
-                let bg = match line.origin {
-                    strop_git::LineOrigin::Addition => t.diff_add_strong_bg,
-                    strop_git::LineOrigin::Deletion | strop_git::LineOrigin::Context => {
-                        t.diff_del_strong_bg
-                    }
-                };
-                // The status rail leaves code on the base plane: keep the
-                // emphasis, but strengthen a tint only where one exists.
-                if style.row_bg.is_some() {
-                    cell = cell.bg(bg);
-                }
-                cell = cell.add_modifier(Modifier::BOLD);
-            }
-        }
+        cell = layers.review(cell, byte, grapheme.len());
         if is_source {
-            let selected = if let Some(block) = style.block {
-                (block.first_line..=block.last_line).contains(&row)
-                    && block.right_cell.is_none_or(|right| glyph.cell <= right)
-                    && end_cell > block.left_cell
-            } else {
-                let covers = |r: &strop_core::Range| {
-                    r.start.get() < pos + grapheme.len() && pos < r.end.get()
-                };
-                style.selection.as_ref().is_some_and(covers)
-                    || style.extra_selections.iter().any(covers)
-            };
-            if selected {
-                cell = cell.bg(t.selection);
-            }
-            // A selection keeps its own plane. Otherwise n/N moves the
-            // strong fill between hits on the quieter pair plane.
-            let hit_index = style
-                .search_hits
-                .partition_point(|hit| hit.end.get() <= pos);
-            if let Some(hit) = style
-                .search_hits
-                .get(hit_index)
-                .filter(|hit| hit.start.get() < pos + grapheme.len() && pos < hit.end.get())
-            {
-                cell = if selected {
-                    cell.fg(t.text).add_modifier(Modifier::BOLD)
-                } else if hit.start.get() <= view.cursor && view.cursor < hit.end.get() {
-                    cell.fg(t.on_accent)
-                        .bg(t.warning)
-                        .add_modifier(Modifier::BOLD)
-                } else {
-                    cell.fg(t.text).bg(t.pair).remove_modifier(Modifier::BOLD)
-                };
-            }
-            // matching delimiters (0051 §7 R09): a quiet slate wash on
-            // both endpoints — under find/preview/flash, over the
-            // selection and search layers
-            if style.pair_first == Some(pos) || style.pair_second == Some(pos) {
-                cell = cell.bg(t.pair).add_modifier(Modifier::BOLD);
-            }
-            if let Some(find) = style.find {
-                // leap-style: candidates bold on the pending side
-                let ahead = if find.backward {
-                    pos < view.cursor
-                } else {
-                    pos > view.cursor
-                };
-                if row == cur_line && ahead && !grapheme.chars().all(|c| c.is_whitespace()) {
-                    cell = cell.fg(t.text).add_modifier(Modifier::BOLD);
-                }
-            }
-            if style
-                .preview
-                .iter()
-                .any(|r| r.start.get() < pos + grapheme.len() && pos < r.end.get())
-            {
-                cell = cell.fg(t.text).bg(t.preview);
-            }
-            if style
-                .flash
-                .is_some_and(|r| r.start.get() < pos + grapheme.len() && pos < r.end.get())
-            {
-                cell = cell.bg(t.flash);
-            }
-            // Resolve contrast only once the last overlay has chosen the plane.
-            // The base plane is already checked in the palette tests; avoid
-            // WCAG arithmetic on ordinary text.
-            cell = t.readable_source(cell);
-        }
-        if !visible.complete || is_tab(&grapheme) {
-            // the layout owns tab width: glyph and caret can't disagree
-            out.blanks(x0 + visible.x, visible.width, cell);
-        } else {
-            out.put(
-                x0 + visible.x,
-                visible.width,
-                strop_core::layout::printable_grapheme(&grapheme),
+            cell = layers.overlaid(
                 cell,
+                &Glyph {
+                    pos,
+                    cell: glyph.cell,
+                    end: painted.end_cell,
+                    text: &grapheme,
+                },
             );
         }
-        last = Some((visible.x, visible.width, cell));
+        put_glyph(
+            out,
+            column.x0 + visible.x,
+            visible.width,
+            &grapheme,
+            cell,
+            visible.complete,
+        );
+        painted.last = Some((visible.x, visible.width, cell));
+        painted.used = visible.x + visible.width;
+    }
+    if style.ellipsis {
+        paint_ellipsis(out, column, &painted);
+    }
+    let mut used = painted.used;
+    if painted.reached_end {
+        used = paint_annotation(out, column, style, painted.end_cell, used);
+    }
+    fill_row(out, column, used, style.row_bg);
+}
+
+/// The decoration spans, found by byte in byte order.
+struct Decorations<'a> {
+    spans: &'a [Span<'static>],
+    index: usize,
+    end: usize,
+}
+
+impl<'a> Decorations<'a> {
+    fn over(spans: &'a [Span<'static>]) -> Self {
+        Self {
+            spans,
+            index: 0,
+            end: spans.first().map_or(0, |s| s.content.len()),
+        }
+    }
+
+    fn at(&mut self, byte: usize) -> Option<&'a Span<'static>> {
+        while self.index < self.spans.len() && byte >= self.end {
+            self.index += 1;
+            self.end += self.spans.get(self.index).map_or(0, |s| s.content.len());
+        }
+        self.spans.get(self.index)
+    }
+}
+
+/// The last cell says the row goes on; a wide glyph it replaces leaves
+/// its other cell blank.
+fn paint_ellipsis(out: &mut RowPainter<'_>, column: Column, painted: &Painted) {
+    if painted.reached_end || painted.used != column.width {
+        return;
+    }
+    if let Some((x, cells, cell)) = painted.last {
+        out.blanks(column.x0 + x, cells - 1, cell);
+        out.put(column.x0 + x + cells - 1, 1, "…", cell);
+    }
+}
+
+/// The row owner's end-of-line note, else the cursor's diagnostic.
+fn annotation<'a>(
+    style: &RowStyle<'a>,
+    column: Column,
+    end_cell: DisplayColumn,
+) -> Option<(std::borrow::Cow<'a, str>, Style)> {
+    let Some((note, cell)) = &style.note else {
+        return style
+            .diagnostic
+            .map(|(note, cell)| (std::borrow::Cow::Borrowed(note), cell));
+    };
+    // A row owner's virtual annotation starts at the absolute end cell.
+    // Tabs expand against the line's absolute stops BEFORE clipping —
+    // clip_end measures printable cells, not tab stops, and a raw tab
+    // would emit as a replacement cell (0068 B1).
+    let budget = column.right().saturating_sub(end_cell.get());
+    let expanded = expand_note(note, column.tab, end_cell.get());
+    let clipped = strop_engine::view::clip::clip_end(&expanded, budget).into_owned();
+    Some((std::borrow::Cow::Owned(clipped), *cell))
+}
+
+fn expand_note(note: &str, tab: usize, mut at: usize) -> String {
+    let mut expanded = String::new();
+    for grapheme in unicode_segmentation::UnicodeSegmentation::graphemes(note, true) {
+        if is_tab(grapheme) {
+            let to_stop = tab - (at % tab);
+            for _ in 0..to_stop {
+                expanded.push(' ');
+            }
+            at += to_stop;
+        } else {
+            expanded.push_str(strop_core::layout::printable_grapheme(grapheme));
+            at += strop_engine::view::clip::width(grapheme);
+        }
+    }
+    expanded
+}
+
+/// The end-of-line annotation from `end_cell` on; the cells used after it.
+fn paint_annotation(
+    out: &mut RowPainter<'_>,
+    column: Column,
+    style: &RowStyle<'_>,
+    end_cell: DisplayColumn,
+    mut used: usize,
+) -> usize {
+    let Some((note, cell)) = annotation(style, column, end_cell) else {
+        return used;
+    };
+    for (glyph, grapheme) in RopeGraphemes::new_at(note.as_ref().into(), column.tab, end_cell) {
+        if glyph.cell.get() >= column.right() {
+            break;
+        }
+        let Some(visible) = clip(glyph, column.hscroll, column.width) else {
+            continue;
+        };
+        if visible.x > used {
+            let gap = style
+                .row_bg
+                .map_or_else(Style::default, |bg| Style::default().bg(bg));
+            out.blanks(column.x0 + used, visible.x - used, gap);
+        }
+        put_glyph(
+            out,
+            column.x0 + visible.x,
+            visible.width,
+            &grapheme,
+            cell,
+            visible.complete,
+        );
         used = visible.x + visible.width;
     }
-    if !reached_end && style.ellipsis && used == width {
-        // the last cell says the row goes on; a wide glyph it replaces
-        // leaves its other cell blank
-        if let Some((x, cells, cell)) = last {
-            out.blanks(x0 + x, cells - 1, cell);
-            out.put(x0 + x + cells - 1, 1, "…", cell);
-        }
-    }
-    if reached_end {
-        let mut expanded = String::new();
-        let annotation = if let Some((note, cell)) = &style.note {
-            // A row owner's virtual annotation starts at the absolute end cell.
-            // Tabs expand against the line's absolute stops BEFORE
-            // clipping — clip_end measures printable cells, not tab
-            // stops, and a raw tab would emit as a replacement cell
-            // (0068 B1).
-            let budget = right.saturating_sub(end_cell.get());
-            let mut at = end_cell.get();
-            for grapheme in
-                unicode_segmentation::UnicodeSegmentation::graphemes(note.as_str(), true)
-            {
-                if is_tab(grapheme) {
-                    let to_stop = tab - (at % tab);
-                    for _ in 0..to_stop {
-                        expanded.push(' ');
-                    }
-                    at += to_stop;
-                } else {
-                    expanded.push_str(strop_core::layout::printable_grapheme(grapheme));
-                    at += strop_engine::view::clip::width(grapheme);
-                }
-            }
-            Some((strop_engine::view::clip::clip_end(&expanded, budget), *cell))
-        } else {
-            style
-                .diagnostic
-                .map(|(note, cell)| (std::borrow::Cow::Borrowed(note), cell))
-        };
-        if let Some((note, cell)) = annotation {
-            for (glyph, grapheme) in RopeGraphemes::new_at(note.as_ref().into(), tab, end_cell) {
-                if glyph.cell.get() >= right {
-                    break;
-                }
-                let Some(visible) = clip(glyph, view.hscroll, width) else {
-                    continue;
-                };
-                if visible.x > used {
-                    let gap = style
-                        .row_bg
-                        .map_or_else(Style::default, |bg| Style::default().bg(bg));
-                    out.blanks(x0 + used, visible.x - used, gap);
-                }
-                if visible.complete && !is_tab(&grapheme) {
-                    out.put(
-                        x0 + visible.x,
-                        visible.width,
-                        strop_core::layout::printable_grapheme(&grapheme),
-                        cell,
-                    );
-                } else {
-                    out.blanks(x0 + visible.x, visible.width, cell);
-                }
-                used = visible.x + visible.width;
-            }
-        }
-    }
-    // full-row backgrounds for add/del/band rows run past the text
-    // (0010 §4), measured in CELLS, not graphemes
-    if let Some(bg) = style.row_bg {
-        if used < width {
-            out.blanks(x0 + used, width - used, Style::default().fg(bg).bg(bg));
-        }
-    }
+    used
 }
 
 /// Paint one wrapped visual segment of a logical line (#1183): optional
@@ -322,9 +331,13 @@ pub(super) fn paint_wrapped_segment(
 
     let seg_slice = text.byte_slice(seg.start_byte..seg.end_byte);
     let seg_origin = at.start.saturating_add(seg.start_byte);
-    let mut syn_idx = style
-        .syn_spans
-        .partition_point(|span| span.end <= seg_origin);
+    let column = Column {
+        x0,
+        width,
+        hscroll: view.hscroll,
+        tab,
+    };
+    let mut layers = Layers::new(t, view.cursor, at, style, seg_origin);
     let mut used = indent;
     let mut end_cell = DisplayColumn::new(seg.start_cell);
 
@@ -341,161 +354,60 @@ pub(super) fn paint_wrapped_segment(
         }
         end_cell = glyph.cell + glyph.width;
         let pos = seg_origin.saturating_add(glyph.byte);
-        let cell = style_wrapped_cell(
-            t,
-            view,
-            at,
-            style,
-            &mut syn_idx,
-            pos,
-            glyph.cell,
-            end_cell,
-            &grapheme,
+        let cell = layers.base(pos, true);
+        let cell = layers.overlaid(
+            cell,
+            &Glyph {
+                pos,
+                cell: glyph.cell,
+                end: end_cell,
+                text: &grapheme,
+            },
         );
-        if draw_width < glyph.width || is_tab(&grapheme) {
-            out.blanks(x0 + vx, draw_width, cell);
-        } else {
-            out.put(
-                x0 + vx,
-                draw_width,
-                strop_core::layout::printable_grapheme(&grapheme),
-                cell,
-            );
-        }
+        put_glyph(
+            out,
+            x0 + vx,
+            draw_width,
+            &grapheme,
+            cell,
+            draw_width == glyph.width,
+        );
         used = vx.saturating_add(draw_width);
     }
 
     if is_last_segment {
         if let Some((note, cell)) = style.diagnostic {
-            used = paint_wrapped_diagnostic(out, x0, used, width, tab, end_cell, note, cell);
+            used = paint_wrapped_diagnostic(out, column, used, end_cell, note, cell);
         }
     }
-    if let Some(bg) = style.row_bg {
-        if used < width {
-            out.blanks(x0 + used, width - used, Style::default().fg(bg).bg(bg));
-        }
-    }
+    fill_row(out, column, used, style.row_bg);
 }
 
-#[expect(
-    clippy::too_many_arguments,
-    reason = "computes layered cell style for one wrapped grapheme"
-)]
-fn style_wrapped_cell(
-    t: &Tokens,
-    view: &PaneView,
-    at: At,
-    style: &RowStyle<'_>,
-    syn_idx: &mut usize,
-    pos: usize,
-    glyph_cell: DisplayColumn,
-    end_cell: DisplayColumn,
-    grapheme: &str,
-) -> Style {
-    let mut cell = Style::default().fg(style.row_fg.unwrap_or(t.text));
-    if let Some(bg) = style.row_bg {
-        cell = cell.bg(bg);
-    }
-    while *syn_idx < style.syn_spans.len() && style.syn_spans[*syn_idx].end <= pos {
-        *syn_idx += 1;
-    }
-    if let Some(line) = style.diff_line {
-        cell = cell.fg(crate::block::diff_line::origin_fg(t, line.origin));
-    }
-    if *syn_idx < style.syn_spans.len() && style.syn_spans[*syn_idx].start <= pos {
-        cell = cell.patch(t.syntax(&style.syn_spans[*syn_idx]));
-    }
-    let selected = if let Some(block) = style.block {
-        (block.first_line..=block.last_line).contains(&at.line)
-            && block.right_cell.is_none_or(|right| glyph_cell <= right)
-            && end_cell > block.left_cell
-    } else {
-        let covers =
-            |r: &strop_core::Range| r.start.get() < pos + grapheme.len() && pos < r.end.get();
-        style.selection.as_ref().is_some_and(covers) || style.extra_selections.iter().any(covers)
-    };
-    if selected {
-        cell = cell.bg(t.selection);
-    }
-    let hit_index = style
-        .search_hits
-        .partition_point(|hit| hit.end.get() <= pos);
-    if let Some(hit) = style
-        .search_hits
-        .get(hit_index)
-        .filter(|hit| hit.start.get() < pos + grapheme.len() && pos < hit.end.get())
-    {
-        cell = if selected {
-            cell.fg(t.text).add_modifier(Modifier::BOLD)
-        } else if hit.start.get() <= view.cursor && view.cursor < hit.end.get() {
-            cell.fg(t.on_accent)
-                .bg(t.warning)
-                .add_modifier(Modifier::BOLD)
-        } else {
-            cell.fg(t.text).bg(t.pair).remove_modifier(Modifier::BOLD)
-        };
-    }
-    if style.pair_first == Some(pos) || style.pair_second == Some(pos) {
-        cell = cell.bg(t.pair).add_modifier(Modifier::BOLD);
-    }
-    if let Some(find) = style.find {
-        let ahead = if find.backward {
-            pos < view.cursor
-        } else {
-            pos > view.cursor
-        };
-        if at.line == at.cursor_line && ahead && !grapheme.chars().all(|c| c.is_whitespace()) {
-            cell = cell.fg(t.text).add_modifier(Modifier::BOLD);
-        }
-    }
-    if style
-        .preview
-        .iter()
-        .any(|r| r.start.get() < pos + grapheme.len() && pos < r.end.get())
-    {
-        cell = cell.fg(t.text).bg(t.preview);
-    }
-    if style
-        .flash
-        .is_some_and(|r| r.start.get() < pos + grapheme.len() && pos < r.end.get())
-    {
-        cell = cell.bg(t.flash);
-    }
-    t.readable_source(cell)
-}
-
-#[expect(
-    clippy::too_many_arguments,
-    reason = "paints trailing diagnostic note after last wrapped segment"
-)]
+/// The diagnostic after the last wrapped segment; the cells used after it.
 fn paint_wrapped_diagnostic(
     out: &mut RowPainter<'_>,
-    x0: usize,
+    column: Column,
     mut cur_x: usize,
-    width: usize,
-    tab: usize,
     end_cell: DisplayColumn,
     note: &str,
     cell: Style,
 ) -> usize {
-    for (glyph, grapheme) in RopeGraphemes::new_at(note.into(), tab, end_cell) {
-        if cur_x >= width {
+    for (glyph, grapheme) in RopeGraphemes::new_at(note.into(), column.tab, end_cell) {
+        if cur_x >= column.width {
             break;
         }
-        let draw_width = glyph.width.min(width.saturating_sub(cur_x));
+        let draw_width = glyph.width.min(column.width.saturating_sub(cur_x));
         if draw_width == 0 {
             continue;
         }
-        if draw_width == glyph.width && !is_tab(&grapheme) {
-            out.put(
-                x0 + cur_x,
-                draw_width,
-                strop_core::layout::printable_grapheme(&grapheme),
-                cell,
-            );
-        } else {
-            out.blanks(x0 + cur_x, draw_width, cell);
-        }
+        put_glyph(
+            out,
+            column.x0 + cur_x,
+            draw_width,
+            &grapheme,
+            cell,
+            draw_width == glyph.width,
+        );
         cur_x = cur_x.saturating_add(draw_width);
     }
     cur_x

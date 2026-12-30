@@ -32,6 +32,7 @@ pub(crate) fn extent(
     oracle: Option<&dyn StructuralOracle>,
 ) -> Option<Extent> {
     let extending = selection.filter(|(anchor, head)| anchor != head);
+    let structural = |kind| structural_extent(buf, cursor, kind, inner, count, oracle);
     match object {
         Object::Word | Object::BigWord => {
             let big = object == Object::BigWord;
@@ -46,49 +47,8 @@ pub(crate) fn extent(
                 },
             })
         }
-        Object::Paragraph => {
-            if let Some((anchor, head)) = extending {
-                if buf.line_of(anchor) != buf.line_of(head) {
-                    let line = blocks::paragraph_extend(buf, anchor, head, count, !inner)?;
-                    return Some(Extent {
-                        start: anchor,
-                        end: buf.line_start(line),
-                        kind: Kind::Linewise,
-                    });
-                }
-            }
-            let (first, last) = blocks::paragraph_object(buf, cursor, count, !inner)?;
-            Some(Extent {
-                start: buf.line_start(first),
-                end: buf.line_start(last),
-                kind: Kind::Linewise,
-            })
-        }
-        Object::Quote(quote) => {
-            let (open, close) = quote_pair(buf, cursor, quote)?;
-            let line_end = buf.line_end(buf.line_of(open));
-            let blank = |at: usize| matches!(buf.byte(at), b' ' | b'\t');
-            let (mut start, mut end) = (open, close + 1);
-            if inner && count < 2 {
-                (start, end) = (open + 1, close);
-            } else if !inner {
-                if end < line_end && blank(end) {
-                    while end < line_end && blank(end) {
-                        end = end.saturating_add(1);
-                    }
-                } else {
-                    let line_start = buf.line_start(buf.line_of(open));
-                    while start > line_start && blank(start - 1) {
-                        start = start.saturating_sub(1);
-                    }
-                }
-            }
-            Some(Extent {
-                start,
-                end,
-                kind: Kind::Exclusive,
-            })
-        }
+        Object::Paragraph => paragraph_extent(buf, cursor, extending, inner, count),
+        Object::Quote(quote) => quote_extent(buf, cursor, quote, inner, count),
         Object::Bracket { open, close } => {
             block(buf, cursor, selection, count, !inner, open, close)
         }
@@ -110,35 +70,100 @@ pub(crate) fn extent(
         }
         Object::Tag => {
             let element = tags::element(buf, cursor, count)?;
-            let exclusive = |start, end| Extent {
-                start,
-                end,
-                kind: Kind::Exclusive,
+            let (start, end) = if inner {
+                (element.open.1, element.close.0)
+            } else {
+                (element.open.0, element.close.1)
             };
-            if !inner {
-                return Some(exclusive(element.open.0, element.close.1));
-            }
-            Some(exclusive(element.open.1, element.close.0))
-        }
-        Object::Function | Object::Class | Object::Argument | Object::Comment => {
-            let kind = match object {
-                Object::Function => StructuralObject::Function,
-                Object::Class => StructuralObject::Class,
-                Object::Argument => StructuralObject::Argument,
-                Object::Comment => StructuralObject::Comment,
-                _ => return None,
-            };
-            let (start, end) = oracle?.object_range(kind, inner, cursor, count)?;
-            let max = buf.len_bytes();
-            let start = start.min(max);
-            let end = end.min(max).max(start);
             Some(Extent {
                 start,
                 end,
                 kind: Kind::Exclusive,
             })
         }
+        Object::Function => structural(StructuralObject::Function),
+        Object::Class => structural(StructuralObject::Class),
+        Object::Argument => structural(StructuralObject::Argument),
+        Object::Comment => structural(StructuralObject::Comment),
     }
+}
+
+/// `ip` / `ap`, extending a selection that spans lines.
+fn paragraph_extent(
+    buf: &Buffer,
+    cursor: usize,
+    extending: Option<(usize, usize)>,
+    inner: bool,
+    count: usize,
+) -> Option<Extent> {
+    let across_lines = extending.filter(|&(anchor, head)| buf.line_of(anchor) != buf.line_of(head));
+    if let Some((anchor, head)) = across_lines {
+        let line = blocks::paragraph_extend(buf, anchor, head, count, !inner)?;
+        return Some(Extent {
+            start: anchor,
+            end: buf.line_start(line),
+            kind: Kind::Linewise,
+        });
+    }
+    let (first, last) = blocks::paragraph_object(buf, cursor, count, !inner)?;
+    Some(Extent {
+        start: buf.line_start(first),
+        end: buf.line_start(last),
+        kind: Kind::Linewise,
+    })
+}
+
+/// `i"` / `a"`: `a` takes the blanks after the quote, or else before it.
+fn quote_extent(
+    buf: &Buffer,
+    cursor: usize,
+    quote: char,
+    inner: bool,
+    count: usize,
+) -> Option<Extent> {
+    let (open, close) = quote_pair(buf, cursor, quote)?;
+    let line = buf.line_of(open);
+    let blank = |at: usize| matches!(buf.byte(at), b' ' | b'\t');
+    let (mut start, mut end) = (open, close + 1);
+    if inner && count < 2 {
+        (start, end) = (open + 1, close);
+    } else if !inner {
+        let line_end = buf.line_end(line);
+        if end < line_end && blank(end) {
+            while end < line_end && blank(end) {
+                end = end.saturating_add(1);
+            }
+        } else {
+            let line_start = buf.line_start(line);
+            while start > line_start && blank(start - 1) {
+                start = start.saturating_sub(1);
+            }
+        }
+    }
+    Some(Extent {
+        start,
+        end,
+        kind: Kind::Exclusive,
+    })
+}
+
+/// An object the syntax tree names, clamped to the buffer.
+fn structural_extent(
+    buf: &Buffer,
+    cursor: usize,
+    kind: StructuralObject,
+    inner: bool,
+    count: usize,
+    oracle: Option<&dyn StructuralOracle>,
+) -> Option<Extent> {
+    let (start, end) = oracle?.object_range(kind, inner, cursor, count)?;
+    let max = buf.len_bytes();
+    let start = start.min(max);
+    Some(Extent {
+        start,
+        end: end.min(max).max(start),
+        kind: Kind::Exclusive,
+    })
 }
 
 /// `i(` / `a(` and friends with a count (Vim's `current_block`): the
@@ -157,36 +182,8 @@ fn block(
     let (open, close) = (open as u8, close as u8);
     let extending = selection.filter(|(anchor, head)| anchor != head);
     let (low, high) = extending.map_or((cursor, cursor), |(a, h)| (a.min(h), a.max(h)));
-    let mut from = Walk::new(buf, low);
-    if extending.is_none() {
-        if open == b'{' {
-            while from.in_indent(1) {
-                if from.inc() != Step::Char {
-                    break;
-                }
-            }
-        }
-        if from.ch() == Some(char::from(open)) {
-            from.inc();
-        }
-    }
-    let mut at = from.pos;
-    let mut start = None;
-    // Not inside a block: the next one that opens after the cursor
-    // (Vim searches forward for the opening bracket, skipping closers).
-    let enclosed = blocks::unmatched(buf, at, open, close, false, 1).is_some();
-    for _ in 0..count {
-        let found = if enclosed {
-            blocks::unmatched(buf, at, open, close, false, 1)
-        } else {
-            blocks::unmatched(buf, at, close, open, true, 1)
-        };
-        // fewer blocks than the count: Vim selects nothing
-        let found = found?;
-        at = found;
-        start = Some(found);
-    }
-    let mut start = start?;
+    let from = search_origin(buf, low, open, extending.is_some());
+    let mut start = counted_open(buf, from, open, close, count)?;
     let mut end = blocks::unmatched(buf, start, open, close, true, 1)?;
     if around {
         return Some(Extent {
@@ -196,6 +193,70 @@ fn block(
         });
     }
     loop {
+        let inside = Inside::of(buf, start, end);
+        if selection.is_none() {
+            return Some(inside.operated());
+        }
+        // A selection that already covers this block's inside grows to
+        // the next block out.
+        if !inside.covered_by(low, high) {
+            return inside.selected();
+        }
+        let mut outer = Walk::new(buf, low);
+        outer.decl();
+        start = blocks::unmatched(buf, outer.pos, open, close, false, 1)?;
+        end = blocks::unmatched(buf, start, open, close, true, 1)?;
+    }
+}
+
+/// Where the search for the enclosing bracket starts: a fresh object
+/// steps into a block that opens in the indent or under the cursor.
+fn search_origin(buf: &Buffer, low: usize, open: u8, extending: bool) -> usize {
+    let mut from = Walk::new(buf, low);
+    if extending {
+        return from.pos;
+    }
+    if open == b'{' {
+        while from.in_indent(1) {
+            if from.inc() != Step::Char {
+                break;
+            }
+        }
+    }
+    if from.ch() == Some(char::from(open)) {
+        from.inc();
+    }
+    from.pos
+}
+
+/// The opening bracket of the `count`-th block around `at`.
+fn counted_open(buf: &Buffer, mut at: usize, open: u8, close: u8, count: usize) -> Option<usize> {
+    // Not inside a block: the next one that opens after the cursor
+    // (Vim searches forward for the opening bracket, skipping closers).
+    let enclosed = blocks::unmatched(buf, at, open, close, false, 1).is_some();
+    let mut start = None;
+    for _ in 0..count {
+        // fewer blocks than the count: Vim selects nothing
+        at = if enclosed {
+            blocks::unmatched(buf, at, open, close, false, 1)?
+        } else {
+            blocks::unmatched(buf, at, close, open, true, 1)?
+        };
+        start = Some(at);
+    }
+    start
+}
+
+/// The text between a block's brackets.
+struct Inside<'a> {
+    first: Walk<'a>,
+    last: Walk<'a>,
+    /// Only indent stands before the closing bracket.
+    line_start: bool,
+}
+
+impl<'a> Inside<'a> {
+    fn of(buf: &'a Buffer, start: usize, end: usize) -> Self {
         let mut first = Walk::new(buf, start);
         first.incl();
         let mut last = Walk::new(buf, end);
@@ -207,43 +268,49 @@ fn block(
                 break;
             }
         }
-        // A selection that already covers this block's inside grows to
-        // the next block out.
-        if selection.is_some() && first.pos >= low && last.pos <= high && first.pos != last.pos {
-            let mut outer = Walk::new(buf, low);
-            outer.decl();
-            start = blocks::unmatched(buf, outer.pos, open, close, false, 1)?;
-            end = blocks::unmatched(buf, start, open, close, true, 1)?;
-            continue;
+        Self {
+            first,
+            last,
+            line_start,
         }
-        if selection.is_some() {
-            if first.pos > last.pos {
-                // nothing between the brackets: Visual selects nothing
-                return None;
-            }
-            if line_start && !last.at_end() {
-                last.inc();
-            }
-            return Some(Extent {
-                start: first.pos,
-                end: last.pos,
-                kind: Kind::Inclusive,
-            });
+    }
+
+    fn covered_by(&self, low: usize, high: usize) -> bool {
+        self.first.pos >= low && self.last.pos <= high && self.first.pos != self.last.pos
+    }
+
+    /// What Visual mode selects.
+    fn selected(mut self) -> Option<Extent> {
+        if self.first.pos > self.last.pos {
+            // nothing between the brackets: Visual selects nothing
+            return None;
         }
-        let (end, kind) = if line_start {
-            last.incl();
-            (last.pos, Kind::Exclusive)
-        } else if first.pos <= last.pos {
-            (last.pos, Kind::Inclusive)
+        if self.line_start && !self.last.at_end() {
+            self.last.inc();
+        }
+        Some(Extent {
+            start: self.first.pos,
+            end: self.last.pos,
+            kind: Kind::Inclusive,
+        })
+    }
+
+    /// What an operator takes.
+    fn operated(mut self) -> Extent {
+        let (end, kind) = if self.line_start {
+            self.last.incl();
+            (self.last.pos, Kind::Exclusive)
+        } else if self.first.pos <= self.last.pos {
+            (self.last.pos, Kind::Inclusive)
         } else {
             // nothing between the brackets
-            (first.pos, Kind::Exclusive)
+            (self.first.pos, Kind::Exclusive)
         };
-        return Some(Extent {
-            start: first.pos,
+        Extent {
+            start: self.first.pos,
             end,
             kind,
-        });
+        }
     }
 }
 

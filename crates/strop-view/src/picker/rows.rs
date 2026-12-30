@@ -46,63 +46,13 @@ pub(super) fn render_results(
     root: &Path,
     tab_for_path: &impl Fn(&strop_core::workspace::ResourceLocation) -> usize,
 ) {
-    let selected = picker.selected;
     let height = usize::from(area.height);
-    let search = picker.kind == strop_picker::Kind::Search;
+    if teaches(picker) {
+        render_vocabulary(frame, t, area, picker);
+        return;
+    }
     let mut lines: Vec<Line> = Vec::with_capacity(height);
-    let schema = picker.kind.schema();
-    if picker.rows.is_empty() && picker.input.text().is_empty() {
-        if matches!(
-            picker.kind,
-            strop_picker::Kind::Files | strop_picker::Kind::Search
-        ) {
-            // 0051 R02: the empty field teaches the vocabulary, read
-            // from the surface's schema (0109 decision 7)
-            lines.push(quiet(t, schema.examples()));
-            lines.push(quiet(t, schema.bare.describe()));
-            let help = Paragraph::new(lines)
-                .style(Style::default().bg(t.surface))
-                .wrap(Wrap { trim: true });
-            frame.render_widget(help, area);
-            return;
-        } else {
-            lines.push(quiet(
-                t,
-                if picker.streaming {
-                    " loading…"
-                } else if !picker.items.is_empty() {
-                    " preparing results…"
-                } else {
-                    " no entries available"
-                },
-            ));
-        }
-    }
-    if picker.rows.is_empty() && !picker.input.text().is_empty() {
-        // 0050 §8: an empty filtered set is explained, never a blank
-        // card with a nonzero count
-        let noun = match picker.kind {
-            strop_picker::Kind::Search => "matches".to_string(),
-            strop_picker::Kind::Jumps
-            | strop_picker::Kind::Symbols
-            | strop_picker::Kind::WorkspaceSymbols
-            | strop_picker::Kind::Files
-            | strop_picker::Kind::Buffers
-            | strop_picker::Kind::Diagnostics
-            | strop_picker::Kind::Locations
-            | strop_picker::Kind::RemoteHosts
-            | strop_picker::Kind::RemoteAddress
-            | strop_picker::Kind::Actions
-            | strop_picker::Kind::TabSize
-            | strop_picker::Kind::Theme
-            | strop_picker::Kind::Branches => format!("{} match", picker.kind.title().trim()),
-        };
-        lines.push(Line::from(Span::styled(
-            format!(" No {noun} “{}”", picker.input.text()),
-            Style::default().fg(t.secondary),
-        )));
-        lines.push(quiet(t, " edit query"));
-    }
+    lines.extend(empty_lines(t, picker));
     let name_column = if matches!(
         picker.kind,
         strop_picker::Kind::Files | strop_picker::Kind::Buffers
@@ -111,131 +61,232 @@ pub(super) fn render_results(
     } else {
         0
     };
-    let jumps = (picker.kind == strop_picker::Kind::Jumps)
-        .then(|| strop_engine::view::rows::place::JumpColumns::measure(picker, area.width));
+    let results = Results {
+        t,
+        width: area.width,
+        picker,
+        replacer,
+        git_marks,
+        root,
+        tab_for_path,
+        name_column,
+        jumps: (picker.kind == strop_picker::Kind::Jumps)
+            .then(|| strop_engine::view::rows::place::JumpColumns::measure(picker, area.width)),
+    };
     // the lines of the list come from `strop_engine::view::results`, which a click
     // on the list reads too
     for slot in strop_engine::view::results::lines(picker, height) {
         if lines.len() >= height {
             break;
         }
-        let Some(row) = picker.rows.get(slot.row) else {
-            continue;
-        };
-        let active = slot.row == selected;
-        let Some(item) = picker.items.get(row.item) else {
-            continue;
-        };
-        let match_cols = picker.match_columns(row);
-        let grep = match (search, &item.payload) {
-            (true, strop_picker::Payload::Grep { location, .. }) => Some(location),
-            (_, _) => None,
-        };
-        match (slot.part, grep) {
-            (strop_engine::view::results::Part::Header, Some(location)) => {
-                let header = if picker.replacement_visible {
-                    with_header
-                } else {
-                    file_header
-                };
-                lines.push(header(
-                    t,
-                    location,
-                    root,
-                    picker.file_match_count(row.item),
-                    area.width,
-                ));
-            }
-            (strop_engine::view::results::Part::Row, Some(location)) => {
-                let tab = tab_for_path(location);
-                lines.push(search_row(
-                    t,
-                    item,
-                    if picker.replacement_visible {
-                        SearchMode::With(replacer)
-                    } else {
-                        SearchMode::Find
-                    },
-                    picker.is_excluded(row.item),
-                    area.width,
-                    active,
-                    tab,
-                ));
-            }
-            (strop_engine::view::results::Part::Row, None) => lines.push(match picker.kind {
-                strop_picker::Kind::Symbols | strop_picker::Kind::WorkspaceSymbols => {
-                    symbol_row(t, item, match_cols, area.width, active)
-                }
-                strop_picker::Kind::Files | strop_picker::Kind::Buffers => file_row(
-                    t,
-                    PlaceRow::new(
-                        &item.text,
-                        picker.open_row(item),
-                        picker.kind,
-                        picker.input.text().is_empty(),
-                    )
-                    .with_git_mark(
-                        (picker.kind == strop_picker::Kind::Files)
-                            .then(|| git_marks.get(&item.text).copied())
-                            .flatten(),
-                    ),
-                    match_cols,
-                    name_column,
-                    area.width,
-                    active,
-                ),
-                strop_picker::Kind::Diagnostics => {
-                    diagnostic_row(t, item, root, area.width, active)
-                }
-                strop_picker::Kind::Locations => {
-                    location::location_row(t, item, match_cols, root, area.width, active)
-                }
-                strop_picker::Kind::Theme => match &item.payload {
-                    strop_picker::Payload::ThemeChoice(id) => {
-                        theme_row(t, *id, match_cols, area.width, active)
-                    }
-                    strop_picker::Payload::File(_)
-                    | strop_picker::Payload::Buffer(_)
-                    | strop_picker::Payload::Grep { .. }
-                    | strop_picker::Payload::Symbol { .. }
-                    | strop_picker::Payload::Remote { .. }
-                    | strop_picker::Payload::WorkspaceRoot(_)
-                    | strop_picker::Payload::RemoteDirectory(_)
-                    | strop_picker::Payload::RemoteConnect(_)
-                    | strop_picker::Payload::Action(_)
-                    | strop_picker::Payload::Jump { .. }
-                    | strop_picker::Payload::IndentChoice(_)
-                    | strop_picker::Payload::ProjectStatus(_)
-                    | strop_picker::Payload::Branch(_) => {
-                        generic_row(t, item, match_cols, area.width, active)
-                    }
-                },
-                strop_picker::Kind::Jumps => {
-                    let Some((place, slots)) = picker.jump_row(row.item).zip(jumps) else {
-                        debug_assert!(false, "jump without its place");
-                        continue;
-                    };
-                    jump::jump_row(t, place, match_cols, slots, area.width, active)
-                }
-                strop_picker::Kind::Actions => action_row(t, item, match_cols, area.width, active),
-                strop_picker::Kind::RemoteHosts => {
-                    remote_row(t, item, match_cols, area.width, active)
-                }
-                strop_picker::Kind::Search
-                | strop_picker::Kind::RemoteAddress
-                | strop_picker::Kind::TabSize
-                | strop_picker::Kind::Branches => {
-                    generic_row(t, item, match_cols, area.width, active)
-                }
-            }),
-            (strop_engine::view::results::Part::Header, None) => {}
-        }
+        lines.extend(results.line(slot));
     }
     lines.truncate(height);
     frame.render_widget(
         Paragraph::new(lines).style(Style::default().bg(t.surface)),
         area,
     );
+}
+
+/// An untouched Files or Search field: the list shows what to type.
+fn teaches(picker: &strop_picker::Picker) -> bool {
+    picker.rows.is_empty()
+        && picker.input.text().is_empty()
+        && matches!(
+            picker.kind,
+            strop_picker::Kind::Files | strop_picker::Kind::Search
+        )
+}
+
+/// 0051 R02: the empty field teaches the vocabulary, read from the
+/// surface's schema (0109 decision 7).
+fn render_vocabulary(frame: &mut Frame, t: &Tokens, area: Rect, picker: &strop_picker::Picker) {
+    let schema = picker.kind.schema();
+    let lines = vec![
+        quiet(t, schema.examples()),
+        quiet(t, schema.bare.describe()),
+    ];
+    let help = Paragraph::new(lines)
+        .style(Style::default().bg(t.surface))
+        .wrap(Wrap { trim: true });
+    frame.render_widget(help, area);
+}
+
+/// Why the list has no rows.
+fn empty_lines(t: &Tokens, picker: &strop_picker::Picker) -> Vec<Line<'static>> {
+    if !picker.rows.is_empty() {
+        return Vec::new();
+    }
+    if picker.input.text().is_empty() {
+        let why = if picker.streaming {
+            " loading…"
+        } else if !picker.items.is_empty() {
+            " preparing results…"
+        } else {
+            " no entries available"
+        };
+        return vec![quiet(t, why)];
+    }
+    // 0050 §8: an empty filtered set is explained, never a blank card
+    // with a nonzero count
+    let noun = match picker.kind {
+        strop_picker::Kind::Search => "matches".to_string(),
+        strop_picker::Kind::Jumps
+        | strop_picker::Kind::Symbols
+        | strop_picker::Kind::WorkspaceSymbols
+        | strop_picker::Kind::Files
+        | strop_picker::Kind::Buffers
+        | strop_picker::Kind::Diagnostics
+        | strop_picker::Kind::Locations
+        | strop_picker::Kind::RemoteHosts
+        | strop_picker::Kind::RemoteAddress
+        | strop_picker::Kind::Actions
+        | strop_picker::Kind::TabSize
+        | strop_picker::Kind::Theme
+        | strop_picker::Kind::Branches => format!("{} match", picker.kind.title().trim()),
+    };
+    vec![
+        Line::from(Span::styled(
+            format!(" No {noun} “{}”", picker.input.text()),
+            Style::default().fg(t.secondary),
+        )),
+        quiet(t, " edit query"),
+    ]
+}
+
+/// What each line of one result list is composed from.
+struct Results<'a, F: Fn(&strop_core::workspace::ResourceLocation) -> usize> {
+    t: &'a Tokens,
+    width: u16,
+    picker: &'a strop_picker::Picker,
+    replacer: Option<&'a strop_picker::Replacer>,
+    git_marks: &'a HashMap<String, char>,
+    root: &'a Path,
+    tab_for_path: &'a F,
+    name_column: usize,
+    jumps: Option<strop_engine::view::rows::place::JumpColumns>,
+}
+
+impl<F: Fn(&strop_core::workspace::ResourceLocation) -> usize> Results<'_, F> {
+    fn line(&self, slot: strop_engine::view::results::Line) -> Option<Line<'static>> {
+        use strop_engine::view::results::Part;
+        let picker = self.picker;
+        let row = picker.rows.get(slot.row)?;
+        let item = picker.items.get(row.item)?;
+        let grep = match (picker.kind == strop_picker::Kind::Search, &item.payload) {
+            (true, strop_picker::Payload::Grep { location, .. }) => Some(location),
+            (_, _) => None,
+        };
+        let active = slot.row == picker.selected;
+        match (slot.part, grep) {
+            (Part::Header, Some(location)) => {
+                let header = if picker.replacement_visible {
+                    with_header
+                } else {
+                    file_header
+                };
+                Some(header(
+                    self.t,
+                    location,
+                    self.root,
+                    picker.file_match_count(row.item),
+                    self.width,
+                ))
+            }
+            (Part::Row, Some(location)) => Some(search_row(
+                self.t,
+                item,
+                if picker.replacement_visible {
+                    SearchMode::With(self.replacer)
+                } else {
+                    SearchMode::Find
+                },
+                picker.is_excluded(row.item),
+                self.width,
+                active,
+                (self.tab_for_path)(location),
+            )),
+            (Part::Row, None) => self.row(row, item, active),
+            (Part::Header, None) => None,
+        }
+    }
+
+    /// A row of any list but Search's hits, by the list's kind.
+    fn row(
+        &self,
+        row: &strop_picker::Row,
+        item: &strop_picker::Item,
+        active: bool,
+    ) -> Option<Line<'static>> {
+        let (t, picker, width) = (self.t, self.picker, self.width);
+        let match_cols = picker.match_columns(row);
+        Some(match picker.kind {
+            strop_picker::Kind::Symbols | strop_picker::Kind::WorkspaceSymbols => {
+                symbol_row(t, item, match_cols, width, active)
+            }
+            strop_picker::Kind::Files | strop_picker::Kind::Buffers => file_row(
+                t,
+                self.place(item),
+                match_cols,
+                self.name_column,
+                width,
+                active,
+            ),
+            strop_picker::Kind::Diagnostics => diagnostic_row(t, item, self.root, width, active),
+            strop_picker::Kind::Locations => {
+                location::location_row(t, item, match_cols, self.root, width, active)
+            }
+            strop_picker::Kind::Theme => match &item.payload {
+                strop_picker::Payload::ThemeChoice(id) => {
+                    theme_row(t, *id, match_cols, width, active)
+                }
+                strop_picker::Payload::File(_)
+                | strop_picker::Payload::Buffer(_)
+                | strop_picker::Payload::Grep { .. }
+                | strop_picker::Payload::Symbol { .. }
+                | strop_picker::Payload::Remote { .. }
+                | strop_picker::Payload::WorkspaceRoot(_)
+                | strop_picker::Payload::RemoteDirectory(_)
+                | strop_picker::Payload::RemoteConnect(_)
+                | strop_picker::Payload::Action(_)
+                | strop_picker::Payload::Jump { .. }
+                | strop_picker::Payload::IndentChoice(_)
+                | strop_picker::Payload::ProjectStatus(_)
+                | strop_picker::Payload::Branch(_) => {
+                    generic_row(t, item, match_cols, width, active)
+                }
+            },
+            strop_picker::Kind::Jumps => {
+                let Some((place, slots)) = picker.jump_row(row.item).zip(self.jumps) else {
+                    debug_assert!(false, "jump without its place");
+                    return None;
+                };
+                jump::jump_row(t, place, match_cols, slots, width, active)
+            }
+            strop_picker::Kind::Actions => action_row(t, item, match_cols, width, active),
+            strop_picker::Kind::RemoteHosts => remote_row(t, item, match_cols, width, active),
+            strop_picker::Kind::Search
+            | strop_picker::Kind::RemoteAddress
+            | strop_picker::Kind::TabSize
+            | strop_picker::Kind::Branches => generic_row(t, item, match_cols, width, active),
+        })
+    }
+
+    /// A Files or Buffers row's facts.
+    fn place<'i>(&'i self, item: &'i strop_picker::Item) -> PlaceRow<'i> {
+        let picker = self.picker;
+        PlaceRow::new(
+            &item.text,
+            picker.open_row(item),
+            picker.kind,
+            picker.input.text().is_empty(),
+        )
+        .with_git_mark(
+            (picker.kind == strop_picker::Kind::Files)
+                .then(|| self.git_marks.get(&item.text).copied())
+                .flatten(),
+        )
+    }
 }
 
 fn quiet(t: &Tokens, text: impl Into<std::borrow::Cow<'static, str>>) -> Line<'static> {
