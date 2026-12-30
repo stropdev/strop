@@ -398,30 +398,7 @@ impl SubscriptionState {
             return;
         }
         if event.mask & libc::IN_IGNORED != 0 {
-            let was_retired = self.retired.remove(&event.wd);
-            if was_retired && (self.tree.contains_key(&event.wd) || self.guard_wd == Some(event.wd))
-            {
-                // Descriptor reused before the retirement notice arrived;
-                // the reuse already latched the rescan obligation.
-                return;
-            }
-            if let Some(dir) = self.tree.remove(&event.wd) {
-                self.dirs.remove(&dir);
-            }
-            if self.root_wd == Some(event.wd) {
-                self.root_wd = None;
-                if !was_retired {
-                    self.push_hint(Vec::new(), NotifyKind::Removed, config);
-                    self.rescan = true;
-                }
-            }
-            if self.guard_wd == Some(event.wd) {
-                self.guard_wd = None;
-                if !was_retired {
-                    self.push_hint(Vec::new(), NotifyKind::Ambiguous, config);
-                    self.rescan = true;
-                }
-            }
+            self.on_ignored(event.wd, config);
             return;
         }
         if event.mask & libc::IN_MOVE_SELF != 0 {
@@ -436,65 +413,109 @@ impl SubscriptionState {
             return; // retired or never ours: late events die here
         };
         if event.name.is_empty() {
-            if event.mask & libc::IN_DELETE_SELF != 0 {
-                let rel = self.relative(&dir);
-                self.push_hint(rel, NotifyKind::Removed, config);
-                if self.root_wd == Some(event.wd) {
-                    self.rescan = true;
-                }
-            } else if event.mask & (libc::IN_ATTRIB | libc::IN_MODIFY) != 0 {
-                let rel = self.relative(&dir);
-                self.push_hint(rel, NotifyKind::Modified, config);
-            }
+            self.classify_directory(&event, &dir, config);
             return;
         }
         let full = dir.join(OsStr::from_bytes(&event.name));
         let is_dir = event.mask & libc::IN_ISDIR != 0;
-        if event.mask & libc::IN_MOVED_FROM != 0 {
+        let kind = if event.mask & libc::IN_MOVED_FROM != 0 {
             if pairs.contains(&event.cookie) {
                 pending_pairs.insert(event.cookie, full);
-            } else {
-                // Left the scope (or a split pair): reconcile by
-                // observation, never a guessed destination.
-                let rel = self.relative(&full);
-                self.push_hint(rel, NotifyKind::Ambiguous, config);
-                if is_dir {
-                    self.teardown_subtree(&full);
-                    self.rescan = true;
-                }
+                return;
             }
+            // Left the scope (or a split pair): reconcile by
+            // observation, never a guessed destination.
+            NotifyKind::Ambiguous
         } else if event.mask & libc::IN_MOVED_TO != 0 {
             if let Some(old) = pending_pairs.remove(&event.cookie) {
-                let rel_old = self.relative(&old);
-                let rel_new = self.relative(&full);
-                self.push_hint(rel_old, NotifyKind::Renamed, config);
-                self.push_hint(rel_new, NotifyKind::Renamed, config);
-                if is_dir && self.recursive {
-                    // Watches follow the inode; re-key bookkeeping, or
-                    // register fresh where coverage had excluded it.
-                    if self.rekey_subtree(&old, &full, rekeyed) == 0 {
-                        self.register_dynamic(full, config);
-                    }
-                }
-            } else {
-                let rel = self.relative(&full);
-                self.push_hint(rel, NotifyKind::Created, config);
-                if is_dir && self.recursive {
-                    self.register_dynamic(full, config);
-                }
+                self.on_renamed(&old, full, is_dir, rekeyed, config);
+                return;
             }
+            NotifyKind::Created
         } else if event.mask & libc::IN_CREATE != 0 {
-            let rel = self.relative(&full);
-            self.push_hint(rel, NotifyKind::Created, config);
-            if is_dir && self.recursive {
-                self.register_dynamic(full, config);
-            }
+            NotifyKind::Created
         } else if event.mask & libc::IN_DELETE != 0 {
-            let rel = self.relative(&full);
-            self.push_hint(rel, NotifyKind::Removed, config);
+            NotifyKind::Removed
         } else if event.mask & (libc::IN_MODIFY | libc::IN_CLOSE_WRITE | libc::IN_ATTRIB) != 0 {
-            let rel = self.relative(&full);
+            NotifyKind::Modified
+        } else {
+            return;
+        };
+        let rel = self.relative(&full);
+        self.push_hint(rel, kind, config);
+        match kind {
+            NotifyKind::Ambiguous if is_dir => {
+                self.teardown_subtree(&full);
+                self.rescan = true;
+            }
+            NotifyKind::Created if is_dir && self.recursive => self.register_dynamic(full, config),
+            _ => {}
+        }
+    }
+
+    /// The kernel dropped a watch: ours by retirement, or because its directory went.
+    fn on_ignored(&mut self, wd: i32, config: &NotifyConfig) {
+        let was_retired = self.retired.remove(&wd);
+        if was_retired && (self.tree.contains_key(&wd) || self.guard_wd == Some(wd)) {
+            // Descriptor reused before the retirement notice arrived;
+            // the reuse already latched the rescan obligation.
+            return;
+        }
+        if let Some(dir) = self.tree.remove(&wd) {
+            self.dirs.remove(&dir);
+        }
+        if self.root_wd == Some(wd) {
+            self.root_wd = None;
+            if !was_retired {
+                self.push_hint(Vec::new(), NotifyKind::Removed, config);
+                self.rescan = true;
+            }
+        }
+        if self.guard_wd == Some(wd) {
+            self.guard_wd = None;
+            if !was_retired {
+                self.push_hint(Vec::new(), NotifyKind::Ambiguous, config);
+                self.rescan = true;
+            }
+        }
+    }
+
+    /// A watched directory reports on itself.
+    fn classify_directory(
+        &mut self,
+        event: &super::sys::RawEvent,
+        dir: &Path,
+        config: &NotifyConfig,
+    ) {
+        if event.mask & libc::IN_DELETE_SELF != 0 {
+            let rel = self.relative(dir);
+            self.push_hint(rel, NotifyKind::Removed, config);
+            if self.root_wd == Some(event.wd) {
+                self.rescan = true;
+            }
+        } else if event.mask & (libc::IN_ATTRIB | libc::IN_MODIFY) != 0 {
+            let rel = self.relative(dir);
             self.push_hint(rel, NotifyKind::Modified, config);
+        }
+    }
+
+    /// Both halves of a rename arrived in one batch.
+    fn on_renamed(
+        &mut self,
+        old: &Path,
+        new: PathBuf,
+        is_dir: bool,
+        rekeyed: &mut HashSet<i32>,
+        config: &NotifyConfig,
+    ) {
+        let rel_old = self.relative(old);
+        let rel_new = self.relative(&new);
+        self.push_hint(rel_old, NotifyKind::Renamed, config);
+        self.push_hint(rel_new, NotifyKind::Renamed, config);
+        // Watches follow the inode; re-key bookkeeping, or
+        // register fresh where coverage had excluded it.
+        if is_dir && self.recursive && self.rekey_subtree(old, &new, rekeyed) == 0 {
+            self.register_dynamic(new, config);
         }
     }
 

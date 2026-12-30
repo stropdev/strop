@@ -9,7 +9,7 @@ use std::ffi::OsString;
 use std::io::{self, Read, Write};
 use std::path::PathBuf;
 use std::process::{Command, ExitStatus, Stdio};
-use std::sync::mpsc::{channel, RecvTimeoutError};
+use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::time::Duration;
 use strop_core::worker::{self, CancelReason, CancelToken, Failure, FailureKind, Outcome};
 use tauten::cap::MonotonicClock;
@@ -191,6 +191,117 @@ fn reader(
     })
 }
 
+/// The workers on a child's pipes, which stop when these handles go.
+struct Streams {
+    _stdout: worker::CancelHandle,
+    _stderr: worker::CancelHandle,
+    _stdin: Option<worker::CancelHandle>,
+}
+
+impl Streams {
+    /// Read both outputs and write `input`, each on its own worker reporting to `tx`.
+    fn attach(
+        process: &mut OwnedProcess,
+        limit: usize,
+        input: Option<Vec<u8>>,
+        tx: Sender<IoDone>,
+    ) -> Result<Self, Failure> {
+        let missing =
+            |stream: &str| Failure::new(FailureKind::Protocol, format!("missing process {stream}"));
+        let stdout = process.take_stdout().ok_or_else(|| missing("stdout"))?;
+        let stderr = process.take_stderr().ok_or_else(|| missing("stderr"))?;
+        let report = |done: fn(Outcome<Vec<u8>>) -> IoDone| {
+            let tx = tx.clone();
+            move |outcome| {
+                strop_core::shutdown::send_or_shutdown(&tx, done(outcome));
+            }
+        };
+        let _stdout = reader(stdout, limit, report(IoDone::Stdout));
+        let _stderr = reader(stderr, limit, report(IoDone::Stderr));
+        let _stdin = match input {
+            Some(text) => {
+                let stdin = process.take_stdin().ok_or_else(|| missing("stdin"))?;
+                Some(writer(stdin, text, move |outcome| {
+                    strop_core::shutdown::send_or_shutdown(&tx, IoDone::Input(outcome));
+                }))
+            }
+            None => {
+                strop_core::shutdown::send_or_shutdown(&tx, IoDone::Input(Outcome::Success(())));
+                None
+            }
+        };
+        Ok(Self {
+            _stdout,
+            _stderr,
+            _stdin,
+        })
+    }
+}
+
+fn writer(
+    mut stdin: impl Write + Send + 'static,
+    text: Vec<u8>,
+    emit: impl FnOnce(Outcome<()>) + Send + 'static,
+) -> worker::CancelHandle {
+    crate::worker::spawn("process-write", emit, move |_| {
+        match stdin.write_all(&text) {
+            Ok(()) => Outcome::Success(()),
+            // Early consumers are judged by the child exit status.
+            Err(error) if error.kind() == io::ErrorKind::BrokenPipe => Outcome::Success(()),
+            Err(error) => Outcome::failed(FailureKind::Io, format!("stdin write failed: {error}")),
+        }
+    })
+}
+
+/// Collect the streams until the child has exited and they have all ended, killing its group
+/// once it exits, fails, expires or is cancelled. An error ends the wait with streams unread.
+fn supervise(
+    process: &mut OwnedProcess,
+    streams: &Receiver<IoDone>,
+    drain: &mut Drain,
+    expired: impl Fn() -> bool,
+    token: &CancelToken,
+) -> Result<(), Failure> {
+    let mut exited = false;
+    let mut signalled = false;
+    loop {
+        exited = exited || process.has_exited()?;
+        if expired() {
+            drain
+                .failure
+                .get_or_insert_with(|| Failure::new(FailureKind::Wait, "process timed out"));
+        }
+        // A finished leader must not leave background children holding the
+        // readers forever. Its zombie still reserves the PGID here.
+        if !signalled && (exited || drain.failure.is_some() || token.is_cancelled()) {
+            process.terminate()?;
+            signalled = true;
+        }
+        if exited && drain.settled() {
+            return Ok(());
+        }
+        match streams.recv_timeout(POLL) {
+            Ok(event) => drain.step(event),
+            Err(RecvTimeoutError::Timeout) => {}
+            // Pipes can close before the process exits. Avoid spinning
+            // on a disconnected receiver; this wait is supervisor-only.
+            // Keep cancellation capability until exit is observed, not
+            // until std::wait reaps it.
+            Err(RecvTimeoutError::Disconnected) if drain.settled() => {
+                if !process.has_exited()? {
+                    std::thread::park_timeout(POLL);
+                }
+            }
+            Err(RecvTimeoutError::Disconnected) => {
+                return Err(Failure::new(
+                    FailureKind::Disconnected,
+                    "process streams disconnected",
+                ))
+            }
+        }
+    }
+}
+
 /// Run `request` to the end of its output under `token`: stdin written and closed, each pipe
 /// kept to `limit` bytes (past it the run fails with the head kept), the child in a private
 /// process group that cancellation kills, and no thread joined on the way out. Streams drain
@@ -212,130 +323,29 @@ pub fn run_bounded(
         })
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    let without_output = |failure| Outcome::Failed {
+        failure,
+        partial: None,
+    };
     let mut process = match OwnedProcess::spawn(&mut command, token) {
         Ok(process) => process,
-        Err(failure) => {
-            return Outcome::Failed {
-                failure,
-                partial: None,
-            }
-        }
+        Err(failure) => return without_output(failure),
     };
     if token.is_cancelled() {
-        if let Err(failure) = process.terminate() {
-            return Outcome::Failed {
-                failure,
-                partial: None,
-            };
-        }
-        return Outcome::Cancelled(CancelReason::OwnerClosed);
-    }
-    let Some(stdout) = process.take_stdout() else {
-        return Outcome::failed(FailureKind::Protocol, "missing process stdout");
-    };
-    let Some(stderr) = process.take_stderr() else {
-        return Outcome::failed(FailureKind::Protocol, "missing process stderr");
-    };
-    let (tx, rx) = channel();
-    let out = reader(stdout, limit, {
-        let tx = tx.clone();
-        move |r| {
-            strop_core::shutdown::send_or_shutdown(&tx, IoDone::Stdout(r));
-        }
-    });
-    let err = reader(stderr, limit, {
-        let tx = tx.clone();
-        move |r| {
-            strop_core::shutdown::send_or_shutdown(&tx, IoDone::Stderr(r));
-        }
-    });
-    let writer = if let Some(text) = input {
-        let Some(mut stdin) = process.take_stdin() else {
-            return Outcome::failed(FailureKind::Protocol, "missing process stdin");
+        return match process.terminate() {
+            Ok(()) => Outcome::Cancelled(CancelReason::OwnerClosed),
+            Err(failure) => without_output(failure),
         };
-        Some(crate::worker::spawn(
-            "process-write",
-            {
-                let tx = tx.clone();
-                move |r| {
-                    strop_core::shutdown::send_or_shutdown(&tx, IoDone::Input(r));
-                }
-            },
-            move |_| {
-                match stdin.write_all(&text) {
-                    Ok(()) => Outcome::Success(()),
-                    // Early consumers are judged by the child exit status.
-                    Err(error) if error.kind() == io::ErrorKind::BrokenPipe => Outcome::Success(()),
-                    Err(error) => {
-                        Outcome::failed(FailureKind::Io, format!("stdin write failed: {error}"))
-                    }
-                }
-            },
-        ))
-    } else {
-        strop_core::shutdown::send_or_shutdown(&tx, IoDone::Input(Outcome::Success(())));
-        None
+    }
+    let (tx, rx) = channel();
+    let _streams = match Streams::attach(&mut process, limit, input, tx) {
+        Ok(streams) => streams,
+        Err(failure) => return without_output(failure),
     };
-    drop(tx);
-    let _streams = (out, err, writer);
     let mut drain = Drain::default();
-    let mut exited = false;
-    let mut signalled = false;
-    loop {
-        if !exited {
-            match process.has_exited() {
-                Ok(value) => exited = value,
-                Err(failure) => {
-                    drain.failure.get_or_insert(failure);
-                    break;
-                }
-            }
-        }
-        if deadline.is_some_and(|d| clock.now() >= d) {
-            drain
-                .failure
-                .get_or_insert_with(|| Failure::new(FailureKind::Wait, "process timed out"));
-        }
-        // A finished leader must not leave background children holding the
-        // readers forever. Its zombie still reserves the PGID here.
-        if !signalled && (exited || drain.failure.is_some() || token.is_cancelled()) {
-            if let Err(failure) = process.terminate() {
-                drain.failure.get_or_insert(failure);
-                break;
-            }
-            signalled = true;
-        }
-        if exited && drain.settled() {
-            break;
-        }
-        match rx.recv_timeout(POLL) {
-            Ok(event) => drain.step(event),
-            Err(RecvTimeoutError::Timeout) => {}
-            Err(RecvTimeoutError::Disconnected) if drain.settled() => {
-                // Pipes can close before the process exits. Avoid spinning
-                // on a disconnected receiver; this wait is supervisor-only.
-                if !exited {
-                    match process.has_exited() {
-                        Ok(true) => exited = true,
-                        Ok(false) => {
-                            // Keep cancellation capability until exit is
-                            // observed, not until std::wait reaps it.
-                            std::thread::park_timeout(POLL);
-                            continue;
-                        }
-                        Err(failure) => {
-                            drain.failure.get_or_insert(failure);
-                        }
-                    }
-                }
-            }
-            Err(RecvTimeoutError::Disconnected) => {
-                drain.failure.get_or_insert_with(|| {
-                    Failure::new(FailureKind::Disconnected, "process streams disconnected")
-                });
-                break;
-            }
-        }
+    let expired = || deadline.is_some_and(|deadline| clock.now() >= deadline);
+    if let Err(failure) = supervise(&mut process, &rx, &mut drain, expired, token) {
+        drain.failure.get_or_insert(failure);
     }
     if let Err(failure) = process.terminate() {
         drain.failure.get_or_insert(failure);
