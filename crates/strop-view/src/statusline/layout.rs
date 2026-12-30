@@ -284,10 +284,9 @@ impl Modeline<'_> {
         let mut set = |part: Part, size: Size| put(&mut sizes, part, size);
         set(Part::Chip, Size::fixed(0, chip::WIDTH));
         set(Part::Rec, Size::fixed(identity_gap, width(&self.rec)));
-        let branch = width(&self.git_context);
+        let branch = width(self.git.label());
         if branch > 0 {
-            let marks =
-                usize::from(self.worktree_dirty).saturating_add(usize::from(self.staged_mark));
+            let marks = self.git.mark_cells();
             set(
                 Part::Git,
                 Size::elastic(

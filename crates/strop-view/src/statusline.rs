@@ -247,17 +247,16 @@ impl<'s> Modeline<'s> {
             row.push(self.rec.as_str(), Style::default().fg(t.error));
         }
         if let Some(cells) = grants.get(Part::Git) {
-            let marks =
-                usize::from(self.worktree_dirty).saturating_add(usize::from(self.staged_mark));
+            let marks = self.git.mark_cells();
             row.group();
             row.push(
-                clip_end(&self.git_context, cells.saturating_sub(marks)),
+                clip_end(self.git.label(), cells.saturating_sub(marks)),
                 muted,
             );
-            if self.worktree_dirty {
+            if self.git.worktree_dirty() {
                 row.push("*", muted);
             }
-            if self.staged_mark {
+            if self.git.staged() {
                 row.push("+", muted);
             }
         }
