@@ -354,114 +354,181 @@ pub(crate) fn plan(
             .binary_search_by_key(&at, |context| context.cursor.get())
             .ok()
             .map(|index| contexts[index]);
-        let code = context.is_some_and(|context| context.code);
-        let opener = context.and_then(|context| context.opener);
-        let mut base = leading(buffer, at);
-        let mut start = at;
-        let mut end = at;
-        let mut text = String::new();
-        let landing;
-        match request.trigger {
-            Trigger::Closer(close) => {
-                if code && whitespace(buffer, line_start, at) == at {
-                    if let Some(open) = opener.filter(|open| open.kind == close) {
-                        base = leading(buffer, open.position.get());
-                        start = line_start;
-                        text.push_str(&base);
-                    }
-                }
-                text.push(close.closing_character());
-                landing = text.len();
-            }
-            Trigger::Label => {
-                if code && request.electric_labels {
-                    if let (Some(open), Some(label)) = (
-                        opener.filter(|open| open.kind == DelimiterKind::Brace),
-                        electric_label(buffer, line_start, at),
-                    ) {
-                        match label {
-                            ElectricLabel::Named => {}
-                            ElectricLabel::Scope => {
-                                text.push_str(&scope_indent(
-                                    buffer,
-                                    line_start,
-                                    open,
-                                    &request.unit,
-                                ));
-                            }
-                            ElectricLabel::Access | ElectricLabel::Switch => {
-                                base = leading(buffer, open.position.get());
-                                text.push_str(&base);
-                                text.push_str(&request.unit);
-                            }
-                        }
-                        let word_start = whitespace(buffer, line_start, at);
-                        for chunk in buffer.text().byte_slice(word_start..at).chunks() {
-                            text.push_str(chunk);
-                        }
-                        start = line_start;
-                        end = at;
-                    }
-                }
-                text.push(':');
-                landing = text.len();
-            }
-            Trigger::Above => {
-                start = line_start;
-                end = start;
-                base = leading(buffer, line_end);
-                text.push_str(&base);
-                landing = text.len();
-                text.push_str(&request.newline);
-            }
-            Trigger::Enter | Trigger::Below => {
-                let mut trimmed = at;
-                while trimmed > line_start
-                    && matches!(buffer.byte_at(trimmed - 1), Some(b' ' | b'\t'))
-                {
-                    trimmed -= 1;
-                }
-                let last = trimmed.checked_sub(1).filter(|&byte| byte >= line_start);
-                let open = opener.filter(|open| Some(open.position.get()) == last);
-                let colon = match request.colons {
-                    strop_syntax::ColonPolicy::None => false,
-                    strop_syntax::ColonPolicy::Statement => {
-                        opener.is_none() && last.is_some_and(|at| buffer.byte_at(at) == Some(b':'))
-                    }
-                    strop_syntax::ColonPolicy::Label => {
-                        last.is_some_and(|at| buffer.byte_at(at) == Some(b':'))
-                    }
-                };
-                let deepen = code && (open.is_some() || colon);
-                text.push_str(&request.newline);
-                text.push_str(&base);
-                if deepen {
-                    text.push_str(&request.unit);
-                }
-                landing = text.len();
-                if deepen && request.trigger == Trigger::Enter {
-                    let after = whitespace(buffer, at, line_end);
-                    if open.is_some_and(|open| {
-                        buffer
-                            .byte_at(after)
-                            .is_some_and(|close| open.kind.closes(char::from(close)))
-                    }) {
-                        end = after;
-                        text.push_str(&request.newline);
-                        text.push_str(&base);
-                    }
-                }
-            }
-        }
+        let site = Site {
+            buffer,
+            request,
+            line_start,
+            line_end,
+            at,
+            code: context.is_some_and(|context| context.code),
+            opener: context.and_then(|context| context.opener),
+        };
+        let splice = match request.trigger {
+            Trigger::Closer(close) => site.closer(close),
+            Trigger::Label => site.label(),
+            Trigger::Above => site.above(),
+            Trigger::Enter | Trigger::Below => site.open_line(),
+        };
         result.push(Edit {
             cursor: ByteOffset::new(cursor),
-            start: ByteOffset::new(start),
-            end: ByteOffset::new(end),
-            text,
-            landing,
+            start: ByteOffset::new(splice.start),
+            end: ByteOffset::new(splice.end),
+            text: splice.text,
+            landing: splice.landing,
         });
     }
     result
+}
+
+/// What one cursor's trigger replaces, and where the caret then sits.
+struct Splice {
+    start: usize,
+    end: usize,
+    text: String,
+    landing: usize,
+}
+
+/// One cursor's insertion point and what syntax says about it.
+struct Site<'a> {
+    buffer: &'a Buffer,
+    request: &'a Request,
+    line_start: usize,
+    line_end: usize,
+    at: usize,
+    code: bool,
+    opener: Option<OpeningDelimiter>,
+}
+
+impl Site<'_> {
+    /// A closing delimiter typed first on its line aligns with its opener.
+    fn closer(&self, close: DelimiterKind) -> Splice {
+        let mut start = self.at;
+        let mut text = String::new();
+        if self.code && whitespace(self.buffer, self.line_start, self.at) == self.at {
+            if let Some(open) = self.opener.filter(|open| open.kind == close) {
+                text.push_str(&leading(self.buffer, open.position.get()));
+                start = self.line_start;
+            }
+        }
+        text.push(close.closing_character());
+        let landing = text.len();
+        Splice {
+            start,
+            end: self.at,
+            text,
+            landing,
+        }
+    }
+
+    /// The `:` of a label, realigning the label it completes.
+    fn label(&self) -> Splice {
+        let mut start = self.at;
+        let mut text = String::new();
+        if let Some(indent) = self.label_indent() {
+            text = indent;
+            let word_start = whitespace(self.buffer, self.line_start, self.at);
+            for chunk in self.buffer.text().byte_slice(word_start..self.at).chunks() {
+                text.push_str(chunk);
+            }
+            start = self.line_start;
+        }
+        text.push(':');
+        let landing = text.len();
+        Splice {
+            start,
+            end: self.at,
+            text,
+            landing,
+        }
+    }
+
+    /// The indent an electric label moves to; `None` leaves it where it is.
+    fn label_indent(&self) -> Option<String> {
+        if !self.code || !self.request.electric_labels {
+            return None;
+        }
+        let open = self
+            .opener
+            .filter(|open| open.kind == DelimiterKind::Brace)?;
+        Some(
+            match electric_label(self.buffer, self.line_start, self.at)? {
+                ElectricLabel::Named => String::new(),
+                ElectricLabel::Scope => {
+                    scope_indent(self.buffer, self.line_start, open, &self.request.unit)
+                }
+                ElectricLabel::Access | ElectricLabel::Switch => {
+                    let mut indent = leading(self.buffer, open.position.get());
+                    indent.push_str(&self.request.unit);
+                    indent
+                }
+            },
+        )
+    }
+
+    fn above(&self) -> Splice {
+        let mut text = leading(self.buffer, self.line_end);
+        let landing = text.len();
+        text.push_str(&self.request.newline);
+        Splice {
+            start: self.line_start,
+            end: self.line_start,
+            text,
+            landing,
+        }
+    }
+
+    /// Enter or `o`: a new line, one unit deeper after an opener or a
+    /// block colon.
+    fn open_line(&self) -> Splice {
+        let base = leading(self.buffer, self.at);
+        let mut trimmed = self.at;
+        while trimmed > self.line_start
+            && matches!(self.buffer.byte_at(trimmed - 1), Some(b' ' | b'\t'))
+        {
+            trimmed -= 1;
+        }
+        let last = trimmed
+            .checked_sub(1)
+            .filter(|&byte| byte >= self.line_start);
+        let open = self.opener.filter(|open| Some(open.position.get()) == last);
+        let deepen = self.code && (open.is_some() || self.opens_colon_block(last));
+        let mut text = self.request.newline.clone();
+        text.push_str(&base);
+        if deepen {
+            text.push_str(&self.request.unit);
+        }
+        let landing = text.len();
+        let mut end = self.at;
+        if deepen && self.request.trigger == Trigger::Enter {
+            let after = whitespace(self.buffer, self.at, self.line_end);
+            let closes = open.is_some_and(|open| {
+                self.buffer
+                    .byte_at(after)
+                    .is_some_and(|close| open.kind.closes(char::from(close)))
+            });
+            if closes {
+                end = after;
+                text.push_str(&self.request.newline);
+                text.push_str(&base);
+            }
+        }
+        Splice {
+            start: self.at,
+            end,
+            text,
+            landing,
+        }
+    }
+
+    /// Whether the byte at `last` is a colon the language indents after.
+    fn opens_colon_block(&self, last: Option<usize>) -> bool {
+        let colon = || last.is_some_and(|at| self.buffer.byte_at(at) == Some(b':'));
+        match self.request.colons {
+            strop_syntax::ColonPolicy::None => false,
+            strop_syntax::ColonPolicy::Statement => self.opener.is_none() && colon(),
+            strop_syntax::ColonPolicy::Label => colon(),
+        }
+    }
 }
 
 fn request_for(document: &super::document::Document, trigger: Trigger) -> Request {
