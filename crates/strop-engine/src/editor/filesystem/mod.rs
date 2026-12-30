@@ -421,164 +421,8 @@ impl Editor {
 
     pub(crate) fn handle_filesystem(&mut self, event: FsEvent) {
         match event {
-            FsEvent::Prepared(completion) => {
-                let Completion { ticket, outcome } = *completion;
-                if !self.end_engine_ticket(ticket.request, &outcome) {
-                    return;
-                }
-                if self.files.filesystem.preparing.as_ref() != Some(&ticket) {
-                    return;
-                }
-                self.files.filesystem.preparing = None;
-                match outcome {
-                    Outcome::Success(PreparedFilesystem {
-                        batch,
-                        draft_targets,
-                    }) => {
-                        if self.world.docs.is_empty()
-                            || self.current() != ticket.key.origin
-                            || self.world.focus_epoch != ticket.key.focus
-                            || self.buf().revision() != ticket.key.revision
-                        {
-                            // A dropped review must never be silent: the
-                            // user asked for this operation and gets no
-                            // other signal.
-                            self.world.message =
-                                "the folder changed while preparing; :w again".into();
-                            return;
-                        }
-                        if let Some(stamp) = &ticket.key.draft {
-                            if !self.filename_draft_fresh(
-                                ticket.key.origin,
-                                ticket.key.revision,
-                                stamp,
-                            ) {
-                                return;
-                            }
-                            if let Some(draft) = self
-                                .world
-                                .docs
-                                .get_mut(ticket.key.origin)
-                                .and_then(|doc| doc.directory_metadata_mut())
-                                .and_then(|source| source.draft.as_mut())
-                            {
-                                draft.targets = draft_targets.into_iter().collect();
-                            }
-                        }
-                        if batch.steps.is_empty() && batch.refused.is_empty() {
-                            self.world.message = "no changes to write".into();
-                            return;
-                        }
-                        self.retire_text_review_for_filesystem();
-                        let root = ticket.key.draft.as_ref().map(|stamp| stamp.root.clone());
-                        let label = root
-                            .as_ref()
-                            .map_or_else(|| "changes".into(), |root| self.folder_label(root));
-                        let (text, rows) = render::proposal(&label, root.as_ref(), &batch);
-                        let mut buffer = strop_core::Buffer::from_text(&text);
-                        buffer.name = Some(format!("changes in {label}"));
-                        let Some(report) = self.open_temporary_output(buffer) else {
-                            return; // message set; the batch stays unapplied
-                        };
-                        self.set_filesystem_review_rows(report, rows);
-                        let count = batch.steps.len();
-                        self.files.filesystem.pending = Some(Proposal {
-                            ticket,
-                            batch,
-                            report,
-                            view_revision: self.doc(report).buf().revision(),
-                        });
-                        self.world.message = format!("{} — y applies, q cancels", changes(count));
-                    }
-                    Outcome::Failed { failure, .. } => self.world.message = failure.message,
-                    Outcome::Cancelled(_) => self.world.message = "nothing changed".into(),
-                }
-            }
-            FsEvent::Applied(completion) => {
-                let Completion { ticket, outcome } = *completion;
-                if !self.end_engine_ticket(ticket.request, &outcome) {
-                    return;
-                }
-                if self.files.filesystem.running != Some(ticket.request) {
-                    return;
-                }
-                let Some(index) = self
-                    .files
-                    .filesystem
-                    .history
-                    .iter()
-                    .position(|attempt| attempt.ticket == ticket)
-                else {
-                    return;
-                };
-                self.files.filesystem.history[index].warning = match &outcome {
-                    Outcome::Failed {
-                        failure,
-                        partial: Some(_),
-                    } => Some(failure.message.clone()),
-                    _ => None,
-                };
-                let receipts = match outcome {
-                    Outcome::Success(receipts)
-                    | Outcome::Failed {
-                        partial: Some(receipts),
-                        ..
-                    } if receipts.len()
-                        == self.files.filesystem.history[index].batch.steps.len()
-                        && receipts.iter().enumerate().all(|(step, receipt)| {
-                            receipt.step == step
-                                && receipt.operation
-                                    == self.files.filesystem.history[index].batch.steps[step]
-                        }) =>
-                    {
-                        receipts
-                    }
-                    other => {
-                        let detail = match other {
-                            Outcome::Failed { failure, .. } => failure.message,
-                            _ => "filesystem worker ended without its mutation receipt".into(),
-                        };
-                        self.files.filesystem.history[index]
-                            .batch
-                            .steps
-                            .iter()
-                            .enumerate()
-                            .map(|(step, operation)| StepReceipt {
-                                step,
-                                operation: operation.clone(),
-                                outcome: StepOutcome::Unconfirmed {
-                                    detail: detail.clone(),
-                                    observed_destination: None,
-                                    recovery: None,
-                                    publication: None,
-                                },
-                            })
-                            .collect()
-                    }
-                };
-                self.files.filesystem.running = None;
-                self.files.filesystem.history[index].publication = receipts
-                    .iter()
-                    .map(|receipt| match &receipt.outcome {
-                        StepOutcome::Committed {
-                            destination_after, ..
-                        } => destination_after.clone(),
-                        StepOutcome::Unconfirmed {
-                            observed_destination,
-                            ..
-                        } => observed_destination.clone(),
-                        _ => None,
-                    })
-                    .collect();
-                self.files.filesystem.history[index].receipts = receipts;
-                for step in 0..self.files.filesystem.history[index].receipts.len() {
-                    let receipt = self.files.filesystem.history[index].receipts[step].clone();
-                    self.reconcile_filesystem_step(&receipt);
-                }
-                self.notify_did_rename(index);
-                self.finish_filesystem_draft_attempt(index);
-                self.settle_filesystem_attempt(index);
-            }
+            FsEvent::Prepared(completion) => filesystem_prepared(self, *completion),
+            FsEvent::Applied(completion) => filesystem_applied(self, *completion),
             FsEvent::Verified(completion) => self.filesystem_verified(*completion),
         }
     }
@@ -641,6 +485,170 @@ impl Editor {
             if let Err(error) = self.verify_filesystem_step(operation, step) {
                 self.world.message = error;
             }
+        }
+    }
+}
+
+fn filesystem_prepared(editor: &mut Editor, completion: Completion<FsKey, PreparedFilesystem>) {
+    let Completion { ticket, outcome } = completion;
+    if !editor.end_engine_ticket(ticket.request, &outcome) {
+        return;
+    }
+    if editor.files.filesystem.preparing.as_ref() != Some(&ticket) {
+        return;
+    }
+    editor.files.filesystem.preparing = None;
+    match outcome {
+        Outcome::Success(prepared) => review_batch(editor, ticket, prepared),
+        Outcome::Failed { failure, .. } => editor.world.message = failure.message,
+        Outcome::Cancelled(_) => editor.world.message = "nothing changed".into(),
+    }
+}
+
+/// Show the prepared batch for confirmation, unless the folder it was made
+/// from has moved on.
+fn review_batch(editor: &mut Editor, ticket: Ticket<FsKey>, prepared: PreparedFilesystem) {
+    let PreparedFilesystem {
+        batch,
+        draft_targets,
+    } = prepared;
+    if editor.world.docs.is_empty()
+        || editor.current() != ticket.key.origin
+        || editor.world.focus_epoch != ticket.key.focus
+        || editor.buf().revision() != ticket.key.revision
+    {
+        // A dropped review must never be silent: the
+        // user asked for this operation and gets no
+        // other signal.
+        editor.world.message = "the folder changed while preparing; :w again".into();
+        return;
+    }
+    if let Some(stamp) = &ticket.key.draft {
+        if !editor.filename_draft_fresh(ticket.key.origin, ticket.key.revision, stamp) {
+            return;
+        }
+        if let Some(draft) = editor
+            .world
+            .docs
+            .get_mut(ticket.key.origin)
+            .and_then(|doc| doc.directory_metadata_mut())
+            .and_then(|source| source.draft.as_mut())
+        {
+            draft.targets = draft_targets.into_iter().collect();
+        }
+    }
+    if batch.steps.is_empty() && batch.refused.is_empty() {
+        editor.world.message = "no changes to write".into();
+        return;
+    }
+    editor.retire_text_review_for_filesystem();
+    let root = ticket.key.draft.as_ref().map(|stamp| stamp.root.clone());
+    let label = root
+        .as_ref()
+        .map_or_else(|| "changes".into(), |root| editor.folder_label(root));
+    let (text, rows) = render::proposal(&label, root.as_ref(), &batch);
+    let mut buffer = strop_core::Buffer::from_text(&text);
+    buffer.name = Some(format!("changes in {label}"));
+    let Some(report) = editor.open_temporary_output(buffer) else {
+        return; // message set; the batch stays unapplied
+    };
+    editor.set_filesystem_review_rows(report, rows);
+    let count = batch.steps.len();
+    editor.files.filesystem.pending = Some(Proposal {
+        ticket,
+        batch,
+        report,
+        view_revision: editor.doc(report).buf().revision(),
+    });
+    editor.world.message = format!("{} — y applies, q cancels", changes(count));
+}
+
+fn filesystem_applied(editor: &mut Editor, completion: Completion<FsKey, Vec<StepReceipt>>) {
+    let Completion { ticket, outcome } = completion;
+    if !editor.end_engine_ticket(ticket.request, &outcome) {
+        return;
+    }
+    if editor.files.filesystem.running != Some(ticket.request) {
+        return;
+    }
+    let Some(index) = editor
+        .files
+        .filesystem
+        .history
+        .iter()
+        .position(|attempt| attempt.ticket == ticket)
+    else {
+        return;
+    };
+    editor.files.filesystem.history[index].warning = match &outcome {
+        Outcome::Failed {
+            failure,
+            partial: Some(_),
+        } => Some(failure.message.clone()),
+        _ => None,
+    };
+    let receipts = step_receipts(&editor.files.filesystem.history[index].batch.steps, outcome);
+    editor.files.filesystem.running = None;
+    editor.files.filesystem.history[index].publication = receipts
+        .iter()
+        .map(|receipt| match &receipt.outcome {
+            StepOutcome::Committed {
+                destination_after, ..
+            } => destination_after.clone(),
+            StepOutcome::Unconfirmed {
+                observed_destination,
+                ..
+            } => observed_destination.clone(),
+            _ => None,
+        })
+        .collect();
+    editor.files.filesystem.history[index].receipts = receipts;
+    for step in 0..editor.files.filesystem.history[index].receipts.len() {
+        let receipt = editor.files.filesystem.history[index].receipts[step].clone();
+        editor.reconcile_filesystem_step(&receipt);
+    }
+    editor.notify_did_rename(index);
+    editor.finish_filesystem_draft_attempt(index);
+    editor.settle_filesystem_attempt(index);
+}
+
+/// The worker's receipts when they answer every step of the batch; otherwise
+/// every step is unconfirmed.
+fn step_receipts(
+    steps: &[PreparedOperation],
+    outcome: Outcome<Vec<StepReceipt>>,
+) -> Vec<StepReceipt> {
+    match outcome {
+        Outcome::Success(receipts)
+        | Outcome::Failed {
+            partial: Some(receipts),
+            ..
+        } if receipts.len() == steps.len()
+            && receipts.iter().enumerate().all(|(step, receipt)| {
+                receipt.step == step && receipt.operation == steps[step]
+            }) =>
+        {
+            receipts
+        }
+        other => {
+            let detail = match other {
+                Outcome::Failed { failure, .. } => failure.message,
+                _ => "filesystem worker ended without its mutation receipt".into(),
+            };
+            steps
+                .iter()
+                .enumerate()
+                .map(|(step, operation)| StepReceipt {
+                    step,
+                    operation: operation.clone(),
+                    outcome: StepOutcome::Unconfirmed {
+                        detail: detail.clone(),
+                        observed_destination: None,
+                        recovery: None,
+                        publication: None,
+                    },
+                })
+                .collect()
         }
     }
 }
