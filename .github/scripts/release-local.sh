@@ -2,8 +2,8 @@
 # Local-first Linux/WSL release entrypoint (plans/0079, plans/0086 §8, #1196).
 # qualify: every blocking gate on the exact clean source — local BuildKit /
 # Docker Compose is the sole authoritative source of truth (tauten v2, Compose
-# test, ssh-pythonfree, TLC models, Lean proofs, and release fixtures). Zero
-# GitHub Actions dependency.
+# test, ssh-pythonfree, TLC models, Lean proofs, and release fixtures), and
+# cargo-deny. Zero GitHub Actions dependency.
 # package: builds into a fresh directory and gives it its qualified name only
 # after the extracted bytes pass static and containerized packaged-binary gates.
 # install: atomically installs the qualified static musl binary locally into
@@ -92,6 +92,9 @@ qualify() {
     sh tests/binary-report.sh
     sh tests/release-candidate.sh
     sh tests/install.sh
+    # Advisories, licences, bans and sources (deny.toml, #1212). It asks the
+    # network for the advisory database, so no offline gate can hold it.
+    cargo deny --locked check
     docker compose run --rm tauten
     docker compose run --build --rm test
     docker compose run --build --rm ssh-pythonfree

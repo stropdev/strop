@@ -179,7 +179,7 @@ source of truth (`.github/scripts/release-local.sh`):
 1. **Local qualification & packaging** (`release-local.sh package <x.y.z>`): a
    clean committed Linux/WSL checkout passes all local blocking gates
    (`docker compose run --rm tauten`, `test`, `ssh-pythonfree`, `model`, and
-   `proofs`), the release fixtures, and the static + containerized
+   `proofs`), `cargo deny check` (`deny.toml`), the release fixtures, and the static + containerized
    packaged-binary checks (`x86_64-unknown-linux-musl`). Never claim an unrun
    lane passed.
 2. **Local installation** (`release-local.sh install <x.y.z>`): atomically

@@ -113,6 +113,14 @@ case "$op" in
     *) exit 1 ;;
 esac
 GH
+cat > "$W/bin/cargo" <<'CARGO'
+#!/bin/sh
+[ "$*" = 'deny --locked check' ] || exit 1
+if [ "${FIXTURE_DENY:-}" = fail ]; then
+    echo 'fixture deny: advisories FAILED' >&2; exit 1
+fi
+echo 'fixture deny: advisories ok'
+CARGO
 chmod +x "$W/bin/"*
 git init -q
 git config user.name 'Release Fixture'
@@ -128,13 +136,19 @@ refuse() {
     fi
 }
 
-# Qualification runs local tauten, Compose test, ssh-pythonfree, model, and proofs (zero GHA).
+# Qualification runs cargo-deny, local tauten, Compose test, ssh-pythonfree, model, and proofs (zero GHA).
 release qualify > "$W/qualify-ok" 2>&1
 grep -q 'fixture compose: tauten' "$W/qualify-ok"
 grep -q 'fixture compose: test' "$W/qualify-ok"
 grep -q 'fixture compose: ssh-pythonfree' "$W/qualify-ok"
 grep -q 'fixture compose: model' "$W/qualify-ok"
 grep -q 'fixture compose: proofs' "$W/qualify-ok"
+grep -q 'fixture deny: advisories ok' "$W/qualify-ok"
+
+# An advisory or a refused licence stops qualification before any build.
+FIXTURE_DENY=fail refuse qualify 'cargo deny found something'
+grep -q 'advisories FAILED' "$W/refusal"
+if grep -q 'fixture compose' "$W/refusal"; then exit 1; fi
 
 # A failure in the packaged binary's own tests stops packaging, and promotes nothing.
 FIXTURE_PACKAGED=fail refuse package 'the packaged binary fails its tests'
