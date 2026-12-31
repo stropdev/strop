@@ -871,6 +871,9 @@ pub mod git {
             run_git(root, args);
         };
         git(&["init", "-q"]);
+        // git 2.54 repacks in the background after about 100 commits, and a
+        // `git log` or `git commit` running beside it can come up short.
+        git(&["config", "maintenance.auto", "false"]);
         git(&["config", "user.email", "t@t.t"]);
         git(&["config", "user.name", "t"]);
         std::fs::write(root.join("f.rs"), "fn a() {}\n").unwrap();
