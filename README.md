@@ -32,8 +32,8 @@ come with the binary.
 | **Edit the hits** | `Ctrl-O` | Collect search hits, references or diagnostics into one buffer and edit them there; `:w` writes every file. `:cdo` and `]q` `[q` work too. |
 | **Git** | `Space g g` | Stage by file, hunk or section, commit with the message in a buffer, switch branches; blame, log and history. |
 | **Language servers** | `gd` `grr` `grn` | Definitions, references, rename, code actions, diagnostics, completion — from the servers you already have. |
-| **Terminal** | `Space t` | A shell in a split. `Ctrl-\ Ctrl-N` leaves it; its output is a buffer you search and yank from. |
-| **SSH** | `strop ssh://host/path` | Open, edit and save over plain OpenSSH. Nothing is installed on the host. |
+| **Shell & IPC** | `Ctrl-Z`, `:!`, `strop ctl` | Suspend to your real shell (`Ctrl-Z`), capture command output into real `[Shell Output]` buffers (`:!`, `Space !`), or drive a live editor via `strop ctl`. |
+| **SSH** | `strop --on-host ssh://host/path` | Edit on remote Linux x86_64 hosts over Protocol 3 binary span frames with full remote search, replace, Git, and LSP. |
 
 ## Install
 
@@ -48,10 +48,9 @@ strop runs on Linux and WSL, x86_64. The older crates.io, Homebrew, Linux
 aarch64 and macOS releases can still be downloaded but get no new versions.
 On Windows, run strop in a terminal inside WSL.
 
-Building from source needs Zig 0.16.0 for the embedded terminal.
-`cargo build -p strop-editor --no-default-features` leaves the terminal out and needs no Zig;
-`Space t` and `:terminal` then answer "built without terminal support".
-The released binaries include the terminal.
+Building from source is pure Rust (`cargo build --release -p strop-editor` or
+`docker compose run --build --rm test`). No Zig or C terminal emulator is
+required.
 
 ## The keys on one card
 
@@ -96,9 +95,7 @@ More); `]]` and `[[` move between them, `Enter` on a name opens it, and
   copy files by editing the names, then `:w` shows the changes and `y`
   makes them, on your machine and over SSH →
   **[docs/filesystem.md](docs/filesystem.md)**
-- **Terminals**: `Space t` opens a shell in a split below; `Ctrl-\ Ctrl-N`
-  leaves it, and its output is a buffer you can search and yank from →
-  **[docs/terminal.md](docs/terminal.md)**
+- **Shell & IPC**: `Ctrl-Z` suspends to your shell with automatic external-edit detection on `fg`; `:!` and `Space !` capture command output into a real `[Shell Output]` buffer, and `strop ctl` opens files or streams compiler/search locations into a running editor → **[docs/cli.md](docs/cli.md)**
 - **Your terminal**: true colour is required and the kitty keyboard
   protocol is optional → **[docs/your-terminal.md](docs/your-terminal.md)**
 - **Scripts and bug reports**: run strop from a script of keys with no
@@ -111,15 +108,17 @@ More); `]]` and `[[` move between them, `Enter` on a name opens it, and
 
 - **Typing never waits.** Search, git and language servers work in the
   background; a slow one never holds up a key.
-- **Everything is a buffer.** Terminals, directory listings, git views and
-  search results all take the usual motions, search and yank. A collection
-  of search hits is one you edit: the changes land in the files.
+- **Everything is a buffer.** Shell output, git views, project replacements,
+  LSP workspace edits and search results all take the usual motions, search
+  and yank. A multi-file `ExcerptSet` collection is one you edit: `:w` writes
+  every target atomically and `u` undoes the whole cohort.
 - **One binary, nothing to set up.** No plugins, no downloads when it
-  runs; languages and themes are built in.
+  runs; 19+ tree-sitter languages, AST text objects (`if`/`af`, `ic`/`ac`,
+  `ia`/`aa`), soft line-wrap (`:set wrap`, `gj`/`gk`), `gq` reflow, declarative
+  `[keys]` remapping, and themes are built in.
 - **Vim's keys, checked.** A test suite runs strop and Neovim side by side.
-  The few deliberate differences, and what is missing (soft wrap, `:set`
-  options, key remapping), are listed in [docs/vim-compat.md](docs/vim-compat.md);
-  any other difference is a bug.
+  The deliberate differences and remaining gaps are listed in
+  [docs/vim-compat.md](docs/vim-compat.md); any other difference is a bug.
 
 The [RFC registry](docs/rfcs/README.md) distinguishes design decisions from what landed.
 See [open issues](https://github.com/stropdev/strop/issues) for what is missing and

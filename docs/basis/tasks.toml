@@ -1,0 +1,288 @@
+# Non-Circular Executable Completeness Basis — 28 Daily Editing Tasks (T01-T28)
+#
+# External task catalogue covering single-buffer editing, structural AST edits,
+# multi-cursor & multi-file refactoring, Collet B2 / kerf / haft / tally composition,
+# concurrent external writers, and adversarial inputs.
+#
+# `v085_score` is the frozen honest baseline recorded at v0.85.4 (17 PASS / 4 PARTIAL / 7 FAIL).
+# `target_milestone` names the release/milestone after which every tool in `chain` is shipped.
+
+[[task]]
+id = "T01"
+title = "Cold-open exact (path, line, col) from Collet seam --locate=nul / reel locs / rg --json"
+start_carrier = "worktree:diagnostic_or_match"
+goal_carrier = "editor:cold_loc"
+max_k = 3
+v085_score = "fail"
+target_milestone = "0.86-M1"
+chain = ["collet.seam_loc", "collet.edit_loc_wrapper", "strop.cold_open_loc"]
+
+[[task]]
+id = "T02"
+title = "Warm-open exact (path, line, col) in running editor from adjacent shell pane without clobbering dirty buffer"
+start_carrier = "worktree:diagnostic_or_match"
+goal_carrier = "editor:warm_loc"
+max_k = 3
+v085_score = "pass"
+target_milestone = "v0.85.4"
+chain = ["collet.seam_loc", "strop.ctl_open"]
+
+[[task]]
+id = "T03"
+title = "Stream compiler / tally / rg locations from shell into live multi-file editable ExcerptSet buffer"
+start_carrier = "worktree:compiler_or_search"
+goal_carrier = "excerpt_set:live"
+max_k = 3
+v085_score = "pass"
+target_milestone = "v0.85.4"
+chain = ["shell.stream_locs", "strop.ctl_collect"]
+
+[[task]]
+id = "T04"
+title = "Export current cursor/selection Loc (path:line:col / collet.loc.v1) out of Strop to clipboard or pipe"
+start_carrier = "editor:cursor_pos"
+goal_carrier = "loc:exported"
+max_k = 3
+v085_score = "fail"
+target_milestone = "0.86-M1"
+chain = ["strop.export_loc"]
+
+[[task]]
+id = "T05"
+title = "Jump to path:line[:col] token under cursor (gf / gF) inside Markdown docs, code comments, or log files"
+start_carrier = "buffer:path_line_col_token"
+goal_carrier = "editor:opened_target_loc"
+max_k = 3
+v085_score = "partial"
+target_milestone = "0.86-M2"
+chain = ["strop.universal_gf"]
+
+[[task]]
+id = "T06"
+title = "Jump to definition / implementation / type / references and return cleanly across closed files"
+start_carrier = "symbol:under_cursor"
+goal_carrier = "editor:def_and_return"
+max_k = 3
+v085_score = "pass"
+target_milestone = "v0.85.4"
+chain = ["strop.lsp_jump_trail"]
+
+[[task]]
+id = "T07"
+title = "Edit a single snake_case or camelCase segment inside a 35-char identifier and dot-repeat on another identifier"
+start_carrier = "buffer:compound_identifier"
+goal_carrier = "buffer:subword_edited_repeatable"
+max_k = 3
+v085_score = "fail"
+target_milestone = "0.86-M2"
+chain = ["strop.subword_grammar"]
+
+[[task]]
+id = "T08"
+title = "Delete, change, or yank an entire function, struct/impl, or comma-delimited parameter with exact preview"
+start_carrier = "buffer:code"
+goal_carrier = "buffer:ast_edited"
+max_k = 3
+v085_score = "pass"
+target_milestone = "v0.85.4"
+chain = ["strop.ast_textobj"]
+
+[[task]]
+id = "T09"
+title = "Grow/shrink selection structurally up/down the AST stack across multiple cursors"
+start_carrier = "selection:cursor"
+goal_carrier = "selection:ast_stack"
+max_k = 3
+v085_score = "pass"
+target_milestone = "v0.85.4"
+chain = ["strop.ast_expand_shrink"]
+
+[[task]]
+id = "T10"
+title = "Swap two function arguments/parameters structurally (foo(a, b) -> foo(b, a))"
+start_carrier = "buffer:ast_call_or_params"
+goal_carrier = "buffer:ast_siblings_swapped"
+max_k = 3
+v085_score = "fail"
+target_milestone = "0.86-M2"
+chain = ["strop.ast_param_swap"]
+
+[[task]]
+id = "T11"
+title = "Add, replace, or delete surrounding brackets, quotes, function call f(...), or HTML tag, and set buffer/global marks on m"
+start_carrier = "buffer:target_span"
+goal_carrier = "buffer:surrounded_and_marked"
+max_k = 3
+v085_score = "partial"
+target_milestone = "0.86-M2"
+chain = ["strop.marks_and_surround"]
+
+[[task]]
+id = "T12"
+title = "Select a function/block, narrow to regex matches inside it, edit all matches in parallel, and restore cursors on u"
+start_carrier = "selection:block_or_function"
+goal_carrier = "buffer:regex_multisel_edited"
+max_k = 3
+v085_score = "fail"
+target_milestone = "0.86-M2"
+chain = ["strop.multisel_constructors"]
+
+[[task]]
+id = "T13"
+title = "Select occurrences of symbol (gb/gB), skip false hit (Space m x), yank per-cursor pieces, and paste 1-to-1"
+start_carrier = "symbol:literal_occurrences"
+goal_carrier = "buffer:pieces_pasted"
+max_k = 3
+v085_score = "pass"
+target_milestone = "v0.85.4"
+chain = ["strop.occ_multicursor"]
+
+[[task]]
+id = "T14"
+title = "Navigate back/forward along buffer edit history (g; / g, / `.) after intervening insertions above"
+start_carrier = "buffer:edited_above_prior_changes"
+goal_carrier = "editor:exact_prior_change_loc"
+max_k = 3
+v085_score = "fail"
+target_milestone = "0.86-M2"
+chain = ["strop.remapped_changelist"]
+
+[[task]]
+id = "T15"
+title = "Project-wide search and replace (Space R) with per-hit/per-file exclusion, exact diff review, atomic write, and 1-step cross-file undo"
+start_carrier = "worktree:search_pattern"
+goal_carrier = "worktree:cohort_replaced"
+max_k = 3
+v085_score = "pass"
+target_milestone = "v0.85.4"
+chain = ["strop.project_replace"]
+
+[[task]]
+id = "T16"
+title = "Multi-file LSP rename (grn) or server workspace/applyEdit code action with user review and atomic cohort undo"
+start_carrier = "lsp:rename_or_action"
+goal_carrier = "worktree:lsp_cohort_applied"
+max_k = 3
+v085_score = "pass"
+target_milestone = "v0.85.4"
+chain = ["strop.lsp_workspace_edit"]
+
+[[task]]
+id = "T17"
+title = "Pipe an inline sub-line expression / JSON literal / AST node (via, vi{) through jq, kerf, or sd in place"
+start_carrier = "selection:inline_span"
+goal_carrier = "buffer:span_spliced"
+max_k = 3
+v085_score = "partial"
+target_milestone = "0.86-M2"
+chain = ["strop.pipe_span_exact", "mplane.filter_cli"]
+
+[[task]]
+id = "T18"
+title = "Format buffer on :w via external CLI (ruff, shfmt, stylua) or LSP without hanging :w when server stalls"
+start_carrier = "buffer:unformatted"
+goal_carrier = "buffer:formatted_bounded"
+max_k = 3
+v085_score = "pass"
+target_milestone = "v0.85.4"
+chain = ["strop.format_bounded"]
+
+[[task]]
+id = "T19"
+title = "Suspend editor (Ctrl-Z) to run tally / gripsack / seam / yazi in parent shell, then fg with automatic external-edit detection"
+start_carrier = "editor:active_tty"
+goal_carrier = "editor:resumed_synced"
+max_k = 3
+v085_score = "pass"
+target_milestone = "v0.85.4"
+chain = ["strop.suspend_resume"]
+
+[[task]]
+id = "T20"
+title = "Parallel agent edits clean open buffer on disk -> seamless reload; edits dirty buffer -> zero clobber, clear :e!/:w! choice"
+start_carrier = "worktree:concurrent_external_write"
+goal_carrier = "buffer:dirty_preserved_or_clean_reloaded"
+max_k = 3
+v085_score = "pass"
+target_milestone = "v0.85.4"
+chain = ["strop.external_conflict_guard"]
+
+[[task]]
+id = "T21"
+title = "Late LSP format / code-action reply arrives after user typed new keys (or typed + u undo) -> stale edit rejected cleanly"
+start_carrier = "oracle:stale_async_reply"
+goal_carrier = "buffer:stale_reply_rejected"
+max_k = 3
+v085_score = "pass"
+target_milestone = "v0.85.4"
+chain = ["strop.stale_oracle_guard"]
+
+[[task]]
+id = "T22"
+title = "Recover unsaved branch after undo + new edit, or recover unsaved draft after terminal crash / disconnect"
+start_carrier = "history:branched_or_crashed"
+goal_carrier = "buffer:branch_recovered"
+max_k = 3
+v085_score = "pass"
+target_milestone = "v0.85.4"
+chain = ["strop.undo_tree_recover"]
+
+[[task]]
+id = "T23"
+title = "Stage/unstage/discard individual Git hunks inline and resolve 3-way merge conflicts with 1-step undo"
+start_carrier = "buffer:git_modified_or_conflicted"
+goal_carrier = "worktree:hunk_staged_or_resolved"
+max_k = 3
+v085_score = "pass"
+target_milestone = "v0.85.4"
+chain = ["strop.buffer_git_hunks"]
+
+[[task]]
+id = "T24"
+title = "Reflow multi-line Rust /// doc comments or Markdown lists (gq) and navigate soft-wrapped prose (gj/gk)"
+start_carrier = "buffer:long_prose_or_doc_comments"
+goal_carrier = "buffer:wrapped_and_reflowed"
+max_k = 3
+v085_score = "pass"
+target_milestone = "v0.85.4"
+chain = ["strop.wrap_reflow"]
+
+[[task]]
+id = "T25"
+title = "Open and search/edit a 50 MiB log or single-line JSON file at < 2 ms keystroke latency"
+start_carrier = "file:50mib_log_or_json"
+goal_carrier = "buffer:interactive_sub_2ms"
+max_k = 3
+v085_score = "pass"
+target_milestone = "v0.85.4"
+chain = ["strop.large_file_streaming"]
+
+[[task]]
+id = "T26"
+title = "Review untrusted third-party PR source file containing Trojan Source bidi overrides (U+202E / U+2066) without visual spoofing"
+start_carrier = "file:trojan_source_cf"
+goal_carrier = "grid:bidi_safe_rendered"
+max_k = 3
+v085_score = "fail"
+target_milestone = "0.86-M1"
+chain = ["strop.bidi_safe_view"]
+
+[[task]]
+id = "T27"
+title = "Remap Colemak/personal chords (; -> :, jk -> <Esc>) in config.toml with live Which-Key / ? help reflection"
+start_carrier = "config:user_keymaps"
+goal_carrier = "editor:remapped_prefix_free"
+max_k = 3
+v085_score = "pass"
+target_milestone = "v0.85.4"
+chain = ["strop.user_keys_noremap"]
+
+[[task]]
+id = "T28"
+title = "Edit remote Linux x86_64 project over SSH with full project replace, Git staging, LSP, and atomic saves"
+start_carrier = "remote:linux_x64_project"
+goal_carrier = "editor:remote_full_fidelity"
+max_k = 3
+v085_score = "partial"
+target_milestone = "0.86-M3"
+chain = ["strop.ssh_on_host"]

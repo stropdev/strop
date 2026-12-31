@@ -1,6 +1,6 @@
 # Strop RFCs
 
-Use [GitHub issues](https://github.com/stropdev/strop/issues) for work and [milestones](https://github.com/stropdev/strop/milestones) for release scope. Start with the [next development cut](https://github.com/stropdev/strop/milestone/102) for pickup order or [Later](https://github.com/stropdev/strop/milestone/1) for unscheduled work. An RFC records the decision, why it was made and what actually landed. The [changelog](../../CHANGELOG.md) and [published releases](https://github.com/stropdev/strop/releases) are the shipping record.
+Use [GitHub issues](https://github.com/stropdev/strop/issues) for work and [milestones](https://github.com/stropdev/strop/milestones) for release scope. Start with [0.86-M1](https://github.com/stropdev/strop/milestone/108) (Epic [#1214](https://github.com/stropdev/strop/issues/1214)) for pickup order or [Later](https://github.com/stropdev/strop/milestone/1) for unscheduled work. An RFC records the decision, why it was made and what actually landed. The [changelog](../../CHANGELOG.md) and [published releases](https://github.com/stropdev/strop/releases) are the shipping record.
 
 ## When and how to propose a decision
 
@@ -74,8 +74,11 @@ Old citations such as `plan 0104 §4` or `plans/0104` in code, fixtures and past
 | — | [Visual Polish v2: zero-debt WCAG palettes, Find File/Replace v2, card ergonomics & real-buffer shell chrome](2026-12-28-visual-polish-v2.md) | accepted | not-started | — | [#1188](https://github.com/stropdev/strop/issues/1188) |
 | — | [Collapse the crate graph to 14 architectural boundaries and split Editor into World and feature reducers](2026-12-28-workspace-consolidation-and-reducer-architecture.md) | accepted | complete | `#1176`, `#1177` | [#1165](https://github.com/stropdev/strop/issues/1165) |
 | — | [Commit to TUI-first Rust presentation, retire strop-gui, and upgrade strop-bridge to binary styled-span protocol 3](2026-12-28-tui-first-presentation-and-binary-span-bridge.md) | accepted | complete | `#1171`, `#1178`, `#1097`–`#1101`, `#1148`, `#999` | [#1167](https://github.com/stropdev/strop/issues/1167) |
-| — | [Synchronous incremental tree-sitter (< 2 MiB), AST text objects, soft line-wrap (gj/gk), and gq reflow](2026-12-28-synchronous-syntax-wrap-and-core-editing.md) | accepted | complete | — | [#1168](https://github.com/stropdev/strop/issues/1168) |
-| — | [Unified multi-file refactoring buffers, declarative [keys], external formatters, and static-musl Wasm grammars](2026-12-28-multifile-review-config-and-extensibility.md) | accepted | complete | — | [#1169](https://github.com/stropdev/strop/issues/1169) |
+| — | [Synchronous incremental tree-sitter (< 2 MiB), AST text objects, soft line-wrap (gj/gk), and gq reflow](2026-12-28-synchronous-syntax-wrap-and-core-editing.md) | accepted | partial | D2–D4 in v0.85.0; D1 (`#1102`/`#347`) in `0.86-M2` | [#1168](https://github.com/stropdev/strop/issues/1168) |
+| — | [Unified multi-file refactoring buffers, declarative [keys], external formatters, and static-musl Wasm grammars](2026-12-28-multifile-review-config-and-extensibility.md) | accepted | complete | v0.85.0 | [#1169](https://github.com/stropdev/strop/issues/1169) |
+| — | [First-Principles Mathematical Model, Axioms E1–E7, Alloy 6 Adversary Model & Completeness Basis (T01–T28)](2026-12-31-first-principles-model-axioms-and-basis.md) | accepted | partial | `models/relational/StropEditor.als` + `docs/basis/` | [#1214](https://github.com/stropdev/strop/issues/1214) |
+| — | [Editing Grammar Completion & Pruning (Marks on m, Prefix-Free Surround, 6 Multi-Selection Constructors, Subwords, AST Swap, Byte-Exact Pipe & Ex Freeze)](2026-12-31-editing-grammar-completion-and-pruning.md) | accepted | not-started | `0.86-M2` | [#1214](https://github.com/stropdev/strop/issues/1214) |
+| — | [Collet B2 Bridges, Trojan Source Cf Security, Decommissioning (~55k–75k LOC) & Editor Ratchet Burn-Down](2026-12-31-collet-bridges-security-decommissioning-and-ratchet.md) | accepted | not-started | `0.86-M1`, `M3`, `M4` | [#1214](https://github.com/stropdev/strop/issues/1214) |
 
 ## Proposals awaiting a decision
 
@@ -93,7 +96,7 @@ Old citations such as `plan 0104 §4` or `plans/0104` in code, fixtures and past
 | — | [Refine strop flow by flow, with copper only for where you are](2026-12-24-flow-by-flow.md) | accepted | partial | — | [#1034](https://github.com/stropdev/strop/issues/1034) |
 | — | [Refine strop flow by flow, round two: open buffers, jumps and the remaining flows](2026-12-25-flow-by-flow-round-two.md) | accepted | partial | — | [#1051](https://github.com/stropdev/strop/issues/1051) |
 | — | [Design for the next release: shared structure, architecture slices, issue cards, merge order and mock matching](2026-12-25-next-release-design.md) | accepted | partial | — | [#1034](https://github.com/stropdev/strop/issues/1034), [#1051](https://github.com/stropdev/strop/issues/1051) |
-| — | [Triage an independent critique of 0.83.0 and record a verdict on every point](2026-12-26-independent-critique-0.83.md) | accepted | n/a | — | [#1094](https://github.com/stropdev/strop/issues/1094) |
+| — | [Triage an independent critique of 0.83.0 and record a verdict on every point](2026-12-26-independent-critique-0.83.md) | superseded | n/a | Superseded by `2026-12-31-first-principles-model-axioms-and-basis.md` | [#1094](https://github.com/stropdev/strop/issues/1094) |
 
 ## Historical delivery
 

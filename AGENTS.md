@@ -16,13 +16,13 @@ line in the [decision log](docs/specs/decisions.md). An RFC says why; a spec say
    patterns keep Vim's syntax but are matched by Rust's regex engine, for speed.
    Back-references in a pattern are refused, and the listed divergences in `strop compat`
    (empty-first alternatives, the Unicode word class, Unicode case folding) are the whole
-   of that exception. A second stated exception: two keys follow Helix. `m` is the match
-   prefix (`ms` `mr` `md` add, replace and delete a surrounding pair, `mm` jumps to the
-   matching bracket, `mi` `ma` select inside and around an object); a mark is set with
-   `gm{a-z}` and `'` and `` ` `` jump to it as in Vim. Visual `s` selects every match of
-   a pattern inside the selection; `c` changes it, as in Vim. Both are listed under
-   Reassigned in `strop compat` with the Neovim meaning and where it went. A difference
-   from Neovim outside the listed exceptions is still a bug.
+   of that exception. On `v0.85.4` `HEAD`, surround still sits on `ms`/`mr`/`md` and
+   marks on `gm{a-z}` (Visual `s` is `Change`); accepted RFC
+   [`2026-12-31-editing-grammar-completion-and-pruning.md`](docs/rfcs/2026-12-31-editing-grammar-completion-and-pruning.md)
+   (`0.86-M2`, `#1102`, `#347`, `#353`) returns marks to `m{a-zA-Z}`, moves surround to
+   prefix-free `ys`/`yss`/`cs`/`ds`/Visual `S`, and lands Visual `s` (select regex
+   matches inside selection). Any difference from Neovim outside the listed exceptions
+   in `strop compat` is a bug.
 2. **The preview cannot lie**: preview and execute consume the same pure resolver in
    `strop-grammar`. Never special-case the preview.
 3. **Async invariant**: input→render never crosses an `await`. Data sources (rg, git,
@@ -156,12 +156,19 @@ tests, Loom, real sshd/Docker journeys, the Neovim differential harness.
   a known difference is a `#! gap DRIVER ISSUE WHY` line, never a skipped test: the test
   fails once the gap closes. Scenarios in `scenarios/*.strop` are auto-discovered at build
   time by `crates/strop/build.rs` for both drivers (#1142).
-- **Models** (`models/`, TLA+ checked by TLC in a pinned image). A model stays
+- **Models** (`models/`, TLA+ checked by TLC in a pinned image, plus Alloy 6.2.0
+  relational/temporal adversary model `models/relational/StropEditor.als` covering
+  axioms `E1`, `E2`, `E3`, and `E5`, wired into CI in `#1217`). A TLA+ model stays
   only with a mutant configuration per property (a plausible bug TLC must reject,
   `models/mutants/*.cfg`), validation of real wire logs against it
   (`models/validate_trace.py`), and a catch or three releases of life; it is
   deleted when Lean proves its safety half (#514). `models/check.sh` runs the
   protocol and mutant configurations, `models/trace-check.sh` the trace validation.
+- **Completeness Basis** (`docs/basis/{tools.toml,tasks.toml,check_basis.py}`, `#1214`):
+  non-circular 28-task daily editing basis (`T01–T28`, honest `v0.85.4` baseline
+  `17 PASS / 4 PARTIAL / 7 FAIL` targeting `28/28 PASS`). Total-crate/repo SLOC
+  targets in RFCs are advisory scale bands, never hard CI walls; Tauten's
+  per-function complexity/nesting rules and `MAX_PROD_FILE_SLOC` enforce modularity.
 - **Every lane blocks.** A gate that may fail without stopping a release is
   deleted, not tolerated.
   Timing budgets are measurements, not gates: `package` reports a missed

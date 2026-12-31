@@ -2,10 +2,10 @@
 rfc: 2026-12-28-synchronous-syntax-wrap-and-core-editing
 title: Synchronous incremental tree-sitter (< 2 MiB), AST text objects, soft line-wrap (gj/gk), and gq reflow
 status: accepted
-implementation: complete
+implementation: partial
 authors: [Carbon]
 created: 2026-12-28
-updated: 2026-12-29
+updated: 2026-12-31
 issue: https://github.com/stropdev/strop/issues/1168
 milestone: 'Carbon 4: Synchronous tree-sitter, AST objects & soft line-wrap'
 supersedes: []
@@ -111,3 +111,4 @@ Pure wrap-segment coordinate projection (`byte_offset <-> (logical_line, seg_idx
 ## Decision log and as-built notes
 
 - 2026-12-28: accepted by the maintainer for Carbon 4 (with `#1102` and `#347` already approved on 2026-12-27). Amends legacy 0001 Doctrine 1, 0111, and `2026-11-29-pending-key-cards-and-surround.md`.
+- 2026-12-31 (M3 Faithfulness audit, [#1214](https://github.com/stropdev/strop/issues/1214)): corrected `implementation` from `complete` to `partial`. D2 (synchronous `< 2 MiB` tree-sitter, `#1181`), D3 (AST text objects & `]m`/`[m`, `#351`), and D4 (soft line-wrap `gj`/`gk` & `gq` reflow, `#1183`, `#1184`) shipped in `v0.85.0`. D1 (`m{a-zA-Z}` marks + `ys`/`yss`/`cs`/`ds`/Visual `S` surround, deleting `gm` & `ms`/`mr`/`md`) did **not** land in `v0.85.4` and is scheduled in `0.86-M2` under [#1102](https://github.com/stropdev/strop/issues/1102), [#347](https://github.com/stropdev/strop/issues/347), and [Editing Grammar Completion & Pruning](2026-12-31-editing-grammar-completion-and-pruning.md).

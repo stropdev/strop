@@ -1,0 +1,535 @@
+# Executable Completeness Basis — Tool Morphisms for Strop (v0.85.4 -> 0.86)
+#
+# Each [[tool]] declares a typed morphism `input -> output` over carrier sorts,
+# its plane (`H` human surface, `M` machine stream/JSON), effect (`read`/`write`/`exec`),
+# stage count (`1` for a command/step, `0` for a zero-fork shell wrapper), owner
+# (`strop` or borrowed workstation giant), and honest status (`shipped`, `planned_m1`,
+# `planned_m2`, `planned_m3`, or `degenerate`).
+#
+# Closure flags (`requires_retype`, `scrapes_structured_prose`, `drops_column`,
+# `silently_clobbers_dirty`) default to false; check_basis.py refuses any task chain
+# that routes through a flagged or degenerate morphism.
+
+# =============================================================================
+# 1. Shipped Strop Morphisms (v0.85.4 HEAD)
+# =============================================================================
+
+[[tool]]
+id = "strop.ctl_open"
+command = "strop ctl open [--vsplit] path:line:col"
+owner = "strop"
+input = "loc:external"
+output = "editor:warm_loc"
+plane = "M"
+effect = "write"
+stages = 1
+status = "shipped"
+evidence = "crates/strop/src/ctl_command.rs (UNIX-5)"
+
+[[tool]]
+id = "strop.ctl_collect"
+command = "strop ctl collect"
+owner = "strop"
+input = "stream:locs"
+output = "excerpt_set:live"
+plane = "M"
+effect = "write"
+stages = 1
+status = "shipped"
+evidence = "D-133, D-143 (ExcerptOrigin::CtlStream)"
+
+[[tool]]
+id = "strop.lsp_jump_trail"
+command = "gd / gri / gy / grr + Ctrl-O / Ctrl-I"
+owner = "strop"
+input = "symbol:under_cursor"
+output = "editor:def_and_return"
+plane = "H"
+effect = "read"
+stages = 1
+status = "shipped"
+evidence = "docs/specs/jump-trail.md (D-089)"
+
+[[tool]]
+id = "strop.ast_textobj"
+command = "daf / cif / dac / cic / daa / cia"
+owner = "strop"
+input = "buffer:code"
+output = "buffer:ast_edited"
+plane = "H"
+effect = "write"
+stages = 1
+status = "shipped"
+evidence = "docs/specs/syntax.md (D-135, D-136, SYN-2)"
+
+[[tool]]
+id = "strop.ast_expand_shrink"
+command = "Visual Alt-o / Alt-i (an / in)"
+owner = "strop"
+input = "selection:cursor"
+output = "selection:ast_stack"
+plane = "H"
+effect = "read"
+stages = 1
+status = "shipped"
+evidence = "strop_syntax::textobjects (D-136)"
+
+[[tool]]
+id = "strop.occ_multicursor"
+command = "gb / gB + Space m x + Register::pieces"
+owner = "strop"
+input = "symbol:literal_occurrences"
+output = "buffer:pieces_pasted"
+plane = "H"
+effect = "write"
+stages = 1
+status = "shipped"
+evidence = "strop-kernel selections::{merge,offsets,piece} (D-139, D-145)"
+
+[[tool]]
+id = "strop.project_replace"
+command = "Space R -> ExcerptSet :w / u"
+owner = "strop"
+input = "worktree:search_pattern"
+output = "worktree:cohort_replaced"
+plane = "H"
+effect = "write"
+stages = 1
+status = "shipped"
+evidence = "docs/specs/excerpt-set.md (D-143, EXCERPT-1..2)"
+
+[[tool]]
+id = "strop.lsp_workspace_edit"
+command = "grn / gra -> ExcerptSet :w / u"
+owner = "strop"
+input = "lsp:rename_or_action"
+output = "worktree:lsp_cohort_applied"
+plane = "H"
+effect = "write"
+stages = 1
+status = "shipped"
+evidence = "docs/specs/excerpt-set.md (EXCERPT-3)"
+
+[[tool]]
+id = "strop.format_bounded"
+command = ":w / Space = (languages.toml formatter / LSP, 3s deadline)"
+owner = "strop"
+input = "buffer:unformatted"
+output = "buffer:formatted_bounded"
+plane = "H"
+effect = "write"
+stages = 1
+status = "shipped"
+evidence = "docs/specs/external-formatter.md (D-141, FMT-1..3)"
+
+[[tool]]
+id = "strop.suspend_resume"
+command = "Ctrl-Z (SIGTSTP) / fg (SIGCONT + stat sweep)"
+owner = "strop"
+input = "editor:active_tty"
+output = "editor:resumed_synced"
+plane = "H"
+effect = "exec"
+stages = 1
+status = "shipped"
+evidence = "Request::Resumed (UNIX-2)"
+
+[[tool]]
+id = "strop.external_conflict_guard"
+command = "Fs::store descriptor baseline + clean-only watcher reload"
+owner = "strop"
+input = "worktree:concurrent_external_write"
+output = "buffer:dirty_preserved_or_clean_reloaded"
+plane = "H"
+effect = "write"
+stages = 1
+status = "shipped"
+evidence = "docs/specs/fs.md (FS-6, D-063, D-093), models/relational/StropEditor.als (E2)"
+
+[[tool]]
+id = "strop.stale_oracle_guard"
+command = "BufferRevision monotonic ticket check"
+owner = "strop"
+input = "oracle:stale_async_reply"
+output = "buffer:stale_reply_rejected"
+plane = "M"
+effect = "read"
+stages = 1
+status = "shipped"
+evidence = "docs/specs/edit.md (EDIT-4, SCHED-2), models/relational/StropEditor.als (E3)"
+
+[[tool]]
+id = "strop.undo_tree_recover"
+command = "Space u (undo tree browser) / :recover (XDG draft)"
+owner = "strop"
+input = "history:branched_or_crashed"
+output = "buffer:branch_recovered"
+plane = "H"
+effect = "write"
+stages = 1
+status = "shipped"
+evidence = "docs/specs/history.md (HIST-4..5), docs/specs/unsaved.md"
+
+[[tool]]
+id = "strop.buffer_git_hunks"
+command = "]c/[c, Space g p/s/u/X, Space a (Keep ours/theirs/both)"
+owner = "strop"
+input = "buffer:git_modified_or_conflicted"
+output = "worktree:hunk_staged_or_resolved"
+plane = "H"
+effect = "write"
+stages = 1
+status = "shipped"
+evidence = "docs/specs/git-hunks.md, docs/specs/git-status.md (D-062, D-090, D-099)"
+
+[[tool]]
+id = "strop.wrap_reflow"
+command = ":set wrap + gj/gk + gq{motion}/gqq"
+owner = "strop"
+input = "buffer:long_prose_or_doc_comments"
+output = "buffer:wrapped_and_reflowed"
+plane = "H"
+effect = "write"
+stages = 1
+status = "shipped"
+evidence = "docs/specs/wrap.md (D-137, D-138, WRAP-1..2, REFLOW-1)"
+
+[[tool]]
+id = "strop.large_file_streaming"
+command = "Streaming RopeGraphemes + >= 2 MiB syntax cutoff"
+owner = "strop"
+input = "file:50mib_log_or_json"
+output = "buffer:interactive_sub_2ms"
+plane = "H"
+effect = "read"
+stages = 1
+status = "shipped"
+evidence = "SYNC_SYNTAX_LIMIT (SYN-3), crates/strop-core/src/layout.rs"
+
+[[tool]]
+id = "strop.user_keys_noremap"
+command = "[keys.{normal,visual,insert}] strict noremap + live Space ?"
+owner = "strop"
+input = "config:user_keymaps"
+output = "editor:remapped_prefix_free"
+plane = "H"
+effect = "read"
+stages = 1
+status = "shipped"
+evidence = "docs/specs/user-keys.md (D-142, KEYS-1), models/relational/StropEditor.als (E5)"
+
+# =============================================================================
+# 2. Planned Strop Morphisms (0.86-M1 through 0.86-M3)
+# =============================================================================
+
+[[tool]]
+id = "strop.cold_open_loc"
+command = "strop path:line:col [--stdin-loc-nul]"
+owner = "strop"
+input = "loc:external"
+output = "editor:cold_loc"
+plane = "M"
+effect = "read"
+stages = 1
+status = "planned_m1"
+issue = "#1215"
+
+[[tool]]
+id = "strop.export_loc"
+command = "Space y l / :loc"
+owner = "strop"
+input = "editor:cursor_pos"
+output = "loc:exported"
+plane = "M"
+effect = "read"
+stages = 1
+status = "planned_m1"
+issue = "#1215"
+
+[[tool]]
+id = "strop.bidi_safe_view"
+command = "printable_grapheme (Cc + Cf bidi overrides & Tags badged)"
+owner = "strop"
+input = "file:trojan_source_cf"
+output = "grid:bidi_safe_rendered"
+plane = "H"
+effect = "read"
+stages = 1
+status = "planned_m1"
+issue = "#1216"
+
+[[tool]]
+id = "strop.universal_gf"
+command = "gf / gF (path[:line[:col]] in any buffer)"
+owner = "strop"
+input = "buffer:path_line_col_token"
+output = "editor:opened_target_loc"
+plane = "H"
+effect = "read"
+stages = 1
+status = "planned_m2"
+issue = "#1222"
+
+[[tool]]
+id = "strop.subword_grammar"
+command = "Alt-w/b/e + i_/a_ subword motions & objects"
+owner = "strop"
+input = "buffer:compound_identifier"
+output = "buffer:subword_edited_repeatable"
+plane = "H"
+effect = "write"
+stages = 1
+status = "planned_m2"
+issue = "#1219"
+
+[[tool]]
+id = "strop.ast_param_swap"
+command = "]a/[a + >a/<a AST parameter sibling swap"
+owner = "strop"
+input = "buffer:ast_call_or_params"
+output = "buffer:ast_siblings_swapped"
+plane = "H"
+effect = "write"
+stages = 1
+status = "planned_m2"
+issue = "#1220"
+
+[[tool]]
+id = "strop.marks_and_surround"
+command = "m{a-zA-Z} + ys/yss/cs/ds/Visual S (incl. f call & t tag)"
+owner = "strop"
+input = "buffer:target_span"
+output = "buffer:surrounded_and_marked"
+plane = "H"
+effect = "write"
+stages = 1
+status = "planned_m2"
+issue = "#1102, #347"
+
+[[tool]]
+id = "strop.multisel_constructors"
+command = "Visual s, Visual Alt-s/Space m l, Space m k/K/n/p, Space c/C, Q"
+owner = "strop"
+input = "selection:block_or_function"
+output = "buffer:regex_multisel_edited"
+plane = "H"
+effect = "write"
+stages = 1
+status = "planned_m2"
+issue = "#353"
+
+[[tool]]
+id = "strop.remapped_changelist"
+command = "g; / g, / `. (remapped through holders::remap)"
+owner = "strop"
+input = "buffer:edited_above_prior_changes"
+output = "editor:exact_prior_change_loc"
+plane = "H"
+effect = "read"
+stages = 1
+status = "planned_m2"
+issue = "#1222"
+
+[[tool]]
+id = "strop.pipe_span_exact"
+command = "Visual | / Space | (byte-exact SelectionSet pipe)"
+owner = "strop"
+input = "selection:inline_span"
+output = "pipe:span_bytes"
+plane = "M"
+effect = "exec"
+stages = 1
+status = "planned_m2"
+issue = "#1221"
+
+[[tool]]
+id = "strop.ssh_on_host"
+command = "strop ssh://host/path (Protocol 3 --on-host sole transport)"
+owner = "strop"
+input = "remote:linux_x64_project"
+output = "editor:remote_full_fidelity"
+plane = "H"
+effect = "exec"
+stages = 1
+status = "planned_m3"
+issue = "#1224"
+
+# =============================================================================
+# 3. Borrowed Workstation Giants & Competing Reference Tools (Non-Circularity)
+# =============================================================================
+
+[[tool]]
+id = "collet.seam_loc"
+command = "seam --locate=nul / reel locs / rg --json"
+owner = "seam"
+input = "worktree:diagnostic_or_match"
+output = "loc:external"
+plane = "M"
+effect = "read"
+stages = 1
+status = "shipped"
+evidence = "Collet B2 Loc contract (collet.loc.v1)"
+
+[[tool]]
+id = "collet.edit_loc_wrapper"
+command = "__collet_edit_loc"
+owner = "seam"
+input = "loc:external"
+output = "loc:external"
+plane = "M"
+effect = "read"
+stages = 0
+status = "shipped"
+evidence = "collet/bins/stride/src/cli_init.rs"
+
+[[tool]]
+id = "collet.seam_git_log"
+command = "seam HEAD~1..HEAD / gls"
+owner = "seam"
+input = "repo:git_history"
+output = "view:commit_diff"
+plane = "H"
+effect = "read"
+stages = 1
+status = "shipped"
+evidence = "Borrowed giant replacing Space g l (#1226)"
+
+[[tool]]
+id = "lazygit.tui"
+command = "lazygit (via Ctrl-Z or LendTty)"
+owner = "lazygit"
+input = "repo:git_branches_and_rebase"
+output = "repo:git_state_updated"
+plane = "H"
+effect = "write"
+stages = 1
+status = "shipped"
+evidence = "Borrowed giant replacing Space g b / rebase (#1226)"
+
+[[tool]]
+id = "yazi.chooser"
+command = "yazi --chooser-file <tmp> (Space e LendTty)"
+owner = "yazi"
+input = "worktree:directory"
+output = "loc:external"
+plane = "H"
+effect = "write"
+stages = 1
+status = "shipped"
+evidence = "Borrowed giant replacing Oil editable folder buffers (#1225)"
+
+[[tool]]
+id = "gripsack.upgrade"
+command = "grip update && grip apply"
+owner = "gripsack"
+input = "release:strop_binary"
+output = "generation:strop_updated"
+plane = "H"
+effect = "write"
+stages = 1
+status = "shipped"
+evidence = "Borrowed giant replacing strop update (#1228)"
+
+[[tool]]
+id = "mplane.filter_cli"
+command = "jq / kerf / sd (stateless M-plane stdin->stdout filter)"
+owner = "kerf"
+input = "pipe:span_bytes"
+output = "buffer:span_spliced"
+plane = "M"
+effect = "exec"
+stages = 1
+status = "shipped"
+evidence = "jq / kerf / sd stateless byte-stream filters"
+
+[[tool]]
+id = "shell.stream_locs"
+command = "rg --vimgrep / cargo check / tally"
+owner = "rg"
+input = "worktree:compiler_or_search"
+output = "stream:locs"
+plane = "M"
+effect = "read"
+stages = 1
+status = "shipped"
+evidence = "Standard compiler/search location streams"
+
+[[tool]]
+id = "ref.nvim"
+command = "nvim +line path (differential oracle)"
+owner = "nvim"
+input = "corpus:vim_keys"
+output = "oracle:nvim_state"
+plane = "M"
+effect = "exec"
+stages = 1
+status = "shipped"
+evidence = "Neovim differential harness (crates/strop/tests/differential)"
+
+[[tool]]
+id = "ref.hx"
+command = "hx path:line:col (selection-first reference)"
+owner = "hx"
+input = "loc:external"
+output = "editor:hx_loc"
+plane = "H"
+effect = "read"
+stages = 1
+status = "shipped"
+evidence = "Helix reference benchmark for T01 & selection algebra"
+
+# =============================================================================
+# 4. Degenerate / Disallowed Workarounds (Non-Vacuity Stress Fixtures)
+# =============================================================================
+
+[[tool]]
+id = "degenerate.cold_open_drop_col"
+command = "strop +line path (v0.85.4 workaround dropping column)"
+owner = "strop"
+input = "loc:external"
+output = "editor:cold_loc"
+plane = "H"
+effect = "read"
+stages = 1
+status = "degenerate"
+drops_column = true
+evidence = "v0.85.4 startup/location.rs:135 bug"
+
+[[tool]]
+id = "degenerate.retype_loc"
+command = "Manually copy/retype filename:line:col into shell"
+owner = "human"
+input = "editor:cursor_pos"
+output = "loc:exported"
+plane = "H"
+effect = "read"
+stages = 1
+status = "degenerate"
+requires_retype = true
+evidence = "Manual retyping violates C2 / E7"
+
+[[tool]]
+id = "degenerate.scrape_prose"
+command = "Parse human status prose with awk/sed"
+owner = "human"
+input = "buffer:path_line_col_token"
+output = "editor:opened_target_loc"
+plane = "H"
+effect = "read"
+stages = 1
+status = "degenerate"
+scrapes_structured_prose = true
+evidence = "Prose scraping violates Zero-Scraping"
+
+[[tool]]
+id = "degenerate.clobber_dirty_reload"
+command = "Unconditional file-watcher reload over dirty buffer"
+owner = "degenerate"
+input = "worktree:concurrent_external_write"
+output = "buffer:dirty_preserved_or_clean_reloaded"
+plane = "H"
+effect = "write"
+stages = 1
+status = "degenerate"
+silently_clobbers_dirty = true
+evidence = "Violates E2 / D-063"
