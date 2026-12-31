@@ -1,4 +1,4 @@
-# tauten 2.10 (v2.10.0) workspace configuration (#1186, #1197).
+# tauten 2.11 (v2.11.1) workspace configuration (#1186, #1197).
 # Compiler-backed MIR/HIR effect budgets, selective intra-crate component
 # boundaries (#239), compiler-native structural health & complexity budgets
 # (#240), FFI/protocol checks, and transitive persisted ADT schema locking
@@ -156,11 +156,20 @@ external_deps = [
   "unicode-width",
 ]
 
-# No `external_deps` yet: it uses `lsp-types` as `strop-lsp` re-exports it, and
-# 2.10 refuses that package both listed and unlisted (tauten#272).
 [components.strop_engine_editor]
 match = ["strop_engine::editor", "strop_engine::editor::**"]
 effects = []
+external_deps = [
+  "imbl",
+  "parking_lot",
+  "regex",
+  "ropey",
+  "serde",
+  "serde_json",
+  "sha2",
+  "thiserror",
+  "unicode-segmentation",
+]
 
 [components.strop_engine_world]
 match = ["strop_engine::world", "strop_engine::world::**"]

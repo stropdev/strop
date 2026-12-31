@@ -4,13 +4,13 @@
 # results out as host-owned files. Commit them; the gate refuses any drift.
 set -eu
 cd "$(dirname "$0")/.."
-image="${STROP_PROOF_IMAGE:-ghcr.io/tauten-dev/tauten-lean:v2.10.0}"
+image="${STROP_PROOF_IMAGE:-ghcr.io/tauten-dev/tauten-lean:v2.11.1}"
 fresh="$(mktemp)"
 trap 'rm -f "$fresh"' EXIT
 docker run --rm --platform linux/amd64 --network none \
     -v "$PWD:/src:ro" -w /src "$image" \
     sh -c 'mkdir /tmp/fresh && cp -r Cargo.toml tauten.toml crates proofs /tmp/fresh && cd /tmp/fresh \
-        && CARGO_NET_OFFLINE=true cargo-tauten proofs extract >&2 && tar -C proofs/Extracted -cf - .' > "$fresh"
+        && cargo-tauten proofs extract >&2 && tar -C proofs/Extracted -cf - .' > "$fresh"
 rm -rf proofs/Extracted
 mkdir -p proofs/Extracted
 tar -C proofs/Extracted -xf "$fresh"
