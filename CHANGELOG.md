@@ -4,6 +4,19 @@ Earlier releases cite designs by number; find the original decision and its deli
 
 ## Unreleased
 
+## 0.85.4 — 2026-12-31
+
+### Fixed
+
+- **Selections are visible with `NO_COLOR`** ([#1206](https://github.com/stropdev/strop/issues/1206)). Selected text, the range an operator is about to act on and extra cursors are shown reversed. Search hits, the matching pair and changed words in a diff are underlined.
+- **A log that git cut short is completed** ([#1211](https://github.com/stropdev/strop/issues/1211)). git 2.54 can stop a log halfway and still report success. strop now reads it once more and adds the missing commits. If git stops early again, the message line says that older commits may be missing. This also works on remote hosts.
+
+### Changed
+
+- **Comments are checked on the brightest backgrounds** ([#1207](https://github.com/stropdev/strop/issues/1207)). Two new recorded screens show a comment on the yank flash and on changed words in a diff, in all four palettes. No colour changed.
+- **Licences and security advisories are checked before each release** ([#1212](https://github.com/stropdev/strop/issues/1212)).
+- **Tauten 2.11.1** ([#1198](https://github.com/stropdev/strop/issues/1198)). Every crate lists the packages it may use, and OpenSSL is banned at any depth. A new package or a banned one fails the build gate.
+
 ## 0.85.3 — 2026-12-30
 
 ### Changed
