@@ -12,7 +12,7 @@ publish = false
 [dependencies]
 
 # Read by Charon when the `proofs` gate translates this crate
-# (proofs/extract.sh): translation starts from the proved modules.
+# (`cargo tauten proofs extract`): translation starts from the proved modules.
 [package.metadata.charon]
 start_from = [
     "strop_kernel::admission",

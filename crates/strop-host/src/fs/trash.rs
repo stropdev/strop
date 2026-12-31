@@ -282,7 +282,7 @@ fn execute_with(
         .as_ref()
         .ok_or_else(|| failure(FsFailureKind::Conflict, "Trash source is absent"))?;
     let pinned_source = crate::fs::guard::pin_identity(&source_parent, source_name, approved)?;
-    let name = format!("strop-{}", stage::nonce()?);
+    let name = format!("strop-{}", stage::nonce(files)?);
     let recovery = ResourceLocation::local(entries.join(&name));
     let mut info = Some(Info::create(files, &root.path, &name)?);
     let mut attempted = false;

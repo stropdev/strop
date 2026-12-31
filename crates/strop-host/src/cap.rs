@@ -11,7 +11,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use strop_core::fs::Environment;
-use tauten::cap::{MonotonicClock, Subprocess, WallClock};
+use tauten::cap::{Entropy, MonotonicClock, Subprocess, WallClock};
 
 mod files;
 
@@ -89,7 +89,7 @@ pub fn mint_host_caps() -> HostCaps {
     HostCaps {
         wall_clock: WallClock::system(),
         clock: MonotonicClock::system(),
-        files: LocalFs::acquire(),
+        files: LocalFs::acquire(Entropy::system()),
         programs: Programs(Subprocess::any()),
         env: Arc::new(ProcessEnv {
             home: directory("HOME"),

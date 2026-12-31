@@ -1,4 +1,4 @@
-# tauten 2.5 (v2.5.0) workspace configuration (#1186, #1197).
+# tauten 2.10 (v2.10.0) workspace configuration (#1186, #1197).
 # Compiler-backed MIR/HIR effect budgets, selective intra-crate component
 # boundaries (#239), compiler-native structural health & complexity budgets
 # (#240), FFI/protocol checks, and transitive persisted ADT schema locking
@@ -11,42 +11,124 @@
 [components.strop_kernel]
 match = ["strop_kernel"]
 effects = []
+external_deps = []
 
 [components.strop_bridge]
 match = ["strop_bridge"]
 effects = []
+external_deps = ["serde", "serde_json", "tauten"]
 
 [components.strop_core]
 match = ["strop_core"]
 effects = []
+external_deps = [
+  "loom",
+  "parking_lot",
+  "ropey",
+  "serde",
+  "serde_json",
+  "sha2",
+  "tauten",
+  "thiserror",
+  "unicode-normalization",
+  "unicode-segmentation",
+  "unicode-width",
+]
 
 [components.strop_git]
 match = ["strop_git"]
 effects = []
+external_deps = ["serde"]
 
 [components.strop_grammar]
 match = ["strop_grammar"]
 effects = []
+external_deps = ["memchr", "regex-cursor", "regex-syntax", "ropey", "serde", "unicode-normalization"]
 
 [components.strop_syntax]
 match = ["strop_syntax"]
 effects = []
+external_deps = [
+  "imbl",
+  "ropey",
+  "serde",
+  "streaming-iterator",
+  "tree-sitter",
+  "tree-sitter-bash",
+  "tree-sitter-c",
+  "tree-sitter-cmake",
+  "tree-sitter-cpp",
+  "tree-sitter-css",
+  "tree-sitter-fish",
+  "tree-sitter-go",
+  "tree-sitter-html",
+  "tree-sitter-java",
+  "tree-sitter-javascript",
+  "tree-sitter-json",
+  "tree-sitter-lean",
+  "tree-sitter-lua",
+  "tree-sitter-md",
+  "tree-sitter-python",
+  "tree-sitter-rust",
+  "tree-sitter-toml-ng",
+  "tree-sitter-typescript",
+  "tree-sitter-yaml",
+  "wasmi",
+]
 
 [components.strop_view]
 match = ["strop_view"]
 effects = []
+external_deps = ["ratatui", "ropey", "serde", "tauten", "unicode-segmentation"]
 
 [components.strop_picker]
 match = ["strop_picker"]
 effects = []
+external_deps = [
+  "globset",
+  "imbl",
+  "loom",
+  "nucleo-matcher",
+  "parking_lot",
+  "regex",
+  "ropey",
+  "serde",
+  "serde_json",
+]
 
 [components.strop_lsp]
 match = ["strop_lsp"]
 effects = []
+external_deps = [
+  "async-lsp",
+  "parking_lot",
+  "ropey",
+  "serde",
+  "serde_json",
+  "tauten",
+  "thiserror",
+  "toml",
+]
 
 [components.strop_engine]
 match = ["strop_engine"]
 effects = []
+external_deps = [
+  "imbl",
+  "loom",
+  "nucleo-matcher",
+  "parking_lot",
+  "regex",
+  "ropey",
+  "serde",
+  "serde_json",
+  "sha2",
+  "tauten",
+  "tempfile",
+  "thiserror",
+  "unicode-segmentation",
+  "unicode-width",
+]
 
 # Selective intra-crate boundaries inside `strop_engine` (#1197, tauten#239):
 # `world` stays strictly isolated from `editor` and `reducers`; each feature
@@ -65,7 +147,17 @@ match = [
   "strop_engine::view::**",
 ]
 effects = []
+external_deps = [
+  "parking_lot",
+  "ropey",
+  "serde",
+  "serde_json",
+  "unicode-segmentation",
+  "unicode-width",
+]
 
+# No `external_deps` yet: it uses `lsp-types` as `strop-lsp` re-exports it, and
+# 2.10 refuses that package both listed and unlisted (tauten#272).
 [components.strop_engine_editor]
 match = ["strop_engine::editor", "strop_engine::editor::**"]
 effects = []
@@ -73,6 +165,15 @@ effects = []
 [components.strop_engine_world]
 match = ["strop_engine::world", "strop_engine::world::**"]
 effects = []
+external_deps = [
+  "imbl",
+  "ropey",
+  "serde",
+  "serde_json",
+  "thiserror",
+  "unicode-segmentation",
+  "unicode-width",
+]
 allowed_deps = [
   "strop_kernel",
   "strop_core",
@@ -84,6 +185,7 @@ allowed_deps = [
 [components.strop_engine_reducers_shared]
 match = ["strop_engine::reducers"]
 effects = []
+external_deps = []
 allowed_deps = [
   "strop_core",
   "strop_engine_leaves",
@@ -95,6 +197,7 @@ allowed_deps = [
 [components.strop_engine_reducer_collect]
 match = ["strop_engine::reducers::collect", "strop_engine::reducers::collect::**"]
 effects = []
+external_deps = []
 allowed_deps = [
   "strop_kernel",
   "strop_core",
@@ -105,6 +208,7 @@ allowed_deps = [
 [components.strop_engine_reducer_completion]
 match = ["strop_engine::reducers::completion", "strop_engine::reducers::completion::**"]
 effects = []
+external_deps = []
 allowed_deps = [
   "strop_syntax",
   "strop_engine_world",
@@ -114,6 +218,7 @@ allowed_deps = [
 [components.strop_engine_reducer_editing]
 match = ["strop_engine::reducers::editing", "strop_engine::reducers::editing::**"]
 effects = []
+external_deps = ["nucleo-matcher", "parking_lot", "serde"]
 allowed_deps = [
   "strop_core",
   "strop_engine_leaves",
@@ -124,6 +229,7 @@ allowed_deps = [
 [components.strop_engine_reducer_files]
 match = ["strop_engine::reducers::files", "strop_engine::reducers::files::**"]
 effects = []
+external_deps = ["serde"]
 allowed_deps = [
   "strop_core",
   "strop_picker",
@@ -135,6 +241,7 @@ allowed_deps = [
 [components.strop_engine_reducer_git]
 match = ["strop_engine::reducers::git", "strop_engine::reducers::git::**"]
 effects = []
+external_deps = ["serde", "serde_json"]
 allowed_deps = [
   "strop_core",
   "strop_git",
@@ -146,6 +253,7 @@ allowed_deps = [
 [components.strop_engine_reducer_lsp]
 match = ["strop_engine::reducers::lsp", "strop_engine::reducers::lsp::**"]
 effects = []
+external_deps = ["serde"]
 allowed_deps = [
   "strop_core",
   "strop_lsp",
@@ -156,6 +264,7 @@ allowed_deps = [
 [components.strop_engine_reducer_picker]
 match = ["strop_engine::reducers::picker", "strop_engine::reducers::picker::**"]
 effects = []
+external_deps = ["ropey", "serde"]
 allowed_deps = [
   "strop_core",
   "strop_syntax",
@@ -167,6 +276,7 @@ allowed_deps = [
 [components.strop_engine_reducer_shell]
 match = ["strop_engine::reducers::shell", "strop_engine::reducers::shell::**"]
 effects = []
+external_deps = ["ropey", "serde", "serde_json"]
 allowed_deps = [
   "strop_core",
   "strop_engine_leaves",
@@ -179,33 +289,99 @@ allowed_deps = [
 [components.strop_host]
 match = ["strop_host"]
 effects = ["fs.read", "fs.write", "clock", "env", "process", "unsafe", "ffi", "net"]
+external_deps = [
+  "async-lsp",
+  "base64",
+  "git2",
+  "globset",
+  "grep",
+  "ignore",
+  "libc",
+  "loom",
+  "parking_lot",
+  "regex",
+  "ropey",
+  "rustix",
+  "serde",
+  "serde_json",
+  "sha2",
+  "tauten",
+  "tempfile",
+  "thiserror",
+  "tokio",
+  "tokio-util",
+]
 
 # The file capability itself: the one module that calls `std::fs` or `rustix`
 # by path, and connects or binds a socket.
 [components.strop_host_files]
 match = ["strop_host::cap::files"]
 effects = ["fs.read", "fs.write", "env", "process", "net"]
+external_deps = ["rustix", "tauten"]
 strict_ambient = false
 
 [components.strop_remote]
 match = ["strop_remote"]
 effects = ["fs.read", "fs.write", "clock", "env", "process", "unsafe", "ffi", "net"]
+external_deps = ["loom", "parking_lot", "rustix", "serde", "thiserror", "tokio"]
 
 [components.strop_server]
 match = ["strop_server"]
 effects = ["fs.read", "fs.write", "clock", "env", "process", "net"]
+external_deps = ["loom", "ratatui", "serde_json", "tauten", "toml"]
 
 [components.strop_editor]
 match = ["strop_editor"]
 effects = ["fs.read", "fs.write", "clock", "env", "process", "net"]
+external_deps = [
+  "crossterm",
+  "mimalloc",
+  "ratatui",
+  "serde_json",
+  "sha2",
+  "signal-hook",
+  "tauten",
+  "tempfile",
+]
 
 [components.strop]
 match = ["strop"]
 effects = ["fs.read", "fs.write", "clock", "env", "process", "unsafe", "net"]
+external_deps = [
+  "crossterm",
+  "mimalloc",
+  "ratatui",
+  "serde_json",
+  "sha2",
+  "signal-hook",
+  "tauten",
+  "tempfile",
+]
 
 [components.strop_dev]
 match = ["strop_dev"]
 effects = ["fs.read", "fs.write", "clock", "env", "process", "unsafe", "net"]
+external_deps = [
+  "crossterm",
+  "mimalloc",
+  "ratatui",
+  "serde_json",
+  "sha2",
+  "signal-hook",
+  "tauten",
+  "tempfile",
+]
+
+# Never in the build, however deep (rustls only, AGENTS.md doctrine 5). The
+# same bans are in `deny.toml`.
+[dependencies_policy]
+deny = ["native-tls", "openssl", "openssl-sys"]
+
+# `cargo tauten proofs extract` translates the kernel to the committed Lean.
+[proofs]
+crate = "crates/strop-kernel"
+extracted = "proofs/Extracted"
+split = "single"
 
 [protocol]
 deny_join_handle_drop = true

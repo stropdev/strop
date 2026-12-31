@@ -1,5 +1,6 @@
-# Supply-chain policy (#473): `cargo deny check` runs in CI (job `deny`).
-# A new advisory, a yanked crate, a licence outside the list or a git or
+# Supply-chain policy (#473). No gate runs `cargo deny check`: run it by hand,
+# it needs the network. The bans are also in `tauten.toml`, where the gate
+# checks them. A new advisory, a yanked crate, a licence outside the list or a git or
 # registry source other than crates.io fails it.
 
 [graph]

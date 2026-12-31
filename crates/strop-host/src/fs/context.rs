@@ -53,7 +53,7 @@ pub struct ExecutionContext {
     /// Dates what goes to the Trash.
     wall: WallClock,
     files: LocalFs,
-    incarnation: std::sync::Arc<std::sync::LazyLock<Result<String, FsFailure>>>,
+    incarnation: std::sync::Arc<std::sync::OnceLock<Result<String, FsFailure>>>,
 }
 
 impl std::fmt::Debug for ExecutionContext {
@@ -74,7 +74,7 @@ impl ExecutionContext {
             namespace,
             wall,
             files,
-            incarnation: std::sync::Arc::new(std::sync::LazyLock::new(nonce)),
+            incarnation: std::sync::Arc::default(),
         }
     }
 
@@ -110,7 +110,7 @@ impl ExecutionContext {
 
     /// This session's incarnation, minted once and shared by every clone.
     fn incarnation(&self) -> Result<String, FsFailure> {
-        (**self.incarnation).clone()
+        self.incarnation.get_or_init(|| nonce(self.files)).clone()
     }
 
     /// The capability profile this context grants prepared operations. The
@@ -133,9 +133,11 @@ impl ExecutionContext {
 /// 128 bits of fresh randomness as hex: session incarnations and private
 /// stage names. Not a secret; it separates one session's records from
 /// another's, never authenticates a hostile same-principal process.
-pub(crate) fn nonce() -> Result<String, FsFailure> {
+pub(crate) fn nonce(files: LocalFs) -> Result<String, FsFailure> {
     let mut bytes = [0_u8; 16];
-    getrandom::fill(&mut bytes).map_err(|error| failure(FsFailureKind::Io, error.to_string()))?;
+    files
+        .random(&mut bytes)
+        .map_err(|error| failure(FsFailureKind::Io, error.to_string()))?;
     use std::fmt::Write as _;
     let mut text = String::with_capacity(32);
     for byte in bytes {
