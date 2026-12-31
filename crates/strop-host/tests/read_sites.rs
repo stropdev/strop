@@ -45,6 +45,7 @@ const READS: &[&str] = &[
     "files.open_flags(",
     "files.open_at(",
     "files.open_resolved(",
+    "files.open_path_resolved(",
     "fs::read(",
     "fs::read_to_string(",
     "File::open(",

@@ -14,7 +14,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ropey::Rope;
-use rustix::fs::{OFlags, ResolveFlags, CWD};
+use rustix::fs::{OFlags, ResolveFlags};
 use strop_core::id::{BufferRevision, DocumentId};
 use strop_core::remote::ExecHost;
 use strop_core::worker::CancelReason;
@@ -308,8 +308,7 @@ fn open_below(files: LocalFs, anchor: &File, path: &Path, flags: OFlags) -> io::
 
 fn open_directory(files: LocalFs, path: &Path) -> io::Result<File> {
     Ok(files
-        .open_resolved(
-            CWD,
+        .open_path_resolved(
             path,
             OFlags::PATH | OFlags::DIRECTORY | OFlags::CLOEXEC,
             ResolveFlags::NO_SYMLINKS,

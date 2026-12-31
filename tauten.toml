@@ -1,4 +1,4 @@
-# tauten 2.4 (v2.4.0) workspace configuration (#1186, #1197).
+# tauten 2.5 (v2.5.0) workspace configuration (#1186, #1197).
 # Compiler-backed MIR/HIR effect budgets, selective intra-crate component
 # boundaries (#239), compiler-native structural health & complexity budgets
 # (#240), FFI/protocol checks, and transitive persisted ADT schema locking
@@ -184,7 +184,7 @@ effects = ["fs.read", "fs.write", "clock", "env", "process", "unsafe", "ffi", "n
 # by path, and connects or binds a socket.
 [components.strop_host_files]
 match = ["strop_host::cap::files"]
-effects = ["fs.read", "fs.write", "process", "net"]
+effects = ["fs.read", "fs.write", "env", "process", "net"]
 strict_ambient = false
 
 [components.strop_remote]
@@ -206,10 +206,6 @@ effects = ["fs.read", "fs.write", "clock", "env", "process", "unsafe", "net"]
 [components.strop_dev]
 match = ["strop_dev"]
 effects = ["fs.read", "fs.write", "clock", "env", "process", "unsafe", "net"]
-
-# Reads no state: tauten 2.4 does not recognise this bitflags constant (tauten#258).
-[effects.extern]
-"rustix::fs::xattr::_::<impl rustix::fs::XattrFlags>::empty" = []
 
 [protocol]
 deny_join_handle_drop = true
