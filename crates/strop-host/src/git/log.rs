@@ -6,16 +6,17 @@ use std::ffi::OsString;
 use strop_git::log::*;
 
 use crate::git::exec::Runner;
-use strop_git::{HistoryRead, ReadError};
+use strop_git::{GitExecError, HistoryEnd, HistoryRead, ReadError};
 
 /// The whole log, a file's history or a line range's, streamed: `sink`
-/// gets the rows in git's order as they are parsed.
+/// gets the rows in git's order as they are parsed. A walk that git cut
+/// short is read once more, and the rows it missed follow the ones already
+/// handed over.
 pub fn read_history(
     read: &HistoryRead<'_>,
     caps: &HostCaps,
     mut sink: impl FnMut(Vec<LogRow>),
-) -> Result<(), ReadError> {
-    let ranged = read.range.is_some();
+) -> Result<HistoryEnd, ReadError> {
     // file operands pass as OsStr: a non-UTF8 tracked filename must
     // reach git byte-for-byte, not via a lossy display() rendering
     let mut argv: Vec<OsString> = vec![
@@ -40,13 +41,51 @@ pub fn read_history(
         (None, None) => argv.push("--graph".into()),
         (None, Some(_)) => return Err(ReadError::RangeNeedsFile),
     }
-    let mut records = LogRecords::new(ranged);
     let runner = Runner {
         exec: read.exec,
         clock: caps.clock,
         programs: &caps.programs,
     };
-    runner.stream_records("git log", &argv, read.cancel, |bytes| {
+    let mut shown = Vec::new();
+    let end = walk(&runner, &argv, read, |rows| {
+        shown.extend_from_slice(&rows);
+        sink(rows);
+    })?;
+    if end == HistoryEnd::Whole {
+        return Ok(end);
+    }
+    let mut again = Vec::new();
+    match walk(&runner, &argv, read, |rows| again.extend(rows)) {
+        // rows are only ever appended: a second walk that does not start with
+        // the rows on screen cannot complete them
+        Ok(end) if again.starts_with(&shown) => {
+            let missed = again.split_off(shown.len());
+            if !missed.is_empty() {
+                sink(missed);
+            }
+            Ok(end)
+        }
+        Err(
+            error @ ReadError::Exec {
+                error: GitExecError::Cancelled,
+                ..
+            },
+        ) => Err(error),
+        Ok(_) | Err(_) => Ok(HistoryEnd::CutShort),
+    }
+}
+
+/// One `git log`, its rows as they are parsed. git 2.54 can lose an object
+/// to its own background repack, say `error: Could not read <sha>`, stop
+/// there and still exit zero (#1211).
+fn walk(
+    runner: &Runner<'_>,
+    argv: &[OsString],
+    read: &HistoryRead<'_>,
+    mut sink: impl FnMut(Vec<LogRow>),
+) -> Result<HistoryEnd, ReadError> {
+    let mut records = LogRecords::new(read.range.is_some());
+    let stderr = runner.stream_records("git log", argv, read.cancel, |bytes| {
         let rows = records.push(bytes);
         if !rows.is_empty() {
             sink(rows);
@@ -55,7 +94,14 @@ pub fn read_history(
     if let Some(row) = records.finish() {
         sink(vec![row]);
     }
-    Ok(())
+    let failed = stderr
+        .split(|byte| *byte == b'\n')
+        .any(|line| line.starts_with(b"error:"));
+    Ok(if failed {
+        HistoryEnd::CutShort
+    } else {
+        HistoryEnd::Whole
+    })
 }
 
 /// [`read_history`] collected into one list.

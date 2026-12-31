@@ -101,6 +101,16 @@ impl Runner<'_> {
         argv: &[OsString],
         cancel: &CancelToken,
     ) -> Result<Vec<u8>, ReadError> {
+        self.complete(op, argv, cancel).map(|run| run.stdout)
+    }
+
+    /// A run that exited zero with all of its stdout.
+    fn complete(
+        &self,
+        op: &'static str,
+        argv: &[OsString],
+        cancel: &CancelToken,
+    ) -> Result<GitRun, ReadError> {
         let run = self
             .run(argv, cancel)
             .map_err(|error| ReadError::Exec { op, error })?;
@@ -116,24 +126,26 @@ impl Runner<'_> {
                 dropped: run.stdout_dropped,
             });
         }
-        Ok(run.stdout)
+        Ok(run)
     }
 
     /// A `git` run whose stdout reaches `consume` as it is printed — a
     /// long history walk shows its first rows while git is still walking
-    /// (0101 §2.2). A remote run is captured and handed over whole. Nonzero exits are typed errors with git's
-    /// stderr, as in [`Runner::run_records`].
+    /// (0101 §2.2). A remote run is captured and handed over whole. Nonzero
+    /// exits are typed errors with git's stderr, as in
+    /// [`Runner::run_records`]. Returns the stderr of a run that exited zero:
+    /// a walk that lost an object can still do that (#1211).
     pub(crate) fn stream_records(
         &self,
         op: &'static str,
         argv: &[OsString],
         cancel: &CancelToken,
         mut consume: impl FnMut(&[u8]),
-    ) -> Result<(), ReadError> {
+    ) -> Result<Vec<u8>, ReadError> {
         let GitExec::Local { workdir } = self.exec else {
-            let stdout = self.run_records(op, argv, cancel)?;
-            consume(&stdout);
-            return Ok(());
+            let run = self.complete(op, argv, cancel)?;
+            consume(&run.stdout);
+            return Ok(run.stderr);
         };
         let mut command =
             local_git(self.programs, workdir, &guarded(argv, Hooks::Off)).map_err(|error| {
@@ -142,6 +154,8 @@ impl Runner<'_> {
                     error: not_started(error),
                 }
             })?;
+        // the caller looks for git's own `error:`, not its translation
+        command.env("LC_ALL", "C");
         let policy = StreamPolicy {
             stderr_limit: STDERR_LIMIT,
             stderr_tail: 0,
@@ -168,7 +182,7 @@ impl Runner<'_> {
                 stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
             });
         }
-        Ok(())
+        Ok(output.stderr)
     }
 }
 

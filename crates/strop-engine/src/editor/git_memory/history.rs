@@ -11,7 +11,7 @@ use std::time::Duration;
 use strop_core::id::DocumentId;
 use strop_core::worker::{CancelReason, Completion, FailureKind, Outcome, Ticket};
 use strop_git::log::LogRow;
-use strop_git::{GitExec, HistoryRead};
+use strop_git::{GitExec, HistoryEnd, HistoryRead};
 
 use super::log_text::{self, LogColumns};
 use super::{jobs, Surface};
@@ -159,7 +159,10 @@ pub(super) fn open(
                 range,
             };
             match git.read_history(&read, &mut |rows| pager.take(rows)) {
-                Ok(()) => Outcome::Success(LogDone { rows: pager.rows }),
+                Ok(end) => Outcome::Success(LogDone {
+                    rows: pager.rows,
+                    cut_short: end == HistoryEnd::CutShort,
+                }),
                 Err(error) => Outcome::failed(FailureKind::Exit, error.to_string()),
             }
         },
@@ -343,6 +346,9 @@ pub(super) fn handle_completion(editor: &mut Editor, completion: Completion<LogK
         Outcome::Success(done) => {
             if !request.published || !done.rows.is_empty() {
                 publish_rows(editor, doc, done.rows, request.published);
+            }
+            if done.cut_short && editor.current() == doc {
+                editor.world.message = "git log stopped early: older commits may be missing".into();
             }
         }
         Outcome::Failed { failure, .. } => {

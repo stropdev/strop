@@ -232,3 +232,119 @@ fn streamed_pages_concatenate_to_the_history() {
     .unwrap();
     assert_eq!(pages.concat(), read(root, None, None));
 }
+
+/// What the stand-in programs of [`cut_logs`] do, by the name of a mode.
+const CUT_LOG: &str = "STROP_TEST_CUT_LOG";
+
+/// A `git` that answers `log` with fewer rows and an error, exiting zero,
+/// for as many calls as `cut` says, and an `ssh` that runs its last word
+/// here. Everything else is the real git.
+fn stand_ins(bin: &Path, cut: usize) {
+    use std::os::unix::fs::PermissionsExt;
+    let path = std::env::var_os("PATH").unwrap();
+    let real = std::env::split_paths(&path)
+        .map(|directory| directory.join("git"))
+        .find(|git| git.is_file())
+        .unwrap();
+    std::fs::create_dir(bin).unwrap();
+    let git = format!(
+        r#"#!/bin/sh
+real='{real}'
+calls='{calls}'
+case " $* " in *' log '*) ;; *) exec "$real" "$@" ;; esac
+echo call >> "$calls"
+if [ "$(wc -l < "$calls")" -gt {cut} ]; then exec "$real" "$@"; fi
+"$real" "$@" | head -n 2
+echo 'error: Could not read 0123456789012345678901234567890123456789' >&2
+"#,
+        real = real.display(),
+        calls = bin.join("calls").display(),
+    );
+    let ssh = "#!/bin/sh\nfor last do :; done\nexec sh -c \"$last\"\n";
+    for (name, script) in [("git", git.as_str()), ("ssh", ssh)] {
+        let program = bin.join(name);
+        std::fs::write(&program, script).unwrap();
+        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+}
+
+/// The rest of [`a_log_git_cut_short_is_read_once_more`], run by it with the
+/// stand-ins first on `PATH`.
+#[test]
+#[ignore = "started by a_log_git_cut_short_is_read_once_more"]
+fn cut_logs() {
+    let mode = std::env::var(CUT_LOG).unwrap();
+    let root = std::env::current_dir().unwrap();
+    let endpoint = strop_core::workspace::RemoteEndpoint::parse("ssh://dev@box.example").unwrap();
+    let host = strop_core::remote::ExecHost::detached(&endpoint, &root);
+    let exec = if mode.starts_with("remote") {
+        GitExec::Remote {
+            host,
+            workdir: &root,
+        }
+    } else {
+        GitExec::Local { workdir: &root }
+    };
+    let mut rows = Vec::new();
+    let end = with_token(|token| {
+        read_history(
+            &HistoryRead {
+                exec: &exec,
+                cancel: &token,
+                max: 200,
+                file: None,
+                range: None,
+            },
+            &crate::cap::mint_host_caps(),
+            |page| rows.extend(page),
+        )
+    })
+    .unwrap();
+    // straight from git, past the stand-in
+    let whole = git_here(&root, &["rev-list", "--count", "HEAD"]);
+    let commits = rows.iter().filter(|row| row.commit.is_some()).count();
+    if mode.ends_with("once") {
+        assert_eq!(end, HistoryEnd::Whole);
+        assert_eq!(commits.to_string(), whole.trim(), "no row lost or repeated");
+    } else {
+        assert_eq!(end, HistoryEnd::CutShort);
+        assert_eq!(rows.len(), 2, "the rows git gave stay");
+    }
+    let calls = std::fs::read_to_string(root.join("bin/calls")).unwrap();
+    assert_eq!(calls.lines().count(), 2, "read once more, and only once");
+}
+
+/// git 2.54 can stop a log halfway, say so on stderr and exit zero (#1211):
+/// here and on a remote host the rows it missed are read again, and a log
+/// that stays short says so.
+#[test]
+fn a_log_git_cut_short_is_read_once_more() {
+    for (mode, cut) in [
+        ("local once", 1),
+        ("local always", 9),
+        ("remote once", 1),
+        ("remote always", 9),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        repository(root);
+        let bin = root.join("bin");
+        stand_ins(&bin, cut);
+        let mut path = bin.into_os_string();
+        path.push(":");
+        path.push(std::env::var_os("PATH").unwrap());
+        let run = Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "git::log::tests::cut_logs", "--ignored"])
+            .current_dir(root)
+            .env("PATH", path)
+            .env(CUT_LOG, mode)
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&run.stdout);
+        assert!(
+            run.status.success() && said.contains("1 passed"),
+            "{mode}: {said}{}",
+            String::from_utf8_lossy(&run.stderr)
+        );
+    }
+}

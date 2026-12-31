@@ -227,3 +227,30 @@ fn a_failure_after_pages_takes_their_rows_with_it() {
     assert_eq!(e.buf().text().to_string(), "git log failed: boom\n");
     assert_eq!(rows(&e, doc), 0);
 }
+
+/// A log git cut short keeps its rows and says that it may miss some (#1211).
+#[test]
+fn a_log_cut_short_keeps_its_rows_and_says_so() {
+    let (_d, mut e) = fake_fixture();
+    let (doc, ticket) = surface(&mut e);
+    page(&mut e, &ticket, vec![commit_row("aaaa", "one")]);
+    let mut done = log_done(vec![commit_row("bbbb", "two")]);
+    done.cut_short = true;
+    e.handle_git_job(GitJob::Log(Completion {
+        ticket,
+        outcome: Outcome::Success(done),
+    }));
+    assert_eq!(rows(&e, doc), 2);
+    assert_eq!(
+        e.message(),
+        "git log stopped early: older commits may be missing"
+    );
+}
+
+/// A session recorded before the field existed still replays.
+#[test]
+fn an_older_recording_of_a_log_reads_as_whole() {
+    let done: crate::reducers::git::types::LogDone =
+        serde_json::from_str(r#"{"rows":[]}"#).unwrap();
+    assert!(!done.cut_short);
+}

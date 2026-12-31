@@ -10,7 +10,7 @@ use strop_core::worker::CancelToken;
 use strop_core::workspace::RemoteEndpoint;
 use strop_git::log::LogRow;
 use strop_git::memory::{BlameCard, BlameLine, CommitDetail};
-use strop_git::port::{Git, HistoryRead, RemoteGutter, RemoteRepo, Repository};
+use strop_git::port::{Git, HistoryEnd, HistoryRead, RemoteGutter, RemoteRepo, Repository};
 use strop_git::{
     BlobId, Branch, FileDelta, FileDiff, GitContext, GitError, GitExec, GitExecError, GitRun,
     Gutter, Hunk, IndexSnapshot, IndexStamp, LineStats, ReadError, RemoteGitError, StatusEntry,
@@ -178,7 +178,7 @@ impl Git for LocalGit {
         &self,
         read: &HistoryRead<'_>,
         sink: &mut dyn FnMut(Vec<LogRow>),
-    ) -> Result<(), ReadError> {
+    ) -> Result<HistoryEnd, ReadError> {
         log::read_history(read, &self.0, sink)
     }
 
