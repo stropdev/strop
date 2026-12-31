@@ -20,7 +20,7 @@ impl<'a> Stage<'a> {
     pub(crate) fn create(parent: &'a Parent) -> Result<Self, FsFailure> {
         use rustix::fs::{AtFlags, Mode, OFlags};
         parent.revalidate()?;
-        let name = format!(".strop-fs-{}", nonce()?);
+        let name = format!(".strop-fs-{}", nonce(parent.files)?);
         parent
             .files
             .create_dir_at(&parent.file, name.as_str(), Mode::from_raw_mode(0o700))

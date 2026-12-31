@@ -17,15 +17,17 @@ use std::path::{Path, PathBuf};
 use rustix::fs::{AtFlags, Mode, OFlags, RenameFlags, ResolveFlags, Stat, CWD};
 use rustix::io::Result;
 use rustix::path::Arg;
+use tauten::cap::Entropy;
 
 /// The right to reach files by path. Only startup acquires it (TAU-S050); the
-/// rest of the program is handed a copy.
+/// rest of the program is handed a copy. It carries the randomness that names
+/// private files.
 #[derive(Debug, Clone, Copy)]
-pub struct Authority(());
+pub struct Authority(Entropy);
 
 impl Authority {
-    pub(super) const fn acquire() -> Self {
-        Self(())
+    pub(super) const fn acquire(entropy: Entropy) -> Self {
+        Self(entropy)
     }
 
     pub fn canonicalize(self, path: impl AsRef<Path>) -> io::Result<PathBuf> {
@@ -103,6 +105,13 @@ impl Authority {
     /// Whose files the process may own, asked anew: a change of privilege shows.
     pub fn effective_user(self) -> u32 {
         rustix::process::geteuid().as_raw()
+    }
+
+    /// Fills `bytes` from the system's random source, for a name no other file has.
+    pub fn random(self, bytes: &mut [u8]) -> io::Result<()> {
+        self.0
+            .fill(bytes)
+            .map_err(|refused| io::Error::other(refused.to_string()))
     }
 
     /// `open(2)`, for the flags `OpenOptions` cannot say.

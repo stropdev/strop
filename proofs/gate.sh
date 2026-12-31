@@ -9,7 +9,7 @@
 #   4. Regenerate the drawing models' vectors and refuse drift against the file
 #      `cargo test` replays (or update it with `--update`).
 #
-# Run inside `ghcr.io/tauten-dev/tauten-lean:v2.5.0` (directly or via `cargo tauten proofs`):
+# Run inside `ghcr.io/tauten-dev/tauten-lean:v2.10.0` (directly or via `cargo tauten proofs`):
 #   proofs/gate.sh [--update]
 set -euo pipefail
 
@@ -43,19 +43,16 @@ TMP_DIR="$(mktemp -d /tmp/strop-proof-gate.XXXXXX)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
 stamp "extract: charon $(charon version) / aeneas $(aeneas -version)"
-sh proofs/extract.sh crates/strop-kernel "$TMP_DIR/extracted"
-
+# Offline, or `cargo miri setup` retries crates.io for minutes (tauten#269). Its
+# "no matching package named `cfg-if`" is expected: Charon falls back to rustc's sysroot.
+export CARGO_NET_OFFLINE=true
 if [[ "$UPDATE" == "--update" ]]; then
-    rm -rf proofs/Extracted
-    cp -a "$TMP_DIR/extracted" proofs/Extracted
+    cargo-tauten proofs extract
     stamp "updated proofs/Extracted"
-else
-    stamp "drift check against proofs/Extracted"
-    if ! diff -ru proofs/Extracted "$TMP_DIR/extracted"; then
-        echo "FAIL: proofs/Extracted differs from a fresh translation of crates/strop-kernel;" >&2
-        echo "      run 'proofs/gate.sh --update' (or 'cargo tauten proofs --update') and commit" >&2
-        exit 1
-    fi
+elif ! cargo-tauten proofs extract --check; then
+    echo "FAIL: proofs/Extracted differs from a fresh translation of crates/strop-kernel;" >&2
+    echo "      run 'sh proofs/refresh.sh' and commit it" >&2
+    exit 1
 fi
 
 stamp "lake build (Extracted, Kernel, Audit, Draw, DrawAudit + single-session Tauten.Calibrate)"

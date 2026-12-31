@@ -30,7 +30,8 @@ line in the [decision log](docs/specs/decisions.md). An RFC says why; a spec say
    call in the input path.
 4. **Everything is a real buffer.** No widget that forgets how to be a text editor.
 5. **Zero-config single static binary.** No required setup, no openssl in the tree
-   (rustls-only rule — a dependency dragging in openssl is a bug), `git2` with
+   (rustls-only rule — a dependency dragging in openssl is a bug, and `[dependencies_policy]`
+   in `tauten.toml` fails the gate), `git2` with
    `default-features = false` (0002 §2.3).
 
 ## Code quality
@@ -87,10 +88,10 @@ line in the [decision log](docs/specs/decisions.md). An RFC says why; a spec say
   protocol checks (`deny_extern_c_unwind = true`), and persisted root ADTs, and
   `tauten-persisted.lock` locks the transitive serialized schema of every
   `#[tauten::persisted]` root. `.github/scripts/tauten-gate.sh` runs
-  `cargo-tauten check` inside `ghcr.io/tauten-dev/tauten-cli:v2.5.0`: fix any
+  `cargo-tauten check` inside `ghcr.io/tauten-dev/tauten-cli:v2.10.0`: fix any
   new finding at the source rather than widening a budget. When a persisted type
   intentionally changes (with a semantic/protocol version bump), refresh the lock
-  with `cargo-tauten persisted --record` in `tauten-cli:v2.5.0`.
+  with `cargo-tauten persisted --record` in `tauten-cli:v2.10.0`.
 - **No ambient I/O; ratchets only shrink (#1198).** A clock, file, program or
   variable is reached through `strop_host::cap::HostCaps`, passed down from
   `main`: `caps.files.read(..)`, never `std::fs::read(..)`. An ambient call is a
@@ -133,7 +134,7 @@ tests, Loom, real sshd/Docker journeys, the Neovim differential harness.
   `publicFunctions`, and `auditTotality`). `proofs/Audit.lean` checks three
   things in a single Lean session: every public kernel function is named by a
   claim, every claim uses only Lean's three standard axioms, and
-  `TautenMachine.Calibrate` (prebuilt in `tauten-lean:v2.5.0`) perturbs every
+  `TautenMachine.Calibrate` (prebuilt in `tauten-lean:v2.10.0`) perturbs every
   extracted kernel definition in Lean and verifies each claim's proof fails
   against its perturbation ([0108 D4](docs/rfcs/2026-11-17-lean-and-correct.md),
   `#1186`).
@@ -141,7 +142,7 @@ tests, Loom, real sshd/Docker journeys, the Neovim differential harness.
   adaptors in proved code, explicit loops over slices. After changing it run
   `sh proofs/refresh.sh` and commit `proofs/Extracted/` — `cargo-tauten proofs`
   (`sh .github/scripts/proofs-ci.sh` or `docker compose run --rm proofs` inside
-  `ghcr.io/tauten-dev/tauten-lean:v2.5.0` with `--network none`) refuses drift
+  `ghcr.io/tauten-dev/tauten-lean:v2.10.0` with `--network none`) refuses drift
   between the crate and the committed translation.
 - **The survival rule:** an artefact stays only if it is a machine-checked
   proof about shipped code, a test of behaviour a user can see, or a
