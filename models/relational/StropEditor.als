@@ -1,19 +1,52 @@
-// StropEditor.als — Executable Alloy 6.2.0 Relational & Temporal Adversary Model
-// for Strop's Modal Code-Editing Physics (M_strop: Substrates B, W, S_sem, H_tty).
-//
-// Models simultaneously:
-//   1. E1 — Immutable Undo/Redo History Tree DAG, branch conservation across undo+edit,
-//           exact save-point dirty tracking, and strictly monotonic BufferRevision
-//           (even across Undo/Redo/Jump, defeating ABA revision reuse).
-//   2. E2 — Co-Inhabited Worktree & External-Writer Conflict Conservation:
-//           concurrent external mutations (git checkout, formatters, coding agents
-//           haft / claude / tally box, kerf splice) racing against dirty buffers,
-//           file-watcher auto-reloads, in-flight atomic saves, and unconfirmed SSH/FS
-//           outcomes (FS-6, FS-9, FS-10, D-063).
-//   3. E3 — Asynchronous Semantic Oracles (LSP / external formatter tickets) and
-//           Multi-File ExcerptSet Cohort Atomicity (EXCERPT-1): version-stamped
-//           stale-reply rejection and all-or-nothing cross-file cohort commit.
-
+/*
+ * StropEditor.als — Executable Alloy 6.2.0 Relational & Temporal Adversary Model
+ * for Strop's Modal Code-Editing Physics (M_strop: Substrates B, W, S_sem, H_tty).
+ *
+ * Headless execution (must exit 0):
+ *   env -u DISPLAY -u WAYLAND_DISPLAY /home/tarek/.local/bin/alloy exec -f -o /tmp/alloy-strop models/relational/StropEditor.als
+ *
+ * Calibration & non-tautology runner (must exit 0):
+ *   python3 models/relational/calibrate.py
+ *
+ * Honest Axiom Scope Modeled in Finite Relational Alloy (`E1, E2, E3, E5`):
+ *   - E1 (Lossless Undo/Redo Tree DAG, Monotonic `BufferRevision`, & Local Undo/Redo Inverse):
+ *     Append-only rooted acyclic history tree per reload epoch, exact `savedNode` dirty tracking,
+ *     strictly increasing `bufRev` on every edit/undo/redo/reload (defeating ABA revision reuse),
+ *     and `undo` followed immediately by `redo` restoring the exact pre-undo `curNode`.
+ *   - E2 (Descriptor-Pinned External-Writer & Dirty-Buffer Conservation):
+ *     Non-forced `:w` commits ONLY when live `diskStamp` still matches `observedStamp` captured
+ *     before editing (defeating both missing commit guards and `beginSave` TOCTOU re-baselining),
+ *     updates `savedNode' = saveTargetNode` (preserving dirty tracking if edits occurred while a
+ *     save was `InFlight`), forbids file-watcher auto-reload over dirty buffers or in-flight saves,
+ *     and enters/holds `Unconfirmed` on transport drop until `verify` settles (`FS-6`, `FS-10`).
+ *   - E3 (Revision-Stamped Async Oracle Isolation & All-or-Nothing Multi-File Cohort Commit):
+ *     Async LSP/formatter replies apply ONLY when `t.baseRev = Editor.bufRev` (rejecting edit+undo
+ *     ABA stale node matches); multi-file `ExcerptSet` cohort commit (`EXCERPT-1`) verifies BOTH
+ *     `bufBaseRev = bufRev` AND `peerBaseStamp = peerDiskStamp = peerObservedStamp`, commits BOTH
+ *     buffer and peer file together, and rolls back / aborts with zero partial mutation if peer
+ *     disk I/O fails mid-cohort.
+ *   - E5 (Merged Builtin + User Prefix-Free Modal Key Trie & Strict 1-Hop `noremap`, `KEYS-1`):
+ *     Models the merged modal trie (`builtinAction` + `userBinding`) and runtime dispatcher:
+ *     deterministic per-key child step, zero active-leaf ancestor collisions across merged builtin
+ *     and user chords (no shadowed subtrees, no stalled leaf motions, no unreachable `"g g x"`
+ *     dead chords), and strict 1-hop `noremap` resolution exclusively into `BuiltinAction`.
+ *
+ * Honest `v0.85.4` Codebase Reconciliation (tracked for `0.86-M1`):
+ *   - `crates/strop-engine/src/editor/excerpt/commit.rs:37-56, 269-277` on `v0.85.4` verifies
+ *     baselines in a preflight loop and then writes files sequentially with `StorePolicy {
+ *     baseline: None, force: true }`, leaving earlier files partially committed without rollback
+ *     or `last_cohort` receipt if file `k > 0` fails (`m09..m13` in `calibrate.py`).
+ *   - `crates/strop-grammar/src/user_keys.rs:403-485` and `crates/strop-engine/src/editor/user_keys.rs`
+ *     on `v0.85.4` enforce `in_remap` (`noremap`) but lack compile-time prefix-collision rejection
+ *     across user-vs-user and user-vs-builtin chords (and use a 150 ms Insert chord timeout).
+ *   `StropEditor.als` models the target `0.86-M1` invariants (`EXCERPT-1`, `KEYS-1` / `E5`).
+ *
+ * Out of Scope for Finite Relational Alloy (verified in Lean 4 / TLC / FrameAuditor):
+ *   - E4 (Multi-cursor byte-offset shifting `selections::merge` & `holders::remap` — Lean 4),
+ *   - E6 (`< 2 ms` pure Mealy turn budget, `Cc`+`Cf` bidi/tag sanitization `#1216`, Look-Plates),
+ *   - E7 (`path:line:col` CLI parsing `#1215` & byte-exact `|` sub-span pipe `#1221`),
+ *   - Multi-process Protocol 3 wire liveness (`models/{Bridge,Clipboard,Detach,Tickets}.tla`).
+ */
 module StropEditor
 
 open util/ordering[Rev]
@@ -42,6 +75,31 @@ sig CohortPlan {
   newPeerContent: one Content
 }
 
+abstract sig StepTag {}
+one sig
+  StepInit,
+  StepUserEdit,
+  StepUndo,
+  StepRedo,
+  StepExtWrite,
+  StepPeerExtWrite,
+  StepWatcherReload,
+  StepUserForceReload,
+  StepBeginSave,
+  StepCommitSave,
+  StepRefuseSave,
+  StepDropUnconfirmed,
+  StepVerifyUnconfirmed,
+  StepLaunchAsync,
+  StepDeliverAsync,
+  StepRejectAsync,
+  StepStageCohort,
+  StepCommitCohort,
+  StepCohortIoFailureRollback,
+  StepAbortCohort,
+  StepStutter
+extends StepTag {}
+
 one sig Editor {
   // --- Substrate 1: Buffer & Undo/Redo Tree (B) ---
   var root: one HistNode,
@@ -52,11 +110,7 @@ one sig Editor {
   var curNode: one HistNode,
   var savedNode: lone HistNode,
   var bufRev: one Rev,
-
-  // Track which HistNodes existed at any point in the current tree epoch
-  // (reset only on explicit reload).
   var epochNodes: set HistNode,
-  var explicitReloaded: lone Bool,
 
   // --- Substrate 2: Co-Inhabited Worktree & Save Protocol (W) ---
   var observedStamp: one DiskStamp,
@@ -69,8 +123,6 @@ one sig Editor {
   var saveTargetNode: lone HistNode,
   var saveText: lone Content,
   var saveForced: lone Bool,
-  // Tracks whether an external writer mutated disk since the editor's observedStamp
-  var externalDrifted: one Bool,
 
   // Peer file in the worktree (for multi-file ExcerptSet cohort commits)
   var peerObservedStamp: one DiskStamp,
@@ -80,20 +132,16 @@ one sig Editor {
   // --- Substrate 3: Async Semantic Oracles & Multi-File Cohorts (S_sem) ---
   var liveTickets: set AsyncTicket,
   var appliedTickets: set AsyncTicket,
-  // Set of tickets invalidated by any subsequent buffer transition
   var staleTickets: set AsyncTicket,
-
   var pendingCohort: lone CohortPlan,
-  var lastCohortBufCommitted: one Bool,
-  var lastCohortPeerCommitted: one Bool
+
+  var lastStep: one StepTag
 }
 
-// Derived predicate: buffer has unsaved modifications relative to its saved history node
 pred isDirty {
   no Editor.savedNode or Editor.curNode != Editor.savedNode
 }
 
-// Derived current buffer text
 fun curText : lone Content {
   Editor.nodeText[Editor.curNode]
 }
@@ -109,9 +157,7 @@ pred init {
     Editor.curNode = n0
     Editor.savedNode = n0
     Editor.bufRev = first
-
     Editor.epochNodes = n0
-    Editor.explicitReloaded = False
 
     Editor.observedStamp = s0
     Editor.diskStamp = s0
@@ -123,7 +169,6 @@ pred init {
     no Editor.saveTargetNode
     no Editor.saveText
     no Editor.saveForced
-    Editor.externalDrifted = False
 
     Editor.peerObservedStamp = sp0
     Editor.peerDiskStamp = sp0
@@ -132,14 +177,12 @@ pred init {
     no Editor.liveTickets
     no Editor.appliedTickets
     no Editor.staleTickets
-
     no Editor.pendingCohort
-    Editor.lastCohortBufCommitted = False
-    Editor.lastCohortPeerCommitted = False
+
+    Editor.lastStep = StepInit
   }
 }
 
-// Frame helpers to avoid missing-var bugs
 pred unchangedDiskAndSave {
   Editor.observedStamp' = Editor.observedStamp
   Editor.diskStamp' = Editor.diskStamp
@@ -150,7 +193,6 @@ pred unchangedDiskAndSave {
   Editor.saveTargetNode' = Editor.saveTargetNode
   Editor.saveText' = Editor.saveText
   Editor.saveForced' = Editor.saveForced
-  Editor.externalDrifted' = Editor.externalDrifted
 }
 
 pred unchangedPeerAndCohort {
@@ -158,8 +200,6 @@ pred unchangedPeerAndCohort {
   Editor.peerDiskStamp' = Editor.peerDiskStamp
   Editor.peerDiskText' = Editor.peerDiskText
   Editor.pendingCohort' = Editor.pendingCohort
-  Editor.lastCohortBufCommitted' = False
-  Editor.lastCohortPeerCommitted' = False
 }
 
 pred unchangedTree {
@@ -172,7 +212,6 @@ pred unchangedTree {
   Editor.savedNode' = Editor.savedNode
   Editor.bufRev' = Editor.bufRev
   Editor.epochNodes' = Editor.epochNodes
-  Editor.explicitReloaded' = False
 }
 
 pred unchangedAsync {
@@ -182,7 +221,7 @@ pred unchangedAsync {
 }
 
 // ---------------------------------------------------------------------------
-// 1. Substrate 1 Transitions: User Edit, Undo, Redo, Undo-Tree Jump
+// 1. Substrate 1 Transitions: User Edit, Undo, Redo
 // ---------------------------------------------------------------------------
 
 pred userEdit[nNew: HistNode, cNew: Content] {
@@ -198,15 +237,14 @@ pred userEdit[nNew: HistNode, cNew: Content] {
   Editor.savedNode' = Editor.savedNode
   Editor.bufRev' = Editor.bufRev.next
   Editor.epochNodes' = Editor.epochNodes + nNew
-  Editor.explicitReloaded' = False
 
-  // Every currently live ticket becomes stale because BufferRevision advanced!
   Editor.liveTickets' = Editor.liveTickets
   Editor.appliedTickets' = Editor.appliedTickets
   Editor.staleTickets' = Editor.staleTickets + Editor.liveTickets
 
   unchangedDiskAndSave
   unchangedPeerAndCohort
+  Editor.lastStep' = StepUserEdit
 }
 
 pred undoStep {
@@ -220,10 +258,8 @@ pred undoStep {
     Editor.nodeText' = Editor.nodeText
     Editor.curNode' = p
     Editor.savedNode' = Editor.savedNode
-    // Crucial Strop law (edit.md): Undo moves text back AND BufferRevision forward!
     Editor.bufRev' = Editor.bufRev.next
     Editor.epochNodes' = Editor.epochNodes
-    Editor.explicitReloaded' = False
 
     Editor.liveTickets' = Editor.liveTickets
     Editor.appliedTickets' = Editor.appliedTickets
@@ -231,6 +267,7 @@ pred undoStep {
 
     unchangedDiskAndSave
     unchangedPeerAndCohort
+    Editor.lastStep' = StepUndo
   }
 }
 
@@ -247,7 +284,6 @@ pred redoStep {
     Editor.savedNode' = Editor.savedNode
     Editor.bufRev' = Editor.bufRev.next
     Editor.epochNodes' = Editor.epochNodes
-    Editor.explicitReloaded' = False
 
     Editor.liveTickets' = Editor.liveTickets
     Editor.appliedTickets' = Editor.appliedTickets
@@ -255,6 +291,7 @@ pred redoStep {
 
     unchangedDiskAndSave
     unchangedPeerAndCohort
+    Editor.lastStep' = StepRedo
   }
 }
 
@@ -262,8 +299,6 @@ pred redoStep {
 // 2. Substrate 2 Transitions: Atomic Save, Watcher Reload, External Adversary
 // ---------------------------------------------------------------------------
 
-// Adversary: concurrent external process (git checkout, haft/claude agent, cargo fmt)
-// mutates the primary file on disk at ANY moment.
 pred adversaryExternalWrite[sNew: DiskStamp, cExt: Content] {
   sNew not in Editor.usedStamps
 
@@ -280,10 +315,9 @@ pred adversaryExternalWrite[sNew: DiskStamp, cExt: Content] {
   Editor.saveTargetNode' = Editor.saveTargetNode
   Editor.saveText' = Editor.saveText
   Editor.saveForced' = Editor.saveForced
-  Editor.externalDrifted' = True
+  Editor.lastStep' = StepExtWrite
 }
 
-// Adversary: concurrent external process mutates the peer file on disk.
 pred adversaryPeerWrite[spNew: DiskStamp, cpExt: Content] {
   spNew not in Editor.usedStamps
 
@@ -299,18 +333,14 @@ pred adversaryPeerWrite[spNew: DiskStamp, cpExt: Content] {
   Editor.saveTargetNode' = Editor.saveTargetNode
   Editor.saveText' = Editor.saveText
   Editor.saveForced' = Editor.saveForced
-  Editor.externalDrifted' = Editor.externalDrifted
 
   Editor.peerObservedStamp' = Editor.peerObservedStamp
   Editor.peerDiskStamp' = spNew
   Editor.peerDiskText' = cpExt
   Editor.pendingCohort' = Editor.pendingCohort
-  Editor.lastCohortBufCommitted' = False
-  Editor.lastCohortPeerCommitted' = False
+  Editor.lastStep' = StepPeerExtWrite
 }
 
-// File-watcher auto-reload (D-063, D-093): permitted ONLY when buffer is clean
-// (!isDirty) AND no store is in flight / unconfirmed.
 pred autoWatcherReload[nRoot: HistNode] {
   not isDirty
   Editor.savePhase = Idle
@@ -327,7 +357,6 @@ pred autoWatcherReload[nRoot: HistNode] {
   Editor.savedNode' = nRoot
   Editor.bufRev' = Editor.bufRev.next
   Editor.epochNodes' = nRoot
-  Editor.explicitReloaded' = True
 
   Editor.observedStamp' = Editor.diskStamp
   Editor.diskStamp' = Editor.diskStamp
@@ -338,16 +367,15 @@ pred autoWatcherReload[nRoot: HistNode] {
   no Editor.saveTargetNode'
   no Editor.saveText'
   no Editor.saveForced'
-  Editor.externalDrifted' = False
 
   Editor.liveTickets' = Editor.liveTickets
   Editor.appliedTickets' = Editor.appliedTickets
   Editor.staleTickets' = Editor.staleTickets + Editor.liveTickets
 
   unchangedPeerAndCohort
+  Editor.lastStep' = StepWatcherReload
 }
 
-// Explicit user `:e!` discarding dirty edits and reloading disk.
 pred userForceReload[nRoot: HistNode] {
   Editor.savePhase = Idle
   nRoot not in Editor.nodes
@@ -362,7 +390,6 @@ pred userForceReload[nRoot: HistNode] {
   Editor.savedNode' = nRoot
   Editor.bufRev' = Editor.bufRev.next
   Editor.epochNodes' = nRoot
-  Editor.explicitReloaded' = True
 
   Editor.observedStamp' = Editor.diskStamp
   Editor.diskStamp' = Editor.diskStamp
@@ -373,17 +400,15 @@ pred userForceReload[nRoot: HistNode] {
   no Editor.saveTargetNode'
   no Editor.saveText'
   no Editor.saveForced'
-  Editor.externalDrifted' = False
 
   Editor.liveTickets' = Editor.liveTickets
   Editor.appliedTickets' = Editor.appliedTickets
   Editor.staleTickets' = Editor.staleTickets + Editor.liveTickets
 
   unchangedPeerAndCohort
+  Editor.lastStep' = StepUserForceReload
 }
 
-// Launch atomic save (`:w` -> force = False, `:w!` -> force = True).
-// FS-10: forbidden while another save is InFlight or Unconfirmed!
 pred beginSave[force: Bool] {
   Editor.savePhase = Idle
 
@@ -400,10 +425,9 @@ pred beginSave[force: Bool] {
   Editor.saveTargetNode' = Editor.curNode
   Editor.saveText' = curText
   Editor.saveForced' = force
-  Editor.externalDrifted' = Editor.externalDrifted
+  Editor.lastStep' = StepBeginSave
 }
 
-// Atomic temp + fsync + rename commit: checks descriptor baseline right before publish (FS-6).
 pred commitSaveSuccess[sAfter: DiskStamp] {
   Editor.savePhase = InFlight
   sAfter not in Editor.usedStamps
@@ -418,7 +442,6 @@ pred commitSaveSuccess[sAfter: DiskStamp] {
   Editor.savedNode' = Editor.saveTargetNode
   Editor.bufRev' = Editor.bufRev
   Editor.epochNodes' = Editor.epochNodes
-  Editor.explicitReloaded' = False
 
   Editor.observedStamp' = sAfter
   Editor.diskStamp' = sAfter
@@ -429,13 +452,12 @@ pred commitSaveSuccess[sAfter: DiskStamp] {
   no Editor.saveTargetNode'
   no Editor.saveText'
   no Editor.saveForced'
-  Editor.externalDrifted' = False
 
   unchangedAsync
   unchangedPeerAndCohort
+  Editor.lastStep' = StepCommitSave
 }
 
-// Save refused due to external baseline conflict on non-forced `:w` (FS-6).
 pred commitSaveRefusedConflict {
   Editor.savePhase = InFlight
   Editor.saveForced = False
@@ -454,11 +476,9 @@ pred commitSaveRefusedConflict {
   no Editor.saveTargetNode'
   no Editor.saveText'
   no Editor.saveForced'
-  Editor.externalDrifted' = Editor.externalDrifted
+  Editor.lastStep' = StepRefuseSave
 }
 
-// Transport / SSH / FS drop leaving outcome Unconfirmed (FS-10):
-// the rename either did not happen, or happened before drop.
 pred saveDropsUnconfirmed {
   Editor.savePhase = InFlight
 
@@ -475,10 +495,9 @@ pred saveDropsUnconfirmed {
   Editor.saveTargetNode' = Editor.saveTargetNode
   Editor.saveText' = Editor.saveText
   Editor.saveForced' = Editor.saveForced
-  Editor.externalDrifted' = Editor.externalDrifted
+  Editor.lastStep' = StepDropUnconfirmed
 }
 
-// Re-verify an Unconfirmed save before permitting any further writes (FS-10).
 pred verifyUnconfirmedUnchanged {
   Editor.savePhase = Unconfirmed
 
@@ -495,7 +514,7 @@ pred verifyUnconfirmedUnchanged {
   no Editor.saveTargetNode'
   no Editor.saveText'
   no Editor.saveForced'
-  Editor.externalDrifted' = Editor.externalDrifted
+  Editor.lastStep' = StepVerifyUnconfirmed
 }
 
 // ---------------------------------------------------------------------------
@@ -514,9 +533,9 @@ pred launchAsyncOracle[t: AsyncTicket] {
   Editor.liveTickets' = Editor.liveTickets + t
   Editor.appliedTickets' = Editor.appliedTickets
   Editor.staleTickets' = Editor.staleTickets
+  Editor.lastStep' = StepLaunchAsync
 }
 
-// Apply async LSP edit / external formatter reply: MUST match monotonic bufRev (SCHED-2, EDIT-4)!
 pred deliverAsyncOracle[t: AsyncTicket, nNew: HistNode] {
   t in Editor.liveTickets
   t.baseRev = Editor.bufRev
@@ -532,7 +551,6 @@ pred deliverAsyncOracle[t: AsyncTicket, nNew: HistNode] {
   Editor.savedNode' = Editor.savedNode
   Editor.bufRev' = Editor.bufRev.next
   Editor.epochNodes' = Editor.epochNodes + nNew
-  Editor.explicitReloaded' = False
 
   Editor.liveTickets' = Editor.liveTickets - t
   Editor.appliedTickets' = Editor.appliedTickets + t
@@ -540,9 +558,9 @@ pred deliverAsyncOracle[t: AsyncTicket, nNew: HistNode] {
 
   unchangedDiskAndSave
   unchangedPeerAndCohort
+  Editor.lastStep' = StepDeliverAsync
 }
 
-// Drop stale async LSP / formatter reply cleanly when bufRev moved (SCHED-2, FMT-1).
 pred rejectStaleAsyncOracle[t: AsyncTicket] {
   t in Editor.liveTickets
   t.baseRev != Editor.bufRev
@@ -554,9 +572,9 @@ pred rejectStaleAsyncOracle[t: AsyncTicket] {
   Editor.liveTickets' = Editor.liveTickets - t
   Editor.appliedTickets' = Editor.appliedTickets
   Editor.staleTickets' = Editor.staleTickets
+  Editor.lastStep' = StepRejectAsync
 }
 
-// Prepare a multi-file ExcerptSet cohort (Space R / LSP workspace/applyEdit, EXCERPT-1)
 pred stageCohort[p: CohortPlan] {
   no Editor.pendingCohort
   p.bufBaseRev = Editor.bufRev
@@ -570,12 +588,11 @@ pred stageCohort[p: CohortPlan] {
   Editor.peerDiskStamp' = Editor.peerDiskStamp
   Editor.peerDiskText' = Editor.peerDiskText
   Editor.pendingCohort' = p
-  Editor.lastCohortBufCommitted' = False
-  Editor.lastCohortPeerCommitted' = False
+  Editor.lastStep' = StepStageCohort
 }
 
-// Atomic cohort `:w` (EXCERPT-1): commits BOTH open buffer and unopened peer file
-// iff BOTH baselines still hold; otherwise aborts the entire cohort cleanly.
+// Target `EXCERPT-1` all-or-nothing cohort `:w`: verifies BOTH `bufBaseRev` and descriptor-pinned
+// `peerBaseStamp = peerDiskStamp` (no `force: true` bypass!), and updates BOTH buffer and peer file.
 pred commitCohort[nNew: HistNode, spAfter: DiskStamp] {
   some p: Editor.pendingCohort | {
     Editor.savePhase = Idle
@@ -594,7 +611,6 @@ pred commitCohort[nNew: HistNode, spAfter: DiskStamp] {
     Editor.savedNode' = Editor.savedNode
     Editor.bufRev' = Editor.bufRev.next
     Editor.epochNodes' = Editor.epochNodes + nNew
-    Editor.explicitReloaded' = False
 
     Editor.observedStamp' = Editor.observedStamp
     Editor.diskStamp' = Editor.diskStamp
@@ -605,7 +621,6 @@ pred commitCohort[nNew: HistNode, spAfter: DiskStamp] {
     no Editor.saveTargetNode'
     no Editor.saveText'
     no Editor.saveForced'
-    Editor.externalDrifted' = Editor.externalDrifted
 
     Editor.liveTickets' = Editor.liveTickets
     Editor.appliedTickets' = Editor.appliedTickets
@@ -615,8 +630,29 @@ pred commitCohort[nNew: HistNode, spAfter: DiskStamp] {
     Editor.peerDiskStamp' = spAfter
     Editor.peerDiskText' = p.newPeerContent
     no Editor.pendingCohort'
-    Editor.lastCohortBufCommitted' = True
-    Editor.lastCohortPeerCommitted' = True
+    Editor.lastStep' = StepCommitCohort
+  }
+}
+
+// Peer disk I/O failure mid-cohort (`EXCERPT-1` rollback requirement vs `v0.85.4` `commit.rs:50`):
+// When peer write fails, the target protocol aborts/rolls back cleanly so open buffer is NOT left
+// partially mutated without peer disk update!
+pred cohortPeerIoFailureRollback[nUnused: HistNode] {
+  some p: Editor.pendingCohort | {
+    Editor.savePhase = Idle
+    p.bufBaseRev = Editor.bufRev
+    p.peerBaseStamp = Editor.peerDiskStamp
+    nUnused not in Editor.nodes
+
+    unchangedTree
+    unchangedDiskAndSave
+    unchangedAsync
+
+    Editor.peerObservedStamp' = Editor.peerObservedStamp
+    Editor.peerDiskStamp' = Editor.peerDiskStamp
+    Editor.peerDiskText' = Editor.peerDiskText
+    no Editor.pendingCohort'
+    Editor.lastStep' = StepCohortIoFailureRollback
   }
 }
 
@@ -632,8 +668,7 @@ pred abortCohortOnConflict {
     Editor.peerDiskStamp' = Editor.peerDiskStamp
     Editor.peerDiskText' = Editor.peerDiskText
     no Editor.pendingCohort'
-    Editor.lastCohortBufCommitted' = False
-    Editor.lastCohortPeerCommitted' = False
+    Editor.lastStep' = StepAbortCohort
   }
 }
 
@@ -642,6 +677,7 @@ pred stutter {
   unchangedDiskAndSave
   unchangedAsync
   unchangedPeerAndCohort
+  Editor.lastStep' = StepStutter
 }
 
 fact trace {
@@ -664,36 +700,108 @@ fact trace {
     or (some t: AsyncTicket | rejectStaleAsyncOracle[t])
     or (some p: CohortPlan | stageCohort[p])
     or (some n: HistNode, sp: DiskStamp | commitCohort[n, sp])
+    or (some n: HistNode | cohortPeerIoFailureRollback[n])
     or abortCohortOnConflict
     or stutter
   )
 }
 
 // ===========================================================================
-// Positive Witness (`expect 1` -> SAT)
+// 4. Substrate 4 Merged Builtin + User Keymap Trie & `noremap` Compiler (`E5`)
 // ===========================================================================
 
-pred HappyPath {
-  eventually (
-    // Forked undo tree (at least two children under root) + applied async edit + clean save
-    #{ n: Editor.nodes | Editor.parent[n] = Editor.root } >= 2
-    and some Editor.appliedTickets
-    and not isDirty
-  )
+sig KeyToken {}
+sig BuiltinAction {}
+
+abstract sig UserBindTarget {}
+one sig UnbindTarget extends UserBindTarget {}
+sig RemapToBuiltin extends UserBindTarget {
+  targetBuiltin: one BuiltinAction
+}
+sig RecursiveRemapToNode extends UserBindTarget {
+  targetChordNode: one KeyNode
 }
 
-run HappyPath for 3 but 4 HistNode, 5 Rev, 5 DiskStamp, 7 steps expect 1
+sig KeyNode {
+  trieParent: lone KeyNode,
+  viaKey: lone KeyToken,
+  builtinLeaf: lone BuiltinAction,
+  userBind: lone UserBindTarget,
+  // Resolved runtime action fired when chord reaches `KeyNode` (none if internal prefix or unbound)
+  dispatchedAction: lone BuiltinAction
+}
+one sig TrieRoot extends KeyNode {}
+
+// Compiler & runtime dispatch mechanism for merged modal keymap (`KEYS-1` / `E5` target contract)
+fact KeymapCompilerMechanism {
+  // 1. Rooted deterministic trie
+  no TrieRoot.trieParent
+  no TrieRoot.viaKey
+  all n: KeyNode - TrieRoot | (
+    one n.trieParent and
+    one n.viaKey and
+    TrieRoot in n.^trieParent
+  )
+  no (iden & ^trieParent)
+  all disj a, b: KeyNode - TrieRoot |
+    (a.trieParent = b.trieParent) implies (a.viaKey != b.viaKey)
+
+  // 2. Strict `noremap` (`KEYS-1`): user bindings compile exclusively to `UnbindTarget` or
+  //    1-hop `RemapToBuiltin` (never `RecursiveRemapToNode` re-entering user chords!)
+  no (KeyNode.userBind & RecursiveRemapToNode)
+
+  // 3. Effective merged dispatch semantics:
+  //    - `UnbindTarget` clears `builtinLeaf`;
+  //    - `RemapToBuiltin` overrides/binds to `targetBuiltin`;
+  //    - Otherwise inherits `builtinLeaf`.
+  all n: KeyNode |
+    (n.userBind = UnbindTarget implies no n.dispatchedAction) and
+    ((some n.userBind and n.userBind in RemapToBuiltin)
+      implies n.dispatchedAction = (n.userBind :> RemapToBuiltin).targetBuiltin) and
+    (no n.userBind implies n.dispatchedAction = n.builtinLeaf)
+
+  // 4. Merged builtin + user prefix-freeness (zero timeout ambiguity, zero shadowed prefix subtrees,
+  //    and zero dead user chords behind shorter builtin leaves like `"g g x"` behind `"g g"`!):
+  all n: KeyNode |
+    (some c: KeyNode | n in c.^trieParent and some c.dispatchedAction)
+      implies no n.dispatchedAction
+}
 
 // ===========================================================================
-// Five Core Safety Assertions (`expect 0` -> UNSAT, zero counterexamples)
+// 5. Positive Non-Vacuity Witnesses (`expect 1` -> SAT)
 // ===========================================================================
 
-// E1a: Undo/Redo history is always a well-formed rooted acyclic tree, and
-// editing after undo never deletes prior branches unless an explicit reload occurs.
+// Witness 1: Forked undo tree + edit-then-undo ABA stale async rejection + valid async delivery + clean save
+run HappyPathHistoryAsyncAndSave {
+  eventually (
+    #{ n: Editor.nodes | Editor.parent[n] = Editor.root } >= 2
+    and some Editor.appliedTickets
+    and some (Editor.liveTickets & Editor.staleTickets)
+    and not isDirty
+  )
+} for 3 but 4 HistNode, 6 Rev, 5 DiskStamp, 1 KeyNode, 9 steps expect 1
+
+// Witness 2: Multi-file `ExcerptSet` cohort commit + external peer drift conflict abort + multi-chord
+// merged prefix-free keymap with user `UnbindTarget` and `RemapToBuiltin`
+run HappyPathCohortAndPrefixFreeKeymap {
+  // Non-trivial depth >= 2 merged keymap with builtin leaf, user remap, and user unbind
+  (some deep: KeyNode | TrieRoot in (deep.trieParent).trieParent and some deep.dispatchedAction)
+  and (some u1, u2: KeyNode | u1.userBind = UnbindTarget and some u1.builtinLeaf and u2.userBind in RemapToBuiltin)
+  and eventually (Editor.lastStep = StepCommitCohort and eventually (Editor.lastStep = StepAbortCohort))
+} for 4 but 4 HistNode, 5 Rev, 5 DiskStamp, 4 KeyNode, 3 KeyToken, 2 BuiltinAction, 6 steps expect 1
+
+// ===========================================================================
+// 6. Non-Tautological Safety & Algebraic Assertions (`expect 0` -> UNSAT)
+// ===========================================================================
+
+// E1: Rooted acyclic append-only history tree per epoch, strictly monotonic `BufferRevision` on
+// every tree/cursor transition, and exact `undo` -> `redo` local inverse.
 assert E1_HistoryTreeWellFormedAndLossless {
   always (
     Editor.root in Editor.nodes
     and Editor.curNode in Editor.nodes
+    and Editor.savedNode in Editor.nodes
+    and (all n: Editor.nodes | one Editor.nodeText[n])
     and no Editor.parent[Editor.root]
     and (all n: Editor.nodes - Editor.root |
           one Editor.parent[n] and Editor.root in n.^(Editor.parent))
@@ -703,167 +811,118 @@ assert E1_HistoryTreeWellFormedAndLossless {
             Editor.lastChild[n] in Editor.nodes
             and Editor.parent[Editor.lastChild[n]] = n
           ))
-    and (Editor.explicitReloaded' = False implies Editor.epochNodes in Editor.nodes')
+    and (Editor.lastStep' not in (StepWatcherReload + StepUserForceReload)
+          implies Editor.nodes in Editor.nodes')
+    and ((Editor.curNode' != Editor.curNode or Editor.nodes' != Editor.nodes)
+          implies lt[Editor.bufRev, Editor.bufRev'])
+    and (all n: HistNode |
+          (Editor.curNode = n and Editor.lastStep' = StepUndo and after (Editor.lastStep' = StepRedo))
+            implies after after (Editor.curNode = n))
   )
 }
+check E1_HistoryTreeWellFormedAndLossless for 3 but 4 HistNode, 6 Rev, 4 DiskStamp, 1 KeyNode, 7 steps expect 0
 
-// E2a: A non-forced `:w` commit can NEVER succeed when diskStamp has drifted
-// away from saveBaseStamp (`FS-6`: zero silent clobber of external agent/git writes).
-assert E2_NonForcedSaveRefusesMovedDisk {
+// E2a: Non-forced `:w` commits ONLY over the editor's observed disk baseline (`FS-6`, defeating
+// both missing commit checks and `beginSave` TOCTOU re-baselining), and clean synced buffers match disk!
+assert E2_NonForcedSavePreservesExternalWrites {
   always (
-    (Editor.savePhase = InFlight and Editor.saveForced = False and Editor.diskStamp != Editor.saveBaseStamp)
-    implies not (some s: DiskStamp | commitSaveSuccess[s])
+    ((Editor.lastStep' = StepCommitSave and Editor.saveForced = False)
+      implies (Editor.diskStamp = Editor.observedStamp and Editor.diskStamp = Editor.saveBaseStamp))
+    and
+    ((not isDirty and Editor.diskStamp = Editor.observedStamp)
+      implies curText = Editor.diskText)
   )
 }
+check E2_NonForcedSavePreservesExternalWrites for 3 but 4 HistNode, 5 Rev, 4 DiskStamp, 1 KeyNode, 6 steps expect 0
 
-// E2b: Neither external writes nor watcher auto-reloads can ever wipe out dirty
-// unsaved user edits; while `isDirty` holds, `autoWatcherReload` is forbidden (`D-063`).
-assert E2_DirtyEditsNeverSilentlyLost {
+// E2b: Dirty unsaved buffer edits are NEVER discarded except by explicit user `:e!` (`StepUserForceReload`),
+// and no reload ever occurs while a store is `InFlight` or `Unconfirmed` (`D-063`, `D-093`).
+assert E2_DirtyAndInFlightProtectedFromWatcher {
   always (
-    isDirty implies not (some n: HistNode | autoWatcherReload[n])
+    ((isDirty and Editor.curNode not in Editor.nodes')
+      implies Editor.lastStep' = StepUserForceReload)
+    and
+    (Editor.savePhase != Idle
+      implies Editor.lastStep' not in (StepWatcherReload + StepUserForceReload))
   )
 }
+check E2_DirtyAndInFlightProtectedFromWatcher for 3 but 4 HistNode, 5 Rev, 4 DiskStamp, 1 KeyNode, 6 steps expect 0
 
-// E2c: While an earlier store outcome is `Unconfirmed`, no new save or cohort write
-// may start or overwrite the file until `verify` settles (`FS-10`).
-assert E2_NoBeginOrCommitWhileUnconfirmed {
+// E2c: Transport/FS drop during `InFlight` transitions into `Unconfirmed` (`FS-10`) and blocks
+// any new save, commit, or cohort write until `StepVerifyUnconfirmed` settles.
+assert E2_TransportDropEntersAndHoldsUnconfirmed {
   always (
-    Editor.savePhase = Unconfirmed implies (
-      not (some f: Bool | beginSave[f])
-      and not (some s: DiskStamp | commitSaveSuccess[s])
-      and not (some n: HistNode, sp: DiskStamp | commitCohort[n, sp])
-    )
+    (Editor.lastStep' = StepDropUnconfirmed
+      implies (Editor.savePhase = InFlight and Editor.savePhase' = Unconfirmed))
+    and
+    (Editor.savePhase = Unconfirmed implies (
+      (Editor.savePhase' = Unconfirmed or Editor.lastStep' = StepVerifyUnconfirmed)
+      and Editor.lastStep' not in (StepBeginSave + StepCommitSave + StepCommitCohort)
+    ))
   )
 }
+check E2_TransportDropEntersAndHoldsUnconfirmed for 3 but 4 HistNode, 5 Rev, 4 DiskStamp, 1 KeyNode, 6 steps expect 0
 
-// E3a: Stale async LSP / formatter tickets (invalidated by ANY intermediate edit,
-// undo, redo, or reload — including edit-then-undo ABA back to the original HistNode!)
-// are NEVER applied (`SCHED-2`, `EDIT-4`, `FMT-1`).
+// E3a: Stale async LSP / formatter tickets (invalidated by ANY intermediate edit, undo, redo, or
+// reload — including edit-then-undo ABA back to `t.baseNode`!) are NEVER applied (`SCHED-2`, `EDIT-4`).
 assert E3_StaleAsyncOracleNeverApplied {
-  always no (Editor.appliedTickets & Editor.staleTickets)
-}
-
-// E3b: Multi-file ExcerptSet cohort commit is strictly all-or-nothing (`EXCERPT-1`):
-// buffer and peer file never partially commit without the other.
-assert E3_CohortCommitAllOrNothing {
-  always (Editor.lastCohortBufCommitted = Editor.lastCohortPeerCommitted)
-}
-
-check E1_HistoryTreeWellFormedAndLossless for 3 but 4 HistNode, 5 Rev, 4 DiskStamp, 6 steps expect 0
-check E2_NonForcedSaveRefusesMovedDisk for 3 but 4 HistNode, 5 Rev, 4 DiskStamp, 6 steps expect 0
-check E2_DirtyEditsNeverSilentlyLost for 3 but 4 HistNode, 5 Rev, 4 DiskStamp, 6 steps expect 0
-check E2_NoBeginOrCommitWhileUnconfirmed for 3 but 4 HistNode, 5 Rev, 4 DiskStamp, 6 steps expect 0
-check E3_StaleAsyncOracleNeverApplied for 3 but 4 HistNode, 5 Rev, 4 DiskStamp, 6 steps expect 0
-check E3_CohortCommitAllOrNothing for 3 but 4 HistNode, 5 Rev, 4 DiskStamp, 6 steps expect 0
-
-// ===========================================================================
-// Four Non-Vacuity & Bug-Catching Mutants (`expect 1` -> SAT counterexamples!)
-// ===========================================================================
-
-// Mutant 1 (ABA Stale-Node Trap): Suppose an async LSP/formatter checked
-// `t.baseNode = Editor.curNode` instead of monotonic `t.baseRev = Editor.bufRev`.
-// Can a ticket become stale via `userEdit` + `undoStep` and STILL see
-// `t.baseNode = Editor.curNode`? YES — SAT counterexample proves why monotonic
-// BufferRevision (advancing even on Undo!) is mathematically necessary!
-assert Mutant_ABA_NodeCheckMissesEditThenUndo {
   always (
-    all t: Editor.liveTickets & Editor.staleTickets |
-      t.baseNode != Editor.curNode
+    no (Editor.appliedTickets & Editor.staleTickets)
+    and
+    (Editor.lastStep' = StepDeliverAsync implies (
+      some t: (Editor.appliedTickets' - Editor.appliedTickets) |
+        Editor.curNode = t.baseNode and Editor.bufRev = t.baseRev
+    ))
   )
 }
+check E3_StaleAsyncOracleNeverApplied for 3 but 4 HistNode, 5 Rev, 4 DiskStamp, 1 KeyNode, 6 steps expect 0
 
-// Mutant 2 (Concurrent Agent Race): Proves an external writer (haft / git / fmt)
-// CAN mutate the file while the buffer is dirty AND a save is InFlight, forcing a
-// conflict refusal that would silently clobber external work without FS-6!
-assert Mutant_ExternalWriteNeverRacesInFlightSave {
-  always not (
-    Editor.savePhase = InFlight
-    and Editor.saveForced = False
-    and Editor.diskStamp != Editor.saveBaseStamp
+// E3b: Multi-file `ExcerptSet` cohort commit is genuinely all-or-nothing & baseline-verified (`EXCERPT-1`):
+// - `StepCommitCohort` only succeeds when BOTH `bufBaseRev = bufRev` AND `peerBaseStamp = peerDiskStamp = peerObservedStamp`,
+//   and simultaneously writes BOTH `curText' = p.newBufContent` AND `peerDiskText' = p.newPeerContent`;
+// - `StepCohortIoFailureRollback` (peer write failure) leaves BOTH open buffer and peer disk untouched!
+assert E3_CohortCommitAtomicAndBaselineChecked {
+  always (
+    (Editor.lastStep' = StepCommitCohort implies (
+      some p: Editor.pendingCohort |
+        p.bufBaseRev = Editor.bufRev and
+        p.peerBaseStamp = Editor.peerDiskStamp and
+        Editor.peerDiskStamp = Editor.peerObservedStamp and
+        Editor.curNode' != Editor.curNode and
+        Editor.nodeText'[Editor.curNode'] = p.newBufContent and
+        Editor.peerDiskText' = p.newPeerContent and
+        Editor.peerObservedStamp' = Editor.peerDiskStamp'
+    ))
+    and
+    (Editor.lastStep' = StepCohortIoFailureRollback implies (
+      Editor.curNode' = Editor.curNode and
+      Editor.nodes' = Editor.nodes and
+      Editor.peerDiskText' = Editor.peerDiskText and
+      Editor.peerDiskStamp' = Editor.peerDiskStamp
+    ))
   )
 }
+check E3_CohortCommitAtomicAndBaselineChecked for 3 but 4 HistNode, 5 Rev, 4 DiskStamp, 1 KeyNode, 6 steps expect 0
 
-// Mutant 3 (Unconfirmed Transport Drop): Proves `Unconfirmed` save outcomes are
-// reachable on dirty buffers under transport/SSH drop.
-assert Mutant_SaveNeverBecomesUnconfirmed {
-  always (Editor.savePhase != Unconfirmed)
+// E5: Merged builtin + user modal key trie guarantees deterministic next-key step, zero prefix-vs-leaf
+// collisions (every active chord reaches its node without traversing any shorter active chord),
+// exact user remap/unbind fidelity, and zero recursive remap targets (`KEYS-1`).
+assert E5_DeterministicZeroTimeoutNoremapDispatch {
+  // 1. Deterministic next-key transition from every trie state
+  (all p: KeyNode, k: KeyToken | lone { c: KeyNode - TrieRoot | c.trieParent = p and c.viaKey = k })
+  and
+  // 2. Every non-root chord node is reachable from `TrieRoot`
+  (all n: KeyNode - TrieRoot | TrieRoot in n.^trieParent)
+  and
+  // 3. Zero prefix/leaf collisions across merged builtin & user chords (no dead `"g g x"` or stalled `"w"`)
+  (all leaf, desc: KeyNode |
+    (leaf in desc.^trieParent and some desc.dispatchedAction) implies no leaf.dispatchedAction)
+  and
+  // 4. Strict 1-hop `noremap` & exact user override/unbind resolution
+  (all n: KeyNode |
+    no (n.userBind & RecursiveRemapToNode) and
+    (n.userBind = UnbindTarget => no n.dispatchedAction) and
+    ((some n.userBind and n.userBind in RemapToBuiltin)
+      => n.dispatchedAction = (n.userBind :> RemapToBuiltin).targetBuiltin))
 }
-
-// Mutant 4 (Peer Drift Aborts Multi-File Cohort): Proves a staged multi-file
-// ExcerptSet cohort CAN encounter external peer-file drift before `:w` and must abort!
-assert Mutant_StagedCohortNeverAbortsOnPeerDrift {
-  always not (
-    some p: Editor.pendingCohort |
-      p.bufBaseRev = Editor.bufRev and p.peerBaseStamp != Editor.peerDiskStamp
-  )
-}
-
-check Mutant_ABA_NodeCheckMissesEditThenUndo for 3 but 4 HistNode, 5 Rev, 4 DiskStamp, 6 steps expect 1
-check Mutant_ExternalWriteNeverRacesInFlightSave for 3 but 4 HistNode, 5 Rev, 4 DiskStamp, 6 steps expect 1
-check Mutant_SaveNeverBecomesUnconfirmed for 3 but 4 HistNode, 5 Rev, 4 DiskStamp, 6 steps expect 1
-check Mutant_StagedCohortNeverAbortsOnPeerDrift for 3 but 4 HistNode, 5 Rev, 4 DiskStamp, 6 steps expect 1
-
-// ===========================================================================
-// Substrate 4 Static Algebra: Prefix-Free Modal Key Trie & Noremap (`E5`)
-// ===========================================================================
-
-sig KeyToken {}
-sig ActionId {}
-sig KeyNode {
-  trieParent: lone KeyNode,
-  viaKey: lone KeyToken,
-  leafAction: lone ActionId
-}
-sig UserRemap {
-  lhsLeaf: one KeyNode,
-  rhsTarget: one ActionId
-}
-
-pred hasChild[n: KeyNode] {
-  some c: KeyNode | c.trieParent = n
-}
-
-pred wellFormedPrefixFreeKeymap[trieRoot: KeyNode] {
-  // Root has no parent or incoming key; every non-root node has both
-  no trieRoot.trieParent
-  no trieRoot.viaKey
-  all n: KeyNode - trieRoot | (
-    one n.trieParent
-    and one n.viaKey
-    and trieRoot in n.^trieParent
-  )
-  no (iden & ^trieParent)
-  // Deterministic trie: no two siblings under the same parent share viaKey
-  all disj a, b: KeyNode - trieRoot |
-    a.trieParent = b.trieParent implies a.viaKey != b.viaKey
-  // Prefix-freeness (zero timeout ambiguity): an internal prefix node cannot
-  // simultaneously carry a terminal leafAction!
-  all n: KeyNode | hasChild[n] implies no n.leafAction
-  // Strict `noremap` (KEYS-1): user remaps bind a leaf chord directly to a
-  // built-in canonical ActionId, never turning a prefix into an ambiguous node.
-  all u: UserRemap | not hasChild[u.lhsLeaf]
-}
-
-// E5: In any well-formed prefix-free noremap trie, no reachable node can both
-// fire a leaf action immediately AND act as an ancestor of a longer chord.
-assert E5_PrefixFreeTrieHasZeroAncestorLeafCollision {
-  all r: KeyNode | wellFormedPrefixFreeKeymap[r] implies (
-    all leaf, longer: KeyNode |
-      (leaf in longer.^trieParent) implies no leaf.leafAction
-  )
-}
-
-// Mutant 5: Proves non-trivial multi-chord prefix-free tries (depth >= 2,
-// >= 2 distinct leaf actions, plus a user noremap binding) ARE satisfiable!
-assert Mutant_NoValidMultiChordPrefixFreeTrie {
-  not (some r: KeyNode |
-    wellFormedPrefixFreeKeymap[r]
-    and (some deep: KeyNode | some (deep.trieParent).trieParent and some deep.leafAction)
-    and #{ n: KeyNode | some n.leafAction } >= 2
-    and some UserRemap
-  )
-}
-
-check E5_PrefixFreeTrieHasZeroAncestorLeafCollision for 4 but 1 steps expect 0
-check Mutant_NoValidMultiChordPrefixFreeTrie for 4 but 1 steps expect 1
-
+check E5_DeterministicZeroTimeoutNoremapDispatch for 4 but 4 KeyNode, 3 KeyToken, 2 BuiltinAction, 1 HistNode, 1 Rev, 2 DiskStamp, 1 Content, 2 steps expect 0

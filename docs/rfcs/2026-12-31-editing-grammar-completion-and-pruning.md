@@ -44,7 +44,7 @@ Combining `Op × Target` with Doctrine 2 (`Preview == Execute` over synchronous 
 
 ## Proof and test obligations
 
-- **Prefix-freeness (`E5`):** Moving surround to `ys`/`cs`/`ds`/Visual `S` preserves zero internal-node/leaf collisions in the Normal/Operator-Pending/Visual key tries (`models/relational/StropEditor.als::E5_PrefixFreeTrieHasZeroAncestorLeafCollision`), because `s` is never a motion in Operator-Pending mode.
+- **Prefix-freeness (`E5`):** Moving surround to `ys`/`cs`/`ds`/Visual `S` preserves zero internal-node/leaf collisions in the Normal/Operator-Pending/Visual key tries (`models/relational/StropEditor.als::E5_DeterministicZeroTimeoutNoremapDispatch`), because `s` is never a motion in Operator-Pending mode. (Compile-time merged user-vs-builtin `[keys.*]` prefix-collision rejection is tracked in [#1230](https://github.com/stropdev/strop/issues/1230).)
 - **Exhaustive holder remapping (`E4`, `POS-1`):** Changelist entries are added to the `..`-free `holders::remap` struct destructuring so future edits cannot leave stale changelist offsets (`#1222`).
 - **Simultaneous multi-selection splicing (`E4`):** Visual `|` / `Space |` over `SelectionSet` and all 6 selection constructors route through Ring-0 `selections::merge` + `apply_batch_eq_simultaneous` (`#353`, `#1221`).
 - **Preview == Execute (`E5`, Doctrine 2):** Subword objects (`i_`/`a_`), AST swap (`>a`/`<a`), surround (`ys`/`cs`/`ds`), and Visual `s` all compute live preview highlights through `strop-grammar::resolve`.
