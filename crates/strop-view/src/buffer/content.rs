@@ -164,6 +164,8 @@ pub(super) fn paint_content(
                     text: &grapheme,
                 },
             );
+        } else {
+            cell = t.readable_source(cell);
         }
         put_glyph(
             out,

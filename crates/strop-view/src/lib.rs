@@ -66,6 +66,7 @@ mod help;
 mod hover_card;
 mod hunk_card;
 mod menu;
+mod monochrome;
 #[path = "picker/mod.rs"]
 mod picker;
 mod recovery_card;
@@ -216,6 +217,8 @@ fn covers(a: Rect, b: Rect) -> bool {
     };
     strop_kernel::viewport::covers(cells(a), cells(b))
 }
+
+pub use monochrome::drop_colours;
 
 /// The readonly paint of a `View` built once for this frame, after the
 /// admitted preparation for the frame's geometry. Returns where the caret
