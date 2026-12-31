@@ -14,7 +14,7 @@ use std::os::fd::{AsFd, OwnedFd};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 
-use rustix::fs::{AtFlags, Mode, OFlags, RenameFlags, ResolveFlags, Stat};
+use rustix::fs::{AtFlags, Mode, OFlags, RenameFlags, ResolveFlags, Stat, CWD};
 use rustix::io::Result;
 use rustix::path::Arg;
 
@@ -130,6 +130,17 @@ impl Authority {
         resolve: ResolveFlags,
     ) -> Result<OwnedFd> {
         rustix::fs::openat2(dir, path, flags, Mode::empty(), resolve)
+    }
+
+    /// `open_resolved` for a path a caller names whole. One system call, so a
+    /// child may use it between fork and exec.
+    pub fn open_path_resolved(
+        self,
+        path: impl Arg,
+        flags: OFlags,
+        resolve: ResolveFlags,
+    ) -> Result<OwnedFd> {
+        self.open_resolved(CWD, path, flags, resolve)
     }
 
     pub fn stat_at(self, dir: impl AsFd, name: impl Arg, flags: AtFlags) -> Result<Stat> {

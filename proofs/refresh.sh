@@ -4,7 +4,7 @@
 # results out as host-owned files. Commit them; the gate refuses any drift.
 set -eu
 cd "$(dirname "$0")/.."
-image="${STROP_PROOF_IMAGE:-ghcr.io/tauten-dev/tauten-lean:v2.4.0}"
+image="${STROP_PROOF_IMAGE:-ghcr.io/tauten-dev/tauten-lean:v2.5.0}"
 fresh="$(mktemp)"
 trap 'rm -f "$fresh"' EXIT
 docker run --rm --platform linux/amd64 --network none \

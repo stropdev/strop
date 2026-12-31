@@ -3,7 +3,7 @@
 //! `unsafe` between fork and exec lives here and nowhere else.
 
 use crate::cap::LocalFs;
-use rustix::fs::{OFlags, ResolveFlags, CWD};
+use rustix::fs::{OFlags, ResolveFlags};
 use std::ffi::CString;
 use std::fs::File;
 use std::io;
@@ -68,8 +68,7 @@ impl PinnedDirectory {
 }
 
 fn same_file(files: LocalFs, path: &CString, expected: &File) -> io::Result<()> {
-    let fd = files.open_resolved(
-        CWD,
+    let fd = files.open_path_resolved(
         path.as_c_str(),
         OFlags::PATH | OFlags::CLOEXEC,
         ResolveFlags::NO_SYMLINKS,
