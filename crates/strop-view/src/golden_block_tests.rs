@@ -267,6 +267,94 @@ fn hunk_preview() {
     });
 }
 
+/// The words of `grid` on `plane`, all of them legible there.
+fn words_on(
+    name: &str,
+    t: &crate::style::Tokens,
+    grid: &ratatui::buffer::Buffer,
+    plane: ratatui::style::Color,
+) -> String {
+    let on = grid.content.iter().filter(|cell| cell.bg == plane);
+    let mut words = String::new();
+    for cell in on {
+        words.push_str(cell.symbol());
+        let ratio = crate::theme_tests::contrast(cell.fg, cell.bg);
+        assert!(
+            crate::golden::blank(cell) || ratio >= 4.5,
+            "{name} in {}: {:?} is {ratio:.2}:1",
+            t.id.name(),
+            cell.symbol()
+        );
+    }
+    words
+}
+
+/// `history`'s source file with a comment appended to line 30, on the cursor.
+fn commented_line() -> (tempfile::TempDir, Editor) {
+    let (root, mut editor) = history();
+    editor
+        .open_fixture(&root.path().join("src/lib.rs"))
+        .unwrap();
+    editor.wait_analysis();
+    editor.feed_text("30GA // the reason why<esc>");
+    pump_hunks(&mut editor);
+    editor.wait_analysis();
+    (root, editor)
+}
+
+/// Plate a scene, then read what stands on one plane of it in every palette.
+fn comment_on(
+    name: &str,
+    editor: &mut Editor,
+    settle: &mut Settle,
+    plane: impl Fn(&crate::style::Tokens) -> ratatui::style::Color,
+    words: &str,
+) {
+    plate(name, editor, settle, (80, 24));
+    for id in strop_core::theme::ThemeId::ALL {
+        editor.set_theme(id);
+        let t = crate::style::Tokens::new(id);
+        let grid = super::golden_tests::frame(editor, settle, (80, 24));
+        let found = words_on(name, &t, &grid, plane(&t));
+        assert!(found.contains(words), "{name} in {}: {found:?}", id.name());
+    }
+}
+
+/// A comment's own ink is below 3:1 on the two brightest tints of Copper and
+/// Carbide, so it must be lifted there (#1207): the flash of a yanked word…
+#[test]
+fn a_comment_is_legible_while_it_flashes() {
+    let (_root, mut editor) = commented_line();
+    editor.feed_text("$byiw");
+    let tick = editor.tape().now();
+    // the flash is young for as long as the clock stands
+    let mut settle: Settle = Box::new(move |editor| {
+        editor.wait_analysis();
+        editor.tape().set_tick(tick).unwrap();
+    });
+    comment_on(
+        "comment-on-flash",
+        &mut editor,
+        &mut settle,
+        |t| t.flash,
+        "why",
+    );
+}
+
+/// …and the changed words of a hunk.
+#[test]
+fn a_comment_is_legible_as_a_changed_word() {
+    let (_root, mut editor) = commented_line();
+    editor.feed_text(" gp<cr>");
+    comment_on(
+        "comment-on-strong-add",
+        &mut editor,
+        &mut settle_analysis(),
+        |t| t.diff.add_strong_bg,
+        "// the reason why",
+    );
+}
+
 /// The collection's long path of §1 (97 cells).
 pub(super) const COLLECTION_PATH: &str =
     "crates/strop-engine/src/editor/collections/tests/a_very_long_module_name_for_projection_updates.rs";

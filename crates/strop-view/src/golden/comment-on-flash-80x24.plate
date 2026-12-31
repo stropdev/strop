@@ -1,0 +1,49 @@
+   8      let value_8 = compute(8);                                             
+   9      let value_9 = compute(9);                                             
+  10      let value_10 = compute(10);                                          ▐
+  11      let value_11 = compute(11);                                          ▐
+  12      let value_12 = compute(12);                                          ▐
+  13      let value_13 = compute(13);                                          ▐
+  14      let value_14 = compute(14);                                          ▐
+  15      let value_15 = compute(15);                                          ▐
+  16      let value_16 = compute(16);                                          ▐
+  17      let value_17 = compute(17);                                          ▐
+  18      let value_18 = compute(18);                                          ▎
+  19      let value_19 = compute(19);                                           
+  20      let value_20 = compute(20);                                           
+  21      let value_21 = compute(21);                                           
+  22      let value_22 = compute(22);                                           
+  23      let value_23 = compute(23);                                           
+  24      let value_24 = compute(24);                                           
+  25      let value_25 = compute(25);                                           
+  26      let value_26 = compute(26);                                           
+  27      let value_27 = compute(27);                                           
+  28      let value_28 = compute(28);                                           
+  29      let value_29 = compute(29);                                           
+▎ 30      let value_30 = compute(30); // the reason why                         
+  NORMAL   src/lib.rs ●                                            main*  30:47 
+
+  0: 10:muted/base 4:syn_keyword/base 8:text/base 2:syn_operator/base 7:text/base 1:syn_punctuation/base 1:syn_number/base 46:syn_punctuation/base 1:-/default
+  1: 10:muted/base 4:syn_keyword/base 8:text/base 2:syn_operator/base 7:text/base 1:syn_punctuation/base 1:syn_number/base 46:syn_punctuation/base 1:-/default
+  2: 10:muted/base 4:syn_keyword/base 9:text/base 2:syn_operator/base 7:text/base 1:syn_punctuation/base 2:syn_number/base 44:syn_punctuation/base 1:scrollbar/base
+  3: 10:muted/base 4:syn_keyword/base 9:text/base 2:syn_operator/base 7:text/base 1:syn_punctuation/base 2:syn_number/base 44:syn_punctuation/base 1:scrollbar/base
+  4: 10:muted/base 4:syn_keyword/base 9:text/base 2:syn_operator/base 7:text/base 1:syn_punctuation/base 2:syn_number/base 44:syn_punctuation/base 1:scrollbar/base
+  5: 10:muted/base 4:syn_keyword/base 9:text/base 2:syn_operator/base 7:text/base 1:syn_punctuation/base 2:syn_number/base 44:syn_punctuation/base 1:scrollbar/base
+  6: 10:muted/base 4:syn_keyword/base 9:text/base 2:syn_operator/base 7:text/base 1:syn_punctuation/base 2:syn_number/base 44:syn_punctuation/base 1:scrollbar/base
+  7: 10:muted/base 4:syn_keyword/base 9:text/base 2:syn_operator/base 7:text/base 1:syn_punctuation/base 2:syn_number/base 44:syn_punctuation/base 1:scrollbar/base
+  8: 10:muted/base 4:syn_keyword/base 9:text/base 2:syn_operator/base 7:text/base 1:syn_punctuation/base 2:syn_number/base 44:syn_punctuation/base 1:scrollbar/base
+  9: 10:muted/base 4:syn_keyword/base 9:text/base 2:syn_operator/base 7:text/base 1:syn_punctuation/base 2:syn_number/base 44:syn_punctuation/base 1:scrollbar/base
+ 10: 10:muted/base 4:syn_keyword/base 9:text/base 2:syn_operator/base 7:text/base 1:syn_punctuation/base 2:syn_number/base 44:syn_punctuation/base 1:diff_change/base
+ 11: 10:muted/base 4:syn_keyword/base 9:text/base 2:syn_operator/base 7:text/base 1:syn_punctuation/base 2:syn_number/base 44:syn_punctuation/base 1:-/default
+ 12: 10:muted/base 4:syn_keyword/base 9:text/base 2:syn_operator/base 7:text/base 1:syn_punctuation/base 2:syn_number/base 44:syn_punctuation/base 1:-/default
+ 13: 10:muted/base 4:syn_keyword/base 9:text/base 2:syn_operator/base 7:text/base 1:syn_punctuation/base 2:syn_number/base 44:syn_punctuation/base 1:-/default
+ 14: 10:muted/base 4:syn_keyword/base 9:text/base 2:syn_operator/base 7:text/base 1:syn_punctuation/base 2:syn_number/base 44:syn_punctuation/base 1:-/default
+ 15: 10:muted/base 4:syn_keyword/base 9:text/base 2:syn_operator/base 7:text/base 1:syn_punctuation/base 2:syn_number/base 44:syn_punctuation/base 1:-/default
+ 16: 10:muted/base 4:syn_keyword/base 9:text/base 2:syn_operator/base 7:text/base 1:syn_punctuation/base 2:syn_number/base 44:syn_punctuation/base 1:-/default
+ 17: 10:muted/base 4:syn_keyword/base 9:text/base 2:syn_operator/base 7:text/base 1:syn_punctuation/base 2:syn_number/base 44:syn_punctuation/base 1:-/default
+ 18: 10:muted/base 4:syn_keyword/base 9:text/base 2:syn_operator/base 7:text/base 1:syn_punctuation/base 2:syn_number/base 44:syn_punctuation/base 1:-/default
+ 19: 10:muted/base 4:syn_keyword/base 9:text/base 2:syn_operator/base 7:text/base 1:syn_punctuation/base 2:syn_number/base 44:syn_punctuation/base 1:-/default
+ 20: 10:muted/base 4:syn_keyword/base 9:text/base 2:syn_operator/base 7:text/base 1:syn_punctuation/base 2:syn_number/base 44:syn_punctuation/base 1:-/default
+ 21: 10:muted/base 4:syn_keyword/base 9:text/base 2:syn_operator/base 7:text/base 1:syn_punctuation/base 2:syn_number/base 44:syn_punctuation/base 1:-/default
+ 22: 1:diff_change/cursorline+b 4:on_accent/accent+b 9:syn_keyword/cursorline 9:text/cursorline 2:syn_operator/cursorline 7:text/cursorline 1:syn_punctuation/cursorline 2:syn_number/cursorline 3:syn_punctuation/cursorline 14:syn_comment/cursorline+i 3:text/flash+i 24:-/cursorline 1:-/default
+ 23: 11:secondary/surface+b 4:muted/surface 7:text/surface+b 45:mode_pending/surface 7:muted/surface 6:accent/surface+b

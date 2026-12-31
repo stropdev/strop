@@ -374,10 +374,18 @@ impl Tui {
         budget: Duration,
         predicate: impl Fn(&str) -> bool,
     ) -> String {
+        self.until_cells(budget, |screen| predicate(&screen.contents()))
+    }
+    /// As [`Tui::until_within`], for a condition on the cells' attributes.
+    pub(crate) fn until_cells(
+        &mut self,
+        budget: Duration,
+        predicate: impl Fn(&vt100::Screen) -> bool,
+    ) -> String {
         let deadline = Instant::now() + budget;
         loop {
             let screen = self.screen.screen().contents();
-            if predicate(&screen) {
+            if predicate(self.screen.screen()) {
                 return screen;
             }
             if let Some(status) = self.child.try_wait().unwrap() {

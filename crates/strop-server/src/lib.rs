@@ -26,6 +26,7 @@ pub use session::{Delivery, FrameDue, Idle, Session, Step, Turn, WaitError};
 pub use startup::{location, run_script, serve, serve_session, Startup, TerminalStartup};
 pub use strop_engine::keymap::compat_report;
 pub use strop_host::cap::{mint_host_caps, unix_seconds, HostCaps, LocalFs, ProcessEnv, Programs};
+pub use strop_view::drop_colours;
 pub use ui_stdio::{
     attach, connect_session, list, negotiate, probe, stop, AlreadyRunning, Bound, Listed, Probe,
     SessionDir, StopOutcome, Transport,
