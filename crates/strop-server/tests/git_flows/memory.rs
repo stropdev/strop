@@ -250,6 +250,7 @@ fn stale_log_results_are_dropped() {
                 graph: "POISON ROW".into(),
                 commit: None,
             }],
+            cut_short: false,
         }),
     }));
     for (i, text) in e.seam_document_texts().into_iter().enumerate() {

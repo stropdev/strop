@@ -19,7 +19,10 @@ pub(super) fn commit_row(sha: &str, subject: &str) -> LogRow {
 
 /// A finished history read with these rows.
 pub(super) fn log_done(rows: Vec<LogRow>) -> crate::editor::git_memory::types::LogDone {
-    crate::editor::git_memory::types::LogDone { rows }
+    crate::editor::git_memory::types::LogDone {
+        rows,
+        cut_short: false,
+    }
 }
 
 mod history;

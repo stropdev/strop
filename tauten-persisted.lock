@@ -4534,7 +4534,7 @@
       }
     },
     "strop_engine::editor::events::types::Completion": {
-      "sha256": "e9679861b5fae110d6832f4bf3ede9629870ea8d804d09e2c6d384a856810695",
+      "sha256": "e2314d19b15a3a520e083fdc44e0a950ae5c4ab4269cfb1f7a91b3b1c8c16675",
       "covered_adts": {
         "strop_core::fs::batch::PreparedBatch": {
           "kind": "struct",
@@ -9451,6 +9451,10 @@
                     "std::vec::Vec",
                     "strop_git::log::LogRow"
                   ]
+                },
+                {
+                  "name": "cut_short",
+                  "ty": "bool"
                 }
               ]
             }
@@ -13390,7 +13394,7 @@
       ]
     },
     "strop_engine::editor::events::types::Event": {
-      "sha256": "58688e8192d5625957e7361af5f98a6de6b756927760f7873556e01a67b82b05",
+      "sha256": "3b8152c176bc3daba33e711bc13db382f22009382576ccf0d7f98f2ef7019d3b",
       "covered_adts": {
         "strop_core::frontend_input::Input": {
           "kind": "enum",
@@ -18968,6 +18972,10 @@
                     "std::vec::Vec",
                     "strop_git::log::LogRow"
                   ]
+                },
+                {
+                  "name": "cut_short",
+                  "ty": "bool"
                 }
               ]
             }
@@ -25078,7 +25086,7 @@
       ]
     },
     "strop_engine::editor::trace::drive::Action": {
-      "sha256": "772620bc7c2b3398f0741067659b8ac17c552260e85d7db085056ce05c3dc6e2",
+      "sha256": "ee4b745171d68a6c2a6b159b859e8b44365fb6fc5914bf7903972914f840a7ba",
       "covered_adts": {
         "strop_core::frontend_input::Input": {
           "kind": "enum",
@@ -30731,6 +30739,10 @@
                     "std::vec::Vec",
                     "strop_git::log::LogRow"
                   ]
+                },
+                {
+                  "name": "cut_short",
+                  "ty": "bool"
                 }
               ]
             }

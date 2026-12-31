@@ -778,8 +778,8 @@ pub mod git {
             &self,
             _: &strop_git::HistoryRead<'_>,
             _: &mut dyn FnMut(Vec<strop_git::log::LogRow>),
-        ) -> Result<(), strop_git::ReadError> {
-            Ok(())
+        ) -> Result<strop_git::HistoryEnd, strop_git::ReadError> {
+            Ok(strop_git::HistoryEnd::Whole)
         }
         fn run_porcelain(
             &self,

@@ -27,7 +27,7 @@ pub use diff::{DiffLine, FileDiff, Hunk, HunkKind, LineOrigin, Sign};
 pub use error::{ParseError, ReadError, RemoteGitError};
 pub use exec::{GitExec, GitExecError, GitRun};
 pub use gutter::{BlobId, Gutter, IndexSnapshot, IndexStamp};
-pub use port::HistoryRead;
+pub use port::{HistoryEnd, HistoryRead};
 pub use status::{
     Branch, Change, FileDelta, LineStat, LineStats, Section, StatusEntry, Tracking, WorkingTree,
 };

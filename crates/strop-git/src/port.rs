@@ -37,6 +37,16 @@ pub struct HistoryRead<'a> {
     pub range: Option<(usize, usize)>,
 }
 
+/// How a history read ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HistoryEnd {
+    /// git walked all it was asked for.
+    Whole,
+    /// git reported an error, stopped and exited as if done, twice: rows may
+    /// be missing at the end.
+    CutShort,
+}
+
 /// A repository on a remote endpoint: its endpoint and its workdir there.
 #[derive(Debug, Clone, Copy)]
 pub struct RemoteRepo<'a> {
@@ -128,7 +138,7 @@ pub trait Git: Send + Sync {
         &self,
         read: &HistoryRead<'_>,
         sink: &mut dyn FnMut(Vec<LogRow>),
-    ) -> Result<(), ReadError>;
+    ) -> Result<HistoryEnd, ReadError>;
     /// A commit or branch switch the user asked for, with the caller's deadline. It
     /// keeps the repository's hooks.
     fn run_porcelain(
@@ -231,7 +241,7 @@ impl Git for Unavailable {
         &self,
         _read: &HistoryRead<'_>,
         _sink: &mut dyn FnMut(Vec<LogRow>),
-    ) -> Result<(), ReadError> {
+    ) -> Result<HistoryEnd, ReadError> {
         Err(refused("git log"))
     }
 

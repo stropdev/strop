@@ -203,6 +203,9 @@ pub(crate) struct LogRequest {
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct LogDone {
     pub rows: Vec<LogRow>,
+    /// git stopped early twice: the list may miss its oldest commits.
+    #[serde(default)]
+    pub cut_short: bool,
 }
 
 /// Frozen document, file and repository identity for a blame request.
