@@ -9,7 +9,7 @@ Every theorem under `Strop.Kernel` is audited: its transitive axioms must be a
 subset of Lean's standard three. Every headline claim must exist, every public
 kernel function the translation contains must appear in the statement of some
 claim and be proved total, and every public kernel function is calibrated in
-a single Lean session via `Tauten.Calibrate.runCalibration` (`tauten v2.10.0`).
+a single Lean session via `Tauten.Calibrate.runCalibration` (`tauten v2.11.1`).
 -/
 open Lean Elab Command Meta Tauten.Calibrate
 

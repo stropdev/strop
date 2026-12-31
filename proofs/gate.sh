@@ -9,7 +9,7 @@
 #   4. Regenerate the drawing models' vectors and refuse drift against the file
 #      `cargo test` replays (or update it with `--update`).
 #
-# Run inside `ghcr.io/tauten-dev/tauten-lean:v2.10.0` (directly or via `cargo tauten proofs`):
+# Run inside `ghcr.io/tauten-dev/tauten-lean:v2.11.1` (directly or via `cargo tauten proofs`):
 #   proofs/gate.sh [--update]
 set -euo pipefail
 
@@ -43,9 +43,6 @@ TMP_DIR="$(mktemp -d /tmp/strop-proof-gate.XXXXXX)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
 stamp "extract: charon $(charon version) / aeneas $(aeneas -version)"
-# Offline, or `cargo miri setup` retries crates.io for minutes (tauten#269). Its
-# "no matching package named `cfg-if`" is expected: Charon falls back to rustc's sysroot.
-export CARGO_NET_OFFLINE=true
 if [[ "$UPDATE" == "--update" ]]; then
     cargo-tauten proofs extract
     stamp "updated proofs/Extracted"
