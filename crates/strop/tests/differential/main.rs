@@ -469,6 +469,70 @@ fn sample(runs: Vec<Run>) -> Vec<Run> {
         .collect()
 }
 
+/// Neovim's own words when `timeout` ends it.
+const NVIM_KILLED: &str = "nvim:  FAILED: no dump";
+/// Strop gave no state either: that report stands.
+const STROP_FAILED: &str = "\n  strop: FAILED";
+/// More cases than this without an answer is not a busy machine.
+const MOST_UNANSWERED: usize = 64;
+
+/// A case whose Neovim was killed at its deadline has no answer to compare: on
+/// a busy machine a few of thousands starve. Each is asked once more, with no
+/// other case running, and that report stands. Strop is never asked again.
+fn ask_again(reports: &mut Vec<(usize, String)>, ask: impl Fn(usize) -> Option<String>) {
+    let killed = |report: &str| {
+        report.contains(NVIM_KILLED)
+            && report.contains("Caught deadly signal 'SIGTERM'")
+            && !report.contains(STROP_FAILED)
+    };
+    let unanswered = reports.iter().filter(|(_, report)| killed(report)).count();
+    if unanswered == 0 || unanswered > MOST_UNANSWERED {
+        return;
+    }
+    writeln!(
+        std::io::stderr().lock(),
+        "differential: nvim was killed at its deadline in {unanswered} cases; asking again"
+    )
+    .unwrap();
+    *reports = std::mem::take(reports)
+        .into_iter()
+        .filter_map(|(index, report)| {
+            if killed(&report) {
+                ask(index).map(|report| (index, report))
+            } else {
+                Some((index, report))
+            }
+        })
+        .collect();
+}
+
+#[test]
+fn only_a_killed_nvim_is_asked_again() {
+    let killed = "  nvim:  FAILED: no dump (x): Nvim: Caught deadly signal 'SIGTERM'\n  strop: c";
+    let both_hung =
+        "  nvim:  FAILED: no dump (x): Nvim: Caught deadly signal 'SIGTERM'\n  strop: FAILED: x";
+    let first = |count: usize| -> Vec<(usize, String)> {
+        let mut reports = vec![(0, "nvim:  a\n strop: b".to_owned()), (1, both_hung.into())];
+        reports.extend((2..2 + count).map(|index| (index, killed.to_owned())));
+        reports
+    };
+    // 2 agrees now, 3 disagrees, 4 is killed again
+    let mut reports = first(3);
+    ask_again(&mut reports, |index| match index {
+        2 => None,
+        3 => Some("nvim:  c\n strop: d".into()),
+        4 => Some(killed.into()),
+        _ => panic!("case {index} had an answer"),
+    });
+    let kept: Vec<usize> = reports.iter().map(|(index, _)| *index).collect();
+    assert_eq!(kept, [0, 1, 3, 4]);
+    assert_eq!(reports[2].1, "nvim:  c\n strop: d");
+    // a broken oracle fails at once
+    let mut reports = first(MOST_UNANSWERED + 1);
+    ask_again(&mut reports, |index| panic!("asked {index}"));
+    assert_eq!(reports.len(), MOST_UNANSWERED + 3);
+}
+
 #[test]
 fn differential_vs_nvim() {
     if !have_nvim() {
@@ -546,6 +610,7 @@ fn differential_vs_nvim() {
         }
     });
     let mut reports = reports.into_inner().unwrap();
+    ask_again(&mut reports, |index| divergence(&runs[index], &scratch));
     reports.sort();
 
     let mut failures = Vec::new();
