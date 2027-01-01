@@ -1,5 +1,7 @@
 # Decision brief: strop
 
+The world charter written from this brief was accepted by the owner on 1 January 2027; the brief itself has not been signed separately.
+
 Status: **draft, unsigned.** Sections 1 to 3 quote accepted RFCs and `AGENTS.md`; nothing else was added. Section 5 is empty because no document answers it. The open questions are at the end.
 
 ## 1. The problem
