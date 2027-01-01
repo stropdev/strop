@@ -33,11 +33,11 @@ The [decommissioning RFC](2026-12-31-collet-bridges-security-decommissioning-and
 **Observable outcome.**
 
 - `Space e`, `Space g l` and `Space g b` keep working, drawn and driven by strop. strop never starts `yazi` or `lazygit`.
-- The code behind them is outside the `Editor` core, and `Editor`'s method count is lower because of it.
+- The code behind them is outside the `Editor` type, and `Editor`'s method count is lower because of it.
 - `strop DIR` and `strop git` open the two surfaces from the shell and return to the shell.
 - A location list from Collet opens in strop, and a diff hunk, a file list and a location look the same in strop and in `seam`.
 
-**Non-goals.** Crate boundaries and reducer structure beyond D1, which the [first-principles model](2026-12-31-first-principles-model-axioms-and-basis.md) decides. Themes or key bridges for other editors, file managers or git clients. A process monitor, prompt, benchmark runner or multiplexer in strop.
+**Non-goals.** New crates or a change to where reducers live. strop's internal structure beyond D1, which the [first-principles model](2026-12-31-first-principles-model-axioms-and-basis.md) decides. Themes or key bridges for other editors, file managers or git clients. A process monitor, prompt, benchmark runner or multiplexer in strop.
 
 ## Proof and test obligations
 
@@ -60,9 +60,9 @@ The direction of #1225 and #1226 is reversed.
 | Editable folder buffers (`Space e`, `strop DIR`, `:e DIR`) | delete; `yazi --chooser-file` | **extract and keep** | [#1235](https://github.com/stropdev/strop/issues/1235) |
 | Log graph (`Space g l`) and branch manager (`Space g b`) | delete; `seam` and `lazygit` | **extract and keep** | [#1236](https://github.com/stropdev/strop/issues/1236) |
 
-The surfaces stay in strop the product. The code moves out of the `Editor` core into subsystem crates with their own reducers and effects. This still meets the burn-down of `Editor`'s 1,122 inherent methods ([#1195](https://github.com/stropdev/strop/issues/1195)), by extraction instead of deletion.
+Two things are required. The surfaces stay in strop the product. Their code leaves the `Editor` type, so that the burn-down of `Editor`'s 1,122 inherent methods ([#1195](https://github.com/stropdev/strop/issues/1195)) is met by extraction instead of deletion.
 
-Today that code is in `strop-engine`: `editor/filesystem`, `editor/directory`, `world/draft` and `world/document/directory.rs` for folders; `editor/git_memory`, `editor/git_work` and `editor/git` for git. A `strop-git` crate already holds the git model, parsers and port. Which crates the subsystems become, and how their reducers are split, is for the first-principles model to decide.
+Today that code is in `strop-engine`: `editor/filesystem`, `editor/directory`, `world/draft` and `world/document/directory.rs` for folders; `editor/git_memory`, `editor/git_work` and `editor/git` for git. A `strop-git` crate already holds the git model, parsers and port. No new crate and no separate reducer is required. The boundary is the one that [state.md](../specs/state.md) and the [workspace RFC](2026-12-28-workspace-consolidation-and-reducer-architecture.md) already allow: the reducer stays in `strop-engine`, and a feature's code stops being `impl Editor` methods.
 
 No `LendTty` delegation to `yazi` or `lazygit` is built.
 
@@ -114,7 +114,7 @@ For two weeks `lazygit`, `gitui`, `tuicr`, `gh-dash`, `hx`, `nvim`, `hexyl` and 
 ### Alternatives considered
 
 - **Delegate to `yazi` and `lazygit`, as decided on 2026-12-31.** Rejected: a theme file and a keymap reach colour and some keys. Layout, marking, cancelling, hints and degradation stay foreign, and those are the problem.
-- **Keep the code in the `Editor` core.** Rejected: it leaves the 1,122-method ratchet where it is and couples every new git or folder feature to the editor's state.
+- **Leave the code as `impl Editor` methods.** Rejected: it leaves the 1,122-method ratchet where it is and couples every new git or folder feature to the editor's state.
 
 ## Compatibility and delivery
 
@@ -127,13 +127,13 @@ Order:
 3. [#1238](https://github.com/stropdev/strop/issues/1238), then [#1239](https://github.com/stropdev/strop/issues/1239). [#1240](https://github.com/stropdev/strop/issues/1240) after #1215.
 4. The gaps in the two inventories: [#1232](https://github.com/stropdev/strop/issues/1232) and [#1233](https://github.com/stropdev/strop/issues/1233).
 
-**What this asks of the first-principles model.** The model and its completeness basis are owned by that work, and nothing here edits them.
+**What this asks of the first-principles model.** The model and its completeness basis are owned by that work, and nothing here edits them. [#1276](https://github.com/stropdev/strop/issues/1276) hands over the first two points.
 
-- `docs/basis/tools.toml` records the delegation as shipped borrowed tools: `collet.seam_git_log`, `lazygit.tui` and `yazi.chooser`.
+- `docs/basis/tools.toml` records the delegation as shipped borrowed tools: `collet.seam_git_log`, `lazygit.tui` and `yazi.chooser`. The title of `T19` in `docs/basis/tasks.toml` names `yazi`.
 - Completeness for git and folders is defined by tasks. The catalogue (`T01`–`T28`) has no rebase, stash or push task and no bulk file task. They must be added there.
-- [#1229](https://github.com/stropdev/strop/issues/1229) lists the folder drafts and `Space g l`/`Space g b` among the remnants its audit must not find. They are no longer remnants.
+- [#1229](https://github.com/stropdev/strop/issues/1229) lists the folder drafts and `Space g l`/`Space g b` among the remnants its audit must not find. They are no longer remnants; a comment there says so.
 
 ## Decision log and as-built notes
 
 - **2027-01-01:** Accepted by the maintainer. Reverses the #1225 and #1226 rows of the [decommissioning RFC](2026-12-31-collet-bridges-security-decommissioning-and-ratchet.md), which is amended with a pointer here and otherwise stands. Implementation not started.
-- **2027-01-01 (open conflict):** D1 asks for subsystem crates with their own reducers. [state.md](../specs/state.md) says the reducer stays in `strop-engine` and nothing is rebuilt in a second crate, and the [workspace RFC](2026-12-28-workspace-consolidation-and-reducer-architecture.md) fixes 14 crates. The modeling work has to settle which text changes; this RFC does not.
+- **2027-01-01 (corrected):** The brief first asked for subsystem crates with their own reducers, against [state.md](../specs/state.md) and the workspace RFC. It was corrected the same day: strop's existing rules stand, and D1 requires only that the code leaves the `Editor` type.
