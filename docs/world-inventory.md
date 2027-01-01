@@ -579,4 +579,3 @@ Not used above.
 11. Choices drafted under each menu entry were removed.
 
 Sampled and found right: key prefixes (reading 2); the excerpt write; the batch write's message; the hunk discard's check; the `force: true` store; X5 to X8 and X10; L2's Collet side; the GT and FT counts; the callers of the excerpt constructors; the state of every open issue cited.
-
