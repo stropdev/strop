@@ -156,17 +156,18 @@ tests, Loom, real sshd/Docker journeys, the Neovim differential harness.
   a known difference is a `#! gap DRIVER ISSUE WHY` line, never a skipped test: the test
   fails once the gap closes. Scenarios in `scenarios/*.strop` are auto-discovered at build
   time by `crates/strop/build.rs` for both drivers (#1142).
-- **Models** (`models/`, TLA+ checked by TLC in a pinned image, plus Alloy 6.2.0
-  relational/temporal adversary model `models/relational/StropEditor.als` covering
-  axioms `E1`, `E2`, `E3`, and `E5`, wired into CI in `#1217`). A TLA+ model stays
+- **Models** (`models/`, TLA+ checked by TLC in a pinned image). The Alloy model
+  `models/relational/StropEditor.als` is an earlier claim under repair, not evidence, and
+  no gate runs it (`#1217`); the flow's objective checks will replace it. A TLA+ model stays
   only with a mutant configuration per property (a plausible bug TLC must reject,
   `models/mutants/*.cfg`), validation of real wire logs against it
   (`models/validate_trace.py`), and a catch or three releases of life; it is
   deleted when Lean proves its safety half (#514). `models/check.sh` runs the
   protocol and mutant configurations, `models/trace-check.sh` the trace validation.
 - **Completeness Basis** (`docs/basis/{tools.toml,tasks.toml,check_basis.py}`, `#1214`):
-  non-circular 28-task daily editing basis (`T01–T28`, honest `v0.85.4` baseline
-  `17 PASS / 4 PARTIAL / 7 FAIL` targeting `28/28 PASS`). Total-crate/repo SLOC
+  a 28-task table (`T01–T28`) whose `v0.85.4` score is a constant in the script. It is an
+  earlier claim under repair, not evidence, and no gate runs it (`#1217`); the flow's
+  objective checks will replace it. Total-crate/repo SLOC
   targets in RFCs are advisory scale bands, never hard CI walls; Tauten's
   per-function complexity/nesting rules and `MAX_PROD_FILE_SLOC` enforce modularity.
 - **Every lane blocks.** A gate that may fail without stopping a release is
@@ -176,6 +177,22 @@ tests, Loom, real sshd/Docker journeys, the Neovim differential harness.
   the previous one at about p90, measured on the same machine at the same load.
   `package` also records `size-by-crate.txt` and `native-build-times.txt` in the
   qualified directory (advisory, [#462](https://github.com/stropdev/strop/issues/462)).
+
+## The project flow
+
+strop follows the flow of the tauten repository, from "why build it" to proved code and
+back. The method and its skills live there, under `skills/`: `project-flow`,
+`world-charter`, `objective-check`, `rust-architecture` and `second-opinion` (on `main`;
+not in a release yet). `skills/project-flow` says which step a piece of work is at: read
+it before new work.
+
+- **Brief:** [docs/decision-brief.md](docs/decision-brief.md). Draft, awaiting the owner.
+- **Charter:** [docs/world-charter.md](docs/world-charter.md). Draft, awaiting the owner.
+- **Inventory:** [a dated snapshot](https://github.com/stropdev/strop/blob/f8e60c32069fc15367f5fa413a09d16eb849fde7/docs/world-inventory.md)
+  on branch `charter/world-inventory-2027-01-01`, kept off `main` under the survival rule.
+- An agent never records a proposal as the owner's answer.
+- An agent never accepts an RFC.
+- An agent never removes a feature on its own.
 
 ## Release gates
 
