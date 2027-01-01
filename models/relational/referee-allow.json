@@ -27,9 +27,14 @@
     },
     {
       "model": "StropKeys",
-      "id": "Typing#1",
-      "text": "atRest",
-      "reason": "the start state of a new editor; the asserts count only keys typed from rest, so another start gives no counterexample"
+      "id": "Typing#4",
+      "text": "no Editor . recent",
+      "reason": "the start value of a history variable; without it OnlyTypedBindingsRun asks for less, so deleting it cannot give a counterexample"
+    },
+    {
+      "model": "StropKeys",
+      "id": "typedInVain",
+      "reason": "helper of the Limit runs; no assert should use it"
     }
   ]
 }
