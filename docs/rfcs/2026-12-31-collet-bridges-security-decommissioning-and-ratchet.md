@@ -5,21 +5,23 @@ status: accepted
 implementation: not-started
 authors: [Carbon, Tarek Nawara]
 created: 2026-12-31
-updated: 2026-12-31
+updated: 2027-01-01
 issue: https://github.com/stropdev/strop/issues/1214
 milestone: '0.86-M3: Decommissioning Bloat & Workstation Boundaries'
-supersedes: [2026-11-10-one-editor, 2026-11-13-folder-view, 2026-11-17-one-filter-language]
+supersedes: [2026-11-10-one-editor, 2026-11-17-one-filter-language]
 superseded_by: []
 blocked_on: []
 ---
 
 # RFC: Collet $\mathcal{B}_2$ Bridges, Trojan Source `Cf` Security, Decommissioning & `Editor` Ratchet Burn-Down
 
+> **Amended 2027-01-01.** The `#1225` and `#1226` decisions below are superseded by [First-party loops and the contract with Collet](2027-01-01-first-party-loops-and-collet-contract.md), D1: the folder buffers, the log graph and the branch manager are **extracted and kept**, not deleted, and nothing is delegated to `yazi` or `lazygit`. This covers every sentence here that depends on those two rows. The other decisions stand.
+
 ## Problem and observable outcome
 
 Tracking epic: [#1214](https://github.com/stropdev/strop/issues/1214). Delivery tickets:
 - **`0.86-M1`:** [#1215](https://github.com/stropdev/strop/issues/1215) (`path:line:col` + `Space y l`/`:loc`), [#1216](https://github.com/stropdev/strop/issues/1216) (Trojan Source `Cf` sanitization), [#1218](https://github.com/stropdev/strop/issues/1218) (M3 doc alignment).
-- **`0.86-M3`:** [#1224](https://github.com/stropdev/strop/issues/1224) (cut Track-A SFTP, `#423`), [#1225](https://github.com/stropdev/strop/issues/1225) (cut Oil folder buffers $\to$ `yazi`), [#1226](https://github.com/stropdev/strop/issues/1226) (split Git $\to$ `seam`/`lazygit`), [#1227](https://github.com/stropdev/strop/issues/1227) (simplify Boolean query compiler), [#1228](https://github.com/stropdev/strop/issues/1228) (cut `strop update` & `strop export`).
+- **`0.86-M3`:** [#1224](https://github.com/stropdev/strop/issues/1224) (cut Track-A SFTP, `#423`), [#1225](https://github.com/stropdev/strop/issues/1225) (~~cut Oil folder buffers $\to$ `yazi`~~, superseded), [#1226](https://github.com/stropdev/strop/issues/1226) (~~split Git $\to$ `seam`/`lazygit`~~, superseded), [#1227](https://github.com/stropdev/strop/issues/1227) (simplify Boolean query compiler), [#1228](https://github.com/stropdev/strop/issues/1228) (cut `strop update` & `strop export`).
 - **`0.86-M4`:** [#1195](https://github.com/stropdev/strop/issues/1195) (`Editor` 1,122-method ratchet burn-down), [#1229](https://github.com/stropdev/strop/issues/1229) (zero-leftover decommissioning audit, `28/28` basis sign-off, `strop.dev` refresh).
 
 Auditing `v0.85.4` `HEAD` against `E6`, `E7`, and the workstation Ownership Ladder (**4. Own $\to$ 3. Present $\to$ 2. Bridge $\to$ 1. Borrow**) reveals **three immediate correctness/security bugs** and **five peripheral subsystems** totaling an advisory scale band of **~55k–75k LOC** that duplicate dedicated workstation giants (`yazi`, Collet `seam`, `lazygit`, `gripsack`, `rg`/`jq`) and keep `strop_engine::editor::Editor` stuck at **`1,122` inherent methods** in `tauten-structure-ratchet.toml`:
@@ -34,7 +36,7 @@ Auditing `v0.85.4` `HEAD` against `E6`, `E7`, and the workstation Ownership Ladd
 
 - Cold-start `strop path:line:col` lands on exact `(line, col)`, `Space y l` / `:loc` exports `path:line:col`, and Unicode `Cf` bidi/tag codepoints render badged/sanitized.
 - `strop ssh://host/path` uses Protocol 3 `--on-host` exclusively (full-fidelity remote Replace, Git, LSP, and atomic saves).
-- Peripheral subsystems are cleanly decommissioned with zero shims (`Space e` $\to$ `yazi --chooser-file`, Git graph/branches $\to$ `seam`/`lazygit`, picker filters $\to$ flat `key:val` / `-key:val`, binary updates $\to$ `gripsack`), enabling `Editor`'s method ratchet in `tauten-structure-ratchet.toml` to burn down cleanly (`#1195`).
+- Peripheral subsystems are cleanly decommissioned with zero shims (~~`Space e` $\to$ `yazi --chooser-file`, Git graph/branches $\to$ `seam`/`lazygit`~~ superseded, picker filters $\to$ flat `key:val` / `-key:val`, binary updates $\to$ `gripsack`), enabling `Editor`'s method ratchet in `tauten-structure-ratchet.toml` to burn down cleanly (`#1195`).
 
 **Non-goals.** Hard total-repo/crate SLOC CI walls — the ~55k–75k LOC reduction is an advisory architectural scale band while Tauten's per-function complexity/nesting rules and `tauten-structure-ratchet.toml` enforce modularity.
 
@@ -62,8 +64,8 @@ Auditing `v0.85.4` `HEAD` against `E6`, `E7`, and the workstation Ownership Ladd
 | Subsystem | Action | Replaced By / Retained Boundary | Ticket |
 | :--- | :---: | :--- | :---: |
 | **Track-A Agentless SFTP & Remote Shell Proxies** | **DELETE** | `strop ssh://` routes solely to `--on-host` Protocol 3 (full local Replace, Git, LSP, atomic saves). Non-Linux hosts: `ssh host cat f \| strop -`. | `#1224` (`#423`) |
-| **Oil-Style Editable Folder Buffers** (`editor/filesystem`, `world/draft`, `.strop-lock-*`, Trash) | **DELETE** | `Space e` invokes `LendTty` `yazi --chooser-file <tmp>` (opening selected files back in Strop; tiny read-only listing fallback if `yazi` absent). | `#1225` |
-| **Git Commit Graph (`Space g l`) & Branch Manager (`Space g b`)** | **DELETE** | **Keep** buffer-coupled Git (gutter bars, scrollbar map, `]c`/`[c`, `Space g p/s/u/X`, conflict markers + `Space a` Keep, `Space g B` blame, `Space g g`/`Space g c`). Delegate log/branches/rebase to **Collet `seam`** and **`lazygit`**. | `#1226` |
+| **Oil-Style Editable Folder Buffers** (`editor/filesystem`, `world/draft`, `.strop-lock-*`, Trash) | ~~DELETE~~ **Superseded: extract and keep**, per [D1](2027-01-01-first-party-loops-and-collet-contract.md#d1-extract-and-keep-instead-of-delete-and-delegate) | `Space e` invokes `LendTty` `yazi --chooser-file <tmp>` (opening selected files back in Strop; tiny read-only listing fallback if `yazi` absent). | `#1225` |
+| **Git Commit Graph (`Space g l`) & Branch Manager (`Space g b`)** | ~~DELETE~~ **Superseded: extract and keep**, per [D1](2027-01-01-first-party-loops-and-collet-contract.md#d1-extract-and-keep-instead-of-delete-and-delegate) | **Keep** buffer-coupled Git (gutter bars, scrollbar map, `]c`/`[c`, `Space g p/s/u/X`, conflict markers + `Space a` Keep, `Space g B` blame, `Space g g`/`Space g c`). Delegate log/branches/rebase to **Collet `seam`** and **`lazygit`**. | `#1226` |
 | **Boolean `AND`/`OR`/`NOT` Query Compiler** (`strop-grammar/src/query`, ~2.1k LOC) | **SIMPLIFY** | Flat whitespace-delimited `key:val` / `-key:val` prefix filters (`lang:`, `path:`, `fpath:`, `glob:`, `kind:`, `repo:`, ~250 LOC) across all 11 pickers. | `#1227` |
 | **`strop update` & `strop export`** | **DELETE** | Upgrades via **`gripsack`** / `release-local.sh install`. Keep `strop headless`, `--log`, and `strop replay`. | `#1228` |
 
@@ -86,3 +88,4 @@ Auditing `v0.85.4` `HEAD` against `E6`, `E7`, and the workstation Ownership Ladd
 ## Decision log and as-built notes
 
 - **2026-12-31:** Accepted under Epic [#1214](https://github.com/stropdev/strop/issues/1214). Supersedes Track-A SFTP (`2026-11-10-one-editor.md`), Oil editable folder buffers (`2026-11-13-folder-view.md`), and the Boolean query compiler (`2026-11-17-one-filter-language.md`). Implementation not yet started.
+- **2027-01-01:** The `#1225` and `#1226` rows of D3 are superseded by [First-party loops and the contract with Collet](2027-01-01-first-party-loops-and-collet-contract.md) (tracked in [#1231](https://github.com/stropdev/strop/issues/1231), replacement tickets [#1235](https://github.com/stropdev/strop/issues/1235) and [#1236](https://github.com/stropdev/strop/issues/1236)). `2026-11-13-folder-view` is therefore no longer superseded and leaves the `supersedes` list. The burn-down in D4 is met by extraction for those two. `#1224`, `#1227` and `#1228` are unchanged.

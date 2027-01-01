@@ -79,6 +79,10 @@ Old citations such as `plan 0104 §4` or `plans/0104` in code, fixtures and past
 | — | [First-Principles Mathematical Model, Axioms E1–E7, Alloy 6 Adversary Model & Completeness Basis (T01–T28)](2026-12-31-first-principles-model-axioms-and-basis.md) | accepted | partial | `models/relational/StropEditor.als` + `docs/basis/` | [#1214](https://github.com/stropdev/strop/issues/1214) |
 | — | [Editing Grammar Completion & Pruning (Marks on m, Prefix-Free Surround, 6 Multi-Selection Constructors, Subwords, AST Swap, Byte-Exact Pipe & Ex Freeze)](2026-12-31-editing-grammar-completion-and-pruning.md) | accepted | not-started | `0.86-M2` | [#1214](https://github.com/stropdev/strop/issues/1214) |
 | — | [Collet B2 Bridges, Trojan Source Cf Security, Decommissioning (~55k–75k LOC) & Editor Ratchet Burn-Down](2026-12-31-collet-bridges-security-decommissioning-and-ratchet.md) | accepted | not-started | `0.86-M1`, `M3`, `M4` | [#1214](https://github.com/stropdev/strop/issues/1214) |
+| — | [First-party loops: keep git and folder surfaces, bound strop's growth, open them from the shell, and the contract with Collet](2027-01-01-first-party-loops-and-collet-contract.md) | accepted | not-started | `0.86-M3`, `0.87-M1` | [#1231](https://github.com/stropdev/strop/issues/1231) |
+| — | [Git management, complete: the task list, what v0.85.4 covers, and the gaps](2027-01-01-git-management-complete.md) | accepted | not-started | `0.87-M2` | [#1232](https://github.com/stropdev/strop/issues/1232) |
+| — | [Folder navigation, complete: the required coverage, what v0.85.4 covers, and the gaps](2027-01-01-folder-navigation-complete.md) | accepted | not-started | `0.87-M3` | [#1233](https://github.com/stropdev/strop/issues/1233) |
+| — | [Design source adoption: take palettes, roles, glyphs, keys and locations from Collet's design data, and conform by audit](2027-01-01-design-source-adoption.md) | accepted | not-started | `0.87-M4` | [#1234](https://github.com/stropdev/strop/issues/1234) |
 
 ## Proposals awaiting a decision
 
