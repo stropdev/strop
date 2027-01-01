@@ -28,7 +28,7 @@ Status: **draft, unsigned.** Sections 1 to 3 quote accepted RFCs and `AGENTS.md`
 
 ## 4. What exists already
 
-It exists; see the [inventory](world-inventory.md). The documents reject borrowing `lazygit` and `yazi`: a theme and a keymap reach "colour and some keys", not layout, marking or hints (first-party loops, alternatives) `[doc]`.
+It exists; see the [inventory snapshot](https://github.com/stropdev/strop/blob/f8e60c32069fc15367f5fa413a09d16eb849fde7/docs/world-inventory.md). The documents reject borrowing `lazygit` and `yazi`: a theme and a keymap reach "colour and some keys", not layout, marking or hints (first-party loops, alternatives) `[doc]`.
 
 ## 5. What would cancel this
 

@@ -2,7 +2,7 @@
 
 Status:    draft. Sections 2 and 3 are provisional on D1.
 Brief:     [decision-brief.md](decision-brief.md), **unsigned**; task ids are the draft's
-Inventory: [world-inventory.md](world-inventory.md), code at `523fa8ff3`
+Inventory: [world-inventory.md](https://github.com/stropdev/strop/blob/f8e60c32069fc15367f5fa413a09d16eb849fde7/docs/world-inventory.md) at `f8e60c32069fc15367f5fa413a09d16eb849fde7` on branch `charter/world-inventory-2027-01-01`; a dated snapshot, not kept on main (AGENTS.md, the survival rule)
 Code read: `523fa8ff3` (v0.85.4). Nothing was run.
 
 ## 1. The world
@@ -88,7 +88,7 @@ O3: nothing fetches or pushes `[doc]`, #1251, #1252, open. 24 more rows. Lists: 
 ## 3. Decisions
 
 ### 3a. Asked now
-All contested; each needs its own answer.
+All contested: answer each by id.
 
 | id | Question | Options | Proposed | Against the proposal | Answer |
 |---|---|---|---|---|---|
@@ -118,16 +118,16 @@ For D7 (b): on 28 December two accepted RFCs kept it, one "by maintainer directi
 ## 4. Menu entries not chosen
 Ingredient present:
 Closure with Collet: L1-L11.
-Agreement with the `git` binary: A3-A7, X4; partly in O2.
+Agreement with `git`: A3-A7, X4; partly in O2.
 Controllability: R1-R30.
 Determinism of formatting and undo: C1-C12.
 
 ## 5. Pointers
-Prose and code disagree in 16 places: inventory C3; 12 under #1217, #1218, #1224, #1230, #1275; 4 not filed.
-Open failures with no issue: 7 under O1 and O2 (inventory G).
-Strong statements: 17, 3 contradicted by the code (inventory I). Other concerns: H.
+Prose against code: 16 disagreements (inventory C3), 4 not filed.
+Open failures with no issue: 7 (G).
+Strong statements: 17, 3 contradicted by code (I). Other concerns: H.
 Earlier claims, not evidence: `models/relational/`, `docs/basis/`.
-`AGENTS.md` says "No evidence inventories": keeping the inventory needs the owner's exception.
+Facts in the snapshot that matter after sign-off live on as issues and tests; the snapshot is not updated.
 
 ## 6. Acceptance record
 | id | Answer | The owner's words | Date | Where said |
