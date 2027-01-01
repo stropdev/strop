@@ -1,0 +1,92 @@
+[
+  {
+    "model": "StropEditor", "name": "save_without_a_last_look",
+    "fault": "a plain save replaces the file without comparing it",
+    "edits": [["  p in Saving - Forced - Checked\n  unmoved[p]\n", "  p in Saving - Forced - Checked\n"]],
+    "caught_by": ["PlainSaveReplacesOnlyWhatWasKnown"]
+  },
+  {
+    "model": "StropEditor", "name": "baseline_taken_at_save",
+    "fault": "a save takes the file as it is now for its baseline, not the version the buffer came from",
+    "edits": [["  p.planBase' = p.base\n", "  p.planBase' = p.disk\n"]],
+    "caught_by": ["PlainSaveReplacesOnlyWhatWasKnown"]
+  },
+  {
+    "model": "StropEditor", "name": "look_at_open_targets_only",
+    "fault": "the look before a group write does not read the closed files",
+    "edits": [["((all p: targets | (p in InBuffer implies p.text else p.disk) = p.pin)", "((all p: targets & InBuffer | p.text = p.pin)"]],
+    "caught_by": ["GroupReplacesUnseenOnlyAfterItsLook"]
+  },
+  {
+    "model": "StropEditor", "name": "reload_over_typing",
+    "fault": "a reload does not check that the buffer is still unmodified",
+    "edits": [["some fresh - modified - Outdated - same and", "some fresh - Outdated - same and"]],
+    "caught_by": ["UnsavedTextStaysWhileModified"]
+  },
+  {
+    "model": "StropEditor", "name": "edit_cuts_the_undo_tree",
+    "fault": "typing after an undo drops the other branches",
+    "edits": [["  p.text' != p.text\n  p.undo' = p.undo + p.text'\n", "  p.text' != p.text\n  p.undo' = p.text + p.text'\n"]],
+    "caught_by": ["UnsavedTextStaysWhileModified"]
+  },
+  {
+    "model": "StropEditor", "name": "confirm_takes_the_whole_view",
+    "fault": "`y` discards every row of the view",
+    "edits": [["  Doomed' = Asked\n", "  Doomed' = Listed\n"]],
+    "caught_by": ["DiscardReachesOnlyWhatWasAsked"]
+  },
+  {
+    "model": "StropEditor", "name": "hunk_written_without_comparing",
+    "fault": "a hunk is put back whatever the file holds",
+    "edits": [["  p.disk' = (p.disk = p.shown implies p.old else p.disk)\n", "  p.disk' = p.old\n"]],
+    "caught_by": ["HunkDiscardTakesOnlyWhatWasShown"]
+  },
+  {
+    "model": "StropEditor", "name": "receipt_keeps_the_new_text",
+    "fault": "the receipt of a group write stores what was written, not what was there",
+    "edits": [["receipt' = (Group.phase = Writing implies pin else none -> none)", "receipt' = (Group.phase = Writing implies edit else none -> none)"]],
+    "caught_by": ["GroupUndoGivesClosedFilesBack"]
+  },
+  {
+    "model": "StropEditor", "name": "file_gets_the_text_of_another_target",
+    "fault": "a group write puts the new text of any of its targets into a file",
+    "edits": [["  p in targets - Done\n  p.disk' = goal[p]\n", "  p in targets - Done\n  some q: targets | p.disk' = goal[q]\n"]],
+    "caught_by": ["GroupUndoGivesClosedFilesBack", "GroupSuccessMeansEveryFile"]
+  },
+  {
+    "model": "StropEditor", "name": "success_after_the_first_file",
+    "fault": "a group write reports success when its first file is written",
+    "edits": [["  targets in Done' implies {\n", "  some Done' implies {\n"]],
+    "caught_by": ["GroupSuccessMeansEveryFile"]
+  },
+  {
+    "model": "StropEditor", "name": "unknown_outcome_taken_as_written",
+    "fault": "verifying a write whose answer was lost assumes that it happened",
+    "edits": [["  p.base' = (p.disk = p.plan implies p.plan else p.base)\n", "  p.base' = p.plan\n"]],
+    "caught_by": ["UnmodifiedBufferWasOnDisk"]
+  },
+  {
+    "model": "StropEditor", "name": "overtaken_read_shown",
+    "fault": "a reload does not check that strop wrote the file after it was read",
+    "edits": [["some fresh - modified - Outdated - same and", "some fresh - modified - same and"]],
+    "caught_by": ["ReloadNeverGoesBehindASave"]
+  },
+  {
+    "model": "StropKeys", "name": "user_chord_ignores_the_prefix",
+    "fault": "a key after a built-in prefix is looked up in the user's table as if it came first",
+    "edits": [["add[Editor.held, k] else add[Editor.walk, k])", "add[Editor.held, k] else add[none, k])"]],
+    "caught_by": ["BindingsRunInACheckedTable", "BuiltInsRunInACheckedTable"]
+  },
+  {
+    "model": "StropKeys", "name": "held_key_dropped",
+    "fault": "a key that was held for a user chord is lost when the chord does not come",
+    "edits": [["        Editor.walk' = nextWalk[none, Editor.held.last]\n        Editor.ranBuiltIn' = runs[none, Editor.held.last]\n", "        no Editor.walk'\n        no Editor.ranBuiltIn'\n"]],
+    "caught_by": ["BuiltInsRunInACheckedTable"]
+  },
+  {
+    "model": "StropKeys", "name": "escape_keeps_the_held_keys",
+    "fault": "Esc leaves the keys that were held for a user chord, so a later key completes it",
+    "edits": [["    k = Esc implies {\n      no Editor.held'\n", "    k = Esc implies {\n      Editor.held' = Editor.held\n"]],
+    "caught_by": ["OnlyTypedBindingsRun"]
+  }
+]

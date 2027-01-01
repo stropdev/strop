@@ -1,306 +1,188 @@
 #!/usr/bin/env python3
-"""Soundness & single-line mutant calibration runner for StropEditor.als.
+"""Run the Alloy models in this directory and measure whether their checks test anything.
 
-Verifies the Two Non-Negotiable Alloy Soundness Laws live with Alloy 6.2.0:
-  1. Base model passes (`HappyPath*` SAT, all 7 `check` assertions UNSAT).
-  2. Non-Tautology probe (`A_notrace_and_no_keymap_fact`): deleting `fact trace` and
-     `fact KeymapCompilerMechanism` makes EVERY SINGLE ONE of the 7 assertions flip
-     from UNSAT to SAT (zero tautological asserts!).
-  3. True Single-Mechanism Perturbation Mutants (`m01`..`m22`, covering all Fable `B..P`
-     audit mutants PLUS shipped `v0.85.4` `commit.rs` partial-write & `user_keys.rs`
-     prefix-collision bugs): every single-mechanism mutation flips its target assertion
-     from UNSAT to SAT.
+For each model:
+  1. Run every command and compare the result with its `expect`. Attack_* runs show an outside
+     actor at work and the guard that stops it; Limit_* runs show what strop does not prevent. A
+     check with `expect 1` is a known failure.
+  2. Plant each fault of mutants.json in a copy of the model and run the checks named there.
+     Every one of them must fail.
+  3. Run tauten's alloy-referee, which makes its own mutants, with the accepted findings of
+     referee-allow.json, each with a reason. Any other finding fails this script.
+
+Needs Python 3.10+ and Alloy 6.2. Alloy is $ALLOY, or `alloy` on PATH. Many solver runs can starve
+a machine: set $ALLOY to tauten's tools/alloy-referee/alloy-capped, which bounds their memory and
+CPU. The referee is $ALLOY_REFEREE, or tools/alloy-referee/referee.py in a tauten checkout next to
+this repository. Output goes to --out (default: target/alloy, ignored by git) and has to be on
+disk. Steps 1 and 2 take minutes, the first run of step 3 takes hours and is cached there.
+Passing says nothing about the Rust code, and not that a property is the right one: read the
+asserts and "Not modelled" in each header.
+
+Exit codes: 0 all good, 1 a result or finding to look at, 2 a tool is missing or broken.
 """
-from __future__ import annotations
-
-import concurrent.futures as cf
+import argparse
 import json
 import os
-import pathlib
+import re
+import shutil
 import subprocess
 import sys
-import tempfile
+import time
+from pathlib import Path
 
-ALLOY = pathlib.Path(os.environ.get("ALLOY_BIN", "/home/tarek/.local/bin/alloy"))
-MODEL = pathlib.Path(__file__).resolve().parent / "StropEditor.als"
-
-ASSERTIONS = [
-    "E1_HistoryTreeWellFormedAndLossless",
-    "E2_NonForcedSavePreservesExternalWrites",
-    "E2_DirtyAndInFlightProtectedFromWatcher",
-    "E2_TransportDropEntersAndHoldsUnconfirmed",
-    "E3_StaleAsyncOracleNeverApplied",
-    "E3_CohortCommitAtomicAndBaselineChecked",
-    "E5_DeterministicZeroTimeoutNoremapDispatch",
-]
-
-# (mutant_name, target_assert, scope_pred_or_fact, old_snippet, new_snippet)
-MUTANTS: list[tuple[str, str, str, str, str]] = [
-    # --- E1 Undo/Redo History Tree & Monotonic Revision ---
-    (
-        "m01_F_linear_undo_truncates_branch",
-        "E1_HistoryTreeWellFormedAndLossless",
-        "pred userEdit",
-        "  Editor.nodes' = Editor.nodes + nNew\n  Editor.parent' = Editor.parent + (nNew -> Editor.curNode)\n  Editor.lastChild' = Editor.lastChild ++ (Editor.curNode -> nNew)\n  Editor.nodeText' = Editor.nodeText + (nNew -> cNew)",
-        "  Editor.nodes' = (Editor.nodes - Editor.curNode.^(~(Editor.parent))) + nNew\n  Editor.parent' = ((Editor.nodes - Editor.curNode.^(~(Editor.parent))) <: Editor.parent) + (nNew -> Editor.curNode)\n  Editor.lastChild' = ((Editor.nodes - Editor.curNode.^(~(Editor.parent))) <: Editor.lastChild) ++ (Editor.curNode -> nNew)\n  Editor.nodeText' = ((Editor.nodes - Editor.curNode.^(~(Editor.parent))) <: Editor.nodeText) + (nNew -> cNew)",
-    ),
-    (
-        "m02_E_undo_keeps_bufRev_static",
-        "E1_HistoryTreeWellFormedAndLossless",
-        "pred undoStep",
-        "    Editor.bufRev' = Editor.bufRev.next",
-        "    Editor.bufRev' = Editor.bufRev",
-    ),
-    (
-        "m03_O_redo_jumps_to_arbitrary_child",
-        "E1_HistoryTreeWellFormedAndLossless",
-        "pred redoStep",
-        "  some c: Editor.lastChild[Editor.curNode] | {",
-        "  some c: (Editor.parent).(Editor.curNode) | {",
-    ),
-    # --- E2a Non-forced Save & Baseline TOCTOU ---
-    (
-        "m04_K_commit_save_without_baseline_guard",
-        "E2_NonForcedSavePreservesExternalWrites",
-        "pred commitSaveSuccess",
-        "  (Editor.diskStamp = Editor.saveBaseStamp or Editor.saveForced = True)",
-        "",
-    ),
-    (
-        "m05_H_begin_save_rebaselines_from_live_disk_toctou",
-        "E2_NonForcedSavePreservesExternalWrites",
-        "pred beginSave",
-        "  Editor.saveBaseStamp' = Editor.observedStamp",
-        "  Editor.saveBaseStamp' = Editor.diskStamp",
-    ),
-    (
-        "m06_N_commit_save_marks_curNode_instead_of_target",
-        "E2_NonForcedSavePreservesExternalWrites",
-        "pred commitSaveSuccess",
-        "  Editor.savedNode' = Editor.saveTargetNode",
-        "  Editor.savedNode' = Editor.curNode",
-    ),
-    # --- E2b Dirty & In-Flight Watcher Protection ---
-    (
-        "m07_G_watcher_reloads_over_dirty_buffer",
-        "E2_DirtyAndInFlightProtectedFromWatcher",
-        "pred autoWatcherReload",
-        "  not isDirty",
-        "",
-    ),
-    (
-        "m08_P_watcher_reloads_while_save_inflight",
-        "E2_DirtyAndInFlightProtectedFromWatcher",
-        "pred autoWatcherReload",
-        "  Editor.savePhase = Idle",
-        "",
-    ),
-    # --- E2c Unconfirmed Transport Drop ---
-    (
-        "m09_I_transport_drop_returns_straight_to_idle",
-        "E2_TransportDropEntersAndHoldsUnconfirmed",
-        "pred saveDropsUnconfirmed",
-        "  Editor.savePhase' = Unconfirmed",
-        "  Editor.savePhase' = Idle",
-    ),
-    (
-        "m10_J_begin_save_allowed_while_unconfirmed",
-        "E2_TransportDropEntersAndHoldsUnconfirmed",
-        "pred beginSave",
-        "  Editor.savePhase = Idle",
-        "  Editor.savePhase != InFlight",
-    ),
-    # --- E3a Stale Async Oracle & ABA Revision Trap ---
-    (
-        "m11_D_deliver_async_without_rev_guard",
-        "E3_StaleAsyncOracleNeverApplied",
-        "pred deliverAsyncOracle",
-        "  t.baseRev = Editor.bufRev",
-        "",
-    ),
-    (
-        "m12_D2_deliver_async_checks_baseNode_instead_of_rev_ABA",
-        "E3_StaleAsyncOracleNeverApplied",
-        "pred deliverAsyncOracle",
-        "  t.baseRev = Editor.bufRev",
-        "  t.baseNode = Editor.curNode",
-    ),
-    (
-        "m13_E2_undo_rewinds_bufRev_ABA",
-        "E3_StaleAsyncOracleNeverApplied",
-        "pred undoStep",
-        "    some Editor.bufRev.next",
-        "    some Editor.bufRev.prev",
-    ),
-    # --- E3b Multi-File Cohort Atomicity & `v0.85.4` `commit.rs` Bugs ---
-    (
-        "m14_B_cohort_skips_peer_disk_write",
-        "E3_CohortCommitAtomicAndBaselineChecked",
-        "pred commitCohort",
-        "    Editor.peerDiskText' = p.newPeerContent",
-        "    Editor.peerDiskText' = Editor.peerDiskText",
-    ),
-    (
-        "m15_B2_cohort_peer_only_skips_buffer_edit",
-        "E3_CohortCommitAtomicAndBaselineChecked",
-        "pred commitCohort",
-        "    Editor.nodes' = Editor.nodes + nNew\n    Editor.parent' = Editor.parent + (nNew -> Editor.curNode)\n    Editor.lastChild' = Editor.lastChild ++ (Editor.curNode -> nNew)\n    Editor.nodeText' = Editor.nodeText + (nNew -> p.newBufContent)\n    Editor.curNode' = nNew",
-        "    Editor.nodes' = Editor.nodes\n    Editor.parent' = Editor.parent\n    Editor.lastChild' = Editor.lastChild\n    Editor.nodeText' = Editor.nodeText\n    Editor.curNode' = Editor.curNode",
-    ),
-    (
-        "m16_C_v0854_commit_rs_force_true_clobbers_peer_drift",
-        "E3_CohortCommitAtomicAndBaselineChecked",
-        "pred commitCohort",
-        "    p.peerBaseStamp = Editor.peerDiskStamp",
-        "",
-    ),
-    (
-        "m17_C2_cohort_ignores_buffer_revision_conflict",
-        "E3_CohortCommitAtomicAndBaselineChecked",
-        "pred commitCohort",
-        "    p.bufBaseRev = Editor.bufRev",
-        "",
-    ),
-    (
-        "m18_v0854_commit_rs_partial_buffer_write_on_peer_io_fail",
-        "E3_CohortCommitAtomicAndBaselineChecked",
-        "pred cohortPeerIoFailureRollback",
-        "    unchangedTree",
-        "    some Editor.bufRev.next\n    Editor.root' = Editor.root\n    Editor.nodes' = Editor.nodes + nUnused\n    Editor.parent' = Editor.parent + (nUnused -> Editor.curNode)\n    Editor.lastChild' = Editor.lastChild ++ (Editor.curNode -> nUnused)\n    Editor.nodeText' = Editor.nodeText + (nUnused -> p.newBufContent)\n    Editor.curNode' = nUnused\n    Editor.savedNode' = Editor.savedNode\n    Editor.bufRev' = Editor.bufRev.next\n    Editor.epochNodes' = Editor.epochNodes + nUnused",
-    ),
-    # --- E5 Merged Prefix-Free Keymap & `v0.85.4` `user_keys.rs` Bugs ---
-    (
-        "m19_L_v0854_user_keys_allows_prefix_leaf_collision",
-        "E5_DeterministicZeroTimeoutNoremapDispatch",
-        "fact KeymapCompilerMechanism",
-        "  all n: KeyNode |\n    (some c: KeyNode | n in c.^trieParent and some c.dispatchedAction)\n      implies no n.dispatchedAction",
-        "",
-    ),
-    (
-        "m20_L2_drop_deterministic_sibling_viaKey",
-        "E5_DeterministicZeroTimeoutNoremapDispatch",
-        "fact KeymapCompilerMechanism",
-        "  all disj a, b: KeyNode - TrieRoot |\n    (a.trieParent = b.trieParent) implies (a.viaKey != b.viaKey)",
-        "",
-    ),
-    (
-        "m21_L3_allow_disconnected_cycle_in_trie",
-        "E5_DeterministicZeroTimeoutNoremapDispatch",
-        "fact KeymapCompilerMechanism",
-        "    one n.viaKey and\n    TrieRoot in n.^trieParent\n  )\n  no (iden & ^trieParent)",
-        "    one n.viaKey\n  )",
-    ),
-    (
-        "m22_L4_allow_recursive_remap_target",
-        "E5_DeterministicZeroTimeoutNoremapDispatch",
-        "fact KeymapCompilerMechanism",
-        "  no (KeyNode.userBind & RecursiveRemapToNode)",
-        "",
-    ),
-]
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[1]
+COMMAND = re.compile(r"^(?:check|run)\s+(\w+)(.*?)(?=^(?:check|run|assert|pred|fun|fact|sig)\b|\Z)", re.M | re.S)
+EXPECT = re.compile(r"\bexpect\s+([01])\s*\Z")
 
 
-def in_block(src: str, block_header: str, old: str, new: str, label: str) -> str:
-    i = src.index(block_header)
-    j = src.index("\n}\n", i) + 3
-    body = src[i:j]
-    cnt = body.count(old)
-    if cnt != 1:
-        raise RuntimeError(f"[{label}] expected snippet once in `{block_header}`, found {cnt}:\n{old}")
-    return src[:i] + body.replace(old, new, 1) + src[j:]
+def die(message):
+    print(f"calibrate: {message}", file=sys.stderr)
+    sys.exit(2)
 
 
-def run_alloy(als_path: pathlib.Path, out_dir: pathlib.Path, cmd_name: str | None = None) -> dict:
-    env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
-    args = [str(ALLOY), "exec", "-f", "-s", "minisat", "-o", str(out_dir)]
-    if cmd_name is not None:
-        args.extend(["-c", cmd_name])
-    args.append(str(als_path))
-    proc = subprocess.run(args, env=env, capture_output=True, text=True)
-    receipt = out_dir / "receipt.json"
-    if not receipt.exists():
-        raise RuntimeError(
-            f"Alloy failed without receipt (rc={proc.returncode}):\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
-        )
-    data = json.loads(receipt.read_text())
-    data["_rc"] = proc.returncode
-    return data
+def expectations(model):
+    """{command name: expected to be satisfiable}, read from the model source."""
+    text = re.sub(r"/\*.*?\*/|//[^\n]*|--[^\n]*", "", model.read_text(), flags=re.S)
+    found = {}
+    for name, rest in COMMAND.findall(text):
+        expect = EXPECT.search(rest)
+        if not expect:
+            die(f"{model.name}: command {name} has no `expect`")
+        found[name] = expect.group(1) == "1"
+    if not found:
+        die(f"{model.name}: no commands")
+    return found
 
 
-def is_sat(cmd_entry: dict) -> bool:
-    return bool(cmd_entry.get("solution"))
+def execute(alloy, model, out, args, command=None):
+    """Run the commands of a model, or the one named, and return {command name: satisfiable}."""
+    shutil.rmtree(out, ignore_errors=True)
+    out.mkdir(parents=True)
+    options = ["-s", args.solver, "-t", "none"] + (["-c", command] if command else [])
+    try:
+        proc = subprocess.run([alloy, "exec", "-f", *options, "-o", str(out), str(model)],
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                              timeout=args.timeout)
+    except subprocess.TimeoutExpired:
+        die(f"{model.name}: {command} did not finish in {args.timeout} s")
+    receipt = out / "receipt.json"
+    # Alloy exits 1 when a result contradicts `expect`; a model that does not compile also
+    # exits 1, but leaves no receipt.
+    if proc.returncode not in (0, 1) or not receipt.exists():
+        die(f"{model.name}: Alloy failed (exit {proc.returncode})\n{proc.stdout[-2000:]}")
+    results = json.loads(receipt.read_text())["commands"]
+    return {name: "solution" in result for name, result in results.items()}
 
 
-def make_no_axioms_probe(src: str) -> str:
-    # Delete `fact trace { ... }` and `fact KeymapCompilerMechanism { ... }`
-    i1 = src.index("fact trace {")
-    j1 = src.index("\n}\n", i1) + 3
-    s = src[:i1] + src[j1:]
-    i2 = s.index("fact KeymapCompilerMechanism {")
-    j2 = s.index("\n}\n", i2) + 3
-    return s[:i2] + s[j2:]
+def run_commands(alloy, model, out, args):
+    """Return the list of problems after running every command of the model."""
+    problems = []
+    for name, sat in expectations(model).items():
+        start = time.monotonic()
+        got = execute(alloy, model, out / name, args, name).get(name)
+        if got is None:
+            die(f"{model.name}: {name} has no result")
+        mark = "ok" if got == sat else "WRONG"
+        print(f"  {mark:5} {name}: {'SAT' if got else 'UNSAT'} ({time.monotonic() - start:.0f} s)")
+        if got != sat:
+            problems.append(f"{name}: {'SAT' if got else 'UNSAT'}, expected the opposite")
+    return problems
 
 
-def main() -> int:
-    src = MODEL.read_text()
-    # Fix m13 to replace both `some Editor.bufRev.next` and `Editor.bufRev' = Editor.bufRev.next` in `pred undoStep`
-    with tempfile.TemporaryDirectory(prefix="alloy-strop-cal-") as tmp:
-        tmp_path = pathlib.Path(tmp)
+def run_mutants(alloy, model, out, mutants, args):
+    """Return the list of problems after planting each fault meant for this model."""
+    source = model.read_text()
+    checks = {name for name, sat in expectations(model).items()
+              if not sat and re.search(rf"^check\s+{name}\b", source, re.M)}
+    problems = []
+    named = set()
+    for mutant in mutants:
+        text = source
+        for old, new in mutant["edits"]:
+            if text.count(old) != 1:
+                die(f"mutant {mutant['name']}: the text to replace occurs {text.count(old)} times")
+            text = text.replace(old, new)
+        folder = out / mutant["name"]
+        folder.mkdir(parents=True, exist_ok=True)
+        planted = folder / model.name
+        planted.write_text(text)
+        unknown = set(mutant["caught_by"]) - checks
+        if unknown or not mutant["caught_by"]:
+            die(f"mutant {mutant['name']}: no such check: {', '.join(unknown) or 'none named'}")
+        for name in mutant["caught_by"]:
+            caught = execute(alloy, planted, folder / name, args, name).get(name)
+            print(f"  {'ok' if caught else 'WRONG':5} fault {mutant['name']}: "
+                  f"{'caught' if caught else 'missed'} by {name}")
+            if not caught:
+                problems.append(f"fault {mutant['name']}: not caught by {name}")
+            named.add(name)
+    for name in sorted(checks - named):
+        problems.append(f"{name}: no planted fault")
+    return problems
 
-        print("=== 1. Base model (StropEditor.als) ===", flush=True)
-        base_data = run_alloy(MODEL, tmp_path / "base")
-        for name, entry in base_data["commands"].items():
-            print(f"  {name}: {'SAT' if is_sat(entry) else 'UNSAT'} (expects={entry.get('expects')})", flush=True)
-        if base_data["_rc"] != 0:
-            print("FAIL: base model did not match all expects!", file=sys.stderr)
-            return 1
 
-        print("\n=== 2. Non-tautology probe (A_notrace_and_no_keymap_fact) ===", flush=True)
-        probe_als = tmp_path / "no_axioms.als"
-        probe_als.write_text(make_no_axioms_probe(src))
-        for inv in ASSERTIONS:
-            res = run_alloy(probe_als, tmp_path / f"probe_{inv}", inv)
-            sat = is_sat(res["commands"][inv])
-            print(f"  no_axioms :: {inv}: {'SAT (non-tautological)' if sat else 'UNSAT (TAUTOLOGY!)'}", flush=True)
-            if not sat:
-                print(f"FAIL: {inv} is tautological!", file=sys.stderr)
-                return 1
+def run_referee(alloy, referee, model, out, allow, args):
+    """Return the list of problems from a referee run."""
+    out.mkdir(parents=True, exist_ok=True)
+    clauses = {"version": allow["version"],
+               "allow": [{k: v for k, v in entry.items() if k != "model"}
+                         for entry in allow["allow"] if entry["model"] == model.stem]}
+    allow_file = out / "allow.json"
+    allow_file.write_text(json.dumps(clauses, indent=2))
+    proc = subprocess.run(
+        [sys.executable, str(referee), str(model), "--out", str(out), "--alloy", alloy,
+         "--jobs", str(args.jobs), "--timeout", str(args.timeout), "--allow", str(allow_file),
+         "--solver", args.solver],
+        stdout=subprocess.PIPE, text=True)
+    if proc.returncode not in (0, 1):
+        return [f"referee exit {proc.returncode} (tool error or inconclusive), see {out}"]
+    return [f"referee: {line}" for line in proc.stdout.splitlines() if line.strip()]
 
-        print("\n=== 3. True single-mechanism perturbation mutants (m01..m22) ===", flush=True)
-        jobs: list[tuple[str, str, pathlib.Path, pathlib.Path]] = []
-        for mname, target, header, old, new in MUTANTS:
-            if mname == "m13_E2_undo_rewinds_bufRev_ABA":
-                msrc = in_block(
-                    in_block(src, header, "    some Editor.bufRev.next", "    some Editor.bufRev.prev", mname),
-                    header,
-                    "    Editor.bufRev' = Editor.bufRev.next",
-                    "    Editor.bufRev' = Editor.bufRev.prev",
-                    mname,
-                )
-            else:
-                msrc = in_block(src, header, old, new, mname)
-            mals = tmp_path / f"{mname}.als"
-            mals.write_text(msrc)
-            jobs.append((mname, target, mals, tmp_path / f"out_{mname}"))
 
-        def exec_job(job: tuple[str, str, pathlib.Path, pathlib.Path]) -> tuple[str, str, bool]:
-            mname, target, mals, out_dir = job
-            res = run_alloy(mals, out_dir, target)
-            return mname, target, is_sat(res["commands"][target])
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("models", nargs="*", help="model names, such as StropKeys (default: all)")
+    parser.add_argument("--out", type=Path, default=REPO / "target" / "alloy")
+    parser.add_argument("--jobs", type=int, default=1, help="parallel Alloy processes of the referee")
+    parser.add_argument("--timeout", type=int, default=1800, help="seconds for one command")
+    parser.add_argument("--solver", default="glucose", help="SAT solver (default: glucose)")
+    parser.add_argument("--skip-referee", action="store_true", help="only run the commands and the faults")
+    args = parser.parse_args()
+    sys.stdout.reconfigure(line_buffering=True)
 
-        failed = False
-        with cf.ThreadPoolExecutor(max_workers=6) as pool:
-            for mname, target, sat in pool.map(exec_job, jobs):
-                print(f"  {mname} -> {target}: {'SAT (killed)' if sat else 'UNSAT (SURVIVED!)'}", flush=True)
-                if not sat:
-                    failed = True
-        if failed:
-            print("FAIL: one or more mutants survived!", file=sys.stderr)
-            return 1
+    alloy = shutil.which(os.environ.get("ALLOY", "alloy"))
+    if not alloy:
+        die("no Alloy: set $ALLOY or put `alloy` on PATH")
+    referee = Path(os.environ.get("ALLOY_REFEREE",
+                                  REPO.parent / "tauten/tools/alloy-referee/referee.py"))
+    if not args.skip_referee and not referee.is_file():
+        die(f"no referee at {referee}: set $ALLOY_REFEREE")
+    allow = json.loads((HERE / "referee-allow.json").read_text())
+    mutants = json.loads((HERE / "mutants.json").read_text())
 
-    print("\nPASS: StropEditor.als verified (base UNSAT, no_axioms all 7 SAT, all 22 mutants killed).", flush=True)
-    return 0
+    available = {p.stem: p for p in sorted(HERE.glob("*.als"))}
+    for entry in allow["allow"] + mutants:
+        if entry["model"] not in available:
+            die(f"referee-allow.json or mutants.json names an unknown model: {entry['model']}")
+    unknown = set(args.models) - set(available)
+    if unknown:
+        die(f"unknown model: {', '.join(sorted(unknown))}")
+
+    failed = False
+    for name in args.models or available:
+        print(f"{name}", flush=True)
+        problems = run_commands(alloy, available[name], args.out.resolve() / name / "base", args)
+        problems += run_mutants(alloy, available[name], args.out.resolve() / name / "faults",
+                                [m for m in mutants if m["model"] == name], args)
+        if not problems and not args.skip_referee:
+            problems = run_referee(alloy, referee, available[name],
+                                   args.out.resolve() / name / "referee", allow, args)
+        for problem in problems:
+            print(f"  FAIL  {problem}")
+        failed |= bool(problems)
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    sys.exit(main())

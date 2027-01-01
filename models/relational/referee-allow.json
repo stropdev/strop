@@ -1,0 +1,35 @@
+{
+  "version": 4,
+  "allow": [
+    {
+      "model": "StropKeys",
+      "id": "BuiltInTable#1",
+      "text": "no BuiltIn & BuiltIn . ^ front",
+      "reason": "the named assumption about the built-in table; prefixFree repeats it for a checked table, so only the runs need it"
+    },
+    {
+      "model": "StropKeys",
+      "id": "consume#1",
+      "text": "Editor . act = Consume",
+      "reason": "names the step; the asserts and the runs read it"
+    },
+    {
+      "model": "StropKeys",
+      "id": "flush#1",
+      "text": "Editor . act = Flush",
+      "reason": "names the step; the asserts and the runs read it"
+    },
+    {
+      "model": "StropKeys",
+      "id": "flush#3",
+      "text": "Editor . key != Esc",
+      "reason": "Esc drops held keys (intercept_modal in editor/user_keys.rs); no objective speaks about Esc, Limit_BuiltInWaitsAndIsDropped shows it"
+    },
+    {
+      "model": "StropKeys",
+      "id": "Typing#1",
+      "text": "atRest",
+      "reason": "the start state of a new editor; the asserts count only keys typed from rest, so another start gives no counterexample"
+    }
+  ]
+}

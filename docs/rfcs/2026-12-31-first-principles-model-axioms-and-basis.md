@@ -27,7 +27,7 @@ At `v0.85.4` (`4038ae85b`), Strop has grown to **307,775 lines of Rust `src/` ac
 
 **Observable outcome.**
 
-- `models/relational/StropEditor.als` encodes all four substrates (`E1`, `E2`, `E3`, `E5`) with zero tautological asserts (calibrated by `models/relational/calibrate.py`: `2` `HappyPath` witnesses `SAT`, `7` assertions `UNSAT`, `no_axioms` probe flipping all `7` assertions to `SAT`, and `22` single-mechanism perturbations `m01`–`m22` killed).
+- `models/relational/StropEditor.als` and `StropKeys.als` search, in a small scope, for histories in which other programs, git or the key tables break objectives O1 and O2 of the draft world charter. `models/relational/calibrate.py` runs them and plants a wrong mechanism for each assert without a known counterexample. They were rebuilt on 2027-01-01 and do not encode `E1`; see the as-built notes.
 - `docs/basis/{tools.toml,tasks.toml,check_basis.py}` provides a deterministic, non-circular completeness checker enforcing typed carrier composition ($\le 3$ stages), zero degenerate workarounds, honest `v0.85.4` baseline accounting, non-vacuity self-testing, and deletion-irredundancy across all `28` Strop morphisms.
 - Verification boundaries across Alloy 6, Lean 4 (Charon/Aeneas), TLC, Loom, differential Neovim tests, `FrameAuditor`, and Tauten are explicitly allocated with zero duplication.
 
@@ -95,7 +95,7 @@ Non-overlapping verification allocation across Strop's verification stack:
 
 | Boundary | Tool | Scope & Non-Vacuity Calibration |
 | :--- | :--- | :--- |
-| **Cross-Substrate Adversary & Key-Trie Algebra** | **Alloy `6.2.0`** (`models/relational/StropEditor.als`, `calibrate.py`) | `E1`, `E2`, `E3`, `E5` across concurrent external writes, ABA undo revision trap, unconfirmed saves, multi-file cohorts, and merged builtin+user prefix-free `noremap` tries (`2` SAT witnesses, `7` UNSAT assertions, `7/7` `no_axioms` non-tautology probes SAT, `22/22` single-mechanism perturbations killed). |
+| **Cross-Substrate Adversary & Key-Trie Algebra** | **Alloy `6.2.0`** (`models/relational/{StropEditor,StropKeys}.als`, `calibrate.py`) | Concurrent writes by other programs, saves with an unknown outcome, group writes, git discards, staging and commits, and merged built-in and user key tables, as read in the code of `v0.85.4` and in a small scope. Known failures are checks that are expected to fail (`#1230`, `#1278`, `#1281`, `#1282`). Undo-tree shape (`E1`) is left to Lean. |
 | **Ring-0 Shipped Rust Decision Kernel** | **Lean 4** (`proofs/Audit.lean`, `proofs/DrawAudit.lean` via Charon/Aeneas) | Exact bit-level correctness of `strop-kernel` (`edit`, `history`, `selections`, `holders`, `grammar`, `draw`): `135` kernel + `21` draw claims, totality-audited and perturbation-calibrated by `TautenMachine.Calibrate`. |
 | **Multi-Process Wire & Scheduler Protocols** | **TLA+ / TLC** (`models/{Bridge,Clipboard,Detach,Tickets}.tla`) | Protocol 3 bridge liveness/faults, clipboard sync, detach/reattach, and ticket flow control with per-property `models/mutants/*.cfg` and real wire-trace validation. |
 | **Concurrency & Synchronization Seams** | **Loom** (`gate.sh loom`) | Exhaustive thread interleavings over shared synchronization primitives. |
@@ -124,3 +124,4 @@ Non-overlapping verification allocation across Strop's verification stack:
 ## Decision log and as-built notes
 
 - **2026-12-31:** Accepted under Epic [#1214](https://github.com/stropdev/strop/issues/1214). Supersedes the `0.83.0` critique triage record ([`2026-12-26-independent-critique-0.83.md`](2026-12-26-independent-critique-0.83.md)). `models/relational/StropEditor.als` non-tautology & single-line mutant calibration verified (`models/relational/calibrate.py`), `docs/basis/check_basis.py` exits `0`, and `v0.85.4` `commit.rs` / `user_keys.rs` gaps tracked in [#1230](https://github.com/stropdev/strop/issues/1230) (`0.86-M1`).
+- **2027-01-01:** The Alloy model was rebuilt (`#1217`). The results recorded above for the first model are withdrawn: among other things it modelled a group write that rolls back when a file fails, which the code does not do (`#1230`). The new models follow the code where this RFC and the specs are silent; each header lists what was read, what is assumed and what is not modelled. No gate runs them.

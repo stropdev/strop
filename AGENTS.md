@@ -156,9 +156,13 @@ tests, Loom, real sshd/Docker journeys, the Neovim differential harness.
   a known difference is a `#! gap DRIVER ISSUE WHY` line, never a skipped test: the test
   fails once the gap closes. Scenarios in `scenarios/*.strop` are auto-discovered at build
   time by `crates/strop/build.rs` for both drivers (#1142).
-- **Models** (`models/`, TLA+ checked by TLC in a pinned image). The Alloy model
-  `models/relational/StropEditor.als` is an earlier claim under repair, not evidence, and
-  no gate runs it (`#1217`); the flow's objective checks will replace it. A TLA+ model stays
+- **Models** (`models/`, TLA+ checked by TLC in a pinned image). The Alloy
+  models in `models/relational/` ask what other programs, git and the key tables can do to
+  objectives O1 and O2 of the draft charter: `StropEditor.als` (files, saves, group writes,
+  git) and `StropKeys.als` (built-in and user keys). They follow the code as it was read, in
+  a small scope, and say nothing about the Rust code itself. Their `Limit_*` runs and the
+  checks with `expect 1` show what strop does not prevent. Run `models/relational/calibrate.py`
+  after a change there; no gate runs it (`#1217`). A TLA+ model stays
   only with a mutant configuration per property (a plausible bug TLC must reject,
   `models/mutants/*.cfg`), validation of real wire logs against it
   (`models/validate_trace.py`), and a catch or three releases of life; it is
