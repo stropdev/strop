@@ -1,6 +1,6 @@
 # World charter: strop
 
-Status:    draft. Sections 2 and 3 are provisional on D1.
+Status:    accepted by the owner on 1 January 2027, as proposed (section 6). Sections 2 and 3 are provisional on D1.
 Brief:     [decision-brief.md](decision-brief.md), **unsigned**; task ids are the draft's
 Inventory: [world-inventory.md](https://github.com/stropdev/strop/blob/f8e60c32069fc15367f5fa413a09d16eb849fde7/docs/world-inventory.md) at `f8e60c32069fc15367f5fa413a09d16eb849fde7` on branch `charter/world-inventory-2027-01-01`; a dated snapshot, not kept on main (AGENTS.md, the survival rule)
 Code read: `523fa8ff3` (v0.85.4). Nothing was run.
@@ -60,7 +60,7 @@ M3. For git, the `git` binary is right.
 Statement:  No write, forced write, group write or discard destroys or overwrites content that the user was not told about and that no shipped verb can bring back.
 Protects:   T1, T3, T4.
 Parameter:  D2, D3, D4.
-Status:     proposed
+Status:     proposed (in force as proposed, provisional)
 Evidence today: example tests for refused saves and early conflicts; none for the rest (inventory G).
 Check to write: interleaving: another program writes between view and verb; replay on the binary.
 
@@ -68,7 +68,7 @@ Check to write: interleaving: another program writes between view and verb; repl
 Statement:  Every difference between buffer, disk, index and work tree that matters to a verb is visible on some surface before that verb acts, and its message reports what happened.
 Protects:   T1, T3, T4.
 Parameter:  D5; default Q1.
-Status:     proposed
+Status:     proposed (in force as proposed, provisional)
 Evidence today: example tests for reload and refresh; none comparing two states (inventory G).
 Check to write: two worlds: pairs of differing states and what each surface shows; tests against `git`.
 
@@ -76,7 +76,7 @@ Check to write: two worlds: pairs of differing states and what each surface show
 Statement:  Every row of the two accepted task lists is handled by a shipped verb.
 Protects:   T3, T4.
 Parameter:  D6; default Q3.
-Status:     proposed
+Status:     proposed (in force as proposed, provisional)
 Evidence today: none by row; the RFCs ran some (inventory G).
 Check to write: generated cases per row, driven through the keys.
 
@@ -132,6 +132,17 @@ Facts in the snapshot that matter after sign-off live on as issues and tests; th
 ## 6. Acceptance record
 | id | Answer | The owner's words | Date | Where said |
 |---|---|---|---|---|
+| 3b | not struck | the quotation below | 1 January 2027 | in the working session |
+
+Accepted by the owner on 1 January 2027, as proposed. The owner's words:
+
+> "for the charters mark them as accepted please and if I find anything missing while going through them I'll come back here to brainstorm"
+
+Every option marked as proposed is in force. The owner may reopen any row. A change to an accepted charter is an amendment proposed to the owner, never made by an agent.
+
+**Contested rows, left for the owner: D1, D2, D3, D4, D5, D6 and D7.** A general acceptance does not answer a contested row; only the owner's answer by row id does. Until then each stays open, its proposed option is in force provisionally under the general acceptance, and a check written on it is marked `provisional`. One message can answer them all.
+
+The deferred rows (3c) stay deferred until their deciding events.
 
 ## 7. Amendment log
 | # | Date | What changed | Why (evidence) | Signed |

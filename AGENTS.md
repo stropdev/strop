@@ -187,7 +187,7 @@ not in a release yet). `skills/project-flow` says which step a piece of work is 
 it before new work.
 
 - **Brief:** [docs/decision-brief.md](docs/decision-brief.md). Draft, awaiting the owner.
-- **Charter:** [docs/world-charter.md](docs/world-charter.md). Draft, awaiting the owner.
+- **Charter:** [docs/world-charter.md](docs/world-charter.md). Accepted by the owner on 1 January 2027, as proposed.
 - **Inventory:** [a dated snapshot](https://github.com/stropdev/strop/blob/f8e60c32069fc15367f5fa413a09d16eb849fde7/docs/world-inventory.md)
   on branch `charter/world-inventory-2027-01-01`, kept off `main` under the survival rule.
 - An agent never records a proposal as the owner's answer.
